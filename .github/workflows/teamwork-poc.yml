@@ -197,6 +197,19 @@ jobs:
           grep -q "当前会话用户：42" /tmp/teamwork-session-b-current.html
 
           curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_a" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-concurrent-a.html &
+          concurrent_a_pid=$!
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_b" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-concurrent-b.html &
+          concurrent_b_pid=$!
+          wait "$concurrent_a_pid"
+          wait "$concurrent_b_pid"
+          grep -q "当前会话用户：41" /tmp/teamwork-session-concurrent-a.html
+          grep -q "当前会话用户：42" /tmp/teamwork-session-concurrent-b.html
+
+          curl --silent --show-error --fail --max-time 10 \
             --request POST \
             --header "Cookie: $session_a" \
             --header "Content-Type: application/x-www-form-urlencoded" \
@@ -289,6 +302,51 @@ jobs:
             --header "Cookie: $session_b" \
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-after-expire.html
           grep -q "无有效会话" /tmp/teamwork-session-b-after-expire.html
+
+
+      - name: Export, restore and compare local D1 data
+        working-directory: poc/topcoat-worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler d1 export DB --local --output /tmp/teamwork-d1-backup.sql --skip-confirmation
+          test -s /tmp/teamwork-d1-backup.sql
+          npx wrangler d1 execute DB_RESTORE --local --file /tmp/teamwork-d1-backup.sql --yes
+
+          query_snapshot() {
+            local database="$1"
+            local sql="$2"
+            npx wrangler d1 execute "$database" --local --command "$sql" --json |
+              node -e '
+                let input = "";
+                process.stdin.on("data", (chunk) => input += chunk);
+                process.stdin.on("end", () => {
+                  const parsed = JSON.parse(input);
+                  const batches = Array.isArray(parsed) ? parsed : [parsed];
+                  const rows = batches.flatMap((batch) => batch.results ?? []);
+                  process.stdout.write(JSON.stringify(rows));
+                });
+              '
+          }
+
+          compare_query() {
+            local sql="$1"
+            local original
+            local restored
+            original=$(query_snapshot DB "$sql")
+            restored=$(query_snapshot DB_RESTORE "$sql")
+            if [ "$original" != "$restored" ]; then
+              echo "备份恢复数据不一致：$sql"
+              echo "原始数据：$original"
+              echo "恢复数据：$restored"
+              exit 1
+            fi
+          }
+
+          compare_query "SELECT id, name, version FROM poc_items ORDER BY id"
+          compare_query "SELECT hex(token_hash) AS token_hash, user_id, expires_at_ms, created_at_ms FROM poc_sessions ORDER BY user_id, token_hash"
+          compare_query "SELECT id, user_id, name, created_at_ms FROM poc_user_items ORDER BY user_id, id"
+          echo "D1 本地导出、恢复和逐表数据比较通过"
 
       - name: Upload TeamWork POC dependency lockfiles
         uses: actions/upload-artifact@v4
