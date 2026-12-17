@@ -6,7 +6,7 @@ use topcoat::{
     router::{
         Router, RouterBuilderDiscoverExt, RouterBuilderRuntimeExt, module_router,
         content::Form,
-        page, route,
+        page,
     },
     view::{View, view},
 };
@@ -75,7 +75,7 @@ struct SubmitForm {
 ///
 /// # 返回
 /// 显示服务端接收到的内容的 HTML 页面。
-#[route(POST)]
+#[page(POST "/submit")]
 async fn submit(_cx: &Cx, Form(form): Form<SubmitForm>) -> Result<impl View> {
     let message = form.message.trim().to_owned();
     Ok(view! {
@@ -107,7 +107,7 @@ async fn submit(_cx: &Cx, Form(form): Form<SubmitForm>) -> Result<impl View> {
 ///
 /// # 返回
 /// 展示记录数量和记录内容的服务端渲染页面。
-#[page]
+#[page("/items")]
 async fn items(cx: &Cx) -> Result<impl View> {
     let items = crate::db::list_items(cx).await?;
     let count = items.len();
@@ -154,7 +154,7 @@ struct ItemForm {
 ///
 /// # 返回
 /// 展示新记录 ID 的服务端渲染页面。
-#[route(POST)]
+#[page(POST "/create_item")]
 async fn create_item(cx: &Cx, Form(form): Form<ItemForm>) -> Result<impl View> {
     let name = form.name.trim();
     if name.is_empty() || name.len() > 120 {
@@ -181,7 +181,7 @@ async fn create_item(cx: &Cx, Form(form): Form<ItemForm>) -> Result<impl View> {
 ///
 /// # 返回
 /// 显示 Batch 实际写入行数的页面。
-#[route(POST)]
+#[page(POST "/batch_items")]
 async fn batch_items(cx: &Cx) -> Result<impl View> {
     let results = crate::db::batch_create_items(cx, "Batch 记录 A", "Batch 记录 B").await?;
     let changed = results.iter().sum::<usize>();
@@ -204,7 +204,7 @@ async fn batch_items(cx: &Cx) -> Result<impl View> {
 ///
 /// # 返回
 /// 显示本地 D1 是否满足整体回滚预期。
-#[route(POST)]
+#[page(POST "/batch_rollback_check")]
 async fn batch_rollback_check(cx: &Cx) -> Result<impl View> {
     let marker = "Phase0 Batch Rollback Probe";
     let rolled_back = crate::db::verify_batch_rollback(cx, marker).await?;
@@ -236,7 +236,7 @@ struct UpdateItemForm {
 ///
 /// # 返回
 /// 显示实际更新行数，用于识别乐观锁冲突。
-#[route(POST)]
+#[page(POST "/update_item")]
 async fn update_item(cx: &Cx, Form(form): Form<UpdateItemForm>) -> Result<impl View> {
     let changed = crate::db::update_item(cx, form.id, form.version, form.name.trim()).await?;
     let status = if changed == 1 { "更新成功" } else { "版本冲突或记录不存在" };
@@ -265,7 +265,7 @@ struct DeleteItemForm {
 ///
 /// # 返回
 /// 显示实际删除行数。
-#[route(POST)]
+#[page(POST "/delete_item")]
 async fn delete_item(cx: &Cx, Form(form): Form<DeleteItemForm>) -> Result<impl View> {
     let changed = crate::db::delete_item(cx, form.id).await?;
     Ok(view! {
