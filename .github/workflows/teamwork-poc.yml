@@ -62,7 +62,7 @@ jobs:
 
       - name: Install TeamWork POC dependencies
         working-directory: poc/topcoat-worker
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Audit npm dependencies
         working-directory: poc/topcoat-worker
