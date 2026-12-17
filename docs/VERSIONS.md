@@ -49,3 +49,39 @@ Adapter 仓库包含一个标记为 Experimental 的 D1 示例。该示例：
 - Cloudflare Rust 支持：<https://developers.cloudflare.com/workers/languages/rust/>
 
 这些是上游资料核实，不等于 TeamWork POC 已经通过。
+
+## Cloudflare 免费计划约束（2026-12-17 核实）
+
+以下为 Cloudflare 官方文档当前列出的 Free 计划额度，后续应在正式部署前重新核实：
+
+| 项目 | 免费额度 | 对 TeamWork 的影响 |
+|---|---:|---|
+| Worker 请求 | 100,000 次/天 | 20–100 人的内部系统初期通常有余量；需按活跃用户与页面请求量估算 |
+| Worker CPU 时间 | 10 ms/请求 | **主要风险**：官方说明较重的 SSR、认证和大请求解析可能达到 10–20 ms；必须测量实际首页、列表、登录和写入请求 |
+| Worker 内存 | 128 MB/Isolate | 需避免在请求中缓存大量任务或完整查询结果 |
+| Worker 子请求 | 50 次/请求 | D1、KV、外部 Fetch 等均需计入；应减少每请求数据库往返 |
+| D1 数据库数量 | 10 个/账户 | 单一 TeamWork 数据库足够 |
+| D1 单库容量 | 500 MB | 初期足够，但需控制审计记录、附件元数据和历史数据增长 |
+| D1 账户总存储 | 5 GB | 多库合计上限 |
+| D1 行读取 | 5,000,000 行/天 | 未索引查询会按扫描行数计量；列表查询必须设计索引和分页 |
+| D1 行写入 | 100,000 行/天 | INSERT、UPDATE、DELETE 均计入；批量更新需估算写入行数 |
+| D1 每次 Worker 调用查询数 | 50 次 | `batch()` 整体计为一次查询调用；应避免 N+1 查询 |
+| D1 单条 SQL 参数 | 100 个 | 单次语句参数数量上限 |
+| D1 单库并发 | 单线程执行 | 同一数据库查询排队；过载时会返回错误，需测试并发写入和重试策略 |
+
+### 工程判断
+
+1. 免费额度对 20–100 人的内部任务管理系统在请求量和存储量上看起来可行，但这只是容量初筛，不是生产可行性结论。
+2. 10 ms Worker CPU 是当前最重要的验证门槛。SSR + Session 校验 + D1 查询组合必须在真实 Worker CPU 指标中测量；不能用本地墙钟时间代替 CPU 时间。
+3. 列表接口必须分页并建立匹配索引；禁止无边界全表扫描。任务统计优先使用有范围的聚合查询，必要时再考虑预计算。
+4. 每个 HTTP 请求应控制 D1 查询往返次数；能安全组合的语句使用 Batch，但必须单独验证批处理失败语义。
+5. 免费计划超出 D1 每日行读取或写入额度后，当天后续查询会失败，数据不会因此丢失；应用需要提供明确错误处理与运营监控。
+6. 当前不建议为 20–100 人规模提前引入多数据库分片。先使用单库、索引、分页、合理查询和数据归档；只有实测出现吞吐或容量瓶颈后再评估拆分。
+
+### 官方来源
+
+- Workers 平台限制：<https://developers.cloudflare.com/workers/platform/limits/>
+- Workers 定价与免费额度（含 D1 行读写）：<https://developers.cloudflare.com/workers/platform/pricing/>
+- D1 限制与单库并发模型：<https://developers.cloudflare.com/d1/platform/limits/>
+- D1 免费额度超限行为：<https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/>
+
