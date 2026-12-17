@@ -1,8 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use teamwork_account_domain::{
-    AccountActor, AccountPolicyError, AccountRole, AccountStatus, ActorKind,
-    CreateAccountCommand, ManagerRelationError, Permission, authorize_account_creation,
-    validate_manager_change,
+    AccountActor, AccountPolicyError, AccountRole, AccountStatus, ActorKind, CreateAccountCommand,
+    ManagerRelationError, Permission, authorize_account_creation, validate_manager_change,
 };
 
 fn team_leader() -> AccountActor {
@@ -153,12 +152,7 @@ fn inactive_actor_and_inactive_manager_are_rejected() {
 
 #[test]
 fn manager_graph_rejects_self_reference_and_descendant_cycles() {
-    let graph = HashMap::from([
-        (10, None),
-        (20, Some(10)),
-        (30, Some(20)),
-        (40, Some(10)),
-    ]);
+    let graph = HashMap::from([(10, None), (20, Some(10)), (30, Some(20)), (40, Some(10))]);
 
     assert_eq!(
         validate_manager_change(20, Some(20), &graph),
