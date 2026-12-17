@@ -138,3 +138,14 @@ TeamWork 决策：
 - Topcoat Releases：<https://github.com/tokio-rs/topcoat/releases>
 - Adapter Repository：<https://github.com/kdcokenny/topcoat-cloudflare>
 - Adapter Compatibility：<https://github.com/kdcokenny/topcoat-cloudflare/blob/6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3/docs/compatibility.md>
+
+### Adapter 固定 commit 的上游 CI 证据
+
+固定 commit `6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3` 的 GitHub Checks 均为 success（2026-09-28）：
+
+- `check`：通过；上游工作流执行 format/lint/typecheck、单元测试、Playwright HTTP/浏览器集成测试、smoke tests、starter dry-run 和 `npm audit --audit-level=high`。
+- `consumer (22.23.3)`：通过。
+- `consumer (24.21.0)`：通过。
+- `Workers Builds: topcoat-cloudflare-starter`：通过。
+
+这证明固定版本在上游当时的 CI 环境中通过了其测试集；不代表 TeamWork 的业务代码、D1 远程行为或之后的 Topcoat 新版本兼容性已经验证。
