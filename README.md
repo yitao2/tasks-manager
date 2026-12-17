@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**Phase 0：技术可行性验证。** Rust + Topcoat + Cloudflare Workers + D1 的本地 Wasm、SSR、D1 CRUD/Batch、Session、用户隔离、Token 并发轮换、Playwright 浏览器交互和备份恢复 POC 已通过。远程 Cloudflare 部署、真实 CPU/并发指标和生产认证仍未验证，不能视为已完成生产验收。
+**Phase 0：远程验收进行中。** 本地 Rust/Wasm、SSR、D1 CRUD/Batch、Session、用户隔离、Token 并发轮换、Playwright 浏览器交互和备份恢复 POC 已通过。Cloudflare Worker 已私有部署，远程 API/D1 行为、平台 CPU/并发指标和正式身份认证尚未验收。详见[当前远程状态](docs/PHASE-0-CURRENT-STATUS.md)。
 
 ## 文档
 
@@ -12,6 +12,7 @@
 - [Phase 0 验证计划](docs/PHASE-0-PLAN.md)
 - [Phase 0 执行记录](docs/PHASE-0-TEST-RESULTS.md)
 - [Phase 0 Cloudflare 远程验证准备](docs/PHASE-0-CLOUDFLARE-REMOTE.md)
+- [Phase 0 当前远程状态](docs/PHASE-0-CURRENT-STATUS.md)
 - [版本兼容基线](docs/VERSIONS.md)
 - [技术决策记录](docs/DECISIONS.md)
 - [Topcoat Worker POC](poc/topcoat-worker/README.md)
