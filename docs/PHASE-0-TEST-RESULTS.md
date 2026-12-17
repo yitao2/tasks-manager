@@ -66,7 +66,7 @@
 | TeamWork POC #21 | PASS | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration、CRUD/Batch/回滚/乐观锁、Session 生命周期、42 个交错并发用户隔离请求、D1 SQL 导出恢复和逐表数据比较全部通过 |
 | TeamWork POC #24 | 已取消 | Session Token 并发轮换改为单条条件 UPDATE，并加入 20 个并发请求竞争测试；后续加入真实浏览器测试后被替代 |
 | TeamWork POC #23 | 已取消 | Playwright 浏览器安装与测试步骤修订期间，被后续 CI 提交替代 |
-| TeamWork POC #24 | 执行中 | Playwright Chromium 安装中；之后将执行真实浏览器表单、Cookie 属性、双用户 Session 和 Token 轮换回归，并重复本地 D1 备份恢复验证 |
+| TeamWork POC #24 | PASS | Playwright Chromium 真实表单交互、浏览器 Cookie 安全属性、双用户 Session/数据隔离、20 路同一旧 Token 并发轮换竞争（恰好一个成功）、Rust 格式/Clippy/Wasm 构建、D1 CRUD/Batch/回滚/乐观锁、SQL 导出恢复和逐表数据一致性全部通过 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
