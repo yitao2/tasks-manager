@@ -46,6 +46,8 @@ let db = topcoat_cloudflare::env(cx).d1("DB")?;
 - `D1Result::meta()`：可读取 changes、last_row_id、rows_read、rows_written 等元数据。
 - `run()`：只返回执行元数据，不读取行数据。
 
+实现注意：SDK 0.8.7 的 `D1Database::prepare()` 内部对底层 `prepare()` 调用使用 `unwrap()`。TeamWork 只使用编译期固定 SQL 模板；所有用户输入必须通过参数绑定传入，禁止拼接 SQL 字符串。
+
 ### 2.4 Batch
 
 `D1Database::batch(Vec<D1PreparedStatement>)` 返回与输入语句顺序一致的结果列表。
