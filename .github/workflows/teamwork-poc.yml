@@ -28,10 +28,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout TeamWork repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "24.15.0"
 
@@ -423,7 +423,7 @@ jobs:
           echo "D1 本地导出、恢复、表结构、索引和数据比较通过"
 
       - name: Upload TeamWork POC dependency lockfiles
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: teamwork-poc-lockfiles
           path: |
