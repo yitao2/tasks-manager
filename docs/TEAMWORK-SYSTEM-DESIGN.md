@@ -127,7 +127,7 @@ TeamWork 是一个面向单一公司的内部团队任务管理与工作进度�
 | 工作记录 | `/work-logs` | 第一版以任务进展记录为主 |
 | 个人统计 | `/reports/me` | 当前用户工作情况 |
 | 团队统计 | `/reports/team` | 授权团队数据分析 |
-| 用户管理 | `/admin/users` | 管理员创建和禁用账号 |
+| 用户管理 | `/admin/users` | 系统管理员全局管理；团队负责人按团队范围创建直属成员账号 |
 | 团队管理 | `/admin/teams` | 团队及成员管理 |
 | 系统配置 | `/admin/settings` | 基础配置与数据导出 |
 
@@ -331,7 +331,10 @@ WHERE id = ? AND version = ?;
 
 | 表 | 作用 |
 |---|---|
-| `users` | 用户账号、角色和状态 |
+| `users` | 用户账号、直属上级和状态 |
+| `roles` / `permissions` | 角色与权限定义 |
+| `user_roles` / `role_permissions` | 用户角色、角色权限关联 |
+| `audit_logs` | 账号、权限和敏感操作审计 |
 | `teams` | 团队 |
 | `team_members` | 用户与团队关系、团队角色 |
 | `projects` | 项目 |
