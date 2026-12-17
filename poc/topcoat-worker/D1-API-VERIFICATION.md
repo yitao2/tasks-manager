@@ -1,13 +1,13 @@
 # TeamWork D1 原生 Binding 验证记录
 
-> 状态：API 源码审查完成；本地运行与行为验证待执行  
+> 状态：D1 代码与 CI 场景已加入；等待最新 GitHub Actions 编译和本地行为验证  
 > 锁定 SDK：`worker = 0.8.7`，启用 `d1` feature
 
 ## 1. 结论
 
 TeamWork 不采用上游示例中的实验性 Toasty D1 driver。当前锁定的 `workers-rs 0.8.7` 已提供直接访问 Cloudflare D1 的 API，可以通过 Worker Binding 执行 SQL、绑定参数、读取结果和批处理。
 
-本节是对 `cloudflare/workers-rs` 的 `v0.8.7` 源码审查，不代表 TeamWork 已通过本地 D1 行为测试。
+本节同时记录 SDK 源码审查和 TeamWork POC 实现。代码已提交，但在最新 CI 成功前不标记为行为验证通过。
 
 ## 2. API 源码核实
 
@@ -65,7 +65,27 @@ CREATE TABLE IF NOT EXISTS poc_items (
 );
 ```
 
-## 4. 待执行测试
+## 4. TeamWork POC 已实现的验证路径
+
+代码位置：
+- `poc/topcoat-worker/src/db.rs`：D1 查询、参数绑定、CRUD、Batch、乐观锁和 Batch 回滚检查。
+- `poc/topcoat-worker/src/app.rs`：SSR 列表和服务端表单路由。
+- `poc/topcoat-worker/migrations/0001_create_poc_items.sql`：本地 D1 表结构。
+- `poc/topcoat-worker/wrangler.jsonc`：`DB` Binding 和 migrations 目录。
+
+当前 CI 在本地 Wrangler D1 上执行：
+1. 应用 migration。
+2. POST 创建记录，使用包含中文的参数值验证参数绑定。
+3. GET `/items`，验证新记录可读取并反序列化。
+4. 按 `id + version` 更新，检查 `changes=1`。
+5. 再使用旧版本更新，检查返回冲突且不覆盖新值。
+6. 使用 Batch 连续插入两条记录，检查两条语句均写入。
+7. Batch 中先插入合法记录，再插入违反 NOT NULL 的记录，检查前序写入是否回滚。
+8. 删除记录，检查 D1 执行结果。
+
+以上是自动化测试设计和代码实现，不是已通过结果；最终以 GitHub Actions 日志为准。
+
+## 5. 待执行测试
 
 | ID | 测试 | 验收标准 |
 |---|---|---|
@@ -80,7 +100,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | D1-09 | Migration | Wrangler 本地 migration 可重复执行 |
 | D1-10 | 数据隔离 | 后续接入 Session 后验证用户数据范围 |
 
-## 5. 乐观锁 SQL
+## 6. 乐观锁 SQL
 
 ```sql
 UPDATE poc_items
@@ -90,7 +110,7 @@ WHERE id = ? AND version = ?;
 
 更新后检查 `D1Result::meta()?.changes`。受影响行数为 0 时表示记录不存在或版本已变化，应用层应明确区分或统一返回并发冲突，不允许静默覆盖。
 
-## 6. 资料来源
+## 7. 资料来源
 
 - workers-rs 0.8.7 D1 API：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/d1/mod.rs>
 - workers-rs 0.8.7 Env Binding：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/env.rs>
