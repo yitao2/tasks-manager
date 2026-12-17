@@ -57,6 +57,11 @@ class TaskDomainMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.insert_task(task_no="T-002", source="client_supplied_admin")
 
+    def test_self_created_task_must_be_assigned_to_creator(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_task(source="self_created", creator_id=1, assignee_id=2)
+        self.insert_task(source="self_created", creator_id=1, assignee_id=1)
+
     def test_enforces_progress_and_terminal_status_invariants(self):
         with self.assertRaises(sqlite3.IntegrityError):
             self.insert_task(progress=101)
