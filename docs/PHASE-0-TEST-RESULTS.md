@@ -60,7 +60,8 @@
 | TeamWork POC #14 | 失败 | Session 代码已加入；CI 首次格式检查发现 app.rs/db.rs 格式差异 |
 | TeamWork POC #15 | 已取消 | 格式修复后开始构建；Cookie 提取脚本改用 cut 后重新触发 |
 | TeamWork POC #16 | 失败 | Session API、D1 持久化和路由宏均进入编译；发现局部变量 `items` 与 Topcoat `/items` 路由宏生成标识符冲突 |
-| TeamWork POC #17 | 排队中 | 已将 Session 列表局部变量改为 `user_items`，等待重新构建 |
+| TeamWork POC #17–#18 | 已取消 | 列表变量重命名和 CI 锁文件生成逻辑调整期间，被后续提交替代 |
+| TeamWork POC #19 | 执行中 | Cargo.lock 已存在时跳过重新生成；正在重新编译 Session + D1 实现，后续执行 Clippy、Migration 和 Session 行为测试 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
