@@ -115,8 +115,18 @@
 - 阶段：P0-B
 - 证据：GitHub Actions Run `50032202484` 的 native test 编译失败；`scrypt 0.12.0` 的 `Params::new` 实际签名为三个参数 `(log_n, r, p)`，初版误传第四个输出长度参数。
 - 根因：未按锁定版本 crate API 核对签名。
-- 处理：已按编译器诊断修正为三参数调用，提交 `210fe4c`；等待新 CI 验证。
+- 处理：已按编译器诊断修正为三参数调用，提交 `210fe4c`；对应 CI Run `50032339366` 正在排队/执行，尚未确认通过。
 - 影响：认证 benchmark 的 native compile/test 以及后续 Wasm build 暂停；任务领域工作线继续。
+- 用户决策：无。
+
+### BLK-010：任务领域日期校验新增后 rustfmt 门禁失败
+
+- 等级：B2（可自行修复）
+- 阶段：P0-F
+- 证据：GitHub Actions Run `50032695884` 的 Check formatting 发现日期边界测试断言应按多行格式排版。
+- 根因：手动补充日期测试时未按 rustfmt 输出格式化。
+- 处理：已再次根据 Runner 输出修正断言格式，提交 `be1db74`；更新提交 `d830d56` 的 CI 正在验证。
+- 影响：仅阻塞任务领域 CI；账号测试 Spec、D1 Schema 和认证 benchmark 继续推进。
 - 用户决策：无。
 
 ## 决策记录
