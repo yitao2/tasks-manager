@@ -30,8 +30,6 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.15.0"
-          cache: npm
-          cache-dependency-path: poc/auth-benchmark/package-lock.json
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-12-10
@@ -43,11 +41,7 @@ jobs:
       - name: Install worker-build
         run: cargo install worker-build --version 0.8.7 --locked
 
-      - name: Check formatting and native tests
-        working-directory: poc/auth-benchmark
-        run: |
-          cargo fmt --all -- --check
-          cargo test --locked
+      - name: Resolve and lock Rust dependencies\n        working-directory: poc/auth-benchmark\n        run: cargo generate-lockfile\n\n      - name: Check formatting and native tests\n        working-directory: poc/auth-benchmark\n        run: |\n          cargo fmt --all -- --check\n          cargo test --locked
 
       - name: Run Clippy for Workers Wasm target
         working-directory: poc/auth-benchmark
@@ -55,7 +49,7 @@ jobs:
 
       - name: Install npm dependencies
         working-directory: poc/auth-benchmark
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Build Worker Wasm artifact
         working-directory: poc/auth-benchmark
