@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use teamwork_account_domain::{
-    AccountActor, AccountPolicyError, AccountRole, AccountStatus, ActorKind, CreateAccountCommand,
+    AccountActor, AccountPolicyError, AccountRole, AccountStatus, CreateAccountCommand,
     ManagerRelationError, Permission, PermissionGrant, authorize_account_creation, validate_manager_change,
 };
 
@@ -8,8 +8,8 @@ fn team_leader() -> AccountActor {
     AccountActor {
         user_id: 20,
         status: AccountStatus::Active,
-        kind: ActorKind::TeamLeader,
-        managed_team_ids: HashSet::from([100]),
+        is_system_admin: false,
+        team_leader_team_ids: HashSet::from([100]),
         permissions: HashSet::from([PermissionGrant {
             permission: Permission::CreateDirectReport,
             team_id: Some(100),
@@ -97,7 +97,7 @@ fn team_scope_and_explicit_permission_are_both_required() {
     );
 
     let mut actor = team_leader();
-    actor.managed_team_ids = HashSet::from([100, 200]);
+    actor.team_leader_team_ids = HashSet::from([100, 200]);
     request.team_id = Some(200);
     assert_eq!(
         authorize_account_creation(
@@ -111,25 +111,24 @@ fn team_scope_and_explicit_permission_are_both_required() {
 }
 
 #[test]
-fn project_leader_and_member_cannot_create_login_accounts() {
-    for kind in [ActorKind::ProjectLeader, ActorKind::Member] {
-        let actor = AccountActor {
-            user_id: 30,
-            status: AccountStatus::Active,
-            kind,
-            managed_team_ids: HashSet::from([100]),
-            permissions: HashSet::from([Permission::CreateDirectReport]),
-        };
-        assert_eq!(
-            authorize_account_creation(
-                &actor,
-                &command(),
-                &HashSet::from([100]),
-                &HashSet::from([10, 20, 30]),
-            ),
-            Err(AccountPolicyError::PermissionDenied)
-        );
-    }
+fn non_team_leader_cannot_create_login_accounts() {
+    let actor = AccountActor {
+        user_id: 30,
+        status: AccountStatus::Active,
+        is_system_admin: false,
+        team_leader_team_ids: HashSet::new(),
+        permissions: HashSet::new(),
+    };
+    assert_eq!(
+        authorize_account_creation(
+            &actor,
+            &command(),
+            &HashSet::from([100]),
+            &HashSet::from([10, 20, 30]),
+        ),
+        Err(AccountPolicyError::TeamScopeDenied)
+    );
+
 }
 
 #[test]
@@ -149,8 +148,8 @@ fn inactive_actor_and_inactive_manager_are_rejected() {
     let admin = AccountActor {
         user_id: 10,
         status: AccountStatus::Active,
-        kind: ActorKind::SystemAdmin,
-        managed_team_ids: HashSet::new(),
+        is_system_admin: true,
+        team_leader_team_ids: HashSet::new(),
         permissions: HashSet::new(),
     };
     let mut request = command();
