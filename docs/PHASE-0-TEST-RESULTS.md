@@ -1,8 +1,8 @@
 # Phase 0 执行记录
 
 > 日期：2026-12-17  
-> 当前阶段：本地 Rust/Wasm、D1、Session、并发隔离、并发 Token 轮换、真实 Chromium 浏览器和备份恢复均已通过；远程 Worker/CPU 与正式认证待执行  
-> 总体状态：IN_PROGRESS（TeamWork POC #24 全部本地 CI 步骤通过；远程部署、生产认证和 Adapter 长期选型仍未验收）
+> 当前阶段：本地 Rust/Wasm、D1、Session、并发隔离、并发 Token 轮换、SQL/XSS/CSRF 安全回归、npm 审计、真实 Chromium 浏览器和备份恢复均已通过；RustSec 审计、远程 Worker/CPU 与正式认证待执行  
+> 总体状态：IN_PROGRESS（TeamWork POC #27 全部当前 CI 步骤通过；远程部署、生产认证和 Adapter 长期选型仍未验收）
 
 ## P0-A：环境与仓库检查
 
@@ -120,9 +120,8 @@ TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交
 
 ## 下一步执行顺序
 
-1. 增加 SQL 特殊字符参数绑定、HTML 输出转义和 Origin/CSRF 拒绝测试；补充 D1 恢复后的 schema/index 比较。
-2. 对 TeamWork 自身 Cargo.lock 执行 RustSec 依赖审计，并区分上游 worker-build 安装工具的已撤回依赖警告。
-3. 完成 Topcoat Cloudflare Adapter 长期维护风险决策：固定版本 fork、升级 Adapter 或替换为 workers-rs + SSR/HTMX。
-4. 选择正式认证路线（Cloudflare Access Free / 现有 OIDC / 应用内账号），并完成 POC 测试路由与模拟用户入口的远程隔离。
-5. 只有用户授权后，执行 Cloudflare 远程部署、真实浏览器访问、CPU/并发测量和远程备份恢复。
+1. 对 TeamWork 自身 Cargo.lock 执行 RustSec 依赖审计；区分上游 worker-build 安装工具的已撤回依赖警告。
+2. 完成 Topcoat Cloudflare Adapter 长期维护风险决策：固定版本 fork、升级 Adapter 或替换为 workers-rs + SSR/HTMX。
+3. 选择正式认证路线（Cloudflare Access Free / 现有 OIDC / 应用内账号），并完成 POC 测试路由与模拟用户入口的远程隔离。
+4. 只有用户授权后，执行 Cloudflare 远程部署、真实浏览器访问、CPU/并发测量和远程备份恢复。
 
