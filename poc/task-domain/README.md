@@ -5,7 +5,7 @@
 ## 当前实现
 
 - 任务状态机与 reopen 权限/原因校验。
-- Task / TaskUpdate / TaskEvent 领域实体，以及状态、优先级、来源、事件、通知类型的稳定持久化标识。
+- Task / TaskUpdate / TaskEvent / TaskNotification 领域实体，以及状态、优先级、来源、事件、通知类型的稳定持久化标识。
 - 任务进度范围及 todo/done 不变量。
 - 任务草稿标题、预计工时校验。
 - 进度负数/超范围检查，真实公历日期与闰年校验。
