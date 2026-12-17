@@ -74,9 +74,9 @@ CREATE INDEX idx_sessions_expires_at ON sessions(expires_at_ms);
 | SES-06 | 过期验证 | 过期记录不能建立登录态 | PASS（POC #19） |
 | SES-07 | Token 轮换 | 新 Token 可用，旧 TokenHash 被撤销 | PASS（POC #19） |
 | SES-08 | 请求隔离 | 两个用户的交错并发请求始终解析为各自用户 | PASS（POC #21，40 个循环并发请求 + 2 个基础并发请求） |
-| SES-09 | 并发 Token 轮换 | 同一旧 Cookie 的并发轮换最多一个成功；旧 Token 失效，只有成功响应的新 Token 有效 | 已修复为条件原子 UPDATE；POC #22 回归执行中 |
+| SES-09 | 并发 Token 轮换 | 同一旧 Cookie 的并发轮换最多一个成功；旧 Token 失效，只有成功响应的新 Token 有效 | 已修复为条件原子 UPDATE；POC #24 回归执行中 |
 
-当前实现已覆盖会话创建、当前用户解析、用户数据隔离、退出、过期和 Token 轮换的本地 HTTP smoke test。测试使用仅供 Phase 0 的模拟用户 ID，不包含真实账号密码校验；因此通过这些测试只证明 Session Token 与用户数据隔离链路，不代表完整认证已完成。最新完整回归运行：TeamWork POC #21 已通过。SES-08 在两个会话各自发起 20 个并发请求，并额外执行一组并发请求；所有响应均解析为对应会话用户。注意：这验证的是请求上下文隔离，不覆盖同一旧 Token 的并发轮换竞态；该问题已单独记录在 DEC-0011；代码已改为条件原子 UPDATE，并在失败时清理本次新 Cookie。SES-09 正由 POC #22 执行 20 路并发轮换回归。
+当前实现已覆盖会话创建、当前用户解析、用户数据隔离、退出、过期和 Token 轮换的本地 HTTP smoke test。测试使用仅供 Phase 0 的模拟用户 ID，不包含真实账号密码校验；因此通过这些测试只证明 Session Token 与用户数据隔离链路，不代表完整认证已完成。最新完整回归运行：TeamWork POC #21 已通过。SES-08 在两个会话各自发起 20 个并发请求，并额外执行一组并发请求；所有响应均解析为对应会话用户。注意：这验证的是请求上下文隔离，不覆盖同一旧 Token 的并发轮换竞态；该问题已单独记录在 DEC-0011；代码已改为条件原子 UPDATE，并在失败时清理本次新 Cookie。SES-09 正由 POC #24 执行 20 路并发轮换回归。
 
 ## 6. 上游资料
 
