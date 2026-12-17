@@ -80,6 +80,132 @@ fn has_reason(reason: Option<&str>) -> bool {
     reason.is_some_and(|value| !value.trim().is_empty())
 }
 
+/// 任务持久化后的领域实体。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Task {
+    /// 数据库内部主键。
+    pub id: i64,
+    /// 面向用户展示的唯一任务编号。
+    pub task_no: String,
+    /// 任务标题。
+    pub title: String,
+    /// 任务描述。
+    pub description: Option<String>,
+    /// 所属团队 ID。
+    pub team_id: i64,
+    /// 所属项目 ID；不属于项目时为空。
+    pub project_id: Option<i64>,
+    /// 创建者用户 ID。
+    pub creator_id: i64,
+    /// 唯一主要负责人用户 ID。
+    pub assignee_id: i64,
+    /// 任务来源。
+    pub source: TaskSource,
+    /// 当前任务状态。
+    pub status: TaskStatus,
+    /// 当前任务优先级。
+    pub priority: TaskPriority,
+    /// 当前进度，范围为 0..=100。
+    pub progress: u8,
+    /// 计划开始日期，格式为 YYYY-MM-DD。
+    pub start_date: Option<String>,
+    /// 当前截止日期，格式为 YYYY-MM-DD。
+    pub due_date: Option<String>,
+    /// 创建时的原始截止日期，延期时不覆盖。
+    pub original_due_date: Option<String>,
+    /// 预计耗时，单位为分钟。
+    pub estimate_minutes: Option<i64>,
+    /// 是否需要主管或项目负责人验收。
+    pub requires_review: bool,
+    /// 首次进入进行中状态的 UTC Unix 毫秒时间。
+    pub started_at: Option<i64>,
+    /// 最近一次进入已完成状态的 UTC Unix 毫秒时间。
+    pub completed_at: Option<i64>,
+    /// 乐观锁版本号。
+    pub version: i64,
+    /// 创建时间，UTC Unix 毫秒。
+    pub created_at: i64,
+    /// 最近更新时间，UTC Unix 毫秒。
+    pub updated_at: i64,
+    /// 逻辑归档时间，UTC Unix 毫秒。
+    pub archived_at: Option<i64>,
+}
+
+/// 一次任务进展提交。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TaskUpdate {
+    /// 进展记录主键。
+    pub id: i64,
+    /// 关联任务 ID。
+    pub task_id: i64,
+    /// 提交进展的用户 ID。
+    pub author_id: i64,
+    /// 更新前进度。
+    pub progress_before: u8,
+    /// 更新后进度。
+    pub progress_after: u8,
+    /// 本次完成内容。
+    pub content: String,
+    /// 当前阻塞原因。
+    pub blocker: Option<String>,
+    /// 下一步计划。
+    pub next_step: Option<String>,
+    /// 提交时间，UTC Unix 毫秒。
+    pub created_at: i64,
+}
+
+/// 任务事件类型。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TaskEventType {
+    /// 任务创建。
+    Created,
+    /// 负责人变更。
+    Assigned,
+    /// 任务状态变更。
+    StatusChanged,
+    /// 任务进度变更。
+    ProgressUpdated,
+    /// 截止日期变更。
+    DueDateChanged,
+    /// 首次完成。
+    CompletedFirst,
+    /// 重新打开后再次完成。
+    CompletedAgain,
+    /// 任务重新打开。
+    Reopened,
+    /// 进入阻塞状态。
+    Blocked,
+    /// 离开阻塞状态。
+    Unblocked,
+    /// 任务归档。
+    Archived,
+    /// 任务取消。
+    Cancelled,
+}
+
+/// 任务不可变事件记录。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TaskEvent {
+    /// 事件记录主键。
+    pub id: i64,
+    /// 关联任务 ID。
+    pub task_id: i64,
+    /// 执行操作的用户 ID。
+    pub actor_id: i64,
+    /// 事件类型。
+    pub event_type: TaskEventType,
+    /// 发生变化的字段名称。
+    pub field_name: Option<String>,
+    /// 变更前的值。
+    pub old_value: Option<String>,
+    /// 变更后的值。
+    pub new_value: Option<String>,
+    /// 操作原因。
+    pub reason: Option<String>,
+    /// 事件时间，UTC Unix 毫秒。
+    pub created_at: i64,
+}
+
 /// 任务优先级。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TaskPriority {
