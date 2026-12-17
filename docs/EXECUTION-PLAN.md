@@ -356,9 +356,9 @@ Commit message：
 3. 核查 Cloudflare Build Watch 与 GitHub workflow 的真实状态，记录未知项。
 4. 创建独立 `poc/auth-benchmark` scaffold 和 CI（只做本地/CI 构建，不部署）。
 5. 并行完成 benchmark 的 Rust/Wasm 候选实现和正确性测试。
-6. 并行完成认证/Session 测试 Spec、账号管理测试矩阵、任务与项目领域 Spec。
+6. 并行完成认证/Session 测试 Spec、账号管理测试矩阵、任务与项目领域 Spec、进度统计 Spec、站内通知 Spec。
 7. 对任务领域 Spec 中的团队负责人多负责人策略、通知原子性、reopen 权限等问题形成决策记录，不阻塞其他 Spec。
-8. 按 Spec 推进纯 Rust Domain 状态机、字段校验和独立单元测试；不依赖 KDF 的工作先行。
+8. 按 Spec 推进纯 Rust Domain 状态机、字段校验、Task/TaskUpdate/TaskEvent 实体、D1-compatible migration 和独立单元/集成测试；不依赖 KDF 的工作先行。
 9. 根据 CI 日志修复格式、编译、Clippy 和 Wasm 兼容问题；每次修复后检查最新运行。
 10. 在不触发远程部署的前提下完成尽可能多的本地与 CI 验收。
 11. 汇总真正需要用户决策的 B0/B1 卡点，给出方案和推荐。
