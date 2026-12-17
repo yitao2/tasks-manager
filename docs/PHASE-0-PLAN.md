@@ -1,6 +1,6 @@
 # TeamWork Phase 0：技术可行性验证方案
 
-> 版本：0.1.5 | 日期：2026-12-17 | 状态：本地 POC 全链路已通过；远程部署/CPU 与生产认证待执行
+> 版本：0.1.6 | 日期：2026-12-17 | 状态：本地 POC #29 全链路已通过；Run #30 回归执行中；远程部署/CPU 与生产认证待执行
 >
 > 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #29 已通过本地 Rust/Wasm、D1、Session、双用户并发隔离、Token 竞争、真实浏览器、安全回归、依赖审计和导出恢复验证；所有未经实测的能力均标记为“待验证”。
 
@@ -27,12 +27,12 @@ POC 只实现一个页面、一个服务端交互、一个 D1 表的 CRUD、最�
 
 | 项目 | 核实内容 | 状态 |
 |---|---|---|
-| Rust | 稳定版、MSRV、Wasm target | 待核实 |
-| Topcoat | Adapter 实际兼容版本 | 待核实 |
-| Cloudflare Adapter | 仓库、版本、维护状态、限制 | 待核实 |
-| `worker` crate | Adapter 锁定版本及 API | 待核实 |
-| Wrangler | 当前版本、配置格式 | 待核实 |
-| D1 | Binding、迁移、查询、Batch API | 待核实 |
+| Rust | 1.98.1、Edition 2024、wasm32-unknown-unknown | 本地 POC 已验证 |
+| Topcoat | 0.9.0 | 本地 POC 已验证 |
+| Cloudflare Adapter | topcoat-cloudflare 0.2.0，固定 commit 见执行记录 | 本地 POC 已验证；维护风险待治理 |
+| `worker` crate | 0.8.7 | 本地 POC 已验证 |
+| Wrangler | 4.142.0 | 本地 POC 已验证；远程部署待验证 |
+| D1 | 本地 Binding、迁移、CRUD、Batch、恢复 | 本地 POC 已验证；远程 D1 待验证 |
 
 版本策略：优先采用 Adapter 明确声明且实际测试的组合；固定 `Cargo.lock`、`package-lock.json` 和工具链版本；记录版本来源及验证证据。不得仅因上游发布新版本而单独升级依赖。
 
