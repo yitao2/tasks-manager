@@ -83,7 +83,7 @@ Run #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangle
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已提交，包含首页 SSR 与 POST 服务端路由。Run #8 已完成上游基线和 D1 本地验证，但在 TeamWork POC 构建阶段失败；日志定位为 Wrangler 配置缺少 Adapter 要求的 Text 模块规则。已在 `wrangler.jsonc` 增加 `rules: [{ type: Text, globs: [**/*.txt], fallthrough: true }]`，并在工作流中加入 `cargo generate-lockfile`。Run #17 正在验证这两项修复。TeamWork 自身 D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复尚未执行。
+TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。Run #26 将验证最新代码快照；目前这些新增行为尚未标记为通过。Session/权限隔离、部署资源验证和备份恢复仍待执行。
 
 特别说明：
 - 上游示例构建成功不等于 TeamWork POC 成功。
