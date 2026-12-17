@@ -95,3 +95,15 @@ BEFORE DELETE ON task_events
 BEGIN
     SELECT RAISE(ABORT, 'task_events are append-only');
 END;
+
+CREATE TRIGGER task_updates_no_update
+BEFORE UPDATE ON task_updates
+BEGIN
+    SELECT RAISE(ABORT, 'task_updates are append-only');
+END;
+
+CREATE TRIGGER task_updates_no_delete
+BEFORE DELETE ON task_updates
+BEGIN
+    SELECT RAISE(ABORT, 'task_updates are append-only');
+END;
