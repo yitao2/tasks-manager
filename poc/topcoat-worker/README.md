@@ -61,6 +61,7 @@ npm run build
 ```bash
 cargo fmt --all -- --check
 cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
+cargo audit --file Cargo.lock
 ```
 
 本地 Wrangler 使用本地 D1，不需要 Cloudflare 账户，不创建远程数据库或部署 Worker。
