@@ -1,7 +1,7 @@
 # Phase 0 执行记录
 
 > 日期：2026-12-17  
-> 当前阶段：P0-A 完成；P0-B 上游基线构建验证中；P0-C 至 P0-G 待执行  
+> 当前阶段：P0-A 完成；P0-B 上游基线构建与本地运行验证中；P0-C 至 P0-G 待执行  
 > 总体状态：IN_PROGRESS（GitHub Actions 联网 Runner 已可用；尚未完成 TeamWork 自身端到端 POC）
 
 ## P0-A：环境与仓库检查
@@ -37,12 +37,25 @@
 | Run | 结果 | 结论 |
 |---|---|---|
 | #4 | 失败 | 全局 npm 升级步骤缺少模块；尚未进入 Rust 构建 |
-| #5 | 失败 | Starter 构建步骤已执行；D1 构建调用错误地使用了不存在的 npm workspace |
-| #6 | 执行中 | 已修复 D1 构建调用，直接在 `examples/d1` 目录运行；等待结果 |
+| #5 | 失败 | D1 构建调用错误地使用了不存在的 npm workspace |
+| #6 | 执行中 | 修复 D1 构建目录调用；确认完整构建结果 |
+| #7 | 排队中 | 增加 D1 独立依赖安装、本地迁移、Worker HTTP smoke test 和 D1 创建/读取验证 |
 
-Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>
+- Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>
+- Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
 
-已确认 Run #6 的 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构建依赖和 npm 依赖安装步骤均成功。Starter 构建正在执行，D1 构建尚未开始。不能提前将 Run #6 标记为通过。
+Run #6 已确认 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构建依赖和根 workspace npm 依赖安装成功。Starter 构建曾处于执行中；D1 构建尚未确认结果。不能提前将 Run #6 标记为通过。
+
+### Run #7 新增验证步骤
+
+1. 在 `examples/d1` 目录单独执行 `npm ci`，避免把根 workspace 安装误当成 D1 示例自身依赖已安装。
+2. 编译 D1 示例。
+3. 通过 Wrangler 在本地应用 D1 migration。
+4. 启动本地 Worker。
+5. 请求 `/families` 验证 SSR 页面。
+6. 通过 HTTP POST 创建一条测试记录，再 GET 页面确认记录可读。
+
+该验证只使用 GitHub Actions Runner 的本地 workerd / D1，不创建 Cloudflare 远程资源。
 
 ### 上游 D1 示例源码审查
 
@@ -72,8 +85,8 @@ Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>
 
 ## 下一步执行顺序
 
-1. 完成 Run #6，确认 Starter 与 D1 两个示例的构建结果。
-2. 在 GitHub Actions 增加上游 D1 示例的本地运行验证：Wrangler 本地 D1 migration、启动 Worker、HTTP smoke test、停止进程。
+1. 获取 Run #6 / #7 结果，定位并修复实际构建或本地运行问题。
+2. 完成上游 D1 本地 migration、Worker SSR 和 CRUD smoke test。
 3. 基于验证结果建立 TeamWork 最小 Rust Worker / Topcoat 页面 POC，不复制上游完整业务示例。
 4. 验证 Worker 页面 SSR 与一次服务端交互。
 5. 直接使用 D1 Binding 实现最小 SQL CRUD、参数绑定、Batch 和乐观锁测试。
