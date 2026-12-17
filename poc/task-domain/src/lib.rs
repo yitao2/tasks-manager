@@ -103,13 +103,7 @@ mod tests {
     #[test]
     fn allows_normal_execution_flow() {
         assert_eq!(
-            validate_transition(
-                TaskStatus::Todo,
-                TaskStatus::InProgress,
-                false,
-                false,
-                None
-            ),
+            validate_transition(TaskStatus::Todo, TaskStatus::InProgress, false, false, None),
             Ok(())
         );
         assert_eq!(
@@ -156,16 +150,7 @@ mod tests {
             ),
             Err(TransitionError::InvalidTransition)
         );
-        assert_eq!(
-            validate_transition(
-                TaskStatus::InProgress,
-                TaskStatus::Done,
-                false,
-                false,
-                None
-            ),
-            Ok(())
-        );
+        assert_eq!(validate_transition(TaskStatus::InProgress, TaskStatus::Done, false, false, None), Ok(()));
     }
 
     #[test]
@@ -205,13 +190,7 @@ mod tests {
             Err(TransitionError::ReopenForbidden)
         );
         assert_eq!(
-            validate_transition(
-                TaskStatus::Done,
-                TaskStatus::InProgress,
-                false,
-                true,
-                None
-            ),
+            validate_transition(TaskStatus::Done, TaskStatus::InProgress, false, true, None),
             Err(TransitionError::ReasonRequired)
         );
         assert_eq!(
@@ -239,13 +218,7 @@ mod tests {
     #[test]
     fn rejects_unsupported_transitions() {
         assert_eq!(
-            validate_transition(
-                TaskStatus::Todo,
-                TaskStatus::Done,
-                false,
-                false,
-                None
-            ),
+            validate_transition(TaskStatus::Todo, TaskStatus::Done, false, false, None),
             Err(TransitionError::InvalidTransition)
         );
         assert_eq!(
@@ -266,17 +239,11 @@ mod tests {
             validate_progress(TaskStatus::Done, 99),
             Err(ProgressError::DoneMustBeComplete)
         );
-        assert_eq!(
-            validate_progress(TaskStatus::Done, 100),
-            Ok(())
-        );
+        assert_eq!(validate_progress(TaskStatus::Done, 100), Ok(()));
         assert_eq!(
             validate_progress(TaskStatus::Todo, 1),
             Err(ProgressError::TodoMustBeZero)
         );
-        assert_eq!(
-            validate_progress(TaskStatus::Blocked, 45),
-            Ok(())
-        );
+        assert_eq!(validate_progress(TaskStatus::Blocked, 45), Ok(()));
     }
 }
