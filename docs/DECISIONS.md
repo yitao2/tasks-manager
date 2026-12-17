@@ -154,6 +154,9 @@
   - Worker 级 Access 不支持 WebSocket；TeamWork 第一版不依赖 WebSocket，因此不是当前阻断项。
   - workers.dev 官方建议用于个人/爱好项目，不建议作为业务关键生产站点；它可以用于零成本技术验证，但生产上线前需评估自定义域名与业务连续性要求。
   - 官方文档：https://developers.cloudflare.com/workers/configuration/cloudflare-access/；https://developers.cloudflare.com/workers/configuration/routing/workers-dev/。
+  - Topcoat Adapter 的 Wrangler 配置启用了 Static Assets（`assets` binding）。Cloudflare 文档说明 `ctx.access` 在 Static Assets 内部 Router Worker 场景可能无法传递到用户 Worker；因此不能假定 Rust handler 可直接调用 `ctx.access`。
+  - Access 路线需要验证 `Cf-Access-Jwt-Assertion`：RS256 签名、issuer、应用 audience、exp/nbf，并按 `kid` 从 JWKS 取公钥；Cloudflare Access 默认约每 6 周轮换签名密钥。Rust Worker 0.8.7 没有现成的 `ctx.access` API，需验证 Web Crypto 实现或适配器 JS 层验证方案。
+  - 官方资料：https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/；https://developers.cloudflare.com/workers/configuration/cloudflare-access/。
 
 ## DEC-0015：在不破坏 Adapter 精确 Wrangler peer 约束的前提下修复 npm 高危传递依赖
 
