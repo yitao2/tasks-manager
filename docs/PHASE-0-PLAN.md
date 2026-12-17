@@ -147,10 +147,10 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-05 | Topcoat 交互 | POST 表单服务端交互成功 | PASS（HTTP smoke test；真实浏览器交互仍待验证） |
 | POC-06 | D1 CRUD | 增删改查成功 | PASS（TeamWork POC #12） |
 | POC-07 | D1 Batch | 多语句写入及失败回滚符合预期 | PASS（TeamWork POC #12） |
-| POC-08 | Cookie/Session | 创建、读取、撤销正确 | 已实现；等待最新完整 CI 回归 |
-| POC-09 | 权限隔离 | 两个测试用户无法读取彼此数据 | 已实现；等待最新完整 CI 回归 |
+| POC-08 | Cookie/Session | 创建、读取、Token 轮换、撤销和过期正确 | PASS（TeamWork POC #19） |
+| POC-09 | 用户数据隔离 | 两个测试用户无法读取彼此数据 | PASS（TeamWork POC #19） |
 | POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
-| POC-11 | 并发隔离 | 无请求状态串扰 | 待执行 |
+| POC-11 | 并发隔离 | 并发请求之间无当前用户状态串扰 | 待执行 |
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
 | POC-13 | 导出恢复 | 数据可恢复且一致 | 待执行 |
 
