@@ -17,11 +17,11 @@ jobs:
       - name: Checkout TeamWork repository
         uses: actions/checkout@v4
 
-      - name: Checkout Topcoat Cloudflare adapter
+      - name: Checkout pinned Topcoat Cloudflare adapter source
         uses: actions/checkout@v4
         with:
           repository: kdcokenny/topcoat-cloudflare
-          ref: main
+          ref: 6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3
           path: .phase0/topcoat-cloudflare
 
       - name: Set up Node.js
