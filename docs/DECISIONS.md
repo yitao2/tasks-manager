@@ -87,11 +87,11 @@
 ## DEC-0011：Session Token 轮换必须使用条件原子更新
 
 - 日期：2026-12-17
-- 状态：待实现与并发回归
-- 发现：当前实现使用 D1 Batch 先删除旧 TokenHash，再无条件插入新 TokenHash。两个并发请求若都在删除前通过旧会话校验，第二个 DELETE 即使影响 0 行，后续 INSERT 仍可能成功，造成同一个旧 Token 派生多个有效新会话。
-- 决策：改为单条条件 UPDATE，在同一 SQL 语句中将旧 TokenHash 原子替换为新 TokenHash，并同时约束旧 TokenHash、user_id、expires_at_ms > now；必须检查 changes == 1。零行更新视为会话已失效或已被其他请求轮换。
+- 状态：已实现；等待 TeamWork POC #22 并发回归
+- 发现：原实现使用 D1 Batch 先删除旧 TokenHash，再无条件插入新 TokenHash。两个并发请求若都在删除前通过旧会话校验，第二个 DELETE 即使影响 0 行，后续 INSERT 仍可能成功，造成同一个旧 Token 派生多个有效新会话。
+- 决策：已改为单条条件 UPDATE，在同一 SQL 语句中将旧 TokenHash 原子替换为新 TokenHash，并同时约束旧 TokenHash、user_id、expires_at_ms > now；检查 changes == 1。零行更新视为会话已失效或已被其他请求轮换。更新失败时清除本次响应中刚生成的新 Cookie，并尝试撤销旧 Token。
 - 原因：D1 单条 SQL 是原子执行边界；条件更新可将“验证旧会话”和“消费旧 Token”合并为数据库条件，避免 TOCTOU 窗口。
-- 验收：多个并发请求使用同一旧 Cookie 轮换时，最多一个请求成功；旧 Token 失效；只有成功响应对应的新 Token 可通过 D1 校验。
+- 验收：TeamWork POC #22 使用同一个旧 Cookie 发起 20 个并发轮换请求，必须恰好一个成功；旧 Token 和竞争失败 Token 不得建立有效会话；成功的新 Token 可用。
 
 ## DEC-0012：从 Cargo 锁文件中移除已撤回的依赖版本
 
