@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**Phase 0：技术可行性验证。** Rust + Topcoat + Cloudflare Workers + D1 的本地 Wasm、SSR、D1 CRUD/Batch、Session、用户隔离、并发请求隔离和备份恢复 POC 已通过；Playwright 真实浏览器与 Token 并发轮换竞争测试正在执行。远程 Cloudflare 部署、真实 CPU/并发指标和生产认证仍未验证，不能视为已完成生产验收。
+**Phase 0：技术可行性验证。** Rust + Topcoat + Cloudflare Workers + D1 的本地 Wasm、SSR、D1 CRUD/Batch、Session、用户隔离、Token 并发轮换、Playwright 浏览器交互和备份恢复 POC 已通过。远程 Cloudflare 部署、真实 CPU/并发指标和生产认证仍未验证，不能视为已完成生产验收。
 
 ## 文档
 
