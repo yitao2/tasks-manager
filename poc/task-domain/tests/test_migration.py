@@ -1,0 +1,98 @@
+from pathlib import Path
+import sqlite3
+import unittest
+
+MIGRATION = Path(__file__).parents[1] / "migrations" / "0001_task_domain.sql"
+
+
+class TaskDomainMigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.executescript(
+            """
+            CREATE TABLE users (id INTEGER PRIMARY KEY);
+            CREATE TABLE teams (id INTEGER PRIMARY KEY);
+            CREATE TABLE projects (id INTEGER PRIMARY KEY);
+            INSERT INTO users(id) VALUES (1), (2);
+            INSERT INTO teams(id) VALUES (10);
+            INSERT INTO projects(id) VALUES (20);
+            """
+        )
+        self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
+
+    def tearDown(self):
+        self.db.close()
+
+    def insert_task(self, **overrides):
+        values = {
+            "task_no": "T-001",
+            "title": "任务标题",
+            "team_id": 10,
+            "project_id": 20,
+            "creator_id": 1,
+            "assignee_id": 2,
+            "source": "manager_assigned",
+            "status": "todo",
+            "priority": "normal",
+            "progress": 0,
+            "created_at": 1,
+            "updated_at": 1,
+        }
+        values.update(overrides)
+        columns = ", ".join(values)
+        placeholders = ", ".join("?" for _ in values)
+        self.db.execute(
+            f"INSERT INTO tasks ({columns}) VALUES ({placeholders})",
+            tuple(values.values()),
+        )
+
+    def test_accepts_valid_task(self):
+        self.insert_task()
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 1)
+
+    def test_rejects_empty_title_and_invalid_enum(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_task(title="  ")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_task(task_no="T-002", source="client_supplied_admin")
+
+    def test_enforces_progress_and_terminal_status_invariants(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_task(progress=101)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_task(status="done", progress=99)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_task(status="todo", progress=10)
+
+    def test_enforces_positive_estimate_and_unique_task_number(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_task(estimate_minutes=0)
+        self.insert_task()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_task()
+
+    def test_task_events_are_append_only(self):
+        self.insert_task()
+        self.db.execute(
+            "INSERT INTO task_events(task_id, actor_id, event_type, created_at) "
+            "VALUES (1, 1, 'task.created', 1)"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE task_events SET event_type='tampered' WHERE id=1")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM task_events WHERE id=1")
+
+    def test_collaborator_membership_is_unique(self):
+        self.insert_task()
+        self.db.execute(
+            "INSERT INTO task_collaborators(task_id, user_id, created_at) VALUES (1, 2, 1)"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO task_collaborators(task_id, user_id, created_at) VALUES (1, 2, 2)"
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
