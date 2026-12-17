@@ -1,6 +1,6 @@
 # TeamWork Session API 验证记录
 
-> 状态：上游 API 源码审查完成；TeamWork Session + D1 持久化和本地回归用例已实现；最新 CI 正在验证。
+> 状态：TeamWork POC #19 已通过 Session 生命周期与双用户数据隔离；POC #20 正在验证交错并发请求隔离。
 
 ## 1. 核实结论
 
@@ -73,9 +73,9 @@ CREATE INDEX idx_sessions_expires_at ON sessions(expires_at_ms);
 | SES-05 | 撤销验证 | 退出后再次提交旧 Cookie，服务端识别为无效会话 | PASS（POC #19） |
 | SES-06 | 过期验证 | 过期记录不能建立登录态 | PASS（POC #19） |
 | SES-07 | Token 轮换 | 新 Token 可用，旧 TokenHash 被撤销 | PASS（POC #19） |
-| SES-08 | 请求隔离 | 并发请求之间没有共享当前用户状态 | 待执行 |
+| SES-08 | 请求隔离 | 两个用户的交错并发请求始终解析为各自用户 | CI 回归执行中（POC #20，40 个并发请求） |
 
-当前实现已覆盖会话创建、当前用户解析、用户数据隔离、退出、过期和 Token 轮换的本地 HTTP smoke test。测试使用仅供 Phase 0 的模拟用户 ID，不包含真实账号密码校验；因此通过这些测试只证明 Session Token 与用户数据隔离链路，不代表完整认证已完成。最新回归运行：TeamWork POC #19 已通过。SES-08 并发请求隔离仍待执行。
+当前实现已覆盖会话创建、当前用户解析、用户数据隔离、退出、过期和 Token 轮换的本地 HTTP smoke test。测试使用仅供 Phase 0 的模拟用户 ID，不包含真实账号密码校验；因此通过这些测试只证明 Session Token 与用户数据隔离链路，不代表完整认证已完成。最新完整回归运行：TeamWork POC #19 已通过。SES-08 已加入 TeamWork POC #20，使用两个会话各发起 20 个并发请求验证身份不串扰。
 
 ## 6. 上游资料
 
