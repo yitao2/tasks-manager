@@ -137,7 +137,7 @@
 
 - 日期：2026-12-17
 - 状态：待确认实际活跃用户数与现有身份提供商；不阻塞本地 POC
-- 发现：Cloudflare Zero Trust / Access Free 计划最多 50 个用户；Pay-as-you-go 为每用户每月 7 美元（按年付费），没有用户数上限。TeamWork 目标规模为 20–100 人，因此不能假设 Access 对全部目标用户永久免费。
+- 发现：Cloudflare Zero Trust / Access Free 计划最多 50 个用户；Pay-as-you-go 标价为 $7/用户/月（按年付费），没有用户数上限。TeamWork 目标规模为 20–100 人，因此不能假设 Access 对全部目标用户永久免费。官方页面的文案对超过 50 人后的计费口径仍需在实际开通前核实，不能直接据此估算总账单。
 - 方案：
   1. **Cloudflare Access Free**：适合不超过 50 名实际使用者；由边缘 Access 处理身份认证，应用验证 Access JWT。实施成本低，但超过 50 人就不满足零预算。
   2. **接入公司已有 OIDC 身份提供商**：如果公司已有 Microsoft Entra ID、Google Workspace 等身份服务，可由应用实现 OIDC 登录，避免新增 Cloudflare Access 席位费用；需验证现有租户是否允许应用注册及回调。
@@ -145,6 +145,8 @@
   4. **Cloudflare Access 付费计划**：可覆盖 51–100 人，但不符合当前零预算优先原则，除非用户明确接受费用。
 - 当前建议：若实际用户数不超过 50，优先评估 Access Free；若可能超过 50，优先检查是否有现成 OIDC 身份提供商，否则采用应用内认证并单独验证密码哈希 CPU 成本。不得在未选定身份方案前远程部署。
 - 参考：<https://www.cloudflare.com/plans/zero-trust-services/>
+
+- 官方定价复核（2026-12-17）：Cloudflare 页面将 Free 描述为最多 50 用户，Pay-as-you-go 显示 $7/用户/月、按年付费。详见 <https://www.cloudflare.com/plans/zero-trust-services/>。本项目按最保守口径把 50 人作为免费上限；超过后先确认实际计费人数和账单，不预设“只对第 51 人之后收费”。
 
 ## DEC-0015：在不破坏 Adapter 精确 Wrangler peer 约束的前提下修复 npm 高危传递依赖
 
