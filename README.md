@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**Phase 0：技术可行性验证。** 当前候选技术栈为 Rust + Topcoat + Cloudflare Workers + D1。Topcoat Cloudflare Adapter 尚未通过本项目 POC，不能视为已验证的生产方案。
+**Phase 0：技术可行性验证。** Rust + Topcoat + Cloudflare Workers + D1 的本地 Wasm、SSR、D1 CRUD/Batch、Session、用户隔离、并发请求隔离和备份恢复 POC 已通过。远程 Cloudflare 部署、真实 CPU/并发指标和生产认证仍未验证，不能视为已完成生产验收。
 
 ## 文档
 
