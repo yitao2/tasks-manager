@@ -2,7 +2,7 @@
 
 > 版本：0.1.1 | 日期：2026-12-17 | 状态：执行中（GitHub Actions 联网构建；本地 D1 与 Session POC 正在实现）
 >
-> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。所有未经实测的能力均标记为“待验证”。
+> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。D1 CRUD/Batch/乐观锁已通过本地 CI；Session 与用户隔离回归执行中；所有未经实测的能力均标记为“待验证”。
 
 ## 1. 验证目标
 
@@ -147,8 +147,8 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-05 | Topcoat 交互 | POST 表单服务端交互成功 | PASS（HTTP smoke test；真实浏览器交互仍待验证） |
 | POC-06 | D1 CRUD | 增删改查成功 | PASS（TeamWork POC #12） |
 | POC-07 | D1 Batch | 多语句写入及失败回滚符合预期 | PASS（TeamWork POC #12） |
-| POC-08 | Cookie/Session | 创建、读取、撤销正确 | 待实现；已核实 Topcoat Session API |
-| POC-09 | 权限隔离 | 测试用户无法越权 | 待执行 |
+| POC-08 | Cookie/Session | 创建、读取、撤销正确 | 已实现；等待最新完整 CI 回归 |
+| POC-09 | 权限隔离 | 两个测试用户无法读取彼此数据 | 已实现；等待最新完整 CI 回归 |
 | POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
 | POC-11 | 并发隔离 | 无请求状态串扰 | 待执行 |
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
