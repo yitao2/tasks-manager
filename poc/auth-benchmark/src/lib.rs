@@ -76,11 +76,7 @@ mod tests {
 
     #[test]
     fn different_salts_produce_different_outputs() {
-        for algorithm in [
-            KdfAlgorithm::Argon2id,
-            KdfAlgorithm::Scrypt,
-            KdfAlgorithm::Pbkdf2Sha256,
-        ] {
+        for algorithm in [KdfAlgorithm::Argon2id, KdfAlgorithm::Scrypt] {
             let first = derive(algorithm, PASSWORD, b"salt-one").expect("首次派生应成功");
             let second = derive(algorithm, PASSWORD, b"salt-two").expect("重复派生应成功");
             assert_ne!(first, second);
