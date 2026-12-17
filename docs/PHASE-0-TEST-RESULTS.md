@@ -2,7 +2,7 @@
 
 > 日期：2026-12-17  
 > 当前阶段：本地 Rust/Wasm、D1、Session、并发隔离、并发 Token 轮换、SQL/XSS/CSRF 安全回归、npm/RustSec 审计、真实 Chromium 浏览器和备份恢复均已通过；远程 Worker/CPU 与正式认证待执行  
-> 总体状态：IN_PROGRESS（TeamWork POC #27 全部当前 CI 步骤通过；远程部署、生产认证和 Adapter 长期选型仍未验收）
+> 总体状态：IN_PROGRESS（TeamWork POC #28 全部本地 CI 步骤通过；远程部署、生产认证和 Adapter 长期选型仍未验收）
 
 ## P0-A：环境与仓库检查
 
@@ -67,6 +67,11 @@
 | TeamWork POC #24 | 已取消 | Session Token 并发轮换改为单条条件 UPDATE，并加入 20 个并发请求竞争测试；后续加入真实浏览器测试后被替代 |
 | TeamWork POC #23 | 已取消 | Playwright 浏览器安装与测试步骤修订期间，被后续 CI 提交替代 |
 | TeamWork POC #24 | PASS | Playwright Chromium 真实表单交互、浏览器 Cookie 安全属性、双用户 Session/数据隔离、20 路同一旧 Token 并发轮换竞争（恰好一个成功）、Rust 格式/Clippy/Wasm 构建、D1 CRUD/Batch/回滚/乐观锁、SQL 导出恢复和逐表数据一致性全部通过 |
+| TeamWork POC #25 | 已取消 | 增加 SQL 特殊字符、XSS/CSRF 和 npm audit 检查期间，被后续依赖修复提交替代 |
+| TeamWork POC #26 | 失败 | npm audit 检出 6 项 High（sharp、undici、ws 传递依赖）；通过固定修复版本的 npm overrides 处理，未关闭审计 |
+| TeamWork POC #27 | PASS | npm audit 报告 0 vulnerabilities；Wasm Release、Clippy、D1 Migration、SQL 特殊字符参数绑定、XSS 输出转义、跨 Origin POST 拒绝、20 路并发 Token 轮换、Playwright 浏览器、D1 数据/表结构/索引恢复比对全部通过 |
+| TeamWork POC #28 | PASS | cargo-audit 0.23.0 扫描 210 个 Rust crate，无漏洞；存在 1 条允许的未维护警告 RUSTSEC-2026-0543（chrono 0.4.46，由 worker 0.8.7 引入，见 DEC-0016）。Wasm、Clippy、D1 Migration、完整 smoke 和 D1 恢复全部通过 |
+
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
@@ -104,7 +109,16 @@ Run #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangle
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。POC #21 已通过 Rust/Wasm 构建、Clippy、D1 Migration、SSR/POST、CRUD、Batch、失败回滚、乐观锁、Session Cookie/TokenHash、双用户数据隔离、Token 生命周期、42 个交错并发请求，以及 D1 导出、恢复到独立本地数据库和三张业务表的数据比较。该结果仅证明本地 Wrangler/workerd 行为，不代表真实浏览器、远程 D1、远程 Worker CPU 或生产认证已通过。
+TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。POC #28 已通过 npm audit（0 vulnerabilities）、cargo-audit（0 漏洞，另有 1 条 chrono 未维护 warning）、Rust/Wasm Release、Clippy、D1 Migration、SSR/POST、CRUD、SQL 特殊字符参数绑定、Batch/失败回滚、乐观锁、Session Cookie/TokenHash、双用户隔离、20 路并发 Token 轮换、XSS/CSRF、Playwright Chromium 浏览器和 D1 导出恢复（表结构、索引及三张业务表数据一致）。该结果仅证明本地 Wrangler/workerd 行为，不代表远程 D1、远程 Worker CPU 或正式认证已通过。
+
+### Run #28 额外观察
+
+- npm audit 报告 0 vulnerabilities。通过 npm overrides 固定 sharp 0.35.5、undici 7.30.4、ws 8.23.0，保留 Adapter 对 Wrangler 4.142.0 的精确 peer 约束。
+- cargo audit 扫描 210 个 crate，没有漏洞；唯一 warning 是 chrono 0.4.46 unmaintained（RUSTSEC-2026-0543），由 worker 0.8.7 引入，当前没有 fixed upgrade，详见 DEC-0016。
+- SQL 特殊字符 D1 O'Reilly; DROP TABLE poc_items; -- 被原样存储；XSS payload 被当作文本渲染；跨 Origin POST 被拒绝。
+- 同一旧 Token 的 20 路并发轮换恰好一个成功；旧 Token 失效，成功的新 Token 可用。
+- Playwright 验证真实 Chromium 页面交互、HttpOnly/Secure/SameSite Cookie、双用户数据隔离、Token 轮换和退出。
+- D1 导出恢复比较表结构、索引及 poc_items、poc_sessions、poc_user_items 三张表数据一致。
 
 ### Run #21 额外观察
 
@@ -120,8 +134,8 @@ TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交
 
 ## 下一步执行顺序
 
-1. 对 TeamWork 自身 Cargo.lock 执行 RustSec 依赖审计；区分上游 worker-build 安装工具的已撤回依赖警告。
+1. 更新 GitHub Actions 至原生 Node 24 的稳定版本，消除 Node 20 运行时弃用警告。
 2. 完成 Topcoat Cloudflare Adapter 长期维护风险决策：固定版本 fork、升级 Adapter 或替换为 workers-rs + SSR/HTMX。
 3. 选择正式认证路线（Cloudflare Access Free / 现有 OIDC / 应用内账号），并完成 POC 测试路由与模拟用户入口的远程隔离。
-4. 只有用户授权后，执行 Cloudflare 远程部署、真实浏览器访问、CPU/并发测量和远程备份恢复。
+4. 只有用户授权后，执行 Cloudflare 远程部署、CPU/并发测量和远程备份恢复。
 
