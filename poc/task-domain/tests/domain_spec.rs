@@ -48,3 +48,57 @@ fn specification_requires_reason_when_review_is_rejected() {
         Err(TransitionError::ReasonRequired)
     );
 }
+
+#[test]
+fn specification_enforces_progress_range_and_terminal_invariants() {
+    use teamwork_task_domain::{ProgressError, validate_progress};
+
+    assert_eq!(validate_progress(Todo, -1), Err(ProgressError::OutOfRange));
+    assert_eq!(validate_progress(InProgress, 101), Err(ProgressError::OutOfRange));
+    assert_eq!(
+        validate_progress(Done, 99),
+        Err(ProgressError::DoneMustBeComplete)
+    );
+    assert_eq!(validate_progress(Done, 100), Ok(()));
+    assert_eq!(
+        validate_progress(Todo, 1),
+        Err(ProgressError::TodoMustBeZero)
+    );
+}
+
+#[test]
+fn specification_accepts_only_real_iso_calendar_dates() {
+    use teamwork_task_domain::{DateError, validate_iso_date};
+
+    assert_eq!(validate_iso_date("2024-02-29"), Ok(()));
+    assert_eq!(validate_iso_date("1900-02-29"), Err(DateError::OutOfRange));
+    assert_eq!(validate_iso_date("2025-04-31"), Err(DateError::OutOfRange));
+    assert_eq!(validate_iso_date("2025-4-30"), Err(DateError::InvalidFormat));
+}
+
+#[test]
+fn specification_rejects_invalid_task_drafts() {
+    use teamwork_task_domain::{TaskDraft, TaskDraftError, validate_task_draft};
+
+    assert_eq!(
+        validate_task_draft(&TaskDraft {
+            title: " ",
+            estimate_minutes: None,
+        }),
+        Err(TaskDraftError::EmptyTitle)
+    );
+    assert_eq!(
+        validate_task_draft(&TaskDraft {
+            title: "任务",
+            estimate_minutes: Some(0),
+        }),
+        Err(TaskDraftError::InvalidEstimate)
+    );
+    assert_eq!(
+        validate_task_draft(&TaskDraft {
+            title: "任务",
+            estimate_minutes: Some(20),
+        }),
+        Ok(())
+    );
+}
