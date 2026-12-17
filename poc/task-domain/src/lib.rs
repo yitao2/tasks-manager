@@ -163,7 +163,7 @@ fn parse_date_part(bytes: &[u8]) -> Option<u32> {
         if !byte.is_ascii_digit() {
             return None;
         }
-        Some(value * 10 + u32::from(byte - b'0'))
+        Some(value * 10 + u32::from(*byte - b'0'))
     })
 }
 
