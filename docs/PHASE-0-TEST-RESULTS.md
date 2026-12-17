@@ -39,15 +39,15 @@
 | #4 | 失败 | 全局 npm 升级步骤缺少模块；尚未进入 Rust 构建 |
 | #5 | 失败 | D1 构建调用错误地使用了不存在的 npm workspace |
 | #6 | PASS | 上游 Starter 和实验性 D1 示例均完成 Wasm 构建；未执行本地 D1 迁移/CRUD |
-| #7 | 执行中 | 上游 Starter 已完成构建；D1 示例构建中，后续执行本地迁移和 CRUD smoke test |
+| #7 | PASS | 上游 Starter 与实验性 D1 示例构建成功；本地迁移、Worker SSR、POST 创建和 GET 读取均通过 |
 | #8–#10 | 执行中 | TeamWork POC CI 迭代期间产生的旧运行；包含早期代码快照，不作为最终验收依据 |\n| #11 | 已取消 | 被并发控制策略取消，避免继续消耗重复构建资源 |\n| #12 | 执行中 | 当前包含 POC 构建、SSR/POST smoke test 和依赖锁文件 artifact 上传 |\n| #13 | 排队中 | 增加本地 Worker HTTP 请求超时保护，作为最新工作流版本 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
 
-Run #6 已成功完成 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构建依赖、根 workspace npm 依赖安装，以及上游 Starter 和实验性 D1 示例构建。日志显示 D1 构建产物已生成并输出 `Ready: .topcoat-cloudflare/dist`。这只证明上游示例在锁定版本下可构建，不证明 D1 本地运行、迁移或 CRUD 已通过。
+Run #6 已成功完成 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构建依赖、根 workspace npm 依赖安装，以及上游 Starter 和实验性 D1 示例构建。日志显示 D1 构建产物已生成并输出 `Ready: .topcoat-cloudflare/dist`。\n\nRun #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangler 本地迁移成功；本地 Worker `/families` SSR 请求成功；HTTP POST 创建记录返回预期的 `303`；随后 GET 页面能读取到刚创建的 `Phase0 CI Family`。该结果证明上游示例的本地 D1 基础链路可运行，但不代表 TeamWork 自身 D1 代码、远程 D1 或认证已验证。
 
-### Run #7 新增验证步骤
+### Run #7 已通过的验证步骤
 
 1. 在 `examples/d1` 目录单独执行 `npm ci`，避免把根 workspace 安装误当成 D1 示例自身依赖已安装。
 2. 编译 D1 示例。
@@ -56,7 +56,7 @@ Run #6 已成功完成 Runner、仓库 checkout、Node、Rust/Wasm target、Linu
 5. 请求 `/families` 验证 SSR 页面。
 6. 通过 HTTP POST 创建一条测试记录，再 GET 页面确认记录可读。
 
-该验证只使用 GitHub Actions Runner 的本地 workerd / D1，不创建 Cloudflare 远程资源。
+该验证只使用 GitHub Actions Runner 的本地 workerd / D1，不创建 Cloudflare 远程资源。Run #7 的上述步骤全部成功。
 
 ### 上游 D1 示例源码审查
 
@@ -76,7 +76,7 @@ Run #6 已成功完成 Runner、仓库 checkout、Node、Rust/Wasm target、Linu
 
 ## P0-C 至 P0-G
 
-尚未执行 TeamWork 自身的页面交互、D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复。
+TeamWork 自身的最小 Rust Worker POC 已提交，包含首页 SSR 与 POST 服务端路由；正在通过最新 Run #13 验证构建和 HTTP smoke test。TeamWork 自身 D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复尚未执行。
 
 特别说明：
 - 上游示例构建成功不等于 TeamWork POC 成功。
