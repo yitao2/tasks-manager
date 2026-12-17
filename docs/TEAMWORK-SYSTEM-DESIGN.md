@@ -346,13 +346,17 @@ WHERE id = ? AND version = ?;
 **users**
 
 - `id` INTEGER PRIMARY KEY
+- `auth_issuer` TEXT NOT NULL
+- `auth_subject` TEXT NOT NULL
 - `username` TEXT UNIQUE NOT NULL
+- `email` TEXT NOT NULL
 - `display_name` TEXT NOT NULL
-- `password_hash` TEXT NOT NULL
+- `password_hash` TEXT NULL（仅应用内账号使用）
 - `global_role` TEXT NOT NULL（`admin` / `member`）
 - `status` TEXT NOT NULL（`active` / `disabled`）
-- `force_password_reset` INTEGER NOT NULL DEFAULT 1
+- `force_password_reset` INTEGER NOT NULL DEFAULT 0（仅应用内账号使用）
 - `created_at`, `updated_at` INTEGER NOT NULL
+- 对 `(auth_issuer, auth_subject)` 建唯一约束；邮箱只作为联系/展示字段，不作为唯一身份主键。
 
 **teams**
 
@@ -603,34 +607,42 @@ Topcoat 负责页面、组件和浏览器交互；业务规则放在独立 Domai
 
 ## 9. 认证与安全
 
-### 9.1 账号策略
+### 9.1 身份认证与账号策略
 
-- 不开放公开注册。
-- 系统管理员手动创建账号。
-- 新账号首次登录必须修改初始密码。
-- 支持禁用账号、重置密码和撤销会话。
-- 禁用用户后，其现有会话必须立即拒绝访问。
+身份认证提供方尚未最终选定，必须支持以下候选路线：
 
-### 9.2 Session
+- Cloudflare Access：由边缘层完成登录和访问控制，Worker 验证可信 Access 身份。
+- 现有 OIDC：复用组织已有的 Microsoft Entra ID、Google Workspace 或其他身份提供方。
+- 应用内账号：由 TeamWork 自己管理密码、登录、重置和会话，仅在没有可复用 IdP 时采用。
 
-建议采用服务端会话：
+统一要求：
 
-- 使用密码学安全随机数生成 Session Token。
-- 数据库只存 Token Hash。
-- Cookie 设置 `HttpOnly`、`Secure`、`SameSite=Lax`。
-- 设定过期时间并允许适度续期。
-- 注销时撤销会话。
-- 登录成功后轮换 Token，避免 Session Fixation。
+- 不开放公开注册；管理员将已认证的外部身份绑定到 TeamWork 用户。
+- 以 `(auth_issuer, auth_subject)` 识别外部身份，不把 email 当作稳定主键。
+- 用户禁用状态由 TeamWork 自身检查；即使外部 IdP 仍认为用户有效，也必须拒绝已禁用的本地用户。
+- 不同认证提供方最终都转换为同一内部 UserId 和权限模型。
 
-Topcoat Session Token 能力不等于完整用户认证系统。用户、密码、会话持久化、过期和禁用逻辑由应用实现。
+### 9.2 Session 与身份上下文
 
-### 9.3 密码存储
+不要在认证路线未定时默认同时维护 Access Session 和 Topcoat Session，避免重复登录态。
 
-禁止使用明文密码、普通 SHA-256 或无盐哈希保存密码。
+- Cloudflare Access 路线优先复用 Access 的边缘认证会话；Worker 必须验证/可信地读取 Access 身份，再映射到本地 UserId。
+- OIDC 或应用内账号路线可使用 Topcoat Session：密码学安全随机 Token、数据库只存 Token Hash、Cookie 使用 `HttpOnly`、`Secure`、`SameSite=Lax`，支持过期、撤销和轮换。
+- 每个请求都从可信身份映射得到内部 UserId；禁止从表单、URL 或客户端状态直接接受 user_id。
+- 每个请求检查本地用户状态和权限，不能只检查外部 Token 或 Cookie 是否存在。
 
-在 Workers 环境中，密码哈希算法必须通过 Wasm/Runtime 兼容性和 CPU 用量验证。优先评估 Workers Web Crypto 支持的密码派生算法；也可以评估 Argon2id 的 Wasm 实现，但必须测试 10ms CPU 免费限制和实际安全参数。
+Topcoat Session 只解决会话 Token 管理，不等于完整身份认证系统。
 
-最终算法、参数、盐格式和升级策略必须在 Phase 0/认证 POC 中确定，并参考当时最新的 OWASP 指南。不能为了满足 CPU 限制而降到不安全的参数。
+### 9.3 密码存储（仅应用内账号路线）
+
+如果最终采用外部 Access/OIDC，TeamWork 不保存用户密码。
+
+如果采用应用内账号：
+
+- 禁止明文密码、普通 SHA-256 或无盐哈希。
+- 在 Workers 环境中验证密码哈希算法的 Wasm/Runtime 兼容性和 CPU 用量；优先评估 Web Crypto 支持的密码派生算法，也可评估 Argon2id Wasm。
+- 必须同时满足 OWASP 安全参数和 Cloudflare CPU 限额；不能为了满足 10ms CPU 限制而降到不安全参数。
+- 在选择该路线前，先完成算法、参数、盐格式、密码重置和登录速率限制的独立 POC。
 
 ### 9.4 Web 安全
 
