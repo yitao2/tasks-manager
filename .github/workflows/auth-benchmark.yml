@@ -38,9 +38,6 @@ jobs:
           targets: wasm32-unknown-unknown
           components: rustfmt, clippy
 
-      - name: Install worker-build
-        run: cargo install worker-build --version 0.8.7 --locked
-
       - name: Resolve and lock Rust dependencies
         working-directory: poc/auth-benchmark
         run: cargo generate-lockfile
@@ -54,6 +51,9 @@ jobs:
       - name: Run Clippy for Workers Wasm target
         working-directory: poc/auth-benchmark
         run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
+
+      - name: Install worker-build
+        run: cargo install worker-build --version 0.8.7 --locked
 
       - name: Install npm dependencies
         working-directory: poc/auth-benchmark
