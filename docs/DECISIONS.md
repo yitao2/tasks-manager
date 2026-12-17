@@ -138,3 +138,18 @@
   4. **Cloudflare Access 付费计划**：可覆盖 51–100 人，但不符合当前零预算优先原则，除非用户明确接受费用。
 - 当前建议：若实际用户数不超过 50，优先评估 Access Free；若可能超过 50，优先检查是否有现成 OIDC 身份提供商，否则采用应用内认证并单独验证密码哈希 CPU 成本。不得在未选定身份方案前远程部署。
 - 参考：<https://www.cloudflare.com/plans/zero-trust-services/>
+
+## DEC-0015：在不破坏 Adapter 精确 Wrangler peer 约束的前提下修复 npm 高危传递依赖
+
+- 日期：2026-12-17
+- 状态：待 CI 验证
+- 发现：POC #26 的 npm audit 报告 6 项 High，依赖链来自 Wrangler 4.142.0 → Miniflare → sharp / undici / ws。Adapter 0.2.0 的 peerDependencies 将 Wrangler 精确锁定为 4.142.0，因此直接升级 Wrangler 会违反 Adapter 声明的兼容约束。
+- 上游修复版本：
+  - sharp：0.35.5（修复 librsvg CVE-2026-96889）。
+  - undici：7.30.4（包含 2026-12-04 的多项安全修复）。
+  - ws：8.23.0（修复自动 Pong 缓冲导致的内存耗尽）。
+- 决策：先在 TeamWork POC 的 npm `overrides` 中对这三个传递依赖固定到修复版本，保留 Wrangler 4.142.0 与 Adapter 0.2.0 的精确 peer 约束；执行 npm audit、Wasm 构建、Clippy、D1 和浏览器全回归。
+- 失败退路：
+  1. 若 overrides 造成兼容问题，升级/维护 Adapter fork，将 peerDependencies 更新到经过验证的 Wrangler 版本。
+  2. 若 Adapter 与新版 Wrangler 无法稳定兼容，重新评估 workers-rs + Rust SSR/HTMX 替代路线。
+- 说明：这些漏洞位于本地构建/模拟器工具链，不等同于 TeamWork Worker 运行时依赖漏洞；但开发工具会处理本地请求和资产，不能直接忽略。未经审计通过，不将此工具链用于生产部署。
