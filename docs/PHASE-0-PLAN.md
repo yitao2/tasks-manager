@@ -1,6 +1,6 @@
 # TeamWork Phase 0：技术可行性验证方案
 
-> 版本：0.1.1 | 日期：2026-12-17 | 状态：执行中（环境阻塞）
+> 版本：0.1.1 | 日期：2026-12-17 | 状态：执行中（GitHub Actions 联网构建；本地 D1 与 Session POC 正在实现）
 >
 > 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。所有未经实测的能力均标记为“待验证”。
 
@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 - 每个请求独立获取 Environment Binding。
 - 不把当前用户或请求级可变状态放进全局 Router 状态。
 - 验证 Cookie 属性：Secure、HttpOnly、SameSite。
-- 验证会话创建、读取、过期、撤销。
+- 使用 Topcoat Session API：`session::start/token_hash/stop/refresh/rotate`；由 Topcoat 生成 32 字节随机 Token 并通过默认安全 Cookie 传输。\n- D1 只存 SHA-256 TokenHash、user_id 和 expires_at；绝不持久化原始 Token。\n- 每次请求按 TokenHash 查询 D1，并校验 expires_at；用户 ID 必须从服务端会话记录取得，不能信任客户端提交。\n- 验证会话创建、读取、过期、撤销、轮换。
 - 用两个测试用户验证数据隔离。
 - 独立评估密码哈希算法安全性和 Worker CPU 成本，不自行设计密码算法。
 
@@ -134,14 +134,14 @@ CREATE TABLE IF NOT EXISTS poc_items (
 
 | ID | 测试 | 通过标准 | 状态 |
 |---|---|---|---|
-| POC-01 | 工具链 | 版本可复现 | 待执行 |
+| POC-01 | 工具链 | 版本可复现 | PASS（GitHub Actions） |
 | POC-02 | Wasm 编译 | Release 构建成功 | 待执行 |
 | POC-03 | Worker 启动 | 本地运行成功 | 待执行 |
 | POC-04 | SSR | 页面正确返回 | 待执行 |
 | POC-05 | Topcoat 交互 | 浏览器交互成功 | 待执行 |
-| POC-06 | D1 CRUD | 增删改查成功 | 待执行 |
-| POC-07 | D1 Batch | 原子性符合预期 | 待执行 |
-| POC-08 | Cookie/Session | 创建、读取、撤销正确 | 待执行 |
+| POC-06 | D1 CRUD | 增删改查成功 | TeamWork POC 已实现，等待 Run #26 |
+| POC-07 | D1 Batch | 原子性符合预期 | TeamWork POC 已实现，等待 Run #26 |
+| POC-08 | Cookie/Session | 创建、读取、撤销正确 | 待实现；已核实 Topcoat Session API |
 | POC-09 | 权限隔离 | 测试用户无法越权 | 待执行 |
 | POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
 | POC-11 | 并发隔离 | 无请求状态串扰 | 待执行 |
