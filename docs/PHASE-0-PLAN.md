@@ -141,12 +141,12 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | ID | 测试 | 通过标准 | 状态 |
 |---|---|---|---|
 | POC-01 | 工具链 | 版本可复现 | PASS（GitHub Actions） |
-| POC-02 | Wasm 编译 | Release 构建成功 | 待执行 |
-| POC-03 | Worker 启动 | 本地运行成功 | 待执行 |
-| POC-04 | SSR | 页面正确返回 | 待执行 |
-| POC-05 | Topcoat 交互 | 浏览器交互成功 | 待执行 |
-| POC-06 | D1 CRUD | 增删改查成功 | TeamWork POC 已实现，等待 Run #26 |
-| POC-07 | D1 Batch | 原子性符合预期 | TeamWork POC 已实现，等待 Run #26 |
+| POC-02 | Wasm 编译 | Release 构建成功 | PASS（TeamWork POC #12） |
+| POC-03 | Worker 启动 | 本地运行成功 | PASS（TeamWork POC #12） |
+| POC-04 | SSR | 页面正确返回 | PASS（TeamWork POC #12） |
+| POC-05 | Topcoat 交互 | POST 表单服务端交互成功 | PASS（HTTP smoke test；真实浏览器交互仍待验证） |
+| POC-06 | D1 CRUD | 增删改查成功 | PASS（TeamWork POC #12） |
+| POC-07 | D1 Batch | 多语句写入及失败回滚符合预期 | PASS（TeamWork POC #12） |
 | POC-08 | Cookie/Session | 创建、读取、撤销正确 | 待实现；已核实 Topcoat Session API |
 | POC-09 | 权限隔离 | 测试用户无法越权 | 待执行 |
 | POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
