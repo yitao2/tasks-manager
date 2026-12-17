@@ -37,7 +37,7 @@
   ],
   "env": {
     "phase0": {
-      "name": "teamwork-topcoat-poc-phase0",
+      "name": "teamwork-topcoat-poc",
       "d1_databases": [
         {
           "binding": "DB",
