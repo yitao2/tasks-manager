@@ -121,7 +121,7 @@
 ## DEC-0010：Session Token 轮换使用单条条件 UPDATE
 
 - 日期：2026-12-17
-- 状态：已采用，等待 20 路并发竞争测试
+- 状态：已采用，POC #24 的 20 路并发竞争测试通过
 - 决策：Token 轮换不使用“DELETE 旧 Token + INSERT 新 Token”的两条 Batch 语句；改用单条条件 UPDATE，同时匹配旧 TokenHash、user_id 和未过期条件，并要求受影响行数严格等于 1。
 - 原因：两个并发请求可能同时读到同一旧 Token；仅靠事务 Batch 的 DELETE + INSERT，第二个请求可能在删除 0 行后仍成功插入另一新 Token，导致同一旧 Token 被消费多次。
 - 验证要求：20 个请求并发提交同一旧 Token，必须恰好一个成功；其余请求失败并清除各自新 Cookie；旧 Token 随后必须失效。
