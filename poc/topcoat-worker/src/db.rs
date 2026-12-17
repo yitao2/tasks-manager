@@ -255,7 +255,10 @@ pub async fn expire_session(cx: &Cx, hash: &TokenHash) -> Result<usize> {
         .unwrap_or_default())
 }
 
-/// 原子删除旧 TokenHash 并保存新会话。
+/// 使用单条条件 UPDATE 原子轮换 TokenHash，防止同一旧 Token 被并发消费多次。
+///
+/// 只有旧 TokenHash、用户 ID 匹配且会话未过期时才允许替换；
+/// 通过检查受影响行数，确保同一旧会话最多只有一个并发请求成功。
 pub async fn rotate_session(
     cx: &Cx,
     revoked: &TokenHash,
@@ -268,22 +271,22 @@ pub async fn rotate_session(
     let user_id = D1Type::Integer(user_id);
     let expires_at = D1Type::Real(epoch_millis(session.expires_at));
     let created_at = D1Type::Real(epoch_millis(SystemTime::now()));
-    let delete = db.prepare("DELETE FROM poc_sessions WHERE token_hash = ?");
-    let insert = db.prepare(
-        "INSERT INTO poc_sessions (token_hash, user_id, expires_at_ms, created_at_ms) VALUES (?, ?, ?, ?)",
-    );
-    let statements = vec![
-        delete.bind_refs([&old_hash])?,
-        insert.bind_refs([&new_hash, &user_id, &expires_at, &created_at])?,
-    ];
-    drop(delete);
-    drop(insert);
-    let results = db.batch(statements).into_send().await?;
-    if results.len() != 2 {
-        return Err(topcoat::Error::msg("Session 轮换 Batch 返回结果数量不正确"));
-    }
-    for result in &results {
-        ensure_success(result)?;
+    let now = D1Type::Real(epoch_millis(SystemTime::now()));
+    let result = db
+        .prepare(
+            "UPDATE poc_sessions SET token_hash = ?, expires_at_ms = ?, created_at_ms = ? WHERE token_hash = ? AND user_id = ? AND expires_at_ms > ?",
+        )
+        .bind_refs([&new_hash, &expires_at, &created_at, &old_hash, &user_id, &now])?
+        .run()
+        .into_send()
+        .await?;
+    ensure_success(&result)?;
+    let changes = result
+        .meta()?
+        .and_then(|meta| meta.changes)
+        .unwrap_or_default();
+    if changes != 1 {
+        return Err(topcoat::Error::msg("会话已失效或已被其他请求轮换"));
     }
     Ok(())
 }

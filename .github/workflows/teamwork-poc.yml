@@ -270,22 +270,54 @@ jobs:
           test -n "$session_a_rotated"
           test "$session_a_rotated" != "$session_a"
 
+          # 同一个旧 Token 并发轮换：条件 UPDATE 必须保证最多一个请求成功。
+          pids=()
+          for index in $(seq 1 20); do
+            curl --silent --show-error --max-time 15 \
+              --dump-header "/tmp/teamwork-session-race-$index.headers" \
+              --output "/tmp/teamwork-session-race-$index.html" \
+              --request POST \
+              --header "Cookie: $session_a_rotated" \
+              http://127.0.0.1:8788/test/session/rotate &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do
+            wait "$pid"
+          done
+
+          rotation_success_count=0
+          rotation_winner=""
+          for index in $(seq 1 20); do
+            if grep -q "会话 Token 轮换成功" "/tmp/teamwork-session-race-$index.html"; then
+              rotation_success_count=$((rotation_success_count + 1))
+              rotation_winner="$index"
+            fi
+          done
+          test "$rotation_success_count" -eq 1
+          session_a_race_rotated=$(extract_session_cookie "/tmp/teamwork-session-race-$rotation_winner.headers")
+          test -n "$session_a_race_rotated"
+          test "$session_a_race_rotated" != "$session_a_rotated"
+
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_a" \
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-old-token.html
           grep -q "无有效会话" /tmp/teamwork-session-a-old-token.html
-
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_a_rotated" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-race-old-token.html
+          grep -q "无有效会话" /tmp/teamwork-session-a-race-old-token.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_a_race_rotated" \
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-new-token.html
           grep -q "当前会话用户：41" /tmp/teamwork-session-a-new-token.html
 
           curl --silent --show-error --fail --max-time 10 \
             --request POST \
-            --header "Cookie: $session_a_rotated" \
+            --header "Cookie: $session_a_race_rotated" \
             http://127.0.0.1:8788/test/session/stop > /tmp/teamwork-session-a-stop.html
           curl --silent --show-error --fail --max-time 10 \
-            --header "Cookie: $session_a_rotated" \
+            --header "Cookie: $session_a_race_rotated" \
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-after-stop.html
           grep -q "无有效会话" /tmp/teamwork-session-a-after-stop.html
 

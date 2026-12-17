@@ -431,6 +431,7 @@ async fn rotate_test_session(cx: &Cx) -> Result<impl View> {
                 Ok(()) => "会话 Token 轮换成功".to_owned(),
                 Err(error) => {
                     let _ = crate::db::revoke_session(cx, &rotation.revoked).await;
+                    let _ = session::stop(cx).await;
                     return Err(error);
                 }
             }
