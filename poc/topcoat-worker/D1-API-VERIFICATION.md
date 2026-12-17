@@ -1,13 +1,13 @@
 # TeamWork D1 原生 Binding 验证记录
 
-> 状态：TeamWork D1 CRUD、Batch、乐观锁与回滚已在本地 CI 通过；Session 集成验证正在执行  
+> 状态：TeamWork D1 CRUD、Batch、乐观锁、Session 集成和本地导出恢复已通过 CI  
 > 锁定 SDK：`worker = 0.8.7`，启用 `d1` feature
 
 ## 1. 结论
 
 TeamWork 不采用上游示例中的实验性 Toasty D1 driver。当前锁定的 `workers-rs 0.8.7` 已提供直接访问 Cloudflare D1 的 API，可以通过 Worker Binding 执行 SQL、绑定参数、读取结果和批处理。
 
-本节同时记录 SDK 源码审查和 TeamWork POC 实现。代码已提交。TeamWork POC Run #13 已通过 Rust/Wasm 构建、Migration、SSR、CRUD、乐观锁、Batch、失败回滚和删除验证。后续增加 Session 后，正在重新执行包含用户隔离与 Token 生命周期的完整回归。
+本节同时记录 SDK 源码审查和 TeamWork POC 实现。TeamWork POC Run #21 已通过 Rust/Wasm 构建、Migration、SSR、CRUD、乐观锁、Batch、失败回滚、Session 生命周期、双用户隔离和 D1 本地导出恢复。
 
 ## 2. API 源码核实
 
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 7. Batch 中先插入合法记录，再插入违反 NOT NULL 的记录，检查前序写入是否回滚。
 8. 删除记录，检查 D1 执行结果。
 
-以上 D1 测试已在 TeamWork POC Run #13 的本地 Wrangler D1 环境全部通过。该结果不代表远程 D1 行为或生产认证已经验证。Session 相关回归以最新 TeamWork POC 工作流结果为准。
+以上 D1 CRUD/Batch/乐观锁测试已在 TeamWork POC Run #21 的本地 Wrangler D1 环境全部通过。Run #21 还将源数据库导出为 SQL，恢复到独立本地 D1，并比较 `poc_items`、`poc_sessions`、`poc_user_items` 三张表，数据一致。该结果不代表远程 D1 行为或生产认证已经验证。
 
 ## 5. D1 测试矩阵与执行状态
 
@@ -98,7 +98,8 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | D1-07 | Batch 失败行为 | 约束失败后前序写入整体回滚；Run #13 PASS |
 | D1-08 | 乐观锁 | 使用旧 version 更新时 changes=0，不覆盖新值；Run #13 PASS |
 | D1-09 | Migration | Wrangler 本地 migration 成功应用；Run #13 PASS |
-| D1-10 | 数据隔离 | Session 集成后的用户隔离回归正在执行；以最新 TeamWork POC CI 为准 |
+| D1-10 | 数据隔离 | Session 用户范围隔离 | PASS（POC #21） |
+| D1-11 | 导出恢复 | 导出 SQL 并恢复到独立本地 D1，三张表数据一致 | PASS（POC #21） |
 
 ## 6. 乐观锁 SQL
 
