@@ -22,7 +22,7 @@ pub fn router(assets: AssetConfig) -> Router {
 /// 渲染最小首页，用于验证 Topcoat 服务端渲染。
 ///
 /// # 参数
-/// - `_cx`：当前请求上下文。
+/// - `cx`：当前请求上下文。
 ///
 /// # 返回
 /// 包含服务端表单的 HTML 页面。
@@ -48,7 +48,7 @@ pub async fn page(cx: &Cx) -> Result<impl View> {
                 <form method="post" action="/submit">
                     <label for="message">"输入一段内容，提交到 Rust 服务端：" </label>
                     <br>
-                    <input id="message" name="message" required={true} maxlength="120">
+                    <input id="message" name="message" required="" maxlength="120">
                     <button type="submit">"提交验证"</button>
                 </form>
             </body>
@@ -64,7 +64,7 @@ struct SubmitForm {
 /// 处理首页表单，验证请求数据能够进入 Rust 服务端路由。
 ///
 /// # 参数
-/// - `_cx`：当前请求上下文。
+/// - `cx`：当前请求上下文。
 /// - `Form(form)`：由表单提交的数据。
 ///
 /// # 返回
@@ -126,7 +126,7 @@ async fn items(cx: &Cx) -> Result<impl View> {
                     <p>(listing)</p>
                     <form method="post" action="/create_item">
                         <label for="name">"记录名称：" </label>
-                        <input id="name" name="name" required={true} maxlength="120">
+                        <input id="name" name="name" required="" maxlength="120">
                         <button type="submit">"创建记录"</button>
                     </form>
                 </main>
