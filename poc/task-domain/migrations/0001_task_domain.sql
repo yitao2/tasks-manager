@@ -85,6 +85,10 @@ CREATE TABLE task_events (
 CREATE INDEX idx_task_events_task_created
     ON task_events(task_id, created_at);
 
+CREATE UNIQUE INDEX idx_task_events_first_completion
+    ON task_events(task_id)
+    WHERE event_type = 'task.completed_first';
+
 CREATE TRIGGER task_events_no_update
 BEFORE UPDATE ON task_events
 BEGIN
