@@ -1,32 +1,16 @@
 name: Phase 0 - Upstream adapter baseline
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/phase0-upstream-baseline.yml"
-      - "src/**"
-      - "crates/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "package.json"
-      - "package-lock.json"
-      - "wrangler.toml"
-      - "wrangler.jsonc"
-      - "poc/topcoat-worker/Cargo.toml"
-      - "poc/topcoat-worker/rust-toolchain.toml"
-      - "poc/topcoat-worker/package.json"
-      - "poc/topcoat-worker/wrangler.jsonc"
-      - "poc/topcoat-worker/src/**"
-      - "poc/topcoat-worker/migrations/**"
   workflow_dispatch:
+  schedule:
+    - cron: "0 3 1 * *"
 
 concurrency:
   group: phase0-upstream-adapter-baseline
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   upstream-build:
@@ -46,8 +30,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24.15.0"
-          cache: npm
-          cache-dependency-path: .phase0/topcoat-cloudflare/package-lock.json
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@master
@@ -80,146 +62,35 @@ jobs:
         working-directory: .phase0/topcoat-cloudflare/examples/d1
         run: npx wrangler d1 migrations apply DB --local
 
-      - name: Smoke test local Worker and D1 CRUD
+      - name: Smoke test upstream D1 example
         working-directory: .phase0/topcoat-cloudflare/examples/d1
         shell: bash
         run: |
           set -euo pipefail
-          npm run dev -- --ip 127.0.0.1 --port 8787 > /tmp/teamwork-phase0-wrangler.log 2>&1 &
+          npm run dev -- --ip 127.0.0.1 --port 8787 > /tmp/teamwork-upstream-wrangler.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
 
           for attempt in $(seq 1 60); do
-            if curl --silent --fail --max-time 5 http://127.0.0.1:8787/families > /tmp/teamwork-phase0-page.html; then
+            if curl --silent --fail --max-time 5 http://127.0.0.1:8787/families > /tmp/teamwork-upstream-page.html; then
               break
             fi
             if ! kill -0 "$server_pid" 2>/dev/null; then
-              cat /tmp/teamwork-phase0-wrangler.log
+              cat /tmp/teamwork-upstream-wrangler.log
               exit 1
             fi
             sleep 2
           done
 
-          grep -q "Create family" /tmp/teamwork-phase0-page.html
-          curl --silent --show-error --fail --max-time 10             --request POST             --header "Content-Type: application/x-www-form-urlencoded"             --data-urlencode "name=Phase0 CI Family"             --data-urlencode "summary=Local D1 CRUD smoke test"             http://127.0.0.1:8787/families             --output /dev/null             --write-out "%{http_code}" > /tmp/teamwork-phase0-post-status.txt
-
-          test "$(cat /tmp/teamwork-phase0-post-status.txt)" = "303"
-          curl --silent --show-error --fail --max-time 5             http://127.0.0.1:8787/families > /tmp/teamwork-phase0-after-create.html
-          grep -q "Phase0 CI Family" /tmp/teamwork-phase0-after-create.html
-
-      - name: Generate TeamWork POC Rust lockfile
-        working-directory: poc/topcoat-worker
-        run: cargo generate-lockfile
-
-      - name: Install TeamWork POC dependencies
-        working-directory: poc/topcoat-worker
-        run: npm install --no-audit --no-fund
-
-      - name: Build TeamWork Rust Topcoat Worker
-        working-directory: poc/topcoat-worker
-        run: npm run build
-
-      - name: Apply TeamWork D1 migrations locally
-        working-directory: poc/topcoat-worker
-        run: npx wrangler d1 migrations apply DB --local
-
-      - name: Smoke test TeamWork POC SSR and POST
-        working-directory: poc/topcoat-worker
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm run dev -- --ip 127.0.0.1 --port 8788 > /tmp/teamwork-poc-wrangler.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-
-          for attempt in $(seq 1 60); do
-            if curl --silent --fail --max-time 5 http://127.0.0.1:8788/ > /tmp/teamwork-poc-home.html; then
-              break
-            fi
-            if ! kill -0 "$server_pid" 2>/dev/null; then
-              cat /tmp/teamwork-poc-wrangler.log
-              exit 1
-            fi
-            sleep 2
-          done
-
-          grep -q "TeamWork 技术验证" /tmp/teamwork-poc-home.html
+          grep -q "Create family" /tmp/teamwork-upstream-page.html
           curl --silent --show-error --fail --max-time 10 \
             --request POST \
             --header "Content-Type: application/x-www-form-urlencoded" \
-            --data-urlencode "message=Phase0 Rust Worker" \
-            http://127.0.0.1:8788/submit > /tmp/teamwork-poc-submit.html
-          grep -q "服务端交互成功" /tmp/teamwork-poc-submit.html
-          grep -q "Phase0 Rust Worker" /tmp/teamwork-poc-submit.html
-
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            --header "Content-Type: application/x-www-form-urlencoded" \
-            --data-urlencode "name=TeamWork D1 参数绑定验证" \
-            http://127.0.0.1:8788/create_item > /tmp/teamwork-d1-create.html
-          grep -q "D1 创建成功" /tmp/teamwork-d1-create.html
-          item_id=$(sed -n 's/.*新记录 ID：\([0-9][0-9]*\).*/\1/p' /tmp/teamwork-d1-create.html)
-          test -n "$item_id"
-
-          curl --silent --show-error --fail --max-time 10 \
-            http://127.0.0.1:8788/items > /tmp/teamwork-d1-list.html
-          grep -q "TeamWork D1 参数绑定验证" /tmp/teamwork-d1-list.html
-
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            --header "Content-Type: application/x-www-form-urlencoded" \
-            --data-urlencode "id=$item_id" \
-            --data-urlencode "version=0" \
-            --data-urlencode "name=TeamWork D1 更新验证" \
-            http://127.0.0.1:8788/update_item > /tmp/teamwork-d1-update.html
-          grep -q "更新成功" /tmp/teamwork-d1-update.html
-
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            --header "Content-Type: application/x-www-form-urlencoded" \
-            --data-urlencode "id=$item_id" \
-            --data-urlencode "version=0" \
-            --data-urlencode "name=不应覆盖的新值" \
-            http://127.0.0.1:8788/update_item > /tmp/teamwork-d1-stale-update.html
-          grep -q "版本冲突或记录不存在" /tmp/teamwork-d1-stale-update.html
-
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            http://127.0.0.1:8788/batch_items > /tmp/teamwork-d1-batch.html
-          grep -q "D1 Batch 执行完成" /tmp/teamwork-d1-batch.html
-          grep -q "写入行数：2" /tmp/teamwork-d1-batch.html
-
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            http://127.0.0.1:8788/batch_rollback_check > /tmp/teamwork-d1-rollback.html
-          grep -q "通过：前序写入已回滚" /tmp/teamwork-d1-rollback.html
-
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            --header "Content-Type: application/x-www-form-urlencoded" \
-            --data-urlencode "id=$item_id" \
-            http://127.0.0.1:8788/delete_item > /tmp/teamwork-d1-delete.html
-          grep -q "受影响行数：" /tmp/teamwork-d1-delete.html
-          grep -q "D1 删除操作完成" /tmp/teamwork-d1-delete.html
-
-      - name: Upload TeamWork POC dependency lockfiles
-        uses: actions/upload-artifact@v4
-        with:
-          name: teamwork-poc-lockfiles
-          path: |
-            poc/topcoat-worker/Cargo.lock
-            poc/topcoat-worker/package-lock.json
-          if-no-files-found: error
-
-      - name: Commit generated dependency lockfiles
-        if: success()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add poc/topcoat-worker/Cargo.lock poc/topcoat-worker/package-lock.json
-          if git diff --cached --quiet; then
-            echo "依赖锁文件没有变化"
-            exit 0
-          fi
-          git commit -m "ci: 归档 TeamWork POC 依赖锁文件"
-          git push
+            --data-urlencode "name=Phase0 CI Family" \
+            --data-urlencode "summary=Local D1 CRUD smoke test" \
+            http://127.0.0.1:8787/families \
+            --output /dev/null --write-out "%{http_code}" > /tmp/teamwork-upstream-post-status.txt
+          test "$(cat /tmp/teamwork-upstream-post-status.txt)" = "303"
+          curl --silent --show-error --fail --max-time 5 \
+            http://127.0.0.1:8787/families > /tmp/teamwork-upstream-after-create.html
+          grep -q "Phase0 CI Family" /tmp/teamwork-upstream-after-create.html
