@@ -1,0 +1,19 @@
+{
+  "name": "teamwork-topcoat-poc",
+  "main": ".topcoat-cloudflare/dist/entry.ts",
+  "build": {
+    "command": "npx --no-install topcoat-cloudflare build",
+    "cwd": ".",
+    "watch_dir": ["src", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]
+  },
+  "compatibility_date": "2026-09-27",
+  "compatibility_flags": ["no_nodejs_compat", "no_nodejs_compat_v2", "enable_request_signal"],
+  "assets": {
+    "directory": ".topcoat-cloudflare/dist/public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/*", "!/_topcoat/assets/*"]
+  },
+  "send_metrics": false
+}
