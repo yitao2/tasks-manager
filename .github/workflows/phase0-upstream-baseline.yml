@@ -1,0 +1,58 @@
+name: Phase 0 - Upstream adapter baseline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/phase0-upstream-baseline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout TeamWork repository
+        uses: actions/checkout@v4
+
+      - name: Checkout Topcoat Cloudflare adapter
+        uses: actions/checkout@v4
+        with:
+          repository: kdcokenny/topcoat-cloudflare
+          ref: main
+          path: .phase0/topcoat-cloudflare
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.2"
+          cache: npm
+          cache-dependency-path: .phase0/topcoat-cloudflare/package-lock.json
+
+      - name: Set up npm
+        run: npm install --global npm@12.1.0
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
+          targets: wasm32-unknown-unknown
+
+      - name: Install Linux build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes build-essential pkg-config libssl-dev
+
+      - name: Install adapter workspace dependencies
+        working-directory: .phase0/topcoat-cloudflare
+        run: npm ci
+
+      - name: Build published Topcoat starter example
+        working-directory: .phase0/topcoat-cloudflare
+        run: npm run build --workspace examples/starter
+
+      - name: Build experimental D1 example
+        working-directory: .phase0/topcoat-cloudflare
+        run: npm run build --workspace examples/d1
