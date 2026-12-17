@@ -1,39 +1,82 @@
-# TeamWork Topcoat Worker 最小 POC
+# TeamWork Topcoat Worker POC
 
-本目录只验证最小运行链路，不包含正式业务代码。
+本目录用于验证 TeamWork 选定技术栈在 Cloudflare Workers 本地运行时的可行性，不包含正式业务实现。
 
-## 验证范围
+## 锁定技术版本
 
-- Rust 1.98.1 编译目标：`wasm32-unknown-unknown`
-- Topcoat 0.9.0 + Cloudflare Adapter 0.2.0
-- Worker SDK 0.8.7
-- Topcoat SSR 首页
-- HTTP POST 表单进入 Rust 服务端路由并返回结果
-- Cloudflare 官方 Worker D1 Binding（SDK 0.8.7）
-- D1 参数化 CRUD、Batch、失败回滚和乐观锁
-- Topcoat Session Token、D1 TokenHash 持久化、用户隔离、轮换、退出和过期验证（仅模拟用户，不含真实登录）
+- Rust 1.98.1（Edition 2024）
+- Topcoat 0.9.0
+- topcoat-cloudflare 0.2.0
+- worker 0.8.7
+- Wrangler 4.142.0
+- Node.js 24.15.0
+
+## 当前验证范围
+
+- Rust 编译为 `wasm32-unknown-unknown`。
+- Topcoat SSR 首页与 POST 服务端路由。
+- Cloudflare 官方 Worker D1 Binding。
+- D1 参数绑定、CRUD、Batch、Batch 失败回滚。
+- 带版本条件的乐观锁更新。
+- Topcoat Session Token 与 D1 TokenHash 持久化。
+- Cookie 属性、用户数据隔离、Token 轮换、退出撤销和过期检查。
+- Rust 格式检查与 Clippy。
+
+Session 测试通过模拟用户 ID 建立测试会话，仅用于验证会话生命周期与数据隔离。它不包含真实账号凭据校验，不能作为生产登录入口。
 
 ## 本地运行
 
-需要 Node.js、npm、Rust 1.98.1、Wasm target 和 Linux 构建依赖。
+需要 Node.js 24.15.0、npm、Rust 1.98.1、`wasm32-unknown-unknown` target 和 Linux 构建依赖。
+
+安装依赖：
 
 ```bash
 npm ci
+```
+
+启动本地 Worker：
+
+```bash
 npm run dev
 ```
 
-构建但不启动：
+构建：
 
 ```bash
 npm run build
 ```
 
-本地 Wrangler 开发不需要 Cloudflare 账户。POC 使用本地 D1，不创建远程数据库，不执行远程部署。
+格式与静态检查：
 
-## 验收
+```bash
+cargo fmt --all -- --check
+cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
+```
 
-1. GET / 返回包含“TeamWork 技术验证”的 SSR 页面。
-2. POST /submit 提交 message 表单，返回“服务端交互成功”及服务端接收的内容。
-3. 非法请求返回错误响应，不应导致 Worker 崩溃。
+本地 Wrangler 使用本地 D1，不需要 Cloudflare 账户，不创建远程数据库或部署 Worker。
 
-此 POC 通过后，再单独增加 D1 Binding，避免将 UI/Adapter 问题与数据库问题混在一次验证中。
+## CI 验收
+
+专用工作流：`.github/workflows/teamwork-poc.yml`
+
+CI 在本地 Wrangler 环境执行：
+
+1. 应用 D1 migrations。
+2. 验证首页 SSR 和 POST 服务端交互。
+3. 验证 D1 参数化创建、读取、更新、删除。
+4. 验证旧版本更新不能覆盖新数据。
+5. 验证 Batch 顺序执行和失败整体回滚。
+6. 创建两个独立 Session，验证 Cookie 隔离和用户数据隔离。
+7. 验证 Token 轮换后旧 Token 失效、新 Token 有效。
+8. 验证退出撤销与过期会话拒绝访问。
+
+最终验收状态以 GitHub Actions 最新成功运行及 `docs/PHASE-0-TEST-RESULTS.md` 为准。
+
+## 安全与部署边界
+
+- 所有 SQL 使用固定语句模板和参数绑定，禁止拼接用户输入构造 SQL。
+- D1 Binding 从当前请求环境获取，不存储为进程级全局连接。
+- D1 异步调用通过 Worker SDK 提供的 `SendWrapper` / `IntoSendFuture` 处理非 Send Future。
+- Session 表只保存 TokenHash，不保存原始 Token。
+- 当前模拟会话路由只用于本地 POC；正式系统必须接入真实账号认证、用户管理和管理员初始化。
+- 未经用户明确授权，不创建 Cloudflare 远程资源、不部署 Worker、不访问真实业务数据。
