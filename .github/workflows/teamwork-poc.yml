@@ -224,6 +224,28 @@ jobs:
           grep -q "User B private record" /tmp/teamwork-session-b-items.html
           ! grep -q "User A private record" /tmp/teamwork-session-b-items.html
 
+          # 并发交错请求，验证请求上下文不会串用其他请求的当前用户。
+          pids=()
+          for index in $(seq 1 20); do
+            curl --silent --show-error --fail --max-time 15 \
+              --header "Cookie: $session_a" \
+              http://127.0.0.1:8788/test/session > "/tmp/teamwork-session-concurrent-a-$index.html" &
+            pids+=("$!")
+            curl --silent --show-error --fail --max-time 15 \
+              --header "Cookie: $session_b" \
+              http://127.0.0.1:8788/test/session > "/tmp/teamwork-session-concurrent-b-$index.html" &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do
+            wait "$pid"
+          done
+          for index in $(seq 1 20); do
+            grep -q "当前会话用户：41" "/tmp/teamwork-session-concurrent-a-$index.html"
+            ! grep -q "当前会话用户：42" "/tmp/teamwork-session-concurrent-a-$index.html"
+            grep -q "当前会话用户：42" "/tmp/teamwork-session-concurrent-b-$index.html"
+            ! grep -q "当前会话用户：41" "/tmp/teamwork-session-concurrent-b-$index.html"
+          done
+
           curl --silent --show-error --fail --max-time 10 \
             --dump-header /tmp/teamwork-session-a-rotated.headers \
             --output /tmp/teamwork-session-a-rotate.html \
