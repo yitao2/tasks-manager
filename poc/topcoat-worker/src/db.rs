@@ -24,6 +24,7 @@ pub async fn list_items(cx: &Cx) -> Result<Vec<PocItem>> {
         .all()
         .into_send()
         .await?;
+    ensure_success(&result)?;
     Ok(result.results::<PocItem>()?)
 }
 
@@ -37,6 +38,7 @@ pub async fn create_item(cx: &Cx, name: &str) -> Result<i64> {
         .run()
         .into_send()
         .await?;
+    ensure_success(&result)?;
     let meta = result
         .meta()?
         .ok_or_else(|| topcoat::Error::msg("D1 未返回执行元数据"))?;
@@ -58,6 +60,7 @@ pub async fn update_item(cx: &Cx, id: i32, expected_version: i32, name: &str) ->
         .run()
         .into_send()
         .await?;
+    ensure_success(&result)?;
     Ok(result.meta()?.and_then(|meta| meta.changes).unwrap_or_default())
 }
 
@@ -71,6 +74,7 @@ pub async fn delete_item(cx: &Cx, id: i32) -> Result<usize> {
         .run()
         .into_send()
         .await?;
+    ensure_success(&result)?;
     Ok(result.meta()?.and_then(|meta| meta.changes).unwrap_or_default())
 }
 
@@ -87,6 +91,9 @@ pub async fn batch_create_items(cx: &Cx, first: &str, second: &str) -> Result<Ve
         ])
         .into_send()
         .await?;
+    for result in &results {
+        ensure_success(result)?;
+    }
     results
         .iter()
         .map(|result| {
@@ -104,14 +111,23 @@ pub async fn verify_batch_rollback(cx: &Cx, marker: &str) -> Result<bool> {
     let insert = db.prepare("INSERT INTO poc_items (name) VALUES (?)");
     let valid = D1Type::Text(marker);
     let invalid = D1Type::Null;
-    let batch_result = db
+    let batch_failed = match db
         .batch(vec![
             insert.bind_refs([&valid])?,
             insert.bind_refs([&invalid])?,
         ])
         .into_send()
-        .await;
-    if batch_result.is_ok() {
+        .await
+    {
+        Err(_) => true,
+        Ok(results) => {
+            if results.len() != 2 {
+                return Err(topcoat::Error::msg("D1 Batch 返回的结果数量不正确"));
+            }
+            results.iter().any(|result| !result.success())
+        }
+    };
+    if !batch_failed {
         return Ok(false);
     }
 
@@ -128,4 +144,21 @@ pub async fn verify_batch_rollback(cx: &Cx, marker: &str) -> Result<bool> {
 #[derive(Deserialize)]
 struct Count {
     count: i64,
+}
+
+/// 检查 D1 执行结果状态，并将 SQL 错误转换为项目错误。
+///
+/// # 参数
+/// - `result`：D1 返回的单条执行结果。
+///
+/// # 返回
+/// SQL 执行成功时返回空值；失败时返回包含 D1 错误信息的错误。
+fn ensure_success(result: &worker::D1Result) -> Result<()> {
+    if result.success() {
+        Ok(())
+    } else {
+        Err(topcoat::Error::msg(
+            result.error().unwrap_or_else(|| "D1 执行失败".to_owned()),
+        ))
+    }
 }
