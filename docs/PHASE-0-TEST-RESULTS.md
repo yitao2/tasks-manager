@@ -1,75 +1,82 @@
 # Phase 0 执行记录
 
 > 日期：2026-12-17  
-> 当前阶段：P0-A 环境与仓库检查 + 技术资料核实  
-> 总体状态：BLOCKED（云端执行容器缺少 Rust 工具链且无法访问外网；GitHub 仓库访问已打通）
+> 当前阶段：P0-A 完成；P0-B 上游基线构建验证中；P0-C 至 P0-G 待执行  
+> 总体状态：IN_PROGRESS（GitHub Actions 联网 Runner 已可用；尚未完成 TeamWork 自身端到端 POC）
 
-## P0-A：环境检查
-
-| 项目 | 检测结果 | 状态 |
-|---|---|---|
-| Node.js | v22.16.0 | PASS |
-| npm | 10.9.2 | PASS |
-| Rust `rustc` | 命令不存在 | BLOCKED |
-| Cargo | 命令不存在 | BLOCKED |
-| rustup | 命令不存在 | BLOCKED |
-| `wasm32-unknown-unknown` | 无 Rust 工具链，无法检查 | BLOCKED |
-| Wrangler | `npx wrangler --version` 在本次检查中超时，未确认 | BLOCKED |
-| Git | 2.47.3 | PASS |
-| 当前临时工作目录 | 非 Git 仓库 | INFO |
-
-### 检查命令
-
-```bash
-rustc --version
-cargo --version
-rustup show active-toolchain
-rustup target list --installed
-node --version
-npm --version
-npx wrangler --version
-git status --short --branch
-```
-
-### 结论
-
-当前云端执行容器具备 Node.js 22、npm 10 和 Git，但没有 Rust / Cargo / rustup。Wrangler 版本检查超时，不能据此认定已安装或可用。暂时不能进行 Wasm 编译、Topcoat Adapter 编译或 Worker 本地运行。
-
-## P0-A：网络检查
+## P0-A：环境与仓库检查
 
 | 项目 | 检测结果 | 状态 |
 |---|---|---|
-| 外网 DNS：static.rust-lang.org | 域名解析失败 | BLOCKED |
-| 外网 DNS：registry.npmjs.org | 域名解析失败 | BLOCKED |
-| 外网 DNS：github.com | 域名解析失败 | BLOCKED |
-| GitHub Connector | 已授权并成功读取 `yitao2/tasks-manager`；仓库为空，默认分支 `main`，具备读写权限 | PASS |
+| 云端 Node.js | v22.16.0 | PASS |
+| 云端 npm | 10.9.2 | PASS |
+| 云端 Rust 工具链 | 缺失 | 不适用；改用 GitHub Actions |
+| 云端外网 DNS | crates.io/npm/GitHub 域名解析失败 | BLOCKED |
+| GitHub Connector | 可读写 TeamWork 仓库 | PASS |
+| GitHub Actions Runner | 能成功启动并执行工作流 | PASS |
 
-结论：当前容器不能直接从 Rust/npm 官方仓库下载依赖，也不能通过普通网络 Git clone。GitHub Connector 可以访问 GitHub API，因此已用它将文档提交到仓库。
+云端容器无法直接完成联网构建，因此使用 GitHub Actions Runner。该执行方式不需要用户本机环境，也不访问 Cloudflare 账户。
 
-## 技术基线资料核实（仅公开资料，非实测）
+## P0-B：上游 Topcoat / Adapter 构建基线
 
-- Cloudflare 官方 Rust 文档说明可通过 `workers-rs` 编写 Rust Worker，并要求安装 `wasm32-unknown-unknown` target；Worker 环境通过绑定访问 D1。
-- Cloudflare Wasm 文档说明 Workers 不支持 Wasm 线程。
-- Topcoat 官方 GitHub README 将项目标注为 Early-stage / experimental，提醒可能发生 breaking changes。
-- `topcoat-cloudflare` crate 文档显示 0.2.0；配套 npm adapter 文档描述了 HTTP rendering、procedures、reactive shards、streaming、cookies 和 Workers bindings 等能力。
-- 以上均为资料核实，不代表已安装、构建或运行成功。依赖版本、API 兼容性和运行边界仍需在 POC 中验证。
+### 锁定版本
 
-## GitHub 同步结果
+- 上游仓库：`kdcokenny/topcoat-cloudflare`
+- 固定 commit：`6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3`
+- Topcoat：`0.9.0`
+- `topcoat-cloudflare`：`0.2.0`
+- `worker`：`0.8.7`
+- Rust：`1.98.1`
+- Target：`wasm32-unknown-unknown`
+- Wrangler：`4.142.0`
+- Node.js：`24.15.0`
+- npm：`12.1.0`
 
-仓库：[`yitao2/tasks-manager`](https://github.com/yitao2/tasks-manager)
+### GitHub Actions 执行记录
 
-已提交文件：
-- `README.md`
-- `docs/TEAMWORK-SYSTEM-DESIGN.md`
-- `docs/PHASE-0-PLAN.md`
-- `docs/PHASE-0-TEST-RESULTS.md`
+| Run | 结果 | 结论 |
+|---|---|---|
+| #4 | 失败 | 全局 npm 升级步骤缺少模块；尚未进入 Rust 构建 |
+| #5 | 失败 | Starter 构建步骤已执行；D1 构建调用错误地使用了不存在的 npm workspace |
+| #6 | 执行中 | 已修复 D1 构建调用，直接在 `examples/d1` 目录运行；等待结果 |
 
-本次使用 GitHub Connector 直接创建文件并提交到默认分支 `main`。未创建 Cloudflare 资源，未访问 Cloudflare 账户，未部署。
+Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>
 
-## 当前阻塞与下一步
+已确认 Run #6 的 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构建依赖和 npm 依赖安装步骤均成功。Starter 构建正在执行，D1 构建尚未开始。不能提前将 Run #6 标记为通过。
 
-1. 使用 GitHub Actions 提供的联网 Runner，或 GitHub Codespaces，执行 Rust 工具链安装、依赖下载和真实编译；当前云端容器自身不能完成这些工作。
-2. 先确认 Topcoat 与 Cloudflare Adapter 的真实源码、Cargo/npm 版本和示例，再锁定最小依赖组合。
-3. 完成 P0-B Wasm 编译和 P0-C Worker 启动/SSR 后，再推进 D1 与 Session 验证。
-4. 未完成编译与本地运行前，不将 D1/认证标记为通过，也不部署 Cloudflare。
+### 上游 D1 示例源码审查
+
+已检查固定 commit 中的 D1 示例、迁移 SQL、Wrangler 配置及集成文档，发现：
+
+1. D1 示例名为 Families，包含创建、编辑、软删除、恢复和游标分页。
+2. 数据访问通过请求上下文 `Cx` 获取 `DB` binding，并构造 D1 driver；不是进程级全局数据库连接。
+3. 由于该 D1 driver 缺少示例所需的交互式事务能力，示例用带 version 条件的单条 SQL UPDATE 实现乐观并发控制。
+4. 示例依赖 Toasty 仓库固定 Git revision，README 明确标注 experimental / unpublished driver。
+5. 示例明确没有认证，不能作为 TeamWork 的认证实现或安全基线。
+6. 示例 README 声明可用本地 Wrangler D1 运行，无需 Cloudflare 账户；数据保存在本地 `.wrangler/` 目录。
+7. 上游兼容文档将 D1 标记为 locally tested；不能推定远程 D1 行为、迁移和并发已由本项目验证。
+
+### 当前结论
+
+上游 D1 示例可用于参考请求级 Binding、SQL 和乐观锁处理方式，但 TeamWork 不直接引入其实验性 Toasty driver。TeamWork 后续应优先验证 Cloudflare 官方 Worker D1 API / binding 的最小调用路径，减少对未发布依赖的耦合。
+
+## P0-C 至 P0-G
+
+尚未执行 TeamWork 自身的页面交互、D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复。
+
+特别说明：
+- 上游示例构建成功不等于 TeamWork POC 成功。
+- 本地 Wrangler / 本地 D1 验证不需要 Cloudflare 远程资源。
+- 远程部署、创建 D1 数据库和绑定仍需用户明确授权；当前没有执行。
+- 不使用真实员工数据、真实凭据或生产数据。
+
+## 下一步执行顺序
+
+1. 完成 Run #6，确认 Starter 与 D1 两个示例的构建结果。
+2. 在 GitHub Actions 增加上游 D1 示例的本地运行验证：Wrangler 本地 D1 migration、启动 Worker、HTTP smoke test、停止进程。
+3. 基于验证结果建立 TeamWork 最小 Rust Worker / Topcoat 页面 POC，不复制上游完整业务示例。
+4. 验证 Worker 页面 SSR 与一次服务端交互。
+5. 直接使用 D1 Binding 实现最小 SQL CRUD、参数绑定、Batch 和乐观锁测试。
+6. 再验证 Cookie / Session / 用户数据隔离。
+7. 只有用户授权后，执行 Cloudflare 远程部署与资源测试。
 
