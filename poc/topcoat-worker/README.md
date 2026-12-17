@@ -80,7 +80,9 @@ CI 在本地 Wrangler 环境执行：
 7. 验证 Token 轮换后旧 Token 失效、新 Token 有效。
 8. 验证退出撤销与过期会话拒绝访问。
 9. 验证两个 Session 的交错并发请求不会串用用户身份。
-10. 导出 D1 SQL 并恢复到独立本地数据库，比较业务表数据。
+10. 使用同一旧 Cookie 发起 20 路并发 Token 轮换，验证最多一个请求成功。
+11. 使用 Playwright Chromium 验证真实浏览器表单交互、Cookie 属性和 Session 用户隔离。
+12. 导出 D1 SQL 并恢复到独立本地数据库，比较业务表数据。
 
 最终验收状态以 GitHub Actions 最新成功运行及 `docs/PHASE-0-TEST-RESULTS.md` 为准。
 
