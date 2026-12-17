@@ -430,10 +430,7 @@ mod tests {
     fn exposes_stable_notification_identifiers() {
         use super::TaskNotificationType;
 
-        assert_eq!(
-            TaskNotificationType::TaskAssigned.as_str(),
-            "task_assigned"
-        );
+        assert_eq!(TaskNotificationType::TaskAssigned.as_str(), "task_assigned");
         assert_eq!(
             TaskNotificationType::TaskReviewRequested.as_str(),
             "task_review_requested"
