@@ -66,3 +66,12 @@
 - 原因：Worker D1 API 内部使用 `wasm_bindgen_futures::JsFuture`，该 Future 不是 `Send`；Topcoat 路由处理器要求 Future 满足 `Send`。上游 Toasty D1 Driver 使用同一模式处理 D1 Binding 和异步执行。
 - 约束：禁止在 TeamWork 业务代码中自行编写 `unsafe impl Send`；D1 访问必须集中在基础设施层，通过 Worker SDK 官方包装处理单线程约束。
 - 验证：由 TeamWork POC 专用 CI 编译并执行本地 D1 CRUD/Batch smoke test。
+
+## DEC-0009：Session 只在 D1 持久化 TokenHash
+
+- 日期：2026-12-17
+- 状态：已采用，等待本地行为测试
+- 决策：浏览器通过 Topcoat 默认安全 Cookie 携带原始 Session Token；D1 只存储 SHA-256 TokenHash、user_id、expires_at_ms 和 created_at_ms。
+- 原因：原始 Token 属于 Bearer Credential，不应写入数据库或日志；TokenHash 可用于服务端查找会话，但不能直接作为有效 Token 提交。
+- 验证要求：检查 Cookie 的 Host 前缀、Secure、HttpOnly、SameSite=Lax、Path=/；验证用户隔离、Token 轮换、退出撤销和过期拒绝。
+- 范围限制：当前 /test/session/start 使用模拟 user_id，不执行真实密码认证；不能视为完整登录实现。
