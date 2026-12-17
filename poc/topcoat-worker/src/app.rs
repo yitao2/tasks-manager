@@ -27,7 +27,8 @@ pub fn router(assets: AssetConfig) -> Router {
 /// # 返回
 /// 包含服务端表单的 HTML 页面。
 #[page]
-pub async fn page(_cx: &Cx) -> Result<impl View> {
+pub async fn page(cx: &Cx) -> Result<impl View> {
+    let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
         <html lang="zh-CN">
@@ -47,7 +48,7 @@ pub async fn page(_cx: &Cx) -> Result<impl View> {
                 <form method="post" action="/submit">
                     <label for="message">"输入一段内容，提交到 Rust 服务端：" </label>
                     <br>
-                    <input id="message" name="message" required maxlength="120">
+                    <input id="message" name="message" required={true} maxlength="120">
                     <button type="submit">"提交验证"</button>
                 </form>
             </body>
@@ -69,7 +70,8 @@ struct SubmitForm {
 /// # 返回
 /// 显示服务端接收到的内容的 HTML 页面。
 #[page(POST "/submit")]
-async fn submit(_cx: &Cx, Form(form): Form<SubmitForm>) -> Result<impl View> {
+async fn submit(cx: &Cx, Form(form): Form<SubmitForm>) -> Result<impl View> {
+    let _ = cx;
     let message = form.message.trim().to_owned();
     Ok(view! {
         <!DOCTYPE html>
