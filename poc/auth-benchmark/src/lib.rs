@@ -3,8 +3,6 @@
 //! 本 crate 只使用合成测试输入，不处理真实用户凭据。
 
 use argon2::{Algorithm, Argon2, Params as Argon2Params, Version};
-use sha2::Sha256;
-
 #[cfg(target_arch = "wasm32")]
 mod runtime;
 
@@ -15,8 +13,6 @@ pub enum KdfAlgorithm {
     Argon2id,
     /// scrypt，使用 OWASP 建议的 N=2^17 / r=8 / p=1 基线。
     Scrypt,
-    /// PBKDF2-HMAC-SHA256，使用 600,000 次迭代作为待验证基线。
-    Pbkdf2Sha256,
 }
 
 /// 使用固定的安全参数执行候选密码派生算法。
@@ -45,9 +41,6 @@ pub fn derive(
             scrypt::scrypt(password, salt, &params, &mut output)
                 .map_err(|error| format!("scrypt 派生失败：{error}"))?;
         }
-        KdfAlgorithm::Pbkdf2Sha256 => {
-            pbkdf2::pbkdf2_hmac::<Sha256>(password, salt, 600_000, &mut output);
-        }
     }
 
     Ok(output)
@@ -65,7 +58,6 @@ mod tests {
         for algorithm in [
             KdfAlgorithm::Argon2id,
             KdfAlgorithm::Scrypt,
-            KdfAlgorithm::Pbkdf2Sha256,
         ] {
             let output = derive(algorithm, PASSWORD, SALT)
                 .expect("候选算法应能使用固定测试参数完成派生");
