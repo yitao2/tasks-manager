@@ -158,7 +158,7 @@ struct ItemForm {
 async fn create_item(cx: &Cx, Form(form): Form<ItemForm>) -> Result<impl View> {
     let name = form.name.trim();
     if name.is_empty() || name.len() > 120 {
-        return Err(topcoat::Error::from("记录名称长度必须为 1 至 120 字节").into());
+        return Err(topcoat::Error::msg("记录名称长度必须为 1 至 120 字节"));
     }
     let id = crate::db::create_item(cx, name).await?;
     Ok(view! {
