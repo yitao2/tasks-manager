@@ -40,7 +40,7 @@
 | #5 | 失败 | D1 构建调用错误地使用了不存在的 npm workspace |
 | #6 | PASS | 上游 Starter 和实验性 D1 示例均完成 Wasm 构建；未执行本地 D1 迁移/CRUD |
 | #7 | 执行中 | 上游 Starter 已完成构建；D1 示例构建中，后续执行本地迁移和 CRUD smoke test |
-| #8 | 执行中 | 增加 TeamWork 自身 Rust + Topcoat POC 构建、SSR 和 POST 服务端交互测试 |
+| #8–#10 | 执行中 | TeamWork POC CI 迭代期间产生的旧运行；包含早期代码快照，不作为最终验收依据 |\n| #11 | 已取消 | 被并发控制策略取消，避免继续消耗重复构建资源 |\n| #12 | 执行中 | 当前包含 POC 构建、SSR/POST smoke test 和依赖锁文件 artifact 上传 |\n| #13 | 排队中 | 增加本地 Worker HTTP 请求超时保护，作为最新工作流版本 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
