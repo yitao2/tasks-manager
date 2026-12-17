@@ -78,7 +78,10 @@ pub async fn delete_item(cx: &Cx, id: i32) -> Result<usize> {
         .into_send()
         .await?;
     ensure_success(&result)?;
-    Ok(result.meta()?.and_then(|meta| meta.changes).unwrap_or_default())
+    Ok(result
+        .meta()?
+        .and_then(|meta| meta.changes)
+        .unwrap_or_default())
 }
 
 /// 使用 D1 Batch 连续创建两条记录，并返回两条语句的执行元数据。
