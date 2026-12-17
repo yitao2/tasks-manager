@@ -68,6 +68,16 @@ mod tests {
     }
 
     #[test]
+    fn different_passwords_produce_different_outputs() {
+        for algorithm in [KdfAlgorithm::Argon2id, KdfAlgorithm::Scrypt] {
+            let first = derive(algorithm, PASSWORD, SALT).expect("首次派生应成功");
+            let second = derive(algorithm, b"different-synthetic-password", SALT)
+                .expect("不同密码派生应成功");
+            assert_ne!(first, second);
+        }
+    }
+
+    #[test]
     fn different_salts_produce_different_outputs() {
         for algorithm in [KdfAlgorithm::Argon2id, KdfAlgorithm::Scrypt] {
             let first = derive(algorithm, PASSWORD, b"salt-one").expect("首次派生应成功");
