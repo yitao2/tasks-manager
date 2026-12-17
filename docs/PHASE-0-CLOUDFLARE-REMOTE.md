@@ -1,7 +1,7 @@
 # Phase 0：Cloudflare 远程验证准备
 
 > 日期：2026-12-17  
-> 状态：远程部署配置已准备；未创建 Cloudflare 资源；等待用户授权  
+> 状态：Phase 0 D1 已由用户创建并配置；Worker 尚未部署，等待 CI 与 Workers Builds 授权变量配置  
 > 目标：在不把 Cloudflare 凭据写入 GitHub、不触碰真实业务数据的前提下，完成隔离的远程 Worker + D1 验证。
 
 ## 1. 当前已知状态
@@ -12,7 +12,7 @@
 - TeamWork POC #35 已通过本地 Rust/Wasm、D1、Session、并发隔离、Token 竞争、SQL/XSS/CSRF、npm/RustSec 审计、Chromium 和 D1 导出恢复。
 - Wrangler 默认环境使用本地占位 D1 ID；远程 `phase0` 环境使用独立 D1 名称 `teamwork-phase0-poc`。
 - 当前不包含真实账号密码认证；Session 测试使用模拟用户 ID，只验证会话生命周期与隔离。
-- 尚未创建 Cloudflare Worker、D1 数据库、R2 Bucket 或任何远程资源。
+- 用户已在 Cloudflare Dashboard 创建 D1 `teamwork-phase0-poc`；尚未创建 Worker、R2 Bucket 或其他远程资源。
 
 ## 2. 推荐部署方式：Workers Builds
 
@@ -75,17 +75,16 @@ Wrangler `env.phase0` 定义独立远程绑定：
 - Binding：`DB`
 - Migration directory：`migrations`
 
-Wrangler 固定为 4.142.0。该版本支持自动资源预配：配置提供 `database_name` 但省略 `database_id` 时，`wrangler deploy` 可自动创建对应 D1；后续 D1 子命令可通过 D1 API 按名称解析已创建数据库。TeamWork 部署脚本先用 `wrangler d1 info` 判断数据库是否已存在：
+Wrangler 4.142.0 的 D1 binding 必须包含 `database_id`。Cloudflare 官方配置文档将 `database_id` 标记为必填；因此不能依赖部署时自动创建数据库，也不能省略该字段。用户已创建数据库并提供 UUID，现已写入 `env.phase0.d1_databases[0].database_id`。
 
-- 首次部署：数据库尚不存在，先部署私有 Worker 触发 D1 自动创建，再应用 migrations。
-- 后续部署：数据库已存在，先应用 migrations，再部署 Worker，避免新代码先于 schema 更新。
+部署脚本会先校验部署授权、Worker 环境名、D1 名称与 UUID 格式，再执行 `wrangler d1 info` 和远程 migrations；只有数据库检查与迁移成功后才执行 `wrangler deploy`。数据库不存在、权限不足或迁移失败都会中止部署，不会发布 Worker。
 
-源码依据：Wrangler 4.142.0 的 `getDatabaseByNameOrBinding` 会在配置缺少 UUID 时通过 D1 API 按 `database_name` 查找数据库；404 与权限/网络错误分开处理。  
-源码：https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/d1/utils.ts
+官方依据：https://developers.cloudflare.com/workers/wrangler/configuration/（D1 `database_id` required）；https://developers.cloudflare.com/d1/get-started/（创建 D1 后复制 UUID 并配置 binding）。
 
 隔离要求：
 
 - Wrangler 环境 bindings 不继承顶层配置；`phase0` 只定义远程 `DB`，不会继承本地 `DB_RESTORE`。
+- Phase 0 D1 UUID：`5037e2a9-0ecf-43cf-a875-dc982a7607c9`（数据库 ID 不是访问凭据；不需要作为 Secret 保存）。
 - 顶层默认环境继续保留本地占位 D1 ID 和恢复库，原有本地 CI 不变。
 - 不导入真实员工、公司或生产数据，只使用合成验证数据。
 - 不启用 R2，不创建附件 Bucket，不配置自定义域名。
@@ -97,8 +96,8 @@ Wrangler 固定为 4.142.0。该版本支持自动资源预配：配置提供 `d
 
 1. 用户确认 Cloudflare 账户处于 Free 计划，不启用付费资源。
 2. 用户授权 Cloudflare Workers Builds GitHub App 访问 `yitao2/tasks-manager`。
-3. 用户明确批准创建远程 Worker 和 D1 后，才在 Workers Builds 中设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
-4. 首次部署使用 `workers_dev=false`、`preview_urls=false`。Wrangler 创建独立 Worker 和 D1、应用 migrations，但不生成 workers.dev、Preview 或 Version URL。
+3. D1 已由用户创建。用户确认允许创建隔离 Worker 后，在 Workers Builds → Settings → Builds → Build variables and secrets 设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
+4. 首次部署使用 `workers_dev=false`、`preview_urls=false`。Wrangler 检查已存在的独立 D1、应用 migrations，然后创建 Worker；不生成 workers.dev 或 Preview URL。
 5. 此时 Worker 资源已存在，但没有公开访问入口。
 
 **阶段 B：启用 Worker-level Access**
@@ -134,11 +133,11 @@ Worker-level Access 在 Worker 执行前检查请求，并覆盖该 Worker 的 w
 
 - Cloudflare Dashboard 登录及 GitHub App 授权。
 - 设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
-- 创建 Cloudflare Worker 和首次自动创建隔离 D1。
+- 创建 Cloudflare Worker（D1 已创建）。
 - 配置 Worker-level Access。
 - 开放受 Access 保护的 workers.dev URL。
 
-**当前没有需要立即执行的 Cloudflare 操作。** 在用户明确授权前，远程部署脚本会 fail closed；不会创建资源、部署 Worker 或访问真实数据。
+**当前状态：** D1 已创建并写入仓库。远程部署脚本仍 fail closed，除非 Workers Builds 设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`；脚本不会自动创建 D1，也不会在数据库检查/迁移失败时部署 Worker。
 
 若用户不希望使用 Worker-level Access，替代方案是在 Worker 应用层增加独立的 POC Bearer Token 门禁，并将 Token 保存为 Cloudflare Secret；在其中一种门禁方案完成前，不开放任何公开 URL。
 
