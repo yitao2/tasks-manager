@@ -1,0 +1,161 @@
+# TeamWork 进度统计与分析 Spec
+
+> 版本：0.1.0
+> 日期：2026-12-17
+> 状态：待评审冻结
+> 依据：`docs/TASK-PROJECT-DOMAIN-SPEC.md`
+
+## 1. 统计原则
+
+1. 统计服务端按用户权限 scope 过滤，不允许前端提交任意 team_id/project_id 读取数据。
+2. 当前状态指标读取 tasks 当前值；历史趋势和周期完成指标读取追加式 task_events。
+3. cancelled 与 archived 任务不计入正常工作量/完成率；必要时可单独展示取消数量。
+4. 不使用任务数量直接推导员工绩效或生成默认排名。
+5. 所有统计周期使用公司配置的业务时区；事件时间统一存 UTC。
+6. 不以未验证的估算值冒充精确指标；工时覆盖率必须同时展示。
+
+## 2. 个人工作台
+
+给定当前用户 U，默认统计范围为 U 有权查看且作为 assignee 或 collaborator 的任务。
+
+| 指标 | 定义 |
+|---|---|
+| 待处理 | status=todo 的任务数 |
+| 进行中 | status=in_progress 的任务数 |
+| 阻塞中 | status=blocked 的任务数 |
+| 待验收 | status=review 的任务数 |
+| 已完成 | 当前 status=done 的任务数 |
+| 已逾期 | due_date 早于业务时区当前日期，且 status 不属于 done/cancelled 的任务数 |
+| 近期完成 | 选定周期内首次进入 done 的任务数；另行显示重复完成事件数 |
+
+任务详情仍显示当前 due_date 与 original_due_date，避免只给统计数字。
+
+## 3. 团队视图
+
+在授权 team scope 内展示：
+- 各状态任务数量。
+- 当前逾期数及逾期天数分布。
+- 本周/月新增任务数（按 task.created 事件）。
+- 本周/月首次完成任务数（按首次 task.completed 事件）。
+- 阻塞任务数、阻塞持续时间分布。
+- 每位成员当前负责任务数量和预计工时总量。
+
+成员工作负载只作为资源协调信息，不构成绩效评分。默认不按完成数量排名。
+
+## 4. 项目进度
+
+项目任务范围必须同时满足项目成员/项目权限与团队数据 scope 规则。
+
+### 4.1 当前任务数进度
+
+`当前完成比例 = 当前 done 任务数 / (todo + in_progress + blocked + review + done 任务数)`
+
+- cancelled 不进入分母。
+- 分母为 0 时返回 null/“暂无任务”，不能显示 0%。
+- 该指标按任务数量计算，标签必须注明“任务数口径”。
+
+### 4.2 工时加权进度
+
+当任务均有 estimate_minutes：
+
+`工时加权进度 = Σ(estimate_minutes × progress) / Σ(estimate_minutes)`
+
+- estimate_minutes 必须为正整数。
+- 分母为 0 时返回 null。
+- 显示估算工时覆盖率：有 estimate_minutes 的有效任务数 / 全部有效任务数。
+- 只要有任务缺少估算工时，必须标记“部分工时估算”；不能把已估算任务加权值包装成完整项目精确进度。
+- 可同时展示任务数口径，避免两种指标被混淆。
+
+### 4.3 项目风险
+
+- 逾期未完成任务。
+- 临近截止日期且未完成任务。
+- 阻塞中的任务及阻塞时长。
+- 任务截止日期被修改的次数与最近延期事件。
+- 项目整体截止日期与任务 due_date 的偏差。
+
+第一版不计算预测完成日期，也不自动推断项目失败风险等级。
+
+## 5. 时间趋势与完成口径
+
+### 5.1 新增任务
+
+按 task.created 事件的 created_at 统计；使用事件时间而不是当前任务 created_at 的可变副本。
+
+### 5.2 首次完成
+
+- 每个 task 第一次进入 done 时写入 `task.completed_first` 事件。
+- 周期首次完成量按该事件时间统计，每个 task 在生命周期内最多一条。
+- 重新打开后再次进入 done，写入 `task.completed_again`，不覆盖首次完成事件。
+- 当前完成数仍以 tasks.status=done 计算。
+
+### 5.3 按时完成率
+
+分母：统计周期内首次进入 done 且创建时存在 original_due_date 的任务数。
+
+分子：上述任务中，首次完成时间不晚于 original_due_date 当日业务时区结束时间的任务数。
+
+`按时完成率 = 分子 / 分母`
+
+- 无 original_due_date 的任务不进入分母。
+- cancelled 不进入分子/分母。
+- 重新打开后再次完成不改变首次按时完成结果；重复完成次数另行统计。
+- 分母为 0 时返回 null/“暂无可计算样本”，不能返回 0%。
+
+## 6. 阻塞时长
+
+- 进入 blocked 时写入 `task.blocked` 事件。
+- 离开 blocked 时写入 `task.unblocked` 事件。
+- 每个 blocked 事件必须与后续 unblocked 事件按 task_id 和时间顺序配对。
+- 当前仍处于 blocked 的任务以统计截止时刻作为区间结束。
+- 累计阻塞时长为所有区间秒数之和。
+- 无法配对或事件顺序异常的数据应标记为数据质量异常，不静默忽略。
+
+## 7. 事件契约
+
+最少事件类型：
+- task.created
+- task.assigned
+- task.status_changed
+- task.progress_updated
+- task.due_date_changed
+- task.completed_first
+- task.completed_again
+- task.reopened
+- task.blocked
+- task.unblocked
+- task.archived
+- task.cancelled
+
+事件写入应包含 actor_id、task_id、created_at；字段变化事件还应包含 field_name、old_value、new_value 和必要 reason。事件追加写入，不允许修改/删除。
+
+## 8. 查询与性能
+
+- 默认按团队/项目和时间窗口过滤，避免全表扫描。
+- 当前状态视图使用 tasks(team_id,status,due_date)、tasks(assignee_id,status,due_date)、tasks(project_id,status) 索引。
+- 时间线使用 task_events(task_id,created_at)。
+- 趋势统计使用 task_events(event_type,created_at) 组合索引（经查询计划验证后增加）。
+- 所有查询都要带授权 scope；不能先读取全公司事件再在应用层过滤。
+- 第一版先用 D1 SQL 聚合，不创建快照表或后台统计任务；实际查询瓶颈出现后再考虑缓存/快照。
+
+## 9. 独立测试验收
+
+- 状态数量按当前状态计算，review 不算 done。
+- cancelled/archived 不计入正常完成率。
+- 分母为 0 返回 null。
+- 新增量按 task.created 事件时间计算。
+- 首次完成与重复完成分开统计。
+- 重新打开不覆盖首次完成时间。
+- 无截止日期任务不进入按时完成率分母。
+- 按时边界按业务时区日末精确判断。
+- 阻塞区间配对、仍阻塞区间、异常事件顺序均有测试。
+- 工时加权值、估算覆盖率、部分估算标签正确。
+- 跨团队/项目权限过滤在 SQL 层生效。
+- 日/月边界与夏令时切换（若公司时区适用）测试。
+
+## 10. 待冻结事项
+
+- 公司业务时区的配置来源与默认值。
+- “临近截止日期”的默认展示窗口。
+- task.completed_first / task.completed_again 的事件生成规则由服务层保证，并由唯一约束防重复。
+- 趋势统计的默认周期（日/周/月）与最大查询范围。
