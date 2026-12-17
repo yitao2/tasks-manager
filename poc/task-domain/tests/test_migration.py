@@ -121,6 +121,33 @@ class TaskDomainMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("DELETE FROM task_events WHERE id=1")
 
+    def test_notifications_are_scoped_to_recipient_and_event(self):
+        self.insert_task()
+        self.db.execute(
+            "INSERT INTO task_events(task_id, actor_id, event_type, created_at) "
+            "VALUES (1, 1, 'task.assigned', 1)"
+        )
+        self.db.execute(
+            "INSERT INTO notifications(recipient_id, actor_id, task_id, event_id, notification_type, created_at) "
+            "VALUES (2, 1, 1, 1, 'task_assigned', 1)"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO notifications(recipient_id, actor_id, task_id, event_id, notification_type, created_at) "
+                "VALUES (2, 1, 1, 1, 'task_assigned', 2)"
+            )
+        self.db.execute(
+            "INSERT INTO notifications(recipient_id, actor_id, task_id, event_id, notification_type, created_at) "
+            "VALUES (1, 1, 1, 1, 'task_assigned', 1)"
+        )
+        self.db.execute("UPDATE notifications SET read_at=2 WHERE recipient_id=2")
+        self.assertEqual(
+            self.db.execute(
+                "SELECT read_at FROM notifications WHERE recipient_id=2"
+            ).fetchone()[0],
+            2,
+        )
+
     def test_task_event_type_uses_domain_allowlist(self):
         self.insert_task()
         with self.assertRaises(sqlite3.IntegrityError):
