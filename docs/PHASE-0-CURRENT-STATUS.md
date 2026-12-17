@@ -21,7 +21,7 @@
 | Zero Trust Free 激活 | 被阻塞 | 结账页要求付款方式、账单地址，并要求授权超免费额度后的月度扣费 |
 | Workers Logs / Traces | 关闭 | 远程 CPU/请求观测尚无证据 |
 
-Cloudflare Dashboard 只读核查确认，提交 `a135aed` 对应的 Build `38abf3ba` 已 Ready 并承载 100% 流量。提交 `767e19b` 在核查时仍处于 In Progress，需后续复核其终态。
+Cloudflare Dashboard 只读核查确认：提交 `767e19b` 对应 Build `0a7b259f-10f4-4f2a-a935-56953934c3a1` 已 Success，生成当前生产版本 `7ac0ae42` 并承载约 100% 流量。随后提交 `3f68b100` 的构建被跳过；提交 `4760ee78` 的构建在最近一次核查时仍处于 In Progress，尚未产生新版本。
 
 ## 2. 安全边界
 
@@ -48,7 +48,7 @@ Dashboard 的 Zero Trust Free 激活页面显示基础费用为 $0/月、最多 
 
 - Workers Builds 当前配置了 `SKIP_DEPENDENCY_INSTALL=1` 和 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
 - 当前尚未配置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED`，与 Access 尚未启用的状态一致。
-- Push-to-deploy 已开启；每次推送 main 都可能触发构建/部署。应评估 Build Watch Include/Exclude Paths，避免文档变更触发无意义部署。
+- Push-to-deploy 已开启；Build Watch 当前 Include=`*`、Exclude 为空，因此仓库任何路径的变更都会触发构建。Root directory=`poc/topcoat-worker` 只决定命令执行目录，不限制触发范围。建议将 Include Paths 设置为 `poc/topcoat-worker/*`，Exclude 保持为空；此项尚未修改，需在后续设置时核对 Cloudflare 匹配行为并验证 docs-only commit 被跳过。
 - Workers Logs 和 Traces 当前关闭。启用前核对 Free 计划可用性、保留期限和费用，不得意外启用付费功能。
 
 ## 5. 后续执行顺序
