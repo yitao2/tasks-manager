@@ -111,9 +111,9 @@ async fn submit(cx: &Cx, Form(form): Form<SubmitForm>) -> Result<impl View> {
 /// 展示记录数量和记录内容的服务端渲染页面。
 #[page("/items")]
 async fn items(cx: &Cx) -> Result<impl View> {
-    let items = crate::db::list_items(cx).await?;
-    let count = items.len();
-    let listing = user_items
+    let records = crate::db::list_items(cx).await?;
+    let count = records.len();
+    let listing = records
         .iter()
         .map(|item| format!("#{} {} (版本 {})", item.id, item.name, item.version))
         .collect::<Vec<_>>()
@@ -399,7 +399,7 @@ async fn list_test_user_items(cx: &Cx) -> Result<impl View> {
         Some(user_id) => format!("当前用户：{}", user_id),
         None => "无有效会话".to_owned(),
     };
-    let listing = items
+    let listing = user_items
         .iter()
         .map(|item| format!("#{} {}", item.id, item.name))
         .collect::<Vec<_>>()
