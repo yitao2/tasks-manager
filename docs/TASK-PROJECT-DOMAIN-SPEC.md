@@ -42,8 +42,8 @@
 | status | todo / in_progress / blocked / review / done / cancelled |
 | priority | urgent / high / normal / low |
 | progress | 整数 0..100 |
-| start_date | 可空，YYYY-MM-DD |
-| due_date | 可空，YYYY-MM-DD |
+| start_date | 可空，必须为真实存在的 YYYY-MM-DD 公历日期 |
+| due_date | 可空，必须为真实存在的 YYYY-MM-DD 公历日期 |
 | original_due_date | 创建时复制 due_date；后续延期不可覆盖 |
 | estimate_minutes | 可空正整数 |
 | requires_review | 主管分配默认 true，自主创建默认 false；服务端默认策略 |
@@ -115,7 +115,8 @@
 
 ## 7. 进度、延期和并发
 
-- progress 必须是 0..100 的整数。
+- progress 必须是 0..100 的整数；服务端按有符号整数解析后校验，不能用 u8 等类型在解析阶段掩盖负数输入。
+- start_date / due_date 必须通过真实公历日期校验（含闰年规则），不能只用字符串正则判断。
 - 每次更新要求客户端提交读取时的 version。
 - SQL 更新必须包含 `WHERE id=? AND version=?`，成功后 version+1。
 - 影响行数为 0 时返回冲突，禁止静默覆盖。
