@@ -17,19 +17,6 @@ pub enum AccountStatus {
     Archived,
 }
 
-/// 当前操作者的组织角色类别。
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ActorKind {
-    /// 系统管理员。
-    SystemAdmin,
-    /// 团队负责人。
-    TeamLeader,
-    /// 项目负责人。
-    ProjectLeader,
-    /// 普通成员。
-    Member,
-}
-
 /// 可授予新账号的角色。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AccountRole {
@@ -64,10 +51,10 @@ pub struct AccountActor {
     pub user_id: i64,
     /// 当前操作者账号状态。
     pub status: AccountStatus,
-    /// 当前操作者角色类别。
-    pub kind: ActorKind,
-    /// 当前操作者被授权负责的团队 ID 集合。
-    pub managed_team_ids: HashSet<i64>,
+    /// 当前操作者是否具有系统管理员全局角色。
+    pub is_system_admin: bool,
+    /// 当前操作者具有团队负责人角色的团队 ID 集合。
+    pub team_leader_team_ids: HashSet<i64>,
     /// 当前操作者被明确授予的权限集合。
     pub permissions: HashSet<PermissionGrant>,
 }
@@ -117,70 +104,57 @@ pub fn authorize_account_creation(
         return Err(AccountPolicyError::EmptyDisplayName);
     }
 
-    match actor.kind {
-        ActorKind::SystemAdmin => {
-            if command.requested_role == AccountRole::SystemAdmin {
-                return Err(AccountPolicyError::SystemAdminRequiresDedicatedFlow);
-            }
-
-            if let Some(team_id) = command.team_id {
-                if !active_team_ids.contains(&team_id) {
-                    return Err(AccountPolicyError::TargetTeamNotActive);
-                }
-            }
-
-            if let Some(manager_id) = command.requested_manager_id {
-                if !active_user_ids.contains(&manager_id) {
-                    return Err(AccountPolicyError::TargetManagerNotActive);
-                }
-            }
-
-            Ok(CreateAccountDecision {
-                manager_id: command.requested_manager_id,
-                role: command.requested_role,
-                team_id: command.team_id,
-            })
+    if actor.is_system_admin {
+        if command.requested_role == AccountRole::SystemAdmin {
+            return Err(AccountPolicyError::SystemAdminRequiresDedicatedFlow);
         }
-        ActorKind::TeamLeader => {
-            if command.requested_role != AccountRole::Member {
-                return Err(AccountPolicyError::RoleNotAssignable);
-            }
-
-            let team_id = command
-                .team_id
-                .ok_or(AccountPolicyError::TargetTeamRequired)?;
-
+        if let Some(team_id) = command.team_id {
             if !active_team_ids.contains(&team_id) {
                 return Err(AccountPolicyError::TargetTeamNotActive);
             }
-
-            if !actor.managed_team_ids.contains(&team_id) {
-                return Err(AccountPolicyError::TeamScopeDenied);
-            }
-
-            let permission_grant = PermissionGrant {
-                permission: Permission::CreateDirectReport,
-                team_id: Some(team_id),
-            };
-            if !actor.permissions.contains(&permission_grant) {
-                return Err(AccountPolicyError::PermissionDenied);
-            }
-
-            if command
-                .requested_manager_id
-                .is_some_and(|manager_id| manager_id != actor.user_id)
-            {
-                return Err(AccountPolicyError::ManagerOverrideForbidden);
-            }
-
-            Ok(CreateAccountDecision {
-                manager_id: Some(actor.user_id),
-                role: AccountRole::Member,
-                team_id: Some(team_id),
-            })
         }
-        ActorKind::ProjectLeader | ActorKind::Member => Err(AccountPolicyError::PermissionDenied),
+        if let Some(manager_id) = command.requested_manager_id {
+            if !active_user_ids.contains(&manager_id) {
+                return Err(AccountPolicyError::TargetManagerNotActive);
+            }
+        }
+        return Ok(CreateAccountDecision {
+            manager_id: command.requested_manager_id,
+            role: command.requested_role,
+            team_id: command.team_id,
+        });
     }
+
+    if command.requested_role != AccountRole::Member {
+        return Err(AccountPolicyError::RoleNotAssignable);
+    }
+    let team_id = command
+        .team_id
+        .ok_or(AccountPolicyError::TargetTeamRequired)?;
+    if !active_team_ids.contains(&team_id) {
+        return Err(AccountPolicyError::TargetTeamNotActive);
+    }
+    if !actor.team_leader_team_ids.contains(&team_id) {
+        return Err(AccountPolicyError::TeamScopeDenied);
+    }
+    let permission_grant = PermissionGrant {
+        permission: Permission::CreateDirectReport,
+        team_id: Some(team_id),
+    };
+    if !actor.permissions.contains(&permission_grant) {
+        return Err(AccountPolicyError::PermissionDenied);
+    }
+    if command
+        .requested_manager_id
+        .is_some_and(|manager_id| manager_id != actor.user_id)
+    {
+        return Err(AccountPolicyError::ManagerOverrideForbidden);
+    }
+    Ok(CreateAccountDecision {
+        manager_id: Some(actor.user_id),
+        role: AccountRole::Member,
+        team_id: Some(team_id),
+    })
 }
 
 /// 校验修改直属上级后不会形成汇报关系环。
@@ -263,7 +237,7 @@ pub enum ManagerRelationError {
 #[cfg(test)]
 mod tests {
     use super::{
-        AccountActor, AccountPolicyError, AccountRole, AccountStatus, ActorKind,
+        AccountActor, AccountPolicyError, AccountRole, AccountStatus,
         CreateAccountCommand, ManagerRelationError, Permission, PermissionGrant,
         authorize_account_creation,
         validate_manager_change,
@@ -282,8 +256,8 @@ mod tests {
         AccountActor {
             user_id: 2,
             status: AccountStatus::Active,
-            kind: ActorKind::TeamLeader,
-            managed_team_ids: HashSet::from([10]),
+            is_system_admin: false,
+            team_leader_team_ids: HashSet::from([10]),
             permissions: HashSet::from([PermissionGrant {
                 permission: Permission::CreateDirectReport,
                 team_id: Some(10),
@@ -347,7 +321,7 @@ mod tests {
     #[test]
     fn direct_report_permission_must_match_the_target_team_scope() {
         let mut actor = team_leader();
-        actor.managed_team_ids = HashSet::from([10, 20]);
+        actor.team_leader_team_ids = HashSet::from([10, 20]);
         let mut request = command();
         request.team_id = Some(20);
 
@@ -374,20 +348,18 @@ mod tests {
     }
 
     #[test]
-    fn project_leader_and_member_cannot_create_login_accounts() {
-        for kind in [ActorKind::ProjectLeader, ActorKind::Member] {
-            let actor = AccountActor {
-                user_id: 3,
-                status: AccountStatus::Active,
-                kind,
-                managed_team_ids: HashSet::new(),
-                permissions: HashSet::new(),
-            };
-            assert_eq!(
-                authorize_account_creation(&actor, &command(), &active_teams(), &active_users()),
-                Err(AccountPolicyError::PermissionDenied)
-            );
-        }
+    fn non_team_leader_cannot_create_login_accounts() {
+        let actor = AccountActor {
+            user_id: 3,
+            status: AccountStatus::Active,
+            is_system_admin: false,
+            team_leader_team_ids: HashSet::new(),
+            permissions: HashSet::new(),
+        };
+        assert_eq!(
+            authorize_account_creation(&actor, &command(), &active_teams(), &active_users()),
+            Err(AccountPolicyError::TeamScopeDenied)
+        );
     }
 
     #[test]
@@ -406,8 +378,8 @@ mod tests {
         let actor = AccountActor {
             user_id: 1,
             status: AccountStatus::Active,
-            kind: ActorKind::SystemAdmin,
-            managed_team_ids: HashSet::new(),
+            is_system_admin: true,
+            team_leader_team_ids: HashSet::new(),
             permissions: HashSet::new(),
         };
 
@@ -432,8 +404,8 @@ mod tests {
         let actor = AccountActor {
             user_id: 1,
             status: AccountStatus::Active,
-            kind: ActorKind::SystemAdmin,
-            managed_team_ids: HashSet::new(),
+            is_system_admin: true,
+            team_leader_team_ids: HashSet::new(),
             permissions: HashSet::new(),
         };
 
