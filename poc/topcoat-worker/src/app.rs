@@ -126,7 +126,7 @@ async fn items(cx: &Cx) -> Result<impl View> {
                     <p>(listing)</p>
                     <form method="post" action="/create_item">
                         <label for="name">"记录名称：" </label>
-                        <input id="name" name="name" required maxlength="120">
+                        <input id="name" name="name" required={true} maxlength="120">
                         <button type="submit">"创建记录"</button>
                     </form>
                 </main>
