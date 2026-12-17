@@ -46,9 +46,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes build-essential pkg-config libssl-dev
 
-      - name: Generate TeamWork POC Rust lockfile
+      - name: Generate TeamWork POC Rust lockfile when missing
         working-directory: poc/topcoat-worker
-        run: cargo generate-lockfile
+        run: |
+          if [ ! -f Cargo.lock ]; then
+            cargo generate-lockfile
+          else
+            echo "Cargo.lock 已存在，保持依赖版本锁定"
+          fi
 
       - name: Check Rust formatting
         working-directory: poc/topcoat-worker
