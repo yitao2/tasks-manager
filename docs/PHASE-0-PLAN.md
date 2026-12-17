@@ -123,8 +123,11 @@ CREATE TABLE IF NOT EXISTS poc_items (
 
 ### P0-G：备份恢复
 
-- Wrangler 导出测试数据库。
-- 导入独立本地测试数据库。
+- 使用 `wrangler d1 export <数据库名> --remote --output=./backup.sql` 导出远程 SQL 备份。
+- 在隔离的测试数据库中使用 `wrangler d1 execute <数据库名> --remote --file=./backup.sql` 导入恢复。
+- 比较恢复前后的表结构、记录数和关键字段；备份文件不提交到公开 Git 仓库。
+- 单独核实 D1 Time Travel 免费计划 7 天保留窗口及恢复流程；Time Travel 恢复会覆盖目标数据库，必须先另做手工备份。
+- 不依赖 `D1Database::dump()` 作为新数据库备份方案：当前官方文档注明该 API 仅支持 Alpha 期间创建的数据库。
 - 对比记录数和关键字段。
 - 记录恢复步骤和耗时。
 
