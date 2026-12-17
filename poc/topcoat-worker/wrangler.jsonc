@@ -56,7 +56,8 @@
         {
           "binding": "DB",
           "database_name": "teamwork-phase0-poc",
-          "migrations_dir": "migrations"
+          "migrations_dir": "migrations",
+          "database_id": "5037e2a9-0ecf-43cf-a875-dc982a7607c9"
         }
       ],
       "workers_dev": false,
