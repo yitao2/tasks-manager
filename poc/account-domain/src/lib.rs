@@ -166,9 +166,7 @@ pub fn authorize_account_creation(
                 team_id: Some(team_id),
             })
         }
-        ActorKind::ProjectLeader | ActorKind::Member => {
-            Err(AccountPolicyError::PermissionDenied)
-        }
+        ActorKind::ProjectLeader | ActorKind::Member => Err(AccountPolicyError::PermissionDenied),
     }
 }
 
@@ -307,12 +305,7 @@ mod tests {
         request.team_id = Some(20);
 
         assert_eq!(
-            authorize_account_creation(
-                &team_leader(),
-                &request,
-                &active_teams(),
-                &active_users()
-            ),
+            authorize_account_creation(&team_leader(), &request, &active_teams(), &active_users()),
             Err(AccountPolicyError::TeamScopeDenied)
         );
     }
@@ -322,24 +315,14 @@ mod tests {
         let mut request = command();
         request.requested_role = AccountRole::TeamLeader;
         assert_eq!(
-            authorize_account_creation(
-                &team_leader(),
-                &request,
-                &active_teams(),
-                &active_users()
-            ),
+            authorize_account_creation(&team_leader(), &request, &active_teams(), &active_users()),
             Err(AccountPolicyError::RoleNotAssignable)
         );
 
         let mut request = command();
         request.requested_manager_id = Some(3);
         assert_eq!(
-            authorize_account_creation(
-                &team_leader(),
-                &request,
-                &active_teams(),
-                &active_users()
-            ),
+            authorize_account_creation(&team_leader(), &request, &active_teams(), &active_users()),
             Err(AccountPolicyError::ManagerOverrideForbidden)
         );
     }
@@ -350,12 +333,7 @@ mod tests {
         actor.permissions.clear();
 
         assert_eq!(
-            authorize_account_creation(
-                &actor,
-                &command(),
-                &active_teams(),
-                &active_users()
-            ),
+            authorize_account_creation(&actor, &command(), &active_teams(), &active_users()),
             Err(AccountPolicyError::PermissionDenied)
         );
     }
@@ -371,12 +349,7 @@ mod tests {
                 permissions: HashSet::new(),
             };
             assert_eq!(
-                authorize_account_creation(
-                    &actor,
-                    &command(),
-                    &active_teams(),
-                    &active_users()
-                ),
+                authorize_account_creation(&actor, &command(), &active_teams(), &active_users()),
                 Err(AccountPolicyError::PermissionDenied)
             );
         }
@@ -388,12 +361,7 @@ mod tests {
         actor.status = AccountStatus::Disabled;
 
         assert_eq!(
-            authorize_account_creation(
-                &actor,
-                &command(),
-                &active_teams(),
-                &active_users()
-            ),
+            authorize_account_creation(&actor, &command(), &active_teams(), &active_users()),
             Err(AccountPolicyError::ActorNotActive)
         );
     }
@@ -411,12 +379,7 @@ mod tests {
         let mut request = command();
         request.requested_role = AccountRole::TeamLeader;
         assert_eq!(
-            authorize_account_creation(
-                &actor,
-                &request,
-                &active_teams(),
-                &active_users()
-            )
+            authorize_account_creation(&actor, &request, &active_teams(), &active_users())
             .expect("系统管理员应能创建团队负责人")
             .role,
             AccountRole::TeamLeader
@@ -424,12 +387,7 @@ mod tests {
 
         request.requested_role = AccountRole::SystemAdmin;
         assert_eq!(
-            authorize_account_creation(
-                &actor,
-                &request,
-                &active_teams(),
-                &active_users()
-            ),
+            authorize_account_creation(&actor, &request, &active_teams(), &active_users()),
             Err(AccountPolicyError::SystemAdminRequiresDedicatedFlow)
         );
     }
@@ -447,36 +405,21 @@ mod tests {
         let mut request = command();
         request.team_id = Some(99);
         assert_eq!(
-            authorize_account_creation(
-                &actor,
-                &request,
-                &active_teams(),
-                &active_users()
-            ),
+            authorize_account_creation(&actor, &request, &active_teams(), &active_users()),
             Err(AccountPolicyError::TargetTeamNotActive)
         );
 
         let mut request = command();
         request.requested_manager_id = Some(99);
         assert_eq!(
-            authorize_account_creation(
-                &actor,
-                &request,
-                &active_teams(),
-                &active_users()
-            ),
+            authorize_account_creation(&actor, &request, &active_teams(), &active_users()),
             Err(AccountPolicyError::TargetManagerNotActive)
         );
     }
 
     #[test]
     fn manager_change_rejects_self_and_descendant_cycles() {
-        let graph = HashMap::from([
-            (1, None),
-            (2, Some(1)),
-            (3, Some(2)),
-            (4, Some(1)),
-        ]);
+        let graph = HashMap::from([(1, None), (2, Some(1)), (3, Some(2)), (4, Some(1))]);
 
         assert_eq!(
             validate_manager_change(2, Some(2), &graph),
