@@ -17,17 +17,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout TeamWork repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Checkout pinned Topcoat Cloudflare adapter source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           repository: kdcokenny/topcoat-cloudflare
           ref: 6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3
           path: .phase0/topcoat-cloudflare
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "24.15.0"
 
