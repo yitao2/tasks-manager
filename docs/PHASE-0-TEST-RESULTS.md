@@ -1,7 +1,7 @@
 # Phase 0 执行记录
 
 > 日期：2026-12-17  
-> 当前阶段：P0-A 完成；上游 Adapter 基线与上游 D1 本地 smoke test 通过；TeamWork POC 构建与 SSR/POST 验证中；TeamWork 自身 D1、Session/权限隔离及备份恢复待执行  
+> 当前阶段：P0-A 完成；上游 Adapter 基线、TeamWork D1 CRUD/Batch/乐观锁已通过本地 CI；Session/用户隔离回归执行中；远程部署与备份恢复待执行  
 > 总体状态：IN_PROGRESS（GitHub Actions 联网 Runner 已可用；尚未完成 TeamWork 自身端到端 POC）
 
 ## P0-A：环境与仓库检查
@@ -98,7 +98,7 @@ Run #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangle
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分，最新运行为 POC #1；目前这些新增行为尚未标记为通过。Session/权限隔离、部署资源验证和备份恢复仍待执行。
+TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。D1 CRUD、Batch、回滚和乐观锁已由 POC #13 本地 CI 验证通过；新增 Session 后，最新 POC #19 正在重新执行完整回归。Session/权限隔离、部署资源验证和备份恢复仍待执行。
 
 特别说明：
 - 上游示例构建成功不等于 TeamWork POC 成功。
