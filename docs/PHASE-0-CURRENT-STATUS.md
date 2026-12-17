@@ -12,7 +12,7 @@
 | 构建目录 | 已配置 | `poc/topcoat-worker` |
 | Build command | 已配置 | `bash scripts/cloudflare-build.sh` |
 | Deploy command | 已配置 | `npm run deploy:phase0` |
-| Push-to-deploy | 已开启 | 推送 main 会触发构建/部署 |
+| 自动构建/部署触发 | 待再次核实 | Dashboard 近期只读检查未发现独立 Push-to-deploy 开关；Disable builds 当前为 OFF，Build Watch Include 为 `poc/topcoat-worker/*`。不能据此宣称自动构建已关闭或部署行为已完全确认 |
 | D1 Binding | 已配置 | `DB` → `teamwork-phase0-poc` |
 | workers.dev | 关闭 | 当前没有公网生产 URL |
 | Preview URLs | 关闭 | 不生成预览公网 URL |
@@ -21,7 +21,7 @@
 | Zero Trust Free 激活 | 不再推进 | 应用内认证方案不依赖 Zero Trust；不提交付款资料或超额扣费授权 |
 | Workers Logs / Traces | 关闭 | 远程 CPU/请求观测尚无证据 |
 
-Cloudflare Dashboard 只读核查确认：提交 `767e19b` 对应 Build `0a7b259f-10f4-4f2a-a935-56953934c3a1` 已 Success，生成当前生产版本 `7ac0ae42` 并承载约 100% 流量。随后提交 `3f68b100` 的构建被跳过；提交 `4760ee78` 的构建在最近一次核查时仍处于 In Progress，尚未产生新版本。
+历史部署记录：此前提交 `767e19b` 曾成功生成 Worker 版本。不同时间点记录中的版本号存在差异；本文件不将历史版本号视为当前实时版本，后续部署前必须重新从 Dashboard 核实。Worker 保持无公网入口。
 
 ## 2. 安全边界
 
@@ -48,10 +48,12 @@ Cloudflare Dashboard 只读核查确认：提交 `767e19b` 对应 Build `0a7b259
 
 - Workers Builds 当前配置了 `SKIP_DEPENDENCY_INSTALL=1` 和 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
 - 当前尚未配置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED`，与 Access 尚未启用的状态一致。
-- Push-to-deploy 已开启；Build Watch 已调整并经页面刷新确认：Include=`poc/topcoat-worker/*`、Exclude 为空。后续仅仓库该目录下的文件变更会匹配构建监视规则；README、docs 等其他目录的独立变更不会触发构建。Root directory=`poc/topcoat-worker` 仍只决定命令执行目录。注意：该设置是路径过滤，不是语义判断；Worker 目录内的每次匹配变更仍会触发构建。
+- 最近一次 Dashboard 只读核查：Disable builds=OFF；Build Watch Include=`poc/topcoat-worker/*`、Exclude 为空；未找到独立 Push-to-deploy 开关。Root directory 只决定命令执行目录，不限制触发路径。该配置意味着匹配路径变更可能触发构建；实际触发行为与部署行为仍需结合 Dashboard 构建记录复核。用户要求只有明确需要构建时才构建，因此该项列为待决策卡点，见 `docs/EXECUTION-BLOCKERS.md`。
 - Workers Logs 和 Traces 当前关闭。启用前核对 Free 计划可用性、保留期限和费用，不得意外启用付费功能。
 
 ## 5. 后续执行顺序
+
+统一执行基线见 `docs/EXECUTION-PLAN.md`；阻塞与决策台账见 `docs/EXECUTION-BLOCKERS.md`。执行时允许隔离卡点并推进独立任务，但不得绕过安全/授权门禁。
 
 身份与账号管理补充决策：
 - 不开放自助注册。
@@ -73,5 +75,7 @@ Cloudflare Dashboard 只读核查确认：提交 `767e19b` 对应 Build `0a7b259
 8. 更新 Phase 0 验收矩阵；全部门槛通过后才宣布 Phase 0 完成。
 
 ## 6. 当前阻塞项
+
+详细卡点、影响范围和备选方案以 `docs/EXECUTION-BLOCKERS.md` 为准。
 
 当前不再有 Zero Trust 财务授权待办。新的主要技术卡点是应用内密码哈希算法在 Cloudflare Workers CPU 限额下的安全性与可行性，以及当前模拟用户 ID 路由不能暴露到公网。
