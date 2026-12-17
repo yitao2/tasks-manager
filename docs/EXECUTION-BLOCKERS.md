@@ -82,6 +82,16 @@
 - 影响：只阻塞 benchmark CI 的后续步骤；认证/任务领域 Spec 与 Domain 设计继续并行。
 - 用户决策：无。
 
+### BLK-007：任务领域首轮 CI 的 rustfmt 检查失败
+
+- 等级：B2（可自行修复）
+- 阶段：P0-F
+- 证据：GitHub Actions Run `50029975842` 在 `Check formatting` 步骤失败；单元测试和 Clippy 因前置格式门禁未执行。
+- 根因：初版手写测试断言布局与 rustfmt 输出不一致。
+- 处理：已根据 Runner 输出调整格式（提交 `56d43bd`），并补充 progress > 100 的范围校验（提交 `52ca65d`）；新 CI 运行已触发，等待结果。
+- 影响：仅阻塞任务领域 crate 的 CI 验收；认证 benchmark 与领域规范继续并行。
+- 用户决策：无。
+
 ## 决策记录
 
 | 日期 | 卡点 | 决策 | 结果 |
