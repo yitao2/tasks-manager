@@ -155,8 +155,8 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | PASS（TeamWork POC #24，三张表） |
 | POC-14 | 真实浏览器 | Chromium 中验证 SSR、表单交互、HttpOnly/Secure Cookie、双用户隔离和 Session 生命周期 | PASS（TeamWork POC #24） |
 | POC-15 | 并发 Token 轮换 | 同一旧 Token 并发轮换最多一个成功；失败请求不留下有效新会话 | PASS（TeamWork POC #24，20 路并发） |
-| POC-16 | SQL 参数安全 | 含引号、分号和 SQL 注释的用户输入原样保存，不改变 SQL 语义 | CI 回归执行中（TeamWork POC #27） |
-| POC-17 | XSS / CSRF | 用户内容按文本转义；跨 Origin POST 被拒绝 | CI 回归执行中（TeamWork POC #27） |
+| POC-16 | SQL 参数安全 | 含引号、分号和 SQL 注释的用户输入原样保存，不改变 SQL 语义 | PASS（TeamWork POC #27） |
+| POC-17 | XSS / CSRF | 用户内容按文本转义；跨 Origin POST 被拒绝 | PASS（TeamWork POC #27，Playwright） |
 | POC-18 | npm 依赖审计 | npm audit 无 High 及以上漏洞 | PASS（TeamWork POC #27 audit step；全量回归执行中） |
 
 ## 6. 停止门槛
