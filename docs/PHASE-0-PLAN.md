@@ -158,7 +158,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-16 | SQL 参数安全 | 含引号、分号和 SQL 注释的用户输入原样保存，不改变 SQL 语义 | PASS（TeamWork POC #27） |
 | POC-17 | XSS / CSRF | 用户内容按文本转义；跨 Origin POST 被拒绝 | PASS（TeamWork POC #27，Playwright） |
 | POC-18 | npm 依赖审计 | npm audit 无 High 及以上漏洞 | PASS（TeamWork POC #27，0 vulnerabilities） |
-| POC-19 | Rust 依赖审计 | RustSec Advisory Database 无未处理漏洞 | 待加入 cargo-audit CI
+| POC-19 | Rust 依赖审计 | RustSec Advisory Database 无未处理漏洞 | PASS（POC #28：0 漏洞；1 条 chrono 未维护 warning，见 DEC-0016）
 
 ## 6. 停止门槛
 
