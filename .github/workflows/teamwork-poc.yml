@@ -75,6 +75,24 @@ jobs:
       - name: Verify remote deployment fails closed without approval
         working-directory: poc/topcoat-worker
         run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+          const phase0 = config.env?.phase0;
+          if (phase0?.name !== "teamwork-topcoat-poc-phase0") {
+            throw new Error("Phase 0 Worker 名称不匹配");
+          }
+          if (phase0.workers_dev !== false || phase0.preview_urls !== false) {
+            throw new Error("首次部署必须关闭 workers.dev 和 Preview URL，避免未保护的公网入口");
+          }
+          const d1 = phase0.d1_databases?.find(
+            (binding) => binding.binding === "DB" && binding.database_name === "teamwork-phase0-poc"
+          );
+          if (d1?.database_id !== "5037e2a9-0ecf-43cf-a875-dc982a7607c9") {
+            throw new Error("Phase 0 D1 绑定与已创建的远程数据库不匹配");
+          }
+          NODE
           set +e
           output="$(env -u TEAMWORK_REMOTE_DEPLOY_APPROVED -u TEAMWORK_ACCESS_PROTECTION_CONFIRMED bash scripts/deploy-phase0.sh 2>&1)"
           status=$?
