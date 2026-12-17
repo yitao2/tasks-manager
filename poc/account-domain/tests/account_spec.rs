@@ -1,7 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use teamwork_account_domain::{
     AccountActor, AccountPolicyError, AccountRole, AccountStatus, CreateAccountCommand,
-    ManagerRelationError, Permission, PermissionGrant, authorize_account_creation, validate_manager_change,
+    ManagerRelationError, Permission, PermissionGrant, authorize_account_creation,
+    validate_manager_change,
 };
 
 fn team_leader() -> AccountActor {
@@ -128,7 +129,6 @@ fn non_team_leader_cannot_create_login_accounts() {
         ),
         Err(AccountPolicyError::TeamScopeDenied)
     );
-
 }
 
 #[test]
