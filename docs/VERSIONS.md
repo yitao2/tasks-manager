@@ -101,3 +101,25 @@ Adapter 仓库包含一个标记为 Experimental 的 D1 示例。该示例：
 - D1 Time Travel：<https://developers.cloudflare.com/d1/reference/time-travel/>
 - D1 Worker API（dump 限制）：<https://developers.cloudflare.com/d1/worker-api/d1-database/>
 
+
+## R2 免费额度与启用条件（2026-12-17）
+
+R2 Standard 当前包含每月免费额度：
+
+- 存储：10 GB-month
+- Class A 操作：每月 100 万次
+- Class B 操作：每月 1,000 万次
+- Internet egress：免费
+
+但 R2 并非创建 Cloudflare 账号后自动可用。官方启用流程要求添加 R2 subscription 并完成 checkout；即使预期只使用免费额度，也可能需要账户具备已验证邮箱、账单资料和付款方式。因此不能把 R2 当作“无需任何账单条件”的零预算前提。
+
+TeamWork 决策：
+1. Phase 0 不启用 R2，不创建 Bucket。
+2. 第一版附件功能暂缓，避免引入额外账单开通条件。
+3. 若未来需要附件或自动异地备份，再由用户确认账户能否启用 R2，并在明确授权后创建 Bucket。
+4. 不能把备份文件存入公开 GitHub 仓库。
+
+官方资料：
+- R2 定价与免费额度：<https://developers.cloudflare.com/r2/pricing/>
+- R2 启用流程：<https://developers.cloudflare.com/r2/get-started/>
+- Cloudflare 订阅激活条件：<https://developers.cloudflare.com/changelog/post/2026-11-25-activate-pay-as-you-go-cli-mcp/>
