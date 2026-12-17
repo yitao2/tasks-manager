@@ -77,22 +77,6 @@ Cloudflare Workers Builds 官方配置允许指定 Root directory；当前首次
 - 不启用 R2，不创建附件 Bucket，不配置自定义域名。
 - 该 POC 当前存在模拟用户 Session 测试入口，不包含真实账号认证；远程 Worker 仅用于短期技术验证，不得作为生产服务或录入真实个人数据。验证完成后由用户决定保留或删除。
 
-## 4. 远程 D1 隔离策略
-
-只创建一个专用于 Phase 0 的测试数据库，例如：
-
-- Database name：`teamwork-phase0-poc`
-- Binding name：`DB`
-- Migration directory：`migrations`
-
-约束：
-
-- 不导入真实员工、公司或生产数据。
-- 不启用 R2，不创建附件 Bucket。
-- 不配置自定义域名；先使用 `workers.dev` 测试地址。
-- 远程数据库只存合成测试数据。
-- 远程验证结束后保留或删除测试资源，由用户决定；不得擅自删除远程资源。
-
 ## 5. 远程验证顺序
 
 1. 用户在 Cloudflare Dashboard 授权 GitHub App 访问 `yitao2/tasks-manager`。
