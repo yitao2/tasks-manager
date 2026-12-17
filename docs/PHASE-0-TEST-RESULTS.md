@@ -58,8 +58,9 @@
 | TeamWork POC #12 | 部分通过 | Rust 格式检查、Wasm Release 构建、D1 Migration、SSR、POST、CRUD、乐观锁、Batch、失败回滚和删除全部通过；仅锁文件自动推送因远端分支前进而被拒绝 |
 | TeamWork POC #13 | PASS | Rust 格式检查、Wasm Release 构建、D1 Migration、SSR、CRUD、Batch、回滚、乐观锁和删除全部通过；Cargo.lock 与 package-lock.json 已由 CI 归档并提交 |
 | TeamWork POC #14 | 失败 | Session 代码已加入；CI 首次格式检查发现 app.rs/db.rs 格式差异 |
-| TeamWork POC #15 | 已取消 | 格式修复后开始构建；检查发现 Session Cookie 提取脚本的 sed 反向引用转义不正确，已改用 cut 提取 |
-| TeamWork POC #16 | 执行中 | Rust 格式检查、依赖安装已通过；正在构建 Session + D1 实现，后续执行 Clippy、Migration 和 Session 隔离/轮换/过期测试 |
+| TeamWork POC #15 | 已取消 | 格式修复后开始构建；Cookie 提取脚本改用 cut 后重新触发 |
+| TeamWork POC #16 | 失败 | Session API、D1 持久化和路由宏均进入编译；发现局部变量 `items` 与 Topcoat `/items` 路由宏生成标识符冲突 |
+| TeamWork POC #17 | 排队中 | 已将 Session 列表局部变量改为 `user_items`，等待重新构建 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
