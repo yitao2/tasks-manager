@@ -435,6 +435,41 @@ mod tests {
     }
 
     #[test]
+    fn system_admin_must_choose_active_team_and_manager() {
+        let actor = AccountActor {
+            user_id: 1,
+            status: AccountStatus::Active,
+            kind: ActorKind::SystemAdmin,
+            managed_team_ids: HashSet::new(),
+            permissions: HashSet::new(),
+        };
+
+        let mut request = command();
+        request.team_id = Some(99);
+        assert_eq!(
+            authorize_account_creation(
+                &actor,
+                &request,
+                &active_teams(),
+                &active_users()
+            ),
+            Err(AccountPolicyError::TargetTeamNotActive)
+        );
+
+        let mut request = command();
+        request.requested_manager_id = Some(99);
+        assert_eq!(
+            authorize_account_creation(
+                &actor,
+                &request,
+                &active_teams(),
+                &active_users()
+            ),
+            Err(AccountPolicyError::TargetManagerNotActive)
+        );
+    }
+
+    #[test]
     fn manager_change_rejects_self_and_descendant_cycles() {
         let graph = HashMap::from([
             (1, None),
@@ -457,7 +492,7 @@ mod tests {
 
     #[test]
     fn manager_change_rejects_unknown_users_and_existing_cycles() {
-        let graph = HashMap::from([(1, Some(2)), (2, Some(1))]);
+        let graph = HashMap::from([(1, Some(2)), (2, Some(1)), (3, None)]);
 
         assert_eq!(
             validate_manager_change(1, Some(9), &graph),
@@ -469,6 +504,10 @@ mod tests {
         );
         assert_eq!(
             validate_manager_change(3, Some(1), &graph),
+            Err(ManagerRelationError::ExistingCycle)
+        );
+        assert_eq!(
+            validate_manager_change(9, Some(1), &graph),
             Err(ManagerRelationError::UnknownUser)
         );
     }
