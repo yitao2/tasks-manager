@@ -40,12 +40,19 @@
 | #5 | 失败 | D1 构建调用错误地使用了不存在的 npm workspace |
 | #6 | PASS | 上游 Starter 和实验性 D1 示例均完成 Wasm 构建；未执行本地 D1 迁移/CRUD |
 | #7 | PASS | 上游 Starter 与实验性 D1 示例构建成功；本地迁移、Worker SSR、POST 创建和 GET 读取均通过 |
-| #8–#10 | 执行中 | TeamWork POC CI 迭代期间产生的旧运行；包含早期代码快照，不作为最终验收依据 |\n| #11 | 已取消 | 被并发控制策略取消，避免继续消耗重复构建资源 |\n| #12 | 执行中 | 当前包含 POC 构建、SSR/POST smoke test 和依赖锁文件 artifact 上传 |\n| #13 | 排队中 | 增加本地 Worker HTTP 请求超时保护，作为最新工作流版本 |
+| #8 | 失败 | 上游基线与 D1 本地验证通过；TeamWork POC 构建因 Wrangler 缺少 `**/*.txt` Text 规则失败 |
+| #9–#10 | 执行中 | 旧代码快照的并行运行；早期本地 smoke test 未设置 curl 超时，不作为最新验收依据 |
+| #11–#12 | 已取消 | 旧运行被后续工作流替代 |
+| #13–#14 | 已取消 | 修复配置期间的旧运行被后续提交替代 |
+| #15 | 已取消 | 新增 Rust 锁文件生成步骤后被更新的工作流替代 |
+| #16 | 执行中 | 当前最新工作流；包含 Text 规则修复、Rust 锁文件生成、TeamWork POC 构建与 SSR/POST smoke test，并在成功后归档锁文件 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
 
-Run #6 已成功完成 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构建依赖、根 workspace npm 依赖安装，以及上游 Starter 和实验性 D1 示例构建。日志显示 D1 构建产物已生成并输出 `Ready: .topcoat-cloudflare/dist`。\n\nRun #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangler 本地迁移成功；本地 Worker `/families` SSR 请求成功；HTTP POST 创建记录返回预期的 `303`；随后 GET 页面能读取到刚创建的 `Phase0 CI Family`。该结果证明上游示例的本地 D1 基础链路可运行，但不代表 TeamWork 自身 D1 代码、远程 D1 或认证已验证。
+Run #6 已成功完成 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构建依赖、根 workspace npm 依赖安装，以及上游 Starter 和实验性 D1 示例构建。日志显示 D1 构建产物已生成并输出 `Ready: .topcoat-cloudflare/dist`。
+
+Run #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangler 本地迁移成功；本地 Worker `/families` SSR 请求成功；HTTP POST 创建记录返回预期的 `303`；随后 GET 页面能读取到刚创建的 `Phase0 CI Family`。该结果证明上游示例的本地 D1 基础链路可运行，但不代表 TeamWork 自身 D1 代码、远程 D1 或认证已验证。
 
 ### Run #7 已通过的验证步骤
 
@@ -76,7 +83,7 @@ Run #6 已成功完成 Runner、仓库 checkout、Node、Rust/Wasm target、Linu
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已提交，包含首页 SSR 与 POST 服务端路由。Run #8 已完成上游基线和 D1 本地验证，但在 TeamWork POC 构建阶段失败；日志定位为 Wrangler 配置缺少 Adapter 要求的 Text 模块规则。已在 `wrangler.jsonc` 增加 `rules: [{ type: Text, globs: [**/*.txt], fallthrough: true }]`，由 Run #14 重新验证。TeamWork 自身 D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复尚未执行。
+TeamWork 自身的最小 Rust Worker POC 已提交，包含首页 SSR 与 POST 服务端路由。Run #8 已完成上游基线和 D1 本地验证，但在 TeamWork POC 构建阶段失败；日志定位为 Wrangler 配置缺少 Adapter 要求的 Text 模块规则。已在 `wrangler.jsonc` 增加 `rules: [{ type: Text, globs: [**/*.txt], fallthrough: true }]`，并在工作流中加入 `cargo generate-lockfile`。Run #16 正在验证这两项修复。TeamWork 自身 D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复尚未执行。
 
 特别说明：
 - 上游示例构建成功不等于 TeamWork POC 成功。
