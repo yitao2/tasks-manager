@@ -1,7 +1,7 @@
 # Phase 0 执行记录
 
 > 日期：2026-12-17  
-> 当前阶段：P0-A 完成；P0-B 上游基线构建与本地运行验证中；P0-C 至 P0-G 待执行  
+> 当前阶段：P0-A 完成；P0-B 上游基线构建中；TeamWork 最小 Topcoat POC 已建立并等待 CI 验证；P0-D 至 P0-G 待执行  
 > 总体状态：IN_PROGRESS（GitHub Actions 联网 Runner 已可用；尚未完成 TeamWork 自身端到端 POC）
 
 ## P0-A：环境与仓库检查
@@ -39,7 +39,8 @@
 | #4 | 失败 | 全局 npm 升级步骤缺少模块；尚未进入 Rust 构建 |
 | #5 | 失败 | D1 构建调用错误地使用了不存在的 npm workspace |
 | #6 | 执行中 | 修复 D1 构建目录调用；确认完整构建结果 |
-| #7 | 排队中 | 增加 D1 独立依赖安装、本地迁移、Worker HTTP smoke test 和 D1 创建/读取验证 |
+| #7 | 执行中 | 上游 Starter 已完成构建；D1 示例构建中，后续执行本地迁移和 CRUD smoke test |
+| #8 | 执行中 | 增加 TeamWork 自身 Rust + Topcoat POC 构建、SSR 和 POST 服务端交互测试 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
@@ -85,11 +86,10 @@ Run #6 已确认 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构�
 
 ## 下一步执行顺序
 
-1. 获取 Run #6 / #7 结果，定位并修复实际构建或本地运行问题。
+1. 获取 Run #6 / #7 / #8 结果，定位并修复实际构建或本地运行问题。
 2. 完成上游 D1 本地 migration、Worker SSR 和 CRUD smoke test。
-3. 基于验证结果建立 TeamWork 最小 Rust Worker / Topcoat 页面 POC，不复制上游完整业务示例。
-4. 验证 Worker 页面 SSR 与一次服务端交互。
-5. 直接使用 D1 Binding 实现最小 SQL CRUD、参数绑定、Batch 和乐观锁测试。
-6. 再验证 Cookie / Session / 用户数据隔离。
-7. 只有用户授权后，执行 Cloudflare 远程部署与资源测试。
+3. 完成 TeamWork 自身 POC 的 Wasm 构建、SSR 和 POST 服务端交互验证。
+4. 基于 Worker 官方 D1 Binding 增加最小 SQL CRUD、参数绑定、Batch 和乐观锁测试。
+5. 再验证 Cookie / Session / 用户数据隔离。
+6. 只有用户授权后，执行 Cloudflare 远程部署与资源测试。
 
