@@ -39,3 +39,13 @@
 - 原因：Workers Free 每次请求 CPU 上限为 10 ms；D1 Free 有每日行读取/写入额度、单库容量和每次 Worker 调用查询数限制。SSR、会话验证和任务列表查询可能消耗 CPU 与 D1 额度。
 - 验收要求：典型核心请求 CPU 目标不超过 8 ms，任何核心请求不得超过 10 ms；D1 查询需分页、索引化并控制 N+1；记录每日读写量估算。
 - 影响：如果真实 Worker CPU 持续超过免费额度，必须优化请求路径或重新评估部署成本，不得仅凭本地构建通过判定免费方案可用。
+
+## DEC-0006：使用 Topcoat Session Token + D1 持久化会话记录
+
+- 日期：2026-12-17
+- 状态：待 TeamWork POC 本地验证
+- 决策：优先采用 Topcoat 0.9.0 的 Session 生命周期 API 与默认 Cookie Token Store；D1 只保存 SHA-256 TokenHash、用户 ID、过期时间和必要的撤销状态，不保存原始 Token。
+- 原因：Topcoat Session 已实现 32 字节密码学安全随机 Token、TokenHash、Cookie 传输、start/stop/refresh/rotate 生命周期；应用仍需负责会话记录持久化、用户关联、过期检查和撤销。比自行实现随机令牌、Cookie 编码和轮换更小且更容易审计。
+- 安全边界：默认 Cookie 使用 `__Host-` 前缀、Secure、HttpOnly、SameSite=Lax、Path=/；生产环境必须 HTTPS。状态变更使用 POST，依赖框架 OriginPolicy 防护。每次请求都必须在 D1 校验 TokenHash 对应记录和过期时间。
+- 验证：本地 D1 测试登录/创建会话、Cookie 传递、当前用户解析、退出撤销、旧 Cookie 再次访问失败；后续再补充会话轮换、过期和多设备会话。
+- 限制：当前只选定技术路径，不代表已实现公司账号认证。真正登录必须增加账号凭据校验、密码哈希、用户管理和初始管理员建立流程；不得使用“知道 URL 即可登录”的生产认证方式。
