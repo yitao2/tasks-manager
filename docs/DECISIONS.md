@@ -179,3 +179,11 @@
 - 决策：保留 cargo-audit 检查，不将该警告伪装为漏洞，也不在没有可用修复版本时盲目 patch。POC 阶段允许该 warning，但必须在生产选型时重新检查 workers-rs/Adapter 是否已有替代实现。
 - 风险边界：这是维护状态风险，不是已知可利用漏洞；仍然意味着上游时间 API 的长期维护保障不足。
 - 参考：<https://rustsec.org/advisories/RUSTSEC-2026-0543>
+## DEC-0017：D1 64 位整数主键必须绕开 D1Type::Integer 的 i32 限制
+
+- 日期：2026-12-17
+- 状态：已识别；下一轮 D1 POC 增加跨越 i32 上限的实测
+- 发现：SQLite 的 INTEGER PRIMARY KEY 是有符号 64 位整数；workers-rs 0.8.7 和 0.9.0 的 D1Type::Integer 都只接受 i32。当前 POC 查询结果用 i64，但更新/删除表单仍用 i32，造成读写 ID 类型范围不一致。
+- 决策：业务 ID 在 Rust 层统一使用 i64；向 D1 绑定 ID 时使用十进制字符串参数，让 SQLite INTEGER 列的数值亲和性完成转换，禁止 `as i32` 截断。版本号等明确限制为 i32 的字段仍可使用 D1Type::Integer。
+- 验证：下一轮本地 Wrangler D1 测试插入 ID=2147483648（超过 i32::MAX），经 Rust Worker 更新和删除；验证索引查找和 changes 元数据正确。
+- 上游源码：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/d1/mod.rs>、<https://github.com/cloudflare/workers-rs/blob/v0.9.0/worker/src/d1/mod.rs>。
