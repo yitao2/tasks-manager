@@ -59,6 +59,27 @@ mod tests {
     }
 
     #[test]
+    fn candidates_match_independent_reference_vectors() {
+        let argon2id = derive(KdfAlgorithm::Argon2id, PASSWORD, SALT)
+            .expect("Argon2id 参考向量应能完成派生");
+        let scrypt = derive(KdfAlgorithm::Scrypt, PASSWORD, SALT)
+            .expect("scrypt 参考向量应能完成派生");
+
+        assert_eq!(
+            to_hex(&argon2id),
+            "f50c13ff1f0910601a7ea59057f5228d6cb21afd1d61c3997f91f894ce4a74ab"
+        );
+        assert_eq!(
+            to_hex(&scrypt),
+            "c2f0d5a2db595c5cf0c19417fbf88e8caf6f570ad167debacc6b7497003e5683"
+        );
+    }
+
+    fn to_hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+
+    #[test]
     fn same_inputs_produce_same_output_for_each_candidate() {
         for algorithm in [KdfAlgorithm::Argon2id, KdfAlgorithm::Scrypt] {
             let first = derive(algorithm, PASSWORD, SALT).expect("首次派生应成功");
