@@ -9,6 +9,7 @@ on:
       - "poc/topcoat-worker/Cargo.lock"
       - "poc/topcoat-worker/package.json"
       - "poc/topcoat-worker/package-lock.json"
+      - "poc/topcoat-worker/.node-version"
       - "poc/topcoat-worker/wrangler.jsonc"
       - "poc/topcoat-worker/src/**"
       - "poc/topcoat-worker/scripts/**"
@@ -64,9 +65,12 @@ jobs:
         working-directory: poc/topcoat-worker
         run: npx --yes npm@12.1.0 --version
 
-      - name: Install TeamWork POC dependencies
+      - name: Prepare Cloudflare Workers Builds toolchain and dependencies
         working-directory: poc/topcoat-worker
-        run: npx --yes npm@12.1.0 ci --no-audit --no-fund
+        run: |
+          bash -n scripts/cloudflare-build.sh scripts/deploy-phase0.sh
+          test "$(cat .node-version)" = "24.15.0"
+          bash scripts/cloudflare-build.sh
 
       - name: Verify remote deployment fails closed without approval
         working-directory: poc/topcoat-worker
