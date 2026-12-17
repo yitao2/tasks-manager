@@ -48,8 +48,10 @@ pub fn validate_transition(
         Ok(())
     } else if matches!((current, target), (Done, InProgress) | (Cancelled, Todo)) && !can_reopen {
         Err(TransitionError::ReopenForbidden)
-    } else if matches!((current, target), (Review, InProgress) | (Done, InProgress) | (Cancelled, Todo))
-        && !has_reason(reason)
+    } else if matches!(
+        (current, target),
+        (Review, InProgress) | (Done, InProgress) | (Cancelled, Todo)
+    ) && !has_reason(reason)
     {
         Err(TransitionError::ReasonRequired)
     } else {
@@ -147,16 +149,13 @@ mod tests {
             Ok(())
         );
         assert_eq!(
-            validate_transition(
-                TaskStatus::InProgress,
-                TaskStatus::Done,
-                true,
-                false,
-                None
-            ),
+            validate_transition(TaskStatus::InProgress, TaskStatus::Done, true, false, None),
             Err(TransitionError::InvalidTransition)
         );
-        assert_eq!(validate_transition(TaskStatus::InProgress, TaskStatus::Done, false, false, None), Ok(()));
+        assert_eq!(
+            validate_transition(TaskStatus::InProgress, TaskStatus::Done, false, false, None),
+            Ok(())
+        );
     }
 
     #[test]
