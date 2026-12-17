@@ -142,7 +142,7 @@
 ## DEC-0015：在不破坏 Adapter 精确 Wrangler peer 约束的前提下修复 npm 高危传递依赖
 
 - 日期：2026-12-17
-- 状态：npm audit 已通过；全量 POC #27 回归进行中
+- 状态：npm audit 已通过；全量 POC #27 回归通过
 - 发现：POC #26 的 npm audit 报告 6 项 High，依赖链来自 Wrangler 4.142.0 → Miniflare → sharp / undici / ws。Adapter 0.2.0 的 peerDependencies 将 Wrangler 精确锁定为 4.142.0，因此直接升级 Wrangler 会违反 Adapter 声明的兼容约束。
 - 上游修复版本：
   - sharp：0.35.5（修复 librsvg CVE-2026-96889）。
