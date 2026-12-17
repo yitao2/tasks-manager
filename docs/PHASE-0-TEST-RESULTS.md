@@ -46,7 +46,7 @@
 | #13–#14 | 已取消 | 修复配置期间的旧运行被后续提交替代 |
 | #15 | 已取消 | 新增 Rust 锁文件生成步骤后被更新的工作流替代 |
 | #16–#27 | 已取消 | 代码迭代期间的旧合并工作流；未完成 TeamWork POC 验收 |
-| #28 | 执行中 | 上游 Starter 与 D1 示例构建成功，本地 migration 成功；正在执行上游 D1 HTTP smoke test，之后还会构建 TeamWork POC |
+| #28 | 执行中 | 上游 Starter/D1 构建、D1 migration、Worker SSR、POST 创建与 GET 读取全部通过；正在构建 TeamWork POC |
 | TeamWork POC #1 | 已取消 | 增加 POC 目录内 Session 验证文档时触发新运行，旧运行被并发策略取消 |
 | TeamWork POC #2 | 执行中 | 最新专用工作流；当前处于 Rust 工具链安装阶段，后续构建 Worker 并执行本地 D1 测试 |
 
