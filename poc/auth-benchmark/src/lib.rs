@@ -32,7 +32,7 @@ pub fn derive(algorithm: KdfAlgorithm, password: &[u8], salt: &[u8]) -> Result<V
                 .map_err(|error| format!("Argon2id 派生失败：{error}"))?;
         }
         KdfAlgorithm::Scrypt => {
-            let params = scrypt::Params::new(17, 8, 1, output.len())
+            let params = scrypt::Params::new(17, 8, 1)
                 .map_err(|error| format!("scrypt 参数无效：{error}"))?;
             scrypt::scrypt(password, salt, &params, &mut output)
                 .map_err(|error| format!("scrypt 派生失败：{error}"))?;
