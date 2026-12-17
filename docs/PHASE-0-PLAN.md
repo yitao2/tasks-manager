@@ -153,6 +153,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | CI 回归执行中（TeamWork POC #20） |
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
 | POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | 已加入 CI，等待 Run #21 |
+| POC-14 | 真实浏览器 | Chromium 中验证 SSR、表单交互、HttpOnly/Secure Cookie、双用户隔离和 Session 生命周期 | 待加入 Playwright 回归 |
 
 ## 6. 停止门槛
 
