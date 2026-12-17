@@ -70,7 +70,7 @@
 ## DEC-0009：Session 只在 D1 持久化 TokenHash
 
 - 日期：2026-12-17
-- 状态：已采用，等待本地行为测试
+- 状态：已采用，POC #19 本地行为测试通过
 - 决策：浏览器通过 Topcoat 默认安全 Cookie 携带原始 Session Token；D1 只存储 SHA-256 TokenHash、user_id、expires_at_ms 和 created_at_ms。
 - 原因：原始 Token 属于 Bearer Credential，不应写入数据库或日志；TokenHash 可用于服务端查找会话，但不能直接作为有效 Token 提交。
 - 验证要求：检查 Cookie 的 Host 前缀、Secure、HttpOnly、SameSite=Lax、Path=/；验证用户隔离、Token 轮换、退出撤销和过期拒绝。
