@@ -55,8 +55,8 @@
 | TeamWork POC #8 | 执行中/待取消 | 已修正主要格式差异；检查发现 db.rs 仍有一处返回表达式需调整 |
 | TeamWork POC #9 | 失败 | Rust 格式检查通过；D1 非 Send Future 修复有效，编译已进入项目代码；发现 Topcoat 页面宏参数与布尔属性语法约束 |
 | TeamWork POC #10–#11 | 已取消 | 页面上下文参数和表单属性语法修复期间被最新提交替代 |
-| TeamWork POC #12 | 部分通过 | Rust 格式检查、Wasm Release 构建、D1 Migration、SSR、POST、CRUD、乐观锁、Batch、失败回滚和删除全部通过；仅 CI 锁文件自动推送因远端分支前进而被拒绝 |
-| TeamWork POC #13 | 执行中 | Rust 格式检查、Wasm Release 构建、D1 Migration 已通过；正在复验 HTTP smoke test，之后执行锁文件 rebase 推送 |
+| TeamWork POC #12 | 部分通过 | Rust 格式检查、Wasm Release 构建、D1 Migration、SSR、POST、CRUD、乐观锁、Batch、失败回滚和删除全部通过；仅锁文件自动推送因远端分支前进而被拒绝 |
+| TeamWork POC #13 | PASS | Rust 格式检查、Wasm Release 构建、D1 Migration、SSR、CRUD、Batch、回滚、乐观锁和删除全部通过；Cargo.lock 与 package-lock.json 已由 CI 归档并提交 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
