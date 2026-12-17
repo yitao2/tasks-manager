@@ -43,7 +43,7 @@ NODE
 # D1 必须已由用户在 Dashboard 创建；先验证远程数据库并应用 migrations。
 # 任何数据库检查或迁移失败都会中止脚本，不会发布 Worker。
 npx wrangler d1 info teamwork-phase0-poc --env phase0
-npx wrangler d1 migrations apply teamwork-phase0-poc --remote --env phase0
+npx wrangler d1 migrations apply teamwork-phase0-poc --remote --env phase0 --force
 
 # 迁移成功后才部署，避免新 Worker 先于 schema 更新。
 npx wrangler deploy --env phase0
