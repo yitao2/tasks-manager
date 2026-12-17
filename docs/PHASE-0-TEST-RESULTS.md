@@ -141,13 +141,13 @@ TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交
 特别说明：
 - 上游示例构建成功不等于 TeamWork POC 成功。
 - 本地 Wrangler / 本地 D1 验证不需要 Cloudflare 远程资源。
-- 远程部署、创建 D1 数据库和绑定仍需用户明确授权；当前没有执行。
+- Phase 0 D1 已由用户创建并配置 UUID；当前会话没有调用 Cloudflare API 验证其远程存在性。Worker 部署、Access 配置和远程 CPU 测试仍等待用户明确授权。
 - 不使用真实员工数据、真实凭据或生产数据。
 
 ## 下一步执行顺序
 
-1. 更新 GitHub Actions 至原生 Node 24 的稳定版本，消除 Node 20 运行时弃用警告。
-2. 完成 Topcoat Cloudflare Adapter 长期维护风险决策：固定版本 fork、升级 Adapter 或替换为 workers-rs + SSR/HTMX。
-3. 选择正式认证路线（Cloudflare Access Free / 现有 OIDC / 应用内账号），并完成 POC 测试路由与模拟用户入口的远程隔离。
-4. 只有用户授权后，执行 Cloudflare 远程部署、CPU/并发测量和远程备份恢复。
-
+1. 等待用户明确授权 Cloudflare Workers Builds 连接仓库并部署 Worker；Phase 0 D1 已创建并配置 UUID，部署脚本不会自动创建 D1。
+2. 授权后先验证远程 D1 和 migrations，以 `workers_dev=false`、`preview_urls=false` 私有部署 Worker。
+3. 在 Cloudflare Dashboard 启用 Worker-level Access，仅允许指定测试邮箱；确认后再开放受保护的 workers.dev。
+4. 执行远程 CPU、并发和备份恢复验证；在此之前不把 Cloudflare Free 计划性能视为已验收。
+5. 确认公司是否已有 OIDC 身份提供方，并完成 Topcoat Cloudflare Adapter 长期维护风险决策。

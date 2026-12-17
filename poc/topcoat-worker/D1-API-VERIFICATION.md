@@ -1,6 +1,6 @@
 # TeamWork D1 原生 Binding 验证记录
 
-> 状态：TeamWork D1 CRUD、Batch、乐观锁、Session 集成和本地导出恢复已通过 CI  
+> 状态：TeamWork POC #43 的 D1 CRUD、Batch、乐观锁、64 位 ID、Session 集成和本地导出恢复已通过 CI  
 > 锁定 SDK：`worker = 0.8.7`，启用 `d1` feature
 
 ## 1. 结论
