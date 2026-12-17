@@ -61,7 +61,9 @@
 | TeamWork POC #15 | 已取消 | 格式修复后开始构建；Cookie 提取脚本改用 cut 后重新触发 |
 | TeamWork POC #16 | 失败 | Session API、D1 持久化和路由宏均进入编译；发现局部变量 `items` 与 Topcoat `/items` 路由宏生成标识符冲突 |
 | TeamWork POC #17–#18 | 已取消 | 列表变量重命名和 CI 锁文件生成逻辑调整期间，被后续提交替代 |
-| TeamWork POC #19 | PASS | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration、CRUD/Batch/回滚/乐观锁，以及 Session Cookie、TokenHash、双用户隔离、Token 轮换、退出撤销和过期拒绝全部通过 |\n| TeamWork POC #20 | 执行中 | 在 #19 基础上新增 40 个交错并发 Session 请求，验证请求上下文中的用户身份不串扰 |
+| TeamWork POC #19 | PASS | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration，以及 Session Cookie、TokenHash、双用户隔离、Token 轮换、退出撤销和过期拒绝全部通过 |
+| TeamWork POC #20 | 已取消 | 增加并发隔离测试后，后续提交继续加入 D1 备份恢复验证 |
+| TeamWork POC #21 | 执行中 | 同时验证双用户并发请求隔离、D1 SQL 导出、恢复到独立本地数据库及逐表数据一致性 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
