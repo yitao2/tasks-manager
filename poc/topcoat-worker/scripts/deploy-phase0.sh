@@ -1,21 +1,51 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly CONFIG_FILE="wrangler.jsonc"
-readonly PLACEHOLDER="SET_AFTER_CREATING_PHASE0_D1"
-
-if ! grep -Fq "\"database_id\": \"$PLACEHOLDER\"" "$CONFIG_FILE"; then
-  echo "检查 Phase 0 D1 database_id 配置。"
-else
-  echo "错误：请先在 Cloudflare Dashboard 创建 teamwork-phase0-poc D1，"
-  echo "再将 Cloudflare 返回的 database_id 写入 $CONFIG_FILE 的 env.phase0.d1_databases[0]。"
-  exit 1
+if [[ "\${TEAMWORK_REMOTE_DEPLOY_APPROVED:-}" != "YES" ]]; then
+  echo "拒绝远程部署：需要在 Cloudflare Builds 中显式设置 TEAMWORK_REMOTE_DEPLOY_APPROVED=YES。"
+  exit 64
 fi
 
-# 先应用迁移，确保 Worker 发布前数据库结构已经就绪。
-npx wrangler d1 migrations apply teamwork-phase0-poc --remote --env phase0
+node --input-type=module <<'NODE'
+import fs from "node:fs";
 
-# 只有迁移成功后才发布 Worker，避免发布后短暂出现缺表状态。
-npx wrangler deploy --env phase0
+const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+const phase0 = config.env?.phase0;
 
-echo "Phase 0 远程 D1 迁移及 Worker 部署完成。"
+if (!phase0 || phase0.name !== "teamwork-topcoat-poc-phase0") {
+  throw new Error("phase0 Worker 名称或环境配置不匹配，拒绝部署。");
+}
+
+const d1 = phase0.d1_databases?.find(
+  (binding) =>
+    binding.binding === "DB" &&
+    binding.database_name === "teamwork-phase0-poc"
+);
+if (!d1) {
+  throw new Error("phase0 必须绑定专用 D1 teamwork-phase0-poc，拒绝部署。");
+}
+
+const workersDev = phase0.workers_dev ?? true;
+const previewUrls = phase0.preview_urls ?? workersDev;
+if (
+  (workersDev || previewUrls) &&
+  process.env.TEAMWORK_ACCESS_PROTECTION_CONFIRMED !== "YES"
+) {
+  throw new Error(
+    "拒绝公开 Worker：启用 workers.dev/Preview URL 前，必须先在 Cloudflare Dashboard 启用 Worker-level Access，并设置 TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES。"
+  );
+}
+NODE
+
+# 若远程 D1 已存在，先迁移再发布新代码，避免新 Worker 先于 schema 更新。
+# 首次部署时 D1 尚不存在；Wrangler 4.142.0 会在 deploy 时按 database_name 自动创建。
+if npx wrangler d1 info teamwork-phase0-poc --env phase0 >/dev/null 2>&1; then
+  npx wrangler d1 migrations apply teamwork-phase0-poc --remote --env phase0
+  npx wrangler deploy --env phase0
+else
+  # 初次部署必须保持 workers_dev=false、preview_urls=false，不创建公开访问入口。
+  npx wrangler deploy --env phase0
+  npx wrangler d1 migrations apply teamwork-phase0-poc --remote --env phase0
+fi
+
+echo "Phase 0 Worker 部署及远程 D1 迁移完成。"

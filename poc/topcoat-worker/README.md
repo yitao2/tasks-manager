@@ -107,4 +107,4 @@ CI 在本地 Wrangler 环境执行：
 - D1 异步调用通过 Worker SDK 提供的 `SendWrapper` / `IntoSendFuture` 处理非 Send Future。
 - Session 表只保存 TokenHash，不保存原始 Token。
 - 当前模拟会话路由只用于本地 POC；正式系统必须接入真实账号认证、用户管理和管理员初始化。
-- 未经用户明确授权，不创建 Cloudflare 远程资源、不部署 Worker、不访问真实业务数据。
+- 未经用户明确授权，不创建 Cloudflare 远程资源、不部署 Worker、不访问真实业务数据。\n- Phase 0 远程 Worker 首次部署必须关闭 workers.dev 和 Preview URL；启用 Worker-level Access 并确认后，才允许开放受保护的 workers.dev 地址。

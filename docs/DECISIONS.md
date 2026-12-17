@@ -76,13 +76,15 @@
 - 验证要求：检查 Cookie 的 Host 前缀、Secure、HttpOnly、SameSite=Lax、Path=/；验证用户隔离、Token 轮换、退出撤销和过期拒绝。
 - 范围限制：当前 /test/session/start 使用模拟 user_id，不执行真实密码认证；不能视为完整登录实现。
 
-## DEC-0010：远程部署前移除或隔离 POC 测试入口
+## DEC-0010：远程 Phase 0 POC 必须先私有部署，再启用 Worker-level Access
 
 - 日期：2026-12-17
-- 状态：待远程部署前执行
-- 决策：当前 `/test/*`、`/items`、`/create_item`、`/update_item`、`/delete_item`、`/batch_*` 等路由均为 POC 验证入口，不是正式业务 API。任何远程部署前，必须移除全部 POC 测试路由，或通过不可公开访问的测试配置进行严格隔离；正式环境只保留经过认证和授权的业务路由。
-- 原因：测试入口包含模拟用户 ID、未认证的数据 CRUD 和 Batch 操作。若在远程环境公开可访问，调用者可能创建任意模拟用户会话、读取或篡改测试数据。
-- 验收：远程部署构建中不存在可被匿名调用的 POC 测试入口；正式登录必须验证真实账号凭据并由服务端确定用户 ID；所有数据读写均执行服务端权限检查。
+- 状态：方案已确定；等待用户授权远程资源创建
+- 决策：Phase 0 远程技术验证允许暂时保留 POC 测试路由，但必须先以 `workers_dev=false`、`preview_urls=false` 部署，不生成公开 URL；随后在 Cloudflare Dashboard 为该 Worker 启用 Worker-level Access，仅允许指定测试邮箱；确认 Access 生效后才允许启用 workers.dev。
+- 原因：当前 POC 包含模拟用户 ID、未认证 CRUD 和 Batch 路由。不能将这些路由直接公开。Worker-level Access 在 Worker 执行前检查请求，可作为 Phase 0 的远程门禁；仅靠应用读取请求头不足以形成安全边界。
+- 部署脚本要求：`TEAMWORK_REMOTE_DEPLOY_APPROVED=YES` 才允许创建远程资源；当 `workers_dev` 或 `preview_urls` 开启时，还必须设置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES`。缺少变量时脚本 fail closed。
+- 生产边界：Phase 0 Access 门禁不等于正式应用认证。正式系统上线前必须移除 POC 测试路由，接入真实身份认证和本地 UserId 映射，并对所有数据读写执行服务端授权。
+- 验收：初次部署没有公开 URL；Access 生效后才出现 workers.dev；未授权请求在 Worker 执行前被拒绝；正式生产构建不存在可匿名调用的 POC 测试入口。
 
 ## DEC-0011：Session Token 轮换必须使用条件原子更新
 
@@ -150,7 +152,8 @@
 
 - Workers 原生 Access 能力复核（2026-12-17）：
   - Cloudflare 已支持直接对单个 Worker 启用 Access，覆盖该 Worker 的生产 URL、预览 URL、workers.dev hostname 和其他关联域名；因此不必先购买自定义域名才能验证 Access。
-  - Cloudflare 文档提供 Worker 身份读取能力（ctx.access / Access JWT）；但当前 TeamWork 固定的 workers-rs 0.8.7 是否提供等价 Rust API 尚未确认。若采用 Access，必须先验证 Worker 级 Access 保护、JWT/身份提取、邮箱到本地 user_id 映射和未授权请求拒绝，不能仅信任任意请求头。
+  - Worker-level Access 可在 Worker 执行前拒绝未授权请求，并保护 workers.dev、预览 URL 和静态资源。Phase 0 只把它作为远程门禁，不依赖应用读取 Access 身份。
+  - Topcoat Adapter 启用了 Static Assets；Cloudflare 明确说明 Static Assets 内部 Router Worker 不会把 ctx.access 传递到用户 Worker。因此生产阶段若需把 Access 身份映射到本地 user_id，必须验证 Cf-Access-Jwt-Assertion 的 RS256 签名、issuer、audience、exp/nbf 和 JWKS key rotation，不能只信任未签名 email 请求头。
   - Worker 级 Access 不支持 WebSocket；TeamWork 第一版不依赖 WebSocket，因此不是当前阻断项。
   - workers.dev 官方建议用于个人/爱好项目，不建议作为业务关键生产站点；它可以用于零成本技术验证，但生产上线前需评估自定义域名与业务连续性要求。
   - 官方文档：https://developers.cloudflare.com/workers/configuration/cloudflare-access/；https://developers.cloudflare.com/workers/configuration/routing/workers-dev/。

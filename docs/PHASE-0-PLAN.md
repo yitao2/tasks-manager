@@ -1,8 +1,8 @@
 # TeamWork Phase 0：技术可行性验证方案
 
-> 版本：0.1.6 | 日期：2026-12-17 | 状态：本地 POC #29 全链路已通过；Run #30 回归执行中；远程部署/CPU 与生产认证待执行
+> 版本：0.1.7 | 日期：2026-12-17 | 状态：本地 POC #35 全链路已通过；远程 Worker/CPU 待授权验证；远程部署/CPU 与生产认证待执行
 >
-> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #29 已通过本地 Rust/Wasm、D1、Session、双用户并发隔离、Token 竞争、真实浏览器、安全回归、依赖审计和导出恢复验证；所有未经实测的能力均标记为“待验证”。
+> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #35 已通过本地 Rust/Wasm、D1、64 位 ID/user_id、Session、双用户并发隔离、Token 竞争、真实浏览器、安全回归、依赖审计和导出恢复验证；所有未经实测的能力均标记为“待验证”。
 
 ## 1. 验证目标
 
@@ -111,18 +111,19 @@ CREATE TABLE IF NOT EXISTS poc_items (
 
 ### P0-F：部署与资源
 
-仅在用户明确授权并提供 Cloudflare 账户操作条件后执行远程部署。
+仅在用户明确授权 Cloudflare 远程资源创建后执行。
 
-- `wrangler dev` 本地运行。
-- 本地 D1 迁移。
-- 远程 D1 创建、Binding、迁移。
-- 部署测试 Worker 并从浏览器访问。
+- 初次远程部署必须使用 `workers_dev=false`、`preview_urls=false`，先创建私有 Worker 和 D1，不生成公开 URL。
+- 确认 D1 migrations 完成后，在 Cloudflare Dashboard 为该 Worker 启用 Worker-level Access，仅允许指定测试邮箱。
+- Access 生效后才允许将 `workers_dev` 改为 `true`；`preview_urls` 保持 `false`。
+- 部署脚本必须要求 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`；启用公开 URL 时还必须要求 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES`。
+- 通过受 Access 保护的 workers.dev 地址从浏览器访问。
 - 记录 CPU、内存、日志、错误和并发行为。
 - 按 Workers Free 计划的 10 ms/request CPU 上限验证；目标是典型 SSR、登录、列表和写入请求的 CPU 使用不超过 8 ms，超过 10 ms 即不通过。8 ms 是为波动预留余量的工程目标，不是 Cloudflare 官方阈值。
 - 按 D1 Free 计划核对 500 MB 单库、5 GB 账户总存储、每日 500 万行读取、每日 10 万行写入和每次 Worker 调用 50 次查询限制。
 - 验证乐观锁冲突可见，不发生静默覆盖。
 
-**验收：** 测试 Worker 可访问；核心链路成功；典型请求 CPU 使用不超过 8 ms 且不触及 10 ms 上限；D1 读写额度与容量有明确估算；并发下无状态泄漏。
+**验收：** 未启用 Access 前 Worker 无公开 URL；启用 Access 后未授权请求在 Worker 执行前被拒绝；核心链路成功；典型请求 CPU 使用不超过 8 ms 且不触及 10 ms 上限；D1 读写额度与容量有明确估算；并发下无状态泄漏。
 
 ### P0-G：备份恢复
 
@@ -141,8 +142,8 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | ID | 测试 | 通过标准 | 状态 |
 |---|---|---|---|
 | POC-01 | 工具链 | 版本可复现 | PASS（GitHub Actions） |
-| POC-02 | Wasm 编译 | Release 构建成功 | PASS（TeamWork POC #29） |
-| POC-03 | Worker 启动 | 本地运行成功 | PASS（TeamWork POC #24） |
+| POC-02 | Wasm 编译 | Release 构建成功 | PASS（TeamWork POC #35） |
+| POC-03 | Worker 启动 | 本地运行成功 | PASS（TeamWork POC #35） |
 | POC-04 | SSR | 页面正确返回 | PASS（TeamWork POC #24） |
 | POC-05 | Topcoat 交互 | POST 表单服务端交互成功 | PASS（Playwright Chromium 真实浏览器表单交互） |
 | POC-06 | D1 CRUD | 增删改查成功 | PASS（TeamWork POC #24） |
@@ -150,7 +151,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-08 | Cookie/Session | 创建、读取、Token 轮换、撤销和过期正确 | PASS（TeamWork POC #24） |
 | POC-09 | 用户数据隔离 | 两个测试用户无法读取彼此数据 | PASS（TeamWork POC #24） |
 | POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
-| POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | PASS（TeamWork POC #29，42 个并发请求） |
+| POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | PASS（TeamWork POC #35，42 个并发请求） |
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
 | POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | PASS（TeamWork POC #29，三张表） |
 | POC-14 | 真实浏览器 | Chromium 中验证 SSR、表单交互、HttpOnly/Secure Cookie、双用户隔离和 Session 生命周期 | PASS（TeamWork POC #24） |
@@ -158,7 +159,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-16 | SQL 参数安全 | 含引号、分号和 SQL 注释的用户输入原样保存，不改变 SQL 语义 | PASS（TeamWork POC #29） |
 | POC-17 | XSS / CSRF | 用户内容按文本转义；跨 Origin POST 被拒绝 | PASS（TeamWork POC #29，Playwright） |
 | POC-18 | npm 依赖审计 | npm audit 无 High 及以上漏洞 | PASS（TeamWork POC #29，0 vulnerabilities） |
-| POC-19 | Rust 依赖审计 | RustSec Advisory Database 无未处理漏洞 | PASS（POC #29：0 漏洞；1 条 chrono 未维护 warning，见 DEC-0016）
+| POC-19 | Rust 依赖审计 | RustSec Advisory Database 无未处理漏洞 | PASS（POC #35：0 漏洞；1 条 chrono 未维护 warning，见 DEC-0016）
 
 ## 6. 停止门槛
 

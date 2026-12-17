@@ -7,7 +7,7 @@
 
 TeamWork 不采用上游示例中的实验性 Toasty D1 driver。当前锁定的 `workers-rs 0.8.7` 已提供直接访问 Cloudflare D1 的 API，可以通过 Worker Binding 执行 SQL、绑定参数、读取结果和批处理。
 
-本节同时记录 SDK 源码审查和 TeamWork POC 实现。TeamWork POC Run #29 已通过 Rust/Wasm 构建、Migration、SSR、CRUD、乐观锁、Batch、失败回滚、Session 生命周期、双用户隔离和 D1 本地导出恢复。
+本节同时记录 SDK 源码审查和 TeamWork POC 实现。TeamWork POC Run #35 已通过 Rust/Wasm 构建、Migration、SSR、CRUD、乐观锁、Batch、失败回滚、Session 生命周期、双用户隔离和 D1 本地导出恢复。
 
 ## 2. API 源码核实
 
@@ -36,7 +36,7 @@ let db = topcoat_cloudflare::env(cx).d1("DB")?;
 - `D1PreparedStatement::all()`
 - `D1PreparedStatement::run()`
 
-`bind_refs` 使用 `D1Type`，支持 Null、Real、Integer、Text、Boolean 和 Blob。注意 `worker 0.8.7` 的 `D1Type::Integer` 参数类型是 `i32`，而 SQLite INTEGER 主键是 64 位。TeamWork Rust 层统一使用 `i64`，ID 参数以十进制字符串绑定到 INTEGER 列，利用 SQLite 数值亲和性转换，避免截断；Run #31 将实测超过 `i32::MAX` 的更新和删除。该版本文档说明支持匿名 `?` 和顺序编号参数 `?NNNN`，不支持命名参数。
+`bind_refs` 使用 `D1Type`，支持 Null、Real、Integer、Text、Boolean 和 Blob。注意 `worker 0.8.7` 的 `D1Type::Integer` 参数类型是 `i32`，而 SQLite INTEGER 主键是 64 位。TeamWork Rust 层统一使用 `i64`，ID 参数以十进制字符串绑定到 INTEGER 列，利用 SQLite 数值亲和性转换，避免截断；Run #35 已实测 ID=3000000000 的更新和删除成功。该版本文档说明支持匿名 `?` 和顺序编号参数 `?NNNN`，不支持命名参数。
 
 ### 2.3 结果读取
 
@@ -98,8 +98,8 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | D1-07 | Batch 失败行为 | 约束失败后前序写入整体回滚；Run #13 PASS |
 | D1-08 | 乐观锁 | 使用旧 version 更新时 changes=0，不覆盖新值；Run #13 PASS |
 | D1-09 | Migration | Wrangler 本地 migration 成功应用；Run #13 PASS |
-| D1-10 | 数据隔离 | Session 用户范围隔离 | PASS（POC #29） |
-| D1-11 | 导出恢复 | 导出 SQL 并恢复到独立本地 D1，三张表数据一致 | PASS（POC #21） |
+| D1-10 | 数据隔离 | Session 用户范围隔离 | PASS（POC #35） |
+| D1-11 | 导出恢复 | 导出 SQL 并恢复到独立本地 D1，三张表数据一致 | PASS（POC #35） |\n| D1-12 | 64 位主键参数绑定 | 使用 ID=3000000000 经 Rust Worker 更新和删除成功 | PASS（POC #35） |
 
 ## 6. 乐观锁 SQL
 

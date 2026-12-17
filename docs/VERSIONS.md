@@ -1,7 +1,7 @@
 # Phase 0 版本基线
 
 > 更新时间：2026-12-17  
-> 状态：固定版本组合已在 TeamWork 本地 POC #29 完成构建与回归验证；Cloudflare 远程构建/部署尚未验证
+> 状态：固定版本组合已在 TeamWork 本地 POC #35 完成构建与回归验证；Cloudflare 远程构建/部署尚未验证
 
 ## 已验证的版本组合（本地 POC）
 
@@ -18,7 +18,7 @@
 | Node.js | 22.22.2 或更高兼容版本 | 上游 npm engines 为 `^22.22.2 || ^24.15.0 || >=26.0.0` |
 | npm | 12.1.0 | 上游 packageManager 字段 |
 
-**版本兼容结论：** docs.rs 上 Topcoat 当前版本为 0.12.1，但 Adapter 0.2.0 的 workspace 明确将 Topcoat 固定为 0.9.0。TeamWork 已按该组合完成本地 POC 构建与测试（POC #29）；不能单独升级 Topcoat。该结果不代表 Cloudflare 远程构建/部署已经通过。
+**版本兼容结论：** docs.rs 上 Topcoat 当前版本为 0.12.1，但 Adapter 0.2.0 的 workspace 明确将 Topcoat 固定为 0.9.0。TeamWork 已按该组合完成本地 POC 构建与测试（POC #29）；不能单独升级 Topcoat。该结果不代表 Cloudflare 远程构建/部署已经通过。CI 显式使用 npm 12.1.0，而不是 Node 24.15.0 自带的 npm 11.x。
 
 ## D1 证据边界
 
@@ -179,3 +179,9 @@ TeamWork 决策：
 - Topcoat v0.12.1：<https://github.com/tokio-rs/topcoat/releases/tag/v0.12.1>
 - workers-rs v0.9.0：<https://github.com/cloudflare/workers-rs/releases/tag/v0.9.0>
 - Adapter workspace Cargo.toml：<https://github.com/kdcokenny/topcoat-cloudflare/blob/6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3/Cargo.toml>
+
+
+## Wrangler 4.142.0 D1 自动预配
+
+TeamWork 远程环境省略 D1 binding 的 database_id，仅提供 database_name。Wrangler 4.142.0 支持自动资源预配：deploy 可按 Worker 名称和 binding 创建 D1；后续 D1 子命令在配置缺少 UUID 时会通过 D1 API 按 database_name 解析已创建数据库。首次部署必须在无公开 URL 的环境完成。  
+源码：https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/d1/utils.ts
