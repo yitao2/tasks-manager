@@ -173,7 +173,7 @@ TeamWork 决策：
 - Cloudflare workers-rs 已发布 v0.9.0（2026-11-11），而 Adapter workspace 仍精确锁定 worker 0.8.7。Adapter 内部 Runtime/Env 类型依赖 worker 0.8.7；TeamWork 不能只升级自身 worker crate，否则可能产生两套不兼容的 Worker 类型。
 - Adapter 仓库 API 元数据显示：仓库创建于 2026-09-28，最后 push 为 2026-09-28；截至本次检查为 2 stars、0 forks、0 open issues，未归档。npm peerDependencies 精确要求 Wrangler 4.142.0；Rust workspace 精确要求 Topcoat 0.9.0 与 worker 0.8.7。上述指标仅作为维护活跃度的弱信号，不能单独代表代码质量。
 - 当前决策：保持已验证的 Topcoat 0.9.0 + Adapter 0.2.0 + worker 0.8.7 组合；不直接升级。后续应在独立兼容性实验中验证 Adapter fork 是否可同时升级 Topcoat 0.12.1 与 worker 0.9.0，再决定生产路线。
-- CI 依赖安装已改为 `npm ci`，Run #30 全量回归通过。Node.js 24.15.0 自带 npm 11.12.1；Run #31 将显式调用 npm 12.1.0，确保 Node/npm 版本基线一致。
+- CI 依赖安装已改为 `npm ci`，Run #30 全量回归通过。Node.js 24.15.0 自带 npm 11.12.1；Run #31 已显式验证 npm 12.1.0，确保 Node/npm 版本基线一致。
 
 上游资料：
 - Topcoat v0.12.1：<https://github.com/tokio-rs/topcoat/releases/tag/v0.12.1>
