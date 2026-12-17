@@ -13,6 +13,7 @@ on:
       - "package-lock.json"
       - "wrangler.toml"
       - "wrangler.jsonc"
+      - "poc/**"
   workflow_dispatch:
 
 permissions:
@@ -96,3 +97,40 @@ jobs:
           test "$(cat /tmp/teamwork-phase0-post-status.txt)" = "303"
           curl --silent --show-error --fail             http://127.0.0.1:8787/families > /tmp/teamwork-phase0-after-create.html
           grep -q "Phase0 CI Family" /tmp/teamwork-phase0-after-create.html
+
+      - name: Install TeamWork POC dependencies
+        working-directory: poc/topcoat-worker
+        run: npm install --no-audit --no-fund
+
+      - name: Build TeamWork Rust Topcoat Worker
+        working-directory: poc/topcoat-worker
+        run: npm run build
+
+      - name: Smoke test TeamWork POC SSR and POST
+        working-directory: poc/topcoat-worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run dev -- --ip 127.0.0.1 --port 8788 > /tmp/teamwork-poc-wrangler.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:8788/ > /tmp/teamwork-poc-home.html; then
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat /tmp/teamwork-poc-wrangler.log
+              exit 1
+            fi
+            sleep 2
+          done
+
+          grep -q "TeamWork 技术验证" /tmp/teamwork-poc-home.html
+          curl --silent --show-error --fail \
+            --request POST \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "message=Phase0 Rust Worker" \
+            http://127.0.0.1:8788/submit > /tmp/teamwork-poc-submit.html
+          grep -q "服务端交互成功" /tmp/teamwork-poc-submit.html
+          grep -q "Phase0 Rust Worker" /tmp/teamwork-poc-submit.html
