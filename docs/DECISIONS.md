@@ -117,3 +117,11 @@
   2. **升级 Adapter 以适配 Topcoat 0.12.1。** 保留 Topcoat 方向，但需要维护 Adapter fork、修复 breaking changes，并重跑完整浏览器/Worker 测试；当前不应直接升级依赖。
   3. **放弃 Adapter，改用官方 workers-rs + Rust SSR 模板/HTMX。** 运行时边界更直接，减少第三方适配层风险；代价是失去 Topcoat 的 Rust reactive UI 体验，需要自己维护少量前端交互。
 - 当前行动：不因该风险中断 Phase 0；完成本地并发、备份恢复和真实浏览器验证后，再决定是否 fork 或替换。远程部署前必须完成此项选型，不把当前 POC PASS 等同于 Adapter 具备长期维护保障。
+
+## DEC-0010：Session Token 轮换使用单条条件 UPDATE
+
+- 日期：2026-12-17
+- 状态：已采用，等待 20 路并发竞争测试
+- 决策：Token 轮换不使用“DELETE 旧 Token + INSERT 新 Token”的两条 Batch 语句；改用单条条件 UPDATE，同时匹配旧 TokenHash、user_id 和未过期条件，并要求受影响行数严格等于 1。
+- 原因：两个并发请求可能同时读到同一旧 Token；仅靠事务 Batch 的 DELETE + INSERT，第二个请求可能在删除 0 行后仍成功插入另一新 Token，导致同一旧 Token 被消费多次。
+- 验证要求：20 个请求并发提交同一旧 Token，必须恰好一个成功；其余请求失败并清除各自新 Cookie；旧 Token 随后必须失效。
