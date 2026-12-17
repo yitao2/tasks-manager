@@ -80,6 +80,62 @@ fn has_reason(reason: Option<&str>) -> bool {
     reason.is_some_and(|value| !value.trim().is_empty())
 }
 
+/// 任务优先级。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TaskPriority {
+    /// 紧急。
+    Urgent,
+    /// 高优先级。
+    High,
+    /// 普通优先级。
+    Normal,
+    /// 低优先级。
+    Low,
+}
+
+/// 任务创建来源。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TaskSource {
+    /// 由主管或有分配权限的负责人创建。
+    ManagerAssigned,
+    /// 由员工自主创建。
+    SelfCreated,
+}
+
+/// 任务创建时需要校验的基础字段。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TaskDraft<'a> {
+    /// 任务标题。
+    pub title: &'a str,
+    /// 预计耗时，单位为分钟；未估算时为空。
+    pub estimate_minutes: Option<i64>,
+}
+
+/// 校验任务创建字段。
+pub fn validate_task_draft(draft: &TaskDraft<'_>) -> Result<(), TaskDraftError> {
+    if draft.title.trim().is_empty() {
+        return Err(TaskDraftError::EmptyTitle);
+    }
+
+    if draft
+        .estimate_minutes
+        .is_some_and(|minutes| minutes <= 0)
+    {
+        return Err(TaskDraftError::InvalidEstimate);
+    }
+
+    Ok(())
+}
+
+/// 任务创建字段校验失败原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TaskDraftError {
+    /// 标题去除首尾空白后不能为空。
+    EmptyTitle,
+    /// 预计耗时必须是正整数分钟。
+    InvalidEstimate,
+}
+
 /// 状态转换失败原因。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TransitionError {
@@ -235,6 +291,47 @@ mod tests {
                 Some("重新启动")
             ),
             Err(TransitionError::InvalidTransition)
+        );
+    }
+
+    #[test]
+    fn validates_task_draft_fields() {
+        use super::{TaskDraft, TaskDraftError, validate_task_draft};
+
+        assert_eq!(
+            validate_task_draft(&TaskDraft {
+                title: "  ",
+                estimate_minutes: None,
+            }),
+            Err(TaskDraftError::EmptyTitle)
+        );
+        assert_eq!(
+            validate_task_draft(&TaskDraft {
+                title: "有效标题",
+                estimate_minutes: Some(0),
+            }),
+            Err(TaskDraftError::InvalidEstimate)
+        );
+        assert_eq!(
+            validate_task_draft(&TaskDraft {
+                title: "有效标题",
+                estimate_minutes: Some(-5),
+            }),
+            Err(TaskDraftError::InvalidEstimate)
+        );
+        assert_eq!(
+            validate_task_draft(&TaskDraft {
+                title: "有效标题",
+                estimate_minutes: Some(30),
+            }),
+            Ok(())
+        );
+        assert_eq!(
+            validate_task_draft(&TaskDraft {
+                title: "有效标题",
+                estimate_minutes: None,
+            }),
+            Ok(())
         );
     }
 
