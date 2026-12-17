@@ -1,7 +1,7 @@
 # Phase 0 执行记录
 
 > 日期：2026-12-17  
-> 当前阶段：本地 Rust/Wasm、D1、Session、并发隔离、并发 Token 轮换、SQL/XSS/CSRF 安全回归、npm 审计、真实 Chromium 浏览器和备份恢复均已通过；RustSec 审计、远程 Worker/CPU 与正式认证待执行  
+> 当前阶段：本地 Rust/Wasm、D1、Session、并发隔离、并发 Token 轮换、SQL/XSS/CSRF 安全回归、npm/RustSec 审计、真实 Chromium 浏览器和备份恢复均已通过；远程 Worker/CPU 与正式认证待执行  
 > 总体状态：IN_PROGRESS（TeamWork POC #27 全部当前 CI 步骤通过；远程部署、生产认证和 Adapter 长期选型仍未验收）
 
 ## P0-A：环境与仓库检查
