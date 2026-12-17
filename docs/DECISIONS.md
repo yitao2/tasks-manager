@@ -153,3 +153,13 @@
   1. 若 overrides 造成兼容问题，升级/维护 Adapter fork，将 peerDependencies 更新到经过验证的 Wrangler 版本。
   2. 若 Adapter 与新版 Wrangler 无法稳定兼容，重新评估 workers-rs + Rust SSR/HTMX 替代路线。
 - 说明：这些漏洞位于本地构建/模拟器工具链，不等同于 TeamWork Worker 运行时依赖漏洞；但开发工具会处理本地请求和资产，不能直接忽略。未经审计通过，不将此工具链用于生产部署。
+
+## DEC-0016：接受 POC 阶段 workers-rs 引入的 chrono 未维护警告，持续跟踪
+
+- 日期：2026-12-17
+- 状态：POC 阶段接受；生产选型前复核
+- 发现：TeamWork POC #28 的 cargo-audit 扫描 210 个 crate，没有报告漏洞；有 1 条允许的维护状态警告：`RUSTSEC-2026-0543`，`chrono 0.4.46` 被标记为 unmaintained，且 advisory 当前没有 fixed upgrade。
+- 依赖路径：`worker 0.8.7 -> chrono 0.4.46`。该依赖由固定版本的 Cloudflare workers-rs SDK 引入，不是 TeamWork 业务代码直接依赖。
+- 决策：保留 cargo-audit 检查，不将该警告伪装为漏洞，也不在没有可用修复版本时盲目 patch。POC 阶段允许该 warning，但必须在生产选型时重新检查 workers-rs/Adapter 是否已有替代实现。
+- 风险边界：这是维护状态风险，不是已知可利用漏洞；仍然意味着上游时间 API 的长期维护保障不足。
+- 参考：<https://rustsec.org/advisories/RUSTSEC-2026-0543>
