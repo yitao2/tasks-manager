@@ -35,5 +35,17 @@
       "database_id": "11111111-1111-1111-1111-111111111111"
     }
   ],
+  "env": {
+    "phase0": {
+      "name": "teamwork-topcoat-poc-phase0",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "teamwork-phase0-poc",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  },
   "send_metrics": false
 }
