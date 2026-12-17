@@ -143,7 +143,7 @@
   2. **接入公司已有 OIDC 身份提供商**：如果公司已有 Microsoft Entra ID、Google Workspace 等身份服务，可由应用实现 OIDC 登录，避免新增 Cloudflare Access 席位费用；需验证现有租户是否允许应用注册及回调。
   3. **应用内账号认证**：Rust + D1 保存账号和密码哈希，Topcoat Session 管理会话；不产生按用户计费的身份服务费用，但必须自行实现密码重置、账号邀请、权限管理、审计和防暴力破解，并测量密码哈希在 Workers 10 ms CPU 限额下的表现。
   4. **Cloudflare Access 付费计划**：可覆盖 51–100 人，但不符合当前零预算优先原则，除非用户明确接受费用。
-- 当前建议：若实际用户数不超过 50，优先评估 Access Free；若可能超过 50，优先检查是否有现成 OIDC 身份提供商，否则采用应用内认证并单独验证密码哈希 CPU 成本。不得在未选定身份方案前远程部署。
+- 当前建议：先确认公司是否已有可复用 OIDC。若有，优先复用；若没有且实际用户不超过 50，再评估 Access Free，但必须先通过 Rust/WebCrypto 或 Adapter JS 层的 Access JWT 验证 POC；若用户超过 50 且无现成 OIDC，再比较 Access 付费与应用内认证的总成本。不得在未选定身份方案前远程部署。
 - 参考：<https://www.cloudflare.com/plans/zero-trust-services/>
 
 - 官方定价复核（2026-12-17）：Cloudflare 页面将 Free 描述为最多 50 用户，Pay-as-you-go 显示 $7/用户/月、按年付费。详见 <https://www.cloudflare.com/plans/zero-trust-services/>。本项目按最保守口径把 50 人作为免费上限；超过后先确认实际计费人数和账单，不预设“只对第 51 人之后收费”。
