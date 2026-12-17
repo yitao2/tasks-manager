@@ -345,6 +345,24 @@ mod tests {
     }
 
     #[test]
+    fn direct_report_permission_must_match_the_target_team_scope() {
+        let mut actor = team_leader();
+        actor.managed_team_ids = HashSet::from([10, 20]);
+        let mut request = command();
+        request.team_id = Some(20);
+
+        assert_eq!(
+            authorize_account_creation(
+                &actor,
+                &request,
+                &active_teams(),
+                &active_users()
+            ),
+            Err(AccountPolicyError::PermissionDenied)
+        );
+    }
+
+    #[test]
     fn team_leader_requires_explicit_create_permission() {
         let mut actor = team_leader();
         actor.permissions.clear();
