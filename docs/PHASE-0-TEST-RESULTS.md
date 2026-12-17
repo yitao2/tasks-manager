@@ -2,7 +2,7 @@
 
 > 日期：2026-12-17  
 > 当前阶段：本地 Rust/Wasm、D1、64 位 ID、Session、并发隔离、并发 Token 轮换、SQL/XSS/CSRF、npm/RustSec 审计、真实 Chromium 和备份恢复均已通过；远程 Worker/CPU 与正式认证待执行  
-> 总体状态：IN_PROGRESS（TeamWork POC #40 全部本地 CI 步骤通过；Run #41 增加远程部署 fail-closed 检查；远程 Worker/CPU、正式认证和 Adapter 长期选型仍未验收）
+> 总体状态：IN_PROGRESS（TeamWork POC #43 全部本地 CI 步骤通过；Run #43 验证显式 D1 ID 和远程部署 fail-closed 检查；远程 Worker/CPU、正式认证和 Adapter 长期选型仍未验收）
 
 ## P0-A：环境与仓库检查
 
@@ -77,7 +77,9 @@
 | TeamWork POC #33–#34 | 已取消 | 远程环境配置与部署脚本连续提交期间被最新运行替代 |
 | TeamWork POC #35 | PASS | npm 12.1.0、npm ci/audit、Action SHA 固定、CI 最小写权限、Rust/Wasm、Clippy、RustSec、D1 CRUD/Batch/乐观锁/回滚、64 位 ID=3000000000、user_id=2147483648、Session/并发隔离、Playwright、SQL/XSS/CSRF、D1 导出恢复全部通过；锁文件归档 job 通过 |
 | TeamWork POC #40 | PASS | 远程环境配置修正后的完整本地回归通过：Rust/Wasm、Clippy、npm/Rust 审计、D1 CRUD/Batch/乐观锁/回滚、64 位 ID/user_id、Session/并发隔离、Chromium、D1 导出恢复、锁文件归档 job 全部成功 |
-| TeamWork POC #41 | 执行中 | 新增 CI 检查：未设置 TEAMWORK_REMOTE_DEPLOY_APPROVED 时，部署脚本必须返回 64 并在调用 Wrangler 前退出 |
+| TeamWork POC #41 | 已取消 | 部署脚本 fail-closed 检查通过后，被远程 D1 配置提交替代；完整结果以 #43 为准 |
+| TeamWork POC #42 | 已取消 | 显式 D1 UUID 与禁止自动创建修正提交后，被最新运行替代 |
+| TeamWork POC #43 | PASS | 显式 D1 UUID 配置、部署许可缺失时退出码 64、Rust/Wasm、Clippy、npm/Rust 审计、D1 CRUD/Batch/乐观锁/回滚、64 位 ID/user_id、Session/并发隔离、Chromium、D1 导出恢复和锁文件归档全部通过；未访问 Cloudflare API |
 | TeamWork POC #28 | PASS | cargo-audit 0.23.0 扫描 210 个 Rust crate，无漏洞；存在 1 条允许的未维护警告 RUSTSEC-2026-0543（chrono 0.4.46，由 worker 0.8.7 引入，见 DEC-0016）。Wasm、Clippy、D1 Migration、完整 smoke 和 D1 恢复全部通过 |
 
 

@@ -98,12 +98,13 @@ CI 在本地 Wrangler 环境执行：
 11. 使用 Playwright Chromium 验证真实浏览器表单交互、Cookie 属性和 Session 用户隔离。
 12. 导出 D1 SQL 并恢复到独立本地数据库，比较业务表数据。
 
-最终验收状态以 GitHub Actions 最新成功运行及 `docs/PHASE-0-TEST-RESULTS.md` 为准。
+TeamWork POC #43 已通过完整本地回归；远程 D1/Worker 行为尚未验证。最终验收状态以 GitHub Actions 最新成功运行及 `docs/PHASE-0-TEST-RESULTS.md` 为准。
 
 ## 安全与部署边界
 
 - 所有 SQL 使用固定语句模板和参数绑定，禁止拼接用户输入构造 SQL。
 - D1 Binding 从当前请求环境获取，不存储为进程级全局连接。
+- 远程环境要求显式配置用户创建的 D1 UUID；部署脚本只检查和使用既有数据库，不自动创建远程 D1。
 - D1 异步调用通过 Worker SDK 提供的 `SendWrapper` / `IntoSendFuture` 处理非 Send Future。
 - Session 表只保存 TokenHash，不保存原始 Token。
 - 当前模拟会话路由只用于本地 POC；正式系统必须接入真实账号认证、用户管理和管理员初始化。

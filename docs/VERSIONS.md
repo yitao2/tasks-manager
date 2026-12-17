@@ -181,7 +181,12 @@ TeamWork 决策：
 - Adapter workspace Cargo.toml：<https://github.com/kdcokenny/topcoat-cloudflare/blob/6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3/Cargo.toml>
 
 
-## Wrangler 4.142.0 D1 自动预配
 
-TeamWork 远程环境省略 D1 binding 的 database_id，仅提供 database_name。Wrangler 4.142.0 支持自动资源预配：deploy 可按 Worker 名称和 binding 创建 D1；后续 D1 子命令在配置缺少 UUID 时会通过 D1 API 按 database_name 解析已创建数据库。首次部署必须在无公开 URL 的环境完成。  
-源码：https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/d1/utils.ts
+## TeamWork 远程 D1 绑定策略
+
+- Wrangler 4.142.0 的项目远程配置要求明确绑定 `database_id`；TeamWork 采用更严格的工程约束：不依赖 Wrangler 自动预配，不允许部署脚本隐式创建 D1。
+- Phase 0 D1 `teamwork-phase0-poc` 已由用户创建，UUID 已配置在 `wrangler.jsonc` 的 `env.phase0.d1_databases[0].database_id`。该 UUID 是资源标识，不是访问凭据。
+- 部署脚本先校验 UUID 格式，再执行 `wrangler d1 info` 和远程 migrations；数据库不存在、权限不足或迁移失败时中止，不执行 Worker 部署。
+- 本地 CI 不调用远程 D1 API；当前远程 D1 的实际存在性和远程行为尚未由本地 CI 验证。
+- 官方配置说明：https://developers.cloudflare.com/workers/wrangler/configuration/
+- D1 创建说明：https://developers.cloudflare.com/d1/get-started/

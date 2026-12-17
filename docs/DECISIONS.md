@@ -76,15 +76,16 @@
 - 验证要求：检查 Cookie 的 Host 前缀、Secure、HttpOnly、SameSite=Lax、Path=/；验证用户隔离、Token 轮换、退出撤销和过期拒绝。
 - 范围限制：当前 /test/session/start 使用模拟 user_id，不执行真实密码认证；不能视为完整登录实现。
 
-## DEC-0010：远程 Phase 0 POC 必须先私有部署，再启用 Worker-level Access
+## DEC-0010：远程 Phase 0 必须验证既有 D1，私有部署 Worker，再启用 Access
 
 - 日期：2026-12-17
-- 状态：方案已确定；等待用户授权远程资源创建
-- 决策：Phase 0 远程技术验证允许暂时保留 POC 测试路由，但必须先以 `workers_dev=false`、`preview_urls=false` 部署，不生成公开 URL；随后在 Cloudflare Dashboard 为该 Worker 启用 Worker-level Access，仅允许指定测试邮箱；确认 Access 生效后才允许启用 workers.dev。
-- 原因：当前 POC 包含模拟用户 ID、未认证 CRUD 和 Batch 路由。不能将这些路由直接公开。Worker-level Access 在 Worker 执行前检查请求，可作为 Phase 0 的远程门禁；仅靠应用读取请求头不足以形成安全边界。
-- 部署脚本要求：`TEAMWORK_REMOTE_DEPLOY_APPROVED=YES` 才允许创建远程资源；当 `workers_dev` 或 `preview_urls` 开启时，还必须设置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES`。缺少变量时脚本 fail closed。
+- 状态：方案已确定；等待用户授权 Worker 部署
+- 决策：Phase 0 D1 由用户在 Cloudflare Dashboard 创建，UUID 已写入 `env.phase0.d1_databases[0].database_id`。TeamWork 部署脚本必须校验 UUID、执行 `wrangler d1 info` 和远程 migrations；禁止自动创建 D1。首次 Worker 部署使用 `workers_dev=false`、`preview_urls=false`，不生成公开 URL。
+- 后续顺序：用户明确批准 Worker 创建后，先验证 D1 和 migrations，再部署私有 Worker；随后在 Dashboard 启用 Worker-level Access 并限制测试邮箱；确认 Access 生效后才允许开启 workers.dev。
+- 安全门禁：`TEAMWORK_REMOTE_DEPLOY_APPROVED=YES` 才允许远程部署；当 `workers_dev` 或 `preview_urls` 开启时，还必须设置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES`。CI 已验证缺少部署批准标记时脚本返回 64，且在调用 Wrangler 前退出。
+- 原因：POC 仍包含模拟用户 ID、未认证 CRUD 和 Batch 路由。不能将这些路由直接公开；D1 也不能在未明确授权时由部署流程隐式创建。
 - 生产边界：Phase 0 Access 门禁不等于正式应用认证。正式系统上线前必须移除 POC 测试路由，接入真实身份认证和本地 UserId 映射，并对所有数据读写执行服务端授权。
-- 验收：初次部署没有公开 URL；Access 生效后才出现 workers.dev；未授权请求在 Worker 执行前被拒绝；正式生产构建不存在可匿名调用的 POC 测试入口。
+- 验收：D1 存在且 ID 匹配；首次 Worker 部署没有公开 URL；Access 生效后才出现 workers.dev；未授权请求在 Worker 执行前被拒绝；正式生产构建不存在可匿名调用的 POC 测试入口。
 
 ## DEC-0011：Session Token 轮换必须使用条件原子更新
 
