@@ -340,6 +340,8 @@ jobs:
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-after-expire.html
           grep -q "无有效会话" /tmp/teamwork-session-b-after-expire.html
 
+          TEAMWORK_BASE_URL=http://127.0.0.1:8788 node scripts/browser-smoke.mjs
+
 
       - name: Export, restore and compare local D1 data
         working-directory: poc/topcoat-worker
