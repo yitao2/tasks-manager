@@ -9,7 +9,7 @@
 - GitHub 仓库：`yitao2/tasks-manager`，默认分支 `main`。
 - 本地 Worker POC：`poc/topcoat-worker`。
 - Worker 名称：`teamwork-topcoat-poc-phase0`。
-- TeamWork POC #35 已通过本地 Rust/Wasm、D1、Session、并发隔离、Token 竞争、SQL/XSS/CSRF、npm/RustSec 审计、Chromium 和 D1 导出恢复。
+- TeamWork POC 的本地 Rust/Wasm、D1、Session、并发隔离、Token 竞争、SQL/XSS/CSRF、npm/RustSec 审计、Chromium 和 D1 导出恢复已在 GitHub Actions Run #43 全部通过；本轮 Cloudflare 构建准备脚本正在由后续 CI 验证。
 - Wrangler 默认环境使用本地占位 D1 ID；远程 `phase0` 环境使用独立 D1 名称 `teamwork-phase0-poc`。
 - 当前不包含真实账号密码认证；Session 测试使用模拟用户 ID，只验证会话生命周期与隔离。
 - 用户已在 Cloudflare Dashboard 创建 D1 `teamwork-phase0-poc`；尚未创建 Worker、R2 Bucket 或其他远程资源。
