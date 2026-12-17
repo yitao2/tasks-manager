@@ -29,7 +29,7 @@
 cargo fmt --all -- --check
 cargo test
 cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
-npm ci
+npm install
 npm run build
 ```
 
