@@ -102,3 +102,18 @@
 - 决策：保持已更新的锁文件，不修改直接依赖约束；在后续构建中确认这些版本可编译，并加入 RustSec 依赖审计。
 - 目标版本：serde 系列 1.0.230、pin-project-lite 0.2.19、yoke-derive 0.8.4（以 crates.io 当前兼容版本及实际解析结果为准）。
 - 验收：锁文件不再包含上述已撤回版本；完整 CI 通过；cargo audit 不报告未处理的安全漏洞。
+
+## DEC-0013：Topcoat Cloudflare Adapter 的维护风险必须单独评估
+
+- 日期：2026-12-17
+- 状态：风险已识别；Phase 0 继续验证，生产选型待决策
+- 发现：
+  - Topcoat 官方仓库将项目标记为 early-stage / experimental；截至当前已发布 v0.12.1。
+  - 当前 Cloudflare Adapter 仓库仍为 0.2.0，仓库最后一次 push 为 2026-09-28；固定兼容矩阵只测试 Topcoat 0.9.0。
+  - Topcoat 0.12.0 有基础 API 重构，当前 Adapter 未声明兼容新版本。
+  - Adapter 文档明确不支持 persistent connected rendering、原生 Topcoat WebSocket server 和内建 Tokio SSE keepalive；D1/KV/R2 仅标记 local-tested。
+- 方案：
+  1. **短期继续固定 0.2.0 + Topcoat 0.9.0，并 fork Adapter 到 TeamWork 组织/账号下维护。** 最少改动，当前 POC 结果可复用；代价是需要自行跟进 Topcoat 和 Workers SDK 变更。
+  2. **升级 Adapter 以适配 Topcoat 0.12.1。** 保留 Topcoat 方向，但需要维护 Adapter fork、修复 breaking changes，并重跑完整浏览器/Worker 测试；当前不应直接升级依赖。
+  3. **放弃 Adapter，改用官方 workers-rs + Rust SSR 模板/HTMX。** 运行时边界更直接，减少第三方适配层风险；代价是失去 Topcoat 的 Rust reactive UI 体验，需要自己维护少量前端交互。
+- 当前行动：不因该风险中断 Phase 0；完成本地并发、备份恢复和真实浏览器验证后，再决定是否 fork 或替换。远程部署前必须完成此项选型，不把当前 POC PASS 等同于 Adapter 具备长期维护保障。
