@@ -66,6 +66,19 @@ cargo audit --file Cargo.lock
 
 本地 Wrangler 使用本地 D1，不需要 Cloudflare 账户，不创建远程数据库或部署 Worker。
 
+## Cloudflare Phase 0 远程验证
+
+仅在用户明确授权后，使用独立的 `phase0` 环境：
+
+```bash
+npm ci --no-audit --no-fund
+npm run deploy:phase0
+```
+
+该命令会部署 `teamwork-topcoat-poc-phase0`，自动创建隔离的 `teamwork-phase0-poc` D1，并应用远程 migrations。该环境只包含 `DB` 绑定，不包含本地恢复库 `DB_RESTORE`。
+
+**安全边界：** 当前 POC 的 Session 创建入口接受模拟用户 ID，不执行真实账号认证。远程 Worker 仅用于短期技术验证，只能写入合成数据，不得用于生产或存储真实个人数据。验证结束后是否保留/删除远程资源由用户决定。
+
 ## CI 验收
 
 专用工作流：`.github/workflows/teamwork-poc.yml`
