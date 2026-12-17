@@ -11,6 +11,8 @@
 - [总体设计](docs/TEAMWORK-SYSTEM-DESIGN.md)
 - [Phase 0 验证计划](docs/PHASE-0-PLAN.md)
 - [Phase 0 执行记录](docs/PHASE-0-TEST-RESULTS.md)
+- [版本兼容基线](docs/VERSIONS.md)
+- [技术决策记录](docs/DECISIONS.md)
 
 ## 执行原则
 
