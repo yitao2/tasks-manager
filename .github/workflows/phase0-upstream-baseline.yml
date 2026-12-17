@@ -167,5 +167,5 @@ jobs:
             echo "依赖锁文件没有变化"
             exit 0
           fi
-          git commit -m "归档 TeamWork POC 依赖锁文件"
+          git commit -m "ci: 归档 TeamWork POC 依赖锁文件"
           git push
