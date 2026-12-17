@@ -1,6 +1,6 @@
 # TeamWork Session API 验证记录
 
-> 状态：TeamWork POC #21 已通过 Session 生命周期、双用户数据隔离和 42 个交错并发请求隔离；同一旧 Token 的 20 路并发轮换竞争与真实浏览器 Cookie 测试已加入 Run #23。
+> 状态：TeamWork POC #24 已通过真实 Chromium Cookie/Session 验证、42 个交错用户隔离请求，以及同一旧 Token 的 20 路并发轮换竞争测试。
 
 ## 1. 核实结论
 
