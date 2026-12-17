@@ -1,0 +1,40 @@
+# TeamWork Auth Benchmark POC
+
+独立验证 Cloudflare Workers Free 环境中的密码派生算法可行性。此目录与 `poc/topcoat-worker` 隔离，避免触发现有 Worker 的路径构建规则。
+
+## 安全边界
+
+- 仅使用源码内的合成密码和固定测试 salt。
+- 不接受真实用户密码，不连接 D1，不绑定任何业务数据。
+- 不配置 workers.dev、Preview URLs 或自定义域名。
+- 当前阶段只允许本地构建和 GitHub Actions CI；不执行远程部署。
+- 固定 salt 仅为重复性 benchmark 测试输入，绝不可用于生产密码存储。
+- `web_time::Instant` 测量的是墙钟时间，不是 Cloudflare CPU time；CPU 验收必须使用平台侧可验证指标。
+
+## 候选算法与参数
+
+| 算法 | 参数基线 | 说明 |
+|---|---|---|
+| Argon2id | m=19 MiB, t=2, p=1 | OWASP 推荐基线之一 |
+| scrypt | N=2^17, r=8, p=1 | OWASP 推荐基线之一，内存可能接近 Workers isolate 限额 |
+| PBKDF2-HMAC-SHA256 | 600,000 iterations | 作为待验证候选；最终适用性需结合安全合规要求确认 |
+
+参数不得为了适应免费 CPU/内存限制而擅自降低。
+
+## 本地验证
+
+需要 Rust 1.98.1、wasm32-unknown-unknown、Node.js 24.15.0、npm 12.1.0。
+
+```bash
+cargo fmt --all -- --check
+cargo test
+cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
+npm ci
+npm run build
+```
+
+本地测试验证候选算法的正确执行、输出长度、确定性和 salt 区分性。Worker `/` 入口只执行合成向量，并报告墙钟时间，不代表平台 CPU 指标。
+
+## 后续验收
+
+真实 Cloudflare CPU、内存、冷/热 isolate、并发和 Error 1102 验证，需要后续单独部署到无公开 URL、无 D1 绑定的隔离 Worker。部署前必须取得用户对指定 commit 和资源的明确授权。
