@@ -118,6 +118,13 @@
   3. **放弃 Adapter，改用官方 workers-rs + Rust SSR 模板/HTMX。** 运行时边界更直接，减少第三方适配层风险；代价是失去 Topcoat 的 Rust reactive UI 体验，需要自己维护少量前端交互。
 - 当前行动：不因该风险中断 Phase 0；完成本地并发、备份恢复和真实浏览器验证后，再决定是否 fork 或替换。远程部署前必须完成此项选型，不把当前 POC PASS 等同于 Adapter 具备长期维护保障。
 
+- 2026-12-17 上游复核补充：
+  - Adapter GitHub 仓库最后 push 仍为 2026-09-28；仓库当前 2 stars、0 forks、0 open issues，仓库未归档。这些只是维护活跃度弱信号。
+  - Topcoat 最新 v0.12.1 发布于 2026-11-10；v0.12.0 已重构基础 API，Adapter 仍固定 0.9.0。
+  - workers-rs v0.9.0 发布于 2026-11-11；Adapter workspace 仍固定 worker 0.8.7。升级 worker 需要连同 Adapter 的 Worker 类型边界一起验证，不能只改 TeamWork Cargo.toml。
+  - Run #29 已证明固定旧组合在当前本地 POC 中可用，但不能消除上游维护停滞和版本兼容风险。
+  - 建议下一步做独立兼容性分支：Adapter fork + Topcoat 0.12.1 + worker 0.9.0，先验证编译、SSR、D1、Session 和浏览器测试；未通过前保留当前锁定组合，不升级生产依赖。
+
 ## DEC-0010：Session Token 轮换使用单条条件 UPDATE
 
 - 日期：2026-12-17
