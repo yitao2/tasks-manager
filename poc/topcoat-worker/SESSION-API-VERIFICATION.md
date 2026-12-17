@@ -24,7 +24,7 @@ Router::builder()
 Topcoat Session：
 - 使用 32 字节密码学安全随机 Token。
 - Token 通过默认 Cookie Token Store 传输。
-- 默认 Cookie 使用 `__Host-` 前缀、`Secure`、`HttpOnly`、`SameSite=Lax`、`Path=/`。
+- 默认 Cookie 名称为 `session`，启用 Host 前缀后浏览器收到的名称为 `__Host-session`；属性为 `Secure`、`HttpOnly`、`SameSite=Lax`、`Path=/`。
 - 服务端持久化的是 SHA-256 TokenHash，不是原始 Token。
 - 默认 Session 生命周期为 30 天，可通过 `SessionConfig::builder().lifetime(...)` 调整。
 - 提供 `start`、`token_hash`、`stop`、`refresh`、`rotate`。
