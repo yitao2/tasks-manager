@@ -20,6 +20,8 @@
 - 带版本条件的乐观锁更新。
 - Topcoat Session Token 与 D1 TokenHash 持久化。
 - Cookie 属性、用户数据隔离、Token 轮换、退出撤销和过期检查。
+- 双用户交错并发请求隔离。
+- D1 SQL 导出、恢复到独立本地数据库和逐表数据比对。
 - Rust 格式检查与 Clippy。
 
 Session 测试通过模拟用户 ID 建立测试会话，仅用于验证会话生命周期与数据隔离。它不包含真实账号凭据校验，不能作为生产登录入口。
@@ -69,6 +71,8 @@ CI 在本地 Wrangler 环境执行：
 6. 创建两个独立 Session，验证 Cookie 隔离和用户数据隔离。
 7. 验证 Token 轮换后旧 Token 失效、新 Token 有效。
 8. 验证退出撤销与过期会话拒绝访问。
+9. 验证两个 Session 的交错并发请求不会串用用户身份。
+10. 导出 D1 SQL 并恢复到独立本地数据库，比较业务表数据。
 
 最终验收状态以 GitHub Actions 最新成功运行及 `docs/PHASE-0-TEST-RESULTS.md` 为准。
 
