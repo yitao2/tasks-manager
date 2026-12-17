@@ -1,7 +1,7 @@
 # Phase 0：Cloudflare 远程验证准备
 
 > 日期：2026-12-17  
-> 状态：准备工作完成；等待 Cloudflare 账户授权与远程资源创建授权  
+> 状态：仓库部署配置已提交；等待 Workers Builds Dashboard 配置及用户确认首次远程部署  
 > 目标：在不把 Cloudflare 凭据写入 GitHub、不触碰真实业务数据的前提下，完成一次隔离的远程 Worker + D1 验证。
 
 ## 1. 当前已知状态
@@ -97,11 +97,10 @@ Cloudflare Workers Builds 官方配置允许指定 Root directory；当前首次
 
 - Cloudflare Dashboard 登录及 GitHub App 授权。
 - 创建 Cloudflare Worker。
-- 创建远程 D1 数据库。
-- 将远程 D1 database_id 写入 production 配置。
+- 首次授权部署时自动创建隔离的 Phase 0 D1 数据库。
 - 首次远程部署。
 
-**当前需要用户完成的最小动作：** 在 Cloudflare Dashboard 中打开 Workers & Pages，开始创建/连接 Worker，并授权 GitHub App 访问 `yitao2/tasks-manager`。到出现 Worker 创建和 D1 资源配置确认时先不要继续提交付费或超出免费额度的操作；将页面显示的免费计划/账单状态和可选项告诉我，再继续执行。
+**当前需要用户完成的最小动作：** 在 Cloudflare Dashboard 中继续当前 Workers Builds 创建向导，确认 GitHub App 已获准访问 `yitao2/tasks-manager`。按第 3 节填写构建命令和部署命令。点击「部署」会触发首次远程 Worker 部署，并自动创建隔离的 Phase 0 D1；因此在点击前请确认账户处于 Free 计划，且页面没有要求启用付费订阅或添加付费资源。若出现任何付款、升级套餐或不明确的资源费用提示，先暂停并截图。
 
 若 Cloudflare 账户尚未启用 Workers Builds GitHub 集成，替代方案是 GitHub Actions + Cloudflare API Token；但该方案需要在 Cloudflare 创建具备最小权限的 Token，并将其保存为 GitHub Actions Secret。当前优先采用 Workers Builds，避免在 GitHub 保存 Cloudflare Token。
 
