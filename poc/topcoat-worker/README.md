@@ -9,6 +9,8 @@
 - Worker SDK 0.8.7
 - Topcoat SSR 首页
 - HTTP POST 表单进入 Rust 服务端路由并返回结果
+- Cloudflare 官方 Worker D1 Binding（SDK 0.8.7）
+- D1 参数化 CRUD、Batch、失败回滚和乐观锁
 
 ## 本地运行
 
@@ -25,7 +27,7 @@ npm run dev
 npm run build
 ```
 
-本地 Wrangler 开发不需要 Cloudflare 账户。当前 POC 不绑定 D1，也不执行远程部署。
+本地 Wrangler 开发不需要 Cloudflare 账户。POC 使用本地 D1，不创建远程数据库，不执行远程部署。
 
 ## 验收
 
