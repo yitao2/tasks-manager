@@ -93,7 +93,9 @@ Adapter 仓库包含一个标记为 Experimental 的 D1 示例。该示例：
 - D1 Time Travel 可按时间戳或 bookmark 恢复；Workers Free 的保留窗口为 7 天，Workers Paid 为 30 天。
 - Time Travel 恢复会覆盖数据库当前状态，执行前必须先做独立备份。
 - `worker 0.8.7` 虽提供 `D1Database::dump()`，但 Cloudflare 当前官方文档标注该 API 仅适用于 Alpha 期间创建的数据库，不应将其作为新建 TeamWork 数据库的备份路径。
-- D1 导出期间会阻塞该数据库的其他请求；应安排在低峰期，并监控导出持续时间。\n- SQL 导出/导入中的数值会受 JavaScript Number 约 52-bit 安全整数精度限制；不要把超过安全范围的高精度整数作为 D1 数值字段往返传输。需要更大范围时使用 TEXT 编码。\n- TeamWork 备份基线：定期使用 Wrangler SQL export，备份文件保存到独立且受访问控制的存储；恢复演练导入隔离数据库并校验表结构、记录数及关键字段。不能把包含真实员工数据的备份提交到公开 GitHub。
+- D1 导出期间会阻塞该数据库的其他请求；应安排在低峰期，并监控导出持续时间。
+- SQL 导出/导入中的数值会受 JavaScript Number 约 52-bit 安全整数精度限制；不要把超过安全范围的高精度整数作为 D1 数值字段往返传输。需要更大范围时使用 TEXT 编码。
+- TeamWork 备份基线：定期使用 Wrangler SQL export，备份文件保存到独立且受访问控制的存储；恢复演练导入隔离数据库并校验表结构、记录数及关键字段。不能把包含真实员工数据的备份提交到公开 GitHub。
 
 官方资料：
 - Wrangler D1 命令：<https://developers.cloudflare.com/workers/wrangler/commands/d1/>
