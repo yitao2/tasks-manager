@@ -1,0 +1,33 @@
+# TeamWork Task Domain POC
+
+独立的纯 Rust 任务领域规则验证 crate，不依赖 Workers、D1 或 Topcoat。
+
+## 当前实现
+
+- 任务状态机与 reopen 权限/原因校验。
+- 任务进度范围及 todo/done 不变量。
+- 任务草稿标题、预计工时校验。
+- YYYY-MM-DD 公历日期校验（含闰年）。
+- 优先级、任务来源枚举。
+- D1 兼容 SQLite schema 草案：tasks、task_collaborators、task_updates、task_events。
+- task_updates / task_events 追加式约束。
+- 独立集成测试与 SQLite migration 测试。
+
+## 本地验证
+
+需要 Rust 1.98.1 和 Python 3。
+
+```bash
+cargo fmt --all -- --check
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+## 边界
+
+- 此 crate 不实现身份认证、RBAC、D1 连接、HTTP API 或页面。
+- SQL migration 依赖账号/组织迁移先创建 users、teams、projects 基础表。
+- 该 migration 仅在 CI SQLite 内存数据库测试；未应用到 Cloudflare 远程 D1。
+- 任务创建者、负责人、团队、项目和任务来源必须由服务端认证上下文与资源授权计算；数据库约束不能替代授权。
+- 团队多负责人、通知失败语义和 reopen 角色范围仍需产品规则冻结。
