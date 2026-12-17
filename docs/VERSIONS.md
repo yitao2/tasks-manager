@@ -164,3 +164,18 @@ TeamWork 决策：
 - npm overrides：`sharp 0.35.5`、`undici 7.30.4`、`ws 8.23.0)，用于修复 Wrangler 4.142.0 / Miniflare 工具链的高危传递依赖，同时保持 Adapter 0.2.0 的精确 Wrangler peer 约束。
 - RustSec：`cargo-audit 0.23.0)。POC #28 扫描 210 个 crate，无漏洞；有一条 `chrono 0.4.46` 未维护 warning（RUSTSEC-2026-0543），由 `worker 0.8.7` 引入，当前无 fixed upgrade，见 DEC-0016。
 - 上游 Adapter 构建仍会在安装 `worker-build 0.8.7` 时报告其自身 Cargo.lock 中的 yanked 依赖；这不属于 TeamWork POC Cargo.lock，见 DEC-0012。
+
+
+## 2026-12-17 上游版本复核（Run #29 后）
+
+- TeamWork POC 最新完整回归：Run #29，Node.js 24.15.0 环境下全部步骤成功。
+- Topcoat 官方最新 Release 仍为 v0.12.1（2026-11-10）；v0.12.0 对 Context、Router 和宏基础 API 进行了重构，v0.12.1 增加 OpenAPI 能力。当前 Adapter workspace 仍精确依赖 Topcoat 0.9.0，因此不能直接替换版本。
+- Cloudflare workers-rs 已发布 v0.9.0（2026-11-11），而 Adapter workspace 仍精确锁定 worker 0.8.7。Adapter 内部 Runtime/Env 类型依赖 worker 0.8.7；TeamWork 不能只升级自身 worker crate，否则可能产生两套不兼容的 Worker 类型。
+- Adapter 仓库 API 元数据显示：仓库创建于 2026-09-28，最后 push 为 2026-09-28；截至本次检查为 2 stars、0 forks、0 open issues，未归档。上述指标仅作为维护活跃度的弱信号，不能单独代表代码质量。
+- 当前决策：保持已验证的 Topcoat 0.9.0 + Adapter 0.2.0 + worker 0.8.7 组合；不直接升级。后续应在独立兼容性实验中验证 Adapter fork 是否可同时升级 Topcoat 0.12.1 与 worker 0.9.0，再决定生产路线。
+- CI 依赖安装已从 `npm install` 改为 `npm ci`，确保严格按 package-lock.json 安装；该变更由 TeamWork POC #30 验证。
+
+上游资料：
+- Topcoat v0.12.1：<https://github.com/tokio-rs/topcoat/releases/tag/v0.12.1>
+- workers-rs v0.9.0：<https://github.com/cloudflare/workers-rs/releases/tag/v0.9.0>
+- Adapter workspace Cargo.toml：<https://github.com/kdcokenny/topcoat-cloudflare/blob/6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3/Cargo.toml>
