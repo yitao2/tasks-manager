@@ -1,9 +1,9 @@
 # Phase 0 版本基线
 
 > 更新时间：2026-12-17  
-> 状态：上游文档核实，尚未在 TeamWork 仓库完成构建验证
+> 状态：固定版本组合已在 TeamWork 本地 POC #29 完成构建与回归验证；Cloudflare 远程构建/部署尚未验证
 
-## 已确认的上游兼容组合
+## 已验证的版本组合（本地 POC）
 
 根据 `kdcokenny/topcoat-cloudflare` 当前 README、兼容性矩阵和安装指南：
 
@@ -18,7 +18,7 @@
 | Node.js | 22.22.2 或更高兼容版本 | 上游 npm engines 为 `^22.22.2 || ^24.15.0 || >=26.0.0` |
 | npm | 12.1.0 | 上游 packageManager 字段 |
 
-**版本兼容结论：** docs.rs 上 Topcoat 当前版本为 0.12.1，但 Adapter 0.2.0 的 workspace 明确将 Topcoat 固定为 0.9.0。TeamWork 必须按 Adapter 的兼容版本组合验证，不能单独升级 Topcoat。
+**版本兼容结论：** docs.rs 上 Topcoat 当前版本为 0.12.1，但 Adapter 0.2.0 的 workspace 明确将 Topcoat 固定为 0.9.0。TeamWork 已按该组合完成本地 POC 构建与测试（POC #29）；不能单独升级 Topcoat。该结果不代表 Cloudflare 远程构建/部署已经通过。
 
 ## D1 证据边界
 
