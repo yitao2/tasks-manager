@@ -83,6 +83,17 @@ class TaskDomainMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("DELETE FROM task_events WHERE id=1")
 
+    def test_task_updates_are_append_only(self):
+        self.insert_task()
+        self.db.execute(
+            "INSERT INTO task_updates(task_id, author_id, progress_before, progress_after, content, created_at) "
+            "VALUES (1, 1, 0, 10, '完成初步工作', 1)"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE task_updates SET content='tampered' WHERE id=1")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM task_updates WHERE id=1")
+
     def test_collaborator_membership_is_unique(self):
         self.insert_task()
         self.db.execute(
