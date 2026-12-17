@@ -219,3 +219,62 @@ async fn batch_rollback_check(cx: &Cx) -> Result<impl View> {
         </html>
     })
 }
+
+
+#[derive(Deserialize)]
+struct UpdateItemForm {
+    id: i32,
+    version: i32,
+    name: String,
+}
+
+/// 使用版本条件更新 D1 记录。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+/// - `Form(form)`：记录 ID、预期版本和新名称。
+///
+/// # 返回
+/// 显示实际更新行数，用于识别乐观锁冲突。
+#[route(POST)]
+async fn update_item(cx: &Cx, Form(form): Form<UpdateItemForm>) -> Result<impl View> {
+    let changed = crate::db::update_item(cx, form.id, form.version, form.name.trim()).await?;
+    let status = if changed == 1 { "更新成功" } else { "版本冲突或记录不存在" };
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"D1 乐观锁更新"</h1>
+                <p>(status)</p>
+                <p>"受影响行数：" (changed)</p>
+                <a href="/items">"查看记录"</a>
+            </body>
+        </html>
+    })
+}
+
+#[derive(Deserialize)]
+struct DeleteItemForm {
+    id: i32,
+}
+
+/// 删除指定 D1 验证记录。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+/// - `Form(form)`：待删除记录的 ID。
+///
+/// # 返回
+/// 显示实际删除行数。
+#[route(POST)]
+async fn delete_item(cx: &Cx, Form(form): Form<DeleteItemForm>) -> Result<impl View> {
+    let changed = crate::db::delete_item(cx, form.id).await?;
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"D1 删除操作完成"</h1>
+                <p>"受影响行数：" (changed)</p>
+                <a href="/items">"查看记录"</a>
+            </body>
+        </html>
+    })
+}
