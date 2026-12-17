@@ -2,8 +2,8 @@ use serde::Deserialize;
 use topcoat::{
     Result,
     asset::{AssetConfig, RouterBuilderAssetExt},
-    cookie::RouterBuilderCookieExt,
     context::Cx,
+    cookie::RouterBuilderCookieExt,
     router::{Router, RouterBuilderDiscoverExt, content::Form, module_router, page},
     runtime::RouterBuilderRuntimeExt,
     session::{self, RouterBuilderSessionExt, SessionConfig},
@@ -288,7 +288,6 @@ async fn delete_item(cx: &Cx, Form(form): Form<DeleteItemForm>) -> Result<impl V
     })
 }
 
-
 #[derive(Deserialize)]
 struct TestSessionStartForm {
     user_id: i32,
@@ -308,10 +307,7 @@ struct TestSessionItemForm {
 /// # 返回
 /// 显示测试会话创建结果的页面。
 #[page(POST "/test/session/start")]
-async fn start_test_session(
-    cx: &Cx,
-    Form(form): Form<TestSessionStartForm>,
-) -> Result<impl View> {
+async fn start_test_session(cx: &Cx, Form(form): Form<TestSessionStartForm>) -> Result<impl View> {
     let session = session::start(cx).await?;
     if let Err(error) = crate::db::store_session(cx, form.user_id, &session).await {
         let _ = session::stop(cx).await;
@@ -430,13 +426,7 @@ async fn list_test_user_items(cx: &Cx) -> Result<impl View> {
 async fn rotate_test_session(cx: &Cx) -> Result<impl View> {
     let status = if let Some(user_id) = crate::db::current_session_user(cx).await? {
         if let Some(rotation) = session::rotate(cx).await? {
-            match crate::db::rotate_session(
-                cx,
-                &rotation.revoked,
-                &rotation.session,
-                user_id,
-            )
-            .await
+            match crate::db::rotate_session(cx, &rotation.revoked, &rotation.session, user_id).await
             {
                 Ok(()) => "会话 Token 轮换成功".to_owned(),
                 Err(error) => {

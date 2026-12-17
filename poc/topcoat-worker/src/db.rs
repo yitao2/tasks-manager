@@ -168,7 +168,6 @@ fn ensure_success(result: &worker::D1Result) -> Result<()> {
     }
 }
 
-
 /// Session 关联的测试用户记录。
 #[derive(Deserialize)]
 struct SessionUser {
@@ -296,9 +295,7 @@ pub async fn create_user_item(cx: &Cx, user_id: i32, name: &str) -> Result<()> {
     let name = D1Type::Text(name);
     let created_at = D1Type::Real(epoch_millis(SystemTime::now()));
     let result = db
-        .prepare(
-            "INSERT INTO poc_user_items (user_id, name, created_at_ms) VALUES (?, ?, ?)",
-        )
+        .prepare("INSERT INTO poc_user_items (user_id, name, created_at_ms) VALUES (?, ?, ?)")
         .bind_refs([&user_id, &name, &created_at])?
         .run()
         .into_send()
@@ -311,9 +308,7 @@ pub async fn list_user_items(cx: &Cx, user_id: i32) -> Result<Vec<PocUserItem>> 
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let user_id = D1Type::Integer(user_id);
     let result = db
-        .prepare(
-            "SELECT id, name FROM poc_user_items WHERE user_id = ? ORDER BY id DESC LIMIT 50",
-        )
+        .prepare("SELECT id, name FROM poc_user_items WHERE user_id = ? ORDER BY id DESC LIMIT 50")
         .bind_refs([&user_id])?
         .all()
         .into_send()
