@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use topcoat::{Result, context::Cx};
-use worker::d1::D1Type;
+use worker::{d1::D1Type, send::{IntoSendFuture, SendWrapper}};
 
 /// D1 验证记录。
 #[derive(Debug, Deserialize)]
@@ -15,10 +15,11 @@ pub struct PocItem {
 
 /// 查询最近创建的验证记录，最多返回 20 条。
 pub async fn list_items(cx: &Cx) -> Result<Vec<PocItem>> {
-    let db = topcoat_cloudflare::env(cx).d1("DB")?;
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let result = db
         .prepare("SELECT id, name, version FROM poc_items ORDER BY id DESC LIMIT 20")
         .all()
+        .into_send()
         .await?;
     Ok(result.results::<PocItem>()?)
 }
@@ -31,6 +32,7 @@ pub async fn create_item(cx: &Cx, name: &str) -> Result<i64> {
         .prepare("INSERT INTO poc_items (name) VALUES (?)")
         .bind_refs([&name])?
         .run()
+        .into_send()
         .await?;
     let meta = result.meta()?.ok_or_else(|| topcoat::Error::msg("D1 未返回执行元数据"))?;
     meta.last_row_id.ok_or_else(|| topcoat::Error::msg("D1 未返回新记录 ID"))
@@ -75,6 +77,7 @@ pub async fn batch_create_items(cx: &Cx, first: &str, second: &str) -> Result<Ve
             statement.bind_refs([&first])?,
             statement.bind_refs([&second])?,
         ])
+        .into_send()
         .await?;
     results
         .iter()
@@ -98,6 +101,7 @@ pub async fn verify_batch_rollback(cx: &Cx, marker: &str) -> Result<bool> {
             insert.bind_refs([&valid])?,
             insert.bind_refs([&invalid])?,
         ])
+        .into_send()
         .await;
     if batch_result.is_ok() {
         return Ok(false);
@@ -108,6 +112,7 @@ pub async fn verify_batch_rollback(cx: &Cx, marker: &str) -> Result<bool> {
         .prepare("SELECT COUNT(*) AS count FROM poc_items WHERE name = ?")
         .bind_refs([&marker])?
         .first::<Count>(None)
+        .into_send()
         .await?;
     Ok(count.is_some_and(|row| row.count == 0))
 }

@@ -46,8 +46,8 @@ Topcoat Session 不是完整认证系统。应用必须：
 CREATE TABLE sessions (
     token_hash BLOB PRIMARY KEY NOT NULL CHECK(length(token_hash) = 32),
     user_id INTEGER NOT NULL,
-    expires_at_ms INTEGER NOT NULL,
-    created_at_ms INTEGER NOT NULL
+    expires_at_ms REAL NOT NULL,
+    created_at_ms REAL NOT NULL
 );
 
 CREATE INDEX idx_sessions_user_id ON sessions(user_id);

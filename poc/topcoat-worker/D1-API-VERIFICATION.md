@@ -113,5 +113,6 @@ WHERE id = ? AND version = ?;
 ## 7. 资料来源
 
 - workers-rs 0.8.7 D1 API：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/d1/mod.rs>
-- Cloudflare D1 Batch 事务语义：<https://developers.cloudflare.com/d1/worker-api/d1-database/>\n- workers-rs 0.8.7 Env Binding：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/env.rs>
+- Cloudflare D1 Batch 事务语义：<https://developers.cloudflare.com/d1/worker-api/d1-database/>
+- workers-rs 0.8.7 Env Binding：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/env.rs>
 - 上游 Topcoat D1 Binding 获取方式：<https://github.com/kdcokenny/topcoat-cloudflare/blob/6aa6b0f6c5a9ab989af8818d7cc2d4586388abc/examples/d1/src/db.rs>

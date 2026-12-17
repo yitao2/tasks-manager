@@ -5,7 +5,13 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/teamwork-poc.yml"
-      - "poc/topcoat-worker/**"
+      - "poc/topcoat-worker/Cargo.toml"
+      - "poc/topcoat-worker/Cargo.lock"
+      - "poc/topcoat-worker/package.json"
+      - "poc/topcoat-worker/package-lock.json"
+      - "poc/topcoat-worker/wrangler.jsonc"
+      - "poc/topcoat-worker/src/**"
+      - "poc/topcoat-worker/migrations/**"
   workflow_dispatch:
 
 concurrency:
@@ -18,6 +24,7 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout TeamWork repository
         uses: actions/checkout@v4
@@ -41,6 +48,10 @@ jobs:
       - name: Generate TeamWork POC Rust lockfile
         working-directory: poc/topcoat-worker
         run: cargo generate-lockfile
+
+      - name: Check Rust formatting
+        working-directory: poc/topcoat-worker
+        run: cargo fmt --all -- --check
 
       - name: Install TeamWork POC dependencies
         working-directory: poc/topcoat-worker

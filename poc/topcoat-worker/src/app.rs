@@ -4,10 +4,11 @@ use topcoat::{
     asset::{AssetConfig, RouterBuilderAssetExt},
     context::Cx,
     router::{
-        Router, RouterBuilderDiscoverExt, RouterBuilderRuntimeExt, module_router,
+        Router, RouterBuilderDiscoverExt, module_router,
         content::Form,
         page,
     },
+    runtime::RouterBuilderRuntimeExt,
     view::{View, view},
 };
 
