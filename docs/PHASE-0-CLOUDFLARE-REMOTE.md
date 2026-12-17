@@ -31,29 +31,51 @@
 - 构建配置：https://developers.cloudflare.com/workers/ci-cd/builds/configuration/
 - Builds API：https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/
 
-## 3. Cloudflare Workers Builds 配置草案
+## 3. Cloudflare Workers Builds 配置
 
-连接仓库后，在 Worker 的 **Settings → Builds** 配置：
+Cloudflare Workers Builds 官方配置允许指定 Root directory；当前首次创建向导页面未显示该字段，因此使用显式 `cd` 命令确保在 monorepo 根目录也能定位 POC。
 
-| 配置项 | 建议值 |
+| 配置项 | 本项目填写值 |
 |---|---|
 | Git repository | `yitao2/tasks-manager` |
 | Production branch | `main` |
-| Root directory | `poc/topcoat-worker` |
-| Build command | `npm ci --no-audit --no-fund` |
-| Deploy command | `npx wrangler deploy --env production` |
+| Root directory | 留空（命令显式进入子目录）；创建后可在 Settings → Builds 设置为 `poc/topcoat-worker` |
+| Build command | `cd poc/topcoat-worker && npm ci --no-audit --no-fund` |
+| Deploy command | `cd poc/topcoat-worker && npm run deploy:phase0` |
 | Preview builds | 暂不启用 |
-| Build watch paths | `poc/topcoat-worker/**`、`.github/workflows/teamwork-poc.yml` |
+| Preview command | 保留默认值；预览构建关闭时不会执行 |
 
-说明：
+设计说明：
 
-- Root directory 指向 POC 子目录，避免把仓库根目录当作 Node/Rust 项目。
-- `npm ci` 只负责安装锁定依赖；Wrangler deploy 会读取项目 Wrangler 配置，并运行其 `build.command`（当前为 `npx --no-install topcoat-cloudflare build`）。
-- 部署前必须增加独立的 production D1 配置，不能复用本地占位 database_id，也不能把本地恢复库 `DB_RESTORE` 发布到远程 Worker。
-- Worker Dashboard 中注册的 Worker 名称必须与 Wrangler production 配置的 `name` 一致。
-- 不设置任何构建时密钥；本阶段不需要 Cloudflare API Token。运行时如需密钥，使用 Cloudflare Worker Secrets 单独管理，不能提交到仓库。
+- Workers Builds 的 Build command 与 Wrangler `build.command` 是两套不同配置。Build command 只安装锁定依赖；Deploy command 执行 `wrangler deploy`，由 Wrangler 调用项目 `build.command` 编译 Topcoat Worker，避免重复构建。
+- Cloudflare 官方文档说明 Workers Builds 不会把 Wrangler `build.command` 当作 CI Build command；必须在 Dashboard 单独配置 Build command。
+- `npm run deploy:phase0` 指向专用脚本，部署隔离的 `phase0` 环境并应用远程 D1 migrations；不得使用默认环境。
+- 如果创建完成后能在 Settings → Builds 设置 Root directory，建议改为 `poc/topcoat-worker`，届时 Build command 可简化为 `npm ci --no-audit --no-fund`，Deploy command 可简化为 `npm run deploy:phase0`。
+- 不配置 Cloudflare API Token；Workers Builds 默认管理构建部署凭据。
 
-以上是待应用的配置草案，不表示 Cloudflare Dashboard 已经配置。
+官方文档：
+- Workers Builds 配置：https://developers.cloudflare.com/workers/ci-cd/builds/configuration/
+- Wrangler 环境：https://developers.cloudflare.com/workers/wrangler/environments/
+- D1 自动创建与绑定：https://developers.cloudflare.com/workers/wrangler/configuration/
+
+## 4. 远程 D1 隔离策略
+
+本项目已在 Wrangler `env.phase0` 中定义独立远程绑定：
+
+- Worker：`teamwork-topcoat-poc-phase0`
+- Database：`teamwork-phase0-poc`
+- Binding：`DB`
+- Migration directory：`migrations`
+
+该环境省略 `database_id`，使用 Wrangler 支持的远程资源自动创建机制。部署时 Cloudflare 会创建对应 D1；资源 ID 由 Cloudflare 管理，不会自动写回 GitHub 仓库。
+
+重要隔离点：
+
+- Wrangler 环境的 bindings 不继承顶层配置；`phase0` 只定义 `DB`，不会继承本地 `DB_RESTORE`。
+- 顶层默认环境继续保留本地占位 D1 ID 和恢复库，原有本地 CI 不变。
+- 不导入真实员工、公司或生产数据，只使用合成验证数据。
+- 不启用 R2，不创建附件 Bucket，不配置自定义域名。
+- 该 POC 当前存在模拟用户 Session 测试入口，不包含真实账号认证；远程 Worker 仅用于短期技术验证，不得作为生产服务或录入真实个人数据。验证完成后由用户决定保留或删除。
 
 ## 4. 远程 D1 隔离策略
 
