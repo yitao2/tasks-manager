@@ -60,10 +60,10 @@ mod tests {
 
     #[test]
     fn candidates_match_independent_reference_vectors() {
-        let argon2id = derive(KdfAlgorithm::Argon2id, PASSWORD, SALT)
-            .expect("Argon2id 参考向量应能完成派生");
-        let scrypt = derive(KdfAlgorithm::Scrypt, PASSWORD, SALT)
-            .expect("scrypt 参考向量应能完成派生");
+        let argon2id =
+            derive(KdfAlgorithm::Argon2id, PASSWORD, SALT).expect("Argon2id 参考向量应能完成派生");
+        let scrypt =
+            derive(KdfAlgorithm::Scrypt, PASSWORD, SALT).expect("scrypt 参考向量应能完成派生");
 
         assert_eq!(
             to_hex(&argon2id),
