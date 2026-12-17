@@ -49,7 +49,8 @@
 | #28 | 失败 | 上游 Starter/D1 构建、D1 migration、Worker SSR/POST/GET 全部通过；TeamWork POC 编译暴露 D1 非 Send Future 和 Runtime trait 导入问题 |
 | TeamWork POC #1 | 已取消 | 增加 POC 目录内 Session 验证文档时触发新运行，旧运行被并发策略取消 |
 | TeamWork POC #2 | 失败 | 编译报错：D1 的 JsFuture 非 Send；同时 Runtime 扩展 trait 导入路径错误 |
-| TeamWork POC #3 | 排队中 | 已采用 Worker 官方 SendWrapper/IntoSendFuture 包装 D1 Binding 与异步操作，修正 Runtime trait 路径，并增加格式检查 |
+| TeamWork POC #3–#5 | 已取消 | 修复过程中连续提交被并发策略替代；#5 尚未进入 Rust 编译 |
+| TeamWork POC #6 | 排队中 | 已统一包装所有 D1 Binding/Future、检查 D1Result.success，并修正 Batch 失败结果判定；等待构建验证 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
