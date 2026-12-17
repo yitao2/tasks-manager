@@ -2,14 +2,17 @@
 //!
 //! 此入口仅使用硬编码的合成测试向量，不接受用户提交的密码。
 
-use crate::{derive, KdfAlgorithm};
+use crate::{KdfAlgorithm, derive};
 use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use worker::*;
 
 /// 使用 Cloudflare Workers 原生 Web Crypto 执行 PBKDF2-HMAC-SHA256。
-async fn derive_pbkdf2_webcrypto(password: &[u8], salt: &[u8]) -> std::result::Result<Vec<u8>, String> {
+async fn derive_pbkdf2_webcrypto(
+    password: &[u8],
+    salt: &[u8],
+) -> std::result::Result<Vec<u8>, String> {
     let global = js_sys::global();
     let crypto = Reflect::get(&global, &JsValue::from_str("crypto"))
         .map_err(|error| format!("读取 crypto 失败：{error:?}"))?;
