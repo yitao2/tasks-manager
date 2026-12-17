@@ -72,6 +72,16 @@
 - 推荐：逐次授权，禁止概括性授权扩大操作范围。
 - 用户决策：到达该阶段时再询问。
 
+### BLK-006：认证 benchmark Rust 格式检查失败
+
+- 等级：B2（可自行修复）
+- 阶段：P0-B
+- 证据：GitHub Actions Run `50028974305` 的 `Check formatting and native tests` 步骤失败；job log 显示 `cargo fmt --all -- --check` 报告 `src/lib.rs` 与 `src/runtime.rs` 格式差异，尚未进入单元测试、Clippy 或 Wasm 构建。
+- 根因：提交前未执行 rustfmt，属于格式门禁问题，不是算法性能或运行时结论。
+- 处理：已提交格式修正（`11a73d2`、运行时格式修正）；等待对应 CI 验证，后续步骤按新日志继续修复。
+- 影响：只阻塞 benchmark CI 的后续步骤；认证/任务领域 Spec 与 Domain 设计继续并行。
+- 用户决策：无。
+
 ## 决策记录
 
 | 日期 | 卡点 | 决策 | 结果 |
