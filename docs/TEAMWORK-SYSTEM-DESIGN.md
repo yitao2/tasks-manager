@@ -293,10 +293,10 @@ WHERE id = ? AND version = ?;
 
 | 角色 | 范围 | 主要权限 |
 |---|---|---|
-| 系统管理员 | 全公司 | 用户、团队、系统配置和全局数据管理 |
-| 团队负责人 | 所属团队 | 团队任务、团队成员和团队统计 |
-| 项目负责人 | 授权项目 | 项目范围内任务和项目成员管理 |
-| 普通成员 | 自身及授权资源 | 创建任务、更新自己负责的任务、参与协作 |
+| 系统管理员 | 全公司 | 全局用户、团队、角色、系统配置和审计管理 |
+| 团队负责人 | 自己负责的团队 | 团队任务、成员管理；可在授权团队内创建普通成员账号 |
+| 项目负责人 | 授权项目 | 项目范围内任务和已有用户的项目成员关系管理；不能创建公司登录账号 |
+| 普通成员 | 自身及授权资源 | 创建任务、更新自己负责的任务、参与协作；默认不能创建账号 |
 
 ### 5.2 权限模型
 
@@ -309,13 +309,17 @@ WHERE id = ? AND version = ?;
 
 基本规则：
 
-1. 系统管理员具有全局管理权限。
-2. 团队负责人只能管理所属团队，不自动获得其他团队权限。
-3. 项目负责人只能管理明确授权的项目。
-4. 普通成员可查看授权范围内的团队任务；只能更新自己负责的任务，或按协作权限执行允许的操作。
-5. 任务创建人可以在规则允许范围内补充任务描述和验收要求，但不能绕过负责人权限修改他人执行进度。
-6. 跨团队项目授权不等于获得其他团队全部数据权限。
-7. 账号禁用后，相关会话立即失效。
+1. 系统管理员具有全局管理权限，可创建、禁用、归档全公司账号并管理角色。
+2. 团队负责人只能管理自己负责的团队，不自动获得其他团队权限；拥有 `user:create:direct_report` 权限时，可在其负责的团队内创建普通成员账号。
+3. 团队负责人创建的账号默认将创建者设为直属上级，并加入创建者负责且明确选择的团队。
+4. 团队负责人只能创建普通成员，不能创建系统管理员、团队负责人或授予管理权限；不能修改自己的上级、角色或授权范围。
+5. 下级只有在被正式授予团队负责人角色及账号创建权限后，才可创建自己的直属下级；不能越过直属层级创建其他管理链路中的账号。
+6. 项目负责人只能管理明确授权项目中的已有用户成员关系，不能仅凭项目负责人身份创建公司登录账号。
+7. 普通成员默认不能创建账号；如未来需要临时授权，必须由系统管理员明确授予带范围的权限并记录审计。
+8. 项目跨团队协作不自动授予账号管理权或其他团队数据权限。
+9. 账号禁用后，相关会话立即失效。
+
+账号创建属于独立的身份管理能力，不等同于团队成员管理或项目成员邀请。所有创建操作必须由服务端校验创建者权限、目标团队范围和可分配角色；前端隐藏按钮不构成授权。
 
 所有数据查询应在 SQL 查询条件中加入授权范围，避免先读取全部数据再在应用层过滤。
 
@@ -349,14 +353,19 @@ WHERE id = ? AND version = ?;
 - `auth_issuer` TEXT NOT NULL
 - `auth_subject` TEXT NOT NULL
 - `username` TEXT UNIQUE NOT NULL
-- `email` TEXT NOT NULL
+- `email` TEXT NULL
 - `display_name` TEXT NOT NULL
 - `password_hash` TEXT NULL（仅应用内账号使用）
-- `global_role` TEXT NOT NULL（`admin` / `member`）
-- `status` TEXT NOT NULL（`active` / `disabled`）
-- `force_password_reset` INTEGER NOT NULL DEFAULT 0（仅应用内账号使用）
+- `global_role` TEXT NOT NULL（`admin` / `member`；团队负责人等范围角色通过团队关联表达）
+- `status` TEXT NOT NULL（`pending` / `active` / `disabled` / `archived`）
+- `force_password_reset` INTEGER NOT NULL DEFAULT 1（仅应用内账号使用）
+- `manager_id` INTEGER NULL REFERENCES users(id)（直属上级；系统管理员创建的顶层账号可为空）
+- `created_by` INTEGER NULL REFERENCES users(id)（账号创建者）
+- `auth_version` INTEGER NOT NULL DEFAULT 0（禁用、重置密码或安全变更时递增）
 - `created_at`, `updated_at` INTEGER NOT NULL
 - 对 `(auth_issuer, auth_subject)` 建唯一约束；邮箱只作为联系/展示字段，不作为唯一身份主键。
+- 建立 `users(manager_id, status)` 索引，支持直属下级查询。
+- `manager_id` 表示公司汇报关系；`team_members` 表示团队参与关系，两者不得混用。
 
 **teams**
 
