@@ -42,6 +42,13 @@ jobs:
         working-directory: poc/auth-benchmark
         run: cargo generate-lockfile
 
+      - name: Export generated Cargo.lock for repository pinning
+        working-directory: poc/auth-benchmark
+        run: |
+          echo LOCKFILE_BEGIN
+          cat Cargo.lock
+          echo LOCKFILE_END
+
       - name: Check formatting and native tests
         working-directory: poc/auth-benchmark
         run: |
