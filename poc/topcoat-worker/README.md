@@ -75,7 +75,7 @@ npm ci --no-audit --no-fund
 npm run deploy:phase0
 ```
 
-该命令会部署 `teamwork-topcoat-poc-phase0`，自动创建隔离的 `teamwork-phase0-poc` D1，并应用远程 migrations。该环境只包含 `DB` 绑定，不包含本地恢复库 `DB_RESTORE`。
+执行前必须先在 Cloudflare Dashboard 创建 `teamwork-phase0-poc` D1，并将其 UUID 写入 `wrangler.jsonc` 的 `env.phase0.d1_databases[0].database_id`，替换 `SET_AFTER_CREATING_PHASE0_D1`。脚本会拒绝占位值，先应用远程 migrations，成功后才部署 `teamwork-topcoat-poc-phase0`。该环境只包含 `DB` 绑定，不包含本地恢复库 `DB_RESTORE`。
 
 **安全边界：** 当前 POC 的 Session 创建入口接受模拟用户 ID，不执行真实账号认证。远程 Worker 仅用于短期技术验证，只能写入合成数据，不得用于生产或存储真实个人数据。验证结束后是否保留/删除远程资源由用户决定。
 
