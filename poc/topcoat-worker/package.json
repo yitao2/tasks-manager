@@ -1,0 +1,13 @@
+{
+  "name": "teamwork-topcoat-poc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --live-reload",
+    "build": "topcoat-cloudflare build"
+  },
+  "devDependencies": {
+    "@topcoat-cloudflare/adapter": "0.2.0",
+    "wrangler": "4.142.0"
+  }
+}
