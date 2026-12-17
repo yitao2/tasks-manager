@@ -10,13 +10,14 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 argon2 = "0.5"
-pbkdf2 = "0.12"
 scrypt = "0.12"
-sha2 = "0.10"
 web-time = "1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 worker = { version = "=0.8.7", features = ["http"] }
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
 
 [workspace]
 resolver = "2"
