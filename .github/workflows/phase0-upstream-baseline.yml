@@ -58,6 +58,41 @@ jobs:
         working-directory: .phase0/topcoat-cloudflare
         run: npx --yes npm@12.1.0 run build --workspace examples/starter
 
+      - name: Install experimental D1 example dependencies
+        working-directory: .phase0/topcoat-cloudflare/examples/d1
+        run: npx --yes npm@12.1.0 ci
+
       - name: Build experimental D1 example
         working-directory: .phase0/topcoat-cloudflare/examples/d1
         run: npx --yes npm@12.1.0 run build
+
+      - name: Apply D1 migrations locally
+        working-directory: .phase0/topcoat-cloudflare/examples/d1
+        run: npx wrangler d1 migrations apply DB --local
+
+      - name: Smoke test local Worker and D1 CRUD
+        working-directory: .phase0/topcoat-cloudflare/examples/d1
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run dev -- --ip 127.0.0.1 --port 8787 > /tmp/teamwork-phase0-wrangler.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:8787/families > /tmp/teamwork-phase0-page.html; then
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat /tmp/teamwork-phase0-wrangler.log
+              exit 1
+            fi
+            sleep 2
+          done
+
+          grep -q "Create family" /tmp/teamwork-phase0-page.html
+          curl --silent --show-error --fail             --request POST             --header "Content-Type: application/x-www-form-urlencoded"             --data-urlencode "name=Phase0 CI Family"             --data-urlencode "summary=Local D1 CRUD smoke test"             http://127.0.0.1:8787/families             --output /dev/null             --write-out "%{http_code}" > /tmp/teamwork-phase0-post-status.txt
+
+          test "$(cat /tmp/teamwork-phase0-post-status.txt)" = "303"
+          curl --silent --show-error --fail             http://127.0.0.1:8787/families > /tmp/teamwork-phase0-after-create.html
+          grep -q "Phase0 CI Family" /tmp/teamwork-phase0-after-create.html
