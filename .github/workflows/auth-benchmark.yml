@@ -38,16 +38,9 @@ jobs:
           targets: wasm32-unknown-unknown
           components: rustfmt, clippy
 
-      - name: Resolve and lock Rust dependencies
+      - name: Verify locked Rust dependency graph
         working-directory: poc/auth-benchmark
-        run: cargo generate-lockfile
-
-      - name: Export generated Cargo.lock for repository pinning
-        working-directory: poc/auth-benchmark
-        run: |
-          echo LOCKFILE_BEGIN
-          cat Cargo.lock
-          echo LOCKFILE_END
+        run: cargo metadata --locked --format-version 1 > /dev/null
 
       - name: Check formatting and native tests
         working-directory: poc/auth-benchmark
@@ -62,16 +55,9 @@ jobs:
       - name: Install worker-build
         run: cargo install worker-build --version 0.8.7 --locked
 
-      - name: Install npm dependencies
+      - name: Install locked npm dependencies
         working-directory: poc/auth-benchmark
-        run: npm install --no-audit --no-fund
-
-      - name: Export generated package-lock.json for repository pinning
-        working-directory: poc/auth-benchmark
-        run: |
-          echo PACKAGE_LOCK_BEGIN
-          cat package-lock.json
-          echo PACKAGE_LOCK_END
+        run: npm ci --no-audit --no-fund
 
       - name: Verify PBKDF2 Web Crypto reference vector
         working-directory: poc/auth-benchmark
