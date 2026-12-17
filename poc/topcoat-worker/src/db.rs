@@ -61,7 +61,10 @@ pub async fn update_item(cx: &Cx, id: i32, expected_version: i32, name: &str) ->
         .into_send()
         .await?;
     ensure_success(&result)?;
-    Ok(result.meta()?.and_then(|meta| meta.changes).unwrap_or_default())
+    Ok(result
+        .meta()?
+        .and_then(|meta| meta.changes)
+        .unwrap_or_default())
 }
 
 /// 删除指定验证记录，并返回实际删除行数。
@@ -110,10 +113,7 @@ pub async fn verify_batch_rollback(cx: &Cx, marker: &str) -> Result<bool> {
     let insert = db.prepare("INSERT INTO poc_items (name) VALUES (?)");
     let valid = D1Type::Text(marker);
     let invalid = D1Type::Null;
-    let statements = vec![
-        insert.bind_refs([&valid])?,
-        insert.bind_refs([&invalid])?,
-    ];
+    let statements = vec![insert.bind_refs([&valid])?, insert.bind_refs([&invalid])?];
     drop(insert);
     let batch_failed = match db.batch(statements).into_send().await {
         Err(_) => true,

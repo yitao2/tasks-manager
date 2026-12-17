@@ -3,11 +3,7 @@ use topcoat::{
     Result,
     asset::{AssetConfig, RouterBuilderAssetExt},
     context::Cx,
-    router::{
-        Router, RouterBuilderDiscoverExt, module_router,
-        content::Form,
-        page,
-    },
+    router::{Router, RouterBuilderDiscoverExt, content::Form, module_router, page},
     runtime::RouterBuilderRuntimeExt,
     view::{View, view},
 };
@@ -20,11 +16,7 @@ use topcoat::{
 /// # 返回
 /// 已注册页面、服务端路由和运行时能力的路由器。
 pub fn router(assets: AssetConfig) -> Router {
-    module_router!()
-        .discover()
-        .assets(assets)
-        .runtime()
-        .build()
+    module_router!().discover().assets(assets).runtime().build()
 }
 
 /// 渲染最小首页，用于验证 Topcoat 服务端渲染。
@@ -99,7 +91,6 @@ async fn submit(_cx: &Cx, Form(form): Form<SubmitForm>) -> Result<impl View> {
         </html>
     })
 }
-
 
 /// 展示 D1 中最近创建的验证记录。
 ///
@@ -209,7 +200,11 @@ async fn batch_items(cx: &Cx) -> Result<impl View> {
 async fn batch_rollback_check(cx: &Cx) -> Result<impl View> {
     let marker = "Phase0 Batch Rollback Probe";
     let rolled_back = crate::db::verify_batch_rollback(cx, marker).await?;
-    let status = if rolled_back { "通过：前序写入已回滚" } else { "失败：未观察到预期回滚" };
+    let status = if rolled_back {
+        "通过：前序写入已回滚"
+    } else {
+        "失败：未观察到预期回滚"
+    };
     Ok(view! {
         <html lang="zh-CN">
             <body>
@@ -220,7 +215,6 @@ async fn batch_rollback_check(cx: &Cx) -> Result<impl View> {
         </html>
     })
 }
-
 
 #[derive(Deserialize)]
 struct UpdateItemForm {
@@ -240,7 +234,11 @@ struct UpdateItemForm {
 #[page(POST "/update_item")]
 async fn update_item(cx: &Cx, Form(form): Form<UpdateItemForm>) -> Result<impl View> {
     let changed = crate::db::update_item(cx, form.id, form.version, form.name.trim()).await?;
-    let status = if changed == 1 { "更新成功" } else { "版本冲突或记录不存在" };
+    let status = if changed == 1 {
+        "更新成功"
+    } else {
+        "版本冲突或记录不存在"
+    };
     Ok(view! {
         <html lang="zh-CN">
             <body>
