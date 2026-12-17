@@ -41,7 +41,7 @@ TeamWork 是一个面向单一公司的内部团队任务管理与工作进度�
 
 **包含：**
 
-- 用户登录、管理员创建账号、用户禁用。
+- 用户登录；系统管理员全局创建账号，团队负责人按团队范围创建直属普通成员账号；用户禁用。
 - 团队、团队成员和角色管理。
 - 项目及项目成员管理。
 - 任务创建、分配、自主创建、状态流转、进度更新。
@@ -353,21 +353,20 @@ WHERE id = ? AND version = ?;
 **users**
 
 - `id` INTEGER PRIMARY KEY
-- `auth_issuer` TEXT NOT NULL
-- `auth_subject` TEXT NOT NULL
-- `username` TEXT UNIQUE NOT NULL
-- `email` TEXT NULL
+- `username` TEXT UNIQUE NOT NULL（规范化后唯一）
+- `email` TEXT NULL（可选公司邮箱）
 - `display_name` TEXT NOT NULL
-- `password_hash` TEXT NULL（仅应用内账号使用）
+- `password_hash` TEXT NOT NULL（PHC/等价编码必须包含算法、参数、salt 和派生结果）
 - `global_role` TEXT NOT NULL（`admin` / `member`；团队负责人等范围角色通过团队关联表达）
 - `status` TEXT NOT NULL（`pending` / `active` / `disabled` / `archived`）
-- `force_password_reset` INTEGER NOT NULL DEFAULT 1（仅应用内账号使用）
+- `force_password_reset` INTEGER NOT NULL DEFAULT 1
 - `manager_id` INTEGER NULL REFERENCES users(id)（直属上级；系统管理员创建的顶层账号可为空）
 - `created_by` INTEGER NULL REFERENCES users(id)（账号创建者）
 - `auth_version` INTEGER NOT NULL DEFAULT 0（禁用、重置密码或安全变更时递增）
 - `created_at`, `updated_at` INTEGER NOT NULL
-- 对 `(auth_issuer, auth_subject)` 建唯一约束；邮箱只作为联系/展示字段，不作为唯一身份主键。
+- 对规范化后的 `username` 建唯一约束；`email` 为空时允许缺省，非空时使用部分唯一索引。
 - 建立 `users(manager_id, status)` 索引，支持直属下级查询。
+- 第一版只使用应用内密码凭据；未来接入 OIDC 时另建 `external_identities` 关联表，不改变内部 `users.id`。
 - `manager_id` 表示公司汇报关系；`team_members` 表示团队参与关系，两者不得混用。
 
 **teams**
