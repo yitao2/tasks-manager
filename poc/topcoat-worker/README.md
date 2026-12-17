@@ -11,6 +11,7 @@
 - HTTP POST 表单进入 Rust 服务端路由并返回结果
 - Cloudflare 官方 Worker D1 Binding（SDK 0.8.7）
 - D1 参数化 CRUD、Batch、失败回滚和乐观锁
+- Topcoat Session Token、D1 TokenHash 持久化、用户隔离、轮换、退出和过期验证（仅模拟用户，不含真实登录）
 
 ## 本地运行
 

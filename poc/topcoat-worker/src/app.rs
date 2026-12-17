@@ -2,9 +2,11 @@ use serde::Deserialize;
 use topcoat::{
     Result,
     asset::{AssetConfig, RouterBuilderAssetExt},
+    cookie::RouterBuilderCookieExt,
     context::Cx,
     router::{Router, RouterBuilderDiscoverExt, content::Form, module_router, page},
     runtime::RouterBuilderRuntimeExt,
+    session::{self, RouterBuilderSessionExt, SessionConfig},
     view::{View, view},
 };
 
@@ -16,7 +18,13 @@ use topcoat::{
 /// # 返回
 /// 已注册页面、服务端路由和运行时能力的路由器。
 pub fn router(assets: AssetConfig) -> Router {
-    module_router!().discover().assets(assets).runtime().build()
+    module_router!()
+        .discover()
+        .cookies()
+        .sessions(SessionConfig::default())
+        .assets(assets)
+        .runtime()
+        .build()
 }
 
 /// 渲染最小首页，用于验证 Topcoat 服务端渲染。
@@ -275,6 +283,221 @@ async fn delete_item(cx: &Cx, Form(form): Form<DeleteItemForm>) -> Result<impl V
                 <h1>"D1 删除操作完成"</h1>
                 <p>"受影响行数：" (changed)</p>
                 <a href="/items">"查看记录"</a>
+            </body>
+        </html>
+    })
+}
+
+
+#[derive(Deserialize)]
+struct TestSessionStartForm {
+    user_id: i32,
+}
+
+#[derive(Deserialize)]
+struct TestSessionItemForm {
+    name: String,
+}
+
+/// 创建仅供 Phase 0 使用的模拟用户会话。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+/// - `Form(form)`：测试用户 ID；该入口不执行真实账号认证。
+///
+/// # 返回
+/// 显示测试会话创建结果的页面。
+#[page(POST "/test/session/start")]
+async fn start_test_session(
+    cx: &Cx,
+    Form(form): Form<TestSessionStartForm>,
+) -> Result<impl View> {
+    let session = session::start(cx).await?;
+    if let Err(error) = crate::db::store_session(cx, form.user_id, &session).await {
+        let _ = session::stop(cx).await;
+        return Err(error);
+    }
+    let status = format!("测试会话创建成功，用户 ID：{}", form.user_id);
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"Session 创建验证"</h1>
+                <p>(status)</p>
+            </body>
+        </html>
+    })
+}
+
+/// 查询当前 Cookie 对应的有效会话用户。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+///
+/// # 返回
+/// 显示当前用户 ID；没有有效会话时显示未登录状态。
+#[page("/test/session")]
+async fn test_session(cx: &Cx) -> Result<impl View> {
+    let status = match crate::db::current_session_user(cx).await? {
+        Some(user_id) => format!("当前会话用户：{}", user_id),
+        None => "无有效会话".to_owned(),
+    };
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"Session 当前用户"</h1>
+                <p>(status)</p>
+            </body>
+        </html>
+    })
+}
+
+/// 为当前会话用户创建一条私有测试记录。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+/// - `Form(form)`：测试记录名称。
+///
+/// # 返回
+/// 显示创建结果；未登录请求不会写入数据。
+#[page(POST "/test/session/items")]
+async fn create_test_user_item(
+    cx: &Cx,
+    Form(form): Form<TestSessionItemForm>,
+) -> Result<impl View> {
+    let status = match crate::db::current_session_user(cx).await? {
+        Some(user_id) => {
+            let name = form.name.trim();
+            if name.is_empty() || name.len() > 120 {
+                return Err(topcoat::Error::msg("测试记录名称长度必须为 1 至 120 字节"));
+            }
+            crate::db::create_user_item(cx, user_id, name).await?;
+            format!("用户 {} 创建记录成功", user_id)
+        }
+        None => "无有效会话".to_owned(),
+    };
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"Session 用户数据写入"</h1>
+                <p>(status)</p>
+            </body>
+        </html>
+    })
+}
+
+/// 只列出当前会话用户自己的测试记录。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+///
+/// # 返回
+/// 显示当前用户可见的记录，不返回其他用户的数据。
+#[page("/test/session/items")]
+async fn list_test_user_items(cx: &Cx) -> Result<impl View> {
+    let user_id = crate::db::current_session_user(cx).await?;
+    let items = match user_id {
+        Some(user_id) => crate::db::list_user_items(cx, user_id).await?,
+        None => Vec::new(),
+    };
+    let status = match user_id {
+        Some(user_id) => format!("当前用户：{}", user_id),
+        None => "无有效会话".to_owned(),
+    };
+    let listing = items
+        .iter()
+        .map(|item| format!("#{} {}", item.id, item.name))
+        .collect::<Vec<_>>()
+        .join("；");
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"Session 用户数据隔离"</h1>
+                <p>(status)</p>
+                <p>(listing)</p>
+            </body>
+        </html>
+    })
+}
+
+/// 轮换当前会话 Token，并在 D1 中原子替换旧 TokenHash。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+///
+/// # 返回
+/// 显示 Token 轮换结果；D1 更新失败时会尝试撤销旧 Token。
+#[page(POST "/test/session/rotate")]
+async fn rotate_test_session(cx: &Cx) -> Result<impl View> {
+    let status = if let Some(user_id) = crate::db::current_session_user(cx).await? {
+        if let Some(rotation) = session::rotate(cx).await? {
+            match crate::db::rotate_session(
+                cx,
+                &rotation.revoked,
+                &rotation.session,
+                user_id,
+            )
+            .await
+            {
+                Ok(()) => "会话 Token 轮换成功".to_owned(),
+                Err(error) => {
+                    let _ = crate::db::revoke_session(cx, &rotation.revoked).await;
+                    return Err(error);
+                }
+            }
+        } else {
+            "无有效会话".to_owned()
+        }
+    } else {
+        "无有效会话".to_owned()
+    };
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"Session Token 轮换"</h1>
+                <p>(status)</p>
+            </body>
+        </html>
+    })
+}
+
+/// 撤销当前会话记录并清理浏览器 Cookie。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+///
+/// # 返回
+/// 显示会话退出完成状态。
+#[page(POST "/test/session/stop")]
+async fn stop_test_session(cx: &Cx) -> Result<impl View> {
+    if let Some(hash) = session::token_hash(cx).await? {
+        crate::db::revoke_session(cx, &hash).await?;
+    }
+    let _ = session::stop(cx).await?;
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"Session 已退出"</h1>
+            </body>
+        </html>
+    })
+}
+
+/// 将当前会话记录设置为过期，用于验证服务端过期检查。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+///
+/// # 返回
+/// 显示过期测试操作完成状态。
+#[page(POST "/test/session/expire")]
+async fn expire_test_session(cx: &Cx) -> Result<impl View> {
+    if let Some(hash) = session::token_hash(cx).await? {
+        crate::db::expire_session(cx, &hash).await?;
+    }
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"Session 已设置为过期"</h1>
             </body>
         </html>
     })

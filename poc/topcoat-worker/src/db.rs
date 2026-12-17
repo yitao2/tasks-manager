@@ -1,5 +1,10 @@
 use serde::Deserialize;
-use topcoat::{Result, context::Cx};
+use topcoat::{
+    Result,
+    context::Cx,
+    session::{Session, TokenHash},
+};
+use web_time::{SystemTime, UNIX_EPOCH};
 use worker::{
     d1::D1Type,
     send::{IntoSendFuture, SendWrapper},
@@ -161,4 +166,164 @@ fn ensure_success(result: &worker::D1Result) -> Result<()> {
             result.error().unwrap_or_else(|| "D1 执行失败".to_owned()),
         ))
     }
+}
+
+
+/// Session 关联的测试用户记录。
+#[derive(Deserialize)]
+struct SessionUser {
+    user_id: i32,
+}
+
+/// Session 用户私有记录。
+#[derive(Debug, Deserialize)]
+pub struct PocUserItem {
+    /// 数据库分配的记录标识。
+    pub id: i64,
+    /// 私有记录名称。
+    pub name: String,
+}
+
+/// 持久化 Session TokenHash、用户 ID 和过期时间。
+pub async fn store_session(cx: &Cx, user_id: i32, session: &Session) -> Result<()> {
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
+    let token_hash = D1Type::Blob(&session.token_hash[..]);
+    let user_id = D1Type::Integer(user_id);
+    let expires_at = D1Type::Real(epoch_millis(session.expires_at));
+    let created_at = D1Type::Real(epoch_millis(SystemTime::now()));
+    let result = db
+        .prepare(
+            "INSERT INTO poc_sessions (token_hash, user_id, expires_at_ms, created_at_ms) VALUES (?, ?, ?, ?)",
+        )
+        .bind_refs([&token_hash, &user_id, &expires_at, &created_at])?
+        .run()
+        .into_send()
+        .await?;
+    ensure_success(&result)
+}
+
+/// 根据当前请求 Cookie 的 TokenHash 查询有效用户。
+pub async fn current_session_user(cx: &Cx) -> Result<Option<i32>> {
+    let Some(hash) = topcoat::session::token_hash(cx).await? else {
+        return Ok(None);
+    };
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
+    let token_hash = D1Type::Blob(&hash[..]);
+    let now = D1Type::Real(epoch_millis(SystemTime::now()));
+    let user = db
+        .prepare(
+            "SELECT user_id FROM poc_sessions WHERE token_hash = ? AND expires_at_ms > ? LIMIT 1",
+        )
+        .bind_refs([&token_hash, &now])?
+        .first::<SessionUser>(None)
+        .into_send()
+        .await?;
+    Ok(user.map(|record| record.user_id))
+}
+
+/// 删除指定 TokenHash 对应的会话记录。
+pub async fn revoke_session(cx: &Cx, hash: &TokenHash) -> Result<usize> {
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
+    let token_hash = D1Type::Blob(&hash[..]);
+    let result = db
+        .prepare("DELETE FROM poc_sessions WHERE token_hash = ?")
+        .bind_refs([&token_hash])?
+        .run()
+        .into_send()
+        .await?;
+    ensure_success(&result)?;
+    Ok(result
+        .meta()?
+        .and_then(|meta| meta.changes)
+        .unwrap_or_default())
+}
+
+/// 将指定会话设置为过期，用于本地验收。
+pub async fn expire_session(cx: &Cx, hash: &TokenHash) -> Result<usize> {
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
+    let token_hash = D1Type::Blob(&hash[..]);
+    let expired_at = D1Type::Real(0.0);
+    let result = db
+        .prepare("UPDATE poc_sessions SET expires_at_ms = ? WHERE token_hash = ?")
+        .bind_refs([&expired_at, &token_hash])?
+        .run()
+        .into_send()
+        .await?;
+    ensure_success(&result)?;
+    Ok(result
+        .meta()?
+        .and_then(|meta| meta.changes)
+        .unwrap_or_default())
+}
+
+/// 原子删除旧 TokenHash 并保存新会话。
+pub async fn rotate_session(
+    cx: &Cx,
+    revoked: &TokenHash,
+    session: &Session,
+    user_id: i32,
+) -> Result<()> {
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
+    let old_hash = D1Type::Blob(&revoked[..]);
+    let new_hash = D1Type::Blob(&session.token_hash[..]);
+    let user_id = D1Type::Integer(user_id);
+    let expires_at = D1Type::Real(epoch_millis(session.expires_at));
+    let created_at = D1Type::Real(epoch_millis(SystemTime::now()));
+    let delete = db.prepare("DELETE FROM poc_sessions WHERE token_hash = ?");
+    let insert = db.prepare(
+        "INSERT INTO poc_sessions (token_hash, user_id, expires_at_ms, created_at_ms) VALUES (?, ?, ?, ?)",
+    );
+    let statements = vec![
+        delete.bind_refs([&old_hash])?,
+        insert.bind_refs([&new_hash, &user_id, &expires_at, &created_at])?,
+    ];
+    drop(delete);
+    drop(insert);
+    let results = db.batch(statements).into_send().await?;
+    if results.len() != 2 {
+        return Err(topcoat::Error::msg("Session 轮换 Batch 返回结果数量不正确"));
+    }
+    for result in &results {
+        ensure_success(result)?;
+    }
+    Ok(())
+}
+
+/// 为指定用户创建一条私有测试记录。
+pub async fn create_user_item(cx: &Cx, user_id: i32, name: &str) -> Result<()> {
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
+    let user_id = D1Type::Integer(user_id);
+    let name = D1Type::Text(name);
+    let created_at = D1Type::Real(epoch_millis(SystemTime::now()));
+    let result = db
+        .prepare(
+            "INSERT INTO poc_user_items (user_id, name, created_at_ms) VALUES (?, ?, ?)",
+        )
+        .bind_refs([&user_id, &name, &created_at])?
+        .run()
+        .into_send()
+        .await?;
+    ensure_success(&result)
+}
+
+/// 只查询指定用户自己的私有测试记录。
+pub async fn list_user_items(cx: &Cx, user_id: i32) -> Result<Vec<PocUserItem>> {
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
+    let user_id = D1Type::Integer(user_id);
+    let result = db
+        .prepare(
+            "SELECT id, name FROM poc_user_items WHERE user_id = ? ORDER BY id DESC LIMIT 50",
+        )
+        .bind_refs([&user_id])?
+        .all()
+        .into_send()
+        .await?;
+    ensure_success(&result)?;
+    Ok(result.results::<PocUserItem>()?)
+}
+
+fn epoch_millis(time: SystemTime) -> f64 {
+    time.duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as f64
 }

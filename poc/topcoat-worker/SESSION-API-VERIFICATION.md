@@ -75,7 +75,7 @@ CREATE INDEX idx_sessions_expires_at ON sessions(expires_at_ms);
 | SES-07 | Token 轮换 | 新 Token 可用，旧 TokenHash 被撤销 |
 | SES-08 | 请求隔离 | 并发请求之间没有共享当前用户状态 |
 
-本文件记录 API 核实与测试标准，不代表上述 TeamWork 行为已经通过测试。
+当前实现使用仅供 Phase 0 的模拟用户 ID，不包含真实账号密码校验；因此通过这些测试只证明 Session Token 与用户数据隔离链路，不代表完整认证已完成。以 GitHub Actions 最新运行结果为最终验收依据。
 
 ## 6. 上游资料
 

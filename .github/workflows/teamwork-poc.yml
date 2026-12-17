@@ -62,6 +62,10 @@ jobs:
         working-directory: poc/topcoat-worker
         run: npm run build
 
+      - name: Run Rust Clippy
+        working-directory: poc/topcoat-worker
+        run: cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
+
       - name: Apply TeamWork D1 migrations locally
         working-directory: poc/topcoat-worker
         run: npx wrangler d1 migrations apply DB --local
@@ -144,6 +148,119 @@ jobs:
             http://127.0.0.1:8788/delete_item > /tmp/teamwork-d1-delete.html
           grep -q "受影响行数：" /tmp/teamwork-d1-delete.html
           grep -q "D1 删除操作完成" /tmp/teamwork-d1-delete.html
+
+          extract_session_cookie() {
+            grep -i '^set-cookie: __Host-session=' "$1" \
+              | sed -E 's/^[^:]+:[[:space:]]*([^;]+).*/\\1/I' \
+              | head -n 1
+          }
+
+          curl --silent --show-error --fail --max-time 10 \
+            --dump-header /tmp/teamwork-session-a.headers \
+            --output /tmp/teamwork-session-a-start.html \
+            --request POST \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "user_id=41" \
+            http://127.0.0.1:8788/test/session/start
+          session_a=$(extract_session_cookie /tmp/teamwork-session-a.headers)
+          test -n "$session_a"
+          grep -qi "HttpOnly" /tmp/teamwork-session-a.headers
+          grep -qi "Secure" /tmp/teamwork-session-a.headers
+          grep -qi "SameSite=Lax" /tmp/teamwork-session-a.headers
+          grep -qi "Path=/" /tmp/teamwork-session-a.headers
+
+          curl --silent --show-error --fail --max-time 10 \
+            --dump-header /tmp/teamwork-session-b.headers \
+            --output /tmp/teamwork-session-b-start.html \
+            --request POST \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "user_id=42" \
+            http://127.0.0.1:8788/test/session/start
+          session_b=$(extract_session_cookie /tmp/teamwork-session-b.headers)
+          test -n "$session_b"
+          test "$session_a" != "$session_b"
+
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_a" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-current.html
+          grep -q "当前会话用户：41" /tmp/teamwork-session-a-current.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_b" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-current.html
+          grep -q "当前会话用户：42" /tmp/teamwork-session-b-current.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            --header "Cookie: $session_a" \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "name=User A private record" \
+            http://127.0.0.1:8788/test/session/items > /tmp/teamwork-session-a-create.html
+          grep -q "用户 41 创建记录成功" /tmp/teamwork-session-a-create.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            --header "Cookie: $session_b" \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "name=User B private record" \
+            http://127.0.0.1:8788/test/session/items > /tmp/teamwork-session-b-create.html
+          grep -q "用户 42 创建记录成功" /tmp/teamwork-session-b-create.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_a" \
+            http://127.0.0.1:8788/test/session/items > /tmp/teamwork-session-a-items.html
+          grep -q "User A private record" /tmp/teamwork-session-a-items.html
+          ! grep -q "User B private record" /tmp/teamwork-session-a-items.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_b" \
+            http://127.0.0.1:8788/test/session/items > /tmp/teamwork-session-b-items.html
+          grep -q "User B private record" /tmp/teamwork-session-b-items.html
+          ! grep -q "User A private record" /tmp/teamwork-session-b-items.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --dump-header /tmp/teamwork-session-a-rotated.headers \
+            --output /tmp/teamwork-session-a-rotate.html \
+            --request POST \
+            --header "Cookie: $session_a" \
+            http://127.0.0.1:8788/test/session/rotate
+          grep -q "会话 Token 轮换成功" /tmp/teamwork-session-a-rotate.html
+          session_a_rotated=$(extract_session_cookie /tmp/teamwork-session-a-rotated.headers)
+          test -n "$session_a_rotated"
+          test "$session_a_rotated" != "$session_a"
+
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_a" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-old-token.html
+          grep -q "无有效会话" /tmp/teamwork-session-a-old-token.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_a_rotated" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-new-token.html
+          grep -q "当前会话用户：41" /tmp/teamwork-session-a-new-token.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            --header "Cookie: $session_a_rotated" \
+            http://127.0.0.1:8788/test/session/stop > /tmp/teamwork-session-a-stop.html
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_a_rotated" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-after-stop.html
+          grep -q "无有效会话" /tmp/teamwork-session-a-after-stop.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_b" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-still-valid.html
+          grep -q "当前会话用户：42" /tmp/teamwork-session-b-still-valid.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            --header "Cookie: $session_b" \
+            http://127.0.0.1:8788/test/session/expire > /tmp/teamwork-session-b-expire.html
+          curl --silent --show-error --fail --max-time 10 \
+            --header "Cookie: $session_b" \
+            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-after-expire.html
+          grep -q "无有效会话" /tmp/teamwork-session-b-after-expire.html
 
       - name: Upload TeamWork POC dependency lockfiles
         uses: actions/upload-artifact@v4
