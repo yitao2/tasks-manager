@@ -11,6 +11,7 @@
 - [总体设计](docs/TEAMWORK-SYSTEM-DESIGN.md)
 - [Phase 0 验证计划](docs/PHASE-0-PLAN.md)
 - [Phase 0 执行记录](docs/PHASE-0-TEST-RESULTS.md)
+- [Phase 0 Cloudflare 远程验证准备](docs/PHASE-0-CLOUDFLARE-REMOTE.md)
 - [版本兼容基线](docs/VERSIONS.md)
 - [技术决策记录](docs/DECISIONS.md)
 - [Topcoat Worker POC](poc/topcoat-worker/README.md)
