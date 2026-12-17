@@ -74,7 +74,22 @@ CREATE TABLE task_events (
     id INTEGER PRIMARY KEY,
     task_id INTEGER NOT NULL REFERENCES tasks(id),
     actor_id INTEGER NOT NULL REFERENCES users(id),
-    event_type TEXT NOT NULL,
+    event_type TEXT NOT NULL CHECK (
+        event_type IN (
+            'task.created',
+            'task.assigned',
+            'task.status_changed',
+            'task.progress_updated',
+            'task.due_date_changed',
+            'task.completed_first',
+            'task.completed_again',
+            'task.reopened',
+            'task.blocked',
+            'task.unblocked',
+            'task.archived',
+            'task.cancelled'
+        )
+    ),
     field_name TEXT,
     old_value TEXT,
     new_value TEXT,
