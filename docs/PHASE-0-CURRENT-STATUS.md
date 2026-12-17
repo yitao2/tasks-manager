@@ -74,7 +74,19 @@
 7. 获取平台 CPU、请求和 D1 使用量证据，核查 Free 计划额度。
 8. 更新 Phase 0 验收矩阵；全部门槛通过后才宣布 Phase 0 完成。
 
-## 6. 当前阻塞项
+## 6. 并行开发进展（2026-12-17）
+
+| 工作线 | 当前交付 | 验证状态 |
+|---|---|---|
+| 认证与 Session 规范 | `docs/AUTHENTICATION-TEST-SPEC.md` | 已建立，待冻结 |
+| 账号与上下级 | `docs/ACCOUNT-MANAGEMENT-DESIGN.md`；总体设计已同步团队负责人创建规则 | 设计已提交 |
+| 任务/项目领域 | `docs/TASK-PROJECT-DOMAIN-SPEC.md` | 初版待评审，存在 BLK-008 产品规则 |
+| 任务领域纯 Rust crate | `poc/task-domain`：状态机、进度范围校验 | Actions Run `50030261488`：fmt、单测、Clippy 全部通过 |
+| 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | Actions Run `50030281789` 等待执行；尚无真实 Workers CPU/内存结论 |
+
+当前任务领域 crate 只实现纯状态机和进度不变量，不含 D1、身份授权或 HTTP API；不能视为任务管理功能已经完成。
+
+## 7. 当前阻塞项
 
 详细卡点、影响范围和备选方案以 `docs/EXECUTION-BLOCKERS.md` 为准。
 
