@@ -76,7 +76,7 @@ Run #6 已成功完成 Runner、仓库 checkout、Node、Rust/Wasm target、Linu
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已提交，包含首页 SSR 与 POST 服务端路由；正在通过最新 Run #13 验证构建和 HTTP smoke test。TeamWork 自身 D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复尚未执行。
+TeamWork 自身的最小 Rust Worker POC 已提交，包含首页 SSR 与 POST 服务端路由。Run #8 已完成上游基线和 D1 本地验证，但在 TeamWork POC 构建阶段失败；日志定位为 Wrangler 配置缺少 Adapter 要求的 Text 模块规则。已在 `wrangler.jsonc` 增加 `rules: [{ type: Text, globs: [**/*.txt], fallthrough: true }]`，由 Run #14 重新验证。TeamWork 自身 D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复尚未执行。
 
 特别说明：
 - 上游示例构建成功不等于 TeamWork POC 成功。
