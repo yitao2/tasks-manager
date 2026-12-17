@@ -1,8 +1,9 @@
 # Phase 0：Cloudflare 远程验证准备
 
 > 日期：2026-12-17  
-> 状态：Phase 0 D1 已创建并配置；GitHub Actions Run #48 全部通过；Worker 尚未部署，等待 Cloudflare Workers Builds 设置与用户部署授权  
-> 目标：在不把 Cloudflare 凭据写入 GitHub、不触碰真实业务数据的前提下，完成隔离的远程 Worker + D1 验证。
+> 文档性质：远程部署配置与操作流程；实时状态以 [PHASE-0-CURRENT-STATUS.md](PHASE-0-CURRENT-STATUS.md) 为准。  
+> 当前事实：Worker 已私有部署且 Production Ready；Zero Trust Free 激活因要求付款方式及超额月度扣费授权而暂停；workers.dev 与 Preview URLs 仍关闭。  
+> 目标：在不把 Cloudflare 凭据写入 GitHub、不触碰真实业务数据、未经授权不承担潜在费用的前提下，完成隔离的远程 Worker + D1 验证。
 
 ## 1. 当前已知状态
 
@@ -12,7 +13,7 @@
 - TeamWork POC 的本地 Rust/Wasm、D1、Session、并发隔离、Token 竞争、SQL/XSS/CSRF、npm/RustSec 审计、Chromium、D1 导出恢复，以及 Cloudflare Workers Builds 构建准备脚本，已在 GitHub Actions Run #48 全部通过。
 - Wrangler 默认环境使用本地占位 D1 ID；远程 `phase0` 环境使用独立 D1 名称 `teamwork-phase0-poc`。
 - 当前不包含真实账号密码认证；Session 测试使用模拟用户 ID，只验证会话生命周期与隔离。
-- 用户已在 Cloudflare Dashboard 创建 D1 `teamwork-phase0-poc`；尚未创建 Worker、R2 Bucket 或其他远程资源。
+- 用户已在 Cloudflare Dashboard 创建 D1 `teamwork-phase0-poc`；Worker `teamwork-topcoat-poc-phase0` 已部署且 Ready。未创建 R2 Bucket。Zero Trust Access 尚未启用。
 
 ## 2. 推荐部署方式：Workers Builds
 
@@ -133,15 +134,13 @@ Worker-level Access 在 Worker 执行前检查请求，并覆盖该 Worker 的 w
 
 ## 7. 必须人工授权的卡点
 
-以下动作涉及用户 Cloudflare 账户或远程资源，当前均未执行：
+以下动作涉及用户 Cloudflare 账户或财务授权：
 
-- Cloudflare Dashboard 登录及 GitHub App 授权。
-- 设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
-- 创建 Cloudflare Worker（D1 已创建）。
-- 配置 Worker-level Access。
-- 开放受 Access 保护的 workers.dev URL。
+- Zero Trust Free 激活要求付款方式及授权超免费额度后的月度扣费；未经用户明确批准不提交。
+- Worker-level Access 尚未配置；唯一允许测试邮箱已由用户确认是 `960441337@qq.com`。
+- workers.dev 和 Preview URLs 保持关闭，直到 Access 策略配置并完成未授权拒绝验证。
 
-**当前状态：** D1 已创建并写入仓库；Cloudflare 构建脚本已补齐 Rust 工具链安装。远程部署脚本仍 fail closed，除非 Workers Builds 设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`；脚本不会自动创建 D1，也不会在数据库检查/迁移失败时部署 Worker。
+**当前状态：** D1 已创建并写入仓库；Worker 已私有部署。Workers Builds 设置了 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`，部署脚本仍在 Access/公网开放条件上 fail closed。Zero Trust Free 激活页要求付款方式、账单地址及超免费额度月度扣费授权；本轮未提交付款资料或勾选扣费授权。用户已确认 `960441337@qq.com` 是唯一允许的测试邮箱，但 Access 策略尚未创建。workers.dev 和 Preview URLs 均保持关闭。实时状态见 [PHASE-0-CURRENT-STATUS.md](PHASE-0-CURRENT-STATUS.md)。
 
 若用户不希望使用 Worker-level Access，替代方案是在 Worker 应用层增加独立的 POC Bearer Token 门禁，并将 Token 保存为 Cloudflare Secret；在其中一种门禁方案完成前，不开放任何公开 URL。
 
