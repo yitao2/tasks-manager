@@ -65,7 +65,7 @@ Cloudflare Workers Builds 官方配置允许指定 Root directory；当前首次
 
 本项目在 Wrangler `env.phase0` 中定义独立远程绑定：
 
-- Worker：`teamwork-topcoat-poc-phase0`
+- Worker：`teamwork-topcoat-poc`
 - Database：`teamwork-phase0-poc`
 - Binding：`DB`
 - Migration directory：`migrations`
@@ -83,7 +83,7 @@ Cloudflare Workers Builds 官方配置允许指定 Root directory；当前首次
 ## 5. 远程验证顺序
 
 1. 用户在 Cloudflare Dashboard 授权 GitHub App 访问 `yitao2/tasks-manager`。
-2. 用户在创建向导中确认项目名称为 `teamwork-topcoat-poc`；本仓库配置会部署独立的 `teamwork-topcoat-poc-phase0` Worker。
+2. 用户在创建向导中确认项目名称为 `teamwork-topcoat-poc`；本仓库配置会部署独立的 `teamwork-topcoat-poc` Worker。
 3. 用户确认 Cloudflare 账户处于 Free 计划且没有启用付费资源；不启用 R2，不绑定自定义域名。
 4. 在 Workers Builds 中填写本文件第 3 节的 Build command 和 Deploy command。首次创建向导没有 Root directory 字段时，命令中的 `cd poc/topcoat-worker` 会定位到项目目录。
 5. 在 Cloudflare Dashboard 手动创建 `teamwork-phase0-poc` D1，将数据库 UUID 写入 Wrangler `phase0` 环境并提交；确认 GitHub Actions 通过后，部署脚本会先应用远程 migrations，再发布 Worker。
