@@ -104,6 +104,33 @@ CREATE UNIQUE INDEX idx_task_events_first_completion
     ON task_events(task_id)
     WHERE event_type = 'task.completed_first';
 
+CREATE TABLE notifications (
+    id INTEGER PRIMARY KEY,
+    recipient_id INTEGER NOT NULL REFERENCES users(id),
+    actor_id INTEGER NOT NULL REFERENCES users(id),
+    task_id INTEGER NOT NULL REFERENCES tasks(id),
+    event_id INTEGER NOT NULL REFERENCES task_events(id),
+    notification_type TEXT NOT NULL CHECK (
+        notification_type IN (
+            'task_assigned',
+            'task_progress_updated',
+            'task_blocked',
+            'task_review_requested',
+            'task_review_returned',
+            'task_completed',
+            'task_due_date_changed'
+        )
+    ),
+    read_at INTEGER,
+    created_at INTEGER NOT NULL,
+    UNIQUE(event_id, recipient_id)
+);
+
+CREATE INDEX idx_notifications_recipient_read_created
+    ON notifications(recipient_id, read_at, created_at DESC);
+CREATE INDEX idx_notifications_task_created
+    ON notifications(task_id, created_at);
+
 CREATE TRIGGER task_events_no_update
 BEFORE UPDATE ON task_events
 BEGIN
