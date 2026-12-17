@@ -59,6 +59,10 @@ jobs:
         working-directory: poc/auth-benchmark
         run: npm install --no-audit --no-fund
 
+      - name: Verify PBKDF2 Web Crypto reference vector
+        working-directory: poc/auth-benchmark
+        run: npm run test:pbkdf2
+
       - name: Build Worker Wasm artifact
         working-directory: poc/auth-benchmark
         run: npm run build
