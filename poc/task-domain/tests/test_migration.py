@@ -77,6 +77,39 @@ class TaskDomainMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.insert_task()
 
+    def test_task_and_history_writes_rollback_together(self):
+        self.insert_task()
+        self.db.commit()
+        try:
+            self.db.execute("BEGIN")
+            self.db.execute(
+                "UPDATE tasks SET status='in_progress', progress=10, version=version+1 WHERE id=1"
+            )
+            self.db.execute(
+                "INSERT INTO task_updates(task_id, author_id, progress_before, progress_after, content, created_at) "
+                "VALUES (1, 1, 0, 10, '开始执行', 2)"
+            )
+            self.db.execute(
+                "INSERT INTO task_events(task_id, actor_id, event_type, created_at) "
+                "VALUES (1, 999, 'task.progress_updated', 2)"
+            )
+            self.db.commit()
+        except sqlite3.IntegrityError:
+            self.db.rollback()
+
+        task = self.db.execute(
+            "SELECT status, progress, version FROM tasks WHERE id=1"
+        ).fetchone()
+        self.assertEqual(task, ("todo", 0, 1))
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM task_updates").fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM task_events").fetchone()[0],
+            0,
+        )
+
     def test_task_events_are_append_only(self):
         self.insert_task()
         self.db.execute(
