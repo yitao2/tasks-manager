@@ -81,11 +81,12 @@
 | 认证与 Session 规范 | `docs/AUTHENTICATION-TEST-SPEC.md` | 已建立，待冻结 |
 | 账号管理独立测试 | `docs/ACCOUNT-MANAGEMENT-TEST-SPEC.md` | 已建立，待冻结 |
 | 账号/RBAC D1 Schema | `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` | 已形成 A/B 方案，待冻结；不阻塞其他工作 |
+| 进度统计 Spec | `docs/PROGRESS-ANALYTICS-SPEC.md`、`docs/PROGRESS-ANALYTICS-TEST-SPEC.md` | 指标公式、事件口径和独立测试矩阵已建立 |
 | 账号与上下级 | `docs/ACCOUNT-MANAGEMENT-DESIGN.md`；总体设计已同步团队负责人创建规则 | 设计已提交 |
 | 任务/项目领域 | `docs/TASK-PROJECT-DOMAIN-SPEC.md` | 初版待评审，存在 BLK-008 产品规则 | 
 | 任务 D1 Schema | `docs/TASK-PROJECT-D1-SCHEMA.md` 与隔离 SQL migration | SQLite CI 验证中，未应用远程 D1 |
-| 任务领域纯 Rust crate | `poc/task-domain`：状态机、进度、日期、草稿校验及独立集成测试 | Run `50032801902`：fmt、Rust 单测、Clippy、SQLite migration tests 全部通过 |
-| 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | scrypt API 编译问题已修复；新 CI 排队中；Run `50032595801` 等待 runner；尚无真实 Workers CPU/内存结论 |
+| 任务领域纯 Rust crate | `poc/task-domain`：状态机、进度、日期、草稿校验及独立集成测试 | Run `50033213024`：fmt、Rust 单测、Clippy、SQLite migration tests 全部通过；后续实体/事件类型/独立集成测试扩展版正在复验 |
+| 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | scrypt API 编译问题已修复；新 CI 排队中；Run `50032948098`：native tests、Wasm Clippy、worker-build Wasm artifact 全部通过；参考向量扩展版 Run `50034006588` 正在执行；尚无真实 Workers CPU/内存结论 |
 
 当前任务领域 crate 只实现纯状态机和进度不变量，不含 D1、身份授权或 HTTP API；不能视为任务管理功能已经完成。
 
