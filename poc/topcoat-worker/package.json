@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --live-reload",
-    "build": "topcoat-cloudflare build"
+    "build": "topcoat-cloudflare build",
+    "deploy:phase0": "bash scripts/deploy-phase0.sh"
   },
   "devDependencies": {
     "@topcoat-cloudflare/adapter": "0.2.0",
