@@ -1,7 +1,7 @@
 # Phase 0 执行记录
 
 > 日期：2026-12-17  
-> 当前阶段：P0-A 完成；P0-B 上游基线构建中；TeamWork 最小 Topcoat POC 已建立并等待 CI 验证；P0-D 至 P0-G 待执行  
+> 当前阶段：P0-A 完成；上游 Adapter 基线与上游 D1 本地 smoke test 通过；TeamWork POC 构建与 SSR/POST 验证中；TeamWork 自身 D1、Session/权限隔离及备份恢复待执行  
 > 总体状态：IN_PROGRESS（GitHub Actions 联网 Runner 已可用；尚未完成 TeamWork 自身端到端 POC）
 
 ## P0-A：环境与仓库检查
