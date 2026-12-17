@@ -27,9 +27,9 @@
 
 ```bash
 cargo fmt --all -- --check
-cargo test
-cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
-npm install
+cargo test --locked
+cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
+npm ci
 npm run test:pbkdf2
 npm run build
 ```
