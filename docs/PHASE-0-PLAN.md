@@ -154,6 +154,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
 | POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | PASS（TeamWork POC #21，三张表） |
 | POC-14 | 真实浏览器 | Chromium 中验证 SSR、表单交互、HttpOnly/Secure Cookie、双用户隔离和 Session 生命周期 | 待加入 Playwright 回归 |
+| POC-15 | 并发 Token 轮换 | 同一旧 Token 并发轮换最多一个成功；失败请求不留下有效新会话 | CI 回归执行中（TeamWork POC #22） |
 
 ## 6. 停止门槛
 
