@@ -78,9 +78,10 @@
 - 阶段：P0-B
 - 证据：GitHub Actions Run `50028974305` 的 `Check formatting and native tests` 步骤失败；job log 显示 `cargo fmt --all -- --check` 报告 `src/lib.rs` 与 `src/runtime.rs` 格式差异，尚未进入单元测试、Clippy 或 Wasm 构建。
 - 根因：提交前未执行 rustfmt，属于格式门禁问题，不是算法性能或运行时结论。
-- 处理：已提交格式修正（`11a73d2`、运行时格式修正）；等待对应 CI 验证，后续步骤按新日志继续修复。
+- 处理：格式问题已修正。GitHub Actions Run `50032339366` 已通过格式、native tests、Wasm Clippy 和 Worker Wasm artifact build，卡点关闭。
 - 影响：只阻塞 benchmark CI 的后续步骤；认证/任务领域 Spec 与 Domain 设计继续并行。
 - 用户决策：无。
+- 状态：已关闭（2026-12-17），验证提交：`210fe4c5df66662e8997808e4bb9f10c0bc577f6`。
 
 ### BLK-007：任务领域首轮 CI 的 rustfmt 检查失败
 
@@ -115,9 +116,10 @@
 - 阶段：P0-B
 - 证据：GitHub Actions Run `50032202484` 的 native test 编译失败；`scrypt 0.12.0` 的 `Params::new` 实际签名为三个参数 `(log_n, r, p)`，初版误传第四个输出长度参数。
 - 根因：未按锁定版本 crate API 核对签名。
-- 处理：已按编译器诊断修正为三参数调用，提交 `210fe4c`；对应 CI Run `50032339366` 正在排队/执行，尚未确认通过。
+- 处理：已按编译器诊断修正为三参数调用，提交 `210fe4c`；GitHub Actions Run `50032339366` 已通过 native tests、Wasm Clippy 和 Worker Wasm artifact build，卡点关闭。
 - 影响：认证 benchmark 的 native compile/test 以及后续 Wasm build 暂停；任务领域工作线继续。
 - 用户决策：无。
+- 状态：已关闭（2026-12-17），验证提交：`210fe4c5df66662e8997808e4bb9f10c0bc577f6`。
 
 ### BLK-010：任务领域日期校验新增后 rustfmt 门禁失败
 
