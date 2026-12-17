@@ -57,3 +57,12 @@
 - 决策：Phase 0 和第一版核心任务管理不依赖 R2；附件功能延后。
 - 原因：R2 虽有每月免费额度，但官方启用流程需要添加订阅并完成 checkout，账户可能需要已验证邮箱、账单资料和付款方式；这不符合当前“零预算优先、尽量不增加账户开通条件”的验证目标。
 - 影响：先验证 Workers + D1 核心业务；备份恢复先验证 Wrangler SQL export/import 流程。未来确需附件或自动异地备份时，再由用户授权启用 R2。
+
+## DEC-0008：在 D1 边界使用 Worker 官方 SendWrapper
+
+- 日期：2026-12-17
+- 状态：已采用，等待最新 CI 复验
+- 决策：D1 Binding 使用 `worker::send::SendWrapper` 包装；`run/all/first/batch` 等包含 JS Future 的异步操作使用 `worker::send::IntoSendFuture::into_send()`。
+- 原因：Worker D1 API 内部使用 `wasm_bindgen_futures::JsFuture`，该 Future 不是 `Send`；Topcoat 路由处理器要求 Future 满足 `Send`。上游 Toasty D1 Driver 使用同一模式处理 D1 Binding 和异步执行。
+- 约束：禁止在 TeamWork 业务代码中自行编写 `unsafe impl Send`；D1 访问必须集中在基础设施层，通过 Worker SDK 官方包装处理单线程约束。
+- 验证：由 TeamWork POC 专用 CI 编译并执行本地 D1 CRUD/Batch smoke test。
