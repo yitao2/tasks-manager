@@ -24,13 +24,7 @@ fn specification_allows_only_documented_transitions() {
     ];
 
     for (current, target, requires_review, can_reopen, reason, allowed) in cases {
-        let result = validate_transition(
-            current,
-            target,
-            requires_review,
-            can_reopen,
-            reason,
-        );
+        let result = validate_transition(current, target, requires_review, can_reopen, reason);
         assert_eq!(
             result.is_ok(),
             allowed,
