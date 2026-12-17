@@ -64,6 +64,10 @@ jobs:
         working-directory: poc/topcoat-worker
         run: npm install --no-audit --no-fund
 
+      - name: Audit npm dependencies
+        working-directory: poc/topcoat-worker
+        run: npm audit --audit-level=high
+
       - name: Install Chromium for browser smoke tests
         working-directory: poc/topcoat-worker
         run: npx playwright install --with-deps chromium
@@ -117,6 +121,28 @@ jobs:
           grep -q "D1 创建成功" /tmp/teamwork-d1-create.html
           item_id=$(sed -n 's/.*新记录 ID：\([0-9][0-9]*\).*/\1/p' /tmp/teamwork-d1-create.html)
           test -n "$item_id"
+
+          # SQL 特殊字符必须按原样持久化，不能改变 SQL 语义。
+          special_name="D1 O'Reilly; DROP TABLE poc_items; --"
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "name=$special_name" \
+            http://127.0.0.1:8788/create_item > /tmp/teamwork-d1-special-create.html
+          special_item_id=$(sed -n 's/.*新记录 ID：\([0-9][0-9]*\).*/\1/p' /tmp/teamwork-d1-special-create.html)
+          test -n "$special_item_id"
+          special_actual=$(npx wrangler d1 execute DB --local --command "SELECT name FROM poc_items WHERE id = $special_item_id" --json | node -e '
+            let input = "";
+            process.stdin.on("data", (chunk) => input += chunk);
+            process.stdin.on("end", () => {
+              const parsed = JSON.parse(input);
+              const batches = Array.isArray(parsed) ? parsed : [parsed];
+              const rows = batches.flatMap((batch) => batch.results ?? []);
+              if (rows.length !== 1) process.exit(1);
+              process.stdout.write(rows[0].name);
+            });
+          ')
+          test "$special_actual" = "$special_name"
 
           curl --silent --show-error --fail --max-time 10 \
             http://127.0.0.1:8788/items > /tmp/teamwork-d1-list.html
@@ -299,6 +325,7 @@ jobs:
             fi
           done
           test "$rotation_success_count" -eq 1
+          echo "同一旧 Token 的 20 路并发轮换恰好一个成功"
           session_a_race_rotated=$(extract_session_cookie "/tmp/teamwork-session-race-$rotation_winner.headers")
           test -n "$session_a_race_rotated"
           test "$session_a_race_rotated" != "$session_a_rotated"
@@ -385,7 +412,8 @@ jobs:
           compare_query "SELECT id, name, version FROM poc_items ORDER BY id"
           compare_query "SELECT hex(token_hash) AS token_hash, user_id, expires_at_ms, created_at_ms FROM poc_sessions ORDER BY user_id, token_hash"
           compare_query "SELECT id, user_id, name, created_at_ms FROM poc_user_items ORDER BY user_id, id"
-          echo "D1 本地导出、恢复和逐表数据比较通过"
+          compare_query "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' ORDER BY type, name"
+          echo "D1 本地导出、恢复、表结构、索引和数据比较通过"
 
       - name: Upload TeamWork POC dependency lockfiles
         uses: actions/upload-artifact@v4
