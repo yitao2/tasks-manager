@@ -114,7 +114,9 @@ CREATE TABLE IF NOT EXISTS poc_items (
 - 本地 D1 迁移。
 - 远程 D1 创建、Binding、迁移。
 - 部署测试 Worker 并从浏览器访问。
-- 记录 CPU、内存、日志、错误和并发行为。\n- 按 Workers Free 计划的 10 ms/request CPU 上限验证；目标是典型 SSR、登录、列表和写入请求的 CPU 使用不超过 8 ms，超过 10 ms 即不通过。8 ms 是为波动预留余量的工程目标，不是 Cloudflare 官方阈值。\n- 按 D1 Free 计划核对 500 MB 单库、5 GB 账户总存储、每日 500 万行读取、每日 10 万行写入和每次 Worker 调用 50 次查询限制。
+- 记录 CPU、内存、日志、错误和并发行为。
+- 按 Workers Free 计划的 10 ms/request CPU 上限验证；目标是典型 SSR、登录、列表和写入请求的 CPU 使用不超过 8 ms，超过 10 ms 即不通过。8 ms 是为波动预留余量的工程目标，不是 Cloudflare 官方阈值。
+- 按 D1 Free 计划核对 500 MB 单库、5 GB 账户总存储、每日 500 万行读取、每日 10 万行写入和每次 Worker 调用 50 次查询限制。
 - 验证乐观锁冲突可见，不发生静默覆盖。
 
 **验收：** 测试 Worker 可访问；核心链路成功；典型请求 CPU 使用不超过 8 ms 且不触及 10 ms 上限；D1 读写额度与容量有明确估算；并发下无状态泄漏。
