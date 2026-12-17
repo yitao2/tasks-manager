@@ -113,7 +113,7 @@ async fn submit(cx: &Cx, Form(form): Form<SubmitForm>) -> Result<impl View> {
 async fn items(cx: &Cx) -> Result<impl View> {
     let items = crate::db::list_items(cx).await?;
     let count = items.len();
-    let listing = items
+    let listing = user_items
         .iter()
         .map(|item| format!("#{} {} (版本 {})", item.id, item.name, item.version))
         .collect::<Vec<_>>()
@@ -391,7 +391,7 @@ async fn create_test_user_item(
 #[page("/test/session/items")]
 async fn list_test_user_items(cx: &Cx) -> Result<impl View> {
     let user_id = crate::db::current_session_user(cx).await?;
-    let items = match user_id {
+    let user_items = match user_id {
         Some(user_id) => crate::db::list_user_items(cx, user_id).await?,
         None => Vec::new(),
     };
