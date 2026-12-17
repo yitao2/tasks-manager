@@ -52,7 +52,7 @@ let db = topcoat_cloudflare::env(cx).d1("DB")?;
 
 `D1Database::batch(Vec<D1PreparedStatement>)` 返回与输入语句顺序一致的结果列表。
 
-SDK 源码确认了 API 形状和返回顺序，但不能仅凭 Rust 包装层推断本地模拟器与远程 D1 的全部事务行为。必须通过本地 Wrangler 测试验证失败回滚、条件更新和结果元数据；远程行为仍需后续授权后单独验证。
+Cloudflare 官方 D1 Worker API 文档明确保证：Batch 中语句按顺序执行，整体作为一个事务提交；任一语句失败时整批回滚。SDK 源码确认 API 形状和返回顺序，TeamWork 仍通过本地 Wrangler 测试验证失败回滚和实际错误传播；远程行为后续授权后单独验证。
 
 ## 3. 最小测试表
 
@@ -113,5 +113,5 @@ WHERE id = ? AND version = ?;
 ## 7. 资料来源
 
 - workers-rs 0.8.7 D1 API：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/d1/mod.rs>
-- workers-rs 0.8.7 Env Binding：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/env.rs>
+- Cloudflare D1 Batch 事务语义：<https://developers.cloudflare.com/d1/worker-api/d1-database/>\n- workers-rs 0.8.7 Env Binding：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/env.rs>
 - 上游 Topcoat D1 Binding 获取方式：<https://github.com/kdcokenny/topcoat-cloudflare/blob/6aa6b0f6c5a9ab989af8818d7cc2d4586388abc/examples/d1/src/db.rs>
