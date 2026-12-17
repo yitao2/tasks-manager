@@ -1,0 +1,188 @@
+# TeamWork Phase 0：技术可行性验证方案
+
+> 版本：0.1.1 | 日期：2026-12-17 | 状态：执行中（环境阻塞）
+>
+> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。所有未经实测的能力均标记为“待验证”。
+
+## 1. 验证目标
+
+证明以下链路可运行：
+
+```text
+浏览器 -> Cloudflare Worker -> Topcoat 页面/Procedure -> Rust 业务逻辑 -> D1 Binding -> D1
+```
+
+POC 只实现一个页面、一个服务端交互、一个 D1 表的 CRUD、最小会话/权限验证、本地运行和（获授权后）远程部署。不开发完整业务功能，不使用真实员工数据。
+
+## 2. 前置约束
+
+- 不假设所有 Rust crate 支持 `wasm32-unknown-unknown`。
+- 不假设完整 Tokio Runtime 可在 Workers 运行。
+- 不假设 Topcoat 所有 API 均与 Cloudflare Adapter 兼容。
+- Adapter 文档声明不等于本项目已验证。
+- 未经明确授权，不创建/修改远程 Cloudflare 资源或部署。
+- 不把密码、公司数据或密钥写入 POC、日志或公开仓库。
+
+## 3. 技术基线核实
+
+| 项目 | 核实内容 | 状态 |
+|---|---|---|
+| Rust | 稳定版、MSRV、Wasm target | 待核实 |
+| Topcoat | Adapter 实际兼容版本 | 待核实 |
+| Cloudflare Adapter | 仓库、版本、维护状态、限制 | 待核实 |
+| `worker` crate | Adapter 锁定版本及 API | 待核实 |
+| Wrangler | 当前版本、配置格式 | 待核实 |
+| D1 | Binding、迁移、查询、Batch API | 待核实 |
+
+版本策略：优先采用 Adapter 明确声明且实际测试的组合；固定 `Cargo.lock`、`package-lock.json` 和工具链版本；记录版本来源及验证证据。不得仅因上游发布新版本而单独升级依赖。
+
+### 2026-12-17 首轮资料核实（非实测）
+
+| 项目 | 当前发现 | 状态 |
+|---|---|---|
+| Topcoat | 官方 GitHub README 明确标注 Early-stage / experimental，存在破坏性变更风险 | 已核实公开资料；需 POC 评估风险 |
+| Topcoat Cloudflare Adapter | `topcoat-cloudflare` 文档当前显示 0.2.0；配套 npm 包为 `@topcoat-cloudflare/adapter` | 版本线索已核实；未安装/编译 |
+| Adapter 运行边界 | 文档称支持 HTTP rendering、procedures、reactive shards、streaming、cookies、Workers bindings；Persistent connected rendering 与原生 Tokio/文件系统/数据库集成需要额外平台支持 | 已核实公开资料；必须逐项 POC |
+| Cloudflare Rust | 官方支持通过 `workers-rs` 编写 Rust Worker，要求 `wasm32-unknown-unknown`；D1 binding 可从 Worker 环境访问 | 官方资料已核实 |
+| Wasm 线程 | Cloudflare Workers 的 Wasm runtime 不支持线程 | 官方资料已核实 |
+| Wrangler | 当前容器无法联网，未能确认安装版本 | BLOCKED |
+
+重要判断：Topcoat + Cloudflare Adapter 目前只能作为候选技术路线，不能在完成编译、页面交互、D1 和请求状态 POC 前认定适合生产。尤其不能把 Topcoat 常规服务器运行时的 Tokio/数据库能力直接推定为 Workers 运行时能力。
+
+
+## 4. 执行阶段
+
+### P0-A：环境与仓库检查
+
+- 检查 `rustc`、`cargo`、`rustup`、Node.js、npm、Wrangler。
+- 检查 `wasm32-unknown-unknown` target。
+- 确认当前工作目录和 Git 状态，避免覆盖用户项目。
+- 建立独立 POC 目录。
+
+**验收：** 工具版本可复现；不修改已有项目；版本与环境信息有记录。
+
+### P0-B：最小 Wasm 编译
+
+- 按 Adapter 实际要求创建最小 Rust Worker。
+- 添加入口、宏和必要依赖。
+- 编译 `wasm32-unknown-unknown` release。
+- 检查依赖树中的原生系统 API、线程、文件系统和不兼容依赖。
+
+**验收：** 编译成功；记录产物大小；不依赖常驻 Tokio Runtime。
+
+### P0-C：页面与交互
+
+- 返回最小 HTML 页面并验证 SSR。
+- 实现一个 Topcoat 交互，触发服务端 Rust 逻辑。
+- 验证成功和失败响应。
+
+**验收：** 浏览器可访问；交互确实经过服务端；页面展示与服务端结果一致；错误不泄漏内部信息。
+
+### P0-D：D1
+
+创建测试表：
+
+```sql
+CREATE TABLE IF NOT EXISTS poc_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+验证 Prepared Statement、参数绑定、CRUD、乐观锁更新、`batch()` 原子性、本地/远程迁移和 Rust 类型映射。
+
+**验收：** CRUD 成功；参数绑定有效；Batch 失败行为符合预期；迁移流程可复现。
+
+### P0-E：请求状态与认证基础
+
+- 每个请求独立获取 Environment Binding。
+- 不把当前用户或请求级可变状态放进全局 Router 状态。
+- 验证 Cookie 属性：Secure、HttpOnly、SameSite。
+- 验证会话创建、读取、过期、撤销。
+- 用两个测试用户验证数据隔离。
+- 独立评估密码哈希算法安全性和 Worker CPU 成本，不自行设计密码算法。
+
+**验收：** 无请求状态串扰；会话失效有效；测试用户无法越权访问。
+
+### P0-F：部署与资源
+
+仅在用户明确授权并提供 Cloudflare 账户操作条件后执行远程部署。
+
+- `wrangler dev` 本地运行。
+- 本地 D1 迁移。
+- 远程 D1 创建、Binding、迁移。
+- 部署测试 Worker 并从浏览器访问。
+- 记录 CPU、内存、日志、错误和并发行为。
+- 验证乐观锁冲突可见，不发生静默覆盖。
+
+**验收：** 测试 Worker 可访问；核心链路成功；典型请求有足够 CPU 余量；并发下无状态泄漏。
+
+### P0-G：备份恢复
+
+- Wrangler 导出测试数据库。
+- 导入独立本地测试数据库。
+- 对比记录数和关键字段。
+- 记录恢复步骤和耗时。
+
+**验收：** 数据可恢复且一致；备份不进入公开 Git 仓库。
+
+## 5. 测试矩阵
+
+| ID | 测试 | 通过标准 | 状态 |
+|---|---|---|---|
+| POC-01 | 工具链 | 版本可复现 | 待执行 |
+| POC-02 | Wasm 编译 | Release 构建成功 | 待执行 |
+| POC-03 | Worker 启动 | 本地运行成功 | 待执行 |
+| POC-04 | SSR | 页面正确返回 | 待执行 |
+| POC-05 | Topcoat 交互 | 浏览器交互成功 | 待执行 |
+| POC-06 | D1 CRUD | 增删改查成功 | 待执行 |
+| POC-07 | D1 Batch | 原子性符合预期 | 待执行 |
+| POC-08 | Cookie/Session | 创建、读取、撤销正确 | 待执行 |
+| POC-09 | 权限隔离 | 测试用户无法越权 | 待执行 |
+| POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
+| POC-11 | 并发隔离 | 无请求状态串扰 | 待执行 |
+| POC-12 | CPU 预算 | 典型请求有余量 | 待执行 |
+| POC-13 | 导出恢复 | 数据可恢复且一致 | 待执行 |
+
+## 6. 停止门槛
+
+以下问题未解决前，不进入正式业务开发：
+
+1. Adapter 在锁定版本下无法稳定编译。
+2. Topcoat 页面或 Procedure 核心交互无法运行。
+3. D1 Binding 无法可靠访问。
+4. 认证/会话无法安全实现。
+5. 核心请求持续触及 CPU 限额。
+6. 并发写入存在不可接受的数据一致性风险。
+7. 关键依赖停止维护且无可控替代方案。
+
+优先调整平台适配层，不让 Domain/Application 直接依赖 Cloudflare API。
+
+## 7. 交付物
+
+- `PHASE-0-PLAN.md`：本方案。
+- `poc/`：最小验证项目。
+- `VERSIONS.md`：版本和来源。
+- `TEST-RESULTS.md`：命令、结果和证据。
+- `DECISIONS.md`：技术决策、未解决问题和架构调整。
+- `README.md`：本地运行、测试和部署步骤。
+
+## 8. 执行记录模板
+
+```text
+测试 ID：
+日期：
+环境：
+命令：
+预期结果：
+实际结果：
+日志/证据：
+结论：PASS / FAIL / BLOCKED
+后续动作：
+```
+
+## 9. 完成定义
+
+测试矩阵所有阻断项通过、风险有明确处置、部署与恢复步骤可复现，Phase 0 才能标记完成。通过 Phase 0 只代表技术组合可进入业务开发，不代表具备生产级 SLA。
