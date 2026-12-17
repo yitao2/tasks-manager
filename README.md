@@ -15,6 +15,7 @@
 - [技术决策记录](docs/DECISIONS.md)
 - [Topcoat Worker POC](poc/topcoat-worker/README.md)
 - [D1 原生 Binding 验证记录](poc/topcoat-worker/D1-API-VERIFICATION.md)
+- [Session API 与安全边界](poc/topcoat-worker/SESSION-API-VERIFICATION.md)
 
 ## 执行原则
 
