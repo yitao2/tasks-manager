@@ -19,11 +19,7 @@ pub enum KdfAlgorithm {
 ///
 /// 该函数只用于 POC 基准测试；调用方必须提供合成密码和测试 salt。
 /// 生产认证不得复用固定 salt，也不得将本函数直接作为生产凭据存储接口。
-pub fn derive(
-    algorithm: KdfAlgorithm,
-    password: &[u8],
-    salt: &[u8],
-) -> Result<Vec<u8>, String> {
+pub fn derive(algorithm: KdfAlgorithm, password: &[u8], salt: &[u8]) -> Result<Vec<u8>, String> {
     let mut output = vec![0_u8; 32];
 
     match algorithm {
@@ -48,7 +44,7 @@ pub fn derive(
 
 #[cfg(test)]
 mod tests {
-    use super::{derive, KdfAlgorithm};
+    use super::{KdfAlgorithm, derive};
 
     const PASSWORD: &[u8] = b"synthetic-password-for-benchmark-only";
     const SALT: &[u8] = b"teamwork-benchmark-salt";
@@ -56,18 +52,15 @@ mod tests {
     #[test]
     fn each_candidate_returns_a_32_byte_derived_key() {
         for algorithm in [KdfAlgorithm::Argon2id, KdfAlgorithm::Scrypt] {
-            let output = derive(algorithm, PASSWORD, SALT)
-                .expect("候选算法应能使用固定测试参数完成派生");
+            let output =
+                derive(algorithm, PASSWORD, SALT).expect("候选算法应能使用固定测试参数完成派生");
             assert_eq!(output.len(), 32);
         }
     }
 
     #[test]
     fn same_inputs_produce_same_output_for_each_candidate() {
-        for algorithm in [
-            KdfAlgorithm::Argon2id,
-            KdfAlgorithm::Scrypt,
-        ] {
+        for algorithm in [KdfAlgorithm::Argon2id, KdfAlgorithm::Scrypt] {
             let first = derive(algorithm, PASSWORD, SALT).expect("首次派生应成功");
             let second = derive(algorithm, PASSWORD, SALT).expect("重复派生应成功");
             assert_eq!(first, second);
