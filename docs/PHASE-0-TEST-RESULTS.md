@@ -1,8 +1,8 @@
 # Phase 0 执行记录
 
 > 日期：2026-12-17  
-> 当前阶段：P0-A 至 P0-E 本地技术链路基本通过；Session 并发隔离验证执行中；真实浏览器交互、远程部署、CPU 预算与备份恢复待验证  
-> 总体状态：IN_PROGRESS（TeamWork POC #19 全链路基础回归通过；正在补充并发隔离与真实浏览器验证）
+> 当前阶段：本地 Rust/Wasm、D1、Session、并发隔离和备份恢复验证通过；真实浏览器与远程 Worker/CPU 验证待执行  
+> 总体状态：IN_PROGRESS（TeamWork POC #21 全部本地 CI 步骤通过；远程部署和生产安全边界仍未验收）
 
 ## P0-A：环境与仓库检查
 
@@ -101,7 +101,13 @@ Run #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangle
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。POC #19 已通过 Rust/Wasm 构建、Clippy、D1 Migration、CRUD、Batch、失败回滚、乐观锁，以及 Session Cookie、TokenHash、双用户隔离、Token 轮换、退出撤销和过期拒绝。POC #20 正在补充并发请求隔离验证。
+TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。POC #21 已通过 Rust/Wasm 构建、Clippy、D1 Migration、SSR/POST、CRUD、Batch、失败回滚、乐观锁、Session Cookie/TokenHash、双用户数据隔离、Token 生命周期、42 个交错并发请求，以及 D1 导出、恢复到独立本地数据库和三张业务表的数据比较。该结果仅证明本地 Wrangler/workerd 行为，不代表真实浏览器、远程 D1、远程 Worker CPU 或生产认证已通过。
+
+### Run #21 额外观察
+
+- D1 本地 SQL 导出成功；导入独立 `DB_RESTORE` 数据库执行 20 条 SQL 命令成功。
+- `poc_items`、`poc_sessions`、`poc_user_items` 三张表恢复后的数据与源库一致。
+- Cargo yanked 警告来自 Adapter 安装上游 `worker-build 0.8.7` 时使用的工具包 Cargo.lock，不是 TeamWork POC 自身 Cargo.lock；TeamWork 锁文件使用 `serde 1.0.230`、`pin-project-lite 0.2.19`、`yoke-derive 0.8.4`。来源与风险已记入 DEC-0012。
 
 特别说明：
 - 上游示例构建成功不等于 TeamWork POC 成功。
@@ -111,10 +117,10 @@ TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交
 
 ## 下一步执行顺序
 
-1. 获取 Run #6 / #7 / #8 结果，定位并修复实际构建或本地运行问题。
-2. 完成上游 D1 本地 migration、Worker SSR 和 CRUD smoke test。
-3. 完成 TeamWork 自身 POC 的 Wasm 构建、SSR 和 POST 服务端交互验证。
-4. 基于 Worker 官方 D1 Binding 增加最小 SQL CRUD、参数绑定、Batch 和乐观锁测试。
-5. 再验证 Cookie / Session / 用户数据隔离。
-6. 只有用户授权后，执行 Cloudflare 远程部署与资源测试。
+1. 修复 DEC-0011：将 Session Token 轮换改为单条条件原子 UPDATE，并增加同一旧 Token 并发轮换测试。
+2. 增加 Playwright Chromium 浏览器测试，验证实际页面交互、Secure/HttpOnly Cookie 和 Session 流程。
+3. 补充 D1 恢复后的 schema/index 比较，以及 SQL 特殊字符参数绑定测试。
+4. 完成 Topcoat Cloudflare Adapter 长期维护风险评估，确定 fork 固定版本、升级 Adapter 或替换为 workers-rs + SSR/HTMX 的路线。
+5. 完成 POC 测试路由与模拟用户入口的远程隔离方案。
+6. 只有用户授权后，执行 Cloudflare 远程部署、真实浏览器访问和 CPU/并发测量。
 
