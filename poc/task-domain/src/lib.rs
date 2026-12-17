@@ -19,6 +19,20 @@ pub enum TaskStatus {
     Cancelled,
 }
 
+impl TaskStatus {
+    /// 返回数据库和事件契约使用的稳定状态标识。
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Todo => "todo",
+            Self::InProgress => "in_progress",
+            Self::Blocked => "blocked",
+            Self::Review => "review",
+            Self::Done => "done",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+
 /// 判断任务状态转换是否合法。
 ///
 /// `can_reopen` 仅用于从终态重新打开任务；`reason` 用于退回或重新打开操作。
@@ -78,6 +92,16 @@ pub fn validate_progress(status: TaskStatus, progress: i64) -> Result<(), Progre
 
 fn has_reason(reason: Option<&str>) -> bool {
     reason.is_some_and(|value| !value.trim().is_empty())
+}
+
+impl TaskSource {
+    /// 返回数据库使用的稳定任务来源标识。
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ManagerAssigned => "manager_assigned",
+            Self::SelfCreated => "self_created",
+        }
+    }
 }
 
 /// 任务持久化后的领域实体。
@@ -183,6 +207,26 @@ pub enum TaskEventType {
     Cancelled,
 }
 
+impl TaskEventType {
+    /// 返回数据库使用的稳定事件标识。
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Created => "task.created",
+            Self::Assigned => "task.assigned",
+            Self::StatusChanged => "task.status_changed",
+            Self::ProgressUpdated => "task.progress_updated",
+            Self::DueDateChanged => "task.due_date_changed",
+            Self::CompletedFirst => "task.completed_first",
+            Self::CompletedAgain => "task.completed_again",
+            Self::Reopened => "task.reopened",
+            Self::Blocked => "task.blocked",
+            Self::Unblocked => "task.unblocked",
+            Self::Archived => "task.archived",
+            Self::Cancelled => "task.cancelled",
+        }
+    }
+}
+
 /// 任务不可变事件记录。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TaskEvent {
@@ -217,6 +261,18 @@ pub enum TaskPriority {
     Normal,
     /// 低优先级。
     Low,
+}
+
+impl TaskPriority {
+    /// 返回数据库使用的稳定优先级标识。
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Urgent => "urgent",
+            Self::High => "high",
+            Self::Normal => "normal",
+            Self::Low => "low",
+        }
+    }
 }
 
 /// 任务创建来源。
@@ -335,6 +391,16 @@ mod tests {
     use super::{
         ProgressError, TaskStatus, TransitionError, validate_progress, validate_transition,
     };
+
+    #[test]
+    fn exposes_stable_persistence_identifiers() {
+        use super::{TaskEventType, TaskPriority, TaskSource};
+
+        assert_eq!(TaskStatus::InProgress.as_str(), "in_progress");
+        assert_eq!(TaskPriority::Urgent.as_str(), "urgent");
+        assert_eq!(TaskSource::SelfCreated.as_str(), "self_created");
+        assert_eq!(TaskEventType::CompletedFirst.as_str(), "task.completed_first");
+    }
 
     #[test]
     fn allows_normal_execution_flow() {
