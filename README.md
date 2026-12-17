@@ -27,7 +27,10 @@
 
 ## 提交约定
 
-- Git commit message 必须完全使用中文，不使用英文类型前缀，例如 `feat:`、`fix:`、`ci:`、`refactor:`。
-- 推荐使用简洁的中文动作描述，例如“修复本地 Worker 构建问题”“增加 D1 参数绑定验证”“完善会话隔离测试”。
+- Git commit message 使用 Conventional Commits 格式：英文类型前缀 + 中文说明。
+- 格式：`<type>: <中文说明>`。
+- 常用类型：`feat`（功能）、`fix`（修复）、`docs`（文档）、`ci`（持续集成）、`refactor`（重构）、`test`（测试）、`chore`（维护）。
+- 示例：`feat: 增加任务创建接口`、`fix: 修复 D1 并发更新问题`、`ci: 完善本地 Worker 自动化验证`。
+- 冒号后的说明必须使用中文；技术名词、API、crate 名称等可保留原文。
 - Rust 对外公开的项目 API（`pub`）必须提供中文 Rustdoc 文档注释；`pub(crate)` 和 `pub(super)` 也按同一标准处理。
 - Rust 实现注释优先使用中文，依赖、协议、API 等专有名称保留原文。
