@@ -261,6 +261,27 @@ impl TaskNotificationType {
     }
 }
 
+/// 持久化的站内任务通知。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TaskNotification {
+    /// 通知记录主键。
+    pub id: i64,
+    /// 接收通知的用户 ID。
+    pub recipient_id: i64,
+    /// 触发通知的操作者用户 ID。
+    pub actor_id: i64,
+    /// 关联任务 ID。
+    pub task_id: i64,
+    /// 触发通知的任务事件 ID。
+    pub event_id: i64,
+    /// 通知类型。
+    pub notification_type: TaskNotificationType,
+    /// 已读时间，UTC Unix 毫秒；未读时为空。
+    pub read_at: Option<i64>,
+    /// 通知创建时间，UTC Unix 毫秒。
+    pub created_at: i64,
+}
+
 /// 任务不可变事件记录。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TaskEvent {
