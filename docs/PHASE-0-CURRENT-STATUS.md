@@ -80,6 +80,7 @@
 |---|---|---|
 | 认证与 Session 规范 | `docs/AUTHENTICATION-TEST-SPEC.md` | 已建立，待冻结 |
 | 账号管理独立测试 | `docs/ACCOUNT-MANAGEMENT-TEST-SPEC.md` | 已建立，待冻结 |
+| 账号/RBAC D1 Schema | `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` | 已形成 A/B 方案，待冻结；不阻塞其他工作 |
 | 账号与上下级 | `docs/ACCOUNT-MANAGEMENT-DESIGN.md`；总体设计已同步团队负责人创建规则 | 设计已提交 |
 | 任务/项目领域 | `docs/TASK-PROJECT-DOMAIN-SPEC.md` | 初版待评审，存在 BLK-008 产品规则 | 
 | 任务 D1 Schema | `docs/TASK-PROJECT-D1-SCHEMA.md` 与隔离 SQL migration | SQLite CI 验证中，未应用远程 D1 |
