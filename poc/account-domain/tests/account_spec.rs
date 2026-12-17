@@ -95,6 +95,19 @@ fn team_scope_and_explicit_permission_are_both_required() {
         ),
         Err(AccountPolicyError::PermissionDenied)
     );
+
+    let mut actor = team_leader();
+    actor.managed_team_ids = HashSet::from([100, 200]);
+    request.team_id = Some(200);
+    assert_eq!(
+        authorize_account_creation(
+            &actor,
+            &request,
+            &HashSet::from([100, 200]),
+            &HashSet::from([10, 20, 30]),
+        ),
+        Err(AccountPolicyError::PermissionDenied)
+    );
 }
 
 #[test]
