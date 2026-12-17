@@ -152,7 +152,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
 | POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | CI 回归执行中（TeamWork POC #20） |
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
-| POC-13 | 导出恢复 | 数据可恢复且一致 | 待执行 |
+| POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | 已加入 CI，等待 Run #21 |
 
 ## 6. 停止门槛
 
