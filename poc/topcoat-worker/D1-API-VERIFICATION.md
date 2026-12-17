@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 7. Batch 中先插入合法记录，再插入违反 NOT NULL 的记录，检查前序写入是否回滚。
 8. 删除记录，检查 D1 执行结果。
 
-以上是自动化测试设计和代码实现，不是已通过结果；最终以 GitHub Actions 日志为准。
+以上测试已在 TeamWork POC Run #12 的本地 Wrangler D1 环境全部通过。该结果不代表远程 D1 行为或生产认证已经验证。
 
 ## 5. 待执行测试
 
