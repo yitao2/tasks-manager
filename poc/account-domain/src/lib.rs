@@ -48,6 +48,15 @@ pub enum Permission {
     CreateDirectReport,
 }
 
+/// 带资源范围的权限授予。
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct PermissionGrant {
+    /// 被授予的权限。
+    pub permission: Permission,
+    /// 团队资源范围；当前账号创建权限必须绑定团队 ID。
+    pub team_id: Option<i64>,
+}
+
 /// 当前请求的服务端授权上下文。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AccountActor {
@@ -60,7 +69,7 @@ pub struct AccountActor {
     /// 当前操作者被授权负责的团队 ID 集合。
     pub managed_team_ids: HashSet<i64>,
     /// 当前操作者被明确授予的权限集合。
-    pub permissions: HashSet<Permission>,
+    pub permissions: HashSet<PermissionGrant>,
 }
 
 /// 创建账号命令。
@@ -133,10 +142,6 @@ pub fn authorize_account_creation(
             })
         }
         ActorKind::TeamLeader => {
-            if !actor.permissions.contains(&Permission::CreateDirectReport) {
-                return Err(AccountPolicyError::PermissionDenied);
-            }
-
             if command.requested_role != AccountRole::Member {
                 return Err(AccountPolicyError::RoleNotAssignable);
             }
@@ -151,6 +156,14 @@ pub fn authorize_account_creation(
 
             if !actor.managed_team_ids.contains(&team_id) {
                 return Err(AccountPolicyError::TeamScopeDenied);
+            }
+
+            let permission_grant = PermissionGrant {
+                permission: Permission::CreateDirectReport,
+                team_id: Some(team_id),
+            };
+            if !actor.permissions.contains(&permission_grant) {
+                return Err(AccountPolicyError::PermissionDenied);
             }
 
             if command
@@ -251,7 +264,8 @@ pub enum ManagerRelationError {
 mod tests {
     use super::{
         AccountActor, AccountPolicyError, AccountRole, AccountStatus, ActorKind,
-        CreateAccountCommand, ManagerRelationError, Permission, authorize_account_creation,
+        CreateAccountCommand, ManagerRelationError, Permission, PermissionGrant,
+        authorize_account_creation,
         validate_manager_change,
     };
     use std::collections::{HashMap, HashSet};
@@ -270,7 +284,10 @@ mod tests {
             status: AccountStatus::Active,
             kind: ActorKind::TeamLeader,
             managed_team_ids: HashSet::from([10]),
-            permissions: HashSet::from([Permission::CreateDirectReport]),
+            permissions: HashSet::from([PermissionGrant {
+                permission: Permission::CreateDirectReport,
+                team_id: Some(10),
+            }]),
         }
     }
 
