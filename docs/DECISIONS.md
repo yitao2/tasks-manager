@@ -125,3 +125,16 @@
 - 决策：Token 轮换不使用“DELETE 旧 Token + INSERT 新 Token”的两条 Batch 语句；改用单条条件 UPDATE，同时匹配旧 TokenHash、user_id 和未过期条件，并要求受影响行数严格等于 1。
 - 原因：两个并发请求可能同时读到同一旧 Token；仅靠事务 Batch 的 DELETE + INSERT，第二个请求可能在删除 0 行后仍成功插入另一新 Token，导致同一旧 Token 被消费多次。
 - 验证要求：20 个请求并发提交同一旧 Token，必须恰好一个成功；其余请求失败并清除各自新 Cookie；旧 Token 随后必须失效。
+
+## DEC-0014：内部访问控制必须按 50 人免费席位边界选型
+
+- 日期：2026-12-17
+- 状态：待确认实际活跃用户数与现有身份提供商；不阻塞本地 POC
+- 发现：Cloudflare Zero Trust / Access Free 计划最多 50 个用户；Pay-as-you-go 为每用户每月 7 美元（按年付费），没有用户数上限。TeamWork 目标规模为 20–100 人，因此不能假设 Access 对全部目标用户永久免费。
+- 方案：
+  1. **Cloudflare Access Free**：适合不超过 50 名实际使用者；由边缘 Access 处理身份认证，应用验证 Access JWT。实施成本低，但超过 50 人就不满足零预算。
+  2. **接入公司已有 OIDC 身份提供商**：如果公司已有 Microsoft Entra ID、Google Workspace 等身份服务，可由应用实现 OIDC 登录，避免新增 Cloudflare Access 席位费用；需验证现有租户是否允许应用注册及回调。
+  3. **应用内账号认证**：Rust + D1 保存账号和密码哈希，Topcoat Session 管理会话；不产生按用户计费的身份服务费用，但必须自行实现密码重置、账号邀请、权限管理、审计和防暴力破解，并测量密码哈希在 Workers 10 ms CPU 限额下的表现。
+  4. **Cloudflare Access 付费计划**：可覆盖 51–100 人，但不符合当前零预算优先原则，除非用户明确接受费用。
+- 当前建议：若实际用户数不超过 50，优先评估 Access Free；若可能超过 50，优先检查是否有现成 OIDC 身份提供商，否则采用应用内认证并单独验证密码哈希 CPU 成本。不得在未选定身份方案前远程部署。
+- 参考：<https://www.cloudflare.com/plans/zero-trust-services/>
