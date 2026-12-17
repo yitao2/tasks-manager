@@ -76,10 +76,10 @@
 - 验证要求：检查 Cookie 的 Host 前缀、Secure、HttpOnly、SameSite=Lax、Path=/；验证用户隔离、Token 轮换、退出撤销和过期拒绝。
 - 范围限制：当前 /test/session/start 使用模拟 user_id，不执行真实密码认证；不能视为完整登录实现。
 
-## DEC-0010：远程 Phase 0 必须验证既有 D1，私有部署 Worker，再启用 Access
+## DEC-0010（已被 DEC-0018 取代）：远程 Phase 0 必须验证既有 D1，私有部署 Worker，再启用 Access
 
 - 日期：2026-12-17
-- 状态：方案已确定；等待用户授权 Worker 部署
+- 状态：已废弃；本项目不采用 Cloudflare Access，参见 DEC-0018
 - 决策：Phase 0 D1 由用户在 Cloudflare Dashboard 创建，UUID 已写入 `env.phase0.d1_databases[0].database_id`。TeamWork 部署脚本必须校验 UUID、执行 `wrangler d1 info` 和远程 migrations；禁止自动创建 D1。首次 Worker 部署使用 `workers_dev=false`、`preview_urls=false`，不生成公开 URL。
 - 后续顺序：用户明确批准 Worker 创建后，先验证 D1 和 migrations，再部署私有 Worker；随后在 Dashboard 启用 Worker-level Access 并限制测试邮箱；确认 Access 生效后才允许开启 workers.dev。
 - 安全门禁：`TEAMWORK_REMOTE_DEPLOY_APPROVED=YES` 才允许远程部署；当 `workers_dev` 或 `preview_urls` 开启时，还必须设置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES`。CI 已验证缺少部署批准标记时脚本返回 64，且在调用 Wrangler 前退出。
@@ -136,10 +136,10 @@
 - 原因：两个并发请求可能同时读到同一旧 Token；仅靠事务 Batch 的 DELETE + INSERT，第二个请求可能在删除 0 行后仍成功插入另一新 Token，导致同一旧 Token 被消费多次。
 - 验证要求：20 个请求并发提交同一旧 Token，必须恰好一个成功；其余请求失败并清除各自新 Cookie；旧 Token 随后必须失效。
 
-## DEC-0014：内部访问控制必须按 50 人免费席位边界选型
+## DEC-0014（已被 DEC-0018 取代）：内部访问控制必须按 50 人免费席位边界选型
 
 - 日期：2026-12-17
-- 状态：待确认实际活跃用户数与现有身份提供商；不阻塞本地 POC
+- 状态：已废弃；本项目不采用 Cloudflare Access，参见 DEC-0018
 - 发现：Cloudflare Zero Trust / Access Free 计划最多 50 个用户；Pay-as-you-go 标价为 $7/用户/月（按年付费），没有用户数上限。TeamWork 目标规模为 20–100 人，因此不能假设 Access 对全部目标用户永久免费。官方页面的文案对超过 50 人后的计费口径仍需在实际开通前核实，不能直接据此估算总账单。
 - 方案：
   1. **Cloudflare Access Free**：适合不超过 50 名实际使用者；由边缘 Access 处理身份认证，应用验证 Access JWT。实施成本低，但超过 50 人就不满足零预算。
@@ -201,3 +201,16 @@
 - 决策：业务 ID 与 user_id 在 Rust 层统一使用 i64；向 D1 绑定 ID 时使用十进制字符串参数，让 SQLite INTEGER 列的数值亲和性完成转换，禁止 `as i32` 截断。版本号等明确限制为 i32 的字段仍可使用 D1Type::Integer。
 - 验证：下一轮本地 Wrangler D1 测试插入 ID=2147483648（超过 i32::MAX），经 Rust Worker 更新和删除；验证索引查找和 changes 元数据正确。
 - 上游源码：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/d1/mod.rs>、<https://github.com/cloudflare/workers-rs/blob/v0.9.0/worker/src/d1/mod.rs>。
+
+
+## DEC-0018：第一版采用应用内账号认证，不使用 Cloudflare Access
+
+- 日期：2026-12-17
+- 状态：已采用
+- 决策：第一版使用 TeamWork 自身用户名/密码认证和 D1 Session；不依赖 Cloudflare Access / Zero Trust，不开放公开注册。
+- 账号创建：系统管理员可创建全公司账号；获得 `user:create:direct_report` 权限的团队负责人，只能在自己负责的有效团队内创建直属普通成员；创建者由服务端写入 `manager_id`。项目负责人不能仅凭项目角色创建登录账号。
+- 初始凭据：管理员/授权上级创建账号时生成一次性初始凭据；首次登录强制修改；第一版忘记密码由管理员/授权人员重置，不做邮件自助找回。
+- 安全边界：Session Token 高熵随机生成，D1 只保存 TokenHash；Cookie 使用 HttpOnly、Secure、SameSite=Lax；禁用用户和密码重置必须使旧 Session 失效；CSRF、Origin、限流、审计和资源 scope 为发布门禁。
+- 原因：目标用户 20–100 人，Access Free 50 用户限制不满足全部规模，Access 对外使用流程也增加员工使用成本；第一版优先无新增席位费用的应用内认证。
+- 风险：应用内认证增加密码存储、防暴力破解、会话安全和账号生命周期维护责任。必须先完成 Workers KDF 实测与独立安全测试；如果 Free 资源无法满足安全参数，评估公司已有 OIDC、外部身份服务或运行环境调整，不降低密码安全参数。
+- 远程发布：认证安全验收完成前维持 Worker 无公网入口；每次远程部署仍需针对指定 commit 单独授权。
