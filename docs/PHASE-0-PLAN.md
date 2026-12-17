@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-02 | Wasm 编译 | Release 构建成功 | PASS（TeamWork POC #12） |
 | POC-03 | Worker 启动 | 本地运行成功 | PASS（TeamWork POC #12） |
 | POC-04 | SSR | 页面正确返回 | PASS（TeamWork POC #12） |
-| POC-05 | Topcoat 交互 | POST 表单服务端交互成功 | HTTP PASS；Playwright Chromium 真实浏览器验证已加入 CI，等待 Run #23 |
+| POC-05 | Topcoat 交互 | POST 表单服务端交互成功 | PASS（Playwright Chromium 真实浏览器表单交互） |
 | POC-06 | D1 CRUD | 增删改查成功 | PASS（TeamWork POC #12） |
 | POC-07 | D1 Batch | 多语句写入及失败回滚符合预期 | PASS（TeamWork POC #12） |
 | POC-08 | Cookie/Session | 创建、读取、Token 轮换、撤销和过期正确 | PASS（TeamWork POC #19） |
