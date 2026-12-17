@@ -148,6 +148,13 @@
 
 - 官方定价复核（2026-12-17）：Cloudflare 页面将 Free 描述为最多 50 用户，Pay-as-you-go 显示 $7/用户/月、按年付费。详见 <https://www.cloudflare.com/plans/zero-trust-services/>。本项目按最保守口径把 50 人作为免费上限；超过后先确认实际计费人数和账单，不预设“只对第 51 人之后收费”。
 
+- Workers 原生 Access 能力复核（2026-12-17）：
+  - Cloudflare 已支持直接对单个 Worker 启用 Access，覆盖该 Worker 的生产 URL、预览 URL、workers.dev hostname 和其他关联域名；因此不必先购买自定义域名才能验证 Access。
+  - Cloudflare 文档提供 Worker 身份读取能力（ctx.access / Access JWT）；但当前 TeamWork 固定的 workers-rs 0.8.7 是否提供等价 Rust API 尚未确认。若采用 Access，必须先验证 Worker 级 Access 保护、JWT/身份提取、邮箱到本地 user_id 映射和未授权请求拒绝，不能仅信任任意请求头。
+  - Worker 级 Access 不支持 WebSocket；TeamWork 第一版不依赖 WebSocket，因此不是当前阻断项。
+  - workers.dev 官方建议用于个人/爱好项目，不建议作为业务关键生产站点；它可以用于零成本技术验证，但生产上线前需评估自定义域名与业务连续性要求。
+  - 官方文档：https://developers.cloudflare.com/workers/configuration/cloudflare-access/；https://developers.cloudflare.com/workers/configuration/routing/workers-dev/。
+
 ## DEC-0015：在不破坏 Adapter 精确 Wrangler peer 约束的前提下修复 npm 高危传递依赖
 
 - 日期：2026-12-17
