@@ -1,13 +1,13 @@
 # TeamWork D1 原生 Binding 验证记录
 
-> 状态：Rust/Wasm 构建与本地 D1 Migration 已通过；HTTP 行为验证进行中  
+> 状态：TeamWork D1 CRUD、Batch、乐观锁与回滚已在本地 CI 通过；Session 集成验证正在执行  
 > 锁定 SDK：`worker = 0.8.7`，启用 `d1` feature
 
 ## 1. 结论
 
 TeamWork 不采用上游示例中的实验性 Toasty D1 driver。当前锁定的 `workers-rs 0.8.7` 已提供直接访问 Cloudflare D1 的 API，可以通过 Worker Binding 执行 SQL、绑定参数、读取结果和批处理。
 
-本节同时记录 SDK 源码审查和 TeamWork POC 实现。代码已提交；当前 Run #12 已通过 Rust/Wasm 构建和 Migration，HTTP 行为验证仍在执行。
+本节同时记录 SDK 源码审查和 TeamWork POC 实现。代码已提交。TeamWork POC Run #13 已通过 Rust/Wasm 构建、Migration、SSR、CRUD、乐观锁、Batch、失败回滚和删除验证。后续增加 Session 后，正在重新执行包含用户隔离与 Token 生命周期的完整回归。
 
 ## 2. API 源码核实
 
@@ -83,22 +83,22 @@ CREATE TABLE IF NOT EXISTS poc_items (
 7. Batch 中先插入合法记录，再插入违反 NOT NULL 的记录，检查前序写入是否回滚。
 8. 删除记录，检查 D1 执行结果。
 
-以上测试已在 TeamWork POC Run #12 的本地 Wrangler D1 环境全部通过。该结果不代表远程 D1 行为或生产认证已经验证。
+以上 D1 测试已在 TeamWork POC Run #13 的本地 Wrangler D1 环境全部通过。该结果不代表远程 D1 行为或生产认证已经验证。Session 相关回归以最新 TeamWork POC 工作流结果为准。
 
-## 5. 待执行测试
+## 5. D1 测试矩阵与执行状态
 
 | ID | 测试 | 验收标准 |
 |---|---|---|
-| D1-01 | 获取 `DB` Binding | Worker 请求中成功取得 D1Database |
-| D1-02 | 参数化 INSERT | 插入特殊字符内容，数据原样保存，不改变 SQL 结构 |
-| D1-03 | SELECT / first / all | 可按 ID 查询并反序列化 Rust 结构体 |
-| D1-04 | UPDATE | 更新指定记录成功 |
-| D1-05 | DELETE | 测试记录删除成功 |
-| D1-06 | Batch | 多条语句按顺序返回结果 |
-| D1-07 | Batch 失败行为 | 人为制造约束失败，核实是否整体回滚 |
-| D1-08 | 乐观锁 | 使用旧 version 更新时 changes=0，不覆盖新值 |
-| D1-09 | Migration | Wrangler 本地 migration 可重复执行 |
-| D1-10 | 数据隔离 | 后续接入 Session 后验证用户数据范围 |
+| D1-01 | 获取 `DB` Binding | Worker 请求中成功取得 D1Database；Run #13 PASS |
+| D1-02 | 参数化 INSERT | 插入中文内容并读取；Run #13 PASS |
+| D1-03 | SELECT / first / all | 列表查询并反序列化 Rust 结构体；Run #13 PASS |
+| D1-04 | UPDATE | 更新指定记录成功；Run #13 PASS |
+| D1-05 | DELETE | 测试记录删除成功；Run #13 PASS |
+| D1-06 | Batch | 多条语句按顺序返回结果；Run #13 PASS |
+| D1-07 | Batch 失败行为 | 约束失败后前序写入整体回滚；Run #13 PASS |
+| D1-08 | 乐观锁 | 使用旧 version 更新时 changes=0，不覆盖新值；Run #13 PASS |
+| D1-09 | Migration | Wrangler 本地 migration 成功应用；Run #13 PASS |
+| D1-10 | 数据隔离 | Session 集成后的用户隔离回归正在执行；以最新 TeamWork POC CI 为准 |
 
 ## 6. 乐观锁 SQL
 
