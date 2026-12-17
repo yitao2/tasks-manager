@@ -121,6 +121,22 @@ class TaskDomainMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("DELETE FROM task_events WHERE id=1")
 
+    def test_first_completion_event_is_unique_per_task(self):
+        self.insert_task()
+        self.db.execute(
+            "INSERT INTO task_events(task_id, actor_id, event_type, created_at) "
+            "VALUES (1, 1, 'task.completed_first', 10)"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO task_events(task_id, actor_id, event_type, created_at) "
+                "VALUES (1, 1, 'task.completed_first', 20)"
+            )
+        self.db.execute(
+            "INSERT INTO task_events(task_id, actor_id, event_type, created_at) "
+            "VALUES (1, 1, 'task.completed_again', 30)"
+        )
+
     def test_task_updates_are_append_only(self):
         self.insert_task()
         self.db.execute(
