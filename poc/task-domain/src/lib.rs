@@ -60,8 +60,8 @@ pub fn validate_transition(
 }
 
 /// 校验任务状态与进度值之间的不变量。
-pub fn validate_progress(status: TaskStatus, progress: u8) -> Result<(), ProgressError> {
-    if progress > 100 {
+pub fn validate_progress(status: TaskStatus, progress: i64) -> Result<(), ProgressError> {
+    if !(0..=100).contains(&progress) {
         return Err(ProgressError::OutOfRange);
     }
 
@@ -247,6 +247,10 @@ mod tests {
         assert_eq!(validate_progress(TaskStatus::Done, 100), Ok(()));
         assert_eq!(
             validate_progress(TaskStatus::InProgress, 101),
+            Err(ProgressError::OutOfRange)
+        );
+        assert_eq!(
+            validate_progress(TaskStatus::InProgress, -1),
             Err(ProgressError::OutOfRange)
         );
         assert_eq!(
