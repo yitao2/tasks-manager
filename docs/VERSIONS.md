@@ -85,3 +85,19 @@ Adapter 仓库包含一个标记为 Experimental 的 D1 示例。该示例：
 - D1 限制与单库并发模型：<https://developers.cloudflare.com/d1/platform/limits/>
 - D1 免费额度超限行为：<https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/>
 
+
+## D1 备份与恢复能力核实（2026-12-17）
+
+- Wrangler 支持 `wrangler d1 export <NAME> --remote --output=<FILE>` 导出数据库 SQL。
+- 可使用 `wrangler d1 execute <NAME> --remote --file=<FILE>` 将 SQL 文件导入目标数据库。
+- D1 Time Travel 可按时间戳或 bookmark 恢复；Workers Free 的保留窗口为 7 天，Workers Paid 为 30 天。
+- Time Travel 恢复会覆盖数据库当前状态，执行前必须先做独立备份。
+- `worker 0.8.7` 虽提供 `D1Database::dump()`，但 Cloudflare 当前官方文档标注该 API 仅适用于 Alpha 期间创建的数据库，不应将其作为新建 TeamWork 数据库的备份路径。
+- TeamWork 备份基线：定期使用 Wrangler SQL export，备份文件保存到独立且受访问控制的存储；恢复演练导入隔离数据库并校验表结构、记录数及关键字段。不能把包含真实员工数据的备份提交到公开 GitHub。
+
+官方资料：
+- Wrangler D1 命令：<https://developers.cloudflare.com/workers/wrangler/commands/d1/>
+- D1 导入导出：<https://developers.cloudflare.com/d1/best-practices/import-export-data/>
+- D1 Time Travel：<https://developers.cloudflare.com/d1/reference/time-travel/>
+- D1 Worker API（dump 限制）：<https://developers.cloudflare.com/d1/worker-api/d1-database/>
+
