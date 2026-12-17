@@ -8,6 +8,7 @@
 
 ## 文档
 
+- [完整文档索引](docs/INDEX.md)
 - [总体设计](docs/TEAMWORK-SYSTEM-DESIGN.md)
 - [Phase 0 验证计划](docs/PHASE-0-PLAN.md)
 - [Phase 0 执行记录](docs/PHASE-0-TEST-RESULTS.md)
@@ -18,6 +19,9 @@
 - [Topcoat Worker POC](poc/topcoat-worker/README.md)
 - [D1 原生 Binding 验证记录](poc/topcoat-worker/D1-API-VERIFICATION.md)
 - [Session API 与安全边界](poc/topcoat-worker/SESSION-API-VERIFICATION.md)
+- [认证 KDF Benchmark POC](poc/auth-benchmark/README.md)
+- [任务领域 POC](poc/task-domain/README.md)
+- [账号领域 POC](poc/account-domain/README.md)
 
 ## 执行原则
 
