@@ -399,7 +399,10 @@ mod tests {
         assert_eq!(TaskStatus::InProgress.as_str(), "in_progress");
         assert_eq!(TaskPriority::Urgent.as_str(), "urgent");
         assert_eq!(TaskSource::SelfCreated.as_str(), "self_created");
-        assert_eq!(TaskEventType::CompletedFirst.as_str(), "task.completed_first");
+        assert_eq!(
+            TaskEventType::CompletedFirst.as_str(),
+            "task.completed_first"
+        );
     }
 
     #[test]
