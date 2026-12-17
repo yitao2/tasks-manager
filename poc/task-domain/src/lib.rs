@@ -59,6 +59,10 @@ pub fn validate_transition(
 
 /// 校验任务状态与进度值之间的不变量。
 pub fn validate_progress(status: TaskStatus, progress: u8) -> Result<(), ProgressError> {
+    if progress > 100 {
+        return Err(ProgressError::OutOfRange);
+    }
+
     if status == TaskStatus::Done && progress != 100 {
         return Err(ProgressError::DoneMustBeComplete);
     }
@@ -88,6 +92,8 @@ pub enum TransitionError {
 /// 进度不变量校验失败原因。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProgressError {
+    /// 进度必须在 0 到 100 之间。
+    OutOfRange,
     /// 已完成任务的进度必须为 100。
     DoneMustBeComplete,
     /// 待处理任务的进度必须为 0。
@@ -240,6 +246,10 @@ mod tests {
             Err(ProgressError::DoneMustBeComplete)
         );
         assert_eq!(validate_progress(TaskStatus::Done, 100), Ok(()));
+        assert_eq!(
+            validate_progress(TaskStatus::InProgress, 101),
+            Err(ProgressError::OutOfRange)
+        );
         assert_eq!(
             validate_progress(TaskStatus::Todo, 1),
             Err(ProgressError::TodoMustBeZero)
