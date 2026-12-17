@@ -38,14 +38,14 @@
 |---|---|---|
 | #4 | 失败 | 全局 npm 升级步骤缺少模块；尚未进入 Rust 构建 |
 | #5 | 失败 | D1 构建调用错误地使用了不存在的 npm workspace |
-| #6 | 执行中 | 修复 D1 构建目录调用；确认完整构建结果 |
+| #6 | PASS | 上游 Starter 和实验性 D1 示例均完成 Wasm 构建；未执行本地 D1 迁移/CRUD |
 | #7 | 执行中 | 上游 Starter 已完成构建；D1 示例构建中，后续执行本地迁移和 CRUD smoke test |
 | #8 | 执行中 | 增加 TeamWork 自身 Rust + Topcoat POC 构建、SSR 和 POST 服务端交互测试 |
 
-- Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>
+- Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
 
-Run #6 已确认 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构建依赖和根 workspace npm 依赖安装成功。Starter 构建曾处于执行中；D1 构建尚未确认结果。不能提前将 Run #6 标记为通过。
+Run #6 已成功完成 Runner、仓库 checkout、Node、Rust/Wasm target、Linux 构建依赖、根 workspace npm 依赖安装，以及上游 Starter 和实验性 D1 示例构建。日志显示 D1 构建产物已生成并输出 `Ready: .topcoat-cloudflare/dist`。这只证明上游示例在锁定版本下可构建，不证明 D1 本地运行、迁移或 CRUD 已通过。
 
 ### Run #7 新增验证步骤
 
