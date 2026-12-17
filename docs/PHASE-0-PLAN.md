@@ -100,7 +100,10 @@ CREATE TABLE IF NOT EXISTS poc_items (
 - 每个请求独立获取 Environment Binding。
 - 不把当前用户或请求级可变状态放进全局 Router 状态。
 - 验证 Cookie 属性：Secure、HttpOnly、SameSite。
-- 使用 Topcoat Session API：`session::start/token_hash/stop/refresh/rotate`；由 Topcoat 生成 32 字节随机 Token 并通过默认安全 Cookie 传输。\n- D1 只存 SHA-256 TokenHash、user_id 和 expires_at；绝不持久化原始 Token。\n- 每次请求按 TokenHash 查询 D1，并校验 expires_at；用户 ID 必须从服务端会话记录取得，不能信任客户端提交。\n- 验证会话创建、读取、过期、撤销、轮换。
+- 使用 Topcoat Session API：`session::start/token_hash/stop/refresh/rotate`；由 Topcoat 生成 32 字节随机 Token 并通过默认安全 Cookie 传输。
+- D1 只存 SHA-256 TokenHash、user_id 和 expires_at；绝不持久化原始 Token。
+- 每次请求按 TokenHash 查询 D1，并校验 expires_at；用户 ID 必须从服务端会话记录取得，不能信任客户端提交。
+- 验证会话创建、读取、过期、撤销、轮换。
 - 用两个测试用户验证数据隔离。
 - 独立评估密码哈希算法安全性和 Worker CPU 成本，不自行设计密码算法。
 
