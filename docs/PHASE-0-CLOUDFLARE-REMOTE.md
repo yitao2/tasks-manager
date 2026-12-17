@@ -80,15 +80,16 @@ Cloudflare Workers Builds 官方配置允许指定 Root directory；当前首次
 ## 5. 远程验证顺序
 
 1. 用户在 Cloudflare Dashboard 授权 GitHub App 访问 `yitao2/tasks-manager`。
-2. 用户授权创建一个测试 Worker 和一个独立 D1 测试数据库。
-3. 核实 Cloudflare 账户当前 Workers/D1 免费计划额度和账单状态；不启用付费产品。
-4. 在 Wrangler 配置中增加 production 环境，使用真实远程 D1 database_id；本地默认环境继续保留占位 ID 和 DB_RESTORE。
-5. 配置 Workers Builds，先执行一次构建和部署。
-6. 执行远程 D1 migration。
-7. 从浏览器验证 SSR、POST、CRUD、Session 生命周期和双用户隔离。
-8. 通过 Cloudflare Observability / Workers Logs 记录各典型请求 CPU 时间；本地耗时不能替代 CPU 指标。
-9. 在隔离测试库中执行并发读写、Token 轮换竞争、SQL 导出和恢复演练。
-10. 对照 Phase 0 测试矩阵记录远程证据；远程 CPU、D1 额度或兼容性不满足门槛时，不进入业务开发。
+2. 用户在创建向导中确认项目名称为 `teamwork-topcoat-poc`；本仓库配置会部署独立的 `teamwork-topcoat-poc-phase0` Worker。
+3. 用户确认 Cloudflare 账户处于 Free 计划且没有启用付费资源；不启用 R2，不绑定自定义域名。
+4. 在 Workers Builds 中填写本文件第 3 节的 Build command 和 Deploy command。首次创建向导没有 Root directory 字段时，命令中的 `cd poc/topcoat-worker` 会定位到项目目录。
+5. 首次部署会自动创建隔离的 Phase 0 D1；部署脚本随后执行远程 migrations。首次部署完成后检查 Worker 与 D1 均为预期名称。
+6. 从浏览器验证 SSR、POST、CRUD、Session 生命周期和双用户隔离；只使用合成测试数据。
+7. 通过 Cloudflare Observability / Workers Logs 记录各典型请求 CPU 时间；本地耗时不能替代 CPU 指标。
+8. 在隔离测试库中执行并发读写、Token 轮换竞争、SQL 导出和恢复演练。
+9. 对照 Phase 0 测试矩阵记录远程证据；远程 CPU、D1 额度或兼容性不满足门槛时，不进入业务开发。
+
+注意：首次部署脚本先发布 Worker 以触发 D1 自动创建，再应用 migrations。因此新 Worker 初次发布至 migration 完成之间可能短暂无法正常执行 D1 路由；此时不应向任何用户开放或录入真实数据。
 
 ## 6. 必须人工授权的卡点
 
