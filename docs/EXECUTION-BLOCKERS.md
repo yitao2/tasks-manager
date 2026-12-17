@@ -144,6 +144,24 @@
 - 影响：账号 D1 migration 和角色 API 在冻结前暂缓；认证 Session、任务领域和项目领域可继续。
 - 用户决策：在 P0-E migration 实现前确认 A/B；目前不阻塞其他工作。
 
+### BLK-013：真实 Workers CPU 验证的安全调用通道待确定
+
+- 等级：B0（远程执行授权门禁）/ B1（验证路径）
+- 阶段：P0-B
+- 现状：benchmark Worker 配置为 `workers_dev=false`、`preview_urls=false`，且无 D1 binding。它不会提供稳定公网入口，因此 CI Wasm 构建不能测量 Workers 实际 CPU/内存。
+- Cloudflare 官方文档说明 `wrangler dev --remote` 会把代码上传到 Cloudflare 临时 Preview 环境，并在远端执行；这与持久化生产部署不同，但仍属于远程执行，需要用户对指定 commit 明确授权。
+- 方案 A：经授权使用 `wrangler dev --remote`，只执行硬编码合成向量，不绑定 D1；验证该模式在当前 workers_dev/preview_urls 关闭配置下是否可用，并从平台侧采集 CPU/内存数据。
+- 方案 B：临时启用专用 benchmark Worker 的 workers.dev URL，增加高熵访问密钥、限流和部署后关闭流程；会产生短期公网可达面，不推荐作为首选。
+- 方案 C：暂缓真实 Workers 资源验证，仅保留本地/CI 正确性与 Wasm 兼容结论；不据此选择生产 KDF。
+- 推荐：A；若当前配置不允许 remote dev 在不启用稳定公网 URL 的情况下运行，再评估 B；C 仅作为临时延后，不代表 KDF 已通过。
+- 影响：KDF 生产选型保持 Blocked；任务领域、账号 Spec、数据模型和统计工作继续。
+- 用户决策：到实际远程运行前，提供指定 commit、执行方式、数据绑定（无）、公网暴露情况和回滚方式，请求一次明确授权。
+
+参考：
+- https://developers.cloudflare.com/workers/local-development/（Wrangler remote development）
+- https://developers.cloudflare.com/workers/configuration/routing/workers-dev/（workers.dev 是公开 URL）
+- https://developers.cloudflare.com/changelog/post/2025-09-17-update-preview-url-setting/（Preview URL 显式启用）
+
 ## 决策记录
 
 | 日期 | 卡点 | 决策 | 结果 |
