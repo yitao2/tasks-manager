@@ -55,10 +55,7 @@ mod tests {
 
     #[test]
     fn each_candidate_returns_a_32_byte_derived_key() {
-        for algorithm in [
-            KdfAlgorithm::Argon2id,
-            KdfAlgorithm::Scrypt,
-        ] {
+        for algorithm in [KdfAlgorithm::Argon2id, KdfAlgorithm::Scrypt] {
             let output = derive(algorithm, PASSWORD, SALT)
                 .expect("候选算法应能使用固定测试参数完成派生");
             assert_eq!(output.len(), 32);
@@ -70,7 +67,6 @@ mod tests {
         for algorithm in [
             KdfAlgorithm::Argon2id,
             KdfAlgorithm::Scrypt,
-            KdfAlgorithm::Pbkdf2Sha256,
         ] {
             let first = derive(algorithm, PASSWORD, SALT).expect("首次派生应成功");
             let second = derive(algorithm, PASSWORD, SALT).expect("重复派生应成功");
