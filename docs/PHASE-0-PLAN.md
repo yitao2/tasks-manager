@@ -1,6 +1,6 @@
 # TeamWork Phase 0：技术可行性验证方案
 
-> 版本：0.1.3 | 日期：2026-12-17 | 状态：本地基础链路已通过；真实浏览器与远程验证待执行
+> 版本：0.1.4 | 日期：2026-12-17 | 状态：本地 POC 全链路已通过；远程部署/CPU 与生产认证待执行
 >
 > 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #21 已通过本地 Rust/Wasm、D1、Session、双用户并发隔离和导出恢复验证；所有未经实测的能力均标记为“待验证”。
 
@@ -153,8 +153,8 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | PASS（TeamWork POC #21，42 个并发请求） |
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
 | POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | PASS（TeamWork POC #21，三张表） |
-| POC-14 | 真实浏览器 | Chromium 中验证 SSR、表单交互、HttpOnly/Secure Cookie、双用户隔离和 Session 生命周期 | 待加入 Playwright 回归 |
-| POC-15 | 并发 Token 轮换 | 同一旧 Token 并发轮换最多一个成功；失败请求不留下有效新会话 | CI 回归执行中（TeamWork POC #24） |
+| POC-14 | 真实浏览器 | Chromium 中验证 SSR、表单交互、HttpOnly/Secure Cookie、双用户隔离和 Session 生命周期 | PASS（TeamWork POC #24） |
+| POC-15 | 并发 Token 轮换 | 同一旧 Token 并发轮换最多一个成功；失败请求不留下有效新会话 | PASS（TeamWork POC #24，20 路并发） |
 
 ## 6. 停止门槛
 
