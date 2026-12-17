@@ -155,3 +155,12 @@ TeamWork 决策：
 - Playwright：`1.66.0`（仅 CI 开发依赖，不进入 Worker 运行时）。
 - 浏览器：Playwright 管理的 Chromium，由 CI 执行 `npx playwright install --with-deps chromium` 安装。
 - 用途：验证真实浏览器表单交互、Cookie 安全属性及 Session 用户隔离；不引入 Vue、React 等前端框架。
+
+## CI 工具链安全与运行时基线（2026-12-17）
+
+- GitHub Actions：`actions/checkout@v7.0.1`、`actions/setup-node@v7.2.0`、`actions/upload-artifact@v7.0.2)，均使用 Node 24 runtime。
+- Node.js：24.15.0；npm：12.1.0。
+- npm audit：0 vulnerabilities（POC #27/#28）。
+- npm overrides：`sharp 0.35.5`、`undici 7.30.4`、`ws 8.23.0)，用于修复 Wrangler 4.142.0 / Miniflare 工具链的高危传递依赖，同时保持 Adapter 0.2.0 的精确 Wrangler peer 约束。
+- RustSec：`cargo-audit 0.23.0)。POC #28 扫描 210 个 crate，无漏洞；有一条 `chrono 0.4.46` 未维护 warning（RUSTSEC-2026-0543），由 `worker 0.8.7` 引入，当前无 fixed upgrade，见 DEC-0016。
+- 上游 Adapter 构建仍会在安装 `worker-build 0.8.7` 时报告其自身 Cargo.lock 中的 yanked 依赖；这不属于 TeamWork POC Cargo.lock，见 DEC-0012。
