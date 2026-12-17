@@ -43,6 +43,8 @@
 | Build command | `bash scripts/cloudflare-build.sh` |
 | Deploy command | `npm run deploy:phase0` |
 | Preview builds | 暂不启用 |
+| Build watch paths - Include | `poc/topcoat-worker/*`（建议设置，当前 Dashboard 仍为 `*`） |
+| Build watch paths - Exclude | 留空 |
 | Preview command | 保留默认值；预览构建关闭时不会执行 |
 
 ### 必须配置的 Build 环境变量
@@ -70,6 +72,12 @@
 - Workers Builds 配置：https://developers.cloudflare.com/workers/ci-cd/builds/configuration/
 - Wrangler 环境：https://developers.cloudflare.com/workers/wrangler/environments/
 - D1 Wrangler 命令：https://developers.cloudflare.com/d1/wrangler-commands/
+
+### Build watch paths 建议
+
+Cloudflare Dashboard 当前 Include Paths 为 `*`、Exclude 为空。这意味着仓库任何文件变更（包括仅修改 docs）都会触发构建。Root directory 仅控制构建命令的工作目录，不会缩小触发路径。
+
+建议在 **Settings → Build → Build watch paths** 将 Include Paths 设置为 `poc/topcoat-worker/*`，Exclude 留空。该配置尚未应用。应用后必须通过一次 Worker 目录内变更确认会触发构建，并通过一次仓库其他目录的 docs-only 变更确认会跳过；若匹配行为不符合预期，恢复 `*`，避免漏部署。
 
 ## 4. 远程 D1 与环境隔离
 
