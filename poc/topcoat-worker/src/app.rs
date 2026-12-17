@@ -98,3 +98,124 @@ async fn submit(_cx: &Cx, Form(form): Form<SubmitForm>) -> Result<impl View> {
         </html>
     })
 }
+
+
+/// 展示 D1 中最近创建的验证记录。
+///
+/// # 参数
+/// - `cx`：当前请求上下文，用于获取 D1 Binding。
+///
+/// # 返回
+/// 展示记录数量和记录内容的服务端渲染页面。
+#[page]
+async fn items(cx: &Cx) -> Result<impl View> {
+    let items = crate::db::list_items(cx).await?;
+    let count = items.len();
+    let listing = items
+        .iter()
+        .map(|item| format!("#{} {} (版本 {})", item.id, item.name, item.version))
+        .collect::<Vec<_>>()
+        .join("；");
+    Ok(view! {
+        <!DOCTYPE html>
+        <html lang="zh-CN">
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>"TeamWork D1 验证"</title>
+                topcoat::runtime::script()
+            </head>
+            <body>
+                <main>
+                    <h1>"TeamWork D1 验证"</h1>
+                    <p>"当前记录数：" (count)</p>
+                    <p>(listing)</p>
+                    <form method="post" action="/create_item">
+                        <label for="name">"记录名称：" </label>
+                        <input id="name" name="name" required maxlength="120">
+                        <button type="submit">"创建记录"</button>
+                    </form>
+                </main>
+            </body>
+        </html>
+    })
+}
+
+#[derive(Deserialize)]
+struct ItemForm {
+    name: String,
+}
+
+/// 接收表单并通过 D1 参数绑定创建记录。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+/// - `Form(form)`：提交的记录名称。
+///
+/// # 返回
+/// 展示新记录 ID 的服务端渲染页面。
+#[route(POST)]
+async fn create_item(cx: &Cx, Form(form): Form<ItemForm>) -> Result<impl View> {
+    let name = form.name.trim();
+    if name.is_empty() || name.len() > 120 {
+        return Err(topcoat::Error::from("记录名称长度必须为 1 至 120 字节").into());
+    }
+    let id = crate::db::create_item(cx, name).await?;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html lang="zh-CN">
+            <head><meta charset="utf-8"><title>"D1 创建成功"</title></head>
+            <body>
+                <h1>"D1 创建成功"</h1>
+                <p>"新记录 ID：" (id)</p>
+                <a href="/items">"查看记录"</a>
+            </body>
+        </html>
+    })
+}
+
+/// 执行两条 D1 Batch 插入语句。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+///
+/// # 返回
+/// 显示 Batch 实际写入行数的页面。
+#[route(POST)]
+async fn batch_items(cx: &Cx) -> Result<impl View> {
+    let results = crate::db::batch_create_items(cx, "Batch 记录 A", "Batch 记录 B").await?;
+    let changed = results.iter().sum::<usize>();
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"D1 Batch 执行完成"</h1>
+                <p>"语句数量：" (results.len())</p>
+                <p>"写入行数：" (changed)</p>
+                <a href="/items">"查看记录"</a>
+            </body>
+        </html>
+    })
+}
+
+/// 检查 D1 Batch 失败时是否回滚前序写入。
+///
+/// # 参数
+/// - `cx`：当前请求上下文。
+///
+/// # 返回
+/// 显示本地 D1 是否满足整体回滚预期。
+#[route(POST)]
+async fn batch_rollback_check(cx: &Cx) -> Result<impl View> {
+    let marker = "Phase0 Batch Rollback Probe";
+    let rolled_back = crate::db::verify_batch_rollback(cx, marker).await?;
+    let status = if rolled_back { "通过：前序写入已回滚" } else { "失败：未观察到预期回滚" };
+    Ok(view! {
+        <html lang="zh-CN">
+            <body>
+                <h1>"D1 Batch 回滚验证"</h1>
+                <p>(status)</p>
+                <a href="/items">"查看记录"</a>
+            </body>
+        </html>
+    })
+}
