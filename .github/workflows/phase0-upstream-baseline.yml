@@ -143,3 +143,12 @@ jobs:
             http://127.0.0.1:8788/submit > /tmp/teamwork-poc-submit.html
           grep -q "服务端交互成功" /tmp/teamwork-poc-submit.html
           grep -q "Phase0 Rust Worker" /tmp/teamwork-poc-submit.html
+
+      - name: Upload TeamWork POC dependency lockfiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: teamwork-poc-lockfiles
+          path: |
+            poc/topcoat-worker/Cargo.lock
+            poc/topcoat-worker/package-lock.json
+          if-no-files-found: error
