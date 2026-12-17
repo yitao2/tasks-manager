@@ -53,7 +53,7 @@
 | TeamWork POC #6 | 失败 | D1 SendWrapper 修复已进入代码；CI 首次格式检查因 rustfmt 未安装失败，安装组件后仍发现 Rust 代码格式差异 |
 | TeamWork POC #7 | 已取消 | Rust 格式检查发现 app.rs/db.rs 格式差异，后续提交替代 |
 | TeamWork POC #8 | 执行中/待取消 | 已修正主要格式差异；检查发现 db.rs 仍有一处返回表达式需调整 |
-| TeamWork POC #9 | 排队中 | 已补齐剩余格式调整，等待完整格式检查、编译和 D1 行为测试 |
+| TeamWork POC #9 | 执行中 | Rust 格式检查已通过，npm 依赖安装成功；正在编译 TeamWork Wasm Worker |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
