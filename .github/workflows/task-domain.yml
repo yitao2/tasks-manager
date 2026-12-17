@@ -43,3 +43,6 @@ jobs:
       - name: Run Clippy
         working-directory: poc/task-domain
         run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test D1-compatible SQLite migration constraints
+        run: python3 -m unittest discover -s poc/task-domain/tests -p 'test_*.py' -v
