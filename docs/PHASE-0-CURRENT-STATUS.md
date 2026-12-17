@@ -1,7 +1,7 @@
 # Phase 0：Cloudflare 远程当前状态
 
 > 核查日期：2026-12-17  
-> 状态：Worker 私有部署成功；Access 配置被账单授权要求阻塞；远程功能验收未完成。
+> 状态：Worker 私有部署成功；身份认证方案已切换为应用内账号；远程功能验收未完成。
 
 ## 1. 已确认状态
 
@@ -17,8 +17,8 @@
 | workers.dev | 关闭 | 当前没有公网生产 URL |
 | Preview URLs | 关闭 | 不生成预览公网 URL |
 | Custom Domain / Route | 未配置 | 符合当前 POC 范围 |
-| Worker-level Access | 未启用 | Zero Trust 组织尚未创建 |
-| Zero Trust Free 激活 | 被阻塞 | 结账页要求付款方式、账单地址，并要求授权超免费额度后的月度扣费 |
+| Worker-level Access | 不再作为第一版依赖 | 决定采用 TeamWork 应用内认证；不创建 Zero Trust 组织 |
+| Zero Trust Free 激活 | 不再推进 | 应用内认证方案不依赖 Zero Trust；不提交付款资料或超额扣费授权 |
 | Workers Logs / Traces | 关闭 | 远程 CPU/请求观测尚无证据 |
 
 Cloudflare Dashboard 只读核查确认：提交 `767e19b` 对应 Build `0a7b259f-10f4-4f2a-a935-56953934c3a1` 已 Success，生成当前生产版本 `7ac0ae42` 并承载约 100% 流量。随后提交 `3f68b100` 的构建被跳过；提交 `4760ee78` 的构建在最近一次核查时仍处于 In Progress，尚未产生新版本。
@@ -26,23 +26,23 @@ Cloudflare Dashboard 只读核查确认：提交 `767e19b` 对应 Build `0a7b259
 ## 2. 安全边界
 
 - 当前 Worker 没有公网入口，保持私有状态是预期结果。
-- 不得在 Access 保护确认前开启 `workers.dev` 或 Preview URLs。
-- 不得设置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES`，除非 Worker-level Access 已真实启用，并验证未授权请求被拒绝。
-- 用户已明确授权将 `960441337@qq.com` 作为唯一允许的测试邮箱；策略必须精确匹配该邮箱，不得放行整个域或所有用户。
+- 不得在真实账号认证、权限、CSRF 和限流完成前开启 `workers.dev` 或 Preview URLs。
+- 第一版不设置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES`，不配置 Cloudflare Access。公网开放前必须完成应用内认证安全验收。
+- 原先确认的 `960441337@qq.com` 仅用于此前 Access 方案讨论，不再作为 Worker 唯一允许邮箱；应用账号由系统管理员创建并管理。
 - 不得代替用户提供付款方式、账单地址，或勾选超额用量扣费授权。
 - D1 只使用合成测试数据，不导入真实员工或生产数据。
 - `DB_RESTORE` 是本地导出恢复测试绑定，远程环境无需配置。
 
-## 3. Zero Trust 激活阻塞详情
+## 3. Zero Trust 方案调整
 
-Dashboard 的 Zero Trust Free 激活页面显示基础费用为 $0/月、最多 50 用户，但激活流程仍要求：
+此前检查发现 Zero Trust Free 激活流程要求：
 
 1. 选择 PayPal、信用卡或银行账户等付款方式；
 2. 填写账单地址；
 3. 同意服务条款；
 4. 勾选授权 Cloudflare 对超出免费额度的使用量按月扣费，直到取消。
 
-本轮没有提交付款信息，也没有勾选扣费授权。虽然用户已确认唯一允许邮箱，但这不等于授权潜在账单扣费。因此 Access 应用和策略尚未创建。
+本轮未提交付款信息，也未勾选扣费授权。用户决定不采用 Cloudflare Access，改为 TeamWork 应用内认证，因此不再继续 Zero Trust 激活。
 
 ## 4. 构建与观测
 
@@ -53,15 +53,15 @@ Dashboard 的 Zero Trust Free 激活页面显示基础费用为 $0/月、最多 
 
 ## 5. 后续执行顺序
 
-1. 先核查是否存在不要求绑定付款方式/超额扣费授权的受支持 Access 启用路径；不得绕过 Cloudflare 计费授权。
-2. 若仍必须授权潜在扣费，暂停 Zero Trust 激活，等待用户对该具体财务授权作出明确决定。
-3. Access 策略仅允许 `960441337@qq.com`。
-4. 验证未授权请求被拒绝、授权用户可通过 Access。
-5. 再设置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES`，并仅开启受保护的 `workers.dev`；Preview URLs 继续关闭。
-6. 执行远程 SSR、POST、D1 CRUD、Session、双用户隔离、并发 Token 轮换测试。
+1. 完成应用内账号认证设计：密码派生算法、管理员初始化、密码重置、登录限流。
+2. 将模拟用户 ID Session 路由从公网构建中移除或严格隔离为仅本地测试。
+3. 实现登录/登出、用户禁用、会话撤销和权限中间件。
+4. 完成 CSRF、Origin 校验、登录限流、审计日志和安全错误响应测试。
+5. 完成应用认证安全验收后，再开放受控的 `workers.dev`；Preview URLs 继续关闭。
+6. 执行远程 SSR、POST、D1 CRUD、真实登录、双用户隔离、并发 Token 轮换测试。
 7. 获取平台 CPU、请求和 D1 使用量证据，核查 Free 计划额度。
 8. 更新 Phase 0 验收矩阵；全部门槛通过后才宣布 Phase 0 完成。
 
 ## 6. 当前阻塞项
 
-唯一外部阻塞是 Cloudflare Zero Trust Free 激活页面要求提供付款方式并授权潜在超额月度扣费。未得到用户对该财务授权的明确批准前，不继续提交激活表单，不开放公网入口。
+当前不再有 Zero Trust 财务授权待办。新的主要技术卡点是应用内密码哈希算法在 Cloudflare Workers CPU 限额下的安全性与可行性，以及当前模拟用户 ID 路由不能暴露到公网。
