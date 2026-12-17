@@ -4,7 +4,7 @@ use topcoat::{
     asset::{AssetConfig, RouterBuilderAssetExt},
     context::Cx,
     router::{
-        Router, RouterBuilderDiscoverExt, RouterBuilderRuntimeExt,
+        Router, RouterBuilderDiscoverExt, RouterBuilderRuntimeExt, module_router,
         content::Form,
         page, route,
     },
@@ -19,7 +19,7 @@ use topcoat::{
 /// # 返回
 /// 已注册页面、服务端路由和运行时能力的路由器。
 pub fn router(assets: AssetConfig) -> Router {
-    topcoat::router::module_router!()
+    module_router!()
         .discover()
         .assets(assets)
         .runtime()
