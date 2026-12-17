@@ -63,7 +63,9 @@
 | TeamWork POC #17–#18 | 已取消 | 列表变量重命名和 CI 锁文件生成逻辑调整期间，被后续提交替代 |
 | TeamWork POC #19 | PASS | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration，以及 Session Cookie、TokenHash、双用户隔离、Token 轮换、退出撤销和过期拒绝全部通过 |
 | TeamWork POC #20 | 已取消 | 增加并发隔离测试后，后续提交继续加入 D1 备份恢复验证 |
-| TeamWork POC #21 | PASS | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration、SSR、CRUD、Batch、乐观锁、Session Cookie/TokenHash、双用户隔离、并发请求隔离、Token 轮换/退出/过期，以及 D1 SQL 导出恢复和三张业务表逐行一致性比较全部通过 |
+| TeamWork POC #21 | PASS | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration、CRUD/Batch/回滚/乐观锁、Session 生命周期、42 个交错并发用户隔离请求、D1 SQL 导出恢复和逐表数据比较全部通过 |
+| TeamWork POC #22 | 已取消 | Session Token 并发轮换改为单条条件 UPDATE，并加入 20 个并发请求竞争测试；后续加入真实浏览器测试后被替代 |
+| TeamWork POC #23 | 排队中 | 加入 Playwright Chromium 真实浏览器交互、浏览器 Cookie/Session 测试，并回归 Token 并发轮换与 D1 备份恢复 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
