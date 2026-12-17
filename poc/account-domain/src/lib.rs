@@ -237,9 +237,8 @@ pub enum ManagerRelationError {
 #[cfg(test)]
 mod tests {
     use super::{
-        AccountActor, AccountPolicyError, AccountRole, AccountStatus,
-        CreateAccountCommand, ManagerRelationError, Permission, PermissionGrant,
-        authorize_account_creation,
+        AccountActor, AccountPolicyError, AccountRole, AccountStatus, CreateAccountCommand,
+        ManagerRelationError, Permission, PermissionGrant, authorize_account_creation,
         validate_manager_change,
     };
     use std::collections::{HashMap, HashSet};
@@ -326,12 +325,7 @@ mod tests {
         request.team_id = Some(20);
 
         assert_eq!(
-            authorize_account_creation(
-                &actor,
-                &request,
-                &active_teams(),
-                &active_users()
-            ),
+            authorize_account_creation(&actor, &request, &active_teams(), &active_users()),
             Err(AccountPolicyError::PermissionDenied)
         );
     }
