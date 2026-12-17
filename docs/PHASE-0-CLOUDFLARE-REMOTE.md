@@ -49,25 +49,28 @@ Cloudflare Workers Builds 官方配置允许指定 Root directory；当前首次
 
 - Workers Builds 的 Build command 与 Wrangler `build.command` 是两套不同配置。Build command 只安装锁定依赖；Deploy command 执行 `wrangler deploy`，由 Wrangler 调用项目 `build.command` 编译 Topcoat Worker，避免重复构建。
 - Cloudflare 官方文档说明 Workers Builds 不会把 Wrangler `build.command` 当作 CI Build command；必须在 Dashboard 单独配置 Build command。
-- `npm run deploy:phase0` 指向专用脚本，部署隔离的 `phase0` 环境并应用远程 D1 migrations；不得使用默认环境。
+- `npm run deploy:phase0` 指向专用脚本，先应用远程 D1 migrations，成功后才部署隔离的 `phase0` Worker；不得使用默认环境。
 - 如果创建完成后能在 Settings → Builds 设置 Root directory，建议改为 `poc/topcoat-worker`，届时 Build command 可简化为 `npm ci --no-audit --no-fund`，Deploy command 可简化为 `npm run deploy:phase0`。
 - 不配置 Cloudflare API Token；Workers Builds 默认管理构建部署凭据。
 
 官方文档：
 - Workers Builds 配置：https://developers.cloudflare.com/workers/ci-cd/builds/configuration/
 - Wrangler 环境：https://developers.cloudflare.com/workers/wrangler/environments/
-- D1 自动创建与绑定：https://developers.cloudflare.com/workers/wrangler/configuration/
+- D1 创建与绑定：https://developers.cloudflare.com/d1/get-started/
+- D1 Wrangler 配置：https://developers.cloudflare.com/workers/wrangler/configuration/
 
 ## 4. 远程 D1 隔离策略
 
-本项目已在 Wrangler `env.phase0` 中定义独立远程绑定：
+必须先通过 Cloudflare Dashboard → Storage & databases → D1 SQL Database → Create 创建数据库 `teamwork-phase0-poc`。创建完成后复制其 UUID，填入 `poc/topcoat-worker/wrangler.jsonc` 的 `env.phase0.d1_databases[0].database_id`，替换占位值 `SET_AFTER_CREATING_PHASE0_D1`，再提交 GitHub。
+
+本项目在 Wrangler `env.phase0` 中定义独立远程绑定：
 
 - Worker：`teamwork-topcoat-poc-phase0`
 - Database：`teamwork-phase0-poc`
 - Binding：`DB`
 - Migration directory：`migrations`
 
-该环境省略 `database_id`，使用 Wrangler 支持的远程资源自动创建机制。部署时 Cloudflare 会创建对应 D1；资源 ID 由 Cloudflare 管理，不会自动写回 GitHub 仓库。
+`database_id` 是 Wrangler D1 绑定的必填字段。当前配置使用明确的占位值 `SET_AFTER_CREATING_PHASE0_D1`，部署脚本会在执行前拒绝该占位值。必须先在 Cloudflare Dashboard 手动创建 `teamwork-phase0-poc` 数据库，再将 Cloudflare 返回的 UUID 写入 `env.phase0.d1_databases[0].database_id`。D1 database_id 不是密码，可以保存在仓库配置中。
 
 重要隔离点：
 
@@ -83,13 +86,13 @@ Cloudflare Workers Builds 官方配置允许指定 Root directory；当前首次
 2. 用户在创建向导中确认项目名称为 `teamwork-topcoat-poc`；本仓库配置会部署独立的 `teamwork-topcoat-poc-phase0` Worker。
 3. 用户确认 Cloudflare 账户处于 Free 计划且没有启用付费资源；不启用 R2，不绑定自定义域名。
 4. 在 Workers Builds 中填写本文件第 3 节的 Build command 和 Deploy command。首次创建向导没有 Root directory 字段时，命令中的 `cd poc/topcoat-worker` 会定位到项目目录。
-5. 首次部署会自动创建隔离的 Phase 0 D1；部署脚本随后执行远程 migrations。首次部署完成后检查 Worker 与 D1 均为预期名称。
+5. 在 Cloudflare Dashboard 手动创建 `teamwork-phase0-poc` D1，将数据库 UUID 写入 Wrangler `phase0` 环境并提交；确认 GitHub Actions 通过后，部署脚本会先应用远程 migrations，再发布 Worker。
 6. 从浏览器验证 SSR、POST、CRUD、Session 生命周期和双用户隔离；只使用合成测试数据。
 7. 通过 Cloudflare Observability / Workers Logs 记录各典型请求 CPU 时间；本地耗时不能替代 CPU 指标。
 8. 在隔离测试库中执行并发读写、Token 轮换竞争、SQL 导出和恢复演练。
 9. 对照 Phase 0 测试矩阵记录远程证据；远程 CPU、D1 额度或兼容性不满足门槛时，不进入业务开发。
 
-注意：首次部署脚本先发布 Worker 以触发 D1 自动创建，再应用 migrations。因此新 Worker 初次发布至 migration 完成之间可能短暂无法正常执行 D1 路由；此时不应向任何用户开放或录入真实数据。
+注意：部署脚本采用先迁移、后发布顺序。迁移失败时不会发布新 Worker，避免新版本运行时访问尚未创建的表。
 
 ## 6. 必须人工授权的卡点
 
@@ -97,10 +100,10 @@ Cloudflare Workers Builds 官方配置允许指定 Root directory；当前首次
 
 - Cloudflare Dashboard 登录及 GitHub App 授权。
 - 创建 Cloudflare Worker。
-- 首次授权部署时自动创建隔离的 Phase 0 D1 数据库。
+- 在 Cloudflare Dashboard 创建隔离的 Phase 0 D1 数据库，并将 UUID 配置到 Wrangler。
 - 首次远程部署。
 
-**当前需要用户完成的最小动作：** 在 Cloudflare Dashboard 中继续当前 Workers Builds 创建向导，确认 GitHub App 已获准访问 `yitao2/tasks-manager`。按第 3 节填写构建命令和部署命令。点击「部署」会触发首次远程 Worker 部署，并自动创建隔离的 Phase 0 D1；因此在点击前请确认账户处于 Free 计划，且页面没有要求启用付费订阅或添加付费资源。若出现任何付款、升级套餐或不明确的资源费用提示，先暂停并截图。
+**当前需要用户完成的动作：** 先在 Cloudflare Dashboard 创建 `teamwork-phase0-poc` D1 数据库，并将其 UUID 提供给我（或自行按上述路径写入仓库）。然后在 Workers Builds 创建向导中配置 Build command 和 Deploy command。点击部署前确认账户处于 Free 计划，且页面没有要求启用付费订阅或添加付费资源；若出现付款、升级套餐或不明确的资源费用提示，先暂停并截图。
 
 若 Cloudflare 账户尚未启用 Workers Builds GitHub 集成，替代方案是 GitHub Actions + Cloudflare API Token；但该方案需要在 Cloudflare 创建具备最小权限的 Token，并将其保存为 GitHub Actions Secret。当前优先采用 Workers Builds，避免在 GitHub 保存 Cloudflare Token。
 
