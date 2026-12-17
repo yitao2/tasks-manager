@@ -17,7 +17,7 @@
 |---|---|---|
 | Argon2id | m=19 MiB, t=2, p=1 | OWASP 推荐基线之一 |
 | scrypt | N=2^17, r=8, p=1 | OWASP 推荐基线之一，内存可能接近 Workers isolate 限额 |
-| PBKDF2-HMAC-SHA256 | 600,000 iterations | 作为待验证候选；最终适用性需结合安全合规要求确认 |
+| PBKDF2-HMAC-SHA256 | 600,000 iterations | 通过 Workers 原生 Web Crypto `deriveBits` 验证；最终适用性需结合安全合规要求确认 |
 
 参数不得为了适应免费 CPU/内存限制而擅自降低。
 
@@ -33,7 +33,7 @@ npm install
 npm run build
 ```
 
-本地测试验证候选算法的正确执行、输出长度、确定性和 salt 区分性。Worker `/` 入口只执行合成向量，并报告墙钟时间，不代表平台 CPU 指标。
+本地测试验证候选算法的正确执行、输出长度、确定性和 salt 区分性。Worker 路由分别为 `/bench/argon2id`、`/bench/scrypt`、`/bench/pbkdf2-webcrypto`，每个请求只执行一种算法，避免多种 KDF 的资源成本相互污染。PBKDF2 使用 Workers 原生 Web Crypto。所有路由只执行合成向量并报告墙钟时间，不代表平台 CPU 指标。
 
 ## 后续验收
 
