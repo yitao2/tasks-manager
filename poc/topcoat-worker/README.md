@@ -71,11 +71,11 @@ cargo audit --file Cargo.lock
 仅在用户明确授权后，使用独立的 `phase0` 环境：
 
 ```bash
-npm ci --no-audit --no-fund
+bash scripts/cloudflare-build.sh
 npm run deploy:phase0
 ```
 
-远程 D1 `teamwork-phase0-poc` 已由用户创建，UUID 已配置在 `wrangler.jsonc` 的 `env.phase0.d1_databases[0].database_id`。脚本会校验部署许可和 UUID，先检查数据库并应用远程 migrations，成功后才部署 `teamwork-topcoat-poc-phase0`。该环境只包含 `DB` 绑定，不包含本地恢复库 `DB_RESTORE`。
+远程 D1 `teamwork-phase0-poc` 已由用户创建，UUID 已配置在 `wrangler.jsonc` 的 `env.phase0.d1_databases[0].database_id`。Workers Builds 的 `scripts/cloudflare-build.sh` 会安装 Rust 1.98.1、Wasm target 和 npm 依赖。部署脚本会校验部署许可和 UUID，先检查数据库并应用远程 migrations，成功后才部署 `teamwork-topcoat-poc-phase0`。该环境只包含 `DB` 绑定，不包含本地恢复库 `DB_RESTORE`。
 
 **安全边界：** 当前 POC 的 Session 创建入口接受模拟用户 ID，不执行真实账号认证。远程 Worker 仅用于短期技术验证，只能写入合成数据，不得用于生产或存储真实个人数据。验证结束后是否保留/删除远程资源由用户决定。
 
