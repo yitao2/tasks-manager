@@ -1,0 +1,14 @@
+{
+  "name": "teamwork-auth-benchmark",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "worker-build --release",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.142.0"
+  },
+  "packageManager": "npm@12.1.0"
+}
