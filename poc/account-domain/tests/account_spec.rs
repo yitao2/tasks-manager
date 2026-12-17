@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use teamwork_account_domain::{
     AccountActor, AccountPolicyError, AccountRole, AccountStatus, ActorKind, CreateAccountCommand,
-    ManagerRelationError, Permission, authorize_account_creation, validate_manager_change,
+    ManagerRelationError, Permission, PermissionGrant, authorize_account_creation, validate_manager_change,
 };
 
 fn team_leader() -> AccountActor {
@@ -10,7 +10,10 @@ fn team_leader() -> AccountActor {
         status: AccountStatus::Active,
         kind: ActorKind::TeamLeader,
         managed_team_ids: HashSet::from([100]),
-        permissions: HashSet::from([Permission::CreateDirectReport]),
+        permissions: HashSet::from([PermissionGrant {
+            permission: Permission::CreateDirectReport,
+            team_id: Some(100),
+        }]),
     }
 }
 
