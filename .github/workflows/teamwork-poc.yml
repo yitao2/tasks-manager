@@ -11,6 +11,7 @@ on:
       - "poc/topcoat-worker/package-lock.json"
       - "poc/topcoat-worker/wrangler.jsonc"
       - "poc/topcoat-worker/src/**"
+      - "poc/topcoat-worker/scripts/**"
       - "poc/topcoat-worker/migrations/**"
   workflow_dispatch:
 
@@ -62,6 +63,10 @@ jobs:
       - name: Install TeamWork POC dependencies
         working-directory: poc/topcoat-worker
         run: npm install --no-audit --no-fund
+
+      - name: Install Chromium for browser smoke tests
+        working-directory: poc/topcoat-worker
+        run: npx playwright install --with-deps chromium
 
       - name: Build TeamWork Rust Topcoat Worker
         working-directory: poc/topcoat-worker

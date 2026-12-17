@@ -15,6 +15,7 @@
 
 - Rust 编译为 `wasm32-unknown-unknown`。
 - Topcoat SSR 首页与 POST 服务端路由。
+- Playwright Chromium 真实浏览器表单交互与 Cookie/Session 验证。
 - Cloudflare 官方 Worker D1 Binding。
 - D1 参数绑定、CRUD、Batch、Batch 失败回滚。
 - 带版本条件的乐观锁更新。
