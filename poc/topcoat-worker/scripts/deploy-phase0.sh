@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Workers Builds 的 Build 与 Deploy 命令运行于不同 shell；显式恢复 rustup PATH。
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+
 if [[ "${TEAMWORK_REMOTE_DEPLOY_APPROVED:-}" != "YES" ]]; then
   echo "拒绝远程部署：需要在 Cloudflare Builds 中显式设置 TEAMWORK_REMOTE_DEPLOY_APPROVED=YES。"
   exit 64
