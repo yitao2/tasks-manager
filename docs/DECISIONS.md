@@ -92,3 +92,13 @@
 - 决策：改为单条条件 UPDATE，在同一 SQL 语句中将旧 TokenHash 原子替换为新 TokenHash，并同时约束旧 TokenHash、user_id、expires_at_ms > now；必须检查 changes == 1。零行更新视为会话已失效或已被其他请求轮换。
 - 原因：D1 单条 SQL 是原子执行边界；条件更新可将“验证旧会话”和“消费旧 Token”合并为数据库条件，避免 TOCTOU 窗口。
 - 验收：多个并发请求使用同一旧 Cookie 轮换时，最多一个请求成功；旧 Token 失效；只有成功响应对应的新 Token 可通过 D1 校验。
+
+## DEC-0012：从 Cargo 锁文件中移除已撤回的依赖版本
+
+- 日期：2026-12-17
+- 状态：待更新锁文件并重新验证
+- 发现：POC #19 的 Cargo 输出警告锁文件包含已撤回版本：`serde/serde_core/serde_derive 1.0.229`、`pin-project-lite 0.2.17`、`yoke-derive 0.8.3`。
+- 风险判断：`serde 1.0.229` 的撤回与 MSRV resolver 兼容问题有关；`pin-project-lite` 旧版本的撤回涉及宏检查缺陷，可能破坏 Pin/Drop 安全约束；`yoke-derive 0.8.3` 也已被撤回。撤回不等同于 RustSec 安全公告，但不应继续保留可替代的已撤回版本。
+- 决策：通过精确的 `cargo update -p ... --precise ...` 更新锁文件中的相关传递依赖，不修改直接依赖约束；随后执行 Wasm 构建、Clippy 和依赖审计。
+- 目标版本：serde 系列 1.0.230、pin-project-lite 0.2.19、yoke-derive 0.8.4（以 crates.io 当前兼容版本及实际解析结果为准）。
+- 验收：锁文件不再包含上述已撤回版本；完整 CI 通过；cargo audit 不报告未处理的安全漏洞。
