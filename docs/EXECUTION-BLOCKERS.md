@@ -130,6 +130,18 @@
 - 用户决策：无。
 - 状态：已关闭（2026-12-17），验证提交：`be1db74c6ac636121d457eb3d7f1bf05f3ee57b4`。
 
+### BLK-011：账号角色存在重复事实来源，需冻结 RBAC 规范化方式
+
+- 等级：B1（数据模型决策；不阻塞任务领域和 KDF 工作）
+- 阶段：P0-C / P0-E
+- 现状：总体设计同时出现 `users.global_role`、`team_members.role`、`project_members.role`，专项设计又引入 `roles / permissions / user_roles / role_permissions`。若全部保留，角色变更可能造成多处状态不一致。
+- 已形成方案文档：`docs/ACCOUNT-D1-SCHEMA-DRAFT.md`。
+- 方案 A：统一 RBAC 表为授权唯一事实来源；`user_roles` 支持 global/team/project scope；team_members/project_members 只表达成员关系；移除 global_role 和成员表 role。
+- 方案 B：删除 roles/permissions 关联表，角色固定为 users.global_role、team_members.role、project_members.role，由代码内权限映射负责授权。
+- 推荐：A。它与已确定的细粒度 `user:create:direct_report`、资源 scope、未来委派需求更一致，避免多套权限事实；角色数量有限，可通过 seed 固定系统角色，不需要提供用户自定义角色 UI。
+- 影响：账号 D1 migration 和角色 API 在冻结前暂缓；认证 Session、任务领域和项目领域可继续。
+- 用户决策：在 P0-E migration 实现前确认 A/B；目前不阻塞其他工作。
+
 ## 决策记录
 
 | 日期 | 卡点 | 决策 | 结果 |
