@@ -76,7 +76,7 @@
 - 验证要求：检查 Cookie 的 Host 前缀、Secure、HttpOnly、SameSite=Lax、Path=/；验证用户隔离、Token 轮换、退出撤销和过期拒绝。
 - 范围限制：当前 /test/session/start 使用模拟 user_id，不执行真实密码认证；不能视为完整登录实现。
 
-## DEC-0009：远程部署前移除或隔离 POC 测试会话入口
+## DEC-0010：远程部署前移除或隔离 POC 测试入口
 
 - 日期：2026-12-17
 - 状态：待远程部署前执行
