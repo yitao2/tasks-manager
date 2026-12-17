@@ -5,6 +5,9 @@
 use argon2::{Algorithm, Argon2, Params as Argon2Params, Version};
 use sha2::Sha256;
 
+#[cfg(target_arch = "wasm32")]
+mod runtime;
+
 /// 密码派生算法候选。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum KdfAlgorithm {
