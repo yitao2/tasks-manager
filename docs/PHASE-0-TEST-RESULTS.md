@@ -2,7 +2,7 @@
 
 > 日期：2026-12-17  
 > 当前阶段：本地 Rust/Wasm、D1、Session、并发隔离、并发 Token 轮换、SQL/XSS/CSRF 安全回归、npm/RustSec 审计、真实 Chromium 浏览器和备份恢复均已通过；远程 Worker/CPU 与正式认证待执行  
-> 总体状态：IN_PROGRESS（TeamWork POC #29 全部本地 CI 步骤通过；Run #30 正在验证 npm ci 可复现安装；远程部署、生产认证和 Adapter 长期选型仍未验收）
+> 总体状态：IN_PROGRESS（TeamWork POC #30 全部本地 CI 步骤通过；Run #31 将验证 npm 12.1.0 固定、64 位 D1 ID 和最小权限 CI；远程部署、生产认证和 Adapter 长期选型仍未验收）
 
 ## P0-A：环境与仓库检查
 
@@ -70,7 +70,7 @@
 | TeamWork POC #25 | 已取消 | 增加 SQL 特殊字符、XSS/CSRF 和 npm audit 检查期间，被后续依赖修复提交替代 |
 | TeamWork POC #26 | 失败 | npm audit 检出 6 项 High（sharp、undici、ws 传递依赖）；通过固定修复版本的 npm overrides 处理，未关闭审计 |
 | TeamWork POC #27 | PASS | npm audit 报告 0 vulnerabilities；Wasm Release、Clippy、D1 Migration、SQL 特殊字符参数绑定、XSS 输出转义、跨 Origin POST 拒绝、20 路并发 Token 轮换、Playwright 浏览器、D1 数据/表结构/索引恢复比对全部通过 |
-| TeamWork POC #29 | PASS | Node.js 24.15.0；Rust/Wasm、Clippy、npm audit（0 vulnerabilities）、cargo audit（0 漏洞，1 条 chrono 未维护 warning）、D1、Session、SQL/XSS/CSRF、Chromium、D1 导出恢复全部通过 |\n| TeamWork POC #30 | 执行中 | 将依赖安装从 `npm install` 改为 `npm ci`，验证严格使用 package-lock.json 的可复现安装 |\n| TeamWork POC #28 | PASS | cargo-audit 0.23.0 扫描 210 个 Rust crate，无漏洞；存在 1 条允许的未维护警告 RUSTSEC-2026-0543（chrono 0.4.46，由 worker 0.8.7 引入，见 DEC-0016）。Wasm、Clippy、D1 Migration、完整 smoke 和 D1 恢复全部通过 |
+| TeamWork POC #29 | PASS | Node.js 24.15.0；Rust/Wasm、Clippy、npm audit（0 vulnerabilities）、cargo audit（0 漏洞，1 条 chrono 未维护 warning）、D1、Session、SQL/XSS/CSRF、Chromium、D1 导出恢复全部通过 |\n| TeamWork POC #30 | PASS | `npm ci` 安装、npm audit、Rust/Wasm、Clippy、RustSec、D1、Session、Playwright、SQL/XSS/CSRF 和 D1 导出恢复全部通过 |\n| TeamWork POC #31 | 待执行 | 固定 npm 12.1.0；D1 64 位 ID/user_id 参数绑定；GitHub Actions 最小写权限与 Action SHA 固定 |\n| TeamWork POC #28 | PASS | cargo-audit 0.23.0 扫描 210 个 Rust crate，无漏洞；存在 1 条允许的未维护警告 RUSTSEC-2026-0543（chrono 0.4.46，由 worker 0.8.7 引入，见 DEC-0016）。Wasm、Clippy、D1 Migration、完整 smoke 和 D1 恢复全部通过 |
 
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
@@ -109,9 +109,9 @@ Run #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangle
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。POC #28 已通过 npm audit（0 vulnerabilities）、cargo-audit（0 漏洞，另有 1 条 chrono 未维护 warning）、Rust/Wasm Release、Clippy、D1 Migration、SSR/POST、CRUD、SQL 特殊字符参数绑定、Batch/失败回滚、乐观锁、Session Cookie/TokenHash、双用户隔离、20 路并发 Token 轮换、XSS/CSRF、Playwright Chromium 浏览器和 D1 导出恢复（表结构、索引及三张业务表数据一致）。该结果仅证明本地 Wrangler/workerd 行为，不代表远程 D1、远程 Worker CPU 或正式认证已通过。
+TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。POC #30 已通过 npm audit（0 vulnerabilities）、cargo-audit（0 漏洞，另有 1 条 chrono 未维护 warning）、Rust/Wasm Release、Clippy、D1 Migration、SSR/POST、CRUD、SQL 特殊字符参数绑定、Batch/失败回滚、乐观锁、Session Cookie/TokenHash、双用户隔离、20 路并发 Token 轮换、XSS/CSRF、Playwright Chromium 浏览器和 D1 导出恢复（表结构、索引及三张业务表数据一致）。该结果仅证明本地 Wrangler/workerd 行为，不代表远程 D1、远程 Worker CPU 或正式认证已通过。
 
-### Run #29 额外观察
+### Run #30 额外观察
 
 - npm audit 报告 0 vulnerabilities。通过 npm overrides 固定 sharp 0.35.5、undici 7.30.4、ws 8.23.0，保留 Adapter 对 Wrangler 4.142.0 的精确 peer 约束。
 - cargo audit 扫描 210 个 crate，没有漏洞；唯一 warning 是 chrono 0.4.46 unmaintained（RUSTSEC-2026-0543），由 worker 0.8.7 引入，当前没有 fixed upgrade，详见 DEC-0016。

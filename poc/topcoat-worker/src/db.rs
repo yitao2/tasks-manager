@@ -52,10 +52,11 @@ pub async fn create_item(cx: &Cx, name: &str) -> Result<i64> {
 }
 
 /// 通过版本条件更新记录；旧版本更新影响零行，表示发生并发冲突。
-pub async fn update_item(cx: &Cx, id: i32, expected_version: i32, name: &str) -> Result<usize> {
+pub async fn update_item(cx: &Cx, id: i64, expected_version: i32, name: &str) -> Result<usize> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let name = D1Type::Text(name);
-    let id = D1Type::Integer(id);
+    let id = id.to_string();
+    let id = D1Type::Text(id.as_str());
     let version = D1Type::Integer(expected_version);
     let result = db
         .prepare(
@@ -73,9 +74,10 @@ pub async fn update_item(cx: &Cx, id: i32, expected_version: i32, name: &str) ->
 }
 
 /// 删除指定验证记录，并返回实际删除行数。
-pub async fn delete_item(cx: &Cx, id: i32) -> Result<usize> {
+pub async fn delete_item(cx: &Cx, id: i64) -> Result<usize> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
-    let id = D1Type::Integer(id);
+    let id = id.to_string();
+    let id = D1Type::Text(id.as_str());
     let result = db
         .prepare("DELETE FROM poc_items WHERE id = ?")
         .bind_refs([&id])?
@@ -171,7 +173,7 @@ fn ensure_success(result: &worker::D1Result) -> Result<()> {
 /// Session 关联的测试用户记录。
 #[derive(Deserialize)]
 struct SessionUser {
-    user_id: i32,
+    user_id: i64,
 }
 
 /// Session 用户私有记录。
@@ -184,10 +186,11 @@ pub struct PocUserItem {
 }
 
 /// 持久化 Session TokenHash、用户 ID 和过期时间。
-pub async fn store_session(cx: &Cx, user_id: i32, session: &Session) -> Result<()> {
+pub async fn store_session(cx: &Cx, user_id: i64, session: &Session) -> Result<()> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let token_hash = D1Type::Blob(&session.token_hash[..]);
-    let user_id = D1Type::Integer(user_id);
+    let user_id = user_id.to_string();
+    let user_id = D1Type::Text(user_id.as_str());
     let expires_at = D1Type::Real(epoch_millis(session.expires_at));
     let created_at = D1Type::Real(epoch_millis(SystemTime::now()));
     let result = db
@@ -202,7 +205,7 @@ pub async fn store_session(cx: &Cx, user_id: i32, session: &Session) -> Result<(
 }
 
 /// 根据当前请求 Cookie 的 TokenHash 查询有效用户。
-pub async fn current_session_user(cx: &Cx) -> Result<Option<i32>> {
+pub async fn current_session_user(cx: &Cx) -> Result<Option<i64>> {
     let Some(hash) = topcoat::session::token_hash(cx).await? else {
         return Ok(None);
     };
@@ -263,12 +266,13 @@ pub async fn rotate_session(
     cx: &Cx,
     revoked: &TokenHash,
     session: &Session,
-    user_id: i32,
+    user_id: i64,
 ) -> Result<()> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let old_hash = D1Type::Blob(&revoked[..]);
     let new_hash = D1Type::Blob(&session.token_hash[..]);
-    let user_id = D1Type::Integer(user_id);
+    let user_id = user_id.to_string();
+    let user_id = D1Type::Text(user_id.as_str());
     let expires_at = D1Type::Real(epoch_millis(session.expires_at));
     let created_at = D1Type::Real(epoch_millis(SystemTime::now()));
     let now = D1Type::Real(epoch_millis(SystemTime::now()));
@@ -292,9 +296,10 @@ pub async fn rotate_session(
 }
 
 /// 为指定用户创建一条私有测试记录。
-pub async fn create_user_item(cx: &Cx, user_id: i32, name: &str) -> Result<()> {
+pub async fn create_user_item(cx: &Cx, user_id: i64, name: &str) -> Result<()> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
-    let user_id = D1Type::Integer(user_id);
+    let user_id = user_id.to_string();
+    let user_id = D1Type::Text(user_id.as_str());
     let name = D1Type::Text(name);
     let created_at = D1Type::Real(epoch_millis(SystemTime::now()));
     let result = db
@@ -309,7 +314,8 @@ pub async fn create_user_item(cx: &Cx, user_id: i32, name: &str) -> Result<()> {
 /// 只查询指定用户自己的私有测试记录。
 pub async fn list_user_items(cx: &Cx, user_id: i32) -> Result<Vec<PocUserItem>> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
-    let user_id = D1Type::Integer(user_id);
+    let user_id = user_id.to_string();
+    let user_id = D1Type::Text(user_id.as_str());
     let result = db
         .prepare("SELECT id, name FROM poc_user_items WHERE user_id = ? ORDER BY id DESC LIMIT 50")
         .bind_refs([&user_id])?

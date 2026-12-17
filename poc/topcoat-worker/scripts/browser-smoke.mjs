@@ -38,7 +38,7 @@ try {
   const contextB = await browser.newContext();
 
   const startA = await contextA.request.post(`${baseUrl}/test/session/start`, {
-    form: { user_id: "71" },
+    form: { user_id: "2147483648" },
   });
   const startB = await contextB.request.post(`${baseUrl}/test/session/start`, {
     form: { user_id: "72" },
@@ -58,7 +58,7 @@ try {
   const pageB = await contextB.newPage();
   await pageA.goto(`${baseUrl}/test/session`);
   await pageB.goto(`${baseUrl}/test/session`);
-  assert.match(await pageA.locator("body").innerText(), /当前会话用户：71/);
+  assert.match(await pageA.locator("body").innerText(), /当前会话用户：2147483648/);
   assert.match(await pageB.locator("body").innerText(), /当前会话用户：72/);
 
   await contextA.request.post(`${baseUrl}/test/session/items`, {
@@ -91,7 +91,7 @@ try {
   assert.match(await oldTokenResponse.text(), /无有效会话/);
 
   await pageA.goto(`${baseUrl}/test/session`);
-  assert.match(await pageA.locator("body").innerText(), /当前会话用户：71/);
+  assert.match(await pageA.locator("body").innerText(), /当前会话用户：2147483648/);
 
   const stop = await contextA.request.post(`${baseUrl}/test/session/stop`);
   assert.equal(stop.status(), 200);

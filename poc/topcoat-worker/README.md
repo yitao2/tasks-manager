@@ -17,11 +17,11 @@
 - Topcoat SSR 首页与 POST 服务端路由。
 - Playwright Chromium 真实浏览器表单交互与 Cookie/Session 验证。
 - Cloudflare 官方 Worker D1 Binding。
-- D1 参数绑定、CRUD、Batch、Batch 失败回滚。
+- D1 参数绑定、CRUD、Batch、Batch 失败回滚；验证超过 i32 上限的 64 位 ID。
 - 带版本条件的乐观锁更新。
 - Topcoat Session Token 与 D1 TokenHash 持久化。
 - Cookie 属性、用户数据隔离、Token 轮换、退出撤销和过期检查。
-- 双用户交错并发请求隔离。
+- 双用户交错并发请求隔离；验证超过 i32 上限的 user_id。
 - D1 SQL 导出、恢复到独立本地数据库和逐表数据比对。
 - Rust 格式检查与 Clippy。
 
@@ -29,12 +29,12 @@ Session 测试通过模拟用户 ID 建立测试会话，仅用于验证会话�
 
 ## 本地运行
 
-需要 Node.js 24.15.0、npm、Rust 1.98.1、`wasm32-unknown-unknown` target 和 Linux 构建依赖。
+需要 Node.js 24.15.0、npm 12.1.0、Rust 1.98.1、`wasm32-unknown-unknown` target 和 Linux 构建依赖。
 
 安装依赖：
 
 ```bash
-npm ci
+npx --yes npm@12.1.0 ci
 npx playwright install chromium
 ```
 

@@ -182,8 +182,8 @@
 ## DEC-0017：D1 64 位整数主键必须绕开 D1Type::Integer 的 i32 限制
 
 - 日期：2026-12-17
-- 状态：已识别；下一轮 D1 POC 增加跨越 i32 上限的实测
+- 状态：已识别并安排 Run #31 验证
 - 发现：SQLite 的 INTEGER PRIMARY KEY 是有符号 64 位整数；workers-rs 0.8.7 和 0.9.0 的 D1Type::Integer 都只接受 i32。当前 POC 查询结果用 i64，但更新/删除表单仍用 i32，造成读写 ID 类型范围不一致。
-- 决策：业务 ID 在 Rust 层统一使用 i64；向 D1 绑定 ID 时使用十进制字符串参数，让 SQLite INTEGER 列的数值亲和性完成转换，禁止 `as i32` 截断。版本号等明确限制为 i32 的字段仍可使用 D1Type::Integer。
+- 决策：业务 ID 与 user_id 在 Rust 层统一使用 i64；向 D1 绑定 ID 时使用十进制字符串参数，让 SQLite INTEGER 列的数值亲和性完成转换，禁止 `as i32` 截断。版本号等明确限制为 i32 的字段仍可使用 D1Type::Integer。
 - 验证：下一轮本地 Wrangler D1 测试插入 ID=2147483648（超过 i32::MAX），经 Rust Worker 更新和删除；验证索引查找和 changes 元数据正确。
 - 上游源码：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/d1/mod.rs>、<https://github.com/cloudflare/workers-rs/blob/v0.9.0/worker/src/d1/mod.rs>。

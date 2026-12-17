@@ -228,7 +228,7 @@ async fn batch_rollback_check(cx: &Cx) -> Result<impl View> {
 
 #[derive(Deserialize)]
 struct UpdateItemForm {
-    id: i32,
+    id: i64,
     version: i32,
     name: String,
 }
@@ -263,7 +263,7 @@ async fn update_item(cx: &Cx, Form(form): Form<UpdateItemForm>) -> Result<impl V
 
 #[derive(Deserialize)]
 struct DeleteItemForm {
-    id: i32,
+    id: i64,
 }
 
 /// 删除指定 D1 验证记录。
@@ -290,7 +290,7 @@ async fn delete_item(cx: &Cx, Form(form): Form<DeleteItemForm>) -> Result<impl V
 
 #[derive(Deserialize)]
 struct TestSessionStartForm {
-    user_id: i32,
+    user_id: i64,
 }
 
 #[derive(Deserialize)]

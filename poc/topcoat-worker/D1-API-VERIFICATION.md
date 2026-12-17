@@ -36,7 +36,7 @@ let db = topcoat_cloudflare::env(cx).d1("DB")?;
 - `D1PreparedStatement::all()`
 - `D1PreparedStatement::run()`
 
-`bind_refs` 使用 `D1Type`，支持 Null、Real、Integer、Text、Boolean 和 Blob。注意 `worker 0.8.7` 的 `D1Type::Integer` 参数类型是 `i32`，若业务主键未来需要超过 `i32` 范围，需明确采用安全范围内的数值转换方案，不要直接截断。该版本文档说明支持匿名 `?` 和顺序编号参数 `?NNNN`，不支持命名参数。
+`bind_refs` 使用 `D1Type`，支持 Null、Real、Integer、Text、Boolean 和 Blob。注意 `worker 0.8.7` 的 `D1Type::Integer` 参数类型是 `i32`，而 SQLite INTEGER 主键是 64 位。TeamWork Rust 层统一使用 `i64`，ID 参数以十进制字符串绑定到 INTEGER 列，利用 SQLite 数值亲和性转换，避免截断；Run #31 将实测超过 `i32::MAX` 的更新和删除。该版本文档说明支持匿名 `?` 和顺序编号参数 `?NNNN`，不支持命名参数。
 
 ### 2.3 结果读取
 
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 7. Batch 中先插入合法记录，再插入违反 NOT NULL 的记录，检查前序写入是否回滚。
 8. 删除记录，检查 D1 执行结果。
 
-以上 D1 CRUD/Batch/乐观锁测试已在 TeamWork POC Run #29 的本地 Wrangler D1 环境全部通过。Run #21 还将源数据库导出为 SQL，恢复到独立本地 D1，并比较 `poc_items`、`poc_sessions`、`poc_user_items` 三张表，数据一致。该结果不代表远程 D1 行为或生产认证已经验证。
+以上 D1 CRUD/Batch/乐观锁测试已在 TeamWork POC Run #30 的本地 Wrangler D1 环境全部通过。Run #21 还将源数据库导出为 SQL，恢复到独立本地 D1，并比较 `poc_items`、`poc_sessions`、`poc_user_items` 三张表，数据一致。该结果不代表远程 D1 行为或生产认证已经验证。
 
 ## 5. D1 测试矩阵与执行状态
 

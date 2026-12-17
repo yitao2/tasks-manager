@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-and-test:
@@ -28,15 +28,15 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout TeamWork repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.15.0"
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-12-10
         with:
           toolchain: "1.98.1"
           targets: wasm32-unknown-unknown
@@ -60,13 +60,17 @@ jobs:
         working-directory: poc/topcoat-worker
         run: cargo fmt --all -- --check
 
+      - name: Verify npm version
+        working-directory: poc/topcoat-worker
+        run: npx --yes npm@12.1.0 --version
+
       - name: Install TeamWork POC dependencies
         working-directory: poc/topcoat-worker
-        run: npm ci --no-audit --no-fund
+        run: npx --yes npm@12.1.0 ci --no-audit --no-fund
 
       - name: Audit npm dependencies
         working-directory: poc/topcoat-worker
-        run: npm audit --audit-level=high
+        run: npx --yes npm@12.1.0 audit --audit-level=high
 
       - name: Install Chromium for browser smoke tests
         working-directory: poc/topcoat-worker
@@ -192,6 +196,24 @@ jobs:
           grep -q "受影响行数：" /tmp/teamwork-d1-delete.html
           grep -q "D1 删除操作完成" /tmp/teamwork-d1-delete.html
 
+          # D1 INTEGER PRIMARY KEY 为 64 位；验证超过 i32::MAX 的 ID 可经 Rust Worker 更新和删除。
+          npx wrangler d1 execute DB --local --command "INSERT INTO poc_items (id, name) VALUES (3000000000, 'D1 i64 ID binding')"
+          curl --silent --show-error --fail --max-time 10 \\
+            --request POST \\
+            --header "Content-Type: application/x-www-form-urlencoded" \\
+            --data-urlencode "id=3000000000" \\
+            --data-urlencode "version=0" \\
+            --data-urlencode "name=D1 i64 ID updated" \\
+            http://127.0.0.1:8788/update_item > /tmp/teamwork-d1-i64-update.html
+          grep -q "更新成功" /tmp/teamwork-d1-i64-update.html
+          curl --silent --show-error --fail --max-time 10 \\
+            --request POST \\
+            --header "Content-Type: application/x-www-form-urlencoded" \\
+            --data-urlencode "id=3000000000" \\
+            http://127.0.0.1:8788/delete_item > /tmp/teamwork-d1-i64-delete.html
+          grep -q "受影响行数：1" /tmp/teamwork-d1-i64-delete.html
+          grep -q "D1 删除操作完成" /tmp/teamwork-d1-i64-delete.html
+
           extract_session_cookie() {
             grep -i '^set-cookie: __Host-session=' "$1" \
               | head -n 1 \
@@ -204,7 +226,7 @@ jobs:
             --output /tmp/teamwork-session-a-start.html \
             --request POST \
             --header "Content-Type: application/x-www-form-urlencoded" \
-            --data-urlencode "user_id=41" \
+            --data-urlencode "user_id=2147483648" \
             http://127.0.0.1:8788/test/session/start
           session_a=$(extract_session_cookie /tmp/teamwork-session-a.headers)
           test -n "$session_a"
@@ -227,7 +249,7 @@ jobs:
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_a" \
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-current.html
-          grep -q "当前会话用户：41" /tmp/teamwork-session-a-current.html
+          grep -q "当前会话用户：2147483648" /tmp/teamwork-session-a-current.html
 
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_b" \
@@ -244,7 +266,7 @@ jobs:
           concurrent_b_pid=$!
           wait "$concurrent_a_pid"
           wait "$concurrent_b_pid"
-          grep -q "当前会话用户：41" /tmp/teamwork-session-concurrent-a.html
+          grep -q "当前会话用户：2147483648" /tmp/teamwork-session-concurrent-a.html
           grep -q "当前会话用户：42" /tmp/teamwork-session-concurrent-b.html
 
           curl --silent --show-error --fail --max-time 10 \
@@ -253,7 +275,7 @@ jobs:
             --header "Content-Type: application/x-www-form-urlencoded" \
             --data-urlencode "name=User A private record" \
             http://127.0.0.1:8788/test/session/items > /tmp/teamwork-session-a-create.html
-          grep -q "用户 41 创建记录成功" /tmp/teamwork-session-a-create.html
+          grep -q "用户 2147483648 创建记录成功" /tmp/teamwork-session-a-create.html
 
           curl --silent --show-error --fail --max-time 10 \
             --request POST \
@@ -291,10 +313,10 @@ jobs:
             wait "$pid"
           done
           for index in $(seq 1 20); do
-            grep -q "当前会话用户：41" "/tmp/teamwork-session-concurrent-a-$index.html"
+            grep -q "当前会话用户：2147483648" "/tmp/teamwork-session-concurrent-a-$index.html"
             ! grep -q "当前会话用户：42" "/tmp/teamwork-session-concurrent-a-$index.html"
             grep -q "当前会话用户：42" "/tmp/teamwork-session-concurrent-b-$index.html"
-            ! grep -q "当前会话用户：41" "/tmp/teamwork-session-concurrent-b-$index.html"
+            ! grep -q "当前会话用户：2147483648" "/tmp/teamwork-session-concurrent-b-$index.html"
           done
 
           curl --silent --show-error --fail --max-time 10 \
@@ -349,7 +371,7 @@ jobs:
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_a_race_rotated" \
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-new-token.html
-          grep -q "当前会话用户：41" /tmp/teamwork-session-a-new-token.html
+          grep -q "当前会话用户：2147483648" /tmp/teamwork-session-a-new-token.html
 
           curl --silent --show-error --fail --max-time 10 \
             --request POST \
@@ -423,7 +445,7 @@ jobs:
           echo "D1 本地导出、恢复、表结构、索引和数据比较通过"
 
       - name: Upload TeamWork POC dependency lockfiles
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: teamwork-poc-lockfiles
           path: |
@@ -431,8 +453,24 @@ jobs:
             poc/topcoat-worker/package-lock.json
           if-no-files-found: error
 
+  archive-lockfiles:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout TeamWork repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Download TeamWork POC dependency lockfiles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: teamwork-poc-lockfiles
+          path: poc/topcoat-worker
+
       - name: Commit generated dependency lockfiles
-        if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
