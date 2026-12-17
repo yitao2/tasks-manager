@@ -42,6 +42,7 @@
         {
           "binding": "DB",
           "database_name": "teamwork-phase0-poc",
+          "database_id": "SET_AFTER_CREATING_PHASE0_D1",
           "migrations_dir": "migrations"
         }
       ]
