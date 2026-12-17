@@ -30,10 +30,11 @@ cargo fmt --all -- --check
 cargo test
 cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
 npm install
+npm run test:pbkdf2
 npm run build
 ```
 
-本地测试验证候选算法的正确执行、输出长度、确定性和 salt 区分性。Worker 路由分别为 `/bench/argon2id`、`/bench/scrypt`、`/bench/pbkdf2-webcrypto`，每个请求只执行一种算法，避免多种 KDF 的资源成本相互污染。PBKDF2 使用 Workers 原生 Web Crypto。所有路由只执行合成向量并报告墙钟时间，不代表平台 CPU 指标。
+本地测试验证候选算法的正确执行、输出长度、确定性、不同密码/salt 区分性，并使用独立参考实现固定 Argon2id/scrypt/PBKDF2 输出向量。Worker 路由分别为 `/bench/argon2id`、`/bench/scrypt`、`/bench/pbkdf2-webcrypto`，每个请求只执行一种算法，避免多种 KDF 的资源成本相互污染。PBKDF2 使用 Workers 原生 Web Crypto。所有路由只执行合成向量并报告墙钟时间，不代表平台 CPU 指标。
 
 ## 后续验收
 
