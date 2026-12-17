@@ -84,13 +84,12 @@ pub async fn batch_create_items(cx: &Cx, first: &str, second: &str) -> Result<Ve
     let statement = db.prepare("INSERT INTO poc_items (name) VALUES (?)");
     let first = D1Type::Text(first);
     let second = D1Type::Text(second);
-    let results = db
-        .batch(vec![
-            statement.bind_refs([&first])?,
-            statement.bind_refs([&second])?,
-        ])
-        .into_send()
-        .await?;
+    let statements = vec![
+        statement.bind_refs([&first])?,
+        statement.bind_refs([&second])?,
+    ];
+    drop(statement);
+    let results = db.batch(statements).into_send().await?;
     for result in &results {
         ensure_success(result)?;
     }
@@ -111,14 +110,12 @@ pub async fn verify_batch_rollback(cx: &Cx, marker: &str) -> Result<bool> {
     let insert = db.prepare("INSERT INTO poc_items (name) VALUES (?)");
     let valid = D1Type::Text(marker);
     let invalid = D1Type::Null;
-    let batch_failed = match db
-        .batch(vec![
-            insert.bind_refs([&valid])?,
-            insert.bind_refs([&invalid])?,
-        ])
-        .into_send()
-        .await
-    {
+    let statements = vec![
+        insert.bind_refs([&valid])?,
+        insert.bind_refs([&invalid])?,
+    ];
+    drop(insert);
+    let batch_failed = match db.batch(statements).into_send().await {
         Err(_) => true,
         Ok(results) => {
             if results.len() != 2 {
