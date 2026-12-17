@@ -46,9 +46,10 @@
 | #13–#14 | 已取消 | 修复配置期间的旧运行被后续提交替代 |
 | #15 | 已取消 | 新增 Rust 锁文件生成步骤后被更新的工作流替代 |
 | #16–#27 | 已取消 | 代码迭代期间的旧合并工作流；未完成 TeamWork POC 验收 |
-| #28 | 执行中 | 上游 Starter/D1 构建、D1 migration、Worker SSR、POST 创建与 GET 读取全部通过；正在构建 TeamWork POC |
+| #28 | 失败 | 上游 Starter/D1 构建、D1 migration、Worker SSR/POST/GET 全部通过；TeamWork POC 编译暴露 D1 非 Send Future 和 Runtime trait 导入问题 |
 | TeamWork POC #1 | 已取消 | 增加 POC 目录内 Session 验证文档时触发新运行，旧运行被并发策略取消 |
-| TeamWork POC #2 | 执行中 | 最新专用工作流；当前处于 Rust 工具链安装阶段，后续构建 Worker 并执行本地 D1 测试 |
+| TeamWork POC #2 | 失败 | 编译报错：D1 的 JsFuture 非 Send；同时 Runtime 扩展 trait 导入路径错误 |
+| TeamWork POC #3 | 排队中 | 已采用 Worker 官方 SendWrapper/IntoSendFuture 包装 D1 Binding 与异步操作，修正 Runtime trait 路径，并增加格式检查 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
