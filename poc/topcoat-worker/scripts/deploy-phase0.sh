@@ -21,8 +21,8 @@ const d1 = phase0.d1_databases?.find(
     binding.binding === "DB" &&
     binding.database_name === "teamwork-phase0-poc"
 );
-if (!d1) {
-  throw new Error("phase0 必须绑定专用 D1 teamwork-phase0-poc，拒绝部署。");
+if (!d1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(d1.database_id ?? "")) {
+  throw new Error("phase0 必须配置有效的 teamwork-phase0-poc D1 database_id，拒绝部署。");
 }
 
 const workersDev = phase0.workers_dev ?? true;
@@ -37,15 +37,12 @@ if (
 }
 NODE
 
-# 若远程 D1 已存在，先迁移再发布新代码，避免新 Worker 先于 schema 更新。
-# 首次部署时 D1 尚不存在；Wrangler 4.142.0 会在 deploy 时按 database_name 自动创建。
-if npx wrangler d1 info teamwork-phase0-poc --env phase0 >/dev/null 2>&1; then
-  npx wrangler d1 migrations apply teamwork-phase0-poc --remote --env phase0
-  npx wrangler deploy --env phase0
-else
-  # 初次部署必须保持 workers_dev=false、preview_urls=false，不创建公开访问入口。
-  npx wrangler deploy --env phase0
-  npx wrangler d1 migrations apply teamwork-phase0-poc --remote --env phase0
-fi
+# D1 必须已由用户在 Dashboard 创建；先验证远程数据库并应用 migrations。
+# 任何数据库检查或迁移失败都会中止脚本，不会发布 Worker。
+npx wrangler d1 info teamwork-phase0-poc --env phase0
+npx wrangler d1 migrations apply teamwork-phase0-poc --remote --env phase0
 
-echo "Phase 0 Worker 部署及远程 D1 迁移完成。"
+# 迁移成功后才部署，避免新 Worker 先于 schema 更新。
+npx wrangler deploy --env phase0
+
+echo "Phase 0 远程 D1 迁移及 Worker 部署完成。"
