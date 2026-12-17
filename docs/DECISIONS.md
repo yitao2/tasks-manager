@@ -87,7 +87,7 @@
 ## DEC-0011：Session Token 轮换必须使用条件原子更新
 
 - 日期：2026-12-17
-- 状态：已实现；等待 TeamWork POC #24 并发回归
+- 状态：已实现并通过 TeamWork POC #24 并发回归
 - 发现：原实现使用 D1 Batch 先删除旧 TokenHash，再无条件插入新 TokenHash。两个并发请求若都在删除前通过旧会话校验，第二个 DELETE 即使影响 0 行，后续 INSERT 仍可能成功，造成同一个旧 Token 派生多个有效新会话。
 - 决策：已改为单条条件 UPDATE，在同一 SQL 语句中将旧 TokenHash 原子替换为新 TokenHash，并同时约束旧 TokenHash、user_id、expires_at_ms > now；检查 changes == 1。零行更新视为会话已失效或已被其他请求轮换。更新失败时清除本次响应中刚生成的新 Cookie，并尝试撤销旧 Token。
 - 原因：D1 单条 SQL 是原子执行边界；条件更新可将“验证旧会话”和“消费旧 Token”合并为数据库条件，避免 TOCTOU 窗口。
