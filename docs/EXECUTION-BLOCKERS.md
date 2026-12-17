@@ -88,7 +88,7 @@
 - 阶段：P0-F
 - 证据：GitHub Actions Run `50029975842` 在 `Check formatting` 步骤失败；单元测试和 Clippy 因前置格式门禁未执行。
 - 根因：初版手写测试断言布局与 rustfmt 输出不一致。
-- 处理：已根据 Runner 输出调整格式（提交 `56d43bd`），并补充 progress > 100 的范围校验（提交 `52ca65d`）；新 CI 运行已触发，等待结果。
+- 处理：根据 Runner 输出修正格式（提交 `56d43bd`、`0817db8`），补充 progress > 100 的范围校验（提交 `52ca65d`）。GitHub Actions Run `50030261488` 已通过 Check formatting、Run unit tests、Run Clippy，卡点关闭。
 - 影响：仅阻塞任务领域 crate 的 CI 验收；认证 benchmark 与领域规范继续并行。
 - 用户决策：无。
 
