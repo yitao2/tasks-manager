@@ -380,8 +380,8 @@ mod tests {
         request.requested_role = AccountRole::TeamLeader;
         assert_eq!(
             authorize_account_creation(&actor, &request, &active_teams(), &active_users())
-            .expect("系统管理员应能创建团队负责人")
-            .role,
+                .expect("系统管理员应能创建团队负责人")
+                .role,
             AccountRole::TeamLeader
         );
 
@@ -442,8 +442,8 @@ mod tests {
             Err(ManagerRelationError::UnknownManager)
         );
         assert_eq!(
-            validate_manager_change(3, None, &graph),
-            Err(ManagerRelationError::UnknownUser)
+            validate_manager_change(3, Some(9), &graph),
+            Err(ManagerRelationError::UnknownManager)
         );
         assert_eq!(
             validate_manager_change(3, Some(1), &graph),
