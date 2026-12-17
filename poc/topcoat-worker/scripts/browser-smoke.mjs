@@ -14,7 +14,25 @@ try {
     uiPage.getByRole("button", { name: "提交验证" }).click(),
   ]);
   assert.equal(await uiPage.locator("output").innerText(), "真实浏览器交互验证");
+
+  const xssPayload = '<img src=x onerror=alert(1)>';
+  const xssCreate = await uiContext.request.post(`${baseUrl}/create_item`, {
+    form: { name: xssPayload },
+  });
+  assert.equal(xssCreate.status(), 200);
+  await uiPage.goto(`${baseUrl}/items`);
+  assert.equal(await uiPage.locator("img").count(), 0, "用户内容不能被解释为 HTML 元素");
+  assert.match(await uiPage.locator("body").innerText(), /<img src=x onerror=alert\(1\)>/);
+
   await uiContext.close();
+
+  const csrfContext = await browser.newContext();
+  const csrfResponse = await csrfContext.request.post(`${baseUrl}/test/session/start`, {
+    headers: { Origin: "https://attacker.example" },
+    form: { user_id: "73" },
+  });
+  assert.ok(csrfResponse.status() >= 400, "跨站 POST 必须被 OriginPolicy 拒绝");
+  await csrfContext.close();
 
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
