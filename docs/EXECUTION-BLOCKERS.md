@@ -109,6 +109,16 @@
 - 推荐：E，权限与资源范围明确分离。
 - 用户决策：在任务与团队 Spec 冻结前统一确认；当前先继续不依赖这些决定的代码和测试。
 
+### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名
+
+- 等级：B2（可自行修复）
+- 阶段：P0-B
+- 证据：GitHub Actions Run `50032202484` 的 native test 编译失败；`scrypt 0.12.0` 的 `Params::new` 实际签名为三个参数 `(log_n, r, p)`，初版误传第四个输出长度参数。
+- 根因：未按锁定版本 crate API 核对签名。
+- 处理：已按编译器诊断修正为三参数调用，提交 `210fe4c`；等待新 CI 验证。
+- 影响：认证 benchmark 的 native compile/test 以及后续 Wasm build 暂停；任务领域工作线继续。
+- 用户决策：无。
+
 ## 决策记录
 
 | 日期 | 卡点 | 决策 | 结果 |
