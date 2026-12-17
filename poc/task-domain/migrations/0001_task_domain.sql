@@ -29,6 +29,7 @@ CREATE TABLE tasks (
     archived_at INTEGER,
     CHECK (status != 'done' OR progress = 100),
     CHECK (status != 'todo' OR progress = 0),
+    CHECK (source != 'self_created' OR creator_id = assignee_id),
     CHECK (project_id IS NULL OR project_id > 0)
 );
 
