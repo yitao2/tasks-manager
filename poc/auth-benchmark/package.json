@@ -5,7 +5,8 @@
   "scripts": {
     "build": "worker-build --release",
     "dev": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "test:pbkdf2": "node scripts/test-pbkdf2.mjs"
   },
   "devDependencies": {
     "wrangler": "4.142.0"
