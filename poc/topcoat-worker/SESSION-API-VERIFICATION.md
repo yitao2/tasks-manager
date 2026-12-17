@@ -64,8 +64,8 @@ CREATE INDEX idx_sessions_expires_at ON sessions(expires_at_ms);
 
 ## 5. 本地验收矩阵
 
-| ID | 测试 | 通过标准 |
-|---|---|---|
+| ID | 测试 | 通过标准 | 结果 |
+|---|---|---|---|
 | SES-01 | 创建会话 | 返回安全 Cookie，D1 保存 TokenHash 与 user_id | PASS（POC #19） |
 | SES-02 | 当前用户 | 同一 Cookie 可解析出对应用户 | PASS（POC #19） |
 | SES-03 | 用户隔离 | 两个 Cookie 只能读取各自 user_id 范围的数据 | PASS（POC #19） |
@@ -75,7 +75,7 @@ CREATE INDEX idx_sessions_expires_at ON sessions(expires_at_ms);
 | SES-07 | Token 轮换 | 新 Token 可用，旧 TokenHash 被撤销 | PASS（POC #19） |
 | SES-08 | 请求隔离 | 并发请求之间没有共享当前用户状态 | 待执行 |
 
-当前实现已覆盖会话创建、当前用户解析、用户数据隔离、退出、过期和 Token 轮换的本地 HTTP smoke test。测试使用仅供 Phase 0 的模拟用户 ID，不包含真实账号密码校验；因此通过这些测试只证明 Session Token 与用户数据隔离链路，不代表完整认证已完成。最新回归运行：TeamWork POC #19（执行中），以 GitHub Actions 最终结果为验收依据。
+当前实现已覆盖会话创建、当前用户解析、用户数据隔离、退出、过期和 Token 轮换的本地 HTTP smoke test。测试使用仅供 Phase 0 的模拟用户 ID，不包含真实账号密码校验；因此通过这些测试只证明 Session Token 与用户数据隔离链路，不代表完整认证已完成。最新回归运行：TeamWork POC #19 已通过。SES-08 并发请求隔离仍待执行。
 
 ## 6. 上游资料
 
