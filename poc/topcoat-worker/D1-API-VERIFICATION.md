@@ -36,7 +36,7 @@ let db = topcoat_cloudflare::env(cx).d1("DB")?;
 - `D1PreparedStatement::all()`
 - `D1PreparedStatement::run()`
 
-`bind_refs` 使用 `D1Type`，支持 Null、Real、Integer、Text、Boolean 和 Blob。该版本文档说明支持匿名 `?` 和顺序编号参数 `?NNNN`，不支持命名参数。
+`bind_refs` 使用 `D1Type`，支持 Null、Real、Integer、Text、Boolean 和 Blob。注意 `worker 0.8.7` 的 `D1Type::Integer` 参数类型是 `i32`，若业务主键未来需要超过 `i32` 范围，需明确采用安全范围内的数值转换方案，不要直接截断。该版本文档说明支持匿名 `?` 和顺序编号参数 `?NNNN`，不支持命名参数。
 
 ### 2.3 结果读取
 
