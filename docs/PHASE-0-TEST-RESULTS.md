@@ -53,10 +53,10 @@
 | TeamWork POC #6 | 失败 | D1 SendWrapper 修复已进入代码；CI 首次格式检查因 rustfmt 未安装失败，安装组件后仍发现 Rust 代码格式差异 |
 | TeamWork POC #7 | 已取消 | Rust 格式检查发现 app.rs/db.rs 格式差异，后续提交替代 |
 | TeamWork POC #8 | 执行中/待取消 | 已修正主要格式差异；检查发现 db.rs 仍有一处返回表达式需调整 |
-| TeamWork POC #9 | 失败 | Rust 格式检查通过；D1 非 Send Future 修复有效，编译已进入项目代码；发现 Topcoat 要求上下文参数必须命名为 `cx`，且 view! 不接受裸 `required` 布尔属性 |
-| TeamWork POC #10 | 已取消 | 修复页面上下文参数和第一个表单属性后，发现第二个表单仍有裸 `required` |
-| TeamWork POC #11 | 已取消 | 统一布尔属性为 `required={true}` 后，进一步对照上游语法改用 `required=""` |
-| TeamWork POC #12 | 执行中 | Rust 格式检查、Wasm Release 构建和 TeamWork D1 本地 Migration 已通过；正在执行 SSR、CRUD、Batch、回滚和乐观锁 HTTP smoke test |
+| TeamWork POC #9 | 失败 | Rust 格式检查通过；D1 非 Send Future 修复有效，编译已进入项目代码；发现 Topcoat 页面宏参数与布尔属性语法约束 |
+| TeamWork POC #10–#11 | 已取消 | 页面上下文参数和表单属性语法修复期间被最新提交替代 |
+| TeamWork POC #12 | 部分通过 | Rust 格式检查、Wasm Release 构建、D1 Migration、SSR、POST、CRUD、乐观锁、Batch、失败回滚和删除全部通过；仅 CI 锁文件自动推送因远端分支前进而被拒绝 |
+| TeamWork POC #13 | 排队中 | 自动归档步骤增加 fetch + rebase，再推送 Cargo/npm 锁文件 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
