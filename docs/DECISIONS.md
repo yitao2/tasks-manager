@@ -120,8 +120,8 @@
 
 - 2026-12-17 上游复核补充：
   - Adapter GitHub 仓库最后 push 仍为 2026-09-28；仓库当前 2 stars、0 forks、0 open issues，仓库未归档。这些只是维护活跃度弱信号。
-  - Topcoat 最新 v0.12.1 发布于 2026-11-10；v0.12.0 已重构基础 API，Adapter 仍固定 0.9.0。
-  - workers-rs v0.9.0 发布于 2026-11-11；Adapter workspace 仍固定 worker 0.8.7。升级 worker 需要连同 Adapter 的 Worker 类型边界一起验证，不能只改 TeamWork Cargo.toml。
+  - Topcoat 最新 v0.12.1 发布于 2026-11-10，且 2026-12-08 仍有上游提交；Topcoat 本体仍在活跃开发。v0.12.0 已重构基础 API，Adapter 仍固定 0.9.0。
+  - workers-rs v0.9.0 发布于 2026-11-11；Adapter workspace 仍固定 worker 0.8.7，npm peerDependencies 也精确固定 Wrangler 4.142.0。升级任一依赖都需要连同 Adapter 构建器和 Worker 类型边界一起验证，不能只改 TeamWork Cargo.toml 或 package.json。
   - Run #29 已证明固定旧组合在当前本地 POC 中可用，但不能消除上游维护停滞和版本兼容风险。
   - 建议下一步做独立兼容性分支：Adapter fork + Topcoat 0.12.1 + worker 0.9.0，先验证编译、SSR、D1、Session 和浏览器测试；未通过前保留当前锁定组合，不升级生产依赖。
 
