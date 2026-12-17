@@ -41,7 +41,15 @@ jobs:
       - name: Install worker-build
         run: cargo install worker-build --version 0.8.7 --locked
 
-      - name: Resolve and lock Rust dependencies\n        working-directory: poc/auth-benchmark\n        run: cargo generate-lockfile\n\n      - name: Check formatting and native tests\n        working-directory: poc/auth-benchmark\n        run: |\n          cargo fmt --all -- --check\n          cargo test --locked
+      - name: Resolve and lock Rust dependencies
+        working-directory: poc/auth-benchmark
+        run: cargo generate-lockfile
+
+      - name: Check formatting and native tests
+        working-directory: poc/auth-benchmark
+        run: |
+          cargo fmt --all -- --check
+          cargo test --locked
 
       - name: Run Clippy for Workers Wasm target
         working-directory: poc/auth-benchmark
