@@ -1,6 +1,9 @@
 use serde::Deserialize;
 use topcoat::{Result, context::Cx};
-use worker::{d1::D1Type, send::{IntoSendFuture, SendWrapper}};
+use worker::{
+    d1::D1Type,
+    send::{IntoSendFuture, SendWrapper},
+};
 
 /// D1 验证记录。
 #[derive(Debug, Deserialize)]
@@ -26,7 +29,7 @@ pub async fn list_items(cx: &Cx) -> Result<Vec<PocItem>> {
 
 /// 使用参数绑定创建一条验证记录，并返回数据库生成的主键。
 pub async fn create_item(cx: &Cx, name: &str) -> Result<i64> {
-    let db = topcoat_cloudflare::env(cx).d1("DB")?;
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let name = D1Type::Text(name);
     let result = db
         .prepare("INSERT INTO poc_items (name) VALUES (?)")
@@ -34,13 +37,16 @@ pub async fn create_item(cx: &Cx, name: &str) -> Result<i64> {
         .run()
         .into_send()
         .await?;
-    let meta = result.meta()?.ok_or_else(|| topcoat::Error::msg("D1 未返回执行元数据"))?;
-    meta.last_row_id.ok_or_else(|| topcoat::Error::msg("D1 未返回新记录 ID"))
+    let meta = result
+        .meta()?
+        .ok_or_else(|| topcoat::Error::msg("D1 未返回执行元数据"))?;
+    meta.last_row_id
+        .ok_or_else(|| topcoat::Error::msg("D1 未返回新记录 ID"))
 }
 
 /// 通过版本条件更新记录；旧版本更新影响零行，表示发生并发冲突。
 pub async fn update_item(cx: &Cx, id: i32, expected_version: i32, name: &str) -> Result<usize> {
-    let db = topcoat_cloudflare::env(cx).d1("DB")?;
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let name = D1Type::Text(name);
     let id = D1Type::Integer(id);
     let version = D1Type::Integer(expected_version);
@@ -50,25 +56,27 @@ pub async fn update_item(cx: &Cx, id: i32, expected_version: i32, name: &str) ->
         )
         .bind_refs([&name, &id, &version])?
         .run()
+        .into_send()
         .await?;
     Ok(result.meta()?.and_then(|meta| meta.changes).unwrap_or_default())
 }
 
 /// 删除指定验证记录，并返回实际删除行数。
 pub async fn delete_item(cx: &Cx, id: i32) -> Result<usize> {
-    let db = topcoat_cloudflare::env(cx).d1("DB")?;
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let id = D1Type::Integer(id);
     let result = db
         .prepare("DELETE FROM poc_items WHERE id = ?")
         .bind_refs([&id])?
         .run()
+        .into_send()
         .await?;
     Ok(result.meta()?.and_then(|meta| meta.changes).unwrap_or_default())
 }
 
 /// 使用 D1 Batch 连续创建两条记录，并返回两条语句的执行元数据。
 pub async fn batch_create_items(cx: &Cx, first: &str, second: &str) -> Result<Vec<usize>> {
-    let db = topcoat_cloudflare::env(cx).d1("DB")?;
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let statement = db.prepare("INSERT INTO poc_items (name) VALUES (?)");
     let first = D1Type::Text(first);
     let second = D1Type::Text(second);
@@ -92,7 +100,7 @@ pub async fn batch_create_items(cx: &Cx, first: &str, second: &str) -> Result<Ve
 
 /// 验证 Batch 中任一语句失败时，前序写入是否整体回滚。
 pub async fn verify_batch_rollback(cx: &Cx, marker: &str) -> Result<bool> {
-    let db = topcoat_cloudflare::env(cx).d1("DB")?;
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
     let insert = db.prepare("INSERT INTO poc_items (name) VALUES (?)");
     let valid = D1Type::Text(marker);
     let invalid = D1Type::Null;
