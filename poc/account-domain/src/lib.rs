@@ -194,6 +194,94 @@ pub fn validate_manager_change(
     }
 }
 
+/// 会话允许访问的接口类别。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SessionPurpose {
+    /// 普通业务接口。
+    BusinessApi,
+    /// 首次登录或密码重置后的改密接口。
+    ChangePassword,
+}
+
+/// 持久化的登录会话记录；只保存 TokenHash，不保存原始 Token。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SessionRecord {
+    /// 会话主键。
+    pub id: i64,
+    /// 会话所属用户 ID。
+    pub user_id: i64,
+    /// 原始 Token 的密码学哈希。
+    pub token_hash: String,
+    /// 创建会话时的用户认证版本。
+    pub auth_version: i64,
+    /// 会话过期时间，UTC Unix 毫秒。
+    pub expires_at: i64,
+    /// 撤销时间；未撤销时为空。
+    pub revoked_at: Option<i64>,
+    /// 创建时间，UTC Unix 毫秒。
+    pub created_at: i64,
+    /// 最近使用时间，UTC Unix 毫秒。
+    pub last_seen_at: Option<i64>,
+}
+
+/// 校验会话时读取的用户认证状态。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct UserAuthState {
+    /// 当前账号状态。
+    pub status: AccountStatus,
+    /// 当前用户认证版本。
+    pub auth_version: i64,
+    /// 是否必须先修改密码。
+    pub force_password_reset: bool,
+}
+
+/// 校验 Session 是否可访问指定类别的接口。
+pub fn validate_session(
+    session: &SessionRecord,
+    user: UserAuthState,
+    now: i64,
+    purpose: SessionPurpose,
+) -> Result<(), SessionValidationError> {
+    if session.revoked_at.is_some() {
+        return Err(SessionValidationError::Revoked);
+    }
+
+    if session.expires_at <= now {
+        return Err(SessionValidationError::Expired);
+    }
+
+    if matches!(user.status, AccountStatus::Disabled | AccountStatus::Archived) {
+        return Err(SessionValidationError::UserInactive);
+    }
+
+    if session.auth_version != user.auth_version {
+        return Err(SessionValidationError::AuthVersionMismatch);
+    }
+
+    if purpose == SessionPurpose::BusinessApi
+        && (user.status == AccountStatus::Pending || user.force_password_reset)
+    {
+        return Err(SessionValidationError::PasswordResetRequired);
+    }
+
+    Ok(())
+}
+
+/// Session 校验失败原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SessionValidationError {
+    /// 会话已撤销。
+    Revoked,
+    /// 会话已过期。
+    Expired,
+    /// 用户已禁用或归档。
+    UserInactive,
+    /// 用户认证版本变化，旧会话失效。
+    AuthVersionMismatch,
+    /// 用户必须先完成密码修改。
+    PasswordResetRequired,
+}
+
 /// 账号创建授权失败原因。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AccountPolicyError {
@@ -415,6 +503,87 @@ mod tests {
         assert_eq!(
             authorize_account_creation(&actor, &request, &active_teams(), &active_users()),
             Err(AccountPolicyError::TargetManagerNotActive)
+        );
+    }
+
+    fn session_record() -> super::SessionRecord {
+        super::SessionRecord {
+            id: 1,
+            user_id: 10,
+            token_hash: "synthetic-token-hash".to_owned(),
+            auth_version: 3,
+            expires_at: 10_000,
+            revoked_at: None,
+            created_at: 1,
+            last_seen_at: None,
+        }
+    }
+
+    fn active_auth_state() -> super::UserAuthState {
+        super::UserAuthState {
+            status: AccountStatus::Active,
+            auth_version: 3,
+            force_password_reset: false,
+        }
+    }
+
+    #[test]
+    fn session_validation_rejects_revoked_expired_inactive_and_stale_sessions() {
+        use super::{SessionValidationError, SessionPurpose, validate_session};
+
+        let mut session = session_record();
+        session.revoked_at = Some(100);
+        assert_eq!(
+            validate_session(&session, active_auth_state(), 200, SessionPurpose::BusinessApi),
+            Err(SessionValidationError::Revoked)
+        );
+
+        let mut session = session_record();
+        session.expires_at = 200;
+        assert_eq!(
+            validate_session(&session, active_auth_state(), 200, SessionPurpose::BusinessApi),
+            Err(SessionValidationError::Expired)
+        );
+
+        let mut user = active_auth_state();
+        user.status = AccountStatus::Disabled;
+        assert_eq!(
+            validate_session(&session_record(), user, 100, SessionPurpose::BusinessApi),
+            Err(SessionValidationError::UserInactive)
+        );
+
+        let mut user = active_auth_state();
+        user.auth_version += 1;
+        assert_eq!(
+            validate_session(&session_record(), user, 100, SessionPurpose::BusinessApi),
+            Err(SessionValidationError::AuthVersionMismatch)
+        );
+    }
+
+    #[test]
+    fn pending_or_reset_required_users_can_only_access_password_change() {
+        use super::{SessionPurpose, SessionValidationError, validate_session};
+
+        let mut user = active_auth_state();
+        user.status = AccountStatus::Pending;
+        user.force_password_reset = true;
+        assert_eq!(
+            validate_session(&session_record(), user, 100, SessionPurpose::BusinessApi),
+            Err(SessionValidationError::PasswordResetRequired)
+        );
+        assert_eq!(
+            validate_session(&session_record(), user, 100, SessionPurpose::ChangePassword),
+            Ok(())
+        );
+
+        user.status = AccountStatus::Active;
+        assert_eq!(
+            validate_session(&session_record(), user, 100, SessionPurpose::BusinessApi),
+            Err(SessionValidationError::PasswordResetRequired)
+        );
+        assert_eq!(
+            validate_session(&session_record(), user, 100, SessionPurpose::ChangePassword),
+            Ok(())
         );
     }
 
