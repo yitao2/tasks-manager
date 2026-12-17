@@ -125,3 +125,16 @@ TeamWork 决策：
 - R2 定价与免费额度：<https://developers.cloudflare.com/r2/pricing/>
 - R2 启用流程：<https://developers.cloudflare.com/r2/get-started/>
 - Cloudflare 订阅激活条件：<https://developers.cloudflare.com/changelog/post/2026-11-25-activate-pay-as-you-go-cli-mcp/>
+
+## 2026-12-17 Adapter 维护状态补充
+
+- Topcoat 官方仓库当前最新 Release：v0.12.1（2026-11-10）；README 仍标记 early-stage / experimental。
+- Topcoat Cloudflare Adapter：0.2.0；GitHub 仓库创建于 2026-09-28，最后一次 push 为 2026-09-28；当前固定 commit 为 `6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3`。
+- Adapter 兼容矩阵只验证 Topcoat 0.9.0；Topcoat 0.12.0 存在基础 API 重构，不能直接升级。
+- Adapter 明确不支持 persistent connected rendering、原生 Topcoat WebSocket server 和内建 Tokio SSE keepalive；D1/KV/R2 标记为 local-tested。
+- 工程判断：当前组合已通过 TeamWork 本地 CI 的 Rust/Wasm、SSR、D1、Session 测试，但 Adapter 维护活跃度和远程行为仍是生产风险。不得将 POC 通过视为长期兼容承诺。
+
+参考：
+- Topcoat Releases：<https://github.com/tokio-rs/topcoat/releases>
+- Adapter Repository：<https://github.com/kdcokenny/topcoat-cloudflare>
+- Adapter Compatibility：<https://github.com/kdcokenny/topcoat-cloudflare/blob/6aa6b0f6c5a9ab989af8818d7cc2d4586388abc3/docs/compatibility.md>
