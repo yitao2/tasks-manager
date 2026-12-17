@@ -54,7 +54,8 @@
 | TeamWork POC #7 | 已取消 | Rust 格式检查发现 app.rs/db.rs 格式差异，后续提交替代 |
 | TeamWork POC #8 | 执行中/待取消 | 已修正主要格式差异；检查发现 db.rs 仍有一处返回表达式需调整 |
 | TeamWork POC #9 | 失败 | Rust 格式检查通过；D1 非 Send Future 修复有效，编译已进入项目代码；发现 Topcoat 要求上下文参数必须命名为 `cx`，且 view! 不接受裸 `required` 布尔属性 |
-| TeamWork POC #10 | 排队中 | 已将页面上下文参数改为 `cx`，并改用 `required={true}`；等待重新编译 |
+| TeamWork POC #10 | 已取消 | 修复了页面上下文参数和第一个表单属性后，又发现第二个表单仍有裸 `required`；已在新提交中统一修正 |
+| TeamWork POC #11 | 排队中 | 所有表单布尔属性均改为显式赋值，等待重新编译 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
