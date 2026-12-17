@@ -45,7 +45,7 @@
 | #11–#12 | 已取消 | 旧运行被后续工作流替代 |
 | #13–#14 | 已取消 | 修复配置期间的旧运行被后续提交替代 |
 | #15 | 已取消 | 新增 Rust 锁文件生成步骤后被更新的工作流替代 |
-| #16 | 执行中 | 当前最新工作流；包含 Text 规则修复、Rust 锁文件生成、TeamWork POC 构建与 SSR/POST smoke test，并在成功后归档锁文件 |
+| #16 | 已取消 | 因更新 CI 自动归档提交说明格式，被并发策略取消 |\n| #17 | 执行中 | 已包含 Text 规则和 Conventional Commits 自动归档格式修复；当前正在构建上游 Starter，后续将继续 D1 与 TeamWork POC 验证 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
@@ -83,7 +83,7 @@ Run #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangle
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已提交，包含首页 SSR 与 POST 服务端路由。Run #8 已完成上游基线和 D1 本地验证，但在 TeamWork POC 构建阶段失败；日志定位为 Wrangler 配置缺少 Adapter 要求的 Text 模块规则。已在 `wrangler.jsonc` 增加 `rules: [{ type: Text, globs: [**/*.txt], fallthrough: true }]`，并在工作流中加入 `cargo generate-lockfile`。Run #16 正在验证这两项修复。TeamWork 自身 D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复尚未执行。
+TeamWork 自身的最小 Rust Worker POC 已提交，包含首页 SSR 与 POST 服务端路由。Run #8 已完成上游基线和 D1 本地验证，但在 TeamWork POC 构建阶段失败；日志定位为 Wrangler 配置缺少 Adapter 要求的 Text 模块规则。已在 `wrangler.jsonc` 增加 `rules: [{ type: Text, globs: [**/*.txt], fallthrough: true }]`，并在工作流中加入 `cargo generate-lockfile`。Run #17 正在验证这两项修复。TeamWork 自身 D1 CRUD/Batch、Session/权限隔离、部署资源验证和备份恢复尚未执行。
 
 特别说明：
 - 上游示例构建成功不等于 TeamWork POC 成功。
