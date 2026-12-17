@@ -31,9 +31,9 @@
 |---|---|---|
 | 身份账号 | 谁可以登录系统 | users |
 | 汇报关系 | 谁是某人的直属上级 | users.manager_id |
-| 团队成员关系 | 用户属于哪些团队、在团队中的职责 | team_members |
+| 团队成员关系 | 用户属于哪些团队 | team_members |
 | 项目成员关系 | 用户参与哪些项目 | project_members |
-| 系统权限 | 用户可以执行哪些操作 | RBAC permission |
+| 系统权限 | 用户可以执行哪些操作 | roles / permissions / user_roles / role_permissions（最终以 RBAC 冻结方案为准） |
 | 资源范围 | 权限可以作用于哪些团队/项目 | 服务端 scope 校验 |
 
 一个用户可以加入多个团队，但第一版只有一个主要直属上级。加入项目不改变直属上级，也不会自动获得账号创建权。
@@ -166,11 +166,14 @@ CREATE INDEX idx_users_manager_status
 ON users(manager_id, status);
 ```
 
-### team_members
+### team_members 与 RBAC 角色关系
 
-继续使用 `team_members(team_id, user_id, role, status, joined_at)` 表达团队成员关系。
+RBAC 表结构目前存在待冻结事项，详见 `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` 和 BLK-011。
 
-建议增加唯一约束或部分唯一索引，确保每个团队只有一个有效负责人（如果业务规则确定一团队仅一位负责人）；如允许共同负责人，则不要添加该约束，必须在权限判断中明确多负责人规则。
+- 推荐方案 A：`team_members(team_id, user_id, status, joined_at)` 只表达成员关系；团队负责人/成员角色统一通过 `user_roles` 的 team scope 表达，避免 `team_members.role` 与 RBAC 角色表形成双重事实来源。
+- 备选方案 B：不使用 roles/permissions 关联表，直接由 `team_members.role`、`project_members.role` 和 `users.global_role` 表达角色，并由代码内固定权限映射决定授权。
+- 在 A/B 冻结前，不生成正式账号/组织 migration，也不同时保留两套角色来源。
+- 团队是否允许多个有效负责人仍需在 BLK-008 冻结；若允许多个负责人，不创建唯一负责人索引。
 
 ### audit_logs
 
