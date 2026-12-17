@@ -57,6 +57,8 @@
 | TeamWork POC #10–#11 | 已取消 | 页面上下文参数和表单属性语法修复期间被最新提交替代 |
 | TeamWork POC #12 | 部分通过 | Rust 格式检查、Wasm Release 构建、D1 Migration、SSR、POST、CRUD、乐观锁、Batch、失败回滚和删除全部通过；仅锁文件自动推送因远端分支前进而被拒绝 |
 | TeamWork POC #13 | PASS | Rust 格式检查、Wasm Release 构建、D1 Migration、SSR、CRUD、Batch、回滚、乐观锁和删除全部通过；Cargo.lock 与 package-lock.json 已由 CI 归档并提交 |
+| TeamWork POC #14 | 失败 | Session 功能已加入；CI 格式检查发现 app.rs/db.rs 有少量 rustfmt 差异，尚未进入编译 |
+| TeamWork POC #15 | 排队中 | 已按 rustfmt 输出修正 import 顺序、函数签名和 SQL 调用格式，等待 Session 编译与行为验收 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
