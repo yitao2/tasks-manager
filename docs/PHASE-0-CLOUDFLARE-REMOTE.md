@@ -38,9 +38,9 @@
 |---|---|
 | Git repository | `yitao2/tasks-manager` |
 | Production branch | `main` |
-| Root directory | 留空（命令显式进入子目录）；创建后可设置为 `poc/topcoat-worker` |
-| Build command | `cd poc/topcoat-worker && npx --yes npm@12.1.0 ci --no-audit --no-fund` |
-| Deploy command | `cd poc/topcoat-worker && npm run deploy:phase0` |
+| Root directory | `poc/topcoat-worker`（必须在 Settings → Build 中设置） |
+| Build command | `bash scripts/cloudflare-build.sh` |
+| Deploy command | `npm run deploy:phase0` |
 | Preview builds | 暂不启用 |
 | Preview command | 保留默认值；预览构建关闭时不会执行 |
 
@@ -51,14 +51,16 @@
 | `TEAMWORK_REMOTE_DEPLOY_APPROVED` | 不设置 | 用户明确授权创建远程 Worker/D1 后，才设置为 `YES` |
 | `TEAMWORK_ACCESS_PROTECTION_CONFIRMED` | 不设置 | Cloudflare Dashboard 已启用该 Worker 的 Worker-level Access 后，才设置为 `YES` |
 
+另外设置 `SKIP_DEPENDENCY_INSTALL=1`，由项目脚本执行锁定版本的依赖安装，避免 Cloudflare 自动安装与显式安装重复。`.node-version` 固定 Node.js 24.15.0，`package.json` 的 `packageManager` 固定 npm 12.1.0。
+
 这两个变量是部署许可标记，不是 Cloudflare API Token。缺少远程部署许可时，脚本会在调用 Wrangler 前退出；启用公开 URL 但没有 Access 确认时，脚本也会拒绝部署。
 
 设计说明：
 
-- Workers Builds 的 Build command 与 Wrangler `build.command` 是两套配置。Build command 只安装锁定依赖；Deploy command 执行部署脚本，由 Wrangler 调用项目 `build.command` 编译 Topcoat Worker。
-- npm 版本固定为 12.1.0，必须使用 `npx --yes npm@12.1.0 ci`，不能依赖 Node 自带的 npm 版本。
+- Workers Builds 的 Build command 与 Wrangler `build.command` 是两套配置。Cloudflare Build image 不预装 Rust，因此 `scripts/cloudflare-build.sh` 会安装锁定的 Rust 1.98.1 和 `wasm32-unknown-unknown` target，再安装 npm 依赖。Deploy command 执行部署脚本，由 Wrangler 调用项目 `build.command` 编译 Topcoat Worker。部署脚本显式恢复 `$HOME/.cargo/bin` 到 PATH，因为 Build 与 Deploy 命令可能运行于不同 shell。
+- Node.js 固定为 24.15.0（`.node-version`），npm 固定为 12.1.0（`packageManager` 字段）；构建脚本仍显式执行 `npx --yes npm@12.1.0 ci`，确保与 GitHub Actions 安装方式一致。
 - 不配置 Cloudflare API Token；Workers Builds 管理部署凭据。
-- 在用户授权前，不设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED`，也不点击首次部署。
+- 在用户确认首次远程 Worker 部署前，不设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED`，也不触发首次部署。
 
 官方文档：
 
@@ -137,7 +139,7 @@ Worker-level Access 在 Worker 执行前检查请求，并覆盖该 Worker 的 w
 - 配置 Worker-level Access。
 - 开放受 Access 保护的 workers.dev URL。
 
-**当前状态：** D1 已创建并写入仓库。远程部署脚本仍 fail closed，除非 Workers Builds 设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`；脚本不会自动创建 D1，也不会在数据库检查/迁移失败时部署 Worker。
+**当前状态：** D1 已创建并写入仓库；Cloudflare 构建脚本已补齐 Rust 工具链安装。远程部署脚本仍 fail closed，除非 Workers Builds 设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`；脚本不会自动创建 D1，也不会在数据库检查/迁移失败时部署 Worker。
 
 若用户不希望使用 Worker-level Access，替代方案是在 Worker 应用层增加独立的 POC Bearer Token 门禁，并将 Token 保存为 Cloudflare Secret；在其中一种门禁方案完成前，不开放任何公开 URL。
 
