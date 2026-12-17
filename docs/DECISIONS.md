@@ -96,10 +96,10 @@
 ## DEC-0012：从 Cargo 锁文件中移除已撤回的依赖版本
 
 - 日期：2026-12-17
-- 状态：锁文件已更新；等待 TeamWork POC #21 构建与审计确认
-- 发现：POC #19 的构建日志曾提示已撤回版本；当前主分支 Cargo.lock 已解析为 `serde/serde_core/serde_derive 1.0.230`、`pin-project-lite 0.2.19`、`yoke-derive 0.8.4`。
-- 风险判断：`serde 1.0.229` 的撤回与 MSRV resolver 兼容问题有关；`pin-project-lite` 旧版本的撤回涉及宏检查缺陷，可能破坏 Pin/Drop 安全约束；`yoke-derive 0.8.3` 也已被撤回。撤回不等同于 RustSec 安全公告，但不应继续保留可替代的已撤回版本。
-- 决策：保持已更新的锁文件，不修改直接依赖约束；在后续构建中确认这些版本可编译，并加入 RustSec 依赖审计。
+- 状态：已定位来源；TeamWork POC 锁文件本身不含这些版本
+- 发现：POC #21 日志中的 yanked 警告发生在 Adapter 安装 `worker-build 0.8.7` 时，来自 `worker-build` 工具包自己的 Cargo.lock，不是 `poc/topcoat-worker/Cargo.lock`。TeamWork POC 锁文件当前使用 `serde/serde_core/serde_derive 1.0.230`、`pin-project-lite 0.2.19`、`yoke-derive 0.8.4`。
+- 风险判断：`pin-project-lite` 旧版本撤回涉及 Pin/Drop 宏检查缺陷；`serde 1.0.229` 与 `yoke-derive 0.8.3` 也已撤回。警告来自仅在构建阶段运行的上游 `worker-build` 安装依赖，不进入 TeamWork Worker 运行时依赖图；但仍需记录和处理工具链供应链风险。
+- 决策：不为消除上游工具安装警告而擅自修改 TeamWork 业务依赖。后续评估升级 `worker-build` 或维护 Adapter fork 时，更新工具链锁文件并重新验证。TeamWork POC 锁文件保持当前非 yanked 版本。
 - 目标版本：serde 系列 1.0.230、pin-project-lite 0.2.19、yoke-derive 0.8.4（以 crates.io 当前兼容版本及实际解析结果为准）。
 - 验收：锁文件不再包含上述已撤回版本；完整 CI 通过；cargo audit 不报告未处理的安全漏洞。
 
