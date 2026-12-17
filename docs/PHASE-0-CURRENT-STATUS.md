@@ -48,7 +48,7 @@ Dashboard 的 Zero Trust Free 激活页面显示基础费用为 $0/月、最多 
 
 - Workers Builds 当前配置了 `SKIP_DEPENDENCY_INSTALL=1` 和 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
 - 当前尚未配置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED`，与 Access 尚未启用的状态一致。
-- Push-to-deploy 已开启；Build Watch 当前 Include=`*`、Exclude 为空，因此仓库任何路径的变更都会触发构建。Root directory=`poc/topcoat-worker` 只决定命令执行目录，不限制触发范围。建议将 Include Paths 设置为 `poc/topcoat-worker/*`，Exclude 保持为空；此项尚未修改，需在后续设置时核对 Cloudflare 匹配行为并验证 docs-only commit 被跳过。
+- Push-to-deploy 已开启；Build Watch 已调整并经页面刷新确认：Include=`poc/topcoat-worker/*`、Exclude 为空。后续仅仓库该目录下的文件变更会匹配构建监视规则；README、docs 等其他目录的独立变更不会触发构建。Root directory=`poc/topcoat-worker` 仍只决定命令执行目录。注意：该设置是路径过滤，不是语义判断；Worker 目录内的每次匹配变更仍会触发构建。
 - Workers Logs 和 Traces 当前关闭。启用前核对 Free 计划可用性、保留期限和费用，不得意外启用付费功能。
 
 ## 5. 后续执行顺序
