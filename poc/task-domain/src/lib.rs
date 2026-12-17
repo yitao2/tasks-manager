@@ -117,10 +117,7 @@ pub fn validate_task_draft(draft: &TaskDraft<'_>) -> Result<(), TaskDraftError> 
         return Err(TaskDraftError::EmptyTitle);
     }
 
-    if draft
-        .estimate_minutes
-        .is_some_and(|minutes| minutes <= 0)
-    {
+    if draft.estimate_minutes.is_some_and(|minutes| minutes <= 0) {
         return Err(TaskDraftError::InvalidEstimate);
     }
 
