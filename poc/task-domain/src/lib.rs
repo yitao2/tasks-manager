@@ -227,6 +227,40 @@ impl TaskEventType {
     }
 }
 
+/// 站内任务通知类型。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TaskNotificationType {
+    /// 任务分配给当前用户。
+    TaskAssigned,
+    /// 任务进度更新。
+    TaskProgressUpdated,
+    /// 任务进入阻塞状态。
+    TaskBlocked,
+    /// 任务提交验收。
+    TaskReviewRequested,
+    /// 验收退回任务。
+    TaskReviewReturned,
+    /// 任务完成。
+    TaskCompleted,
+    /// 任务截止日期变更。
+    TaskDueDateChanged,
+}
+
+impl TaskNotificationType {
+    /// 返回数据库使用的稳定通知类型标识。
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::TaskAssigned => "task_assigned",
+            Self::TaskProgressUpdated => "task_progress_updated",
+            Self::TaskBlocked => "task_blocked",
+            Self::TaskReviewRequested => "task_review_requested",
+            Self::TaskReviewReturned => "task_review_returned",
+            Self::TaskCompleted => "task_completed",
+            Self::TaskDueDateChanged => "task_due_date_changed",
+        }
+    }
+}
+
 /// 任务不可变事件记录。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TaskEvent {
@@ -391,6 +425,20 @@ mod tests {
     use super::{
         ProgressError, TaskStatus, TransitionError, validate_progress, validate_transition,
     };
+
+    #[test]
+    fn exposes_stable_notification_identifiers() {
+        use super::TaskNotificationType;
+
+        assert_eq!(
+            TaskNotificationType::TaskAssigned.as_str(),
+            "task_assigned"
+        );
+        assert_eq!(
+            TaskNotificationType::TaskReviewRequested.as_str(),
+            "task_review_requested"
+        );
+    }
 
     #[test]
     fn exposes_stable_persistence_identifiers() {
