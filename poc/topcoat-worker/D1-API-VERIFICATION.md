@@ -1,13 +1,13 @@
 # TeamWork D1 原生 Binding 验证记录
 
-> 状态：D1 代码与 CI 场景已加入；等待最新 GitHub Actions 编译和本地行为验证  
+> 状态：Rust/Wasm 构建与本地 D1 Migration 已通过；HTTP 行为验证进行中  
 > 锁定 SDK：`worker = 0.8.7`，启用 `d1` feature
 
 ## 1. 结论
 
 TeamWork 不采用上游示例中的实验性 Toasty D1 driver。当前锁定的 `workers-rs 0.8.7` 已提供直接访问 Cloudflare D1 的 API，可以通过 Worker Binding 执行 SQL、绑定参数、读取结果和批处理。
 
-本节同时记录 SDK 源码审查和 TeamWork POC 实现。代码已提交，但在最新 CI 成功前不标记为行为验证通过。
+本节同时记录 SDK 源码审查和 TeamWork POC 实现。代码已提交；当前 Run #12 已通过 Rust/Wasm 构建和 Migration，HTTP 行为验证仍在执行。
 
 ## 2. API 源码核实
 
