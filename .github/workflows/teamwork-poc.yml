@@ -151,8 +151,9 @@ jobs:
 
           extract_session_cookie() {
             grep -i '^set-cookie: __Host-session=' "$1" \
-              | sed -E 's/^[^:]+:[[:space:]]*([^;]+).*/\\1/I' \
-              | head -n 1
+              | head -n 1 \
+              | cut -d' ' -f2 \
+              | cut -d';' -f1
           }
 
           curl --silent --show-error --fail --max-time 10 \
