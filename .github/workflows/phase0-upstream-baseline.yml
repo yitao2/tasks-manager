@@ -5,6 +5,14 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/phase0-upstream-baseline.yml"
+      - "src/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "package.json"
+      - "package-lock.json"
+      - "wrangler.toml"
+      - "wrangler.jsonc"
   workflow_dispatch:
 
 permissions:
