@@ -1,8 +1,8 @@
 # TeamWork Phase 0：技术可行性验证方案
 
-> 版本：0.1.7 | 日期：2026-12-17 | 状态：本地 POC #35 全链路已通过；远程 Worker/CPU 待授权验证；正式认证待选型
+> 版本：0.1.8 | 日期：2026-12-17 | 状态：本地 POC #40 全链路已通过；远程 Worker/CPU 待授权验证；正式认证待选型
 >
-> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #35 已通过本地 Rust/Wasm、D1、64 位 ID/user_id、Session、双用户并发隔离、Token 竞争、真实浏览器、安全回归、依赖审计和导出恢复验证；所有未经实测的能力均标记为“待验证”。
+> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #40 已通过本地 Rust/Wasm、D1、64 位 ID/user_id、Session、双用户并发隔离、Token 竞争、真实浏览器、安全回归、依赖审计和导出恢复验证；所有未经实测的能力均标记为“待验证”。
 
 ## 1. 验证目标
 
@@ -12,7 +12,7 @@
 浏览器 -> Cloudflare Worker -> Topcoat 页面/Procedure -> Rust 业务逻辑 -> D1 Binding -> D1
 ```
 
-POC 只实现一个页面、一个服务端交互、一个 D1 表的 CRUD、最小会话/权限验证、本地运行和（获授权后）远程部署。不开发完整业务功能，不使用真实员工数据。
+POC 只实现最小页面、服务端交互、D1 CRUD/Batch/乐观锁、Session 生命周期与用户隔离、本地运行和（获授权后）远程部署。不开发完整业务功能，不使用真实员工数据。
 
 ## 2. 前置约束
 
@@ -142,24 +142,24 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | ID | 测试 | 通过标准 | 状态 |
 |---|---|---|---|
 | POC-01 | 工具链 | 版本可复现 | PASS（GitHub Actions） |
-| POC-02 | Wasm 编译 | Release 构建成功 | PASS（TeamWork POC #35） |
-| POC-03 | Worker 启动 | 本地运行成功 | PASS（TeamWork POC #35） |
-| POC-04 | SSR | 页面正确返回 | PASS（TeamWork POC #24） |
+| POC-02 | Wasm 编译 | Release 构建成功 | PASS（TeamWork POC #40） |
+| POC-03 | Worker 启动 | 本地运行成功 | PASS（TeamWork POC #40） |
+| POC-04 | SSR | 页面正确返回 | PASS（TeamWork POC #40） |
 | POC-05 | Topcoat 交互 | POST 表单服务端交互成功 | PASS（Playwright Chromium 真实浏览器表单交互） |
-| POC-06 | D1 CRUD | 增删改查成功 | PASS（TeamWork POC #24） |
-| POC-07 | D1 Batch | 多语句写入及失败回滚符合预期 | PASS（TeamWork POC #24） |
-| POC-08 | Cookie/Session | 创建、读取、Token 轮换、撤销和过期正确 | PASS（TeamWork POC #24） |
-| POC-09 | 用户数据隔离 | 两个测试用户无法读取彼此数据 | PASS（TeamWork POC #24） |
+| POC-06 | D1 CRUD | 增删改查成功 | PASS（TeamWork POC #40） |
+| POC-07 | D1 Batch | 多语句写入及失败回滚符合预期 | PASS（TeamWork POC #40） |
+| POC-08 | Cookie/Session | 创建、读取、Token 轮换、撤销和过期正确 | PASS（TeamWork POC #40） |
+| POC-09 | 用户数据隔离 | 两个测试用户无法读取彼此数据 | PASS（TeamWork POC #40） |
 | POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
-| POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | PASS（TeamWork POC #35，42 个并发请求） |
+| POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | PASS（TeamWork POC #40，42 个并发请求） |
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
-| POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | PASS（TeamWork POC #29，三张表） |
-| POC-14 | 真实浏览器 | Chromium 中验证 SSR、表单交互、HttpOnly/Secure Cookie、双用户隔离和 Session 生命周期 | PASS（TeamWork POC #24） |
-| POC-15 | 并发 Token 轮换 | 同一旧 Token 并发轮换最多一个成功；失败请求不留下有效新会话 | PASS（TeamWork POC #29，20 路并发） |
-| POC-16 | SQL 参数安全 | 含引号、分号和 SQL 注释的用户输入原样保存，不改变 SQL 语义 | PASS（TeamWork POC #29） |
-| POC-17 | XSS / CSRF | 用户内容按文本转义；跨 Origin POST 被拒绝 | PASS（TeamWork POC #29，Playwright） |
-| POC-18 | npm 依赖审计 | npm audit 无 High 及以上漏洞 | PASS（TeamWork POC #29，0 vulnerabilities） |
-| POC-19 | Rust 依赖审计 | RustSec Advisory Database 无未处理漏洞 | PASS（POC #35：0 漏洞；1 条 chrono 未维护 warning，见 DEC-0016）
+| POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | PASS（TeamWork POC #40，三张表） |
+| POC-14 | 真实浏览器 | Chromium 中验证 SSR、表单交互、HttpOnly/Secure Cookie、双用户隔离和 Session 生命周期 | PASS（TeamWork POC #40） |
+| POC-15 | 并发 Token 轮换 | 同一旧 Token 并发轮换最多一个成功；失败请求不留下有效新会话 | PASS（TeamWork POC #40，20 路并发） |
+| POC-16 | SQL 参数安全 | 含引号、分号和 SQL 注释的用户输入原样保存，不改变 SQL 语义 | PASS（TeamWork POC #40） |
+| POC-17 | XSS / CSRF | 用户内容按文本转义；跨 Origin POST 被拒绝 | PASS（TeamWork POC #40，Playwright） |
+| POC-18 | npm 依赖审计 | npm audit 无 High 及以上漏洞 | PASS（TeamWork POC #40，0 vulnerabilities） |
+| POC-19 | Rust 依赖审计 | RustSec Advisory Database 无未处理漏洞 | PASS（POC #40：0 漏洞；1 条 chrono 未维护 warning，见 DEC-0016）
 
 ## 6. 停止门槛
 

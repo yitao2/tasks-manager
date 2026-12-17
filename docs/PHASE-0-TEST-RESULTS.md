@@ -2,7 +2,7 @@
 
 > 日期：2026-12-17  
 > 当前阶段：本地 Rust/Wasm、D1、64 位 ID、Session、并发隔离、并发 Token 轮换、SQL/XSS/CSRF、npm/RustSec 审计、真实 Chromium 和备份恢复均已通过；远程 Worker/CPU 与正式认证待执行  
-> 总体状态：IN_PROGRESS（TeamWork POC #35 全部本地 CI 步骤通过，含 npm 12.1.0、D1 64 位 ID/user_id、Access 部署配置静态检查；远程 Worker/CPU、正式认证和 Adapter 长期选型仍未验收）
+> 总体状态：IN_PROGRESS（TeamWork POC #40 全部本地 CI 步骤通过；Run #41 增加远程部署 fail-closed 检查；远程 Worker/CPU、正式认证和 Adapter 长期选型仍未验收）
 
 ## P0-A：环境与仓库检查
 
@@ -76,6 +76,8 @@
 | TeamWork POC #32 | 已取消 | 后续远程部署准备提交触发并发策略，未完成完整回归 |
 | TeamWork POC #33–#34 | 已取消 | 远程环境配置与部署脚本连续提交期间被最新运行替代 |
 | TeamWork POC #35 | PASS | npm 12.1.0、npm ci/audit、Action SHA 固定、CI 最小写权限、Rust/Wasm、Clippy、RustSec、D1 CRUD/Batch/乐观锁/回滚、64 位 ID=3000000000、user_id=2147483648、Session/并发隔离、Playwright、SQL/XSS/CSRF、D1 导出恢复全部通过；锁文件归档 job 通过 |
+| TeamWork POC #40 | PASS | 远程环境配置修正后的完整本地回归通过：Rust/Wasm、Clippy、npm/Rust 审计、D1 CRUD/Batch/乐观锁/回滚、64 位 ID/user_id、Session/并发隔离、Chromium、D1 导出恢复、锁文件归档 job 全部成功 |
+| TeamWork POC #41 | 执行中 | 新增 CI 检查：未设置 TEAMWORK_REMOTE_DEPLOY_APPROVED 时，部署脚本必须返回 64 并在调用 Wrangler 前退出 |
 | TeamWork POC #28 | PASS | cargo-audit 0.23.0 扫描 210 个 Rust crate，无漏洞；存在 1 条允许的未维护警告 RUSTSEC-2026-0543（chrono 0.4.46，由 worker 0.8.7 引入，见 DEC-0016）。Wasm、Clippy、D1 Migration、完整 smoke 和 D1 恢复全部通过 |
 
 
@@ -115,7 +117,7 @@ Run #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangle
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。POC #30 已通过 npm audit（0 vulnerabilities）、cargo-audit（0 漏洞，另有 1 条 chrono 未维护 warning）、Rust/Wasm Release、Clippy、D1 Migration、SSR/POST、CRUD、SQL 特殊字符参数绑定、Batch/失败回滚、乐观锁、Session Cookie/TokenHash、双用户隔离、20 路并发 Token 轮换、XSS/CSRF、Playwright Chromium 浏览器和 D1 导出恢复（表结构、索引及三张业务表数据一致）。该结果仅证明本地 Wrangler/workerd 行为，不代表远程 D1、远程 Worker CPU 或正式认证已通过。
+TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。POC #40 已通过 npm audit（0 vulnerabilities）、cargo-audit（0 漏洞，另有 1 条 chrono 未维护 warning）、Rust/Wasm Release、Clippy、D1 Migration、SSR/POST、CRUD、SQL 特殊字符参数绑定、Batch/失败回滚、乐观锁、Session Cookie/TokenHash、双用户隔离、20 路并发 Token 轮换、XSS/CSRF、Playwright Chromium 浏览器和 D1 导出恢复（表结构、索引及三张业务表数据一致）。该结果仅证明本地 Wrangler/workerd 行为，不代表远程 D1、远程 Worker CPU 或正式认证已通过。
 
 ### Run #35 额外观察
 

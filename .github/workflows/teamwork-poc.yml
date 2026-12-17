@@ -68,6 +68,20 @@ jobs:
         working-directory: poc/topcoat-worker
         run: npx --yes npm@12.1.0 ci --no-audit --no-fund
 
+      - name: Verify remote deployment fails closed without approval
+        working-directory: poc/topcoat-worker
+        run: |
+          set +e
+          output="$(env -u TEAMWORK_REMOTE_DEPLOY_APPROVED -u TEAMWORK_ACCESS_PROTECTION_CONFIRMED bash scripts/deploy-phase0.sh 2>&1)"
+          status=$?
+          set -e
+          if [ "$status" -ne 64 ]; then
+            echo "$output"
+            echo "远程部署脚本未能在缺少批准标记时 fail closed"
+            exit 1
+          fi
+          printf '%s\n' "$output" | grep -q "TEAMWORK_REMOTE_DEPLOY_APPROVED"
+
       - name: Audit npm dependencies
         working-directory: poc/topcoat-worker
         run: npx --yes npm@12.1.0 audit --audit-level=high
