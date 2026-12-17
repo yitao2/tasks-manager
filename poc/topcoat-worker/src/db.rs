@@ -32,8 +32,8 @@ pub async fn create_item(cx: &Cx, name: &str) -> Result<i64> {
         .bind_refs([&name])?
         .run()
         .await?;
-    let meta = result.meta()?.ok_or_else(|| topcoat::Error::from("D1 未返回执行元数据"))?;
-    meta.last_row_id.ok_or_else(|| topcoat::Error::from("D1 未返回新记录 ID"))
+    let meta = result.meta()?.ok_or_else(|| topcoat::Error::msg("D1 未返回执行元数据"))?;
+    meta.last_row_id.ok_or_else(|| topcoat::Error::msg("D1 未返回新记录 ID"))
 }
 
 /// 通过版本条件更新记录；旧版本更新影响零行，表示发生并发冲突。
