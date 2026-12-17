@@ -13,8 +13,17 @@ on:
       - "package-lock.json"
       - "wrangler.toml"
       - "wrangler.jsonc"
-      - "poc/**"
+      - "poc/topcoat-worker/Cargo.toml"
+      - "poc/topcoat-worker/rust-toolchain.toml"
+      - "poc/topcoat-worker/package.json"
+      - "poc/topcoat-worker/wrangler.jsonc"
+      - "poc/topcoat-worker/src/**"
+      - "poc/topcoat-worker/migrations/**"
   workflow_dispatch:
+
+concurrency:
+  group: phase0-upstream-adapter-baseline
+  cancel-in-progress: true
 
 permissions:
   contents: read
