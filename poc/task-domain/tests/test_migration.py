@@ -91,7 +91,11 @@ class TaskDomainMigrationTests(unittest.TestCase):
             )
             self.db.execute(
                 "INSERT INTO task_events(task_id, actor_id, event_type, created_at) "
-                "VALUES (1, 999, 'task.progress_updated', 2)"
+                "VALUES (1, 1, 'task.progress_updated', 2)"
+            )
+            self.db.execute(
+                "INSERT INTO notifications(recipient_id, actor_id, task_id, event_id, notification_type, created_at) "
+                "VALUES (999, 1, 1, 1, 'task_progress_updated', 2)"
             )
             self.db.commit()
         except sqlite3.IntegrityError:
@@ -107,6 +111,10 @@ class TaskDomainMigrationTests(unittest.TestCase):
         )
         self.assertEqual(
             self.db.execute("SELECT count(*) FROM task_events").fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM notifications").fetchone()[0],
             0,
         )
 
