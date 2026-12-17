@@ -1,8 +1,8 @@
 # TeamWork Phase 0：技术可行性验证方案
 
-> 版本：0.1.1 | 日期：2026-12-17 | 状态：执行中（GitHub Actions 联网构建；本地 D1 与 Session POC 正在实现）
+> 版本：0.1.2 | 日期：2026-12-17 | 状态：执行中（本地 Rust/Wasm、D1 CRUD/Batch、Session 生命周期与双用户隔离已通过；并发隔离、浏览器行为和远程验证待执行）
 >
-> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。D1 CRUD/Batch/乐观锁已通过本地 CI；Session 与用户隔离回归执行中；所有未经实测的能力均标记为“待验证”。
+> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #19 已通过本地 D1 与 Session 生命周期、双用户隔离验证；并发隔离由 #20 补测；所有未经实测的能力均标记为“待验证”。
 
 ## 1. 验证目标
 
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-08 | Cookie/Session | 创建、读取、Token 轮换、撤销和过期正确 | PASS（TeamWork POC #19） |
 | POC-09 | 用户数据隔离 | 两个测试用户无法读取彼此数据 | PASS（TeamWork POC #19） |
 | POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
-| POC-11 | 并发隔离 | 并发请求之间无当前用户状态串扰 | 待执行 |
+| POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | CI 回归执行中（TeamWork POC #20） |
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
 | POC-13 | 导出恢复 | 数据可恢复且一致 | 待执行 |
 
