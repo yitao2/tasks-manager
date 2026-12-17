@@ -80,6 +80,13 @@ jobs:
         working-directory: poc/topcoat-worker
         run: cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
 
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.23.0 --locked
+
+      - name: Audit Rust dependencies
+        working-directory: poc/topcoat-worker
+        run: cargo audit --file Cargo.lock
+
       - name: Apply TeamWork D1 migrations locally
         working-directory: poc/topcoat-worker
         run: npx wrangler d1 migrations apply DB --local
