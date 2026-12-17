@@ -16,4 +16,4 @@ cargo --version
 rustup target list --installed | grep -Fx wasm32-unknown-unknown
 
 # packageManager 字段锁定 npm 12.1.0；执行严格锁文件安装。
-npm ci --no-audit --no-fund
+npx --yes npm@12.1.0 ci --no-audit --no-fund
