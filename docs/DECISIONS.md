@@ -182,6 +182,13 @@
 - 决策：保留 cargo-audit 检查，不将该警告伪装为漏洞，也不在没有可用修复版本时盲目 patch。POC 阶段允许该 warning，但必须在生产选型时重新检查 workers-rs/Adapter 是否已有替代实现。
 - 风险边界：这是维护状态风险，不是已知可利用漏洞；仍然意味着上游时间 API 的长期维护保障不足。
 - 参考：<https://rustsec.org/advisories/RUSTSEC-2026-0543>
+
+- 2026-12-17 上游复核：
+  - RustSec RUSTSEC-2026-0543 是 INFO / unmaintained 提醒，不是已知可利用漏洞；Chrono 所有版本均受影响，没有 patched version，建议替换为 jiff 或 time。
+  - workers-rs 已有 PR #1149（2026-11-17 创建）计划移除 Chrono/Chrono-TZ，并以 opt-in Jiff 1.0 支持替代；截至本次复核仍为 open，尚未合并。
+  - TeamWork 当前 worker 0.8.7 和候选 0.9.0 仍依赖 Chrono。当前不自行 fork workers-rs 改时间 API，避免在 POC 阶段扩大维护面；保留审计 warning，并在 Adapter/worker 升级评估时重新检查 PR #1149 是否已合并及对应正式 Release。
+  - 上游 PR：https://github.com/cloudflare/workers-rs/pull/1149；RustSec：https://rustsec.org/advisories/RUSTSEC-2026-0543.html。
+
 ## DEC-0017：D1 64 位整数主键必须绕开 D1Type::Integer 的 i32 限制
 
 - 日期：2026-12-17
