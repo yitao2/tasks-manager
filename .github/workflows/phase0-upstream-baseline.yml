@@ -107,6 +107,10 @@ jobs:
           curl --silent --show-error --fail --max-time 5             http://127.0.0.1:8787/families > /tmp/teamwork-phase0-after-create.html
           grep -q "Phase0 CI Family" /tmp/teamwork-phase0-after-create.html
 
+      - name: Generate TeamWork POC Rust lockfile
+        working-directory: poc/topcoat-worker
+        run: cargo generate-lockfile
+
       - name: Install TeamWork POC dependencies
         working-directory: poc/topcoat-worker
         run: npm install --no-audit --no-fund
