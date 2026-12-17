@@ -35,12 +35,19 @@ Session 测试通过模拟用户 ID 建立测试会话，仅用于验证会话�
 
 ```bash
 npm ci
+npx playwright install chromium
 ```
 
 启动本地 Worker：
 
 ```bash
 npm run dev
+```
+
+另开终端执行真实浏览器 smoke test：
+
+```bash
+TEAMWORK_BASE_URL=http://127.0.0.1:8788 node scripts/browser-smoke.mjs
 ```
 
 构建：
