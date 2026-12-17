@@ -1,0 +1,95 @@
+# TeamWork D1 原生 Binding 验证记录
+
+> 状态：API 源码审查完成；本地运行与行为验证待执行  
+> 锁定 SDK：`worker = 0.8.7`，启用 `d1` feature
+
+## 1. 结论
+
+TeamWork 不采用上游示例中的实验性 Toasty D1 driver。当前锁定的 `workers-rs 0.8.7` 已提供直接访问 Cloudflare D1 的 API，可以通过 Worker Binding 执行 SQL、绑定参数、读取结果和批处理。
+
+本节是对 `cloudflare/workers-rs` 的 `v0.8.7` 源码审查，不代表 TeamWork 已通过本地 D1 行为测试。
+
+## 2. API 源码核实
+
+源码位置：
+- `worker/src/env.rs`
+- `worker/src/d1/mod.rs`
+
+### 2.1 获取请求环境中的 D1 Binding
+
+启用 Cargo feature `d1` 后，`worker::Env` 提供：
+
+```rust
+let db = topcoat_cloudflare::env(cx).d1("DB")?;
+```
+
+上游 Topcoat Cloudflare D1 示例使用的也是该入口。Binding 从当前 Worker 请求环境获取，不应保存为全局可变状态。
+
+### 2.2 Prepared Statement 与参数绑定
+
+源码公开 API：
+
+- `D1Database::prepare(query)`
+- `D1PreparedStatement::bind(values)`
+- `D1PreparedStatement::bind_refs(values)`
+- `D1PreparedStatement::first::<T>(column)`
+- `D1PreparedStatement::all()`
+- `D1PreparedStatement::run()`
+
+`bind_refs` 使用 `D1Type`，支持 Null、Real、Integer、Text、Boolean 和 Blob。该版本文档说明支持匿名 `?` 和顺序编号参数 `?NNNN`，不支持命名参数。
+
+### 2.3 结果读取
+
+- `first::<T>(None)`：读取第一行；无结果返回 `None`。
+- `all()`：返回 `D1Result`。
+- `D1Result::results::<T>()`：反序列化所有行。
+- `D1Result::meta()`：可读取 changes、last_row_id、rows_read、rows_written 等元数据。
+- `run()`：只返回执行元数据，不读取行数据。
+
+### 2.4 Batch
+
+`D1Database::batch(Vec<D1PreparedStatement>)` 返回与输入语句顺序一致的结果列表。
+
+SDK 源码确认了 API 形状和返回顺序，但不能仅凭 Rust 包装层推断本地模拟器与远程 D1 的全部事务行为。必须通过本地 Wrangler 测试验证失败回滚、条件更新和结果元数据；远程行为仍需后续授权后单独验证。
+
+## 3. 最小测试表
+
+```sql
+CREATE TABLE IF NOT EXISTS poc_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+## 4. 待执行测试
+
+| ID | 测试 | 验收标准 |
+|---|---|---|
+| D1-01 | 获取 `DB` Binding | Worker 请求中成功取得 D1Database |
+| D1-02 | 参数化 INSERT | 插入特殊字符内容，数据原样保存，不改变 SQL 结构 |
+| D1-03 | SELECT / first / all | 可按 ID 查询并反序列化 Rust 结构体 |
+| D1-04 | UPDATE | 更新指定记录成功 |
+| D1-05 | DELETE | 测试记录删除成功 |
+| D1-06 | Batch | 多条语句按顺序返回结果 |
+| D1-07 | Batch 失败行为 | 人为制造约束失败，核实是否整体回滚 |
+| D1-08 | 乐观锁 | 使用旧 version 更新时 changes=0，不覆盖新值 |
+| D1-09 | Migration | Wrangler 本地 migration 可重复执行 |
+| D1-10 | 数据隔离 | 后续接入 Session 后验证用户数据范围 |
+
+## 5. 乐观锁 SQL
+
+```sql
+UPDATE poc_items
+SET name = ?, version = version + 1
+WHERE id = ? AND version = ?;
+```
+
+更新后检查 `D1Result::meta()?.changes`。受影响行数为 0 时表示记录不存在或版本已变化，应用层应明确区分或统一返回并发冲突，不允许静默覆盖。
+
+## 6. 资料来源
+
+- workers-rs 0.8.7 D1 API：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/d1/mod.rs>
+- workers-rs 0.8.7 Env Binding：<https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/env.rs>
+- 上游 Topcoat D1 Binding 获取方式：<https://github.com/kdcokenny/topcoat-cloudflare/blob/6aa6b0f6c5a9ab989af8818d7cc2d4586388abc/examples/d1/src/db.rs>
