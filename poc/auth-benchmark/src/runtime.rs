@@ -40,14 +40,30 @@ async fn derive_pbkdf2_webcrypto(
         .map_err(|error| format!("等待 PBKDF2 密钥导入失败：{error:?}"))?;
 
     let algorithm = Object::new();
-    Reflect::set(&algorithm, &JsValue::from_str("name"), &JsValue::from_str("PBKDF2"))
-        .map_err(|error| format!("设置算法名称失败：{error:?}"))?;
-    Reflect::set(&algorithm, &JsValue::from_str("salt"), &Uint8Array::from(salt).into())
-        .map_err(|error| format!("设置 salt 失败：{error:?}"))?;
-    Reflect::set(&algorithm, &JsValue::from_str("iterations"), &JsValue::from_f64(600_000.0))
-        .map_err(|error| format!("设置迭代次数失败：{error:?}"))?;
-    Reflect::set(&algorithm, &JsValue::from_str("hash"), &JsValue::from_str("SHA-256"))
-        .map_err(|error| format!("设置摘要算法失败：{error:?}"))?;
+    Reflect::set(
+        &algorithm,
+        &JsValue::from_str("name"),
+        &JsValue::from_str("PBKDF2"),
+    )
+    .map_err(|error| format!("设置算法名称失败：{error:?}"))?;
+    Reflect::set(
+        &algorithm,
+        &JsValue::from_str("salt"),
+        &Uint8Array::from(salt).into(),
+    )
+    .map_err(|error| format!("设置 salt 失败：{error:?}"))?;
+    Reflect::set(
+        &algorithm,
+        &JsValue::from_str("iterations"),
+        &JsValue::from_f64(600_000.0),
+    )
+    .map_err(|error| format!("设置迭代次数失败：{error:?}"))?;
+    Reflect::set(
+        &algorithm,
+        &JsValue::from_str("hash"),
+        &JsValue::from_str("SHA-256"),
+    )
+    .map_err(|error| format!("设置摘要算法失败：{error:?}"))?;
 
     let derive_bits = Reflect::get(&subtle, &JsValue::from_str("deriveBits"))
         .map_err(|error| format!("读取 deriveBits 失败：{error:?}"))?
