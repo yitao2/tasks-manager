@@ -13,6 +13,8 @@
 - [Phase 0 执行记录](docs/PHASE-0-TEST-RESULTS.md)
 - [版本兼容基线](docs/VERSIONS.md)
 - [技术决策记录](docs/DECISIONS.md)
+- [Topcoat Worker POC](poc/topcoat-worker/README.md)
+- [D1 原生 Binding 验证记录](poc/topcoat-worker/D1-API-VERIFICATION.md)
 
 ## 执行原则
 
