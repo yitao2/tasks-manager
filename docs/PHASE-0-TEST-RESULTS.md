@@ -63,7 +63,7 @@
 | TeamWork POC #17–#18 | 已取消 | 列表变量重命名和 CI 锁文件生成逻辑调整期间，被后续提交替代 |
 | TeamWork POC #19 | PASS | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration，以及 Session Cookie、TokenHash、双用户隔离、Token 轮换、退出撤销和过期拒绝全部通过 |
 | TeamWork POC #20 | 已取消 | 增加并发隔离测试后，后续提交继续加入 D1 备份恢复验证 |
-| TeamWork POC #21 | 执行中 | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration 已通过；正在执行完整 HTTP 测试，随后验证并发隔离和 D1 导出恢复 |
+| TeamWork POC #21 | 执行中 | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration、Session/CRUD 全部通过；双用户并发请求隔离也通过，正在执行 D1 SQL 导出恢复和逐表一致性比较 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
