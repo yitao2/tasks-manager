@@ -35,12 +35,9 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22.22.2"
+          node-version: "24.15.0"
           cache: npm
           cache-dependency-path: .phase0/topcoat-cloudflare/package-lock.json
-
-      - name: Set up npm
-        run: npm install --global npm@12.1.0
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@master
@@ -55,12 +52,12 @@ jobs:
 
       - name: Install adapter workspace dependencies
         working-directory: .phase0/topcoat-cloudflare
-        run: npm ci
+        run: npx --yes npm@12.1.0 ci
 
       - name: Build published Topcoat starter example
         working-directory: .phase0/topcoat-cloudflare
-        run: npm run build --workspace examples/starter
+        run: npx --yes npm@12.1.0 run build --workspace examples/starter
 
       - name: Build experimental D1 example
         working-directory: .phase0/topcoat-cloudflare
-        run: npm run build --workspace examples/d1
+        run: npx --yes npm@12.1.0 run build --workspace examples/d1
