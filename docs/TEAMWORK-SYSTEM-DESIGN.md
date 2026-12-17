@@ -336,9 +336,9 @@ WHERE id = ? AND version = ?;
 | `user_roles` / `role_permissions` | 用户角色、角色权限关联 |
 | `audit_logs` | 账号、权限和敏感操作审计 |
 | `teams` | 团队 |
-| `team_members` | 用户与团队关系、团队角色 |
+| `team_members` | 用户与团队成员关系 |
 | `projects` | 项目 |
-| `project_members` | 项目成员及项目角色 |
+| `project_members` | 用户与项目成员关系 |
 | `tasks` | 任务主体和当前状态 |
 | `task_collaborators` | 任务协作人 |
 | `task_updates` | 工作进展记录 |
@@ -357,7 +357,6 @@ WHERE id = ? AND version = ?;
 - `email` TEXT NULL（可选公司邮箱）
 - `display_name` TEXT NOT NULL
 - `password_hash` TEXT NOT NULL（PHC/等价编码必须包含算法、参数、salt 和派生结果）
-- `global_role` TEXT NOT NULL（`admin` / `member`；团队负责人等范围角色通过团队关联表达）
 - `status` TEXT NOT NULL（`pending` / `active` / `disabled` / `archived`）
 - `force_password_reset` INTEGER NOT NULL DEFAULT 1
 - `manager_id` INTEGER NULL REFERENCES users(id)（直属上级；系统管理员创建的顶层账号可为空）
@@ -369,15 +368,24 @@ WHERE id = ? AND version = ?;
 - 第一版只使用应用内密码凭据；未来接入 OIDC 时另建 `external_identities` 关联表，不改变内部 `users.id`。
 - `manager_id` 表示公司汇报关系；`team_members` 表示团队参与关系，两者不得混用。
 
+### 6.3 RBAC 数据事实来源（待冻结）
+
+当前设计同时涉及用户全局角色、团队/项目角色和 RBAC 关联表，必须在生成生产 migration 前统一来源，详见 `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` 与 BLK-011。
+
+- 推荐方案 A：`roles / permissions / role_permissions / user_roles` 为唯一角色/权限事实来源；`user_roles` 按 global/team/project scope 授权；`team_members` 和 `project_members` 只表示成员关系；不再持久化 `users.global_role` 或成员表 role 字段。
+- 备选方案 B：不创建 roles/permissions 关联表；保留 `users.global_role`、`team_members.role`、`project_members.role`，由代码中的固定权限映射负责授权。
+- 禁止同时启用 A/B 两套角色事实来源。
+- 当前代码 POC 的授权上下文按资源范围建模，但生产 D1 Schema 在 A/B 决策完成前不得冻结。
+
 **teams**
 
 - `id`, `name`, `description`, `status`, `created_at`, `updated_at`
 
 **team_members**
 
-- `id`, `team_id`, `user_id`, `role`, `status`, `joined_at`
+- `id`, `team_id`, `user_id`, `status`, `joined_at`
 - 对 `(team_id, user_id)` 建唯一约束。
-- `role` 为 `leader` 或 `member`。
+- 团队负责人/成员角色按 RBAC scope 方案表达，不在成员关系表中重复存储角色。
 
 **projects**
 
@@ -386,8 +394,9 @@ WHERE id = ? AND version = ?;
 
 **project_members**
 
-- `id`, `project_id`, `user_id`, `role`, `joined_at`
+- `id`, `project_id`, `user_id`, `joined_at`
 - 对 `(project_id, user_id)` 建唯一约束。
+- 项目角色按 RBAC project scope 表达，不在成员关系表中重复存储角色。
 
 **tasks**
 
