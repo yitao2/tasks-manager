@@ -119,6 +119,10 @@ jobs:
         working-directory: poc/topcoat-worker
         run: npm run build
 
+      - name: Apply TeamWork D1 migrations locally
+        working-directory: poc/topcoat-worker
+        run: npx wrangler d1 migrations apply DB --local
+
       - name: Smoke test TeamWork POC SSR and POST
         working-directory: poc/topcoat-worker
         shell: bash
@@ -147,6 +151,56 @@ jobs:
             http://127.0.0.1:8788/submit > /tmp/teamwork-poc-submit.html
           grep -q "服务端交互成功" /tmp/teamwork-poc-submit.html
           grep -q "Phase0 Rust Worker" /tmp/teamwork-poc-submit.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "name=TeamWork D1 参数绑定验证" \
+            http://127.0.0.1:8788/create_item > /tmp/teamwork-d1-create.html
+          grep -q "D1 创建成功" /tmp/teamwork-d1-create.html
+          item_id=$(sed -n 's/.*新记录 ID：\([0-9][0-9]*\).*/\1/p' /tmp/teamwork-d1-create.html)
+          test -n "$item_id"
+
+          curl --silent --show-error --fail --max-time 10 \
+            http://127.0.0.1:8788/items > /tmp/teamwork-d1-list.html
+          grep -q "TeamWork D1 参数绑定验证" /tmp/teamwork-d1-list.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "id=$item_id" \
+            --data-urlencode "version=0" \
+            --data-urlencode "name=TeamWork D1 更新验证" \
+            http://127.0.0.1:8788/update_item > /tmp/teamwork-d1-update.html
+          grep -q "更新成功" /tmp/teamwork-d1-update.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "id=$item_id" \
+            --data-urlencode "version=0" \
+            --data-urlencode "name=不应覆盖的新值" \
+            http://127.0.0.1:8788/update_item > /tmp/teamwork-d1-stale-update.html
+          grep -q "版本冲突或记录不存在" /tmp/teamwork-d1-stale-update.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            http://127.0.0.1:8788/batch_items > /tmp/teamwork-d1-batch.html
+          grep -q "D1 Batch 执行完成" /tmp/teamwork-d1-batch.html
+          grep -q "写入行数：2" /tmp/teamwork-d1-batch.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            http://127.0.0.1:8788/batch_rollback_check > /tmp/teamwork-d1-rollback.html
+          grep -q "通过：前序写入已回滚" /tmp/teamwork-d1-rollback.html
+
+          curl --silent --show-error --fail --max-time 10 \
+            --request POST \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "id=$item_id" \
+            http://127.0.0.1:8788/delete_item > /tmp/teamwork-d1-delete.html
+          grep -q "受影响行数：" /tmp/teamwork-d1-delete.html
+          grep -q "D1 删除操作完成" /tmp/teamwork-d1-delete.html
 
       - name: Upload TeamWork POC dependency lockfiles
         uses: actions/upload-artifact@v4
