@@ -1,8 +1,8 @@
 # Phase 0 执行记录
 
 > 日期：2026-12-17  
-> 当前阶段：P0-A 完成；上游 Adapter 基线、TeamWork D1 CRUD/Batch/乐观锁已通过本地 CI；Session/用户隔离回归执行中；远程部署与备份恢复待执行  
-> 总体状态：IN_PROGRESS（GitHub Actions 联网 Runner 已可用；尚未完成 TeamWork 自身端到端 POC）
+> 当前阶段：P0-A 至 P0-E 本地技术链路基本通过；Session 并发隔离验证执行中；真实浏览器交互、远程部署、CPU 预算与备份恢复待验证  
+> 总体状态：IN_PROGRESS（TeamWork POC #19 全链路基础回归通过；正在补充并发隔离与真实浏览器验证）
 
 ## P0-A：环境与仓库检查
 
@@ -61,7 +61,7 @@
 | TeamWork POC #15 | 已取消 | 格式修复后开始构建；Cookie 提取脚本改用 cut 后重新触发 |
 | TeamWork POC #16 | 失败 | Session API、D1 持久化和路由宏均进入编译；发现局部变量 `items` 与 Topcoat `/items` 路由宏生成标识符冲突 |
 | TeamWork POC #17–#18 | 已取消 | 列表变量重命名和 CI 锁文件生成逻辑调整期间，被后续提交替代 |
-| TeamWork POC #19 | PASS | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration、CRUD/Batch/回滚/乐观锁，以及 Session Cookie、TokenHash、双用户隔离、Token 轮换、退出撤销和过期拒绝全部通过 |
+| TeamWork POC #19 | PASS | Rust 格式检查、Wasm Release 构建、Clippy、D1 Migration、CRUD/Batch/回滚/乐观锁，以及 Session Cookie、TokenHash、双用户隔离、Token 轮换、退出撤销和过期拒绝全部通过 |\n| TeamWork POC #20 | 执行中 | 在 #19 基础上新增 40 个交错并发 Session 请求，验证请求上下文中的用户身份不串扰 |
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）
 - Run #7：<https://github.com/yitao2/tasks-manager/actions/runs/49964842454>
@@ -99,7 +99,7 @@ Run #7 已进一步通过本地 D1 行为验证：实验性 D1 示例的 Wrangle
 
 ## P0-C 至 P0-G
 
-TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。D1 CRUD、Batch、回滚和乐观锁已由 POC #13 本地 CI 验证通过；新增 Session 后，最新 POC #19 正在重新执行完整回归。Session/权限隔离、部署资源验证和备份恢复仍待执行。
+TeamWork 自身的最小 Rust Worker POC 已包含首页 SSR、POST 服务端交互和原生 D1 Binding。CI 已拆分为独立的上游基线工作流（手动/每月执行）和 TeamWork POC 工作流（POC 代码变更触发），避免每次 POC 代码提交都重复构建上游示例。此前 Run #8 的 Text 规则问题已在 `wrangler.jsonc` 修复，CI 也加入 Rust 锁文件生成。随后增加了 D1 migration、参数化 CRUD、Batch、失败回滚、乐观锁和删除测试。为避免路由推导歧义，所有新页面和 POST 路由已改为显式 `#[page(...)]` 声明。TeamWork POC 专用工作流已拆分。POC #19 已通过 Rust/Wasm 构建、Clippy、D1 Migration、CRUD、Batch、失败回滚、乐观锁，以及 Session Cookie、TokenHash、双用户隔离、Token 轮换、退出撤销和过期拒绝。POC #20 正在补充并发请求隔离验证。
 
 特别说明：
 - 上游示例构建成功不等于 TeamWork POC 成功。
