@@ -125,9 +125,10 @@
 - 阶段：P0-F
 - 证据：GitHub Actions Run `50032695884` 的 Check formatting 发现日期边界测试断言应按多行格式排版。
 - 根因：手动补充日期测试时未按 rustfmt 输出格式化。
-- 处理：已再次根据 Runner 输出修正断言格式，提交 `be1db74`；更新提交 `d830d56` 的 CI 正在验证。
+- 处理：已根据 Runner 输出修正断言格式，提交 `be1db74`。GitHub Actions Run `50032801902` 已通过 Check formatting、Rust 单测、Clippy 和 SQLite migration tests，卡点关闭。
 - 影响：仅阻塞任务领域 CI；账号测试 Spec、D1 Schema 和认证 benchmark 继续推进。
 - 用户决策：无。
+- 状态：已关闭（2026-12-17），验证提交：`be1db74c6ac636121d457eb3d7f1bf05f3ee57b4`。
 
 ## 决策记录
 
