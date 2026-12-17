@@ -1,8 +1,8 @@
 # TeamWork Phase 0：技术可行性验证方案
 
-> 版本：0.1.2 | 日期：2026-12-17 | 状态：执行中（本地 Rust/Wasm、D1 CRUD/Batch、Session 生命周期与双用户隔离已通过；并发隔离、浏览器行为和远程验证待执行）
+> 版本：0.1.3 | 日期：2026-12-17 | 状态：本地基础链路已通过；真实浏览器与远程验证待执行
 >
-> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #19 已通过本地 D1 与 Session 生命周期、双用户隔离验证；并发隔离由 #20 补测；所有未经实测的能力均标记为“待验证”。
+> 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #21 已通过本地 Rust/Wasm、D1、Session、双用户并发隔离和导出恢复验证；所有未经实测的能力均标记为“待验证”。
 
 ## 1. 验证目标
 
@@ -150,9 +150,9 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | POC-08 | Cookie/Session | 创建、读取、Token 轮换、撤销和过期正确 | PASS（TeamWork POC #19） |
 | POC-09 | 用户数据隔离 | 两个测试用户无法读取彼此数据 | PASS（TeamWork POC #19） |
 | POC-10 | 远程部署 | 测试 Worker 可访问 | 待授权/执行 |
-| POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | CI 回归执行中（TeamWork POC #20） |
+| POC-11 | 并发隔离 | 两个用户的交错并发请求无当前用户状态串扰 | PASS（TeamWork POC #21，42 个并发请求） |
 | POC-12 | CPU 预算 | Workers Free 下典型请求目标 ≤8 ms，任何核心请求不得超过 10 ms | 待授权/远程测量 |
-| POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | 已加入 CI，等待 Run #21 |
+| POC-13 | 导出恢复 | SQL 导出后恢复到独立本地 D1，逐表数据一致 | PASS（TeamWork POC #21，三张表） |
 | POC-14 | 真实浏览器 | Chromium 中验证 SSR、表单交互、HttpOnly/Secure Cookie、双用户隔离和 Session 生命周期 | 待加入 Playwright 回归 |
 
 ## 6. 停止门槛
