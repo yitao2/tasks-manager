@@ -350,8 +350,14 @@ mod tests {
         assert_eq!(validate_iso_date("2025-02-29"), Err(DateError::OutOfRange));
         assert_eq!(validate_iso_date("2025-13-01"), Err(DateError::OutOfRange));
         assert_eq!(validate_iso_date("2025-04-31"), Err(DateError::OutOfRange));
-        assert_eq!(validate_iso_date("2025/04/30"), Err(DateError::InvalidFormat));
-        assert_eq!(validate_iso_date("2025-4-30"), Err(DateError::InvalidFormat));
+        assert_eq!(
+            validate_iso_date("2025/04/30"),
+            Err(DateError::InvalidFormat)
+        );
+        assert_eq!(
+            validate_iso_date("2025-4-30"),
+            Err(DateError::InvalidFormat)
+        );
     }
 
     #[test]
