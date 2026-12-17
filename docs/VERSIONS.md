@@ -149,3 +149,9 @@ TeamWork 决策：
 - `Workers Builds: topcoat-cloudflare-starter`：通过。
 
 这证明固定版本在上游当时的 CI 环境中通过了其测试集；不代表 TeamWork 的业务代码、D1 远程行为或之后的 Topcoat 新版本兼容性已经验证。
+
+## TeamWork 浏览器验收工具
+
+- Playwright：`1.66.0`（仅 CI 开发依赖，不进入 Worker 运行时）。
+- 浏览器：Playwright 管理的 Chromium，由 CI 执行 `npx playwright install --with-deps chromium` 安装。
+- 用途：验证真实浏览器表单交互、Cookie 安全属性及 Session 用户隔离；不引入 Vue、React 等前端框架。
