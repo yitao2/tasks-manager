@@ -1,7 +1,7 @@
 # Phase 0：Cloudflare 远程验证准备
 
 > 日期：2026-12-17  
-> 状态：Phase 0 D1 已由用户创建并配置；Worker 尚未部署，等待 CI 与 Workers Builds 授权变量配置  
+> 状态：Phase 0 D1 已创建并配置；GitHub Actions Run #48 全部通过；Worker 尚未部署，等待 Cloudflare Workers Builds 设置与用户部署授权  
 > 目标：在不把 Cloudflare 凭据写入 GitHub、不触碰真实业务数据的前提下，完成隔离的远程 Worker + D1 验证。
 
 ## 1. 当前已知状态
@@ -9,7 +9,7 @@
 - GitHub 仓库：`yitao2/tasks-manager`，默认分支 `main`。
 - 本地 Worker POC：`poc/topcoat-worker`。
 - Worker 名称：`teamwork-topcoat-poc-phase0`。
-- TeamWork POC 的本地 Rust/Wasm、D1、Session、并发隔离、Token 竞争、SQL/XSS/CSRF、npm/RustSec 审计、Chromium 和 D1 导出恢复已在 GitHub Actions Run #43 全部通过；本轮 Cloudflare 构建准备脚本正在由后续 CI 验证。
+- TeamWork POC 的本地 Rust/Wasm、D1、Session、并发隔离、Token 竞争、SQL/XSS/CSRF、npm/RustSec 审计、Chromium、D1 导出恢复，以及 Cloudflare Workers Builds 构建准备脚本，已在 GitHub Actions Run #48 全部通过。
 - Wrangler 默认环境使用本地占位 D1 ID；远程 `phase0` 环境使用独立 D1 名称 `teamwork-phase0-poc`。
 - 当前不包含真实账号密码认证；Session 测试使用模拟用户 ID，只验证会话生命周期与隔离。
 - 用户已在 Cloudflare Dashboard 创建 D1 `teamwork-phase0-poc`；尚未创建 Worker、R2 Bucket 或其他远程资源。
@@ -48,8 +48,8 @@
 
 | 变量 | 初始值 | 何时设置 |
 |---|---|---|
-| `TEAMWORK_REMOTE_DEPLOY_APPROVED` | 不设置 | 用户明确授权创建远程 Worker/D1 后，才设置为 `YES` |
-| `TEAMWORK_ACCESS_PROTECTION_CONFIRMED` | 不设置 | Cloudflare Dashboard 已启用该 Worker 的 Worker-level Access 后，才设置为 `YES` |
+| `TEAMWORK_REMOTE_DEPLOY_APPROVED` | 不设置 | 用户确认首次创建远程 Worker 后，才设置为 `YES` |
+| `TEAMWORK_ACCESS_PROTECTION_CONFIRMED` | 不设置 | 只有准备启用公网 URL 时，且已在 Dashboard 成功启用该 Worker 的 Worker-level Access 后，才设置为 `YES` |
 
 另外设置 `SKIP_DEPENDENCY_INSTALL=1`，由项目脚本执行锁定版本的依赖安装，避免 Cloudflare 自动安装与显式安装重复。`.node-version` 固定 Node.js 24.15.0，`package.json` 的 `packageManager` 固定 npm 12.1.0。
 
@@ -60,7 +60,9 @@
 - Workers Builds 的 Build command 与 Wrangler `build.command` 是两套配置。Cloudflare Build image 不预装 Rust，因此 `scripts/cloudflare-build.sh` 会安装锁定的 Rust 1.98.1 和 `wasm32-unknown-unknown` target，再安装 npm 依赖。Deploy command 执行部署脚本，由 Wrangler 调用项目 `build.command` 编译 Topcoat Worker。部署脚本显式恢复 `$HOME/.cargo/bin` 到 PATH，因为 Build 与 Deploy 命令可能运行于不同 shell。
 - Node.js 固定为 24.15.0（`.node-version`），npm 固定为 12.1.0（`packageManager` 字段）；构建脚本仍显式执行 `npx --yes npm@12.1.0 ci`，确保与 GitHub Actions 安装方式一致。
 - 不配置 Cloudflare API Token；Workers Builds 管理部署凭据。
-- 在用户确认首次远程 Worker 部署前，不设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED`，也不触发首次部署。
+- 首次部署阶段 `workers_dev=false`、`preview_urls=false`，Worker 不创建公网 URL；不需要提前配置 Access。用户确认首次创建远程 Worker 后，才设置 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
+- 首次 Worker 部署成功后，在 Dashboard 的 Worker → Access 中选择 Protect this Worker behind Access，并确认策略只允许用户本人/指定邮箱。启用成功后，才将 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED=YES`，并在 Wrangler `env.phase0` 中显式开启 `workers_dev=true`（Preview URL 仍保持关闭），再触发下一次部署。这样公网 URL 从首次出现时就受到 Worker-level Access 保护。
+- Cloudflare 官方说明：Worker-level Access 可覆盖该 Worker 的全部域名、路由、`workers.dev` 和 Preview URL；启用前需要 Zero Trust。当前 POC 不使用 WebSocket，因此 Worker-level Access 的 WebSocket 限制不影响本轮 HTTP 验证。
 
 官方文档：
 
