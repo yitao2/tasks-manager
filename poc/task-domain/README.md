@@ -5,12 +5,14 @@
 ## 当前实现
 
 - 任务状态机与 reopen 权限/原因校验。
+- Task / TaskUpdate / TaskEvent 领域实体，以及状态、优先级、来源、事件类型的稳定持久化标识。
 - 任务进度范围及 todo/done 不变量。
 - 任务草稿标题、预计工时校验。
+- 进度负数/超范围检查，真实公历日期与闰年校验。
 - YYYY-MM-DD 公历日期校验（含闰年）。
 - 优先级、任务来源枚举。
 - D1 兼容 SQLite schema 草案：tasks、task_collaborators、task_updates、task_events。
-- task_updates / task_events 追加式约束。
+- task_updates / task_events 追加式约束；首次完成事件唯一性和事件类型白名单。
 - 独立集成测试与 SQLite migration 测试。
 
 ## 本地验证
