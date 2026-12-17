@@ -70,7 +70,13 @@
 | TeamWork POC #25 | 已取消 | 增加 SQL 特殊字符、XSS/CSRF 和 npm audit 检查期间，被后续依赖修复提交替代 |
 | TeamWork POC #26 | 失败 | npm audit 检出 6 项 High（sharp、undici、ws 传递依赖）；通过固定修复版本的 npm overrides 处理，未关闭审计 |
 | TeamWork POC #27 | PASS | npm audit 报告 0 vulnerabilities；Wasm Release、Clippy、D1 Migration、SQL 特殊字符参数绑定、XSS 输出转义、跨 Origin POST 拒绝、20 路并发 Token 轮换、Playwright 浏览器、D1 数据/表结构/索引恢复比对全部通过 |
-| TeamWork POC #29 | PASS | Node.js 24.15.0；Rust/Wasm、Clippy、npm audit（0 vulnerabilities）、cargo audit（0 漏洞，1 条 chrono 未维护 warning）、D1、Session、SQL/XSS/CSRF、Chromium、D1 导出恢复全部通过 |\n| TeamWork POC #30 | PASS | `npm ci` 安装、npm audit、Rust/Wasm、Clippy、RustSec、D1、Session、Playwright、SQL/XSS/CSRF 和 D1 导出恢复全部通过 |\n| TeamWork POC #31 | 失败 | npm 12.1.0 校验、npm ci、npm audit、Action SHA 固定与最小权限配置通过；Wasm 编译发现 list_user_items 参数仍为 i32，已修正；高 ID shell 续行同时修复 |\n| TeamWork POC #32 | 已取消 | 后续远程部署准备提交触发并发策略，未完成完整回归 |\n| TeamWork POC #33–#34 | 已取消 | 远程环境配置与部署脚本连续提交期间被最新运行替代 |\n| TeamWork POC #35 | PASS | npm 12.1.0、npm ci/audit、Action SHA 固定、CI 最小写权限、Rust/Wasm、Clippy、RustSec、D1 CRUD/Batch/乐观锁/回滚、64 位 ID=3000000000、user_id=2147483648、Session/并发隔离、Playwright、SQL/XSS/CSRF、D1 导出恢复全部通过；锁文件归档 job 通过 |\n| TeamWork POC #28 | PASS | cargo-audit 0.23.0 扫描 210 个 Rust crate，无漏洞；存在 1 条允许的未维护警告 RUSTSEC-2026-0543（chrono 0.4.46，由 worker 0.8.7 引入，见 DEC-0016）。Wasm、Clippy、D1 Migration、完整 smoke 和 D1 恢复全部通过 |
+| TeamWork POC #29 | PASS | Node.js 24.15.0；Rust/Wasm、Clippy、npm audit（0 vulnerabilities）、cargo audit（0 漏洞，1 条 chrono 未维护 warning）、D1、Session、SQL/XSS/CSRF、Chromium、D1 导出恢复全部通过 |
+| TeamWork POC #30 | PASS | `npm ci` 安装、npm audit、Rust/Wasm、Clippy、RustSec、D1、Session、Playwright、SQL/XSS/CSRF 和 D1 导出恢复全部通过 |
+| TeamWork POC #31 | 失败 | npm 12.1.0 校验、npm ci、npm audit、Action SHA 固定与最小权限配置通过；Wasm 编译发现 list_user_items 参数仍为 i32，已修正；高 ID shell 续行同时修复 |
+| TeamWork POC #32 | 已取消 | 后续远程部署准备提交触发并发策略，未完成完整回归 |
+| TeamWork POC #33–#34 | 已取消 | 远程环境配置与部署脚本连续提交期间被最新运行替代 |
+| TeamWork POC #35 | PASS | npm 12.1.0、npm ci/audit、Action SHA 固定、CI 最小写权限、Rust/Wasm、Clippy、RustSec、D1 CRUD/Batch/乐观锁/回滚、64 位 ID=3000000000、user_id=2147483648、Session/并发隔离、Playwright、SQL/XSS/CSRF、D1 导出恢复全部通过；锁文件归档 job 通过 |
+| TeamWork POC #28 | PASS | cargo-audit 0.23.0 扫描 210 个 Rust crate，无漏洞；存在 1 条允许的未维护警告 RUSTSEC-2026-0543（chrono 0.4.46，由 worker 0.8.7 引入，见 DEC-0016）。Wasm、Clippy、D1 Migration、完整 smoke 和 D1 恢复全部通过 |
 
 
 - Run #6：<https://github.com/yitao2/tasks-manager/actions/runs/49964513300>（PASS：上游两个示例构建成功）

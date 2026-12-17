@@ -99,7 +99,8 @@ CREATE TABLE IF NOT EXISTS poc_items (
 | D1-08 | 乐观锁 | 使用旧 version 更新时 changes=0，不覆盖新值；Run #13 PASS |
 | D1-09 | Migration | Wrangler 本地 migration 成功应用；Run #13 PASS |
 | D1-10 | 数据隔离 | Session 用户范围隔离 | PASS（POC #35） |
-| D1-11 | 导出恢复 | 导出 SQL 并恢复到独立本地 D1，三张表数据一致 | PASS（POC #35） |\n| D1-12 | 64 位主键参数绑定 | 使用 ID=3000000000 经 Rust Worker 更新和删除成功 | PASS（POC #35） |
+| D1-11 | 导出恢复 | 导出 SQL 并恢复到独立本地 D1，三张表数据一致 | PASS（POC #35） |
+| D1-12 | 64 位主键参数绑定 | 使用 ID=3000000000 经 Rust Worker 更新和删除成功 | PASS（POC #35） |
 
 ## 6. 乐观锁 SQL
 

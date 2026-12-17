@@ -51,12 +51,11 @@
   ],
   "env": {
     "phase0": {
-      "name": "teamwork-topcoat-poc",
+      "name": "teamwork-topcoat-poc-phase0",
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "teamwork-phase0-poc",
-          "database_id": "SET_AFTER_CREATING_PHASE0_D1",
           "migrations_dir": "migrations"
         }
       ],

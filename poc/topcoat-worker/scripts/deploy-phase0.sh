@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "\${TEAMWORK_REMOTE_DEPLOY_APPROVED:-}" != "YES" ]]; then
+if [[ "${TEAMWORK_REMOTE_DEPLOY_APPROVED:-}" != "YES" ]]; then
   echo "拒绝远程部署：需要在 Cloudflare Builds 中显式设置 TEAMWORK_REMOTE_DEPLOY_APPROVED=YES。"
   exit 64
 fi

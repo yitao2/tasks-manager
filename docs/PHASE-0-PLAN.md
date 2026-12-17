@@ -1,6 +1,6 @@
 # TeamWork Phase 0：技术可行性验证方案
 
-> 版本：0.1.7 | 日期：2026-12-17 | 状态：本地 POC #35 全链路已通过；远程 Worker/CPU 待授权验证；远程部署/CPU 与生产认证待执行
+> 版本：0.1.7 | 日期：2026-12-17 | 状态：本地 POC #35 全链路已通过；远程 Worker/CPU 待授权验证；正式认证待选型
 >
 > 目标：验证 Rust + Topcoat + Cloudflare Workers + D1 的最小端到端链路。TeamWork POC #35 已通过本地 Rust/Wasm、D1、64 位 ID/user_id、Session、双用户并发隔离、Token 竞争、真实浏览器、安全回归、依赖审计和导出恢复验证；所有未经实测的能力均标记为“待验证”。
 
