@@ -28,6 +28,13 @@ fn now_ms() -> i64 {
     i64::try_from(millis).unwrap_or(i64::MAX)
 }
 
+fn optional_text(value: Option<&str>) -> D1Type<'_> {
+    match value {
+        Some(value) => D1Type::Text(value),
+        None => D1Type::Null,
+    }
+}
+
 /// 状态变更 API 请求体。
 #[derive(Deserialize)]
 pub struct ChangeTaskStatusBody {
