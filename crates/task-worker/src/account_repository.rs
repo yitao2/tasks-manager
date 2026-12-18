@@ -7,7 +7,7 @@ use worker::{
     send::{IntoSendFuture, SendWrapper},
 };
 
-use teamwork_identity_application::{
+use teamwork_identity_application::account_creation::{
     AccountCreationContext, AccountCreationRepository, AccountRepositoryError, NewAccount,
 };
 use teamwork_identity_domain::{
