@@ -12,6 +12,8 @@ pub mod authorization;
 pub mod delegation_management;
 /// 角色授予与撤销应用用例。
 pub mod role_management;
+/// 直属上级变更应用用例。
+pub mod manager_management;
 /// Session 撤销与生命周期用例。
 pub mod session_lifecycle;
 
