@@ -8,6 +8,11 @@ on:
         required: true
         type: boolean
         default: false
+      confirm_remote_test:
+        description: "明确确认：运行一次认证 KDF Cloudflare Remote Dev 合成数据测试"
+        required: true
+        type: boolean
+        default: false
 
 concurrency:
   group: teamwork-poc
@@ -556,3 +561,138 @@ jobs:
           TEAMWORK_REMOTE_DEPLOY_APPROVED: "YES"
         run: npm run deploy:phase0
 
+  remote-auth-benchmark:
+    if: inputs.confirm_remote_test == true
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ANALYTICS_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Checkout authorized commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Validate authorization, secrets and isolated Wrangler config
+        working-directory: poc/auth-benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "缺少 CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "缺少 CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = fs.readFileSync("wrangler.toml", "utf8");
+          if (!/^workers_dev\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 workers_dev");
+          if (!/^preview_urls\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 preview_urls");
+          if (/\[\[?d1_databases|\[\[?kv_namespaces|\[\[?r2_buckets|\[\[?durable_objects/i.test(config)) throw new Error("KDF POC 不得绑定持久化业务资源");
+          NODE
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.15.0"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-12-10
+        with:
+          toolchain: "1.98.1"
+          targets: wasm32-unknown-unknown
+
+      - name: Build isolated benchmark Worker
+        working-directory: poc/auth-benchmark
+        run: |
+          cargo fmt --all -- --check
+          cargo test --locked
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Run one-time remote development benchmark
+        working-directory: poc/auth-benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -euo pipefail
+          report="$RUNNER_TEMP/auth-benchmark-report.txt"
+          : > "$report"
+          for algorithm in argon2id scrypt pbkdf2-webcrypto; do
+            log="$RUNNER_TEMP/wrangler-${algorithm}.log"
+            setsid npx wrangler dev --remote --ip 127.0.0.1 --port 8787 >"$log" 2>&1 &
+            wrangler_pid=$!
+            cleanup() {
+              kill -- "-$wrangler_pid" >/dev/null 2>&1 || true
+              wait "$wrangler_pid" >/dev/null 2>&1 || true
+            }
+            trap cleanup EXIT
+            echo "algorithm=$algorithm cold-request" | tee -a "$report"
+            cold_response="$RUNNER_TEMP/response-${algorithm}-cold.txt"
+            ready=false
+            for attempt in $(seq 1 90); do
+              status="$(curl --silent --show-error --max-time 30 --output "$cold_response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" || true)"
+              if [[ "$status" =~ ^[1-5][0-9][0-9]$ ]]; then
+                ready=true
+                printf "cold_status=%s body=%s\\n" "$status" "$(cat "$cold_response" 2>/dev/null || true)" | tee -a "$report"
+                break
+              fi
+              if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then cat "$log"; exit 1; fi
+              sleep 2
+            done
+            test "$ready" = true || { cat "$log"; echo "Remote Dev 未在 180 秒内就绪"; exit 1; }
+            for concurrency in 1 2 5 10; do
+              echo "algorithm=$algorithm warm-concurrency=$concurrency" | tee -a "$report"
+              pids=()
+              for index in $(seq 1 "$concurrency"); do
+                (
+                  response="$RUNNER_TEMP/response-${algorithm}-${concurrency}-${index}.txt"
+                  status="$(curl --silent --show-error --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" || true)"
+                  printf "%s %s\\n" "${status:-000}" "$(cat "$response" 2>/dev/null || true)" >> "$report"
+                ) &
+                pids+=("$!")
+              done
+              for pid in "${pids[@]}"; do wait "$pid" || true; done
+            done
+            cleanup
+            trap - EXIT
+            echo "algorithm=$algorithm remote-session-stopped" | tee -a "$report"
+            tail -n 20 "$log" >> "$report"
+          done
+
+      - name: Allow Workers Analytics ingestion
+        run: sleep 60
+
+      - name: Query Cloudflare Workers CPU and memory analytics
+        shell: bash
+        env:
+          GRAPHQL_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          start=$(date -u -d '30 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+          end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          payload=$(jq -n --arg account "$CLOUDFLARE_ACCOUNT_ID" --arg start "$start" --arg end "$end" '{query:"query($account: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { workersInvocationsAdaptive(limit: 100, filter: {datetime_geq: $start, datetime_leq: $end}) { dimensions { scriptName status } sum { requests errors cpuTimeUs } quantiles { cpuTimeP50 cpuTimeP95 cpuTimeP99 wallTimeP50 wallTimeP95 wallTimeP99 } max { cpuTime memoryUsageBytes wasmMemoryBytes } } } } }",variables:{account:$account,start:$start,end:$end}}')
+          curl --silent --show-error --fail https://api.cloudflare.com/client/v4/graphql \
+            --header "Authorization: Bearer $GRAPHQL_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data "$payload" > "$RUNNER_TEMP/cloudflare-analytics.json"
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const data = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/cloudflare-analytics.json", "utf8"));
+          if (data.errors?.length) throw new Error(JSON.stringify(data.errors));
+          const rows = data.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive ?? [];
+          const matched = rows.filter((row) => row.dimensions?.scriptName?.startsWith("teamwork-auth-benchmark"));
+          if (!matched.length) {
+            console.log("未检索到匹配的临时 Worker Analytics 记录；CPU/内存指标需标记未测量，不得据此选型。");
+          } else {
+            for (const row of matched) console.log(JSON.stringify(row));
+          }
+          NODE
+
+      - name: Upload synthetic benchmark report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auth-benchmark-remote-dev-report
+          path: |
+            ${{ runner.temp }}/auth-benchmark-report.txt
+            ${{ runner.temp }}/cloudflare-analytics.json
+          if-no-files-found: ignore
