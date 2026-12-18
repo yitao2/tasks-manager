@@ -100,18 +100,32 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             _ => return Err(RoleManagementRepositoryError::Conflict),
         };
+        let role_key_param = D1Type::Text(role_key);
         let audit = db
             .prepare(
                 "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'role.granted', 'user', ?, '授予角色', json_object('role_key', ?, 'scope_type', ?, 'scope_id', ?), ? WHERE changes() = 1",
             )
-            .bind_refs([&actor, &target, &D1Type::Text(role_key), &scope_type, &scope_id, &now])
+            .bind_refs([&actor, &target, &role_key_param, &scope_type, &scope_id, &now])
             .map_err(|_| RoleManagementRepositoryError::Unavailable)?;
         let results = db
             .batch(vec![statement, audit])
             .into_send()
             .await
             .map_err(|_| RoleManagementRepositoryError::Unavailable)?;
-        verify_batch(results, RoleManagementRepositoryError::Conflict)
+        if results.len() != 2 || results.iter().any(|result| !result.success()) {
+            return Err(RoleManagementRepositoryError::Unavailable);
+        }
+        for result in &results {
+            let changed = result
+                .meta()
+                .map_err(|_| RoleManagementRepositoryError::Unavailable)?
+                .and_then(|meta| meta.changes)
+                .unwrap_or_default();
+            if changed != 1 {
+                return Err(RoleManagementRepositoryError::Conflict);
+            }
+        }
+        Ok(())
     }
 
     async fn revoke_role_atomic(
@@ -158,37 +172,32 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             _ => return Err(RoleManagementRepositoryError::Conflict),
         };
+        let role_key_param = D1Type::Text(role_key);
         let audit = db
             .prepare(
                 "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'role.revoked', 'user', ?, '撤销角色', json_object('role_key', ?, 'scope_type', ?, 'scope_id', ?), ? WHERE changes() = 1",
             )
-            .bind_refs([&actor, &target, &D1Type::Text(role_key), &scope_type, &scope_id, &now])
+            .bind_refs([&actor, &target, &role_key_param, &scope_type, &scope_id, &now])
             .map_err(|_| RoleManagementRepositoryError::Unavailable)?;
         let results = db
             .batch(vec![statement, audit])
             .into_send()
             .await
             .map_err(|_| RoleManagementRepositoryError::Unavailable)?;
-        verify_batch(results, RoleManagementRepositoryError::Conflict)
+        if results.len() != 2 || results.iter().any(|result| !result.success()) {
+            return Err(RoleManagementRepositoryError::Unavailable);
+        }
+        for result in &results {
+            let changed = result
+                .meta()
+                .map_err(|_| RoleManagementRepositoryError::Unavailable)?
+                .and_then(|meta| meta.changes)
+                .unwrap_or_default();
+            if changed != 1 {
+                return Err(RoleManagementRepositoryError::Conflict);
+            }
+        }
+        Ok(())
     }
 }
 
-fn verify_batch(
-    results: Vec<worker::d1::D1Result>,
-    conflict: RoleManagementRepositoryError,
-) -> Result<(), RoleManagementRepositoryError> {
-    if results.len() != 2 || results.iter().any(|result| !result.success()) {
-        return Err(RoleManagementRepositoryError::Unavailable);
-    }
-    for result in &results {
-        let changed = result
-            .meta()
-            .map_err(|_| RoleManagementRepositoryError::Unavailable)?
-            .and_then(|meta| meta.changes)
-            .unwrap_or_default();
-        if changed != 1 {
-            return Err(conflict);
-        }
-    }
-    Ok(())
-}
