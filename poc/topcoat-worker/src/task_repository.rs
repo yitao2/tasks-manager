@@ -340,7 +340,7 @@ impl TaskCreationRepository for D1TaskRepository<'_> {
         let original_due_date = optional_text(task.original_due_date.as_deref());
         let estimate_value = task.estimate_minutes.map(|value| value.to_string());
         let estimate = optional_text(estimate_value.as_deref());
-        let requires_review = D1Type::Integer(i32::from(task.requires_review));
+        let requires_review = D1Type::Integer(if task.requires_review { 1 } else { 0 });
         let created_at_value = task.created_at.to_string();
         let created_at = D1Type::Text(created_at_value.as_str());
 

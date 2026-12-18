@@ -373,7 +373,9 @@ mod tests {
         let mut service = TaskCreationService::new(
             FakeRepository::default(),
             FakePolicy {
-                grant: Ok(TaskCreationGrant { mode: TaskCreationMode::ManagerAssigned }),
+                grant: Ok(TaskCreationGrant {
+                    mode: TaskCreationMode::ManagerAssigned,
+                }),
             },
         );
         assert_eq!(
@@ -388,7 +390,9 @@ mod tests {
         let mut service = TaskCreationService::new(
             FakeRepository::default(),
             FakePolicy {
-                grant: Ok(TaskCreationGrant { mode: TaskCreationMode::SelfCreated }),
+                grant: Ok(TaskCreationGrant {
+                    mode: TaskCreationMode::SelfCreated,
+                }),
             },
         );
         let mut invalid = request(None);
