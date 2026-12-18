@@ -188,5 +188,44 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.assertNotIn("team:manage", self.permissions_for("team_leader"))
 
 
+
+    def test_hierarchy_roles_and_assignment_permissions_are_team_scoped(self):
+        role_scopes = dict(
+            self.db.execute(
+                """
+                SELECT role_key, scope_type
+                FROM roles
+                WHERE role_key IN ('team_manager', 'team_supervisor', 'team_leader', 'team_member')
+                """
+            )
+        )
+        self.assertEqual(
+            role_scopes,
+            {
+                "team_manager": "team",
+                "team_supervisor": "team",
+                "team_leader": "team",
+                "team_member": "team",
+            },
+        )
+        permission_scopes = dict(
+            self.db.execute(
+                """
+                SELECT permission_key, scope_type
+                FROM permissions
+                WHERE permission_key IN ('role:assign:team_supervisor', 'role:assign:team_leader', 'role:assign:team_member')
+                """
+            )
+        )
+        self.assertEqual(
+            permission_scopes,
+            {
+                "role:assign:team_supervisor": "team",
+                "role:assign:team_leader": "team",
+                "role:assign:team_member": "team",
+            },
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
