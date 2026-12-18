@@ -162,6 +162,53 @@ class TaskDomainMigrationTests(unittest.TestCase):
             1,
         )
 
+    def test_progress_update_version_guard_controls_task_update_and_event_batch(self):
+        self.insert_task(status="in_progress", progress=20)
+        self.db.commit()
+
+        self.db.execute("BEGIN")
+        self.db.execute(
+            "UPDATE tasks SET progress=40, version=version+1 "
+            "WHERE id=1 AND version=1 AND archived_at IS NULL"
+        )
+        self.db.execute(
+            "INSERT INTO task_updates(task_id, author_id, progress_before, progress_after, content, created_at) "
+            "SELECT 1, 2, 20, 40, '完成核心逻辑', 2 WHERE changes()=1"
+        )
+        self.db.execute(
+            "INSERT INTO task_events(task_id, actor_id, event_type, field_name, old_value, new_value, created_at) "
+            "SELECT 1, 2, 'task.progress_updated', 'progress', '20', '40', 2 WHERE changes()=1"
+        )
+        self.db.commit()
+        self.assertEqual(
+            self.db.execute("SELECT progress, version FROM tasks WHERE id=1").fetchone(),
+            (40, 2),
+        )
+        self.assertEqual(self.db.execute("SELECT count(*) FROM task_updates").fetchone()[0], 1)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM task_events").fetchone()[0], 1)
+
+        # 旧版本更新不得追加进展记录或事件。
+        self.db.execute("BEGIN")
+        self.db.execute(
+            "UPDATE tasks SET progress=60, version=version+1 "
+            "WHERE id=1 AND version=1 AND archived_at IS NULL"
+        )
+        self.db.execute(
+            "INSERT INTO task_updates(task_id, author_id, progress_before, progress_after, content, created_at) "
+            "SELECT 1, 2, 40, 60, '过期提交', 3 WHERE changes()=1"
+        )
+        self.db.execute(
+            "INSERT INTO task_events(task_id, actor_id, event_type, created_at) "
+            "SELECT 1, 2, 'task.progress_updated', 3 WHERE changes()=1"
+        )
+        self.db.commit()
+        self.assertEqual(
+            self.db.execute("SELECT progress, version FROM tasks WHERE id=1").fetchone(),
+            (40, 2),
+        )
+        self.assertEqual(self.db.execute("SELECT count(*) FROM task_updates").fetchone()[0], 1)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM task_events").fetchone()[0], 1)
+
     def test_task_and_history_writes_rollback_together(self):
         self.insert_task()
         self.db.commit()
