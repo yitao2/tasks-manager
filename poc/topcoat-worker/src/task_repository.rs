@@ -7,8 +7,8 @@ use worker::{
 
 use teamwork_task_application::{TaskProgressRepository, TaskRepository, TaskRepositoryError};
 use teamwork_task_domain::{
-    Task, TaskEventDraft, TaskPriority, TaskSchedule, TaskSource, TaskStatus, TaskUpdateDraft, validate_iso_date,
-    validate_progress, validate_task_schedule,
+    Task, TaskEventDraft, TaskPriority, TaskSchedule, TaskSource, TaskStatus, TaskUpdateDraft,
+    validate_iso_date, validate_progress, validate_task_schedule,
 };
 
 /// Cloudflare D1 任务仓储。
@@ -275,19 +275,33 @@ impl TaskProgressRepository for D1TaskRepository<'_> {
             let reason = optional_text(event.reason.as_deref());
             let created_at_value = event.created_at.to_string();
             let created_at = D1Type::Text(created_at_value.as_str());
-            statements.push(event_insert.bind_refs([
-                &task_id, &actor_id, &event_type, &field_name,
-                &old_value, &new_value, &reason, &created_at,
-            ]).map_err(|_| TaskRepositoryError::Unavailable)?);
+            statements.push(
+                event_insert
+                    .bind_refs([
+                        &task_id,
+                        &actor_id,
+                        &event_type,
+                        &field_name,
+                        &old_value,
+                        &new_value,
+                        &reason,
+                        &created_at,
+                    ])
+                    .map_err(|_| TaskRepositoryError::Unavailable)?,
+            );
         }
         drop(event_insert);
 
-        let results = db.batch(statements).into_send().await
+        let results = db
+            .batch(statements)
+            .into_send()
+            .await
             .map_err(|_| TaskRepositoryError::Unavailable)?;
         if results.len() != events.len() + 2 || results.iter().any(|result| !result.success()) {
             return Err(TaskRepositoryError::Unavailable);
         }
-        let changed = results[0].meta()
+        let changed = results[0]
+            .meta()
             .map_err(|_| TaskRepositoryError::Unavailable)?
             .and_then(|meta| meta.changes)
             .unwrap_or_default();
