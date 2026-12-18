@@ -89,7 +89,7 @@
 | 任务/项目领域 | `docs/TASK-PROJECT-DOMAIN-SPEC.md` | 初版待评审，存在 BLK-008 产品规则 | 
 | 任务 D1 Schema | `docs/TASK-PROJECT-D1-SCHEMA.md` 与隔离 SQL migration | Run `50203953266`：SQLite migration、查询 scope、EXPLAIN 索引计划、状态版本守卫和事件事务回滚测试全部通过；未应用远程 D1 |
 | 任务应用服务层 | `poc/task-application`：async TaskPolicy/TaskRepository 端口、状态变更服务、事件生成、版本冲突与失败关闭测试 | Run `50203272233`：fmt、测试、Clippy 全部通过；覆盖授权失败关闭、版本冲突、状态事件、取消重开和完成历史 |
-| Cloudflare D1 任务仓储 | `poc/topcoat-worker/src/task_repository.rs`：异步读取任务/完成历史，D1 Batch 状态与事件原子写入，changes() 防并发旧版本事件误写 | Run `50205181892`：D1 任务行状态/进度/日期领域不变量校验后，Worker Wasm cargo check、Clippy 全部通过；SQLite 事务语义 Run `50203953266` 已通过 |
+| Cloudflare D1 任务仓储 | `poc/topcoat-worker/src/task_repository.rs`：异步读取任务/完成历史，D1 Batch 状态与事件原子写入，changes() 防并发旧版本事件误写 | Run `50205339052`：D1 任务行状态/进度/日期领域不变量校验后，Worker Wasm cargo check、Clippy 全部通过；SQLite 事务语义 Run `50203953266` 已通过 |
 | 任务领域纯 Rust crate | `poc/task-domain`：状态机、日期、事件、通知、阻塞时长、项目进度/工时覆盖率、按时完成计算；新增项目进度/事件趋势查询、团队/项目任务游标分页、个人工作台负责人/协作者列表及状态统计、团队成员工作量、通知列表/未读/已读 SQL | Run `50205181872`：fmt、Rust 单测、Clippy、SQLite migration/query tests 全部通过；覆盖通知收件人隔离、稳定游标分页、标记已读幂等和未读数量；EXPLAIN 验证通知列表/未读统计及项目/事件/团队/个人/成员统计查询使用预期索引 |
 | 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | scrypt API 编译问题已修复；新 CI 排队中；Run `50035416632`：锁定 Cargo/npm 依赖、native tests、Wasm Clippy、PBKDF2 Web Crypto 参考向量、worker-build Wasm artifact 全部通过；尚无真实 Workers CPU/内存结论 |
 
