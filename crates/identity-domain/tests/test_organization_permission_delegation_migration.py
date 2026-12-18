@@ -229,5 +229,16 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.assertEqual(self.effective_project_permissions(4, 200, 300), set())
 
 
+
+    def test_reopen_permissions_are_isolated_between_team_and_project_scopes(self):
+        self.assertIn("task:reopen", self.permissions_for("team_manager"))
+        self.assertIn("task:reopen", self.permissions_for("team_supervisor"))
+        self.assertIn("task:reopen", self.permissions_for("team_leader"))
+        self.assertNotIn("task:reopen:project", self.permissions_for("team_manager"))
+        self.assertNotIn("task:reopen:project", self.permissions_for("team_supervisor"))
+        self.assertNotIn("task:reopen:project", self.permissions_for("team_leader"))
+        self.assertIn("task:reopen:project", self.permissions_for("project_leader"))
+
+
 if __name__ == "__main__":
     unittest.main()
