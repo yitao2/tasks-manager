@@ -7,6 +7,9 @@ use worker::{
 
 use teamwork_task_application::creation::{NewTask, TaskCreationRepository};
 use teamwork_task_application::{TaskProgressRepository, TaskRepository, TaskRepositoryError};
+const TASK_EVENT_NOTIFICATION_INSERT: &str =
+    include_str!("../../task-domain/queries/task_event_notification_insert.sql");
+
 use teamwork_task_domain::{
     Task, TaskEventDraft, TaskPriority, TaskSchedule, TaskSource, TaskStatus, TaskUpdateDraft,
     validate_iso_date, validate_progress, validate_task_schedule,
@@ -151,7 +154,7 @@ impl TaskRepository for D1TaskRepository<'_> {
             "INSERT INTO task_events (task_id, actor_id, delegator_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1",
         );
 
-        let mut statements = Vec::with_capacity(events.len() + 1);
+        let mut statements = Vec::with_capacity(events.len() * 2 + 1);
         statements.push(update);
 
         for event in &events {
@@ -183,6 +186,7 @@ impl TaskRepository for D1TaskRepository<'_> {
                 ])
                 .map_err(|_| TaskRepositoryError::Unavailable)?;
             statements.push(statement);
+            statements.push(db.prepare(TASK_EVENT_NOTIFICATION_INSERT));
         }
 
         drop(event_insert);
@@ -192,7 +196,7 @@ impl TaskRepository for D1TaskRepository<'_> {
             .await
             .map_err(|_| TaskRepositoryError::Unavailable)?;
 
-        if results.len() != events.len() + 1 {
+        if results.len() != events.len() * 2 + 1 {
             return Err(TaskRepositoryError::Unavailable);
         }
 
@@ -264,7 +268,7 @@ impl TaskProgressRepository for D1TaskRepository<'_> {
         let event_insert = db.prepare(
             "INSERT INTO task_events (task_id, actor_id, delegator_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1",
         );
-        let mut statements = Vec::with_capacity(events.len() + 2);
+        let mut statements = Vec::with_capacity(events.len() * 2 + 2);
         statements.push(task_update);
         statements.push(update_insert);
         for event in &events {
@@ -296,6 +300,7 @@ impl TaskProgressRepository for D1TaskRepository<'_> {
                     ])
                     .map_err(|_| TaskRepositoryError::Unavailable)?,
             );
+            statements.push(db.prepare(TASK_EVENT_NOTIFICATION_INSERT));
         }
         drop(event_insert);
 
@@ -304,7 +309,7 @@ impl TaskProgressRepository for D1TaskRepository<'_> {
             .into_send()
             .await
             .map_err(|_| TaskRepositoryError::Unavailable)?;
-        if results.len() != events.len() + 2 || results.iter().any(|result| !result.success()) {
+        if results.len() != events.len() * 2 + 2 || results.iter().any(|result| !result.success()) {
             return Err(TaskRepositoryError::Unavailable);
         }
         let changed = results[0]
