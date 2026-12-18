@@ -4,6 +4,7 @@ members = [
     "crates/task-domain",
     "crates/task-application",
     "crates/identity-domain",
+    "crates/identity-application",
 ]
 exclude = [
     "poc/account-domain",

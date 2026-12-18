@@ -1,0 +1,224 @@
+//! TeamWork 身份认证应用服务。
+//!
+//! 本 crate 编排 Session 持久化读取和身份有效性校验；不实现密码 KDF 或平台 Cookie。
+
+use teamwork_identity_domain::{
+    SessionPurpose, SessionRecord, SessionValidationError, UserAuthState, validate_session,
+};
+
+/// 从同一一致性读取中取得的会话及用户认证状态。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SessionSnapshot {
+    /// 已持久化的会话记录。
+    pub session: SessionRecord,
+    /// 会话所属用户当前的认证状态。
+    pub user: UserAuthState,
+}
+
+/// Session 查询仓储错误。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SessionRepositoryError {
+    /// Session 或用户认证数据暂时不可用。
+    Unavailable,
+}
+
+/// Session 查询端口。
+///
+/// 实现必须按 TokenHash 唯一索引查询，并在同一 SQL 语句/一致性快照中读取
+/// Session 与用户状态，避免禁用用户或 auth_version 更新时读取到不一致组合。
+#[allow(async_fn_in_trait)]
+pub trait SessionRepository {
+    /// 按 TokenHash 查询会话及所属用户的认证状态。
+    async fn find_session(
+        &self,
+        token_hash: &[u8; 32],
+    ) -> Result<Option<SessionSnapshot>, SessionRepositoryError>;
+}
+
+/// 已通过服务端校验的身份会话。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AuthenticatedSession {
+    /// 当前用户 ID。
+    pub user_id: i64,
+    /// 当前会话 ID。
+    pub session_id: i64,
+}
+
+/// Session 认证失败原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SessionAuthenticationError {
+    /// Token 不存在或 Session 无效。
+    Unauthenticated,
+    /// Session 查询或用户状态读取失败。
+    StorageUnavailable,
+}
+
+/// 验证 Session 并返回服务端可信身份的应用服务。
+pub struct SessionAuthenticationService<R> {
+    repository: R,
+}
+
+impl<R> SessionAuthenticationService<R>
+where
+    R: SessionRepository,
+{
+    /// 使用 Session 查询仓储构造认证服务。
+    pub fn new(repository: R) -> Self {
+        Self { repository }
+    }
+
+    /// 根据 TokenHash 验证 Session，并按接口类别执行账号生命周期限制。
+    pub async fn authenticate(
+        &self,
+        token_hash: &[u8; 32],
+        now: i64,
+        purpose: SessionPurpose,
+    ) -> Result<AuthenticatedSession, SessionAuthenticationError> {
+        let snapshot = self
+            .repository
+            .find_session(token_hash)
+            .await
+            .map_err(|_| SessionAuthenticationError::StorageUnavailable)?
+            .ok_or(SessionAuthenticationError::Unauthenticated)?;
+
+        if snapshot.session.token_hash != *token_hash
+            || validate_session(&snapshot.session, snapshot.user, now, purpose).is_err()
+        {
+            return Err(SessionAuthenticationError::Unauthenticated);
+        }
+
+        Ok(AuthenticatedSession {
+            user_id: snapshot.session.user_id,
+            session_id: snapshot.session.id,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        future::Future,
+        task::{Context, Poll, Waker},
+    };
+    use teamwork_identity_domain::{UserStatus};
+
+    struct FakeRepository {
+        snapshot: Option<SessionSnapshot>,
+        unavailable: bool,
+    }
+
+    impl SessionRepository for FakeRepository {
+        async fn find_session(
+            &self,
+            token_hash: &[u8; 32],
+        ) -> Result<Option<SessionSnapshot>, SessionRepositoryError> {
+            if self.unavailable {
+                return Err(SessionRepositoryError::Unavailable);
+            }
+            Ok(self
+                .snapshot
+                .as_ref()
+                .filter(|snapshot| snapshot.session.token_hash == *token_hash)
+                .cloned())
+        }
+    }
+
+    fn snapshot() -> SessionSnapshot {
+        SessionSnapshot {
+            session: SessionRecord {
+                id: 11,
+                user_id: 7,
+                token_hash: [5; 32],
+                auth_version: 2,
+                expires_at: 10_000,
+                revoked_at: None,
+                created_at: 1_000,
+                last_seen_at: None,
+            },
+            user: UserAuthState {
+                status: UserStatus::Active,
+                auth_version: 2,
+                force_password_reset: false,
+            },
+        }
+    }
+
+    fn block_on<F: Future>(future: F) -> F::Output {
+        let mut context = Context::from_waker(Waker::noop());
+        let mut future = std::pin::pin!(future);
+        loop {
+            match future.as_mut().poll(&mut context) {
+                Poll::Ready(output) => return output,
+                Poll::Pending => std::thread::yield_now(),
+            }
+        }
+    }
+
+    #[test]
+    fn valid_session_returns_server_authenticated_identity() {
+        let service = SessionAuthenticationService::new(FakeRepository {
+            snapshot: Some(snapshot()),
+            unavailable: false,
+        });
+        assert_eq!(
+            block_on(service.authenticate(&[5; 32], 2_000, SessionPurpose::BusinessApi)),
+            Ok(AuthenticatedSession {
+                user_id: 7,
+                session_id: 11,
+            })
+        );
+    }
+
+    #[test]
+    fn missing_or_mismatched_token_is_unauthenticated() {
+        let service = SessionAuthenticationService::new(FakeRepository {
+            snapshot: Some(snapshot()),
+            unavailable: false,
+        });
+        assert_eq!(
+            block_on(service.authenticate(&[6; 32], 2_000, SessionPurpose::BusinessApi)),
+            Err(SessionAuthenticationError::Unauthenticated)
+        );
+        let empty = SessionAuthenticationService::new(FakeRepository {
+            snapshot: None,
+            unavailable: false,
+        });
+        assert_eq!(
+            block_on(empty.authenticate(&[5; 32], 2_000, SessionPurpose::BusinessApi)),
+            Err(SessionAuthenticationError::Unauthenticated)
+        );
+    }
+
+    #[test]
+    fn pending_user_can_only_access_password_change_purpose() {
+        let mut data = snapshot();
+        data.user.status = UserStatus::Pending;
+        let service = SessionAuthenticationService::new(FakeRepository {
+            snapshot: Some(data),
+            unavailable: false,
+        });
+        assert_eq!(
+            block_on(service.authenticate(&[5; 32], 2_000, SessionPurpose::BusinessApi)),
+            Err(SessionAuthenticationError::Unauthenticated)
+        );
+        assert!(block_on(service.authenticate(
+            &[5; 32],
+            2_000,
+            SessionPurpose::ChangePassword
+        ))
+        .is_ok());
+    }
+
+    #[test]
+    fn repository_failure_fails_closed() {
+        let service = SessionAuthenticationService::new(FakeRepository {
+            snapshot: None,
+            unavailable: true,
+        });
+        assert_eq!(
+            block_on(service.authenticate(&[5; 32], 2_000, SessionPurpose::BusinessApi)),
+            Err(SessionAuthenticationError::StorageUnavailable)
+        );
+    }
+}
