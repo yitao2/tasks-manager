@@ -18,7 +18,7 @@
 5. review 被退回：通知 assignee。
 6. 任务完成：actor != creator 时通知 creator。
 7. 修改截止日期：creator 与 assignee 收到通知，排除 actor 并去重。
-8. 重新打开：creator 与 assignee 收到通知，排除 actor 并去重。
+8. 重新打开：creator 与 assignee 收到 `task_reopened` 通知，排除 actor 并去重。
 9. 普通描述或优先级修改不生成通知。
 10. self_created 创建任务不通知创建者本人。
 11. collaborator 默认不因普通进展更新收到通知。
