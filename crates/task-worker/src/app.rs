@@ -260,7 +260,6 @@ pub async fn revoke_role(
     change_role(cx, input, true).await
 }
 
-
 /// 任务创建请求体。
 #[derive(Deserialize)]
 pub struct CreateTaskBody {
@@ -352,7 +351,12 @@ pub async fn create_task(
 ) -> Result<(StatusCode, Json<CreateTaskApiResponse>)> {
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
         Ok(Some(session)) => session,
-        Ok(None) => return Ok(task_create_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
+        Ok(None) => {
+            return Ok(task_create_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
         Err(_) => {
             return Ok(task_create_error(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -361,7 +365,10 @@ pub async fn create_task(
         }
     };
     let Some(priority) = task_priority(&input.priority) else {
-        return Ok(task_create_error(StatusCode::BAD_REQUEST, "invalid_priority"));
+        return Ok(task_create_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_priority",
+        ));
     };
     let request = teamwork_task_application::creation::CreateTaskRequest {
         team_id: input.team_id,
@@ -381,10 +388,16 @@ pub async fn create_task(
     let task = match service.create(session.user_id, request, now_ms()).await {
         Ok(task) => task,
         Err(teamwork_task_application::creation::CreateTaskError::Forbidden) => {
-            return Ok(task_create_error(StatusCode::FORBIDDEN, "permission_denied"));
+            return Ok(task_create_error(
+                StatusCode::FORBIDDEN,
+                "permission_denied",
+            ));
         }
         Err(teamwork_task_application::creation::CreateTaskError::Conflict) => {
-            return Ok(task_create_error(StatusCode::CONFLICT, "task_creation_conflict"));
+            return Ok(task_create_error(
+                StatusCode::CONFLICT,
+                "task_creation_conflict",
+            ));
         }
         Err(
             teamwork_task_application::creation::CreateTaskError::AuthorizationUnavailable
@@ -395,7 +408,12 @@ pub async fn create_task(
                 "task_service_unavailable",
             ));
         }
-        Err(_) => return Ok(task_create_error(StatusCode::BAD_REQUEST, "invalid_task_request")),
+        Err(_) => {
+            return Ok(task_create_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_task_request",
+            ));
+        }
     };
     let source = match task.source {
         teamwork_task_domain::TaskSource::ManagerAssigned => "manager_assigned",
