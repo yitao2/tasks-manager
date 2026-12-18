@@ -4,6 +4,10 @@ use topcoat::{
     context::Cx,
     router::{StatusCode, content::Json, route},
 };
+use worker::{
+    d1::D1Type,
+    send::{IntoSendFuture, SendWrapper},
+};
 
 use crate::{
     identity_repository::authenticate_current_session, task_policy::D1TaskPolicy,
@@ -245,4 +249,236 @@ pub async fn update_task_progress(
             Ok(error_response(status, code))
         }
     }
+}
+
+/// 任务列表查询请求体；所有资源范围仍由 SQL 按当前 Session 和 RBAC 决定。
+#[derive(Deserialize)]
+pub struct TaskListQueryBody {
+    /// 可选团队过滤条件。
+    pub team_id: Option<i64>,
+    /// 可选项目过滤条件。
+    pub project_id: Option<i64>,
+    /// 可选负责人过滤条件。
+    pub assignee_id: Option<i64>,
+    /// 可选状态过滤条件。
+    pub status: Option<String>,
+    /// 下一页游标的更新时间。
+    pub cursor_updated_at: Option<i64>,
+    /// 下一页游标的任务 ID。
+    pub cursor_id: Option<i64>,
+    /// 每页数量，服务端限制在 1..=100。
+    pub limit: Option<i64>,
+}
+
+/// 任务列表中的单条记录。
+#[derive(Serialize, Deserialize)]
+pub struct TaskListItem {
+    /// 任务 ID。
+    pub id: i64,
+    /// 任务编号。
+    pub task_no: String,
+    /// 任务标题。
+    pub title: String,
+    /// 团队 ID。
+    pub team_id: i64,
+    /// 可选项目 ID。
+    pub project_id: Option<i64>,
+    /// 创建者 ID。
+    pub creator_id: i64,
+    /// 负责人 ID。
+    pub assignee_id: i64,
+    /// 当前状态。
+    pub status: String,
+    /// 优先级。
+    pub priority: String,
+    /// 当前进度。
+    pub progress: i64,
+    /// 截止日期。
+    pub due_date: Option<String>,
+    /// 更新时间。
+    pub updated_at: i64,
+    /// 乐观锁版本。
+    pub version: i64,
+}
+
+/// 稳定游标。
+#[derive(Serialize)]
+pub struct TaskListCursor {
+    /// 更新时间。
+    pub updated_at: i64,
+    /// 任务 ID。
+    pub id: i64,
+}
+
+/// 任务列表 API 响应。
+#[derive(Serialize)]
+pub struct TaskListApiResponse {
+    /// 查询是否成功。
+    pub ok: bool,
+    /// 稳定错误标识；成功时为空。
+    pub error: Option<&'static str>,
+    /// 当前页任务。
+    pub tasks: Vec<TaskListItem>,
+    /// 存在下一页时返回的游标。
+    pub next_cursor: Option<TaskListCursor>,
+}
+
+/// 按当前用户 RBAC scope 查询任务列表，游标顺序固定为 updated_at/id 倒序。
+#[route(POST "/api/tasks/query")]
+pub async fn query_tasks(
+    cx: &Cx,
+    Json(input): Json<TaskListQueryBody>,
+) -> Result<(StatusCode, Json<TaskListApiResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok((
+                StatusCode::UNAUTHORIZED,
+                Json(TaskListApiResponse {
+                    ok: false,
+                    error: Some("unauthenticated"),
+                    tasks: Vec::new(),
+                    next_cursor: None,
+                }),
+            ));
+        }
+        Err(_) => {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(TaskListApiResponse {
+                    ok: false,
+                    error: Some("authentication_unavailable"),
+                    tasks: Vec::new(),
+                    next_cursor: None,
+                }),
+            ));
+        }
+    };
+
+    if input.team_id.is_some_and(|id| id <= 0)
+        || input.project_id.is_some_and(|id| id <= 0)
+        || input.assignee_id.is_some_and(|id| id <= 0)
+        || input.cursor_updated_at.is_some_and(|value| value < 0)
+        || input.cursor_id.is_some_and(|id| id <= 0)
+        || input.cursor_updated_at.is_some() != input.cursor_id.is_some()
+    {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Json(TaskListApiResponse {
+                ok: false,
+                error: Some("invalid_task_query"),
+                tasks: Vec::new(),
+                next_cursor: None,
+            }),
+        ));
+    }
+    if input.status.as_deref().is_some_and(|status| {
+        !matches!(
+            status,
+            "todo" | "in_progress" | "blocked" | "review" | "done" | "cancelled"
+        )
+    }) {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Json(TaskListApiResponse {
+                ok: false,
+                error: Some("invalid_task_status"),
+                tasks: Vec::new(),
+                next_cursor: None,
+            }),
+        ));
+    }
+
+    let actor_value = session.user_id.to_string();
+    let actor = D1Type::Text(actor_value.as_str());
+    let team_value = input.team_id.map(|id| id.to_string());
+    let team = optional_text(team_value.as_deref());
+    let project_value = input.project_id.map(|id| id.to_string());
+    let project = optional_text(project_value.as_deref());
+    let assignee_value = input.assignee_id.map(|id| id.to_string());
+    let assignee = optional_text(assignee_value.as_deref());
+    let status = optional_text(input.status.as_deref());
+    let cursor_updated_value = input.cursor_updated_at.map(|value| value.to_string());
+    let cursor_updated = optional_text(cursor_updated_value.as_deref());
+    let cursor_id_value = input.cursor_id.map(|value| value.to_string());
+    let cursor_id = optional_text(cursor_id_value.as_deref());
+    let limit_value = i32::try_from(input.limit.unwrap_or(50).clamp(1, 100)).unwrap_or(50);
+    let limit = D1Type::Integer(limit_value);
+
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(TaskListApiResponse {
+                    ok: false,
+                    error: Some("task_service_unavailable"),
+                    tasks: Vec::new(),
+                    next_cursor: None,
+                }),
+            ));
+        }
+    };
+    let result = db
+        .prepare(include_str!("../../task-domain/queries/task_list.sql"))
+        .bind_refs([
+            &actor,
+            &team,
+            &project,
+            &assignee,
+            &status,
+            &cursor_updated,
+            &cursor_id,
+            &limit,
+        ])
+        .map_err(|_| topcoat::Error::msg("task_query_bind_failed"))?
+        .all()
+        .into_send()
+        .await;
+    let result = match result {
+        Ok(result) => result,
+        Err(_) => {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(TaskListApiResponse {
+                    ok: false,
+                    error: Some("task_service_unavailable"),
+                    tasks: Vec::new(),
+                    next_cursor: None,
+                }),
+            ));
+        }
+    };
+    let mut tasks = match result.results::<TaskListItem>() {
+        Ok(tasks) => tasks,
+        Err(_) => {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(TaskListApiResponse {
+                    ok: false,
+                    error: Some("task_service_unavailable"),
+                    tasks: Vec::new(),
+                    next_cursor: None,
+                }),
+            ));
+        }
+    };
+    let page_size = usize::try_from(limit_value).unwrap_or(50);
+    let next_cursor = if tasks.len() == page_size {
+        tasks.last().map(|task| TaskListCursor {
+            updated_at: task.updated_at,
+            id: task.id,
+        })
+    } else {
+        None
+    };
+    Ok((
+        StatusCode::OK,
+        Json(TaskListApiResponse {
+            ok: true,
+            error: None,
+            tasks: std::mem::take(&mut tasks),
+            next_cursor,
+        }),
+    ))
 }
