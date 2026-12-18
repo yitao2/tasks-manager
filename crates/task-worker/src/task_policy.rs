@@ -5,9 +5,11 @@ use worker::{
     send::{IntoSendFuture, SendWrapper},
 };
 
-use teamwork_task_application::creation::{
-    TaskCreationGrant, TaskCreationMode, TaskCreationPolicy, TaskCreationPolicyError,
+use teamwork_task_application::{
+    TaskPolicy, TaskPolicyError,
+    creation::{TaskCreationGrant, TaskCreationMode, TaskCreationPolicy, TaskCreationPolicyError},
 };
+use teamwork_task_domain::{Task, TaskStatus};
 
 /// 基于有效 Session 用户、团队/项目成员关系和统一 RBAC 表执行任务创建授权。
 pub struct D1TaskCreationPolicy<'a> {
@@ -112,6 +114,109 @@ impl TaskCreationPolicy for D1TaskCreationPolicy<'_> {
         };
 
         Ok(TaskCreationGrant { mode })
+    }
+}
+
+/// 基于任务归属和统一 RBAC scope 执行任务更新授权。
+pub struct D1TaskPolicy<'a> {
+    cx: &'a Cx,
+}
+
+impl<'a> D1TaskPolicy<'a> {
+    /// 使用当前 Worker 请求上下文创建任务更新授权策略。
+    pub fn new(cx: &'a Cx) -> Self {
+        Self { cx }
+    }
+
+    async fn load_grants(
+        &self,
+        actor_id: i64,
+        task: &Task,
+    ) -> Result<TaskAuthorizationRow, TaskPolicyError> {
+        if actor_id <= 0 || task.id <= 0 || task.team_id <= 0 {
+            return Err(TaskPolicyError::Denied);
+        }
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| TaskPolicyError::Unavailable)?,
+        );
+        let actor_value = actor_id.to_string();
+        let actor = D1Type::Text(actor_value.as_str());
+        let team_value = task.team_id.to_string();
+        let team = D1Type::Text(team_value.as_str());
+        let project_value = task.project_id.map(|id| id.to_string());
+        let project = optional_text(project_value.as_deref());
+        let assignee_value = task.assignee_id.to_string();
+        let assignee = D1Type::Text(assignee_value.as_str());
+        db.prepare(
+            "SELECT                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key='system:admin') AS is_admin,                 CASE WHEN ? = ? THEN 1 ELSE 0 END AS is_assignee,                 EXISTS(SELECT 1 FROM team_members tm JOIN teams t ON t.id=tm.team_id AND t.status='active' WHERE tm.team_id=? AND tm.user_id=? AND tm.status='active') AS is_team_member,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:update:own') AS can_update_own,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:manage') AS can_manage_team,                 CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN project_members pm ON pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE ur.user_id=? AND ur.scope_type='project' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:review') END AS can_review_project,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:reopen') AS can_reopen_team              FROM users u WHERE u.id=? AND u.status='active' LIMIT 1"
+        )
+        .bind_refs([
+            &actor, &actor, &assignee, &team, &actor,
+            &actor, &team, &actor, &team,
+            &project, &actor, &project,
+            &actor, &team, &actor,
+        ])
+        .map_err(|_| TaskPolicyError::Unavailable)?
+        .first::<TaskAuthorizationRow>(None)
+        .into_send()
+        .await
+        .map_err(|_| TaskPolicyError::Unavailable)?
+        .ok_or(TaskPolicyError::Denied)
+    }
+}
+
+#[derive(Deserialize)]
+struct TaskAuthorizationRow {
+    is_admin: i64,
+    is_assignee: i64,
+    is_team_member: i64,
+    can_update_own: i64,
+    can_manage_team: i64,
+    can_review_project: i64,
+    can_reopen_team: i64,
+}
+
+impl TaskPolicy for D1TaskPolicy<'_> {
+    async fn authorize_progress_update(
+        &self,
+        actor_id: i64,
+        task: &Task,
+    ) -> Result<(), TaskPolicyError> {
+        let grants = self.load_grants(actor_id, task).await?;
+        let is_admin = grants.is_admin != 0;
+        let is_manager = grants.is_team_member != 0 && grants.can_manage_team != 0;
+        let is_assignee =
+            grants.is_assignee != 0 && grants.is_team_member != 0 && grants.can_update_own != 0;
+        if is_admin || is_manager || is_assignee {
+            Ok(())
+        } else {
+            Err(TaskPolicyError::Denied)
+        }
+    }
+
+    async fn authorize_status_change(
+        &self,
+        actor_id: i64,
+        task: &Task,
+        target_status: TaskStatus,
+    ) -> Result<teamwork_task_application::StatusChangeGrant, TaskPolicyError> {
+        let grants = self.load_grants(actor_id, task).await?;
+        let is_admin = grants.is_admin != 0;
+        let is_manager = grants.is_team_member != 0 && grants.can_manage_team != 0;
+        let is_assignee =
+            grants.is_assignee != 0 && grants.is_team_member != 0 && grants.can_update_own != 0;
+        let is_project_reviewer = grants.is_team_member != 0
+            && grants.can_review_project != 0
+            && task.status == TaskStatus::Review
+            && matches!(target_status, TaskStatus::Done | TaskStatus::InProgress);
+        if !(is_admin || is_manager || is_assignee || is_project_reviewer) {
+            return Err(TaskPolicyError::Denied);
+        }
+        Ok(teamwork_task_application::StatusChangeGrant {
+            can_reopen: is_admin || (grants.is_team_member != 0 && grants.can_reopen_team != 0),
+        })
     }
 }
 
