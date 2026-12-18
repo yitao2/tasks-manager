@@ -166,10 +166,16 @@ where
             return Err(TaskApplicationError::EmptyProgressContent);
         }
 
-        let before = self.repository.find_task(request.task_id).await
+        let before = self
+            .repository
+            .find_task(request.task_id)
+            .await
             .map_err(map_repository_error)?
             .ok_or(TaskApplicationError::NotFound)?;
-        self.policy.authorize_progress_update(actor_id, &before).await
+        self
+            .policy
+            .authorize_progress_update(actor_id, &before)
+            .await
             .map_err(map_policy_error)?;
         if before.archived_at.is_some() {
             return Err(TaskApplicationError::Archived);
@@ -183,7 +189,9 @@ where
         let mut after = before.clone();
         after.progress = request.progress;
         after.updated_at = now_ms;
-        after.version = before.version.checked_add(1)
+        after.version = before
+            .version
+            .checked_add(1)
             .ok_or(TaskApplicationError::VersionOverflow)?;
 
         let update = TaskUpdateDraft {
@@ -192,15 +200,25 @@ where
             progress_before: before.progress,
             progress_after: after.progress,
             content: request.content.trim().to_owned(),
-            blocker: request.blocker.map(str::trim).filter(|v| !v.is_empty()).map(str::to_owned),
-            next_step: request.next_step.map(str::trim).filter(|v| !v.is_empty()).map(str::to_owned),
+            blocker: request
+                .blocker
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned),
+            next_step: request
+                .next_step
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned),
             created_at: now_ms,
         };
         let events = derive_task_events(&before, &after, actor_id, now_ms, false, None)
             .map_err(|_| TaskApplicationError::InvalidIdentifier)?;
 
-        self.repository.commit_progress_update(request.expected_version, after, update, events)
-            .await.map_err(map_repository_error)
+        self.repository
+            .commit_progress_update(request.expected_version, after, update, events)
+            .await
+            .map_err(map_repository_error)
     }
 
     /// 执行带乐观锁的任务状态变更。
@@ -322,7 +340,8 @@ mod tests {
         TaskPolicy, TaskPolicyError, TaskProgressRepository, TaskRepository, TaskRepositoryError,
     };
     use teamwork_task_domain::{
-        Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus, TaskUpdateDraft, TransitionError,
+        Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus, TaskUpdateDraft,
+        TransitionError,
     };
 
     #[derive(Clone)]
@@ -491,7 +510,8 @@ mod tests {
                 next_step: Some("补充回归测试"),
             },
             600,
-        )).expect("合法进展应提交");
+        ))
+        .expect("合法进展应提交");
         assert_eq!(updated.progress, 60);
         assert_eq!(updated.version, 4);
 
@@ -503,8 +523,12 @@ mod tests {
             block_on(empty.update_progress(
                 1,
                 super::ProgressUpdateRequest {
-                    task_id: 7, expected_version: 3, progress: 40,
-                    content: "  ", blocker: None, next_step: None,
+                    task_id: 7,
+                    expected_version: 3,
+                    progress: 40,
+                    content: "  ",
+                    blocker: None,
+                    next_step: None,
                 },
                 600,
             )),
@@ -519,8 +543,12 @@ mod tests {
             block_on(todo.update_progress(
                 1,
                 super::ProgressUpdateRequest {
-                    task_id: 7, expected_version: 3, progress: 10,
-                    content: "开始处理", blocker: None, next_step: None,
+                    task_id: 7,
+                    expected_version: 3,
+                    progress: 10,
+                    content: "开始处理",
+                    blocker: None,
+                    next_step: None,
                 },
                 600,
             )),
