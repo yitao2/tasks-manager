@@ -52,8 +52,9 @@
 1. blocked 事件与后续 unblocked 事件按 task_id 配对。
 2. 一个任务多次阻塞时，各区间累计。
 3. 统计截止时仍 blocked，区间结束时间取统计截止时刻。
-4. unblocked 早于 blocked、重复 unblocked、缺少任务 ID 等异常事件标记数据质量问题。
-5. 时间差按秒计算，不受服务器本地时区影响。
+4. unblocked 早于 blocked、重复 unblocked、缺少任务 ID、重复 blocked、事件乱序、混入其他任务事件或截止时间早于最后事件等异常数据标记数据质量问题。
+5. 时间差按 UTC Unix 毫秒计算，服务层转换为秒/分钟，不受服务器本地时区影响。
+6. 多次 blocked/unblocked 区间累计；统计截止时仍 blocked 的区间延伸到 cutoff。
 
 ## 6. 工时加权进度
 
