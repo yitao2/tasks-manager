@@ -487,10 +487,13 @@ pub async fn query_tasks(
     if has_more {
         tasks.truncate(page_size);
     }
-    let next_cursor = has_more.then(|| tasks.last()).flatten().map(|task| TaskListCursor {
-        updated_at: task.updated_at,
-        id: task.id,
-    });
+    let next_cursor = has_more
+        .then(|| tasks.last())
+        .flatten()
+        .map(|task| TaskListCursor {
+            updated_at: task.updated_at,
+            id: task.id,
+        });
     Ok((
         StatusCode::OK,
         Json(TaskListApiResponse {
