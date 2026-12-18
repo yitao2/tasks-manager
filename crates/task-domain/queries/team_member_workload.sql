@@ -50,4 +50,4 @@ WHERE member.team_id = ?2
       )
   )
 GROUP BY member.user_id, u.display_name
-ORDER BY u.display_name, member.user_id;
+ORDER BY member.user_id;

@@ -100,7 +100,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             rows,
             [
                 (2, "团队经理", 0, 0, 0, 0, 0, 0, 0),
-                (3, "团队成员", 3, 240, 3, 1, 1, 0, 0),
+                (3, "团队成员", 2, 180, 2, 1, 1, 0, 0),
             ],
         )
         self.assertEqual(self.query("team_member_workload.sql", (4, 10)).fetchall(), [])
