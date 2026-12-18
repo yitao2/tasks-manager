@@ -105,6 +105,7 @@ class AnalyticsQueryTests(unittest.TestCase):
         self.assertEqual(
             rows,
             [
+                (1, "管理员", 0, 0, 0, 0, 0, 0, 0),
                 (2, "团队经理", 0, 0, 0, 0, 0, 0, 0),
                 (3, "团队成员", 2, 180, 2, 1, 1, 0, 0),
             ],
