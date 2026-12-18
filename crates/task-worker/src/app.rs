@@ -24,9 +24,7 @@ use teamwork_identity_application::{
     role_management::{RoleManagementError, RoleManagementService},
 };
 use teamwork_identity_domain::{
-    SessionPurpose,
-    authorization::ResourceScope,
-    delegation::EffectivePermissionSource,
+    SessionPurpose, authorization::ResourceScope, delegation::EffectivePermissionSource,
 };
 
 /// 构建正式 TeamWork Worker 路由器。
