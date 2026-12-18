@@ -193,7 +193,6 @@ fn map_repository_error(
 mod tests {
     use super::*;
     use std::{
-        cell::RefCell,
         future::Future,
         task::{Context, Poll, Waker},
     };
