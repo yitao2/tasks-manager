@@ -170,6 +170,19 @@
 - https://developers.cloudflare.com/workers/configuration/routing/workers-dev/（workers.dev 是公开 URL）
 - https://developers.cloudflare.com/changelog/post/2025-09-17-update-preview-url-setting/（Preview URL 显式启用）
 
+## 已完成的代码审查修复
+
+### 2026-12-18：团队负责人账号授权边界
+
+- 发现一：系统管理员通过普通账号创建流程创建 `team_leader` 时，原逻辑允许 `team_id=null`，会产生无资源范围的管理角色。
+- 修复：`team_leader` 创建必须指定有效团队；普通成员的团队可选规则不变。
+- 发现二：团队负责人创建直属下级时，原 `AccountActor` 只区分负责人角色和显式权限，未独立表达目标团队有效成员关系。
+- 修复：授权上下文增加 `active_team_member_team_ids`；服务端规则分别检查目标团队有效、操作者具有该团队负责人角色、操作者仍是该团队有效成员、并持有绑定同一 team_id 的 `user:create:direct_report` 权限。角色范围优先于成员资格给出拒绝原因。
+- 回归测试：`poc/account-domain/src/lib.rs` 与 `tests/account_spec.rs` 覆盖无 team scope、缺少有效成员关系、跨团队角色范围和权限 scope。
+- 证据：Account Domain Run #28 `50211029422`，commit `a71065ac23569d18515276d44eb19bc2666fffbb`，格式、单测、Clippy 全部通过。
+- 相关提交：`10b63de`、`f8b0b1c`、`be1eb55`、`a71065a`。中间提交的 CI 曾因测试夹具未同步新增字段失败，已在最终提交补齐；最终 Run #28 通过。
+- 状态：已修复，不构成待用户决策项。
+
 ## 决策记录
 
 | 日期 | 卡点 | 决策 | 结果 |
