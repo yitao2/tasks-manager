@@ -170,6 +170,39 @@ class TaskDomainMigrationTests(unittest.TestCase):
         other_team_rows = self.db.execute(query, (11, 20)).fetchall()
         self.assertEqual(other_team_rows, [("blocked", 20, 90, 0)])
 
+    def test_project_event_trend_query_uses_team_scope_and_half_open_window(self):
+        self.db.execute("INSERT INTO teams(id) VALUES (11)")
+        self.insert_task(task_no="T-001")
+        self.insert_task(task_no="T-002", team_id=11)
+        self.insert_task(task_no="T-003", archived_at=5)
+
+        self.db.executemany(
+            "INSERT INTO task_events(task_id, actor_id, event_type, created_at) VALUES (?, 1, ?, ?)",
+            [
+                (1, "task.created", 100),
+                (1, "task.completed_first", 200),
+                (1, "task.completed_again", 250),
+                (1, "task.completed_again", 300),
+                (2, "task.created", 150),
+                (3, "task.created", 175),
+            ],
+        )
+
+        query = (
+            Path(__file__).parents[1]
+            / "queries"
+            / "project_event_trends.sql"
+        ).read_text(encoding="utf-8")
+        rows = self.db.execute(query, (10, 20, 100, 300)).fetchall()
+        self.assertEqual(
+            rows,
+            [
+                ("task.completed_again", 1),
+                ("task.completed_first", 1),
+                ("task.created", 1),
+            ],
+        )
+
     def test_task_events_are_append_only(self):
         self.insert_task()
         self.db.execute(
