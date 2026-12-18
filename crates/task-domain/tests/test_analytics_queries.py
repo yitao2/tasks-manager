@@ -96,7 +96,7 @@ class AnalyticsQueryTests(unittest.TestCase):
 
     def test_personal_summary_returns_zero_counts_when_no_tasks_are_visible(self):
         self.assertEqual(
-            self.query("personal_task_summary.sql", (4,)).fetchone(),
+            self.query("personal_task_summary.sql", (1,)).fetchone(),
             (0, 0, 0, 0, 0, 0),
         )
 
