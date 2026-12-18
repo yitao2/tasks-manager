@@ -31,11 +31,14 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 团队任务列表查询位于 `poc/task-domain/queries/team_task_list.sql`，固定使用 `updated_at DESC, id DESC` 游标排序；调用方只能传入已授权 team_id 和经过白名单验证的 status。不同排序方式必须选择独立静态 SQL，不得拼接用户输入作为 ORDER BY。
 
+个人工作台查询位于 `poc/task-domain/queries/personal_task_list.sql`，只接受认证上下文中的 user_id，并合并负责人/协作者任务 ID 后去重；不接受客户端指定 user_id。查询计划测试使用 SQLite `EXPLAIN QUERY PLAN` 验证各查询选择预期索引；这属于 SQLite 兼容性和索引选择证据，不等同于 Cloudflare D1 线上性能压测。
+
 ## 3. 索引
 
 - `idx_tasks_assignee_status_due`：个人任务工作台。
 - `idx_tasks_team_status_due`：团队状态与逾期视图。
 - `idx_tasks_team_updated_id`：团队任务列表的稳定游标排序。
+- `idx_tasks_team_project`：项目进度与项目事件趋势的团队/项目范围过滤。
 - `idx_tasks_project_status`：项目任务列表。
 - `idx_tasks_creator_created`：个人创建任务历史。
 - `idx_task_collaborators_user`：用户参与任务查询。
