@@ -199,7 +199,7 @@ fn render_page(title: &'static str, description: &'static str, active: &'static 
                                     </table>
                                 </div>
                                 <div class="task-pagination">
-                                    <button id="task-load-more" type="button" hidden disabled>
+                                    <button id="task-load-more" type="button" hidden="hidden" disabled="disabled">
                                         "加载更多"
                                     </button>
                                 </div>
