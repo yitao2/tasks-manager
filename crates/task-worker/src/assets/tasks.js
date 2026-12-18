@@ -1,3 +1,52 @@
+const dashboard = document.querySelector("#dashboard-metrics");
+const dashboardMessage = document.querySelector("#dashboard-message");
+
+if (dashboard && dashboardMessage) {
+  async function loadDashboard() {
+    dashboardMessage.textContent = "正在读取个人工作台…";
+    try {
+      const response = await fetch("/api/analytics/personal", {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { accept: "application/json" },
+      });
+
+      if (response.status === 401) {
+        dashboardMessage.textContent = "当前没有有效登录会话。认证服务完成前，工作台不会展示真实统计。";
+        dashboardMessage.dataset.state = "warning";
+        return;
+      }
+
+      if (response.status === 403) {
+        dashboardMessage.textContent = "当前账号没有查看个人工作台的权限。";
+        dashboardMessage.dataset.state = "error";
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(`工作台查询失败（HTTP ${response.status}）`);
+      }
+
+      const result = await response.json();
+      if (!result.ok || !result.summary) {
+        throw new Error(result.error || "工作台统计暂时不可用");
+      }
+
+      for (const [key, value] of Object.entries(result.summary)) {
+        const target = dashboard.querySelector(`[data-summary="${key}"]`);
+        if (target) target.textContent = String(value);
+      }
+      dashboardMessage.textContent = "统计数据已按当前登录用户的权限范围加载。";
+      dashboardMessage.dataset.state = "success";
+    } catch (error) {
+      dashboardMessage.textContent = error instanceof Error ? error.message : "工作台统计暂时不可用。";
+      dashboardMessage.dataset.state = "error";
+    }
+  }
+
+  loadDashboard();
+}
+
 const listBody = document.querySelector("#task-list-body");
 const statusFilter = document.querySelector("#task-status");
 const message = document.querySelector("#task-list-message");
