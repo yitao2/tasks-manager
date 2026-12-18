@@ -347,7 +347,7 @@ mod tests {
             Ok(())
         );
         assert_eq!(
-            block_on(admin.grant(1, 7, "system_admin", ResourceScope::Global, 100)),
+            block_on(admin.grant(1, 7, "system_admin", ResourceScope::Team(10), 100)),
             Err(RoleManagementError::UnsupportedRole)
         );
     }
