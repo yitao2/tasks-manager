@@ -8,8 +8,12 @@ use std::collections::{HashMap, HashSet};
 pub enum AccountRole {
     /// 普通成员。
     Member,
-    /// 团队负责人。
+    /// 团队组长。
     TeamLeader,
+    /// 团队主管。
+    TeamSupervisor,
+    /// 团队经理。
+    TeamManager,
     /// 系统管理员。
     SystemAdmin,
 }
@@ -17,8 +21,14 @@ pub enum AccountRole {
 /// 账号管理权限。
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Permission {
-    /// 在授权团队创建直属普通成员账号。
+    /// 在授权团队创建直属下级账号。
     CreateDirectReport,
+    /// 授予直属下级团队主管角色。
+    AssignTeamSupervisor,
+    /// 授予直属下级团队组长角色。
+    AssignTeamLeader,
+    /// 授予直属下级团队成员角色。
+    AssignTeamMember,
 }
 
 /// 带资源范围的权限授予。
@@ -39,7 +49,11 @@ pub struct AccountActor {
     pub status: UserStatus,
     /// 当前操作者是否具有系统管理员全局角色。
     pub is_system_admin: bool,
-    /// 当前操作者具有团队负责人角色的团队 ID 集合。
+    /// 当前操作者具有团队经理角色的团队 ID 集合。
+    pub team_manager_team_ids: HashSet<i64>,
+    /// 当前操作者具有团队主管角色的团队 ID 集合。
+    pub team_supervisor_team_ids: HashSet<i64>,
+    /// 当前操作者具有团队组长角色的团队 ID 集合。
     pub team_leader_team_ids: HashSet<i64>,
     /// 当前操作者仍是有效成员的团队 ID 集合。
     pub active_team_member_team_ids: HashSet<i64>,
@@ -106,8 +120,8 @@ pub enum AccountPolicyError {
 
 /// 校验账号创建权限并生成服务端可信的账号创建决策。
 ///
-/// 系统管理员可在全局范围创建普通成员或团队负责人；
-/// 团队负责人只能在自己有效管理的团队中创建直属普通成员。
+/// 系统管理员可在全局范围创建任意非系统管理员角色；
+/// 团队经理、主管、组长只能在自己有效管理的团队中创建直属下一层角色。
 /// 团队负责人身份、成员关系和权限授予必须由服务端数据构造，不得来自请求体。
 pub fn authorize_account_creation(
     actor: &AccountActor,
@@ -155,27 +169,38 @@ pub fn authorize_account_creation(
         });
     }
 
-    if command.requested_role != AccountRole::Member {
-        return Err(AccountPolicyError::RoleNotAssignable);
-    }
     let team_id = command
         .team_id
         .ok_or(AccountPolicyError::TargetTeamRequired)?;
     if !active_team_ids.contains(&team_id) {
         return Err(AccountPolicyError::TargetTeamNotActive);
     }
-    if !actor.team_leader_team_ids.contains(&team_id) {
-        return Err(AccountPolicyError::TeamScopeDenied);
-    }
     if !actor.active_team_member_team_ids.contains(&team_id) {
         return Err(AccountPolicyError::TeamMembershipRequired);
     }
-    let grant = PermissionGrant {
+
+    let (assign_permission, role) = if actor.team_manager_team_ids.contains(&team_id) {
+        (Permission::AssignTeamSupervisor, AccountRole::TeamSupervisor)
+    } else if actor.team_supervisor_team_ids.contains(&team_id) {
+        (Permission::AssignTeamLeader, AccountRole::TeamLeader)
+    } else if actor.team_leader_team_ids.contains(&team_id) {
+        (Permission::AssignTeamMember, AccountRole::Member)
+    } else {
+        return Err(AccountPolicyError::TeamScopeDenied);
+    };
+    let create_grant = PermissionGrant {
         permission: Permission::CreateDirectReport,
         team_id: Some(team_id),
     };
-    if !actor.permissions.contains(&grant) {
+    let assign_grant = PermissionGrant {
+        permission: assign_permission,
+        team_id: Some(team_id),
+    };
+    if !actor.permissions.contains(&create_grant) || !actor.permissions.contains(&assign_grant) {
         return Err(AccountPolicyError::PermissionDenied);
+    }
+    if command.requested_role != role {
+        return Err(AccountPolicyError::RoleNotAssignable);
     }
     if command
         .requested_manager_id
@@ -185,7 +210,7 @@ pub fn authorize_account_creation(
     }
     Ok(CreateAccountDecision {
         manager_id: Some(actor.user_id),
-        role: AccountRole::Member,
+        role,
         team_id: Some(team_id),
     })
 }
@@ -252,6 +277,8 @@ mod tests {
             user_id: 2,
             status: UserStatus::Active,
             is_system_admin: false,
+            team_manager_team_ids: HashSet::new(),
+            team_supervisor_team_ids: HashSet::new(),
             team_leader_team_ids: HashSet::from([10]),
             active_team_member_team_ids: HashSet::from([10]),
             permissions: HashSet::from([PermissionGrant {
@@ -259,6 +286,28 @@ mod tests {
                 team_id: Some(10),
             }]),
         }
+    }
+
+    fn team_supervisor() -> AccountActor {
+        let mut actor = team_leader();
+        actor.team_leader_team_ids.clear();
+        actor.team_supervisor_team_ids = HashSet::from([10]);
+        actor.permissions.insert(PermissionGrant {
+            permission: Permission::AssignTeamLeader,
+            team_id: Some(10),
+        });
+        actor
+    }
+
+    fn team_manager() -> AccountActor {
+        let mut actor = team_leader();
+        actor.team_leader_team_ids.clear();
+        actor.team_manager_team_ids = HashSet::from([10]);
+        actor.permissions.insert(PermissionGrant {
+            permission: Permission::AssignTeamSupervisor,
+            team_id: Some(10),
+        });
+        actor
     }
 
     fn command() -> CreateAccountCommand {
@@ -330,11 +379,70 @@ mod tests {
     }
 
     #[test]
+    fn management_chain_can_create_only_the_immediate_next_level() {
+        let mut request = command();
+        request.requested_role = AccountRole::TeamSupervisor;
+        let manager = authorize_account_creation(
+            &team_manager(),
+            &request,
+            &active_teams(),
+            &active_users(),
+        ).unwrap();
+        assert_eq!(manager.role, AccountRole::TeamSupervisor);
+        assert_eq!(manager.manager_id, Some(2));
+
+        request.requested_role = AccountRole::TeamLeader;
+        let supervisor = authorize_account_creation(
+            &team_supervisor(),
+            &request,
+            &active_teams(),
+            &active_users(),
+        ).unwrap();
+        assert_eq!(supervisor.role, AccountRole::TeamLeader);
+
+        request.requested_role = AccountRole::Member;
+        let leader = authorize_account_creation(
+            &team_leader(),
+            &request,
+            &active_teams(),
+            &active_users(),
+        ).unwrap();
+        assert_eq!(leader.role, AccountRole::Member);
+    }
+
+    #[test]
+    fn manager_cannot_skip_a_level_or_create_a_peer() {
+        let mut request = command();
+        request.requested_role = AccountRole::TeamLeader;
+        assert_eq!(
+            authorize_account_creation(
+                &team_manager(),
+                &request,
+                &active_teams(),
+                &active_users(),
+            ),
+            Err(AccountPolicyError::RoleNotAssignable)
+        );
+        request.requested_role = AccountRole::TeamSupervisor;
+        assert_eq!(
+            authorize_account_creation(
+                &team_supervisor(),
+                &request,
+                &active_teams(),
+                &active_users(),
+            ),
+            Err(AccountPolicyError::RoleNotAssignable)
+        );
+    }
+
+    #[test]
     fn system_admin_can_create_team_leader_but_not_another_system_admin() {
         let actor = AccountActor {
             user_id: 1,
             status: UserStatus::Active,
             is_system_admin: true,
+            team_manager_team_ids: HashSet::new(),
+            team_supervisor_team_ids: HashSet::new(),
             team_leader_team_ids: HashSet::new(),
             active_team_member_team_ids: HashSet::new(),
             permissions: HashSet::new(),
