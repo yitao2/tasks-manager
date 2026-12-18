@@ -41,7 +41,7 @@ CREATE INDEX idx_tasks_team_status_due
 CREATE INDEX idx_tasks_team_updated_id
     ON tasks(team_id, updated_at DESC, id DESC);
 CREATE INDEX idx_tasks_team_project
-    ON tasks(team_id, project_id);
+    ON tasks(team_id, project_id, updated_at DESC, id DESC);
 CREATE INDEX idx_tasks_project_status
     ON tasks(project_id, status);
 CREATE INDEX idx_tasks_creator_created
