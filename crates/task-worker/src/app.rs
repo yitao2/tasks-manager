@@ -212,7 +212,7 @@ pub async fn my_permissions(cx: &Cx) -> Result<(StatusCode, Json<PermissionList>
         }
     };
     let snapshot = match D1AuthorizationRepository::new(cx)
-        .load_authorization(session.user_id)
+        .load_effective_authorization(session.user_id)
         .await
     {
         Ok(snapshot) => snapshot,

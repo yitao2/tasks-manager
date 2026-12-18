@@ -6,7 +6,7 @@ use worker::{
 };
 
 use crate::authorization_repository::D1AuthorizationRepository;
-use teamwork_identity_application::authorization::AuthorizationRepository;
+use teamwork_identity_application::authorization::EffectiveAuthorizationRepository;
 use teamwork_identity_domain::authorization::ResourceScope;
 use teamwork_task_application::{
     TaskPolicy, TaskPolicyError,
@@ -95,7 +95,7 @@ impl TaskCreationPolicy for D1TaskCreationPolicy<'_> {
             .ok_or(TaskCreationPolicyError::Denied)?;
 
         let authorization = D1AuthorizationRepository::new(self.cx)
-            .load_authorization(actor_id)
+            .load_effective_authorization(actor_id)
             .await
             .map_err(|_| TaskCreationPolicyError::Unavailable)?;
         let mut row = row;
@@ -179,7 +179,7 @@ impl<'a> D1TaskPolicy<'a> {
         .map_err(|_| TaskPolicyError::Unavailable)?
         .ok_or(TaskPolicyError::Denied)?;
         let authorization = D1AuthorizationRepository::new(self.cx)
-            .load_authorization(actor_id)
+            .load_effective_authorization(actor_id)
             .await
             .map_err(|_| TaskPolicyError::Unavailable)?;
         let mut row = row;
