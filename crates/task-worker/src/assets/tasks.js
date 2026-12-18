@@ -212,6 +212,20 @@ if (listBody && statusFilter && message && loadMoreButton) {
   teamSelect.required = true;
   teamSelect.name = "team_id";
   createField("所属团队", teamSelect);
+  const projectSelect = document.createElement("select");
+  projectSelect.name = "project_id";
+  const noProject = document.createElement("option");
+  noProject.value = "";
+  noProject.textContent = "不关联项目";
+  projectSelect.append(noProject);
+  createField("所属项目", projectSelect);
+  const assigneeSelect = document.createElement("select");
+  assigneeSelect.name = "assignee_id";
+  const selfAssignee = document.createElement("option");
+  selfAssignee.value = "";
+  selfAssignee.textContent = "由我负责（自主创建）";
+  assigneeSelect.append(selfAssignee);
+  createField("负责人", assigneeSelect);
   const titleInput = document.createElement("input");
   titleInput.type = "text";
   titleInput.name = "title";
@@ -247,8 +261,62 @@ if (listBody && statusFilter && message && loadMoreButton) {
   createField("预计工时（分钟）", estimateInput);
   const createButton = document.createElement("button");
   createButton.type = "submit";
-  createButton.textContent = "创建我的任务";
+  createButton.textContent = "创建任务";
   createForm.append(createButton);
+
+  async function refreshTaskTargets() {
+    const teamId = Number(teamSelect.value);
+    projectSelect.replaceChildren(noProject);
+    assigneeSelect.replaceChildren(selfAssignee);
+    if (!Number.isSafeInteger(teamId) || teamId <= 0) return;
+    try {
+      const [teamMembers, projects] = await Promise.all([
+        requestDirectoryJson("/api/teams/" + encodeURIComponent(teamId) + "/members"),
+        requestDirectoryJson("/api/projects"),
+      ]);
+      const availableProjects = projects.projects.filter((project) => Number(project.team_id) === teamId);
+      for (const project of availableProjects) {
+        const option = document.createElement("option");
+        option.value = String(project.id);
+        option.textContent = project.name;
+        projectSelect.append(option);
+      }
+      for (const member of teamMembers.members) {
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = member.display_name;
+        assigneeSelect.append(option);
+      }
+      createMessage.textContent = "可自主创建，也可在服务端授权范围内指定团队成员为负责人。";
+      createMessage.dataset.state = "info";
+    } catch (error) {
+      createMessage.textContent = error instanceof Error ? error.message : "团队成员列表暂时不可用。";
+      createMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+    }
+  }
+
+  projectSelect.addEventListener("change", async () => {
+    const projectId = Number(projectSelect.value);
+    if (!projectId) {
+      await refreshTaskTargets();
+      return;
+    }
+    try {
+      const result = await requestDirectoryJson("/api/projects/" + encodeURIComponent(projectId) + "/members");
+      assigneeSelect.replaceChildren(selfAssignee);
+      for (const member of result.members) {
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = member.display_name;
+        assigneeSelect.append(option);
+      }
+    } catch (error) {
+      createMessage.textContent = error instanceof Error ? error.message : "项目成员列表暂时不可用。";
+      createMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+    }
+  });
+  teamSelect.addEventListener("change", refreshTaskTargets);
+
   createForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!createForm.reportValidity()) return;
@@ -259,8 +327,8 @@ if (listBody && statusFilter && message && loadMoreButton) {
     try {
       const result = await postDirectoryJson("/api/tasks", {
         team_id: Number(teamSelect.value),
-        project_id: null,
-        assignee_id: null,
+        project_id: projectSelect.value ? Number(projectSelect.value) : null,
+        assignee_id: assigneeSelect.value ? Number(assigneeSelect.value) : null,
         title: titleInput.value.trim(),
         description: descriptionInput.value.trim() || null,
         priority: prioritySelect.value,
@@ -269,7 +337,7 @@ if (listBody && statusFilter && message && loadMoreButton) {
         estimate_minutes: estimate ? Number(estimate) : null,
       });
       createForm.reset();
-      createMessage.textContent = `任务 ${result.task?.task_no ?? ""} 已创建，负责人由服务端设置为当前用户。`;
+      createMessage.textContent = `任务 ${result.task?.task_no ?? ""} 已创建；负责人由服务端按当前权限和请求确定。`;
       createMessage.dataset.state = "success";
       await loadTasks();
     } catch (error) {
@@ -295,8 +363,7 @@ if (listBody && statusFilter && message && loadMoreButton) {
         createMessage.textContent = "当前账号没有可创建任务的团队。";
         createButton.disabled = true;
       } else {
-        createMessage.textContent = "创建后任务由当前账号负责；主管分配入口将在负责人选择流程中接入。";
-        createMessage.dataset.state = "info";
+        await refreshTaskTargets();
       }
     } catch (error) {
       createMessage.textContent = error instanceof Error ? error.message : "团队列表暂时不可用。";
