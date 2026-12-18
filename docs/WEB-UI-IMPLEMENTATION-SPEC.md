@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-18
-> 状态：页面与 API 映射已定义；非认证 UI 与真实认证并行实施
+> 状态：基础应用壳已进入 Worker；业务页面与真实认证并行实施
 > 目标：20–100 人公司内部使用；无自助注册；部署目标 Cloudflare Workers + D1
 
 ## 1. 实施原则
@@ -110,3 +110,22 @@
 - 页面在桌面和窄屏布局均可用；表格在窄屏允许横向滚动或切换卡片。
 - 错误、空数据、加载中、网络失败、Session 过期均有明确状态。
 - 不把未冻结的时间敏感指标伪造为准确数据。
+
+
+## 6. 当前实施记录（2026-12-18）
+
+### 6.1 基础应用壳
+
+- 正式 Worker 增加根页面 `GET /`，使用 Topcoat SSR `view!` 渲染，不引入独立前端框架。
+- 增加响应式后台布局：侧边导航、工作台标题区、模块状态卡片和下一步说明。
+- 样式通过 Topcoat `asset!` 声明并由 Cloudflare adapter 构建内容哈希资源；页面 head 引入 `topcoat::runtime::script()`，路由器已启用 `.runtime()`。
+- 认证未通过前，页面只显示模块占位状态，不请求、不渲染真实任务、人员、团队、项目或通知数据；登录入口和业务菜单保持不可用。
+- 当前仅完成基础壳，不代表任务列表、组织/项目、通知、管理页面或认证功能已完成。
+
+### 6.2 当前验证状态
+
+- Rustfmt Auto Fix Run `50263996959`：成功；Runner 已执行 workspace `cargo fmt --all` 与 Worker crate `cargo fmt --all`。
+- Product Core Run `50263996991`：成功。
+- Product Worker Run `50263997096`：排队等待；同分支较早的 Worker 构建 Run `50263138012` 仍在执行 Topcoat Worker artifact build。
+- Auth Benchmark Run `50263997058`：排队等待；较早的 benchmark Run `50263138178` 仍在安装 cargo-audit，尚无真实 Workers CPU/内存结论。
+- 未执行远程 D1 migration、Worker 部署或公网开放。
