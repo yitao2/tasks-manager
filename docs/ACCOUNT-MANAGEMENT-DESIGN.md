@@ -48,6 +48,8 @@
 | 项目负责人 | 否 | 无 | 无；只能邀请已有账号加入授权项目 |
 | 只读成员 | 否 | 无 | 无 |
 
+团队角色与权限必须按资源范围授予：同一用户可在 T1 是团队负责人、在 T2 是普通成员；`user:create:direct_report` 必须绑定到具体 team_id，不能仅凭用户在任意团队拥有该权限就跨团队使用。
+
 团队负责人创建账号时必须同时满足：
 1. 当前账号状态为 active。
 2. 当前用户在目标团队中具有有效的 leader 角色。
@@ -170,7 +172,7 @@ ON users(manager_id, status);
 
 RBAC 表结构目前存在待冻结事项，详见 `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` 和 BLK-011。
 
-- 推荐方案 A：`team_members(team_id, user_id, status, joined_at)` 只表达成员关系；团队负责人/成员角色统一通过 `user_roles` 的 team scope 表达，避免 `team_members.role` 与 RBAC 角色表形成双重事实来源。
+- 推荐方案 A：`team_members(team_id, user_id, status, joined_at)` 只表达成员关系；团队负责人/成员角色统一通过 `user_roles` 的 team scope 表达，避免 `team_members.role` 与 RBAC 角色表形成双重事实来源。账号领域 POC 已按此方式使用 `team_leader_team_ids` 和带 team_id 的 PermissionGrant 进行验证，但这不等于生产 D1 Schema 已冻结。
 - 备选方案 B：不使用 roles/permissions 关联表，直接由 `team_members.role`、`project_members.role` 和 `users.global_role` 表达角色，并由代码内固定权限映射决定授权。
 - 在 A/B 冻结前，不生成正式账号/组织 migration，也不同时保留两套角色来源。
 - 团队是否允许多个有效负责人仍需在 BLK-008 冻结；若允许多个负责人，不创建唯一负责人索引。
