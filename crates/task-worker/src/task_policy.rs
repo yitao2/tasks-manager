@@ -7,7 +7,10 @@ use worker::{
 
 use crate::authorization_repository::D1AuthorizationRepository;
 use teamwork_identity_application::authorization::EffectiveAuthorizationRepository;
-use teamwork_identity_domain::authorization::ResourceScope;
+use teamwork_identity_domain::{
+    authorization::ResourceScope,
+    delegation::EffectiveAuthorizationSnapshot,
+};
 use teamwork_task_application::{
     TaskPolicy, TaskPolicyError,
     creation::{TaskCreationGrant, TaskCreationMode, TaskCreationPolicy, TaskCreationPolicyError},
@@ -127,7 +130,41 @@ impl TaskCreationPolicy for D1TaskCreationPolicy<'_> {
             TaskCreationMode::SelfCreated
         };
 
-        Ok(TaskCreationGrant { mode })
+        let delegator_id = if requested_assignee_id.is_some() && !is_admin {
+            let has_direct_assignment = authorization.has_direct_permission(
+                "task:assign",
+                ResourceScope::Team(team_id),
+            ) || project_id.is_some_and(|id| {
+                authorization.has_direct_permission(
+                    "task:assign:project",
+                    ResourceScope::Project(id),
+                )
+            });
+            if has_direct_assignment {
+                None
+            } else {
+                project_id
+                    .and_then(|id| {
+                        authorization.delegated_by(
+                            "task:assign:project",
+                            ResourceScope::Project(id),
+                        )
+                    })
+                    .or_else(|| {
+                        authorization.delegated_by(
+                            "task:assign",
+                            ResourceScope::Team(team_id),
+                        )
+                    })
+            }
+        } else {
+            None
+        };
+
+        Ok(TaskCreationGrant {
+            mode,
+            delegator_id,
+        })
     }
 }
 
