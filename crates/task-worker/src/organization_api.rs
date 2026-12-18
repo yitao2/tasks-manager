@@ -482,9 +482,12 @@ pub async fn list_project_members(
 /// 修改直属上级 API 请求体。
 #[derive(Deserialize)]
 pub struct ChangeManagerBody {
-    /// 新直属上级用户 ID；为空表示将目标用户调整为组织根节点。
+    /// 新直属上级用户 ID；设置 clear_manager=true 时必须为空。
     pub manager_id: Option<i64>,
-    /// 调整原因，写入不可变组织审计事件。
+    /// 显式将目标用户调整为组织根节点，避免缺失字段被误解为清空上级。
+    #[serde(default)]
+    pub clear_manager: bool,
+    /// 调整原因，写入不可变组织审计事件，最多 500 个 UTF-8 字节。
     pub reason: Option<String>,
 }
 
@@ -554,6 +557,17 @@ pub async fn change_user_manager(
             ));
         }
     };
+    if input.clear_manager == input.manager_id.is_some() {
+        return Ok(manager_change_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_manager_change",
+        ));
+    }
+    let new_manager_id = if input.clear_manager {
+        None
+    } else {
+        input.manager_id
+    };
     let mut service = ManagerChangeService::new(
         D1AuthorizationRepository::new(cx),
         D1ManagerChangeRepository::new(cx),
@@ -562,7 +576,7 @@ pub async fn change_user_manager(
         .change(
             actor_id,
             target_user_id,
-            input.manager_id,
+            new_manager_id,
             input.reason.as_deref(),
             now_ms(),
         )
@@ -574,7 +588,7 @@ pub async fn change_user_manager(
                 ok: true,
                 error: None,
                 user_id: Some(target_user_id),
-                manager_id: input.manager_id,
+                manager_id: new_manager_id,
             }),
         )),
         Err(error) => {
