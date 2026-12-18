@@ -3,6 +3,7 @@
 ## 总体设计与执行
 
 - [总体系统设计](TEAMWORK-SYSTEM-DESIGN.md)
+- [完整产品开发计划](PRODUCT-DEVELOPMENT-PLAN.md)
 - [详细执行计划](EXECUTION-PLAN.md)
 - [当前执行状态](PHASE-0-CURRENT-STATUS.md)
 - [待决事项与卡点](EXECUTION-BLOCKERS.md)
