@@ -1,12 +1,16 @@
 use serde::Deserialize;
-use topcoat::context::Cx;
+use topcoat::{Result, context::Cx};
+use web_time::{SystemTime, UNIX_EPOCH};
 use worker::{
     d1::D1Type,
     send::{IntoSendFuture, SendWrapper},
 };
 
-use teamwork_identity_application::{SessionRepository, SessionRepositoryError, SessionSnapshot};
-use teamwork_identity_domain::{SessionRecord, UserAuthState, UserStatus};
+use teamwork_identity_application::{
+    AuthenticatedSession, SessionAuthenticationError, SessionAuthenticationService,
+    SessionRepository, SessionRepositoryError, SessionSnapshot,
+};
+use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, UserStatus};
 
 /// Cloudflare D1 Session 查询仓储。
 ///
@@ -96,5 +100,34 @@ impl SessionRepository for D1SessionRepository<'_> {
             .map_err(|_| SessionRepositoryError::Unavailable)?;
 
         row.map(SessionSnapshot::try_from).transpose()
+    }
+}
+
+/// 验证当前请求 Cookie 对应的 Session，并返回服务端可信用户身份。
+///
+/// 没有 Cookie 或 Session 无效时返回 None；D1 不可用时返回运行时错误。
+pub async fn authenticate_current_session(
+    cx: &Cx,
+    purpose: SessionPurpose,
+) -> Result<Option<AuthenticatedSession>> {
+    let Some(token_hash) = topcoat::session::token_hash(cx).await? else {
+        return Ok(None);
+    };
+    let token_hash: [u8; 32] = token_hash[..]
+        .try_into()
+        .map_err(|_| topcoat::Error::msg("Session TokenHash 长度无效"))?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    let now = i64::try_from(now).unwrap_or(i64::MAX);
+    let service = SessionAuthenticationService::new(D1SessionRepository::new(cx));
+
+    match service.authenticate(&token_hash, now, purpose).await {
+        Ok(session) => Ok(Some(session)),
+        Err(SessionAuthenticationError::Unauthenticated) => Ok(None),
+        Err(SessionAuthenticationError::StorageUnavailable) => {
+            Err(topcoat::Error::msg("身份认证服务暂时不可用"))
+        }
     }
 }
