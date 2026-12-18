@@ -31,6 +31,8 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 `poc/topcoat-worker/src/task_repository.rs` 已实现 async `D1TaskRepository`：按 ID 读取任务、查询首次完成历史，并通过 D1 Batch 提交状态更新与事件。UPDATE 使用 `WHERE id=? AND version=? AND archived_at IS NULL`；每条事件使用 `INSERT ... SELECT ... WHERE changes()=1`，确保只有前一条写入实际影响一行时才追加事件，避免并发旧版本请求仅凭 version+1 条件误写事件。事件写入失败必须使 Batch 整体回滚。该适配器已通过 Worker Wasm cargo check 与 Clippy（Run `50203953388`），并通过 SQLite 版本守卫/回滚语义测试（Run `50203953266`）；尚未在本地 Wrangler D1/真实 Workers 运行时执行端到端验证。
 
+团队成员工作量查询位于 `poc/task-domain/queries/team_member_workload.sql`，必须传入已授权 team_id；仅统计未归档且未完成/未取消任务，按 assignee 汇总估算工时与状态分布。索引 `idx_tasks_team_assignee_status` 支持团队过滤和成员分组。
+
 团队任务列表查询位于 `poc/task-domain/queries/team_task_list.sql`，固定使用 `updated_at DESC, id DESC` 游标排序；调用方只能传入已授权 team_id 和经过白名单验证的 status。不同排序方式必须选择独立静态 SQL，不得拼接用户输入作为 ORDER BY。
 
 个人工作台列表查询位于 `poc/task-domain/queries/personal_task_list.sql`，状态统计查询位于 `poc/task-domain/queries/personal_task_summary.sql`。两者只接受认证上下文中的 user_id，并合并负责人/协作者任务 ID 后去重；不接受客户端指定 user_id。逾期统计由服务层传入公司业务时区的当前日期，done/cancelled 和 archived 任务不计入逾期。项目任务列表查询位于 `poc/task-domain/queries/project_task_list.sql`，强制同时传入已授权 team_id 和 project_id。查询计划测试使用 SQLite `EXPLAIN QUERY PLAN` 验证项目、事件趋势、团队列表、个人工作台和项目列表查询选择预期索引；Run `50202086972` 全部通过。这属于 SQLite 兼容性和索引选择证据，不等同于 Cloudflare D1 线上性能压测。
@@ -41,6 +43,7 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 - `idx_tasks_team_status_due`：团队状态与逾期视图。
 - `idx_tasks_team_updated_id`：团队任务列表的稳定游标排序。
 - `idx_tasks_team_project`：项目进度、项目事件趋势和项目任务列表的团队/项目过滤与更新时间游标排序。
+- `idx_tasks_team_assignee_status`：团队成员当前工作量按 assignee 分组统计。
 - `idx_tasks_project_status`：项目任务列表。
 - `idx_tasks_creator_created`：个人创建任务历史。
 - `idx_task_collaborators_user`：用户参与任务查询。
