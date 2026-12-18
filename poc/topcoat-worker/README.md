@@ -19,6 +19,7 @@
 - Cloudflare 官方 Worker D1 Binding。
 - D1 参数绑定、CRUD、Batch、Batch 失败回滚；验证超过 i32 上限的 64 位 ID。
 - 带版本条件的乐观锁更新。
+- D1 任务进度更新、追加式进展记录与任务事件的单批次原子写入适配（CI Wasm 编译验收；真实 Wrangler D1 集成待基础表迁移冻结）。
 - Topcoat Session Token 与 D1 TokenHash 持久化。
 - Cookie 属性、用户数据隔离、Token 轮换、退出撤销和过期检查。
 - 双用户交错并发请求隔离；验证超过 i32 上限的 user_id。
