@@ -139,11 +139,11 @@ pub fn authorize_account_creation(
     if !active_team_ids.contains(&team_id) {
         return Err(AccountPolicyError::TargetTeamNotActive);
     }
-    if !actor.active_team_member_team_ids.contains(&team_id) {
-        return Err(AccountPolicyError::TeamMembershipRequired);
-    }
     if !actor.team_leader_team_ids.contains(&team_id) {
         return Err(AccountPolicyError::TeamScopeDenied);
+    }
+    if !actor.active_team_member_team_ids.contains(&team_id) {
+        return Err(AccountPolicyError::TeamMembershipRequired);
     }
     let permission_grant = PermissionGrant {
         permission: Permission::CreateDirectReport,
