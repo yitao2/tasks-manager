@@ -186,6 +186,125 @@ if (listBody && statusFilter && message && loadMoreButton) {
     }
   }
 
+
+  // 任务创建表单只提交当前页面可选的团队；负责人由服务端按自主创建规则确定。
+  const createPanel = document.createElement("section");
+  createPanel.className = "detail-card task-create-panel";
+  const createHeading = document.createElement("h2");
+  createHeading.textContent = "创建任务";
+  const createMessage = document.createElement("p");
+  createMessage.className = "dashboard-message";
+  createMessage.setAttribute("role", "status");
+  createMessage.setAttribute("aria-live", "polite");
+  createMessage.textContent = "正在读取可用团队…";
+  const createForm = document.createElement("form");
+  createForm.className = "task-create-form";
+  const createField = (labelText, control) => {
+    const wrapper = document.createElement("label");
+    wrapper.className = "task-form-field";
+    const caption = document.createElement("span");
+    caption.textContent = labelText;
+    wrapper.append(caption, control);
+    createForm.append(wrapper);
+    return control;
+  };
+  const teamSelect = document.createElement("select");
+  teamSelect.required = true;
+  teamSelect.name = "team_id";
+  createField("所属团队", teamSelect);
+  const titleInput = document.createElement("input");
+  titleInput.type = "text";
+  titleInput.name = "title";
+  titleInput.required = true;
+  titleInput.maxLength = 200;
+  titleInput.placeholder = "输入任务标题";
+  createField("任务标题", titleInput);
+  const descriptionInput = document.createElement("textarea");
+  descriptionInput.name = "description";
+  descriptionInput.rows = 3;
+  descriptionInput.maxLength = 10000;
+  descriptionInput.placeholder = "补充任务背景和交付要求（可选）";
+  createField("任务描述", descriptionInput);
+  const prioritySelect = document.createElement("select");
+  prioritySelect.name = "priority";
+  for (const [value, label] of [["normal", "普通"], ["low", "低"], ["high", "高"], ["urgent", "紧急"]]) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    prioritySelect.append(option);
+  }
+  createField("优先级", prioritySelect);
+  const dueDateInput = document.createElement("input");
+  dueDateInput.type = "date";
+  dueDateInput.name = "due_date";
+  createField("截止日期", dueDateInput);
+  const estimateInput = document.createElement("input");
+  estimateInput.type = "number";
+  estimateInput.name = "estimate_minutes";
+  estimateInput.min = "1";
+  estimateInput.max = "1000000";
+  estimateInput.placeholder = "分钟，可留空";
+  createField("预计工时（分钟）", estimateInput);
+  const createButton = document.createElement("button");
+  createButton.type = "submit";
+  createButton.textContent = "创建我的任务";
+  createForm.append(createButton);
+  createForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!createForm.reportValidity()) return;
+    createButton.disabled = true;
+    createMessage.textContent = "正在提交任务…";
+    createMessage.dataset.state = "info";
+    const estimate = estimateInput.value.trim();
+    try {
+      const result = await postDirectoryJson("/api/tasks", {
+        team_id: Number(teamSelect.value),
+        project_id: null,
+        assignee_id: null,
+        title: titleInput.value.trim(),
+        description: descriptionInput.value.trim() || null,
+        priority: prioritySelect.value,
+        start_date: null,
+        due_date: dueDateInput.value || null,
+        estimate_minutes: estimate ? Number(estimate) : null,
+      });
+      createForm.reset();
+      createMessage.textContent = `任务 ${result.task?.task_no ?? ""} 已创建，负责人由服务端设置为当前用户。`;
+      createMessage.dataset.state = "success";
+      await loadTasks();
+    } catch (error) {
+      createMessage.textContent = error instanceof Error ? error.message : "任务创建失败。";
+      createMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+    } finally {
+      createButton.disabled = false;
+    }
+  });
+  createPanel.append(createHeading, createMessage, createForm);
+  listBody.closest(".task-panel")?.prepend(createPanel);
+
+  (async () => {
+    try {
+      const result = await requestDirectoryJson("/api/teams");
+      for (const team of result.teams) {
+        const option = document.createElement("option");
+        option.value = String(team.id);
+        option.textContent = team.name;
+        teamSelect.append(option);
+      }
+      if (result.teams.length === 0) {
+        createMessage.textContent = "当前账号没有可创建任务的团队。";
+        createButton.disabled = true;
+      } else {
+        createMessage.textContent = "创建后任务由当前账号负责；主管分配入口将在负责人选择流程中接入。";
+        createMessage.dataset.state = "info";
+      }
+    } catch (error) {
+      createMessage.textContent = error instanceof Error ? error.message : "团队列表暂时不可用。";
+      createMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+      createButton.disabled = true;
+    }
+  })();
+
   statusFilter.addEventListener("change", () => loadTasks());
   loadMoreButton.addEventListener("click", () => loadTasks({ append: true }));
   loadTasks();
@@ -524,7 +643,92 @@ if (taskDetail) {
         ["需要验收", task.requires_review ? "是" : "否"],
         ["最后更新", formatTime(task.updated_at)],
       ]) appendDetailField(fields, label, value);
+
       summary.replaceChildren(title, number, description, fields);
+
+      // 进度更新使用详情响应中的 version，避免客户端覆盖并发修改。
+      taskDetail.querySelector("#task-progress-form")?.remove();
+      const progressPanel = document.createElement("section");
+      progressPanel.className = "detail-card task-progress-panel";
+      progressPanel.id = "task-progress-form";
+      const progressHeading = document.createElement("h2");
+      progressHeading.textContent = "提交工作进展";
+      const progressMessage = document.createElement("p");
+      progressMessage.className = "dashboard-message";
+      progressMessage.setAttribute("role", "status");
+      progressMessage.setAttribute("aria-live", "polite");
+      progressMessage.textContent = "提交后将写入任务进度历史。";
+      const progressForm = document.createElement("form");
+      progressForm.className = "task-create-form";
+      const addProgressField = (labelText, control) => {
+        const wrapper = document.createElement("label");
+        wrapper.className = "task-form-field";
+        const caption = document.createElement("span");
+        caption.textContent = labelText;
+        wrapper.append(caption, control);
+        progressForm.append(wrapper);
+      };
+      const progressInput = document.createElement("input");
+      progressInput.type = "number";
+      progressInput.name = "progress";
+      progressInput.min = "0";
+      progressInput.max = "100";
+      progressInput.required = true;
+      progressInput.value = String(task.progress);
+      addProgressField("当前进度（0–100）", progressInput);
+      const contentInput = document.createElement("textarea");
+      contentInput.name = "content";
+      contentInput.rows = 3;
+      contentInput.required = true;
+      contentInput.maxLength = 10000;
+      contentInput.placeholder = "说明本次完成的工作";
+      addProgressField("工作进展", contentInput);
+      const blockerInput = document.createElement("textarea");
+      blockerInput.name = "blocker";
+      blockerInput.rows = 2;
+      blockerInput.maxLength = 5000;
+      blockerInput.placeholder = "没有阻塞可留空";
+      addProgressField("阻塞原因", blockerInput);
+      const nextStepInput = document.createElement("textarea");
+      nextStepInput.name = "next_step";
+      nextStepInput.rows = 2;
+      nextStepInput.maxLength = 5000;
+      nextStepInput.placeholder = "下一步计划（可选）";
+      addProgressField("下一步计划", nextStepInput);
+      const progressButton = document.createElement("button");
+      progressButton.type = "submit";
+      progressButton.textContent = "提交进展";
+      progressForm.append(progressButton);
+      progressForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!progressForm.reportValidity()) return;
+        progressButton.disabled = true;
+        progressMessage.textContent = "正在提交进展…";
+        progressMessage.dataset.state = "info";
+        try {
+          await postDirectoryJson("/api/tasks/progress", {
+            task_id: taskId,
+            expected_version: task.version,
+            progress: Number(progressInput.value),
+            content: contentInput.value.trim(),
+            blocker: blockerInput.value.trim() || null,
+            next_step: nextStepInput.value.trim() || null,
+          });
+          progressMessage.textContent = "进展已保存，正在刷新任务和历史记录…";
+          progressMessage.dataset.state = "success";
+          await loadTaskDetail();
+        } catch (error) {
+          progressMessage.textContent = error?.status === 409
+            ? "任务已被其他操作更新，请刷新页面后重新提交。"
+            : error instanceof Error ? error.message : "进度更新失败。";
+          progressMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+          progressButton.disabled = false;
+        }
+      });
+      progressPanel.append(progressHeading, progressMessage, progressForm);
+      taskDetail.insertBefore(progressPanel, taskDetail.querySelector(".detail-columns"));
+
+
 
       const historyBody = JSON.stringify({ task_id: taskId, before_id: null, limit: 50 });
       const headers = { "content-type": "application/json" };
