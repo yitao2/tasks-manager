@@ -144,16 +144,11 @@ impl TaskRepository for D1TaskRepository<'_> {
             .map_err(|_| TaskRepositoryError::Unavailable)?;
 
         let event_insert = db.prepare(
-            "INSERT INTO task_events (task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM tasks WHERE id = ? AND version = ?)",
+            "INSERT INTO task_events (task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1",
         );
 
         let mut statements = Vec::with_capacity(events.len() + 1);
         statements.push(update);
-
-        let guard_task_id_value = updated_task.id.to_string();
-        let guard_task_id = D1Type::Text(guard_task_id_value.as_str());
-        let committed_version_value = updated_task.version.to_string();
-        let committed_version = D1Type::Text(committed_version_value.as_str());
 
         for event in &events {
             let task_id_value = event.task_id.to_string();
@@ -178,8 +173,6 @@ impl TaskRepository for D1TaskRepository<'_> {
                     &new_value,
                     &reason,
                     &created_at,
-                    &guard_task_id,
-                    &committed_version,
                 ])
                 .map_err(|_| TaskRepositoryError::Unavailable)?;
             statements.push(statement);
