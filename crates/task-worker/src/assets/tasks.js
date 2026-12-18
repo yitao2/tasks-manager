@@ -467,6 +467,67 @@ function createDirectoryCard(title, key, description) {
 }
 
 if (teamDirectory && teamMessage) {
+  async function loadTeamMembers(team, detail, button) {
+    button.disabled = true;
+    detail.textContent = "正在读取团队成员与汇报关系…";
+    try {
+      const result = await requestDirectoryJson("/api/teams/" + encodeURIComponent(team.id) + "/members");
+      const nodes = new Map(result.members.map((member) => [Number(member.id), { ...member, children: [] }]));
+      const roots = [];
+      for (const node of nodes.values()) {
+        const parent = node.manager_id == null ? null : nodes.get(Number(node.manager_id));
+        if (parent && parent.id !== node.id) parent.children.push(node);
+        else roots.push(node);
+      }
+      const visited = new Set();
+      function renderMember(node) {
+        if (visited.has(Number(node.id))) return null;
+        visited.add(Number(node.id));
+        const item = document.createElement("li");
+        const name = document.createElement("strong");
+        name.textContent = node.display_name;
+        const meta = document.createElement("span");
+        meta.className = "member-meta";
+        meta.textContent = node.username + " · #" + node.id;
+        item.append(name, meta);
+        if (node.manager_id != null && !nodes.has(Number(node.manager_id))) {
+          const parentNote = document.createElement("span");
+          parentNote.className = "member-meta";
+          parentNote.textContent = "直属上级 ID：" + node.manager_id;
+          item.append(parentNote);
+        }
+        if (node.children.length > 0) {
+          const children = document.createElement("ul");
+          for (const child of node.children) {
+            const childItem = renderMember(child);
+            if (childItem) children.append(childItem);
+          }
+          if (children.children.length > 0) item.append(children);
+        }
+        return item;
+      }
+      const tree = document.createElement("ul");
+      tree.className = "organization-tree";
+      for (const root of roots) {
+        const item = renderMember(root);
+        if (item) tree.append(item);
+      }
+      // 若数据中存在异常环，仍以 visited 防止递归；剩余节点作为孤立根节点展示。
+      for (const node of nodes.values()) {
+        if (!visited.has(Number(node.id))) {
+          const item = renderMember(node);
+          if (item) tree.append(item);
+        }
+      }
+      detail.replaceChildren(tree);
+      if (result.members.length === 0) detail.textContent = "当前团队没有有效成员。";
+    } catch (error) {
+      detail.textContent = error instanceof Error ? error.message : "团队成员暂时不可用。";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function loadTeamWorkload(team, detail, button) {
     button.disabled = true;
     detail.textContent = "正在读取成员工作量…";
@@ -526,7 +587,14 @@ if (teamDirectory && teamMessage) {
         const detail = document.createElement("div");
         detail.className = "directory-detail";
         button.addEventListener("click", () => loadTeamWorkload(team, detail, button));
-        card.append(button, detail);
+        const membersButton = document.createElement("button");
+        membersButton.type = "button";
+        membersButton.className = "directory-action";
+        membersButton.textContent = "查看组织关系";
+        const membersDetail = document.createElement("div");
+        membersDetail.className = "directory-detail";
+        membersButton.addEventListener("click", () => loadTeamMembers(team, membersDetail, membersButton));
+        card.append(button, detail, membersButton, membersDetail);
         return card;
       });
       teamDirectory.replaceChildren(...cards);
@@ -545,6 +613,42 @@ if (teamDirectory && teamMessage) {
 }
 
 if (projectDirectory && projectMessage) {
+  async function loadProjectMembers(project, detail, button) {
+    button.disabled = true;
+    detail.textContent = "正在读取项目成员…";
+    try {
+      const result = await requestDirectoryJson("/api/projects/" + encodeURIComponent(project.id) + "/members");
+      const table = document.createElement("table");
+      table.className = "directory-table";
+      const head = document.createElement("tr");
+      for (const label of ["成员", "账号", "直属上级 ID"]) {
+        const cell = document.createElement("th");
+        cell.textContent = label;
+        head.append(cell);
+      }
+      const thead = document.createElement("thead");
+      thead.append(head);
+      table.append(thead);
+      const tbody = document.createElement("tbody");
+      for (const member of result.members) {
+        const row = document.createElement("tr");
+        for (const value of [member.display_name, member.username, member.manager_id ?? "—"]) {
+          const cell = document.createElement("td");
+          cell.textContent = String(value);
+          row.append(cell);
+        }
+        tbody.append(row);
+      }
+      table.append(tbody);
+      detail.replaceChildren(table);
+      if (result.members.length === 0) detail.textContent = "当前项目没有有效成员。";
+    } catch (error) {
+      detail.textContent = error instanceof Error ? error.message : "项目成员暂时不可用。";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function loadProjectProgress(project, detail, button) {
     button.disabled = true;
     detail.textContent = "正在读取项目进度…";
@@ -602,7 +706,14 @@ if (projectDirectory && projectMessage) {
         const detail = document.createElement("div");
         detail.className = "directory-detail";
         button.addEventListener("click", () => loadProjectProgress(project, detail, button));
-        card.append(button, detail);
+        const membersButton = document.createElement("button");
+        membersButton.type = "button";
+        membersButton.className = "directory-action";
+        membersButton.textContent = "查看项目成员";
+        const membersDetail = document.createElement("div");
+        membersDetail.className = "directory-detail";
+        membersButton.addEventListener("click", () => loadProjectMembers(project, membersDetail, membersButton));
+        card.append(button, detail, membersButton, membersDetail);
         return card;
       });
       projectDirectory.replaceChildren(...cards);
