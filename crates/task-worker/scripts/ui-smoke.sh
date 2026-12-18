@@ -47,6 +47,34 @@ fi
 grep -Fq "TeamWork" "$home_file"
 grep -Fq "工作台" "$home_file"
 grep -Fq "认证验收进行中" "$home_file"
+# Topcoat 0.9 全局 OriginPolicy 必须拒绝跨站状态变更请求。
+cross_site_status="$(curl --silent --output "$state_dir/cross-site.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Origin: https://attacker.invalid" \
+  --header "Sec-Fetch-Site: cross-site" \
+  --header "Content-Type: application/json" \
+  --data '{"notification_id":1}' \
+  "$base_url/api/notifications/read")"
+if [[ "$cross_site_status" != "403" ]]; then
+  echo "Expected cross-site notification write to return 403, received $cross_site_status." >&2
+  cat "$state_dir/cross-site.json"
+  exit 1
+fi
+
+# 同源写请求应通过 OriginPolicy，再由 Session 层拒绝未认证请求。
+same_origin_status="$(curl --silent --output "$state_dir/same-origin.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"notification_id":1}' \
+  "$base_url/api/notifications/read")"
+if [[ "$same_origin_status" != "401" ]]; then
+  echo "Expected same-origin unauthenticated notification write to return 401, received $same_origin_status." >&2
+  cat "$state_dir/same-origin.json"
+  exit 1
+fi
+
 
 node --input-type=commonjs - "$home_file" "$state_dir" <<'NODE'
 const fs = require("node:fs");
