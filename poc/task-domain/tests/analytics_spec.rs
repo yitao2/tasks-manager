@@ -157,3 +157,13 @@ fn project_progress_rejects_invalid_progress_and_estimates() {
         Err(ProjectProgressError::InvalidEstimate)
     );
 }
+
+#[test]
+fn on_time_completion_uses_inclusive_business_deadline_and_skips_missing_deadlines() {
+    use teamwork_task_domain::is_on_time_completion;
+
+    assert_eq!(is_on_time_completion(Some(10_000), 10_000), Some(true));
+    assert_eq!(is_on_time_completion(Some(10_000), 10_001), Some(false));
+    assert_eq!(is_on_time_completion(Some(10_000), 9_999), Some(true));
+    assert_eq!(is_on_time_completion(None, 9_999), None);
+}
