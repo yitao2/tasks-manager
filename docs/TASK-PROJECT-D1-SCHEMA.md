@@ -35,7 +35,7 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 团队成员工作量查询位于 `poc/task-domain/queries/team_member_workload.sql`，必须传入已授权 team_id；仅统计未归档且未完成/未取消任务，按 assignee 汇总估算工时与状态分布。索引 `idx_tasks_team_assignee_status` 支持团队过滤和成员分组。
 
-任务详情查询位于 `poc/task-domain/queries/task_detail.sql`，同时限制 task_id 与 team_id；已归档任务仍允许在授权范围内查看，以保留历史可追溯性。事件历史查询位于 `poc/task-domain/queries/task_event_history.sql`，通过 tasks 关联再次应用 team_id scope，按 created_at DESC、id DESC 稳定游标分页；归档任务的历史事件不隐藏。新增 `idx_task_events_task_created_id` 支持该排序。SQLite 测试覆盖跨团队拒绝、归档历史可读、同一时间戳下的分页稳定性和 EXPLAIN 索引选择。
+任务进展历史查询位于 `poc/task-domain/queries/task_update_history.sql`，按 created_at DESC、id DESC 稳定游标分页，通过 tasks 关联校验 team_id，保留已归档任务的进展记录；新增 `idx_task_updates_task_created_id` 支持该排序。任务详情查询位于 `poc/task-domain/queries/task_detail.sql`，同时限制 task_id 与 team_id；已归档任务仍允许在授权范围内查看，以保留历史可追溯性。事件历史查询位于 `poc/task-domain/queries/task_event_history.sql`，通过 tasks 关联再次应用 team_id scope，按 created_at DESC、id DESC 稳定游标分页；归档任务的历史事件不隐藏。新增 `idx_task_events_task_created_id` 支持该排序。SQLite 测试覆盖跨团队拒绝、归档历史可读、同一时间戳下的分页稳定性和 EXPLAIN 索引选择。
 
 团队任务列表查询位于 `poc/task-domain/queries/team_task_list.sql`，固定使用 `updated_at DESC, id DESC` 游标排序；调用方只能传入已授权 team_id 和经过白名单验证的 status。不同排序方式必须选择独立静态 SQL，不得拼接用户输入作为 ORDER BY。
 
@@ -53,7 +53,7 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 - `idx_tasks_project_status`：项目任务列表。
 - `idx_tasks_creator_created`：个人创建任务历史。
 - `idx_task_collaborators_user`：用户参与任务查询。
-- `idx_task_updates_task_created` / `idx_task_events_task_created`：任务时间线。
+- `idx_task_updates_task_created_id` / `idx_task_events_task_created_id`：任务进展和事件历史的双字段稳定游标分页。
 - `idx_notifications_recipient_read_created`：个人通知列表和未读数量。
 - `idx_notifications_task_created`：任务通知历史。
 
