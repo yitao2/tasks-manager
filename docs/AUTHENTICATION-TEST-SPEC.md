@@ -32,7 +32,7 @@
 1. 匿名请求访问受保护资源 -> 401。
 2. 正确用户名/密码且账号 active -> 登录成功。
 3. 错误用户名、错误密码、disabled、archived 账号对外返回统一认证失败语义。
-4. pending 账号首次登录后必须完成改密，改密前不得访问普通业务接口。
+4. pending 账号首次登录后必须完成改密，改密前不得访问普通业务接口；只有专用改密接口允许访问，改密成功后才可访问业务接口。
 5. 客户端提交 user_id、role、manager_id、auth_version 等字段不能改变服务端身份。
 6. Cookie 缺失、格式错误、随机伪造 Token -> 401。
 7. Session 对应用户被禁用后，即使 Cookie 未过期也必须立即拒绝。
@@ -50,9 +50,10 @@
 6. 管理员重置密码后，所有旧 Session 立即失效。
 7. 用户禁用后，所有旧 Session 立即失效。
 8. auth_version 递增后旧 Session 失效。
-9. Session 轮换后旧 Token 不可继续使用。
-10. 并发登出/撤销与业务请求竞争时，撤销完成后的请求必须拒绝；对竞争窗口的线性化语义需通过集成测试明确。
-11. Session 查询按 token_hash 唯一索引查找，不能扫描全表。
+9. pending 或 force_password_reset=true 的用户访问普通业务 API 必须拒绝，但访问专用 ChangePassword API 应允许；其他管理/任务 API 不得误列入白名单。
+10. Session 轮换后旧 Token 不可继续使用。
+11. 并发登出/撤销与业务请求竞争时，撤销完成后的请求必须拒绝；对竞争窗口的线性化语义需通过集成测试明确。
+12. Session 查询按 token_hash 唯一索引查找，不能扫描全表。
 
 ## 5. CSRF、Origin 与 Cookie
 
