@@ -115,7 +115,7 @@
 4. 将 permission key 与目标资源 scope 匹配。
 5. 对团队负责人创建直属下级，额外校验 team_members active、team_leader 角色、`user:create:direct_report` 权限、目标团队 active。
 6. 服务端强制写入 manager_id=actor.id、普通成员角色；不信任请求体的 manager_id/role。
-7. 创建 users、team_members、user_roles 和 audit_logs 的原子写入语义必须由 D1 批次验证。
+7. 创建 users、team_members、user_roles 和 audit_logs 的原子写入语义必须由 D1 批次验证；若最终采纳方案 B，则角色写入落在 team_members.role，不得同时保留两套角色事实来源。
 
 ## 4. 角色授予安全规则
 
