@@ -296,16 +296,6 @@ pub async fn team_workload_analytics(cx: &Cx) -> Result<(StatusCode, Json<TeamWo
     let members = result
         .results::<TeamMemberWorkloadRow>()
         .map_err(|_| topcoat::Error::msg("团队工作量结果解析失败"))?;
-    if members.is_empty() {
-        return Ok((
-            StatusCode::FORBIDDEN,
-            Json(TeamWorkloadResponse {
-                ok: false,
-                error: Some("permission_denied"),
-                members: Vec::new(),
-            }),
-        ));
-    }
     Ok((
         StatusCode::OK,
         Json(TeamWorkloadResponse {
