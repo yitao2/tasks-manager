@@ -128,10 +128,14 @@ class TaskEventNotificationTests(unittest.TestCase):
         self.add_event("task.reopened", 3, task_id=101)
         self.assertEqual(self.notifications(), [(2, 3, "task_reopened")])
 
-        self.db.execute("DELETE FROM notifications")
-        self.db.execute("DELETE FROM task_events")
         self.add_event("task.reopened", 1, task_id=100)
-        self.assertEqual(self.notifications(), [(2, 1, "task_reopened")])
+        self.assertEqual(
+            self.notifications(),
+            [
+                (2, 3, "task_reopened"),
+                (2, 1, "task_reopened"),
+            ],
+        )
 
     def test_disabled_recipient_does_not_receive_new_notifications(self):
         self.db.execute("UPDATE users SET status='disabled' WHERE id=1")
