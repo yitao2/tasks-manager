@@ -568,3 +568,10 @@ pub async fn query_task_progress_updates(
         }),
     ))
 }
+
+fn optional_text(value: Option<&str>) -> D1Type<'_> {
+    match value {
+        Some(value) => D1Type::Text(value),
+        None => D1Type::Null,
+    }
+}
