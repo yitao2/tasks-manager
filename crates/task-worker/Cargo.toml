@@ -1,0 +1,29 @@
+[package]
+name = "teamwork-worker"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98.1"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+topcoat = { version = "=0.9.0", default-features = false, features = ["router", "view", "runtime", "asset", "discover", "cookie", "session"] }
+topcoat-cloudflare = "=0.2.0"
+worker = { version = "=0.8.7", features = ["http", "d1"] }
+wasm-bindgen = "0.2"
+serde = { version = "1", features = ["derive"] }
+teamwork-task-application = { path = "../task-application" }
+teamwork-task-domain = { path = "../task-domain" }
+teamwork-identity-application = { path = "../identity-application" }
+teamwork-identity-domain = { path = "../identity-domain" }
+web-time = "1"
+
+[features]
+default = []
+# 仅供隔离测试使用；生产构建不得启用此功能。
+poc-session-tests = []
+
+[workspace]
+resolver = "2"

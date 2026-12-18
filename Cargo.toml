@@ -12,6 +12,7 @@ exclude = [
     "poc/task-application",
     "poc/task-domain",
     "poc/topcoat-worker",
+    "crates/task-worker",
 ]
 
 [workspace.package]
