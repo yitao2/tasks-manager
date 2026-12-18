@@ -22,6 +22,7 @@
 - 项目新增/首次完成/重复完成事件趋势 SQL 查询：按 team_id、project_id 和 UTC 半开时间窗口过滤，排除归档任务。
 - 团队任务列表 SQL 查询：固定排序键、稳定游标分页、状态过滤、团队 scope 和归档排除。
 - 个人工作台 SQL 查询：按认证用户的负责人/协作者关系取数，UNION 去重，支持状态过滤和稳定游标分页。
+- 项目任务列表 SQL 查询：强制同时使用 team_id/project_id 双重 scope，支持状态过滤和稳定游标分页。
 - SQLite `EXPLAIN QUERY PLAN` 验收项目、事件趋势、团队列表和个人工作台查询使用预期索引。
 - 独立集成测试、SQLite migration 测试和统计查询 scope 测试。
 
