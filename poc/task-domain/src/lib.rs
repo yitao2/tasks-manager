@@ -692,6 +692,17 @@ pub fn calculate_project_progress(
     })
 }
 
+/// 判断任务是否按时首次完成。
+///
+/// deadline_at_ms 必须由服务层按公司业务时区将 original_due_date 转换为当日结束时间；
+/// 无原始截止日期时返回 None，不将该任务纳入按时完成率分母。
+pub fn is_on_time_completion(
+    deadline_at_ms: Option<i64>,
+    first_completed_at_ms: i64,
+) -> Option<bool> {
+    deadline_at_ms.map(|deadline| first_completed_at_ms <= deadline)
+}
+
 /// 任务计划日期字段。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TaskSchedule<'a> {
