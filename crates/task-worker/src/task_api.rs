@@ -223,10 +223,7 @@ pub async fn update_task_progress(
             "invalid_task_progress",
         ));
     }
-    let mut service = TaskApplicationService::new(
-        D1TaskRepository::new(cx),
-        D1TaskPolicy::new(cx),
-    );
+    let mut service = TaskApplicationService::new(D1TaskRepository::new(cx), D1TaskPolicy::new(cx));
     match service
         .update_progress(
             session.user_id,
