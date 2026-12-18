@@ -88,7 +88,7 @@
 | 账号与上下级 | `docs/ACCOUNT-MANAGEMENT-DESIGN.md`；总体设计已同步团队负责人创建规则 | 设计已提交 |
 | 任务/项目领域 | `docs/TASK-PROJECT-DOMAIN-SPEC.md` | 初版待评审，存在 BLK-008 产品规则 | 
 | 任务 D1 Schema | `docs/TASK-PROJECT-D1-SCHEMA.md` 与隔离 SQL migration | SQLite CI 验证中，未应用远程 D1 |
-| 任务领域纯 Rust crate | `poc/task-domain`：状态机、日期、事件、通知、阻塞时长、项目进度/工时覆盖率、按时完成计算；新增项目进度 SQL 双重 scope 查询 | Run `50199838322`：fmt、Rust 单测、Clippy、SQLite migration/query tests 全部通过；验证跨团队同项目数据不会越过 team_id scope，归档任务返回标记供领域层排除 |
+| 任务领域纯 Rust crate | `poc/task-domain`：状态机、日期、事件、通知、阻塞时长、项目进度/工时覆盖率、按时完成计算；新增项目进度与项目事件趋势 SQL 双重 scope 查询 | Run `50200029646`：fmt、Rust 单测、Clippy、SQLite migration/query tests 全部通过；验证跨团队同项目数据隔离、归档排除、UTC 半开时间窗口与趋势事件类型过滤 |
 | 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | scrypt API 编译问题已修复；新 CI 排队中；Run `50035416632`：锁定 Cargo/npm 依赖、native tests、Wasm Clippy、PBKDF2 Web Crypto 参考向量、worker-build Wasm artifact 全部通过；尚无真实 Workers CPU/内存结论 |
 
 当前任务领域 crate 只实现纯状态机和进度不变量，不含 D1、身份授权或 HTTP API；不能视为任务管理功能已经完成。
