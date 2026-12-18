@@ -16,7 +16,7 @@
 - 重新打开必须由授权端口授予专门权限，并提供原因。
 - cancelled -> todo 时将进度重置为 0，并生成进度变更事件。
 - 进入 done 时校验进度必须为 100，并记录最近完成时间。
-- Repository 必须使用单个 D1 Batch 条件更新任务并追加全部事件；当前仅提供端口和 Fake Repository 测试，尚未实现 D1 Adapter。
+- Repository 必须使用单个 D1 Batch 条件更新任务并追加全部事件；Cloudflare 实现位于 `poc/topcoat-worker/src/task_repository.rs`，Worker Wasm cargo check 与 Clippy 已通过。当前尚未完成 Wrangler D1 本地运行时集成测试。
 
 ## 验收
 
