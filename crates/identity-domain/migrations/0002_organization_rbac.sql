@@ -208,10 +208,13 @@ INSERT INTO permissions (id, permission_key, scope_type, description, created_at
     (14, 'task:reopen', 'team', '重新打开授权团队任务', 0),
     (15, 'project:read', 'project', '读取授权项目', 0),
     (16, 'project:manage', 'project', '管理授权项目', 0),
-    (17, 'project:manage_members', 'project', '管理授权项目成员', 0);
+    (17, 'project:manage_members', 'project', '管理授权项目成员', 0),
+    (18, 'task:read:project', 'project', '读取授权项目任务', 0),
+    (19, 'task:create:project', 'project', '在授权项目创建任务', 0),
+    (20, 'task:assign:project', 'project', '在授权项目分配任务', 0);
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)
-SELECT 1, id, 0 FROM permissions;
+SELECT 1, id, 0 FROM permissions WHERE scope_type = 'global';
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)
 SELECT 2, id, 0 FROM permissions
@@ -233,9 +236,9 @@ INSERT INTO role_permissions (role_id, permission_id, created_at)
 SELECT 5, id, 0 FROM permissions
 WHERE permission_key IN (
     'project:read', 'project:manage', 'project:manage_members',
-    'task:read', 'task:create', 'task:assign'
+    'task:read:project', 'task:create:project', 'task:assign:project'
 );
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)
 SELECT 6, id, 0 FROM permissions
-WHERE permission_key IN ('project:read', 'task:read', 'task:create');
+WHERE permission_key IN ('project:read', 'task:read:project', 'task:create:project');
