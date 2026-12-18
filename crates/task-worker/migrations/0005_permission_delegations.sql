@@ -98,3 +98,51 @@ CREATE TRIGGER permission_delegation_events_no_update
 BEFORE UPDATE ON permission_delegation_events BEGIN SELECT RAISE(ABORT, 'delegation events are append-only'); END;
 CREATE TRIGGER permission_delegation_events_no_delete
 BEFORE DELETE ON permission_delegation_events BEGIN SELECT RAISE(ABORT, 'delegation events are append-only'); END;
+
+-- Team management hierarchy: manager -> supervisor -> team leader -> member.
+INSERT INTO roles (id, role_key, name, scope_type, is_system, created_at)
+VALUES
+    (7, 'team_manager', '团队经理', 'team', 1, 0),
+    (8, 'team_supervisor', '团队主管', 'team', 1, 0);
+
+INSERT INTO permissions (id, permission_key, scope_type, description, created_at, delegable)
+VALUES
+    (27, 'role:assign:team_supervisor', 'team', '在授权团队授予直属主管角色', 0, 0),
+    (28, 'role:assign:team_leader', 'team', '在授权团队授予直属组长角色', 0, 0);
+
+-- Team manager owns team administration and can create supervisors.
+INSERT INTO role_permissions (role_id, permission_id, created_at)
+SELECT 7, id, 0 FROM permissions
+WHERE permission_key IN (
+    'user:read:team',
+    'user:create:direct_report',
+    'team:manage',
+    'role:assign:team_supervisor',
+    'task:read',
+    'task:create',
+    'task:assign',
+    'task:manage',
+    'task:reopen',
+    'permission:delegate'
+);
+
+-- Team supervisor can create team leaders and manage task execution in the same team scope.
+INSERT INTO role_permissions (role_id, permission_id, created_at)
+SELECT 8, id, 0 FROM permissions
+WHERE permission_key IN (
+    'user:read:team',
+    'user:create:direct_report',
+    'role:assign:team_leader',
+    'task:read',
+    'task:create',
+    'task:assign',
+    'task:manage',
+    'task:reopen',
+    'permission:delegate'
+);
+
+-- Team leaders only create ordinary members; team administration stays with managers.
+DELETE FROM role_permissions
+WHERE role_id = 3
+  AND permission_id = (SELECT id FROM permissions WHERE permission_key = 'team:manage');
+

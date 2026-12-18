@@ -149,7 +149,7 @@ pub fn authorize_account_creation(
         if command.requested_role == AccountRole::SystemAdmin {
             return Err(AccountPolicyError::SystemAdminRequiresDedicatedFlow);
         }
-        if command.requested_role == AccountRole::TeamLeader && command.team_id.is_none() {
+        if command.requested_role != AccountRole::Member && command.team_id.is_none() {
             return Err(AccountPolicyError::TargetTeamRequired);
         }
         if let Some(team_id) = command.team_id {
