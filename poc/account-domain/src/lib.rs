@@ -250,7 +250,10 @@ pub fn validate_session(
         return Err(SessionValidationError::Expired);
     }
 
-    if matches!(user.status, AccountStatus::Disabled | AccountStatus::Archived) {
+    if matches!(
+        user.status,
+        AccountStatus::Disabled | AccountStatus::Archived
+    ) {
         return Err(SessionValidationError::UserInactive);
     }
 
@@ -529,12 +532,17 @@ mod tests {
 
     #[test]
     fn session_validation_rejects_revoked_expired_inactive_and_stale_sessions() {
-        use super::{SessionValidationError, SessionPurpose, validate_session};
+        use super::{SessionPurpose, SessionValidationError, validate_session};
 
         let mut session = session_record();
         session.revoked_at = Some(100);
         assert_eq!(
-            validate_session(&session, active_auth_state(), 200, SessionPurpose::BusinessApi),
+            validate_session(
+                &session,
+                active_auth_state(),
+                200,
+                SessionPurpose::BusinessApi
+            ),
             Err(SessionValidationError::Revoked)
         );
 
