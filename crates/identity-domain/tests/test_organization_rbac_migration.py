@@ -172,5 +172,96 @@ class OrganizationRbacMigrationTests(unittest.TestCase):
             )
 
 
+    def test_account_membership_role_and_audit_are_one_atomic_unit(self):
+        self.grant(2, 3, "team", 10)
+        self.db.execute("BEGIN")
+        self.insert_user(
+            5, "new.member", "new.member", manager_id=2, created_by=2,
+            status="pending", force_password_reset=1
+        )
+        self.db.execute(
+            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
+            "VALUES (5, 2, 'global', NULL, 2, 200)"
+        )
+        self.db.execute(
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, 5, 200)"
+        )
+        self.db.execute(
+            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
+            "VALUES (5, 4, 'team', 10, 2, 200)"
+        )
+        self.db.execute(
+            """
+            INSERT INTO audit_logs (
+                actor_id, action, target_type, target_id, summary, metadata_json, created_at
+            ) VALUES (2, 'account.created', 'user', 5, '创建成员账号',
+                json_object('team_id', 10, 'role_key', 'team_member'), 200)
+            """
+        )
+        self.db.commit()
+        self.assertEqual(
+            self.db.execute(
+                "SELECT manager_id, created_by, status FROM users WHERE id=5"
+            ).fetchone(),
+            (2, 2, "pending"),
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT role_id, scope_type, scope_id FROM user_roles WHERE user_id=5 ORDER BY role_id"
+            ).fetchall(),
+            [(2, "global", None), (4, "team", 10)],
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT count(*) FROM audit_logs WHERE action='account.created' AND target_id=5"
+            ).fetchone()[0],
+            1,
+        )
+
+    def test_account_creation_rolls_back_if_audit_write_fails(self):
+        self.grant(2, 3, "team", 10)
+        self.db.execute(
+            """
+            CREATE TRIGGER reject_account_audit
+            BEFORE INSERT ON audit_logs
+            WHEN NEW.action = 'account.created'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced account audit failure');
+            END
+            """
+        )
+        self.db.execute("BEGIN")
+        self.insert_user(
+            5, "new.member", "new.member", manager_id=2, created_by=2,
+            status="pending", force_password_reset=1
+        )
+        self.db.execute(
+            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
+            "VALUES (5, 2, 'global', NULL, 2, 200)"
+        )
+        self.db.execute(
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, 5, 200)"
+        )
+        self.db.execute(
+            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
+            "VALUES (5, 4, 'team', 10, 2, 200)"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """
+                INSERT INTO audit_logs (
+                    actor_id, action, target_type, target_id, summary, metadata_json, created_at
+                ) VALUES (2, 'account.created', 'user', 5, '创建成员账号', '{}', 200)
+                """
+            )
+        self.db.rollback()
+        for table in ("users", "user_roles", "team_members"):
+            self.assertEqual(
+                self.db.execute(f"SELECT count(*) FROM {table} WHERE id=5" if table == "users" else
+                                f"SELECT count(*) FROM {table} WHERE user_id=5").fetchone()[0],
+                0,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
