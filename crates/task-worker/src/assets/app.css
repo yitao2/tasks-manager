@@ -454,3 +454,115 @@ a {
 .dashboard-message[data-state="success"] {
   color: #28734d;
 }
+
+
+.directory-panel {
+  margin-top: 18px;
+}
+
+.directory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.directory-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e3e8f0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.directory-card h3 {
+  margin: 0;
+  color: #172033;
+  font-size: 15px;
+}
+
+.directory-key {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.directory-description {
+  margin: 10px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.directory-action {
+  margin-top: 14px;
+  padding: 8px 12px;
+  border: 1px solid #d8e0eb;
+  border-radius: 8px;
+  color: #315b99;
+  background: #f8fbff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.directory-action:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.directory-detail {
+  margin-top: 12px;
+  overflow-x: auto;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.directory-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.directory-table th,
+.directory-table td {
+  padding: 8px;
+  border-bottom: 1px solid #edf0f5;
+  font-size: 11px;
+}
+
+.directory-table th {
+  color: #64748b;
+  font-weight: 700;
+}
+
+.directory-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.directory-summary dt {
+  color: #64748b;
+}
+
+.directory-summary dd {
+  margin: 0;
+  color: #172033;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.directory-hint {
+  margin: 10px 0 0;
+  color: #805516;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .directory-grid {
+    grid-template-columns: 1fr;
+  }
+}

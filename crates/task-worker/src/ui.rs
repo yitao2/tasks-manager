@@ -18,7 +18,7 @@ fn render_page(title: &'static str, description: &'static str, active: &'static 
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
-                if active == "my-tasks" || active == "dashboard" {
+                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" {
                     <script type="module" src=(TASKS_JS)></script>
                 }
                 topcoat::runtime::script()
@@ -203,6 +203,30 @@ fn render_page(title: &'static str, description: &'static str, active: &'static 
                                         "加载更多"
                                     </button>
                                 </div>
+                            </section>
+                        } else if active == "teams" {
+                            <section class="directory-panel">
+                                <p
+                                    id="team-directory-message"
+                                    class="dashboard-message"
+                                    role="status"
+                                    aria-live="polite"
+                                >
+                                    "正在加载授权团队…"
+                                </p>
+                                <div id="team-directory" class="directory-grid"></div>
+                            </section>
+                        } else if active == "projects" {
+                            <section class="directory-panel">
+                                <p
+                                    id="project-directory-message"
+                                    class="dashboard-message"
+                                    role="status"
+                                    aria-live="polite"
+                                >
+                                    "正在加载授权项目…"
+                                </p>
+                                <div id="project-directory" class="directory-grid"></div>
                             </section>
                         } else {
                             <h2 class="section-heading">"当前状态"</h2>
