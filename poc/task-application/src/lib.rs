@@ -5,7 +5,7 @@
 
 use teamwork_task_domain::{
     ProgressError, Task, TaskEventDraft, TaskStatus, TransitionError, derive_task_events,
-    validate_progress, validate_transition,
+    TaskUpdateDraft, validate_progress, validate_transition,
 };
 
 /// 状态变更授权结果。
@@ -65,6 +65,8 @@ pub enum TaskApplicationError {
     InvalidProgress(ProgressError),
     /// 版本号递增发生整数溢出。
     VersionOverflow,
+    /// 进展内容为空。
+    EmptyProgressContent,
     /// 任务已被其他请求修改。
     Conflict,
     /// 持久化服务暂时不可用。
@@ -77,6 +79,13 @@ pub enum TaskApplicationError {
 /// 不得信任请求体中的角色、team_id 或 can_reopen 标志。
 #[allow(async_fn_in_trait)]
 pub trait TaskPolicy {
+    /// 检查操作者是否可以提交该任务的进展。
+    async fn authorize_progress_update(
+        &self,
+        actor_id: i64,
+        task: &Task,
+    ) -> Result<(), TaskPolicyError>;
+
     /// 检查操作者是否可以将任务变更为目标状态。
     async fn authorize_status_change(
         &self,
@@ -108,6 +117,22 @@ pub trait TaskRepository {
     ) -> Result<Task, TaskRepositoryError>;
 }
 
+/// 任务进展记录持久化端口。
+///
+/// 实现必须使用单个 D1 Batch 原子更新任务进度、追加进展记录和任务事件；
+/// 版本不匹配时不得写入任何记录。
+#[allow(async_fn_in_trait)]
+pub trait TaskProgressRepository {
+    /// 原子提交任务进度、进展记录和对应事件。
+    async fn commit_progress_update(
+        &mut self,
+        expected_version: i64,
+        updated_task: Task,
+        update: TaskUpdateDraft,
+        events: Vec<TaskEventDraft>,
+    ) -> Result<Task, TaskRepositoryError>;
+}
+
 /// 编排任务授权、状态机校验、事件生成和原子持久化的应用服务。
 pub struct TaskApplicationService<R, P> {
     repository: R,
@@ -116,12 +141,66 @@ pub struct TaskApplicationService<R, P> {
 
 impl<R, P> TaskApplicationService<R, P>
 where
-    R: TaskRepository,
+    R: TaskRepository + TaskProgressRepository,
     P: TaskPolicy,
 {
     /// 使用仓储和授权端口创建任务应用服务。
     pub fn new(repository: R, policy: P) -> Self {
         Self { repository, policy }
+    }
+
+    /// 提交任务进展，并原子更新任务当前进度与事件历史。
+    ///
+    /// 授权先于版本检查，避免未授权用户探测任务版本；进展内容、进度范围和
+    /// Todo/Done 不变量校验通过后，仓储必须将三类写入放入同一事务批次。
+    pub async fn update_progress(
+        &mut self,
+        actor_id: i64,
+        request: ProgressUpdateRequest<'_>,
+        now_ms: i64,
+    ) -> Result<Task, TaskApplicationError> {
+        if actor_id <= 0 || request.task_id <= 0 || request.expected_version <= 0 {
+            return Err(TaskApplicationError::InvalidIdentifier);
+        }
+        if request.content.trim().is_empty() {
+            return Err(TaskApplicationError::EmptyProgressContent);
+        }
+
+        let before = self.repository.find_task(request.task_id).await
+            .map_err(map_repository_error)?
+            .ok_or(TaskApplicationError::NotFound)?;
+        self.policy.authorize_progress_update(actor_id, &before).await
+            .map_err(map_policy_error)?;
+        if before.archived_at.is_some() {
+            return Err(TaskApplicationError::Archived);
+        }
+        if before.version != request.expected_version {
+            return Err(TaskApplicationError::Conflict);
+        }
+
+        validate_progress(before.status, i64::from(request.progress))
+            .map_err(TaskApplicationError::InvalidProgress)?;
+        let mut after = before.clone();
+        after.progress = request.progress;
+        after.updated_at = now_ms;
+        after.version = before.version.checked_add(1)
+            .ok_or(TaskApplicationError::VersionOverflow)?;
+
+        let update = TaskUpdateDraft {
+            task_id: before.id,
+            author_id: actor_id,
+            progress_before: before.progress,
+            progress_after: after.progress,
+            content: request.content.trim().to_owned(),
+            blocker: request.blocker.map(str::trim).filter(|v| !v.is_empty()).map(str::to_owned),
+            next_step: request.next_step.map(str::trim).filter(|v| !v.is_empty()).map(str::to_owned),
+            created_at: now_ms,
+        };
+        let events = derive_task_events(&before, &after, actor_id, now_ms, false, None)
+            .map_err(|_| TaskApplicationError::InvalidIdentifier)?;
+
+        self.repository.commit_progress_update(request.expected_version, after, update, events)
+            .await.map_err(map_repository_error)
     }
 
     /// 执行带乐观锁的任务状态变更。
