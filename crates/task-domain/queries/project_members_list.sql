@@ -44,6 +44,13 @@ WHERE pm.project_id = ?1
       OR (
           EXISTS (
               SELECT 1
+              FROM team_members actor_team_membership
+              WHERE actor_team_membership.team_id = p.team_id
+                AND actor_team_membership.user_id = ?2
+                AND actor_team_membership.status = 'active'
+          )
+          AND EXISTS (
+              SELECT 1
               FROM project_members actor_membership
               WHERE actor_membership.project_id = pm.project_id
                 AND actor_membership.user_id = ?2
