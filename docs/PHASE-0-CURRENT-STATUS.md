@@ -48,7 +48,7 @@
 
 - Workers Builds 当前配置了 `SKIP_DEPENDENCY_INSTALL=1` 和 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
 - 当前尚未配置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED`，与 Access 尚未启用的状态一致。
-- 最近一次 Dashboard 只读核查：Disable builds=OFF；Build Watch Include=`poc/topcoat-worker/*`、Exclude 为空；未找到独立 Push-to-deploy 开关。Root directory 只决定命令执行目录，不限制触发路径。该配置意味着匹配路径变更可能触发构建；实际触发行为与部署行为仍需结合 Dashboard 构建记录复核。用户要求只有明确需要构建时才构建，因此该项列为待决策卡点，见 `docs/EXECUTION-BLOCKERS.md`。
+- 2026-12-18 已在 Cloudflare Dashboard 复核并修改：目标 Worker=`teamwork-topcoat-poc-phase0`，仓库=`yitao2/tasks-manager`；Build Watch Include=`DEPLOY-TRIGGER.md`，Exclude 为空，Disable builds=ON（保持原值）。仅修改根目录该标记文件才匹配 Cloudflare Build Watch；普通 `poc/topcoat-worker/**` 源码提交不再触发。修改后未触发 build/deploy，未开启 workers.dev/Preview URL。
 - Workers Logs 和 Traces 当前关闭。启用前核对 Free 计划可用性、保留期限和费用，不得意外启用付费功能。
 
 ## 5. 后续执行顺序
@@ -80,7 +80,7 @@
 |---|---|---|
 | 认证与 Session 规范 | `docs/AUTHENTICATION-TEST-SPEC.md` | 已建立，待冻结 |
 | 账号管理独立测试 | `docs/ACCOUNT-MANAGEMENT-TEST-SPEC.md` | 已建立，待冻结 |
-| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、直属下级强制绑定、角色限制和汇报环检测；Run `50035270619` fmt/单测/Clippy 全部通过 |
+| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、团队范围角色/权限、直属下级强制绑定、汇报环检测和 Session 生命周期校验；最新 Session 扩展 Run `50036333160` 格式失败，已修复，Run `500363...` 后续验证中 |
 | 账号/RBAC D1 Schema | `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` | 已形成 A/B 方案，待冻结；不阻塞其他工作 |
 | 进度统计 Spec | `docs/PROGRESS-ANALYTICS-SPEC.md`、`docs/PROGRESS-ANALYTICS-TEST-SPEC.md` | 指标公式、事件口径和独立测试矩阵已建立 |
 | 站内通知 Spec | `docs/NOTIFICATION-SPEC.md`、`docs/NOTIFICATION-TEST-SPEC.md` | 收件人规则、通知事务和独立测试矩阵已建立，待冻结 | 
@@ -88,8 +88,8 @@
 | 账号与上下级 | `docs/ACCOUNT-MANAGEMENT-DESIGN.md`；总体设计已同步团队负责人创建规则 | 设计已提交 |
 | 任务/项目领域 | `docs/TASK-PROJECT-DOMAIN-SPEC.md` | 初版待评审，存在 BLK-008 产品规则 | 
 | 任务 D1 Schema | `docs/TASK-PROJECT-D1-SCHEMA.md` 与隔离 SQL migration | SQLite CI 验证中，未应用远程 D1 |
-| 任务领域纯 Rust crate | `poc/task-domain`：状态机、进度、日期、草稿校验及独立集成测试 | Run `50034601837`：fmt、Rust 单测、Clippy、SQLite migration tests 全部通过，覆盖任务实体、事件/通知枚举、通知唯一性、原子回滚和独立集成测试 |
-| 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | scrypt API 编译问题已修复；新 CI 排队中；Run `50034006588`：Argon2id/scrypt 独立参考向量、不同密码/salt 测试、PBKDF2 Web Crypto 参考向量、native tests、Wasm Clippy、worker-build Wasm artifact 全部通过；尚无真实 Workers CPU/内存结论 |
+| 任务领域纯 Rust crate | `poc/task-domain`：状态机、进度、日期、草稿校验及独立集成测试 | Run `50036155916`：fmt、Rust 单测、Clippy、SQLite migration tests 全部通过，覆盖任务实体、事件/通知枚举、通知唯一性、原子回滚和独立集成测试 |
+| 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | scrypt API 编译问题已修复；新 CI 排队中；Run `50035416632`：锁定 Cargo/npm 依赖、native tests、Wasm Clippy、PBKDF2 Web Crypto 参考向量、worker-build Wasm artifact 全部通过；尚无真实 Workers CPU/内存结论 |
 
 当前任务领域 crate 只实现纯状态机和进度不变量，不含 D1、身份授权或 HTTP API；不能视为任务管理功能已经完成。
 
