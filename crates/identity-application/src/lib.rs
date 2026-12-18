@@ -2,9 +2,7 @@
 //!
 //! 本 crate 编排 Session 持久化读取和身份有效性校验；不实现密码 KDF 或平台 Cookie。
 
-use teamwork_identity_domain::{
-    SessionPurpose, SessionRecord, UserAuthState, validate_session,
-};
+use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, validate_session};
 
 /// 从同一一致性读取中取得的会话及用户认证状态。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -101,7 +99,7 @@ mod tests {
         future::Future,
         task::{Context, Poll, Waker},
     };
-    use teamwork_identity_domain::{UserStatus};
+    use teamwork_identity_domain::UserStatus;
 
     struct FakeRepository {
         snapshot: Option<SessionSnapshot>,
@@ -202,12 +200,9 @@ mod tests {
             block_on(service.authenticate(&[5; 32], 2_000, SessionPurpose::BusinessApi)),
             Err(SessionAuthenticationError::Unauthenticated)
         );
-        assert!(block_on(service.authenticate(
-            &[5; 32],
-            2_000,
-            SessionPurpose::ChangePassword
-        ))
-        .is_ok());
+        assert!(
+            block_on(service.authenticate(&[5; 32], 2_000, SessionPurpose::ChangePassword)).is_ok()
+        );
     }
 
     #[test]
