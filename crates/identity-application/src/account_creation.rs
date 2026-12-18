@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 use teamwork_identity_domain::account::{
-    AccountActor, AccountPolicyError, AccountRole, CreateAccountCommand,
-    CreateAccountDecision, authorize_account_creation,
+    AccountActor, AccountPolicyError, AccountRole, CreateAccountCommand, CreateAccountDecision,
+    authorize_account_creation,
 };
 
 /// 账号创建授权所需的服务端上下文。
@@ -214,7 +214,10 @@ where
             .map_err(|_| CreateAccountError::CredentialUnavailable)?;
         let username = command.username;
         let display_name = command.display_name;
-        let email = request.email;
+        let email = request
+            .email
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
         let team_id = decision.team_id;
         let manager_id = decision.manager_id;
         let role = decision.role;
@@ -262,7 +265,7 @@ mod tests {
         future::Future,
         task::{Context, Poll, Waker},
     };
-    use teamwork_identity_domain::{UserStatus};
+    use teamwork_identity_domain::UserStatus;
 
     struct FakeRepository {
         context: AccountCreationContext,
