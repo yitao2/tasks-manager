@@ -129,15 +129,13 @@ pub async fn authenticate_current_session(
     }
 }
 
-impl SessionRevocationRepository for D1SessionRepository<'_>
-{
+impl SessionRevocationRepository for D1SessionRepository<'_> {
     async fn revoke_session(
         &self,
         user_id: i64,
         session_id: i64,
         now: i64,
     ) -> Result<bool, SessionRevocationRepositoryError> {
-
         let db = SendWrapper::new(
             topcoat_cloudflare::env(self.cx)
                 .d1("DB")
@@ -175,7 +173,6 @@ impl SessionRevocationRepository for D1SessionRepository<'_>
         user_id: i64,
         now: i64,
     ) -> Result<u64, SessionRevocationRepositoryError> {
-
         let db = SendWrapper::new(
             topcoat_cloudflare::env(self.cx)
                 .d1("DB")
