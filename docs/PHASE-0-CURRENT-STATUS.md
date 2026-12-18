@@ -118,7 +118,7 @@
 | `teamwork-task-domain` | 正式任务领域模型、状态/进度/日期校验、事件类型 | 仍需补齐全部任务业务规则与查询模型 |
 | `teamwork-task-application` | 任务创建用例、授权端口、仓储端口；覆盖自主创建和主管分配 | 尚未接入正式登录身份、RBAC、HTTP API/UI |
 | `teamwork-identity-domain` | 用户生命周期、Session 有效性、账号创建范围授权、直属上级环检测 | RBAC A/B 数据模型仍待决策 |
-| `teamwork-identity-application` | Session 认证编排与 SessionRepository 端口 | 登录、密码 KDF、Session 签发/轮换/登出尚未完成 |
+| `teamwork-identity-application` | Session 认证编排、SessionRepository 端口、直属成员账号创建用例；定义初始凭据签发与账号原子持久化端口 | 登录、密码 KDF、Session 签发/轮换/登出和 D1 账号仓储尚未完成 |
 
 任务创建实现：
 - 主管分配与员工自主创建使用同一个正式应用用例；创建者、来源、负责人和验收策略由服务端授权结果推导。
@@ -136,6 +136,11 @@ CI 证据：
 - Product Core Run `50216583317`（commit `91a4b84341c3428ee80bb9b20648e6598ce2834f`）：格式、正式 workspace 测试、Clippy、任务 D1 原子事务测试、身份 D1 schema 测试全部通过。
 - Worker Run `50216639113`（commit `08e841ffd7b93015aa607862ae56b60f7974dd2e`）：默认 Wasm 构建、隔离 Session 测试功能构建、两种构建的 Clippy 全部通过。
 - 根目录和 Worker Cargo.lock 已纳入版本控制并启用锁定检查。
+- 新增正式独立运行时 crate `crates/task-worker`（独立 Cargo workspace），包含正式 Topcoat Worker 入口、健康探针，以及 D1 TaskRepository/SessionRepository 适配器；不再依赖 POC Worker 的演示路由。
+- 正式 Worker 当前仅提供 `/health`，没有登录/任务业务 API；不含模拟 Session 测试路由。D1 适配器已在 Wasm 目标编译并通过 Clippy，但尚未接入正式 D1 migration 链或远程数据库。
+- 正式身份应用层新增账号创建服务：服务端加载授权上下文，调用账号领域策略，之后才签发一次性初始凭据，并调用账号+团队成员+RBAC+审计原子仓储端口。真实 KDF 和 D1 账号仓储尚未实现，不能创建真实账号。
+- Product Core Run `50217564828`（commit `5e6e6f58377471ee9f060b113367537a99411bac`）：格式、全部正式 domain/application 测试、Clippy、任务 D1 事务测试、身份 D1 Schema 测试通过。
+- Product Worker Run `50217564771`（同一 commit）：正式 Worker Wasm 构建和 Clippy 通过。
 
 **边界声明：** Worker CI 通过只代表正式 crate 与 Worker 适配代码在目标 Wasm 上可构建；不代表真实登录、RBAC、任务 API/UI、远程 D1 migration 或内部用户试用已经完成。Worker 仍保持无公网入口；本轮未部署、未执行远程 D1 migration。
 

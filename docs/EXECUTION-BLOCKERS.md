@@ -52,7 +52,7 @@
 
 - 等级：B0（公网发布门禁）
 - 阶段：P0-D / P0-H
-- 现状：模拟用户 ID Session 路由已由 `poc-session-tests` feature gate 隔离；默认构建不编译这些路由，CI 分别检查默认构建和显式测试 feature 构建。模拟路由仍不是生产认证；POC Worker 其他验证页面也不构成正式业务 API。
+- 现状：模拟用户 ID Session 路由已由 `poc-session-tests` feature gate 隔离；默认 POC 构建不编译这些路由，CI 分别检查默认构建和显式测试 feature 构建。正式 `crates/task-worker` 不包含模拟 Session 路由，仅有 `/health` 和 D1 适配器；模拟路由仍不是生产认证，POC Worker 其他验证页面也不构成正式业务 API。
 - 影响：禁止将当前 POC Worker 暴露到公网供真实用户使用；真实 Session 查询适配器已建立，但登录/签发/撤销和业务路由身份中间件尚未完成。
 - 可继续工作：真实 Session 查询适配器、身份应用服务、登录/KDF 设计、正式业务 API 和 UI。
 - 方案：生产构建永不启用 `poc-session-tests`；完成真实认证后，将所有业务 API 统一接入 Session 身份校验，并以匿名伪造身份、撤销、禁用用户和跨用户隔离测试证明无法利用。
@@ -146,7 +146,7 @@
 - 等级：B1（数据模型依赖，不阻塞领域查询、应用服务和 Wasm 编译）
 - 阶段：P0-E
 - 现状：`poc/task-domain/migrations/0001_task_domain.sql` 依赖既有 `users(id)`、`teams(id)`、`projects(id)`。当前账号/组织 D1 migration 尚未冻结和合并；RBAC A/B（BLK-011）仍待决定。
-- 已完成：正式 `crates/task-domain/migrations/0001_task_domain.sql` 仍依赖 users/teams/projects；正式 `crates/identity-domain/migrations/0001_identity.sql` 已建立 users/sessions 基础表并通过 SQLite 约束测试。Worker D1 TaskRepository 和 SessionRepository 已接入正式 application ports，Wasm 构建/Clippy 通过；任务 Batch 原子语义与事件/通知回滚测试通过。
+- 已完成：正式 `crates/task-domain/migrations/0001_task_domain.sql` 仍依赖 users/teams/projects；正式 `crates/identity-domain/migrations/0001_identity.sql` 已建立 users/sessions 基础表并通过 SQLite 约束测试。正式 `crates/task-worker` 中的 D1 TaskRepository 和 SessionRepository 已接入正式 application ports，Wasm 构建/Clippy Run `50217564771` 通过；任务 Batch 原子语义与事件/通知回滚测试通过。
 - 暂缓：将 task migration 接入 Worker 的本地/远程 D1 migration 链；teams/projects/team_members/project_members/RBAC 相关表尚未形成最终迁移顺序；真实 Wrangler D1 端到端写入测试未执行。
 - 原因：不能在任务 migration 中重复创建 users/teams/projects，也不能提前固定与最终 RBAC/成员关系不一致的外键和资源范围。
 - 继续条件：先冻结账号/组织基础表与迁移顺序，再把 task-domain migration 纳入 Worker 本地迁移链；远程 D1 应用仍需用户对具体 migration 明确授权。

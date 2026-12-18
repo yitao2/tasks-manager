@@ -375,7 +375,9 @@ Commit message：
 4. 正式身份领域实现用户生命周期、Session 校验、账号创建范围授权和直属汇报关系环检测；身份应用层提供 Session 认证服务。
 5. 正式 users/sessions migration 与 SQLite 约束测试已加入 Product Core CI；Worker D1 SessionRepository 已连接正式身份应用端口。
 6. 正式产品 CI Run `50216583317` 和 Worker Wasm CI Run `50216639113` 均通过。Session TokenHash 不派生 Debug；Worker 默认构建不包含模拟 Session 测试路由，隔离测试 feature 单独构建和检查。
-7. 当前仍未完成：Workers Free 真实 KDF CPU/内存/并发验证；RBAC A/B 决策；完整用户/团队/项目 D1 Schema；登录/登出/密码重置；正式任务 HTTP API 与 UI；远程 D1 migration 和部署。不得把当前状态描述为产品可用。
+7. 当前仍未完成：Workers Free 真实 KDF CPU/内存/并发验证；RBAC A/B 决策；完整团队/项目/RBAC D1 Schema；真实登录/登出/密码重置；正式任务 HTTP API 与 UI；账号 D1 仓储实现；远程 D1 migration 和部署。不得把当前状态描述为产品可用。
+8. 新增正式独立 Worker crate `crates/task-worker`，包含 Topcoat 运行时入口、`/health` 和 D1 任务/Session 适配器；Product Worker Run `50217564771`（commit `5e6e6f58377471ee9f060b113367537a99411bac`）Wasm 构建与 Clippy 通过。该 Worker 尚无真实业务 API，也未部署。
+9. 正式身份应用层已建立账号创建用例和初始凭据签发端口；权限拒绝、凭据服务失败、仓储冲突均有测试。由于 KDF 与 RBAC/D1 schema 未冻结，真实凭据签发和账号 D1 仓储暂不实现。
 
 后续队列按产品主计划继续：
 1. 完成身份应用层账号创建、Session 签发/撤销、认证失败限流与密码流程接口；KDF 实现保持在 BLK-001/BLK-013 安全门禁后。
