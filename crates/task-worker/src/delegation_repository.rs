@@ -8,7 +8,10 @@ use worker::{
 use teamwork_identity_application::delegation_management::{
     DelegationRepository, DelegationRepositoryError,
 };
-use teamwork_identity_domain::{authorization::ResourceScope, delegation::DelegationDecision};
+use teamwork_identity_domain::{
+    authorization::ResourceScope,
+    delegation::{DelegationDecision, DelegationRecord},
+};
 
 /// 使用 D1 原子创建/撤销代理授权并写入不可变审计事件的仓储。
 pub struct D1DelegationRepository<'a> {
@@ -25,6 +28,20 @@ impl<'a> D1DelegationRepository<'a> {
 #[derive(Deserialize)]
 struct DelegationIdRow {
     id: i64,
+}
+
+#[derive(Deserialize)]
+struct DelegationRow {
+    id: i64,
+    delegator_id: i64,
+    delegatee_id: i64,
+    permission_key: String,
+    scope_type: String,
+    scope_id: i64,
+    starts_at: i64,
+    expires_at: i64,
+    revoked_at: Option<i64>,
+    created_at: i64,
 }
 
 impl DelegationRepository for D1DelegationRepository<'_> {
@@ -163,5 +180,54 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             }
         }
         Ok(())
+    }
+
+    async fn list_delegations_for_user(
+        &self,
+        user_id: i64,
+    ) -> Result<Vec<DelegationRecord>, DelegationRepositoryError> {
+        if user_id <= 0 {
+            return Err(DelegationRepositoryError::Conflict);
+        }
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| DelegationRepositoryError::Unavailable)?,
+        );
+        let user_value = user_id.to_string();
+        let user = D1Type::Text(&user_value);
+        let result = db
+            .prepare(
+                "SELECT d.id, d.delegator_id, d.delegatee_id, p.permission_key, d.scope_type, d.scope_id, d.starts_at, d.expires_at, d.revoked_at, d.created_at FROM permission_delegations d JOIN permissions p ON p.id=d.permission_id WHERE d.delegator_id=? OR d.delegatee_id=? ORDER BY d.created_at DESC, d.id DESC LIMIT 100",
+            )
+            .bind_refs([&user, &user])
+            .map_err(|_| DelegationRepositoryError::Unavailable)?
+            .all()
+            .into_send()
+            .await
+            .map_err(|_| DelegationRepositoryError::Unavailable)?;
+        let rows = result
+            .results::<DelegationRow>()
+            .map_err(|_| DelegationRepositoryError::Unavailable)?;
+        rows.into_iter()
+            .map(|row| {
+                let scope = match row.scope_type.as_str() {
+                    "team" => ResourceScope::Team(row.scope_id),
+                    "project" => ResourceScope::Project(row.scope_id),
+                    _ => return Err(DelegationRepositoryError::Unavailable),
+                };
+                Ok(DelegationRecord {
+                    id: row.id,
+                    delegator_id: row.delegator_id,
+                    delegatee_id: row.delegatee_id,
+                    permission_key: row.permission_key,
+                    scope,
+                    starts_at: row.starts_at,
+                    expires_at: row.expires_at,
+                    revoked_at: row.revoked_at,
+                    created_at: row.created_at,
+                })
+            })
+            .collect()
     }
 }
