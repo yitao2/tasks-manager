@@ -3,6 +3,7 @@ import sqlite3
 import unittest
 
 MIGRATION = Path(__file__).parents[1] / "migrations" / "0001_task_domain.sql"
+PROJECT_PROGRESS_QUERY = Path(__file__).parents[1] / "queries" / "project_progress.sql"
 
 
 class TaskDomainMigrationTests(unittest.TestCase):
@@ -131,6 +132,43 @@ class TaskDomainMigrationTests(unittest.TestCase):
             self.db.execute("SELECT count(*) FROM notifications").fetchone()[0],
             0,
         )
+
+    def test_project_progress_query_enforces_team_and_project_scope(self):
+        self.db.execute("INSERT INTO teams(id) VALUES (11)")
+        self.insert_task(task_no="T-001", estimate_minutes=60)
+        self.insert_task(
+            task_no="T-002",
+            status="done",
+            progress=100,
+            estimate_minutes=30,
+        )
+        self.insert_task(
+            task_no="T-003",
+            team_id=11,
+            status="blocked",
+            progress=20,
+            estimate_minutes=90,
+        )
+        self.insert_task(
+            task_no="T-004",
+            status="in_progress",
+            progress=10,
+            archived_at=5,
+        )
+
+        query = PROJECT_PROGRESS_QUERY.read_text(encoding="utf-8")
+        rows = self.db.execute(query, (10, 20)).fetchall()
+        self.assertEqual(
+            rows,
+            [
+                ("todo", 0, 60, 0),
+                ("done", 100, 30, 0),
+                ("in_progress", 10, None, 1),
+            ],
+        )
+
+        other_team_rows = self.db.execute(query, (11, 20)).fetchall()
+        self.assertEqual(other_team_rows, [("blocked", 20, 90, 0)])
 
     def test_task_events_are_append_only(self):
         self.insert_task()
