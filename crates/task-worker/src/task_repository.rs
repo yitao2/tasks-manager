@@ -148,7 +148,7 @@ impl TaskRepository for D1TaskRepository<'_> {
             .map_err(|_| TaskRepositoryError::Unavailable)?;
 
         let event_insert = db.prepare(
-            "INSERT INTO task_events (task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1",
+            "INSERT INTO task_events (task_id, actor_id, delegator_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1",
         );
 
         let mut statements = Vec::with_capacity(events.len() + 1);
@@ -159,6 +159,8 @@ impl TaskRepository for D1TaskRepository<'_> {
             let task_id = D1Type::Text(task_id_value.as_str());
             let actor_id_value = event.actor_id.to_string();
             let actor_id = D1Type::Text(actor_id_value.as_str());
+            let delegator_id_value = event.delegator_id.map(|value| value.to_string());
+            let delegator_id = optional_text(delegator_id_value.as_deref());
             let event_type = D1Type::Text(event.event_type.as_str());
             let field_name = optional_text(event.field_name.as_deref());
             let old_value = optional_text(event.old_value.as_deref());
@@ -171,6 +173,7 @@ impl TaskRepository for D1TaskRepository<'_> {
                 .bind_refs([
                     &task_id,
                     &actor_id,
+                    &delegator_id,
                     &event_type,
                     &field_name,
                     &old_value,
@@ -269,6 +272,8 @@ impl TaskProgressRepository for D1TaskRepository<'_> {
             let task_id = D1Type::Text(task_id_value.as_str());
             let actor_id_value = event.actor_id.to_string();
             let actor_id = D1Type::Text(actor_id_value.as_str());
+            let delegator_id_value = event.delegator_id.map(|value| value.to_string());
+            let delegator_id = optional_text(delegator_id_value.as_deref());
             let event_type = D1Type::Text(event.event_type.as_str());
             let field_name = optional_text(event.field_name.as_deref());
             let old_value = optional_text(event.old_value.as_deref());
@@ -281,6 +286,7 @@ impl TaskProgressRepository for D1TaskRepository<'_> {
                     .bind_refs([
                         &task_id,
                         &actor_id,
+                        &delegator_id,
                         &event_type,
                         &field_name,
                         &old_value,
@@ -370,12 +376,14 @@ impl TaskCreationRepository for D1TaskRepository<'_> {
             "UPDATE tasks SET task_no = 'TW-' || id WHERE id = last_insert_rowid() AND task_no LIKE 'pending-%'",
         );
         let actor_id = D1Type::Text(creator_id_value.as_str());
+        let delegator_id_value = task.delegator_id.map(|value| value.to_string());
+        let delegator_id = optional_text(delegator_id_value.as_deref());
         let event_created_at = D1Type::Text(created_at_value.as_str());
         let created_event = db
             .prepare(
-                "INSERT INTO task_events (task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT last_insert_rowid(), ?, 'task.created', NULL, NULL, NULL, NULL, ? WHERE changes() = 1",
+                "INSERT INTO task_events (task_id, actor_id, delegator_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT last_insert_rowid(), ?, ?, 'task.created', NULL, NULL, NULL, NULL, ? WHERE changes() = 1",
             )
-            .bind_refs([&actor_id, &event_created_at])
+            .bind_refs([&actor_id, &delegator_id, &event_created_at])
             .map_err(|_| TaskRepositoryError::Unavailable)?;
 
         let needs_assignment_notification = task.source == TaskSource::ManagerAssigned;
