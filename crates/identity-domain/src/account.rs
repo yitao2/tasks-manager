@@ -180,7 +180,10 @@ pub fn authorize_account_creation(
     }
 
     let (assign_permission, role) = if actor.team_manager_team_ids.contains(&team_id) {
-        (Permission::AssignTeamSupervisor, AccountRole::TeamSupervisor)
+        (
+            Permission::AssignTeamSupervisor,
+            AccountRole::TeamSupervisor,
+        )
     } else if actor.team_supervisor_team_ids.contains(&team_id) {
         (Permission::AssignTeamLeader, AccountRole::TeamLeader)
     } else if actor.team_leader_team_ids.contains(&team_id) {
@@ -388,12 +391,9 @@ mod tests {
     fn management_chain_can_create_only_the_immediate_next_level() {
         let mut request = command();
         request.requested_role = AccountRole::TeamSupervisor;
-        let manager = authorize_account_creation(
-            &team_manager(),
-            &request,
-            &active_teams(),
-            &active_users(),
-        ).unwrap();
+        let manager =
+            authorize_account_creation(&team_manager(), &request, &active_teams(), &active_users())
+                .unwrap();
         assert_eq!(manager.role, AccountRole::TeamSupervisor);
         assert_eq!(manager.manager_id, Some(2));
 
@@ -403,16 +403,14 @@ mod tests {
             &request,
             &active_teams(),
             &active_users(),
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(supervisor.role, AccountRole::TeamLeader);
 
         request.requested_role = AccountRole::Member;
-        let leader = authorize_account_creation(
-            &team_leader(),
-            &request,
-            &active_teams(),
-            &active_users(),
-        ).unwrap();
+        let leader =
+            authorize_account_creation(&team_leader(), &request, &active_teams(), &active_users())
+                .unwrap();
         assert_eq!(leader.role, AccountRole::Member);
     }
 
@@ -421,12 +419,7 @@ mod tests {
         let mut request = command();
         request.requested_role = AccountRole::TeamLeader;
         assert_eq!(
-            authorize_account_creation(
-                &team_manager(),
-                &request,
-                &active_teams(),
-                &active_users(),
-            ),
+            authorize_account_creation(&team_manager(), &request, &active_teams(), &active_users(),),
             Err(AccountPolicyError::RoleNotAssignable)
         );
         request.requested_role = AccountRole::TeamSupervisor;
