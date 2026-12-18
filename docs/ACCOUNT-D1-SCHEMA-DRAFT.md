@@ -1,8 +1,8 @@
 # TeamWork 账号与 RBAC D1 Schema 草案
 
-> 版本：0.1.0
-> 日期：2026-12-17
-> 状态：设计草案，未生成生产迁移
+> 版本：1.0.0
+> 日期：2026-12-18
+> 状态：方案 A 已冻结；本地/CI migration 已实现，远程 D1 仍未执行
 > 依据：`docs/ACCOUNT-MANAGEMENT-DESIGN.md`、`docs/AUTHENTICATION-TEST-SPEC.md`
 
 ## 1. 当前设计一致性问题
@@ -126,15 +126,27 @@
 - 用户加入团队不自动获得团队负责人角色；加入项目不自动获得项目负责人角色。
 - 同一团队允许多名 team_leader（本草案默认）；不创建唯一负责人索引。该策略仍需用户在 BLK-008 中确认。
 
-## 5. 需冻结事项
+## 5. 已冻结决策与仍待处理事项
 
-1. 是否采纳统一 RBAC 事实来源，移除 `global_role` 和成员表 role 字段。
-2. 团队负责人多负责人策略（BLK-008）。
-3. 管理员角色授予是否要求二次确认/额外审计字段。
-4. D1 批次写入与审计失败的回滚语义。
-5. `metadata_json` 是否使用固定 JSON schema，避免任意内容写入。
+1. **已决策：采用方案 A。** `roles`、`permissions`、`role_permissions`、`user_roles` 是唯一授权事实来源；移除 `users.global_role`、`team_members.role`、`project_members.role`。
+2. **已决策：允许同一团队存在多名有效负责人。** 不创建唯一负责人索引；角色按 team scope 生效。
+3. 系统管理员角色只能通过专门初始化/高权限流程授予；不能通过普通账号创建请求提升。
+4. 关键业务写入与审计必须原子提交，沿用 DEC-0019。
+5. `metadata_json` 只允许应用层明确 allowlist 字段；不得写入密码、凭据或 Token。
 
-## 6. 迁移实施约束
+## 6. 已实现的本地/CI 迁移
+
+- `0002_organization_rbac.sql`：创建 teams、team_members、projects、project_members、roles、permissions、role_permissions、user_roles。
+- `team_members` / `project_members` 只表示成员关系，不存角色。
+- `user_roles` 的 scope_type/scope_id 与角色定义一致；团队/项目角色必须对应有效团队/项目及有效成员关系。
+- 角色授权不可通过更新原记录改变授权主体、角色或资源范围；撤销采用 revoked_at，重新授予保留历史记录。
+- `role_permissions` 的权限范围必须与角色范围一致。
+- 初始系统角色和权限目录由 migration seed；不自动授予任何用户系统管理员角色。
+- SQLite 测试覆盖唯一授权来源、Scope 校验、重复授予/撤销重授、成员关系独立、跨团队成员、项目角色和权限范围一致性。
+- 此 migration 仅在 SQLite/CI 验证；不表示已应用远程 D1。
+
+
+## 7. 迁移实施约束
 
 - 当前仅为 schema 草案，不能直接应用到既有远程 D1。
 - 先通过 Spec Review 冻结，再由独立测试 Spec 覆盖约束和权限矩阵。

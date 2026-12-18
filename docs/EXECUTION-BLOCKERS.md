@@ -129,9 +129,9 @@
 - 用户决策：无。
 - 状态：已关闭（2026-12-17），验证提交：`be1db74c6ac636121d457eb3d7f1bf05f3ee57b4`。
 
-### BLK-011：账号角色存在重复事实来源，需冻结 RBAC 规范化方式
+### BLK-011：账号角色存在重复事实来源（已解决）
 
-- 等级：B1（数据模型决策；不阻塞任务领域和 KDF 工作）
+- 等级：B1（数据模型决策；已关闭）
 - 阶段：P0-C / P0-E
 - 现状：总体设计同时出现 `users.global_role`、`team_members.role`、`project_members.role`，专项设计又引入 `roles / permissions / user_roles / role_permissions`。若全部保留，角色变更可能造成多处状态不一致。
 - 已形成方案文档：`docs/ACCOUNT-D1-SCHEMA-DRAFT.md`。
@@ -139,9 +139,11 @@
 - 方案 B：删除 roles/permissions 关联表，角色固定为 users.global_role、team_members.role、project_members.role，由代码内权限映射负责授权。
 - 推荐：A。它与已确定的细粒度 `user:create:direct_report`、资源 scope、未来委派需求更一致，避免多套权限事实；角色数量有限，可通过 seed 固定系统角色，不需要提供用户自定义角色 UI。
 - 影响：账号 D1 migration 和角色 API 在冻结前暂缓；认证 Session、任务领域和项目领域可继续。
-- 用户决策：在 P0-E migration 实现前确认 A/B；目前不阻塞其他工作。
+- 用户决策：2026-12-18 用户明确选择方案 A。
+- 实施：新增 `0002_organization_rbac.sql`，创建组织成员关系、RBAC 定义/映射/授权表及 Scope 校验触发器；新增 SQLite 测试覆盖核心约束。
+- 状态：已关闭（2026-12-18）；远程 D1 应用仍受 BLK-005 单次授权门禁约束。
 
-### BLK-014：任务 D1 运行时迁移依赖账号/组织基础表冻结
+### BLK-014：任务 D1 运行时迁移依赖账号/组织基础表（部分解决）
 
 - 等级：B1（数据模型依赖，不阻塞领域查询、应用服务和 Wasm 编译）
 - 阶段：P0-E
@@ -149,7 +151,7 @@
 - 已完成：正式 `crates/task-domain/migrations/0001_task_domain.sql` 仍依赖 users/teams/projects；正式 `crates/identity-domain/migrations/0001_identity.sql` 已建立 users/sessions 基础表并通过 SQLite 约束测试。正式 `crates/task-worker` 中的 D1 TaskRepository、SessionRepository 和 SessionRevocationRepository 已接入正式 application ports，Wasm 构建/Clippy Run `50218413550` 通过；任务 Batch 原子语义、事件/审计/通知回滚测试通过。
 - 暂缓：将 task migration 接入 Worker 的本地/远程 D1 migration 链；teams/projects/team_members/project_members/RBAC 相关表尚未形成最终迁移顺序；真实 Wrangler D1 端到端写入测试未执行。users/sessions/audit_logs migration 仅在 SQLite CI 验证，未应用到远程 D1。
 - 原因：不能在任务 migration 中重复创建 users/teams/projects，也不能提前固定与最终 RBAC/成员关系不一致的外键和资源范围。
-- 继续条件：先冻结账号/组织基础表与迁移顺序，再把 task-domain migration 纳入 Worker 本地迁移链；远程 D1 应用仍需用户对具体 migration 明确授权。
+- 继续条件：组织与 RBAC 基础表现已冻结并由 `0002_organization_rbac.sql` 提供；下一步将 task-domain migration 接入 Worker 本地 migration runner，并验证从空 SQLite/D1 schema 按 0001→0002→task migration 顺序完整初始化。远程 D1 应用仍需用户对具体 migration 明确授权。
 - 影响：当前 D1 Adapter 仅证明 Wasm 编译兼容，不代表真实 D1 表结构和运行时事务验收完成。
 
 ### BLK-013：真实 Workers CPU 验证的安全调用通道待确定

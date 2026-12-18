@@ -38,3 +38,6 @@ jobs:
 
       - name: Verify identity and Session D1 schema
         run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_*.py' -v
+
+      - name: Verify organization and normalized RBAC D1 schema
+        run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_organization_*.py' -v

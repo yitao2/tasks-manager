@@ -225,3 +225,20 @@
 - 安全边界：metadata_json 只允许写入明确 allowlist 的业务元数据；禁止密码、初始凭据、原始 Session Token、TokenHash、Cookie、密码哈希和密钥进入审计记录或日志。
 - 已实现：任务创建的 task.created 事件、audit_logs 和主管分配通知在同一 Batch 写入；Session 撤销与 session.revoked 审计在同一 Batch 写入。SQLite 测试验证事件/审计失败时任务或 Session 撤销整体回滚。
 - 未完成：账号创建 D1 仓储尚未实现；完成 RBAC schema 决策后，账号、团队成员关系、角色授予与 account.created audit 必须纳入同一原子批次。
+
+
+## DEC-0020：采用统一 RBAC 关联表作为唯一授权事实来源
+
+- 日期：2026-12-18
+- 状态：已采用；本地/CI migration 与约束测试已实现，远程 D1 尚未执行。
+- 用户决策：采用方案 A。
+- 决策内容：
+  - `roles` 定义角色，`permissions` 定义操作权限，`role_permissions` 定义角色权限映射，`user_roles` 定义用户在资源 Scope 下的角色授予。
+  - `user_roles.scope_type/scope_id` 支持 global/team/project；global scope 的 scope_id 必须为空，team/project scope 必须绑定有效资源。
+  - `team_members` 与 `project_members` 只记录成员关系和状态，不保存 role 字段；`users` 不保存 global_role。
+  - 团队/项目角色授予必须同时满足对应资源存在且用户为有效成员；权限定义的 scope 必须与角色 scope 一致。
+  - 角色授予采用可撤销记录；撤销后允许重新授予，但不覆盖历史。
+  - 系统管理员角色不由 migration 自动授予任何用户，必须经受保护的初始化/高权限流程。
+- 初始系统角色：system_admin、employee、team_leader、team_member、project_leader、project_member。角色权限采用 migration seed；第一版不提供自定义角色 UI。
+- 验证：`crates/identity-domain/migrations/0002_organization_rbac.sql` 与 `test_organization_rbac_migration.py` 覆盖唯一事实来源、Scope 一致性、有效成员前置条件、唯一活动授予、撤销后重授、成员关系独立及多团队成员。
+- 安全边界：远程 D1 migration 仍需单次明确授权；本决策不授权部署、公网开放或远程数据库变更。

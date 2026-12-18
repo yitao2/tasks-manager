@@ -33,7 +33,7 @@
 | 汇报关系 | 谁是某人的直属上级 | users.manager_id |
 | 团队成员关系 | 用户属于哪些团队 | team_members |
 | 项目成员关系 | 用户参与哪些项目 | project_members |
-| 系统权限 | 用户可以执行哪些操作 | roles / permissions / user_roles / role_permissions（最终以 RBAC 冻结方案为准） |
+| 系统权限 | 用户可以执行哪些操作 | roles / permissions / user_roles / role_permissions（已冻结采用方案 A） |
 | 资源范围 | 权限可以作用于哪些团队/项目 | 服务端 scope 校验 |
 
 一个用户可以加入多个团队，但第一版只有一个主要直属上级。加入项目不改变直属上级，也不会自动获得账号创建权。
@@ -170,7 +170,7 @@ ON users(manager_id, status);
 
 ### team_members 与 RBAC 角色关系
 
-RBAC 表结构目前存在待冻结事项，详见 `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` 和 BLK-011。
+RBAC 表结构已冻结采用方案 A，详见 `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` 与 DEC-0020。
 
 - 推荐方案 A：`team_members(team_id, user_id, status, joined_at)` 只表达成员关系；团队负责人/成员角色统一通过 `user_roles` 的 team scope 表达，避免 `team_members.role` 与 RBAC 角色表形成双重事实来源。账号领域 POC 已按此方式使用 `team_leader_team_ids` 和带 team_id 的 PermissionGrant 进行验证，但这不等于生产 D1 Schema 已冻结。
 - 备选方案 B：不使用 roles/permissions 关联表，直接由 `team_members.role`、`project_members.role` 和 `users.global_role` 表达角色，并由代码内固定权限映射决定授权。
