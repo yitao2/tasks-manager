@@ -315,6 +315,8 @@ pub struct TaskEvent {
     pub task_id: i64,
     /// 执行操作的用户 ID。
     pub actor_id: i64,
+    /// 代理执行时对应的被代理管理者 ID；直接执行时为空。
+    pub delegator_id: Option<i64>,
     /// 事件类型。
     pub event_type: TaskEventType,
     /// 发生变化的字段名称。
@@ -383,6 +385,7 @@ pub fn derive_task_events(
         events.push(TaskEventDraft {
             task_id: after.id,
             actor_id,
+            delegator_id: None,
             event_type: TaskEventType::StatusChanged,
             field_name: Some("status".to_owned()),
             old_value: Some(before.status.as_str().to_owned()),
@@ -418,6 +421,7 @@ pub fn derive_task_events(
             events.push(TaskEventDraft {
                 task_id: after.id,
                 actor_id,
+            delegator_id: None,
                 event_type,
                 field_name: None,
                 old_value: None,
@@ -432,6 +436,7 @@ pub fn derive_task_events(
         events.push(TaskEventDraft {
             task_id: after.id,
             actor_id,
+            delegator_id: None,
             event_type: TaskEventType::Assigned,
             field_name: Some("assignee_id".to_owned()),
             old_value: Some(before.assignee_id.to_string()),
@@ -445,6 +450,7 @@ pub fn derive_task_events(
         events.push(TaskEventDraft {
             task_id: after.id,
             actor_id,
+            delegator_id: None,
             event_type: TaskEventType::ProgressUpdated,
             field_name: Some("progress".to_owned()),
             old_value: Some(before.progress.to_string()),
@@ -458,6 +464,7 @@ pub fn derive_task_events(
         events.push(TaskEventDraft {
             task_id: after.id,
             actor_id,
+            delegator_id: None,
             event_type: TaskEventType::DueDateChanged,
             field_name: Some("due_date".to_owned()),
             old_value: before.due_date.clone(),
