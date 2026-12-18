@@ -282,18 +282,5 @@ class OrganizationRbacMigrationTests(unittest.TestCase):
                 0,
             )
 
-
-
-    def test_task_reopen_permission_has_no_role_grant_until_policy_is_frozen(self):
-        grants = self.db.execute(
-            """
-            SELECT COUNT(*)
-            FROM role_permissions rp
-            JOIN permissions p ON p.id = rp.permission_id
-            WHERE p.permission_key = 'task:reopen'
-            """
-        ).fetchone()[0]
-        self.assertEqual(grants, 0)
-
 if __name__ == "__main__":
     unittest.main()

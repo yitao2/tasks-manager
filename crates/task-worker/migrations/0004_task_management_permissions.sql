@@ -10,3 +10,12 @@ VALUES (3, 22, 0);
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)
 VALUES (5, 23, 0);
+
+INSERT INTO permissions (id, permission_key, scope_type, description, created_at)
+VALUES (24, 'task:reopen:project', 'project', '重新打开授权项目内的终态任务', 0);
+
+INSERT INTO role_permissions (role_id, permission_id, created_at)
+VALUES (3, 14, 0);
+
+INSERT INTO role_permissions (role_id, permission_id, created_at)
+VALUES (5, 24, 0);

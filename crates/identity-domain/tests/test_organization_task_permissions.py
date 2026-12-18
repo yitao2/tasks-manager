@@ -38,23 +38,25 @@ class TaskPermissionMigrationTests(unittest.TestCase):
 
     def test_team_leader_can_manage_tasks_in_its_team_scope(self):
         self.assertIn("task:manage", self.permissions_for("team_leader"))
-        self.assertNotIn("task:reopen", self.permissions_for("team_leader"))
+        self.assertIn("task:reopen", self.permissions_for("team_leader"))
 
     def test_project_leader_can_review_tasks_in_its_project_scope(self):
         self.assertIn("task:review", self.permissions_for("project_leader"))
+        self.assertIn("task:reopen:project", self.permissions_for("project_leader"))
         self.assertIn("task:read:project", self.permissions_for("project_leader"))
 
     def test_regular_members_do_not_receive_management_or_review_permissions(self):
         self.assertNotIn("task:manage", self.permissions_for("team_member"))
         self.assertNotIn("task:review", self.permissions_for("project_member"))
+        self.assertNotIn("task:reopen:project", self.permissions_for("project_member"))
 
     def test_new_permissions_match_their_resource_scope(self):
         scopes = dict(
             self.db.execute(
-                "SELECT permission_key, scope_type FROM permissions WHERE permission_key IN ('task:manage', 'task:review')"
+                "SELECT permission_key, scope_type FROM permissions WHERE permission_key IN ('task:manage', 'task:review', 'task:reopen:project')"
             )
         )
-        self.assertEqual(scopes, {"task:manage": "team", "task:review": "project"})
+        self.assertEqual(scopes, {"task:manage": "team", "task:review": "project", "task:reopen:project": "project"})
 
 
 if __name__ == "__main__":
