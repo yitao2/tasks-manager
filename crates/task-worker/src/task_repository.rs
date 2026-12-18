@@ -7,13 +7,13 @@ use worker::{
 
 use teamwork_task_application::creation::{NewTask, TaskCreationRepository};
 use teamwork_task_application::{TaskProgressRepository, TaskRepository, TaskRepositoryError};
-const TASK_EVENT_NOTIFICATION_INSERT: &str =
-    include_str!("../../task-domain/queries/task_event_notification_insert.sql");
-
 use teamwork_task_domain::{
     Task, TaskEventDraft, TaskPriority, TaskSchedule, TaskSource, TaskStatus, TaskUpdateDraft,
     validate_iso_date, validate_progress, validate_task_schedule,
 };
+
+const TASK_EVENT_NOTIFICATION_INSERT: &str =
+    include_str!("../../task-domain/queries/task_event_notification_insert.sql");
 
 /// Cloudflare D1 任务仓储。
 ///
