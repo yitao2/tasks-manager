@@ -583,3 +583,10 @@ Commit message：
 - 增加请求期间筛选变更的待刷新处理，防止较早请求的结果覆盖用户最新筛选条件。
 - UI smoke 新增筛选控件、请求字段和项目目录 API 断言；本轮涉及 Rust SSR 模板，提交前必须执行 workspace 与 Worker crate 的 cargo fmt --all，并由 CI 复核 Rustfmt、Wasm、Clippy、Topcoat artifact 和本地 Wrangler smoke。
 - 优先级筛选暂不伪装为客户端能力：需扩展 Rust 查询 DTO、SQL 和测试后再接入。
+
+
+### 10.13 2026-12-18 修正任务筛选 SSR smoke 目标页面
+
+- 团队/项目筛选控件属于 /my-tasks 页面，不能从根路径 / 的工作台 HTML 断言其存在。
+- 本地 smoke 现在单独请求 /my-tasks，并在对应 SSR HTML 中验证筛选控件；避免测试检查错误页面导致误报。
+- 本次仅修改 Shell 与 Markdown，不涉及 Rust 源码。

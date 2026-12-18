@@ -646,3 +646,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 筛选参数通过既有 team_id/project_id 查询字段交由服务端执行，变更筛选时重置游标并从第一页查询；请求竞争时安排最新条件重新加载。
 - 不通过浏览器分页后过滤实现优先级筛选。当前 API 查询契约尚无 priority 参数，后续需扩展 Rust DTO、SQL 仓储和回归测试。
 - 本次修改包含 Rust SSR 模板，必须以本次提交对应的 Rustfmt Auto Fix / Product Core / Product Worker CI 结果作为格式与构建证据；不代表真实 Session 浏览器 E2E 已通过。
+
+
+### 10.18 任务筛选 SSR 冒烟测试修正（2026-12-18）
+
+- 将团队/项目筛选控件断言从工作台根页面 HTML 改为 /my-tasks SSR HTML；测试目标与实际控件路由一致。
+- 本次为测试脚本修正，不改变产品逻辑。

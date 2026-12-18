@@ -50,6 +50,7 @@ fi
 grep -Fq "TeamWork" "$home_file"
 grep -Fq "工作台" "$home_file"
 grep -Fq "认证验收进行中" "$home_file"
+curl --silent --show-error --fail "$base_url/my-tasks" -o "$state_dir/my-tasks.html"
 # Topcoat 0.9 全局 OriginPolicy 必须拒绝跨站状态变更请求。
 cross_site_status="$(curl --silent --output "$state_dir/cross-site.json" --write-out "%{http_code}" \
   --request POST \
@@ -117,8 +118,8 @@ grep -Fq 'detailStatusLabels[task.status]' "$state_dir/js"
 grep -Fq 'detailPriorityLabels[task.priority]' "$state_dir/js"
 grep -Fq 'statusLabels[task.status]' "$state_dir/js"
 grep -Fq 'priorityLabels[task.priority]' "$state_dir/js"
-grep -Fq 'id="task-team"' "$home_file"
-grep -Fq 'id="task-project"' "$home_file"
+grep -Fq 'id="task-team"' "$state_dir/my-tasks.html"
+grep -Fq 'id="task-project"' "$state_dir/my-tasks.html"
 grep -Fq 'team_id: teamFilter.value ? Number(teamFilter.value) : null' "$state_dir/js"
 grep -Fq 'project_id: projectFilter.value ? Number(projectFilter.value) : null' "$state_dir/js"
 grep -Fq '"/api/teams/"' "$state_dir/js"
