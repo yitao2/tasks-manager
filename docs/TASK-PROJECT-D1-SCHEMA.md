@@ -33,7 +33,7 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 团队任务列表查询位于 `poc/task-domain/queries/team_task_list.sql`，固定使用 `updated_at DESC, id DESC` 游标排序；调用方只能传入已授权 team_id 和经过白名单验证的 status。不同排序方式必须选择独立静态 SQL，不得拼接用户输入作为 ORDER BY。
 
-个人工作台查询位于 `poc/task-domain/queries/personal_task_list.sql`，只接受认证上下文中的 user_id，并合并负责人/协作者任务 ID 后去重；不接受客户端指定 user_id。项目任务列表查询位于 `poc/task-domain/queries/project_task_list.sql`，强制同时传入已授权 team_id 和 project_id。查询计划测试使用 SQLite `EXPLAIN QUERY PLAN` 验证项目、事件趋势、团队列表、个人工作台和项目列表查询选择预期索引；Run `50202086972` 全部通过。这属于 SQLite 兼容性和索引选择证据，不等同于 Cloudflare D1 线上性能压测。
+个人工作台列表查询位于 `poc/task-domain/queries/personal_task_list.sql`，状态统计查询位于 `poc/task-domain/queries/personal_task_summary.sql`。两者只接受认证上下文中的 user_id，并合并负责人/协作者任务 ID 后去重；不接受客户端指定 user_id。逾期统计由服务层传入公司业务时区的当前日期，done/cancelled 和 archived 任务不计入逾期。项目任务列表查询位于 `poc/task-domain/queries/project_task_list.sql`，强制同时传入已授权 team_id 和 project_id。查询计划测试使用 SQLite `EXPLAIN QUERY PLAN` 验证项目、事件趋势、团队列表、个人工作台和项目列表查询选择预期索引；Run `50202086972` 全部通过。这属于 SQLite 兼容性和索引选择证据，不等同于 Cloudflare D1 线上性能压测。
 
 ## 3. 索引
 
