@@ -377,7 +377,6 @@ pub async fn reports(cx: &Cx) -> Result<impl View> {
     ))
 }
 
-
 /// 单个任务详情、事件时间线与进度记录页面。
 #[page("/tasks/{task_id}")]
 pub async fn task_detail_page(cx: &Cx) -> Result<impl View> {
