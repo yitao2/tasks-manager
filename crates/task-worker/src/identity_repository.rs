@@ -155,12 +155,11 @@ impl SessionRevocationRepository for D1SessionRepository<'_> {
             .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
         let actor_id = D1Type::Text(user_id_value.as_str());
         let audit_session_id = D1Type::Text(session_id_value.as_str());
-        let audit_time = D1Type::Text(now.to_string().as_str());
         let audit = db
             .prepare(
                 "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'session.revoked', 'session', ?, '用户主动登出', json_object('session_id', ?), ? WHERE changes() = 1",
             )
-            .bind_refs([&actor_id, &session_id, &audit_session_id, &audit_time])
+            .bind_refs([&actor_id, &session_id, &audit_session_id, &now_value])
             .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
         let results = db
             .batch(vec![revoke, audit])
