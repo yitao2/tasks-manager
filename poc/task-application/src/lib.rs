@@ -763,6 +763,7 @@ mod tests {
                 previous_completion: false,
                 commit_error: None,
                 committed: None,
+                progress_committed: None,
             },
             FakePolicy {
                 grant: Ok(StatusChangeGrant { can_reopen: false }),
@@ -786,6 +787,7 @@ mod tests {
                 previous_completion: false,
                 commit_error: None,
                 committed: None,
+                progress_committed: None,
             },
             FakePolicy {
                 grant: Ok(StatusChangeGrant { can_reopen: false }),
@@ -853,6 +855,7 @@ mod tests {
                 previous_completion: true,
                 commit_error: None,
                 committed: None,
+                progress_committed: None,
             },
             FakePolicy {
                 grant: Ok(StatusChangeGrant { can_reopen: false }),
