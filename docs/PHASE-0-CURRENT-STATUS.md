@@ -172,3 +172,13 @@ CI 证据：
 - `crates/task-worker/wrangler.jsonc` 提供 DB 绑定、migration 目录和 Topcoat Cloudflare build 配置；`package.json` 提供本地 dev/build/migrate/list 命令。
 - Worker CI 已增加 npm tooling、Topcoat Worker artifact build、空本地 D1 全量 migration apply 与 migration ledger 验证。
 - 本地迁移和 CI 验证不触及 Cloudflare 远程 D1；`workers_dev=false`、`preview_urls=false`，未部署和未开放公网。
+
+
+## 9. 2026-12-18 持续执行校准
+
+- 本轮复核 main 文档后，确认 BLK-008 的多层级汇报、限时代理管理、team/project scope reopen 规则均已由用户决策；BLK-015 的通知收件人映射也已选择方案 A，第一版严格限定为 D1 站内通知。
+- 已将 `docs/NOTIFICATION-SPEC.md` 状态更新为“产品规则已冻结”，明确直接相关人通知、不自动通知整条汇报链、事件/通知同批次原子提交、去重和当前用户隔离。提交：`fdcadf1756f71cd677cf6426ab71887fd677a2aa`。
+- 已将 `docs/EXECUTION-BLOCKERS.md` 中 BLK-015 从“等待用户决策”改为“产品规则已冻结、代码实施未完成”，列出正式 Worker 后续核验和实现顺序。提交：`732765ed1bb7c17a0fa1996ff450f8a9c9dd46e9`。
+- 本轮只完成产品规则与执行台账校准；没有把文档冻结描述为通知 API/UI 已完成。下一工作包应直接审计正式 `crates/task-worker` 的任务事件写入路径，补齐冻结映射对应的通知 Batch 写入及 SQLite 回滚/去重测试。
+- CI：本轮提交后的 GitHub Actions 状态尚未取得可验证结果；不得沿用旧 Run ID 宣称通过。后续应按实际 commit SHA 检查 Actions。
+- 安全边界：未读取或输出 Secret；未远程部署、未执行远程 D1 migration，未开启 workers.dev/Preview URLs，未改变账单或权限配置。
