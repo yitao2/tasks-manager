@@ -433,7 +433,8 @@ mod tests {
             if let Some(error) = self.commit_error {
                 return Err(error);
             }
-            self.progress_committed = Some((_expected_version, updated_task.clone(), update, events));
+            self.progress_committed =
+                Some((_expected_version, updated_task.clone(), update, events));
             Ok(updated_task)
         }
     }
@@ -533,17 +534,18 @@ mod tests {
         .expect("合法进展应提交");
         assert_eq!(updated.progress, 60);
         assert_eq!(updated.version, 4);
-        let committed = progress_service.repository.progress_committed.as_ref().unwrap();
+        let committed = progress_service
+            .repository
+            .progress_committed
+            .as_ref()
+            .unwrap();
         assert_eq!(committed.0, 3);
         assert_eq!(committed.1.progress, 60);
         assert_eq!(committed.2.content, "已完成接口联调");
         assert_eq!(committed.2.blocker.as_deref(), Some("等待测试环境"));
         assert_eq!(committed.2.next_step.as_deref(), Some("补充回归测试"));
         assert_eq!(committed.3.len(), 1);
-        assert_eq!(
-            committed.3[0].event_type,
-            TaskEventType::ProgressUpdated,
-        );
+        assert_eq!(committed.3[0].event_type, TaskEventType::ProgressUpdated,);
 
         let mut empty = service(
             task(TaskStatus::InProgress, 30),
