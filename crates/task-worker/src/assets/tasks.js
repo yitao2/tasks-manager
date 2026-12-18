@@ -137,6 +137,7 @@ if (listBody && statusFilter && message && loadMoreButton) {
       if (response.status === 401) {
         if (!append) listBody.replaceChildren();
         nextCursor = null;
+        loadMoreButton.hidden = true;
         setMessage("当前没有有效登录会话。认证服务完成前，任务数据不会展示。", "warning");
         return;
       }
@@ -144,6 +145,7 @@ if (listBody && statusFilter && message && loadMoreButton) {
       if (response.status === 403) {
         if (!append) listBody.replaceChildren();
         nextCursor = null;
+        loadMoreButton.hidden = true;
         setMessage("当前账号没有查看这些任务的权限。", "error");
         return;
       }
