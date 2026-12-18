@@ -423,7 +423,7 @@ pub fn derive_task_events(
             events.push(TaskEventDraft {
                 task_id: after.id,
                 actor_id,
-            delegator_id: None,
+                delegator_id: None,
                 event_type,
                 field_name: None,
                 old_value: None,

@@ -11,9 +11,7 @@ use teamwork_identity_application::authorization::{
 };
 use teamwork_identity_domain::{
     authorization::{AuthorizationSnapshot, ResourceScope, ScopedPermission},
-    delegation::{
-        EffectiveAuthorizationSnapshot, EffectivePermission, EffectivePermissionSource,
-    },
+    delegation::{EffectiveAuthorizationSnapshot, EffectivePermission, EffectivePermissionSource},
 };
 
 /// 从 D1 读取 RBAC 直接授权与有效代理授权快照。

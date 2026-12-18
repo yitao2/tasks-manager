@@ -308,7 +308,6 @@ pub struct DelegationListResponse {
     pub delegations: Vec<DelegationView>,
 }
 
-
 /// 列出当前用户作为被代理人或代理人的授权记录。
 #[route(GET "/api/delegations")]
 pub async fn list_delegations(cx: &Cx) -> Result<(StatusCode, Json<DelegationListResponse>)> {
@@ -364,10 +363,7 @@ pub async fn list_delegations(cx: &Cx) -> Result<(StatusCode, Json<DelegationLis
                     }
                 })
                 .collect();
-            Ok((
-                StatusCode::OK,
-                Json(DelegationListResponse { delegations }),
-            ))
+            Ok((StatusCode::OK, Json(DelegationListResponse { delegations })))
         }
         Err(DelegationManagementError::InvalidIdentifier) => Ok((
             StatusCode::BAD_REQUEST,

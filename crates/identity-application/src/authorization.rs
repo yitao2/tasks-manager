@@ -1,6 +1,5 @@
 use teamwork_identity_domain::{
-    authorization::AuthorizationSnapshot,
-    delegation::EffectiveAuthorizationSnapshot,
+    authorization::AuthorizationSnapshot, delegation::EffectiveAuthorizationSnapshot,
 };
 
 /// RBAC 权限快照读取错误。

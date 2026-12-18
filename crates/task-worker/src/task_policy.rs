@@ -128,40 +128,29 @@ impl TaskCreationPolicy for D1TaskCreationPolicy<'_> {
         };
 
         let delegator_id = if requested_assignee_id.is_some() && !is_admin {
-            let has_direct_assignment = authorization.has_direct_permission(
-                "task:assign",
-                ResourceScope::Team(team_id),
-            ) || project_id.is_some_and(|id| {
-                authorization.has_direct_permission(
-                    "task:assign:project",
-                    ResourceScope::Project(id),
-                )
-            });
+            let has_direct_assignment = authorization
+                .has_direct_permission("task:assign", ResourceScope::Team(team_id))
+                || project_id.is_some_and(|id| {
+                    authorization
+                        .has_direct_permission("task:assign:project", ResourceScope::Project(id))
+                });
             if has_direct_assignment {
                 None
             } else {
                 project_id
                     .and_then(|id| {
-                        authorization.delegated_by(
-                            "task:assign:project",
-                            ResourceScope::Project(id),
-                        )
+                        authorization
+                            .delegated_by("task:assign:project", ResourceScope::Project(id))
                     })
                     .or_else(|| {
-                        authorization.delegated_by(
-                            "task:assign",
-                            ResourceScope::Team(team_id),
-                        )
+                        authorization.delegated_by("task:assign", ResourceScope::Team(team_id))
                     })
             }
         } else {
             None
         };
 
-        Ok(TaskCreationGrant {
-            mode,
-            delegator_id,
-        })
+        Ok(TaskCreationGrant { mode, delegator_id })
     }
 }
 
@@ -180,7 +169,13 @@ impl<'a> D1TaskPolicy<'a> {
         &self,
         actor_id: i64,
         task: &Task,
-    ) -> Result<(TaskAuthorizationRow, teamwork_identity_domain::delegation::EffectiveAuthorizationSnapshot), TaskPolicyError> {
+    ) -> Result<
+        (
+            TaskAuthorizationRow,
+            teamwork_identity_domain::delegation::EffectiveAuthorizationSnapshot,
+        ),
+        TaskPolicyError,
+    > {
         if actor_id <= 0 || task.id <= 0 || task.team_id <= 0 {
             return Err(TaskPolicyError::Denied);
         }
@@ -315,26 +310,21 @@ impl TaskPolicy for D1TaskPolicy<'_> {
             }
         });
         let is_project_reviewer = grants.can_review_project != 0
-            && has_task_scope_membership(
-                grants.is_team_member,
-                grants.is_project_member,
-                true,
-            )
+            && has_task_scope_membership(grants.is_team_member, grants.is_project_member, true)
             && task.status == TaskStatus::Review
             && matches!(target_status, TaskStatus::Done | TaskStatus::InProgress);
-        let (reopen_permission, reopen_scope, has_reopen_permission) =
-            match task.project_id {
-                Some(project_id) => (
-                    "task:reopen:project",
-                    ResourceScope::Project(project_id),
-                    grants.can_reopen_project != 0,
-                ),
-                None => (
-                    "task:reopen",
-                    team_scope,
-                    grants.is_team_member != 0 && grants.can_reopen_team != 0,
-                ),
-            };
+        let (reopen_permission, reopen_scope, has_reopen_permission) = match task.project_id {
+            Some(project_id) => (
+                "task:reopen:project",
+                ResourceScope::Project(project_id),
+                grants.can_reopen_project != 0,
+            ),
+            None => (
+                "task:reopen",
+                team_scope,
+                grants.is_team_member != 0 && grants.can_reopen_team != 0,
+            ),
+        };
         let has_direct_reopen_permission =
             authorization.has_direct_permission(reopen_permission, reopen_scope);
         let reopen_delegator = if has_direct_reopen_permission {
