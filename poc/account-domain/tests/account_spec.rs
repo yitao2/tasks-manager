@@ -11,6 +11,7 @@ fn team_leader() -> AccountActor {
         status: AccountStatus::Active,
         is_system_admin: false,
         team_leader_team_ids: HashSet::from([100]),
+        active_team_member_team_ids: HashSet::from([100]),
         permissions: HashSet::from([PermissionGrant {
             permission: Permission::CreateDirectReport,
             team_id: Some(100),
@@ -71,6 +72,22 @@ fn team_leader_cannot_choose_another_manager_or_management_role() {
 }
 
 #[test]
+fn team_leader_must_be_an_active_member_of_the_target_team() {
+    let mut actor = team_leader();
+    actor.active_team_member_team_ids.clear();
+
+    assert_eq!(
+        authorize_account_creation(
+            &actor,
+            &command(),
+            &HashSet::from([100]),
+            &HashSet::from([10, 20, 30]),
+        ),
+        Err(AccountPolicyError::TeamMembershipRequired)
+    );
+}
+
+#[test]
 fn team_scope_and_explicit_permission_are_both_required() {
     let mut request = command();
     request.team_id = Some(200);
@@ -99,6 +116,7 @@ fn team_scope_and_explicit_permission_are_both_required() {
 
     let mut actor = team_leader();
     actor.team_leader_team_ids = HashSet::from([100, 200]);
+    actor.active_team_member_team_ids = HashSet::from([100, 200]);
     request.team_id = Some(200);
     assert_eq!(
         authorize_account_creation(
@@ -118,6 +136,7 @@ fn non_team_leader_cannot_create_login_accounts() {
         status: AccountStatus::Active,
         is_system_admin: false,
         team_leader_team_ids: HashSet::new(),
+        active_team_member_team_ids: HashSet::new(),
         permissions: HashSet::new(),
     };
     assert_eq!(
@@ -150,6 +169,7 @@ fn inactive_actor_and_inactive_manager_are_rejected() {
         status: AccountStatus::Active,
         is_system_admin: true,
         team_leader_team_ids: HashSet::new(),
+        active_team_member_team_ids: HashSet::new(),
         permissions: HashSet::new(),
     };
     let mut request = command();
