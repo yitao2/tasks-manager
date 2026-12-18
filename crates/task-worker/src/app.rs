@@ -22,6 +22,7 @@ use teamwork_identity_application::{
     role_management::{RoleManagementError, RoleManagementService},
 };
 use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
+use teamwork_task_domain::TaskPriority;
 
 /// 构建正式 TeamWork Worker 路由器。
 pub fn router(assets: AssetConfig) -> Router {
@@ -258,4 +259,129 @@ pub async fn revoke_role(
     Json(input): Json<RoleChangeRequest>,
 ) -> Result<(StatusCode, Json<ApiResponse>)> {
     change_role(cx, input, true).await
+}
+
+
+/// 任务创建请求体。
+#[derive(Deserialize)]
+pub struct CreateTaskBody {
+    /// 任务所属团队 ID。
+    pub team_id: i64,
+    /// 可选项目 ID。
+    pub project_id: Option<i64>,
+    /// 指定负责人；不传表示员工自主创建并由本人负责。
+    pub assignee_id: Option<i64>,
+    /// 任务标题。
+    pub title: String,
+    /// 任务描述。
+    pub description: Option<String>,
+    /// 优先级：urgent、high、normal、low。
+    pub priority: String,
+    /// 计划开始日期。
+    pub start_date: Option<String>,
+    /// 截止日期。
+    pub due_date: Option<String>,
+    /// 预计耗时分钟数。
+    pub estimate_minutes: Option<i64>,
+}
+
+/// 创建任务成功响应。
+#[derive(Serialize)]
+pub struct CreatedTaskView {
+    /// 数据库生成的任务 ID。
+    pub id: i64,
+    /// 数据库生成的任务编号。
+    pub task_no: String,
+    /// 任务标题。
+    pub title: String,
+    /// 任务所属团队。
+    pub team_id: i64,
+    /// 可选项目。
+    pub project_id: Option<i64>,
+    /// 服务端确认的创建者。
+    pub creator_id: i64,
+    /// 服务端确认的负责人。
+    pub assignee_id: i64,
+    /// 服务端确定的来源。
+    pub source: &'static str,
+    /// 初始状态。
+    pub status: &'static str,
+    /// 初始版本。
+    pub version: i64,
+}
+
+fn task_priority(value: &str) -> Option<teamwork_task_domain::TaskPriority> {
+    match value {
+        "urgent" => Some(teamwork_task_domain::TaskPriority::Urgent),
+        "high" => Some(teamwork_task_domain::TaskPriority::High),
+        "normal" => Some(teamwork_task_domain::TaskPriority::Normal),
+        "low" => Some(teamwork_task_domain::TaskPriority::Low),
+        _ => None,
+    }
+}
+
+/// 在当前用户有权访问的团队/项目内创建任务。
+#[route(POST "/api/tasks")]
+pub async fn create_task(
+    cx: &Cx,
+    Json(input): Json<CreateTaskBody>,
+) -> Result<(StatusCode, Json<CreatedTaskView>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Err(topcoat::Error::msg("401:unauthenticated"));
+        }
+        Err(_) => return Err(topcoat::Error::msg("503:authentication_unavailable")),
+    };
+    let Some(priority) = task_priority(&input.priority) else {
+        return Err(topcoat::Error::msg("400:invalid_priority"));
+    };
+    let request = teamwork_task_application::creation::CreateTaskRequest {
+        team_id: input.team_id,
+        project_id: input.project_id,
+        assignee_id: input.assignee_id,
+        title: input.title,
+        description: input.description,
+        priority,
+        start_date: input.start_date,
+        due_date: input.due_date,
+        estimate_minutes: input.estimate_minutes,
+    };
+    let mut service = teamwork_task_application::creation::TaskCreationService::new(
+        crate::task_repository::D1TaskRepository::new(cx),
+        crate::task_policy::D1TaskCreationPolicy::new(cx),
+    );
+    let task = match service.create(session.user_id, request, now_ms()).await {
+        Ok(task) => task,
+        Err(teamwork_task_application::creation::CreateTaskError::Forbidden) => {
+            return Err(topcoat::Error::msg("403:permission_denied"));
+        }
+        Err(teamwork_task_application::creation::CreateTaskError::Conflict) => {
+            return Err(topcoat::Error::msg("409:task_creation_conflict"));
+        }
+        Err(
+            teamwork_task_application::creation::CreateTaskError::AuthorizationUnavailable
+            | teamwork_task_application::creation::CreateTaskError::StorageUnavailable,
+        ) => return Err(topcoat::Error::msg("503:task_service_unavailable")),
+        Err(_) => return Err(topcoat::Error::msg("400:invalid_task_request")),
+    };
+    let source = match task.source {
+        teamwork_task_domain::TaskSource::ManagerAssigned => "manager_assigned",
+        teamwork_task_domain::TaskSource::SelfCreated => "self_created",
+    };
+    Ok((
+        StatusCode::CREATED,
+        Json(CreatedTaskView {
+            id: task.id,
+            task_no: task.task_no,
+            title: task.title,
+            team_id: task.team_id,
+            project_id: task.project_id,
+            creator_id: task.creator_id,
+            assignee_id: task.assignee_id,
+            source,
+            status: task.status.as_str(),
+            version: task.version,
+        }),
+    ))
 }

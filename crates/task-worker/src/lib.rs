@@ -11,5 +11,7 @@ pub mod identity_repository;
 pub mod role_repository;
 /// D1 任务仓储适配器。
 pub mod task_repository;
+/// D1 任务创建资源范围授权策略。
+pub mod task_policy;
 
 topcoat_cloudflare::entrypoint!(app::router);

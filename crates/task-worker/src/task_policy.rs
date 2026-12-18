@@ -1,0 +1,123 @@
+use serde::Deserialize;
+use topcoat::context::Cx;
+use worker::{
+    d1::D1Type,
+    send::{IntoSendFuture, SendWrapper},
+};
+
+use teamwork_task_application::creation::{
+    TaskCreationGrant, TaskCreationMode, TaskCreationPolicy, TaskCreationPolicyError,
+};
+
+/// 基于有效 Session 用户、团队/项目成员关系和统一 RBAC 表执行任务创建授权。
+pub struct D1TaskCreationPolicy<'a> {
+    cx: &'a Cx,
+}
+
+impl<'a> D1TaskCreationPolicy<'a> {
+    /// 使用当前 Worker 请求上下文创建任务授权策略。
+    pub fn new(cx: &'a Cx) -> Self {
+        Self { cx }
+    }
+}
+
+#[derive(Deserialize)]
+struct TaskCreationAuthorizationRow {
+    actor_is_active_member: i64,
+    assignee_is_active_member: i64,
+    project_is_valid: i64,
+    actor_is_project_member: i64,
+    assignee_is_project_member: i64,
+    is_system_admin: i64,
+    can_create_team: i64,
+    can_assign_team: i64,
+    can_create_project: i64,
+    can_assign_project: i64,
+}
+
+impl TaskCreationPolicy for D1TaskCreationPolicy<'_> {
+    async fn authorize_create(
+        &self,
+        actor_id: i64,
+        team_id: i64,
+        project_id: Option<i64>,
+        requested_assignee_id: Option<i64>,
+    ) -> Result<TaskCreationGrant, TaskCreationPolicyError> {
+        if actor_id <= 0
+            || team_id <= 0
+            || project_id.is_some_and(|id| id <= 0)
+            || requested_assignee_id.is_some_and(|id| id <= 0)
+        {
+            return Err(TaskCreationPolicyError::Denied);
+        }
+
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| TaskCreationPolicyError::Unavailable)?,
+        );
+        let actor_value = actor_id.to_string();
+        let team_value = team_id.to_string();
+        let assignee_value = requested_assignee_id.unwrap_or(actor_id).to_string();
+        let project_value = project_id.map(|id| id.to_string());
+        let actor = D1Type::Text(actor_value.as_str());
+        let team = D1Type::Text(team_value.as_str());
+        let assignee = D1Type::Text(assignee_value.as_str());
+        let project = optional_text(project_value.as_deref());
+
+        let row = db
+            .prepare(
+                "SELECT                     EXISTS(SELECT 1 FROM team_members tm JOIN teams t ON t.id = tm.team_id AND t.status = 'active' WHERE tm.team_id = ? AND tm.user_id = ? AND tm.status = 'active') AS actor_is_active_member,                     EXISTS(SELECT 1 FROM users u JOIN team_members tm ON tm.user_id = u.id AND tm.status = 'active' AND tm.team_id = ? JOIN teams t ON t.id = tm.team_id AND t.status = 'active' WHERE u.id = ? AND u.status = 'active') AS assignee_is_active_member,                     CASE WHEN ? IS NULL THEN 1 ELSE EXISTS(SELECT 1 FROM projects p WHERE p.id = ? AND p.team_id = ? AND p.status = 'active') END AS project_is_valid,                     CASE WHEN ? IS NULL THEN 1 ELSE EXISTS(SELECT 1 FROM project_members pm JOIN projects p ON p.id = pm.project_id AND p.status = 'active' WHERE pm.project_id = ? AND pm.user_id = ? AND pm.status = 'active') END AS actor_is_project_member,                     CASE WHEN ? IS NULL THEN 1 ELSE EXISTS(SELECT 1 FROM project_members pm JOIN projects p ON p.id = pm.project_id AND p.status = 'active' WHERE pm.project_id = ? AND pm.user_id = ? AND pm.status = 'active') END AS assignee_is_project_member,                     EXISTS(SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id = u.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL JOIN roles r ON r.id = ur.role_id AND r.role_key = 'system_admin' WHERE u.id = ? AND u.status = 'active') AS is_system_admin,                     EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = ? AND ur.scope_type = 'team' AND ur.scope_id = ? AND ur.revoked_at IS NULL AND p.permission_key = 'task:create') AS can_create_team,                     EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = ? AND ur.scope_type = 'team' AND ur.scope_id = ? AND ur.revoked_at IS NULL AND p.permission_key = 'task:assign') AS can_assign_team,                     CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = ? AND ur.scope_type = 'project' AND ur.scope_id = ? AND ur.revoked_at IS NULL AND p.permission_key = 'task:create:project') END AS can_create_project,                     CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = ? AND ur.scope_type = 'project' AND ur.scope_id = ? AND ur.revoked_at IS NULL AND p.permission_key = 'task:assign:project') END AS can_assign_project                  FROM users u WHERE u.id = ? AND u.status = 'active' LIMIT 1",
+            )
+            .bind_refs([
+                &team, &actor,
+                &team, &assignee,
+                &project, &project, &team,
+                &project, &project, &actor,
+                &project, &project, &assignee,
+                &actor,
+                &actor, &team,
+                &actor, &team,
+                &project, &actor, &project,
+                &project, &actor, &project,
+                &actor,
+            ])
+            .map_err(|_| TaskCreationPolicyError::Unavailable)?
+            .first::<TaskCreationAuthorizationRow>(None)
+            .into_send()
+            .await
+            .map_err(|_| TaskCreationPolicyError::Unavailable)?
+            .ok_or(TaskCreationPolicyError::Denied)?;
+
+        if row.actor_is_active_member == 0
+            || row.assignee_is_active_member == 0
+            || row.project_is_valid == 0
+            || row.actor_is_project_member == 0
+            || row.assignee_is_project_member == 0
+        {
+            return Err(TaskCreationPolicyError::Denied);
+        }
+
+        let is_admin = row.is_system_admin != 0;
+        let mode = if requested_assignee_id.is_some() {
+            if !is_admin && row.can_assign_team == 0 && row.can_assign_project == 0 {
+                return Err(TaskCreationPolicyError::Denied);
+            }
+            TaskCreationMode::ManagerAssigned
+        } else {
+            if !is_admin && row.can_create_team == 0 && row.can_create_project == 0 {
+                return Err(TaskCreationPolicyError::Denied);
+            }
+            TaskCreationMode::SelfCreated
+        };
+
+        Ok(TaskCreationGrant { mode })
+    }
+}
+
+fn optional_text(value: Option<&str>) -> D1Type<'_> {
+    match value {
+        Some(value) => D1Type::Text(value),
+        None => D1Type::Null,
+    }
+}
