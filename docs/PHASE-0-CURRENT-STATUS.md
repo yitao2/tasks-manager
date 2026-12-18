@@ -109,6 +109,36 @@
 | 任务领域纯 Rust crate | `poc/task-domain`：状态机、日期、事件、通知、阻塞时长、项目进度/工时覆盖率、按时完成计算；新增项目进度/事件趋势查询、团队/项目任务游标分页、个人工作台负责人/协作者列表及状态统计、团队成员工作量、通知列表/未读/已读 SQL | Run `50205181872`：fmt、Rust 单测、Clippy、SQLite migration/query tests 全部通过；覆盖通知收件人隔离、稳定游标分页、标记已读幂等和未读数量；EXPLAIN 验证通知列表/未读统计及项目/事件/团队/个人/成员统计查询使用预期索引 |
 | 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | 2026-12-18 将 `sharp/undici/ws` 更新至安全补丁版本，并在 CI 增加 cargo-audit 与 npm audit。Run #32 `50211341682` 的 Rust 锁定依赖、native tests、Wasm Clippy、worker-build 均通过；`npm ci` 在中间提交失败，原因是锁文件先于 package.json overrides 更新，非依赖不可解。当前 main 已核对 package.json overrides 与 package-lock 版本一致；最终 CI Run #35 `50211842278` 等待执行。尚无真实 Workers CPU/内存结论 |
 
+## 6.1 正式产品代码进展（2026-12-18）
+
+已从 POC 阶段进入正式产品工作区开发。当前根 Cargo Workspace 包含四个正式 crate：
+
+| 正式 crate | 当前交付 | 未完成边界 |
+|---|---|---|
+| `teamwork-task-domain` | 正式任务领域模型、状态/进度/日期校验、事件类型 | 仍需补齐全部任务业务规则与查询模型 |
+| `teamwork-task-application` | 任务创建用例、授权端口、仓储端口；覆盖自主创建和主管分配 | 尚未接入正式登录身份、RBAC、HTTP API/UI |
+| `teamwork-identity-domain` | 用户生命周期、Session 有效性、账号创建范围授权、直属上级环检测 | RBAC A/B 数据模型仍待决策 |
+| `teamwork-identity-application` | Session 认证编排与 SessionRepository 端口 | 登录、密码 KDF、Session 签发/轮换/登出尚未完成 |
+
+任务创建实现：
+- 主管分配与员工自主创建使用同一个正式应用用例；创建者、来源、负责人和验收策略由服务端授权结果推导。
+- D1 Adapter 在同一 Batch 中写入任务、task.created 事件；主管分配额外写入 task_assigned 站内通知。任一写入失败则整批回滚。
+- SQLite 集成测试覆盖任务编号生成、事件关系、通知收件人、员工自主创建不产生分配通知，以及初始事件失败时整体回滚。
+- 任务创建服务测试覆盖授权失败关闭、无负责人拒绝、标题/日期校验和两种创建模式。
+
+身份与账号基础实现：
+- 新增 users/sessions D1 基础迁移，token_hash 使用 32 字节 BLOB，Session 与用户 auth_version 在同一 JOIN 查询快照中读取。
+- 新增 Session 生命周期与账号创建授权领域规则；团队负责人只能在有效管理且本人仍为成员的团队内创建直属普通成员。
+- Worker D1 Session 查询适配器已接入正式身份应用端口；当前仅完成 Wasm 编译和 Clippy 验证，尚未接入正式登录/任务 API。
+- Session TokenHash 不派生 Debug，避免误进入调试日志。
+
+CI 证据：
+- Product Core Run `50216583317`（commit `91a4b84341c3428ee80bb9b20648e6598ce2834f`）：格式、正式 workspace 测试、Clippy、任务 D1 原子事务测试、身份 D1 schema 测试全部通过。
+- Worker Run `50216639113`（commit `08e841ffd7b93015aa607862ae56b60f7974dd2e`）：默认 Wasm 构建、隔离 Session 测试功能构建、两种构建的 Clippy 全部通过。
+- 根目录和 Worker Cargo.lock 已纳入版本控制并启用锁定检查。
+
+**边界声明：** Worker CI 通过只代表正式 crate 与 Worker 适配代码在目标 Wasm 上可构建；不代表真实登录、RBAC、任务 API/UI、远程 D1 migration 或内部用户试用已经完成。Worker 仍保持无公网入口；本轮未部署、未执行远程 D1 migration。
+
 当前任务领域 crate 只实现纯状态机和进度不变量，不含 D1、身份授权或 HTTP API；不能视为任务管理功能已经完成。
 
 ## 7. 当前阻塞项

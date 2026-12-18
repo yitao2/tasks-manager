@@ -365,6 +365,26 @@ Commit message：
 10. 在不触发远程部署的前提下完成本地与 CI 验收；Workers 真实 CPU/内存测试需用户对指定 commit 单次授权。
 11. 汇总真正需要用户决策的 B0/B1 卡点，给出方案和推荐。
 
+### 9.1 2026-12-18 正式产品代码推进结果
+
+已完成从历史 POC 向正式 Rust Workspace 的第一批迁移与实现：
+
+1. 正式 workspace 包含 `crates/task-domain`、`crates/task-application`、`crates/identity-domain`、`crates/identity-application`；POC 目录仍保留为验证/适配层，不再作为产品核心代码唯一落点。
+2. 正式任务创建用例已支持员工自主创建和主管分配；授权、领域校验、负责人确定与原子仓储端口均已建立。
+3. Worker D1 任务仓储实现任务 + task.created 事件原子写入；主管分配时同批次写入站内通知；SQLite 事务测试覆盖成功与回滚。
+4. 正式身份领域实现用户生命周期、Session 校验、账号创建范围授权和直属汇报关系环检测；身份应用层提供 Session 认证服务。
+5. 正式 users/sessions migration 与 SQLite 约束测试已加入 Product Core CI；Worker D1 SessionRepository 已连接正式身份应用端口。
+6. 正式产品 CI Run `50216583317` 和 Worker Wasm CI Run `50216639113` 均通过。Session TokenHash 不派生 Debug；Worker 默认构建不包含模拟 Session 测试路由，隔离测试 feature 单独构建和检查。
+7. 当前仍未完成：Workers Free 真实 KDF CPU/内存/并发验证；RBAC A/B 决策；完整用户/团队/项目 D1 Schema；登录/登出/密码重置；正式任务 HTTP API 与 UI；远程 D1 migration 和部署。不得把当前状态描述为产品可用。
+
+后续队列按产品主计划继续：
+1. 完成身份应用层账号创建、Session 签发/撤销、认证失败限流与密码流程接口；KDF 实现保持在 BLK-001/BLK-013 安全门禁后。
+2. 继续完成 users/teams/team_members/projects/project_members/RBAC/audit 的 schema 与仓储；RBAC A/B 决策先隔离，不影响纯领域和接口端口工作。
+3. 将正式任务创建、进度更新、状态流转、查询服务接入 Worker API，并补权限范围和 D1 集成测试。
+4. 建立 Topcoat 正式 UI 页面与服务端表单/API，完成登录后工作台、任务列表、详情和创建页面。
+5. 继续统计、通知、审计、安全和 20–100 人场景验收。
+6. 任何远程 migration、部署或公网入口变更仍需针对指定 commit 和资源逐次授权。
+
 ## 10. 变更控制
 
 - 新发现的需求先更新 Spec，再实现。
