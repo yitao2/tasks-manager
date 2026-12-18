@@ -37,8 +37,7 @@ fn project_progress_uses_active_tasks_and_estimate_weighting() {
         },
     ];
 
-    let summary = calculate_project_progress(&samples)
-        .expect("有效项目任务应能计算项目进度");
+    let summary = calculate_project_progress(&samples).expect("有效项目任务应能计算项目进度");
     assert_eq!(summary.active_task_count, 3);
     assert_eq!(summary.completed_task_count, 1);
     assert_eq!(summary.cancelled_task_count, 1);
@@ -66,8 +65,7 @@ fn project_progress_marks_partial_estimate_coverage() {
         },
     ];
 
-    let summary = calculate_project_progress(&samples)
-        .expect("部分工时估算应能返回估算值和覆盖率");
+    let summary = calculate_project_progress(&samples).expect("部分工时估算应能返回估算值和覆盖率");
     assert_eq!(summary.active_task_count, 2);
     assert_eq!(summary.completed_task_count, 1);
     assert_eq!(summary.task_completion_percent, Some(50.0));
@@ -93,8 +91,7 @@ fn project_progress_without_estimates_returns_no_weighted_value() {
         },
     ];
 
-    let summary = calculate_project_progress(&samples)
-        .expect("没有工时估算时仍可计算任务数进度");
+    let summary = calculate_project_progress(&samples).expect("没有工时估算时仍可计算任务数进度");
     assert_eq!(summary.task_completion_percent, Some(0.0));
     assert_eq!(summary.estimate_coverage_percent, Some(0.0));
     assert_eq!(summary.weighted_progress_percent, None);
@@ -118,8 +115,7 @@ fn empty_or_only_cancelled_and_archived_projects_have_no_completion_ratio() {
         },
     ];
 
-    let summary = calculate_project_progress(&samples)
-        .expect("无有效任务的项目应返回空统计");
+    let summary = calculate_project_progress(&samples).expect("无有效任务的项目应返回空统计");
     assert_eq!(summary.active_task_count, 0);
     assert_eq!(summary.task_completion_percent, None);
     assert_eq!(summary.estimate_coverage_percent, None);
