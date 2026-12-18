@@ -188,3 +188,13 @@
 - 本地 Wrangler smoke 对通知写接口发送 `Origin: https://attacker.invalid` 与 `Sec-Fetch-Site: cross-site`，预期 403；验证 Topcoat 0.9 全局 OriginPolicy。
 - 同一接口发送当前 Worker Origin 与 `Sec-Fetch-Site: same-origin`，但不带 Session，预期 401；证明同源请求通过 Origin 层后仍由 Session 层执行认证。
 - 该 smoke 不替代真实浏览器 E2E，也不替代真实 Session 下的通知已读功能验证。
+
+
+### 6.10 任务创建与进展提交交互
+
+- 我的任务页面新增自主创建表单：团队从当前用户可访问的 GET /api/teams 动态加载；标题、描述、优先级、截止日期和预计工时由用户填写。
+- 第一轮表单仅开放自主创建，assignee_id 固定提交为空，由服务端按当前 Session 设置负责人；不允许客户端指定创建者或负责人。主管分配流程需在成员选择与授权交互完成后另行接入。
+- 任务详情页新增进度更新表单，提交任务 ID、详情读取时的 version、进度、工作内容、阻塞原因和下一步计划至 POST /api/tasks/progress。
+- 写入成功后重新读取任务详情与历史；版本冲突提示用户刷新后重试。所有写入仍由 Worker Session、OriginPolicy、任务 Scope 和乐观锁校验，前端按钮不构成授权边界。
+- 表单使用 DOM API 创建控件并通过 textContent 写入服务端文本，不使用服务端字段拼接 HTML；窄屏切换为单列布局。
+- 当前代码变更只涉及 JavaScript、CSS 和本规格文档；未修改 Rust 源码，因此本次不产生 Rustfmt 例外。CI 仍须执行 JS 语法检查、Worker 构建与本地 UI smoke。
