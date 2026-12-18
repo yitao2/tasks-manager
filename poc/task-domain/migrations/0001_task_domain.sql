@@ -106,6 +106,8 @@ CREATE TABLE task_events (
 
 CREATE INDEX idx_task_events_task_created
     ON task_events(task_id, created_at);
+CREATE INDEX idx_task_events_task_created_id
+    ON task_events(task_id, created_at DESC, id DESC);
 
 CREATE UNIQUE INDEX idx_task_events_first_completion
     ON task_events(task_id)
