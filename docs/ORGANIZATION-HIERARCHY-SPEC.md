@@ -48,8 +48,9 @@
 ## 5. 任务 reopen 权限
 
 - 全局系统管理员拥有跨资源 reopen 能力。
-- 团队任务：要求当前用户在任务团队 scope 下拥有 `task:reopen`。
-- 项目任务：要求当前用户在项目 scope 下拥有 `task:reopen:project`。
+- 团队 scope 的 `task:reopen` 可重新打开该团队内的任务，包括归属该团队的项目任务；要求当前用户仍是该团队有效成员。
+- 项目 scope 的 `task:reopen:project` 可重新打开该项目内的任务；要求当前用户同时是团队和项目有效成员。
+- 两种授权同时存在时，优先记录更具体的 project scope 代理来源；团队 scope 权限不能跨团队使用。
 - 代理人只有在代理授权明确包含对应 reopen permission 且 scope 匹配时才可执行。
 - 所有路径仍须校验用户 active、资源 active、成员关系有效、任务状态允许 reopen。
 - 缺少权限时 fail closed；不得只检查角色名称或 manager_id。
