@@ -14,12 +14,10 @@ use crate::{
     identity_repository::authenticate_current_session,
     manager_repository::D1ManagerChangeRepository,
 };
-use teamwork_identity_application::manager_management::{
-    ManagerChangeError, ManagerChangeService,
-};
+use teamwork_identity_application::manager_management::{ManagerChangeError, ManagerChangeService};
+use teamwork_identity_domain::SessionPurpose;
 use teamwork_identity_domain::account::ManagerRelationError;
 use web_time::{SystemTime, UNIX_EPOCH};
-use teamwork_identity_domain::SessionPurpose;
 
 path_param!(team_id: i64);
 path_param!(project_id: i64);
@@ -481,7 +479,6 @@ pub async fn list_project_members(
     ))
 }
 
-
 /// 修改直属上级 API 请求体。
 #[derive(Deserialize)]
 pub struct ChangeManagerBody {
@@ -585,24 +582,22 @@ pub async fn change_user_manager(
                 ManagerChangeError::InvalidIdentifier => {
                     (StatusCode::BAD_REQUEST, "invalid_manager_change")
                 }
-                ManagerChangeError::Forbidden => {
-                    (StatusCode::FORBIDDEN, "permission_denied")
-                }
+                ManagerChangeError::Forbidden => (StatusCode::FORBIDDEN, "permission_denied"),
                 ManagerChangeError::InvalidAuthorizationContext
                 | ManagerChangeError::InvalidRelation(ManagerRelationError::UnknownUser)
                 | ManagerChangeError::InvalidRelation(ManagerRelationError::UnknownManager) => {
                     (StatusCode::NOT_FOUND, "user_or_manager_not_found")
                 }
                 ManagerChangeError::InvalidRelation(
-                    ManagerRelationError::CycleDetected
-                    | ManagerRelationError::ExistingCycle,
+                    ManagerRelationError::CycleDetected | ManagerRelationError::ExistingCycle,
                 )
                 | ManagerChangeError::Conflict => {
                     (StatusCode::CONFLICT, "manager_relation_conflict")
                 }
-                ManagerChangeError::StorageUnavailable => {
-                    (StatusCode::SERVICE_UNAVAILABLE, "organization_service_unavailable")
-                }
+                ManagerChangeError::StorageUnavailable => (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "organization_service_unavailable",
+                ),
             };
             Ok(manager_change_error(status, code))
         }

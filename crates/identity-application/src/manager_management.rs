@@ -83,11 +83,7 @@ where
         reason: Option<&str>,
         now: i64,
     ) -> Result<(), ManagerChangeError> {
-        if actor_id <= 0
-            || user_id <= 0
-            || new_manager_id.is_some_and(|id| id <= 0)
-            || now < 0
-        {
+        if actor_id <= 0 || user_id <= 0 || new_manager_id.is_some_and(|id| id <= 0) || now < 0 {
             return Err(ManagerChangeError::InvalidIdentifier);
         }
 
@@ -110,11 +106,12 @@ where
             .map_err(map_repository_error)?;
         validate_manager_change(user_id, new_manager_id, &manager_graph)
             .map_err(ManagerChangeError::InvalidRelation)?;
-        let expected_manager_id = *manager_graph
-            .get(&user_id)
-            .ok_or(ManagerChangeError::InvalidRelation(
-                ManagerRelationError::UnknownUser,
-            ))?;
+        let expected_manager_id =
+            *manager_graph
+                .get(&user_id)
+                .ok_or(ManagerChangeError::InvalidRelation(
+                    ManagerRelationError::UnknownUser,
+                ))?;
         if expected_manager_id == new_manager_id {
             return Ok(());
         }
@@ -340,8 +337,7 @@ mod tests {
             },
         );
 
-        block_on(service.change(1, 5, Some(4), None, 500))
-            .expect("未变化的直属上级应幂等成功");
+        block_on(service.change(1, 5, Some(4), None, 500)).expect("未变化的直属上级应幂等成功");
         assert!(service.manager_repository.change.is_none());
     }
 }
