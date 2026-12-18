@@ -84,7 +84,19 @@ class TaskListScopeTests(unittest.TestCase):
             "limit": 50,
         }
         params.update(overrides)
-        return self.db.execute(self.query, params).fetchall()
+        return self.db.execute(
+            self.query,
+            (
+                params["actor_id"],
+                params["team_id"],
+                params["project_id"],
+                params["assignee_id"],
+                params["status"],
+                params["cursor_updated_at"],
+                params["cursor_id"],
+                params["limit"],
+            ),
+        ).fetchall()
 
     def test_team_scope_reads_all_tasks_in_the_authorized_team(self):
         rows = self.list_tasks(1)
