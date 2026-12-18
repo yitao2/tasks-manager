@@ -388,6 +388,17 @@ Commit message：
 5. 继续统计、通知、审计、安全和 20–100 人场景验收。
 6. 任何远程 migration、部署或公网入口变更仍需针对指定 commit 和资源逐次授权。
 
+
+### 9.4 2026-12-18 任务资源隔离与生命周期 API
+
+1. 正式任务 D1 migration 新增插入/更新触发器：团队必须有效；项目必须有效且属于任务团队；负责人必须是有效团队成员；项目任务负责人还必须是有效项目成员。SQLite 回归测试覆盖跨团队项目、无效团队成员、项目成员失效和更新绕过路径。
+2. 新增 `crates/task-domain/queries/task_list.sql`，按当前有效用户、global/team/project RBAC scope 在 SQL 层过滤任务；项目 scope 额外要求有效团队成员关系与有效项目成员关系；支持团队/项目/负责人/状态筛选、稳定复合游标分页和 100 条上限。
+3. 新增 SQLite 查询测试覆盖团队隔离、项目隔离、系统管理员范围、无权限用户、禁用账号、归档资源、筛选与游标分页。
+4. 任务 reopen 权限定义保留，但在 BLK-008 决策前不授予任何普通角色；临时仅系统管理员可通过全局管理权限重新打开终态任务。该默认拒绝策略不是最终产品规则。
+5. 主分支 Product Core Run `50239467389` 已通过格式、Rust 单测、Clippy、任务事务、身份/Session 与组织/RBAC migration 测试。Worker Run `50238665019` 已通过 Rustfmt、正式 Wasm 编译、Clippy、Topcoat Worker artifact build、空库全量 D1 migration 与 ledger 检查；该 run 验证了任务 D1 scope triggers 所在版本。
+6. 正式任务状态/进度 API 正在独立 Draft PR #1（`feature/task-lifecycle-api`）推进，包含 `POST /api/tasks/status` 与 `POST /api/tasks/progress`、D1 RBAC 授权策略和错误映射。当前分支 Product Core Run `50239621312` 已通过；Worker Run `50239621380` 的 Rustfmt 已通过，Wasm 编译仍在执行。PR 未合并、未部署。
+7. 下一步：完成 PR Worker CI；审查 D1TaskPolicy 的 scope/状态转换规则和路由发现；通过后将生命周期 API 合并主分支，再接入任务列表 GET API、查询应用端口与集成测试。远程 migration/部署仍受 BLK-005 逐次授权门禁约束。
+
 ## 10. 变更控制
 
 - 新发现的需求先更新 Spec，再实现。
