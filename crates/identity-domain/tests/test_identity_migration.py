@@ -41,6 +41,12 @@ class IdentityMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.insert_user(2, "alice", "alice")
 
+    def test_username_and_password_hash_must_not_be_empty(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_user(1, "  ", "empty-user")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_user(2, "No Hash", "no-hash", password_hash="  ")
+
     def test_email_is_unique_when_present_and_optional(self):
         self.insert_user(1, "Alice", "alice", email="alice@example.test")
         self.insert_user(2, "Bob", "bob")

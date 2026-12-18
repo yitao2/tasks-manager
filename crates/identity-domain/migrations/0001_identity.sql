@@ -3,11 +3,11 @@
 
 CREATE TABLE users (
     id INTEGER PRIMARY KEY,
-    username TEXT NOT NULL,
-    username_normalized TEXT NOT NULL UNIQUE,
+    username TEXT NOT NULL CHECK (length(trim(username)) > 0),
+    username_normalized TEXT NOT NULL UNIQUE CHECK (length(trim(username_normalized)) > 0),
     email TEXT,
     display_name TEXT NOT NULL CHECK (length(trim(display_name)) > 0),
-    password_hash TEXT NOT NULL,
+    password_hash TEXT NOT NULL CHECK (length(trim(password_hash)) > 0),
     status TEXT NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'active', 'disabled', 'archived')),
     force_password_reset INTEGER NOT NULL DEFAULT 1
