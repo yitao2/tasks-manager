@@ -545,3 +545,15 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 提交：`ab63d43828fabdf3c707bb455e5f0bbab49eeed3`（样式资源）、`a73c4b289acf2d0c769d9509309eedeefd12c80d`（Topcoat 页面）、`29365c8e1b97db335bcf724f3b364370ac5f83ce`（模块注册）。
 - 验证：Rustfmt Auto Fix Run `50263996959` 成功；Product Core Run `50263996991` 成功。Product Worker Run `50263997096` 尚在排队，等待同分支较早的 Worker artifact 构建 Run `50263138012` 结束；Auth Benchmark Run `50263997058` 尚在排队，较早的 Run `50263138178` 仍在 cargo-audit 安装步骤。
 - 状态：基础应用壳已提交，尚未取得本次提交的 Worker Wasm/Topcoat artifact/D1 migration ledger 完整验证；不标记为 UI 阶段完成。
+
+
+### 10.6 2026-12-18 核心工作台 API 接入与正式构建验收
+
+- 正式 Worker 新增 7 个 Topcoat 页面路由：工作台、我的任务、团队、项目、站内通知、账号与权限、统计分析。
+- 工作台接入个人统计 API；我的任务接入服务端状态筛选与复合游标分页；团队页面接入授权团队目录和按需成员工作量；项目页面接入授权项目目录和按需项目进度。
+- 所有页面只通过现有服务端 API 读取数据；浏览器不自行扩大资源范围；API 返回的文本使用 DOM textContent 写入，避免把数据字段解释为 HTML。
+- 当前只读页面已接入：任务、团队、项目。通知、账号管理和统计扩展页仍有功能待接入；任务写操作、通知已读操作尚未开放。
+- 认证门禁保持不变：没有有效 Session 或资源授权时，页面显示明确错误/空状态，不使用模拟身份或演示数据；尚未实现的登录和写操作不开放。
+- 最新代码基线：`08014817fe10150e55a064ed7d97c3db9bd4f115`。
+- 验证结果：Rustfmt Auto Fix Run `50265600041` 成功；Product Core Run `50265600043` 成功；Product Worker Run `50265600118` 成功，包含 Worker Wasm 编译、Wasm Clippy、Topcoat Cloudflare artifact 构建、全量 D1 migration fresh-db 初始化和 migration ledger 核验。
+- 不代表生产部署、浏览器 E2E 或 Cloudflare 远程 KDF 资源验收已完成；这些仍是后续独立验收项。

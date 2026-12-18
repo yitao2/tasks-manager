@@ -147,3 +147,14 @@
 - Product Core Run `50265414915`：成功。
 - Worker Run `50265414904` 在格式检查阶段失败，失败内容仅为 `ui.rs` 的 Rustfmt 差异；自动格式化随后已提交为 `6f094bbd120b6e0c5637bba5471cccc3a3c4e21a`。
 - 格式化提交后的自动 CI 运行显示 `action_required`，尚未执行 Worker Wasm 编译。因此 Topcoat 宏展开、Wasm 编译、Clippy、资产构建和 D1 migration 验证仍待重新验证。
+
+
+### 6.5 正式 Worker 构建结果更新
+
+- Product Worker Run `50265600118`：成功。
+- `cargo fmt --all -- --check`：成功。
+- `cargo check --target wasm32-unknown-unknown`：成功。
+- Worker Wasm Clippy：成功。
+- `topcoat-cloudflare build`：成功，确认 Topcoat 页面、CSS/JS asset 声明可进入正式 Worker 构建产物。
+- 全量 D1 migrations 在全新本地数据库执行：成功；migration ledger 核验：成功。
+- 本轮未执行 Cloudflare 远程部署、生产 D1 写入或公网发布。
