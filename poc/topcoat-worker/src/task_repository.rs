@@ -379,13 +379,27 @@ impl TaskCreationRepository for D1TaskRepository<'_> {
             .bind_refs([&actor_id, &event_created_at])
             .map_err(|_| TaskRepositoryError::Unavailable)?;
 
+        let needs_assignment_notification = task.source == TaskSource::ManagerAssigned;
+        let mut statements = vec![insert, finalize_number, created_event];
+        if needs_assignment_notification {
+            let recipient_id = D1Type::Text(assignee_id_value.as_str());
+            statements.push(
+                db.prepare(
+                    "INSERT INTO notifications (recipient_id, actor_id, task_id, event_id, notification_type, read_at, created_at) SELECT ?, ?, task_id, id, 'task_assigned', NULL, ? FROM task_events WHERE id = last_insert_rowid() AND changes() = 1",
+                )
+                .bind_refs([&recipient_id, &actor_id, &event_created_at])
+                .map_err(|_| TaskRepositoryError::Unavailable)?,
+            );
+        }
+
         let results = db
-            .batch(vec![insert, finalize_number, created_event])
+            .batch(statements)
             .into_send()
             .await
             .map_err(|_| TaskRepositoryError::Unavailable)?;
 
-        if results.len() != 3 || results.iter().any(|result| !result.success()) {
+        let expected_results = if needs_assignment_notification { 4 } else { 3 };
+        if results.len() != expected_results || results.iter().any(|result| !result.success()) {
             return Err(TaskRepositoryError::Unavailable);
         }
         for result in &results {

@@ -247,11 +247,11 @@ fn map_creation_repository_error(error: TaskRepositoryError) -> CreateTaskError 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use teamwork_task_domain::TaskStatus;
     use std::{
         future::Future,
         task::{Context, Poll, Waker},
     };
+    use teamwork_task_domain::TaskStatus;
 
     struct FakePolicy {
         grant: Result<TaskCreationGrant, TaskCreationPolicyError>,
