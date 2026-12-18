@@ -211,14 +211,15 @@ INSERT INTO permissions (id, permission_key, scope_type, description, created_at
     (17, 'project:manage_members', 'project', '管理授权项目成员', 0),
     (18, 'task:read:project', 'project', '读取授权项目任务', 0),
     (19, 'task:create:project', 'project', '在授权项目创建任务', 0),
-    (20, 'task:assign:project', 'project', '在授权项目分配任务', 0);
+    (20, 'task:assign:project', 'project', '在授权项目分配任务', 0),
+    (21, 'user:read:self', 'global', '读取本人账号资料', 0);
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)
 SELECT 1, id, 0 FROM permissions WHERE scope_type = 'global';
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)
 SELECT 2, id, 0 FROM permissions
-WHERE permission_key IN ('task:read', 'task:create', 'task:update:own');
+WHERE permission_key = 'user:read:self';
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)
 SELECT 3, id, 0 FROM permissions
