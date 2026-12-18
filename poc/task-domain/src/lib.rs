@@ -308,6 +308,138 @@ pub struct TaskEvent {
     pub created_at: i64,
 }
 
+/// 尚未持久化的任务事件草稿。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TaskEventDraft {
+    /// 关联任务 ID。
+    pub task_id: i64,
+    /// 执行操作的用户 ID。
+    pub actor_id: i64,
+    /// 事件类型。
+    pub event_type: TaskEventType,
+    /// 发生变化的字段名称。
+    pub field_name: Option<String>,
+    /// 变更前的值。
+    pub old_value: Option<String>,
+    /// 变更后的值。
+    pub new_value: Option<String>,
+    /// 操作原因。
+    pub reason: Option<String>,
+    /// 事件时间，UTC Unix 毫秒。
+    pub created_at: i64,
+}
+
+/// 任务事件生成失败原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TaskEventDerivationError {
+    /// 更新前后的任务 ID 不一致。
+    TaskIdMismatch,
+}
+
+/// 根据任务更新前后的快照生成追加式事件草稿。
+///
+/// 调用方必须先完成权限、状态转换和字段校验，再调用本函数；本函数只负责
+/// 将已接受的领域变更转换为稳定事件，不执行持久化或授权判断。
+pub fn derive_task_events(
+    before: &Task,
+    after: &Task,
+    actor_id: i64,
+    created_at: i64,
+    has_previous_completion: bool,
+    reason: Option<&str>,
+) -> Result<Vec<TaskEventDraft>, TaskEventDerivationError> {
+    if before.id != after.id {
+        return Err(TaskEventDerivationError::TaskIdMismatch);
+    }
+
+    let mut events = Vec::new();
+    let reason = reason
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
+
+    if before.status != after.status {
+        events.push(TaskEventDraft {
+            task_id: after.id,
+            actor_id,
+            event_type: TaskEventType::StatusChanged,
+            field_name: Some("status".to_owned()),
+            old_value: Some(before.status.as_str().to_owned()),
+            new_value: Some(after.status.as_str().to_owned()),
+            reason: reason.clone(),
+            created_at,
+        });
+
+        let lifecycle_event = match (before.status, after.status) {
+            (TaskStatus::Done, TaskStatus::InProgress)
+            | (TaskStatus::Cancelled, TaskStatus::Todo) => Some(TaskEventType::Reopened),
+            (_, TaskStatus::Done) => Some(if has_previous_completion {
+                TaskEventType::CompletedAgain
+            } else {
+                TaskEventType::CompletedFirst
+            }),
+            (_, TaskStatus::Blocked) => Some(TaskEventType::Blocked),
+            (TaskStatus::Blocked, _) => Some(TaskEventType::Unblocked),
+            (_, TaskStatus::Cancelled) => Some(TaskEventType::Cancelled),
+            _ => None,
+        };
+
+        if let Some(event_type) = lifecycle_event {
+            events.push(TaskEventDraft {
+                task_id: after.id,
+                actor_id,
+                event_type,
+                field_name: None,
+                old_value: None,
+                new_value: None,
+                reason: reason.clone(),
+                created_at,
+            });
+        }
+    }
+
+    if before.assignee_id != after.assignee_id {
+        events.push(TaskEventDraft {
+            task_id: after.id,
+            actor_id,
+            event_type: TaskEventType::Assigned,
+            field_name: Some("assignee_id".to_owned()),
+            old_value: Some(before.assignee_id.to_string()),
+            new_value: Some(after.assignee_id.to_string()),
+            reason: reason.clone(),
+            created_at,
+        });
+    }
+
+    if before.progress != after.progress {
+        events.push(TaskEventDraft {
+            task_id: after.id,
+            actor_id,
+            event_type: TaskEventType::ProgressUpdated,
+            field_name: Some("progress".to_owned()),
+            old_value: Some(before.progress.to_string()),
+            new_value: Some(after.progress.to_string()),
+            reason: reason.clone(),
+            created_at,
+        });
+    }
+
+    if before.due_date != after.due_date {
+        events.push(TaskEventDraft {
+            task_id: after.id,
+            actor_id,
+            event_type: TaskEventType::DueDateChanged,
+            field_name: Some("due_date".to_owned()),
+            old_value: before.due_date.clone(),
+            new_value: after.due_date.clone(),
+            reason,
+            created_at,
+        });
+    }
+
+    Ok(events)
+}
+
 /// 阻塞时长计算失败原因。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BlockedDurationError {
