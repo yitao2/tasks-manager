@@ -521,3 +521,13 @@ Commit message：
 - PR #1 head `95879944855a94510789dac78737eef5808e2e6b`：Product Core、Product Worker、Rustfmt Auto Fix 均 success；Auth Benchmark POC 仍在运行。Worker CI 已覆盖 Rustfmt、Wasm 构建、Wasm Clippy、Topcoat Worker artifact、0001–0009 空库 D1 migrations 和 migration ledger。
 - 下一执行顺序：认证/KDF 与账号创建闭环（不降低参数）；正式 Topcoat 页面与基础应用壳；任务列表/详情/时间线/写操作 UI；通知中心；组织与项目管理 UI；统计 UI；浏览器 E2E 与权限/安全验收；备份恢复与人工授权部署。
 - 任何 Rust 文件变更提交前必须执行 `cargo fmt --all`；每个 PR head 必须重新核验其自身 CI，不借用旧 SHA 的成功记录。
+
+
+### 10.6 2026-12-18 修正 UI 与认证 KDF 的依赖边界
+
+- 复核正式 Worker 路由与 UI 规格后，确认 KDF 实测只阻塞真实登录、初始凭据签发、首次改密和账号创建提交，不构成非认证 UI 开发的前置条件。
+- 修订 `docs/WEB-UI-IMPLEMENTATION-SPEC.md`：先推进应用壳、任务列表/详情/操作、组织与项目工作台、通知中心及管理页面；认证/KDF 作为并行工作线，不再阻塞上述页面的实现。
+- 安全边界保持不变：UI 不模拟身份、不使用假 Session、不在浏览器保存长期凭据；所有 API 继续由服务端 Session 与 RBAC 校验。登录入口和账号创建提交在真实 KDF/认证验收通过前保持关闭。
+- 当前 PR #1 head 为 `8e1c955aaaea5b26c205a23a0e5de295df1e6aae`。该 SHA 的 Product Core 与 Rustfmt Auto Fix 已通过；Product Worker 正在构建 Topcoat Worker artifact，后续本地 D1 migrations/ledger 尚未执行；Auth Benchmark POC 仍排队。每项结果均需按 SHA 重新核验。
+- 下一工作包：启动 Topcoat UI 基础应用壳和现有 API 页面实现；并行继续 KDF POC。不得等待 Auth Benchmark 才开始 UI。
+- Rust 代码提交前执行 `cargo fmt --all`，并对本次新 SHA 重新核验 Rustfmt、测试、Clippy、Wasm、Topcoat artifact 与 migrations。
