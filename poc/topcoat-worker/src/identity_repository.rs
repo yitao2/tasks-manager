@@ -41,40 +41,36 @@ struct SessionRow {
     force_password_reset: i64,
 }
 
-impl TryFrom<SessionRow> for SessionSnapshot {
-    type Error = SessionRepositoryError;
+fn convert_session_row(row: SessionRow) -> Result<SessionSnapshot, SessionRepositoryError> {
+    let token_hash: [u8; 32] = row
+        .token_hash
+        .try_into()
+        .map_err(|_| SessionRepositoryError::Unavailable)?;
+    let status = match row.user_status.as_str() {
+        "pending" => UserStatus::Pending,
+        "active" => UserStatus::Active,
+        "disabled" => UserStatus::Disabled,
+        "archived" => UserStatus::Archived,
+        _ => return Err(SessionRepositoryError::Unavailable),
+    };
 
-    fn try_from(row: SessionRow) -> Result<Self, Self::Error> {
-        let token_hash: [u8; 32] = row
-            .token_hash
-            .try_into()
-            .map_err(|_| SessionRepositoryError::Unavailable)?;
-        let status = match row.user_status.as_str() {
-            "pending" => UserStatus::Pending,
-            "active" => UserStatus::Active,
-            "disabled" => UserStatus::Disabled,
-            "archived" => UserStatus::Archived,
-            _ => return Err(SessionRepositoryError::Unavailable),
-        };
-
-        Ok(Self {
-            session: SessionRecord {
-                id: row.session_id,
-                user_id: row.user_id,
-                token_hash,
-                auth_version: row.session_auth_version,
-                expires_at: row.expires_at,
-                revoked_at: row.revoked_at,
-                created_at: row.created_at,
-                last_seen_at: row.last_seen_at,
-            },
-            user: UserAuthState {
-                status,
-                auth_version: row.user_auth_version,
-                force_password_reset: row.force_password_reset != 0,
-            },
-        })
-    }
+    Ok(SessionSnapshot {
+        session: SessionRecord {
+            id: row.session_id,
+            user_id: row.user_id,
+            token_hash,
+            auth_version: row.session_auth_version,
+            expires_at: row.expires_at,
+            revoked_at: row.revoked_at,
+            created_at: row.created_at,
+            last_seen_at: row.last_seen_at,
+        },
+        user: UserAuthState {
+            status,
+            auth_version: row.user_auth_version,
+            force_password_reset: row.force_password_reset != 0,
+        },
+    })
 }
 
 impl SessionRepository for D1SessionRepository<'_> {
@@ -99,7 +95,7 @@ impl SessionRepository for D1SessionRepository<'_> {
             .await
             .map_err(|_| SessionRepositoryError::Unavailable)?;
 
-        row.map(SessionSnapshot::try_from).transpose()
+        row.map(convert_session_row).transpose()
     }
 }
 
