@@ -389,6 +389,7 @@ mod tests {
         previous_completion: bool,
         commit_error: Option<TaskRepositoryError>,
         committed: Option<(i64, Task, Vec<TaskEventDraft>)>,
+        progress_committed: Option<(i64, Task, TaskUpdateDraft, Vec<TaskEventDraft>)>,
     }
 
     impl TaskRepository for FakeRepository {
@@ -426,17 +427,18 @@ mod tests {
             &mut self,
             _expected_version: i64,
             updated_task: Task,
-            _update: TaskUpdateDraft,
-            _events: Vec<TaskEventDraft>,
+            update: TaskUpdateDraft,
+            events: Vec<TaskEventDraft>,
         ) -> Result<Task, TaskRepositoryError> {
             if let Some(error) = self.commit_error {
                 return Err(error);
             }
+            self.progress_committed = Some((_expected_version, updated_task.clone(), update, events));
             Ok(updated_task)
         }
     }
 
-    fn task(status: TaskStatus, progress: u8) -> Task {
+    fn task(status: TaskStatus, progress: u8) {
         Task {
             id: 7,
             task_no: "TW-0007".to_owned(),
@@ -474,6 +476,7 @@ mod tests {
                 previous_completion: false,
                 commit_error: None,
                 committed: None,
+                progress_committed: None,
             },
             FakePolicy { grant },
         )
@@ -530,6 +533,17 @@ mod tests {
         .expect("合法进展应提交");
         assert_eq!(updated.progress, 60);
         assert_eq!(updated.version, 4);
+        let committed = progress_service.repository.progress_committed.as_ref().unwrap();
+        assert_eq!(committed.0, 3);
+        assert_eq!(committed.1.progress, 60);
+        assert_eq!(committed.2.content, "已完成接口联调");
+        assert_eq!(committed.2.blocker.as_deref(), Some("等待测试环境"));
+        assert_eq!(committed.2.next_step.as_deref(), Some("补充回归测试"));
+        assert_eq!(committed.3.len(), 1);
+        assert_eq!(
+            committed.3[0].event_type,
+            TaskEventType::ProgressUpdated,
+        );
 
         let mut empty = service(
             task(TaskStatus::InProgress, 30),
