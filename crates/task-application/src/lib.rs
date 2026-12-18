@@ -3,6 +3,8 @@
 //! 本 crate 编排身份授权、领域规则和仓储事务边界；不依赖 Workers、D1 或 HTTP 框架。
 //! 具体运行时通过 TaskRepository 实现 D1 Batch 原子写入。
 
+pub mod creation;
+
 use teamwork_task_domain::{
     ProgressError, Task, TaskEventDraft, TaskStatus, TaskUpdateDraft, TransitionError,
     derive_task_events, validate_progress, validate_transition,
