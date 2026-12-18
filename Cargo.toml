@@ -4,6 +4,13 @@ members = [
     "crates/task-domain",
     "crates/task-application",
 ]
+exclude = [
+    "poc/account-domain",
+    "poc/auth-benchmark",
+    "poc/task-application",
+    "poc/task-domain",
+    "poc/topcoat-worker",
+]
 
 [workspace.package]
 edition = "2024"
