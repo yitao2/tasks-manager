@@ -241,7 +241,9 @@ fn specification_rejects_invalid_blocked_event_sequences() {
 
 #[test]
 fn specification_rejects_blocked_duration_integer_overflow() {
-    use teamwork_task_domain::{BlockedDurationError, TaskEventType, calculate_blocked_duration_ms};
+    use teamwork_task_domain::{
+        BlockedDurationError, TaskEventType, calculate_blocked_duration_ms,
+    };
 
     let events = [
         task_event(10, TaskEventType::Blocked, i64::MIN),
