@@ -101,7 +101,7 @@ Workers Logs 的时间字段会向下取整到整数毫秒；低于 1 ms 的 CPU
 - 用户已明确授权对当前 `feature/task-lifecycle-api` 分支上的认证 Benchmark POC 执行一次 Wrangler Remote Dev 验证。
 - 已新增手动工作流 `.github/workflows/auth-benchmark-remote.yml`。工作流只在 `workflow_dispatch` 且 `confirm_remote_test=true` 时运行；默认不执行。
 - 工作流先检查 `workers_dev=false`、`preview_urls=false`，并拒绝任何 D1/KV/R2/Durable Objects 绑定；只构建 `poc/auth-benchmark`，只使用源码内合成密码与 salt。
-- 工作流启动 `wrangler dev --remote`，分别对 Argon2id、scrypt、PBKDF2-WebCrypto 执行并发度 1/2/5/10 的请求采样，停止 Wrangler 进程后再查询 Cloudflare Analytics。
+- 工作流启动 `wrangler dev --remote`，分别为 Argon2id、scrypt、PBKDF2-WebCrypto 启动独立临时 Remote Dev 会话，以首个 KDF 请求作为冷启动样本，再执行并发度 1/2/5/10 的请求采样，停止 Wrangler 进程后再查询 Cloudflare Analytics。
 - Cloudflare Analytics 查询包含 CPU P50/P95/P99、Wall P50/P95/P99、最大 CPU、V8 isolate memory 和 Wasm memory。若未返回匹配的临时 Worker 记录，必须将对应指标标记为未测量。
 - Wrangler 所需 Secret：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。现有 `CLOUDFLARE_API_TOKEN` 同时用于 Analytics 查询；若该 Token 没有 `Account Analytics:Read`，需另建 `CLOUDFLARE_ANALYTICS_API_TOKEN` Secret，并仅授予 `Account Analytics:Read`。Wrangler Token 最小需要 `Workers Scripts:Edit`。不得授予 D1/KV/R2 写权限。
 - 远程执行前仍需在 GitHub Actions 手动启动本工作流并勾选 `confirm_remote_test`。此步骤仅启动已获授权的一次性测试，不代表生产部署授权。
