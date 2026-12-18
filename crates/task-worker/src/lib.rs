@@ -3,6 +3,8 @@
 mod app;
 /// D1 身份与 Session 访问适配器。
 pub mod identity_repository;
+/// D1 统一 RBAC 权限查询仓储。
+pub mod authorization_repository;
 /// D1 任务仓储适配器。
 pub mod task_repository;
 
