@@ -136,7 +136,12 @@ mod tests {
     #[test]
     fn active_user_can_use_business_session() {
         assert_eq!(
-            validate_session(&session(), active_user(), 2_000, SessionPurpose::BusinessApi),
+            validate_session(
+                &session(),
+                active_user(),
+                2_000,
+                SessionPurpose::BusinessApi
+            ),
             Ok(())
         );
     }
@@ -150,7 +155,12 @@ mod tests {
             Err(SessionValidationError::Revoked)
         );
         assert_eq!(
-            validate_session(&session(), active_user(), 10_000, SessionPurpose::BusinessApi),
+            validate_session(
+                &session(),
+                active_user(),
+                10_000,
+                SessionPurpose::BusinessApi
+            ),
             Err(SessionValidationError::Expired)
         );
     }
@@ -158,7 +168,10 @@ mod tests {
     #[test]
     fn disabled_and_archived_users_are_rejected() {
         for status in [UserStatus::Disabled, UserStatus::Archived] {
-            let user = UserAuthState { status, ..active_user() };
+            let user = UserAuthState {
+                status,
+                ..active_user()
+            };
             assert_eq!(
                 validate_session(&session(), user, 2_000, SessionPurpose::BusinessApi),
                 Err(SessionValidationError::UserInactive)
@@ -168,7 +181,10 @@ mod tests {
 
     #[test]
     fn auth_version_change_invalidates_existing_sessions() {
-        let user = UserAuthState { auth_version: 4, ..active_user() };
+        let user = UserAuthState {
+            auth_version: 4,
+            ..active_user()
+        };
         assert_eq!(
             validate_session(&session(), user, 2_000, SessionPurpose::BusinessApi),
             Err(SessionValidationError::AuthVersionMismatch)

@@ -3,7 +3,7 @@
 //! 本 crate 编排 Session 持久化读取和身份有效性校验；不实现密码 KDF 或平台 Cookie。
 
 use teamwork_identity_domain::{
-    SessionPurpose, SessionRecord, SessionValidationError, UserAuthState, validate_session,
+    SessionPurpose, SessionRecord, UserAuthState, validate_session,
 };
 
 /// 从同一一致性读取中取得的会话及用户认证状态。
