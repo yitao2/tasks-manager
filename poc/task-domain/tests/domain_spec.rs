@@ -108,3 +108,57 @@ fn specification_rejects_invalid_task_drafts() {
         Ok(())
     );
 }
+
+#[test]
+fn specification_validates_task_schedule_dates_and_order() {
+    use teamwork_task_domain::{
+        TaskSchedule, TaskScheduleError, validate_task_schedule,
+    };
+
+    assert_eq!(
+        validate_task_schedule(&TaskSchedule {
+            start_date: Some("2026-12-18"),
+            due_date: Some("2026-12-18"),
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        validate_task_schedule(&TaskSchedule {
+            start_date: Some("2026-12-18"),
+            due_date: Some("2026-12-19"),
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        validate_task_schedule(&TaskSchedule {
+            start_date: Some("2026-12-20"),
+            due_date: Some("2026-12-19"),
+        }),
+        Err(TaskScheduleError::StartAfterDueDate)
+    );
+    assert_eq!(
+        validate_task_schedule(&TaskSchedule {
+            start_date: Some("2026-02-30"),
+            due_date: Some("2026-03-01"),
+        }),
+        Err(TaskScheduleError::InvalidStartDate(
+            teamwork_task_domain::DateError::OutOfRange
+        ))
+    );
+    assert_eq!(
+        validate_task_schedule(&TaskSchedule {
+            start_date: None,
+            due_date: Some("2026-02-30"),
+        }),
+        Err(TaskScheduleError::InvalidDueDate(
+            teamwork_task_domain::DateError::OutOfRange
+        ))
+    );
+    assert_eq!(
+        validate_task_schedule(&TaskSchedule {
+            start_date: None,
+            due_date: None,
+        }),
+        Ok(())
+    );
+}
