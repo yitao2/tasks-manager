@@ -832,6 +832,68 @@ class TaskDomainMigrationTests(unittest.TestCase):
             " ".join(row[3] for row in history_plan),
         )
 
+    def test_task_update_history_has_team_scope_stable_cursor_and_archived_visibility(self):
+        self.db.execute("INSERT INTO teams(id) VALUES (11)")
+        self.insert_task(task_no="T-001", archived_at=5)
+        self.insert_task(task_no="T-002", team_id=11)
+        self.db.executemany(
+            "INSERT INTO task_updates(task_id, author_id, progress_before, progress_after, content, created_at) VALUES (1, 1, 0, 10, ?, ?)",
+            [("第一次进展", 100), ("第二次进展", 200), ("第三次进展", 200)],
+        )
+        self.db.execute(
+            "INSERT INTO task_updates(task_id, author_id, progress_before, progress_after, content, created_at) VALUES (2, 1, 0, 20, '其他团队', 300)"
+        )
+
+        query_dir = Path(__file__).parents[1] / "queries"
+        query = (query_dir / "task_update_history.sql").read_text(encoding="utf-8")
+        first_page = self.db.execute(
+            query,
+            (1, 10, None, None, None, None, 2),
+        ).fetchall()
+        self.assertEqual(
+            [row[5] for row in first_page],
+            ["第三次进展", "第二次进展"],
+        )
+        second_page = self.db.execute(
+            query,
+            (
+                1,
+                10,
+                first_page[-1][8],
+                first_page[-1][8],
+                first_page[-1][8],
+                first_page[-1][0],
+                2,
+            ),
+        ).fetchall()
+        self.assertEqual([row[5] for row in second_page], ["第一次进展"])
+        self.assertEqual(
+            self.db.execute(
+                query,
+                (1, 11, None, None, None, None, 10),
+            ).fetchall(),
+            [],
+        )
+        self.assertEqual(
+            self.db.execute(
+                query,
+                (2, 11, None, None, None, None, 10),
+            ).fetchall()[0][5],
+            "其他团队",
+        )
+
+    def test_task_update_history_uses_expected_index(self):
+        query_dir = Path(__file__).parents[1] / "queries"
+        query = (query_dir / "task_update_history.sql").read_text(encoding="utf-8")
+        plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + query,
+            (1, 10, None, None, None, None, 20),
+        ).fetchall()
+        self.assertIn(
+            "idx_task_updates_task_created_id",
+            " ".join(row[3] for row in plan),
+        )
+
     def test_task_events_are_append_only(self):
         self.insert_task()
         self.db.execute(
