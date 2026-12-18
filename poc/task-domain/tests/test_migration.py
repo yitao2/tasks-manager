@@ -181,6 +181,10 @@ class TaskDomainMigrationTests(unittest.TestCase):
                 "INSERT INTO notifications(recipient_id, actor_id, task_id, event_id, notification_type, created_at) "
                 "VALUES (2, 1, 1, 1, 'notification.injected', 1)"
             )
+        self.db.execute(
+            "INSERT INTO notifications(recipient_id, actor_id, task_id, event_id, notification_type, created_at) "
+            "VALUES (2, 1, 1, 1, 'task_reopened', 2)"
+        )
 
     def test_task_event_type_uses_domain_allowlist(self):
         self.insert_task()
