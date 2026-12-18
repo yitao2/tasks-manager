@@ -2,6 +2,9 @@
 //!
 //! 本 crate 只定义账号生命周期和 Session 有效性，不依赖密码 KDF、Workers、D1 或 UI。
 
+/// 账号创建授权与汇报关系领域规则。
+pub mod account;
+
 /// 用户账号生命周期状态。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UserStatus {
