@@ -17,7 +17,7 @@
 - cancelled -> todo 时将进度重置为 0，并生成进度变更事件。
 - 进入 done 时校验进度必须为 100，并记录最近完成时间。
 - Repository 必须使用单个 D1 Batch 条件更新任务并追加全部事件；Cloudflare 实现位于 `poc/topcoat-worker/src/task_repository.rs`，Worker Wasm cargo check 与 Clippy 已通过。当前尚未完成 Wrangler D1 本地运行时集成测试。
-- 当前仅实现状态变更用例；任务创建、进度更新、通知写入和 HTTP API 尚未实现。通知收件人规则待 `docs/NOTIFICATION-SPEC.md` 冻结后再接入。
+- 已实现状态变更与进展提交用例。进展提交会校验非空内容、当前状态对应的进度不变量，并要求仓储原子写入任务进度、task_updates 和 task_events。通知写入与 HTTP API 尚未实现；通知接收人映射仍需按通知 Spec 接入。
 - Wrangler D1 运行时集成依赖账号/组织基础表迁移，见 `docs/EXECUTION-BLOCKERS.md` 的 BLK-014；不得重复创建 users/teams/projects 基础表。
 
 ## 验收
