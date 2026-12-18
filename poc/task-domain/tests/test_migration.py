@@ -273,6 +273,96 @@ class TaskDomainMigrationTests(unittest.TestCase):
             ],
         )
 
+    def test_notification_queries_enforce_recipient_scope_and_idempotent_read(self):
+        self.insert_task(task_no="T-001")
+        event_ids = []
+        for created_at in (100, 200, 150):
+            cursor = self.db.execute(
+                "INSERT INTO task_events(task_id, actor_id, event_type, created_at) "
+                "VALUES (1, 1, 'task.created', ?)",
+                (created_at,),
+            )
+            event_ids.append(cursor.lastrowid)
+
+        self.db.executemany(
+            "INSERT INTO notifications "
+            "(recipient_id, actor_id, task_id, event_id, notification_type, created_at) "
+            "VALUES (?, 1, 1, ?, 'task_progress_updated', ?)",
+            [
+                (1, event_ids[0], 100),
+                (1, event_ids[1], 200),
+                (2, event_ids[2], 150),
+            ],
+        )
+
+        query_dir = Path(__file__).parents[1] / "queries"
+        list_query = (query_dir / "notification_list.sql").read_text(
+            encoding="utf-8"
+        )
+        first_page = self.db.execute(
+            list_query,
+            (1, None, None, None, None, 1),
+        ).fetchall()
+        self.assertEqual(len(first_page), 1)
+        self.assertEqual(first_page[0][6], 200)
+
+        second_page = self.db.execute(
+            list_query,
+            (
+                1,
+                first_page[0][6],
+                first_page[0][6],
+                first_page[0][6],
+                first_page[0][0],
+                10,
+            ),
+        ).fetchall()
+        self.assertEqual([row[6] for row in second_page], [100])
+
+        other_user = self.db.execute(
+            list_query,
+            (2, None, None, None, None, 10),
+        ).fetchall()
+        self.assertEqual([row[6] for row in other_user], [150])
+
+        unread_query = (query_dir / "notification_unread_count.sql").read_text(
+            encoding="utf-8"
+        )
+        self.assertEqual(
+            self.db.execute(unread_query, (1,)).fetchone()[0],
+            2,
+        )
+        self.assertEqual(
+            self.db.execute(unread_query, (2,)).fetchone()[0],
+            1,
+        )
+
+        mark_read = (query_dir / "notification_mark_read.sql").read_text(
+            encoding="utf-8"
+        )
+        self.assertEqual(
+            self.db.execute(mark_read, (300, first_page[0][0], 2)).rowcount,
+            0,
+        )
+        self.assertIsNone(
+            self.db.execute(
+                "SELECT read_at FROM notifications WHERE id=?",
+                (first_page[0][0],),
+            ).fetchone()[0]
+        )
+        self.assertEqual(
+            self.db.execute(mark_read, (300, first_page[0][0], 1)).rowcount,
+            1,
+        )
+        self.assertEqual(
+            self.db.execute(mark_read, (400, first_page[0][0], 1)).rowcount,
+            0,
+        )
+        self.assertEqual(
+            self.db.execute(unread_query, (1,)).fetchone()[0],
+            1,
+        )
+
     def test_team_member_workload_excludes_completed_cancelled_and_other_teams(self):
         self.db.execute("INSERT INTO teams(id) VALUES (11)")
         self.insert_task(task_no="T-001", assignee_id=1, estimate_minutes=60)
@@ -568,6 +658,33 @@ class TaskDomainMigrationTests(unittest.TestCase):
         ).fetchall()
         workload_details = " ".join(row[3] for row in workload_plan)
         self.assertIn("idx_tasks_team_assignee_status", workload_details)
+
+        notification_list = (query_dir / "notification_list.sql").read_text(
+            encoding="utf-8"
+        )
+        notification_list_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + notification_list,
+            (1, None, None, None, None, 20),
+        ).fetchall()
+        notification_list_details = " ".join(
+            row[3] for row in notification_list_plan
+        )
+        self.assertIn("idx_notifications_recipient_created", notification_list_details)
+
+        notification_unread = (
+            query_dir / "notification_unread_count.sql"
+        ).read_text(encoding="utf-8")
+        notification_unread_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + notification_unread,
+            (1,),
+        ).fetchall()
+        notification_unread_details = " ".join(
+            row[3] for row in notification_unread_plan
+        )
+        self.assertIn(
+            "idx_notifications_recipient_read_created",
+            notification_unread_details,
+        )
 
     def test_team_task_list_uses_authorized_scope_and_stable_cursor_pagination(self):
         self.db.execute("INSERT INTO teams(id) VALUES (11)")
