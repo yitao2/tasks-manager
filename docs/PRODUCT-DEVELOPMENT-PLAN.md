@@ -590,3 +590,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 远程验证已并入现有 `.github/workflows/teamwork-poc.yml` 手动工作流，分支版本增加 `confirm_remote_test` 输入和独立 job；执行时必须选择 `feature/task-lifecycle-api`，设置 `confirm_remote_test=true`，保持 `confirm_deploy=false`。
 - 该 job 依赖既有 `build-and-test` 本地 POC 验收；它不会运行 `deploy-phase0`，不会对 Phase 0 D1 执行迁移或部署正式 Worker。
 - 尚需在 GitHub Actions Secrets 配置 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 并手动启动工作流。用户已授权远程测试，但该 job 尚未执行；不能把 KDF 的 Workers CPU/内存性能视为已验收。
+### 10.11 Wrangler 本地运行时兼容日期修正
+
+- 最新 Product Worker Run `50270423364` 的 Rustfmt、Wasm 检查、Clippy、Topcoat artifact build 均通过；本地 Wrangler Smoke 在启动运行时阶段失败。
+- 根因不是业务代码：Worker 配置使用 `2026-12-18`，而该 CI 固定 Wrangler 所捆绑的 workerd 仅支持到 `2026-10-03`，因此运行时拒绝启动。
+- 已将正式 Worker 与认证 KDF POC 的 `compatibility_date` 统一调整为 `2026-10-03`，不修改密码算法参数，也不影响 Cloudflare 生产部署授权边界。
+- 最新修正提交：`a45b316b75c6754a583073b56d18cab8f736a206`（正式 Worker）、`16595e00141eaa4bcec78de3ad6104204001698a`（KDF POC）。等待最新 CI 复验。
