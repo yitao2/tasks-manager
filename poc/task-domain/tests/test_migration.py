@@ -266,6 +266,51 @@ class TaskDomainMigrationTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual([row[1] for row in filtered], ["T-002"])
 
+    def test_project_task_list_requires_team_and_project_scope(self):
+        self.db.execute("INSERT INTO teams(id) VALUES (11)")
+        self.insert_task(task_no="T-001", updated_at=100)
+        self.insert_task(
+            task_no="T-002",
+            status="in_progress",
+            progress=10,
+            updated_at=200,
+        )
+        self.insert_task(task_no="T-003", team_id=11, updated_at=300)
+        self.insert_task(task_no="T-004", archived_at=5, updated_at=400)
+
+        query = (
+            Path(__file__).parents[1]
+            / "queries"
+            / "project_task_list.sql"
+        ).read_text(encoding="utf-8")
+        first_page = self.db.execute(
+            query,
+            (10, 20, None, None, None, None, None, None, 1),
+        ).fetchall()
+        self.assertEqual([row[1] for row in first_page], ["T-002"])
+
+        second_page = self.db.execute(
+            query,
+            (
+                10,
+                20,
+                None,
+                None,
+                first_page[-1][9],
+                first_page[-1][9],
+                first_page[-1][9],
+                first_page[-1][0],
+                10,
+            ),
+        ).fetchall()
+        self.assertEqual([row[1] for row in second_page], ["T-001"])
+
+        other_team_rows = self.db.execute(
+            query,
+            (11, 20, None, None, None, None, None, None, 10),
+        ).fetchall()
+        self.assertEqual([row[1] for row in other_team_rows], ["T-003"])
+
     def test_task_queries_use_expected_scope_indexes(self):
         query_dir = Path(__file__).parents[1] / "queries"
         project_progress = (query_dir / "project_progress.sql").read_text(
