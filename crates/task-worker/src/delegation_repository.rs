@@ -8,7 +8,7 @@ use worker::{
 use teamwork_identity_application::delegation_management::{
     DelegationRepository, DelegationRepositoryError,
 };
-use teamwork_identity_domain::authorization::ResourceScope;
+use teamwork_identity_domain::{authorization::ResourceScope, delegation::DelegationDecision};
 
 /// 使用 D1 原子创建/撤销代理授权并写入不可变审计事件的仓储。
 pub struct D1DelegationRepository<'a> {
@@ -30,15 +30,15 @@ struct DelegationIdRow {
 impl DelegationRepository for D1DelegationRepository<'_> {
     async fn create_delegation_atomic(
         &mut self,
-        delegator_id: i64,
-        delegatee_id: i64,
-        permission_key: &str,
-        scope: ResourceScope,
-        starts_at: i64,
-        expires_at: i64,
+        decision: DelegationDecision,
         now: i64,
     ) -> Result<i64, DelegationRepositoryError> {
-        let (scope_type, scope_id_value) = match scope {
+        let delegator_id = decision.delegator_id;
+        let delegatee_id = decision.delegatee_id;
+        let permission_key = decision.permission_key.as_str();
+        let starts_at = decision.starts_at;
+        let expires_at = decision.expires_at;
+        let (scope_type, scope_id_value) = match decision.scope {
             ResourceScope::Team(id) if id > 0 => ("team", id),
             ResourceScope::Project(id) if id > 0 => ("project", id),
             _ => return Err(DelegationRepositoryError::Conflict),

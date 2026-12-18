@@ -4,7 +4,7 @@
 ALTER TABLE permissions ADD COLUMN delegable INTEGER NOT NULL DEFAULT 0 CHECK (delegable IN (0, 1));
 
 UPDATE permissions SET delegable = 1 WHERE permission_key IN (
-    'task:manage', 'task:assign', 'task:reopen', 'task:review', 'task:reopen:project'
+    'task:manage', 'task:assign', 'task:assign:project', 'task:reopen', 'task:review', 'task:reopen:project'
 );
 
 INSERT INTO permissions (id, permission_key, scope_type, description, created_at, delegable) VALUES

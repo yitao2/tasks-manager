@@ -3,7 +3,7 @@ use crate::authorization::{AuthorizationSnapshot, ResourceScope, ScopedPermissio
 
 /// 判断权限是否属于第一版允许委派的任务操作白名单。
 pub fn is_delegable_permission(permission_key: &str) -> bool {
-    matches!(permission_key, "task:manage" | "task:assign" | "task:reopen" | "task:review" | "task:reopen:project")
+    matches!(permission_key, "task:manage" | "task:assign" | "task:assign:project" | "task:reopen" | "task:review" | "task:reopen:project")
 }
 
 /// 创建权限代理时的策略失败原因。
@@ -19,6 +19,23 @@ pub enum DelegationPolicyError {
     InvalidTimeWindow,
     /// 操作者缺少同 Scope 的直接权限或代理授权权限。
     PermissionDenied,
+}
+
+/// 创建权限代理的命令；被代理人必须是当前已认证操作者。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CreateDelegationCommand {
+    /// 被代理的管理者 ID。
+    pub delegator_id: i64,
+    /// 获得临时权限的代理人 ID。
+    pub delegatee_id: i64,
+    /// 被委派的权限标识。
+    pub permission_key: String,
+    /// 权限生效的精确资源范围。
+    pub scope: ResourceScope,
+    /// 生效时间，UTC Unix 毫秒。
+    pub starts_at: i64,
+    /// 到期时间，UTC Unix 毫秒。
+    pub expires_at: i64,
 }
 
 /// 已通过领域策略校验的代理授权决策。
@@ -41,14 +58,15 @@ pub struct DelegationDecision {
 /// 校验创建代理授权的请求；仅允许操作者委派自己在相同 Scope 直接持有的权限。
 pub fn authorize_delegation(
     authorization: &AuthorizationSnapshot,
-    actor_id: i64,
-    delegatee_id: i64,
-    permission_key: &str,
-    scope: ResourceScope,
-    starts_at: i64,
-    expires_at: i64,
+    command: &CreateDelegationCommand,
     now: i64,
 ) -> Result<DelegationDecision, DelegationPolicyError> {
+    let actor_id = command.delegator_id;
+    let delegatee_id = command.delegatee_id;
+    let permission_key = command.permission_key.as_str();
+    let scope = command.scope;
+    let starts_at = command.starts_at;
+    let expires_at = command.expires_at;
     if actor_id <= 0 || delegatee_id <= 0 || actor_id == delegatee_id || now < 0 {
         return Err(DelegationPolicyError::InvalidIdentifier);
     }
@@ -232,9 +250,9 @@ mod tests {
     #[test]
     fn manager_can_delegate_only_direct_permission_within_exact_scope() {
         let auth = AuthorizationSnapshot { user_id: 2, permissions: direct() };
-        assert!(authorize_delegation(&auth, 2, 4, "task:manage", ResourceScope::Team(10), 200, 400, 150).is_ok());
+        assert!(authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "task:manage".into(), scope: ResourceScope::Team(10), starts_at: 200, expires_at: 400 }, 150).is_ok());
         assert_eq!(
-            authorize_delegation(&auth, 2, 4, "task:manage", ResourceScope::Team(20), 200, 400, 150),
+            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "task:manage".into(), scope: ResourceScope::Team(20), starts_at: 200, expires_at: 400 }, 150),
             Err(DelegationPolicyError::PermissionDenied)
         );
     }
@@ -243,11 +261,11 @@ mod tests {
     fn global_and_non_allowlisted_permissions_are_rejected() {
         let auth = AuthorizationSnapshot { user_id: 2, permissions: direct() };
         assert_eq!(
-            authorize_delegation(&auth, 2, 4, "system:admin", ResourceScope::Team(10), 200, 400, 150),
+            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "system:admin".into(), scope: ResourceScope::Team(10), starts_at: 200, expires_at: 400 }, 150),
             Err(DelegationPolicyError::PermissionNotDelegable)
         );
         assert_eq!(
-            authorize_delegation(&auth, 2, 4, "task:manage", ResourceScope::Global, 200, 400, 150),
+            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "task:manage".into(), scope: ResourceScope::Global, starts_at: 200, expires_at: 400 }, 150),
             Err(DelegationPolicyError::InvalidScope)
         );
     }
@@ -256,11 +274,11 @@ mod tests {
     fn delegatee_cannot_be_self_and_window_must_be_future_and_nonempty() {
         let auth = AuthorizationSnapshot { user_id: 2, permissions: direct() };
         assert_eq!(
-            authorize_delegation(&auth, 2, 2, "task:manage", ResourceScope::Team(10), 200, 400, 150),
+            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 2, permission_key: "task:manage".into(), scope: ResourceScope::Team(10), starts_at: 200, expires_at: 400 }, 150),
             Err(DelegationPolicyError::InvalidIdentifier)
         );
         assert_eq!(
-            authorize_delegation(&auth, 2, 4, "task:manage", ResourceScope::Team(10), 100, 400, 150),
+            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "task:manage".into(), scope: ResourceScope::Team(10), starts_at: 100, expires_at: 400 }, 150),
             Err(DelegationPolicyError::InvalidTimeWindow)
         );
     }

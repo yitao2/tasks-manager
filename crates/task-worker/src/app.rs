@@ -321,10 +321,15 @@ pub async fn create_delegation(
         D1AuthorizationRepository::new(cx),
         D1DelegationRepository::new(cx),
     );
-    match service.create(
-        session.user_id, input.delegatee_id, &input.permission_key, scope,
-        input.starts_at, input.expires_at, now_ms(),
-    ).await {
+    let command = teamwork_identity_domain::delegation::CreateDelegationCommand {
+        delegator_id: session.user_id,
+        delegatee_id: input.delegatee_id,
+        permission_key: input.permission_key,
+        scope,
+        starts_at: input.starts_at,
+        expires_at: input.expires_at,
+    };
+    match service.create(command, now_ms()).await {
         Ok(id) => Ok((StatusCode::CREATED, Json(DelegationApiResponse {
             ok: true, error: None, delegation_id: Some(id),
         }))),
