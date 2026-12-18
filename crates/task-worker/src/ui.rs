@@ -7,17 +7,15 @@ use topcoat::{
 
 const APP_CSS: Asset = asset!("./assets/app.css");
 
-/// TeamWork 产品入口与基础工作台页面。
-#[page("/")]
-pub async fn index() -> Result<impl View> {
-    Ok(view! {
+fn render_page(title: &'static str, description: &'static str, active: &'static str) -> impl View {
+    view! {
         <!DOCTYPE html>
         <html lang="zh-CN">
             <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <meta name="color-scheme" content="light">
-                <title>"TeamWork · 内部任务协作"</title>
+                <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
                 topcoat::runtime::script()
             </head>
@@ -32,34 +30,49 @@ pub async fn index() -> Result<impl View> {
                             <p class="nav-label">"工作空间"</p>
                             <ul class="nav-list">
                                 <li>
-                                    <a class="nav-item is-active" href="/">
+                                    <a
+                                        class=(if active == "dashboard" { "nav-item is-active" } else { "nav-item" })
+                                        href="/"
+                                    >
                                         <span>"▦"</span>
                                         "工作台"
                                     </a>
                                 </li>
                                 <li>
-                                    <span class="nav-item is-disabled" aria-disabled="true">
+                                    <a
+                                        class=(if active == "my-tasks" { "nav-item is-active" } else { "nav-item" })
+                                        href="/my-tasks"
+                                    >
                                         <span>"☷"</span>
                                         "我的任务"
-                                    </span>
+                                    </a>
                                 </li>
                                 <li>
-                                    <span class="nav-item is-disabled" aria-disabled="true">
+                                    <a
+                                        class=(if active == "teams" { "nav-item is-active" } else { "nav-item" })
+                                        href="/teams"
+                                    >
                                         <span>"♧"</span>
                                         "团队管理"
-                                    </span>
+                                    </a>
                                 </li>
                                 <li>
-                                    <span class="nav-item is-disabled" aria-disabled="true">
+                                    <a
+                                        class=(if active == "projects" { "nav-item is-active" } else { "nav-item" })
+                                        href="/projects"
+                                    >
                                         <span>"▤"</span>
                                         "项目管理"
-                                    </span>
+                                    </a>
                                 </li>
                                 <li>
-                                    <span class="nav-item is-disabled" aria-disabled="true">
+                                    <a
+                                        class=(if active == "notifications" { "nav-item is-active" } else { "nav-item" })
+                                        href="/notifications"
+                                    >
                                         <span>"♧"</span>
                                         "站内通知"
-                                    </span>
+                                    </a>
                                 </li>
                             </ul>
                         </div>
@@ -67,16 +80,22 @@ pub async fn index() -> Result<impl View> {
                             <p class="nav-label">"管理"</p>
                             <ul class="nav-list">
                                 <li>
-                                    <span class="nav-item is-disabled" aria-disabled="true">
+                                    <a
+                                        class=(if active == "admin-users" { "nav-item is-active" } else { "nav-item" })
+                                        href="/admin/users"
+                                    >
                                         <span>"⚙"</span>
                                         "账号与权限"
-                                    </span>
+                                    </a>
                                 </li>
                                 <li>
-                                    <span class="nav-item is-disabled" aria-disabled="true">
+                                    <a
+                                        class=(if active == "reports" { "nav-item is-active" } else { "nav-item" })
+                                        href="/reports"
+                                    >
                                         <span>"▥"</span>
                                         "统计分析"
-                                    </span>
+                                    </a>
                                 </li>
                             </ul>
                         </div>
@@ -90,7 +109,7 @@ pub async fn index() -> Result<impl View> {
                         <header class="topbar">
                             <div>
                                 <p class="eyebrow">"TEAMWORK / WORKSPACE"</p>
-                                <h1 class="page-title">"工作台"</h1>
+                                <h1 class="page-title">(title)</h1>
                             </div>
                             <span class="status-pill">
                                 <span class="status-dot"></span>
@@ -98,40 +117,16 @@ pub async fn index() -> Result<impl View> {
                             </span>
                         </header>
                         <section class="welcome-panel">
-                            <h2>"任务协作，从清晰的进度开始"</h2>
-                            <p>
-                                "TeamWork 用于统一管理任务分配、个人进展、团队协作与项目进度。当前正在搭建正式产品界面；认证和会话安全验收完成前，不会加载或展示任何真实业务数据。"
-                            </p>
+                            <h2>(title)</h2>
+                            <p>(description)</p>
                         </section>
-                        <section class="metric-grid" aria-label="工作台模块状态">
-                            <article class="metric-card">
-                                <div class="metric-label">"我的任务"</div>
-                                <div class="metric-value">"—"</div>
-                                <div class="metric-hint">"等待认证与数据接口接入"</div>
-                            </article>
-                            <article class="metric-card">
-                                <div class="metric-label">"团队进度"</div>
-                                <div class="metric-value">"—"</div>
-                                <div class="metric-hint">"等待组织权限页面接入"</div>
-                            </article>
-                            <article class="metric-card">
-                                <div class="metric-label">"项目进度"</div>
-                                <div class="metric-value">"—"</div>
-                                <div class="metric-hint">"等待项目工作台接入"</div>
-                            </article>
-                            <article class="metric-card">
-                                <div class="metric-label">"未读通知"</div>
-                                <div class="metric-value">"—"</div>
-                                <div class="metric-hint">"等待通知中心接入"</div>
-                            </article>
-                        </section>
-                        <h2 class="section-heading">"接下来"</h2>
+                        <h2 class="section-heading">"当前状态"</h2>
                         <section class="next-step">
-                            <div class="next-step-icon">"✓"</div>
+                            <div class="next-step-icon">"i"</div>
                             <div>
-                                <strong>"基础应用壳已接入"</strong>
+                                <strong>"页面路由已建立，真实数据尚未开放"</strong>
                                 <p>
-                                    "下一步将按产品计划接入任务列表与详情、组织和项目工作台、通知中心及管理员页面。所有业务内容均通过已认证的服务端 API 获取。"
+                                    "认证、Session 与资源授权验收完成前，此页面不会读取或展示业务数据。后续将直接接入正式 Worker API，不使用模拟用户或演示数据。"
                                 </p>
                             </div>
                         </section>
@@ -139,5 +134,75 @@ pub async fn index() -> Result<impl View> {
                 </div>
             </body>
         </html>
-    })
+    }
+}
+
+/// TeamWork 产品入口与个人工作台页面。
+#[page("/")]
+pub async fn index() -> Result<impl View> {
+    Ok(render_page(
+        "工作台",
+        "统一查看个人任务、团队进度、项目状态与站内通知。认证验收完成后，将从当前用户的授权范围加载真实摘要。",
+        "dashboard",
+    ))
+}
+
+/// 我的任务列表页面。
+#[page("/my-tasks")]
+pub async fn my_tasks() -> Result<impl View> {
+    Ok(render_page(
+        "我的任务",
+        "集中查看分配给自己和由自己创建的任务，并按状态、优先级、团队与项目筛选。",
+        "my-tasks",
+    ))
+}
+
+/// 团队管理与团队工作台页面。
+#[page("/teams")]
+pub async fn teams() -> Result<impl View> {
+    Ok(render_page(
+        "团队管理",
+        "查看授权团队、成员工作量与多层级汇报关系。团队成员关系与角色授权分别管理。",
+        "teams",
+    ))
+}
+
+/// 项目管理与项目进度页面。
+#[page("/projects")]
+pub async fn projects() -> Result<impl View> {
+    Ok(render_page(
+        "项目管理",
+        "查看授权项目、项目成员、任务分布与项目进度。项目数据按服务端项目 Scope 隔离。",
+        "projects",
+    ))
+}
+
+/// 站内通知中心页面。
+#[page("/notifications")]
+pub async fn notifications() -> Result<impl View> {
+    Ok(render_page(
+        "站内通知",
+        "查看与本人直接相关的任务通知，支持未读筛选、单条已读与全部已读。",
+        "notifications",
+    ))
+}
+
+/// 管理员账号与权限管理页面。
+#[page("/admin/users")]
+pub async fn admin_users() -> Result<impl View> {
+    Ok(render_page(
+        "账号与权限",
+        "管理账号、逐级直属下级、团队/项目角色、临时代理授权与审计记录。",
+        "admin-users",
+    ))
+}
+
+/// 个人、团队和项目统计分析页面。
+#[page("/reports")]
+pub async fn reports() -> Result<impl View> {
+    Ok(render_page(
+        "统计分析",
+        "汇总个人、团队与项目进度；时间趋势和逾期指标将在业务时区口径冻结后接入。",
+        "reports",
+    ))
 }
