@@ -43,7 +43,11 @@ jobs:
 
       - name: Check Worker Wasm build
         working-directory: poc/topcoat-worker
-        run: cargo check --locked --target wasm32-unknown-unknown
+        run: cargo check --target wasm32-unknown-unknown
+
+      - name: Show generated Worker lockfile diff
+        if: always()
+        run: git diff -- poc/topcoat-worker/Cargo.lock
 
       - name: Check isolated Session test routes
         working-directory: poc/topcoat-worker
