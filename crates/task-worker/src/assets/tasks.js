@@ -795,7 +795,141 @@ if (taskDetail) {
         }
       });
       progressPanel.append(progressHeading, progressMessage, progressForm);
+
       taskDetail.insertBefore(progressPanel, taskDetail.querySelector(".detail-columns"));
+
+      // 状态操作入口按当前状态和有效授权快照生成；服务端仍是最终权限与状态机裁决方。
+      taskDetail.querySelector("#task-status-form")?.remove();
+      const statusPanel = document.createElement("section");
+      statusPanel.className = "detail-card task-progress-panel";
+      statusPanel.id = "task-status-form";
+      const statusHeading = document.createElement("h2");
+      statusHeading.textContent = "任务状态流转";
+      const statusMessage = document.createElement("p");
+      statusMessage.className = "dashboard-message";
+      statusMessage.setAttribute("role", "status");
+      statusMessage.setAttribute("aria-live", "polite");
+      const statusForm = document.createElement("form");
+      statusForm.className = "task-create-form";
+      const statusLabel = document.createElement("label");
+      statusLabel.className = "task-form-field";
+      const statusCaption = document.createElement("span");
+      statusCaption.textContent = "目标状态";
+      const targetSelect = document.createElement("select");
+      targetSelect.name = "target_status";
+      statusLabel.append(statusCaption, targetSelect);
+      const reasonLabel = document.createElement("label");
+      reasonLabel.className = "task-form-field";
+      const reasonCaption = document.createElement("span");
+      reasonCaption.textContent = "操作原因（退回或重新打开时必填）";
+      const reasonInput = document.createElement("textarea");
+      reasonInput.name = "reason";
+      reasonInput.rows = 2;
+      reasonInput.maxLength = 1000;
+      reasonLabel.append(reasonCaption, reasonInput);
+      const statusButton = document.createElement("button");
+      statusButton.type = "submit";
+      statusButton.textContent = "提交状态变更";
+      statusForm.append(statusLabel, reasonLabel, statusButton);
+      const statusLabels = {
+        todo: "待处理",
+        in_progress: "进行中",
+        blocked: "已阻塞",
+        review: "待验收",
+        done: "已完成",
+        cancelled: "已取消",
+      };
+      let grants = [];
+      try {
+        const permissionResult = await requestDirectoryJson("/api/me/permissions");
+        grants = permissionResult.permissions ?? [];
+      } catch {
+        // 授权快照不可用时不展示需要额外权限的操作；普通操作仍由服务端再次校验。
+      }
+      const hasGrant = (key, scopeType, scopeId) => grants.some((grant) =>
+        grant.permission_key === key
+        && grant.scope_type === scopeType
+        && (scopeId == null ? grant.scope_id == null : Number(grant.scope_id) === Number(scopeId))
+      );
+      const isAdmin = hasGrant("system:admin", "global", null);
+      const canManageTeam = isAdmin || hasGrant("task:manage", "team", task.team_id);
+      const canReviewProject = isAdmin || (task.project_id != null
+        && hasGrant("task:review", "project", task.project_id));
+      const canReopen = isAdmin
+        || hasGrant("task:reopen", "team", task.team_id)
+        || (task.project_id != null
+          && hasGrant("task:reopen:project", "project", task.project_id));
+      const transitions = {
+        todo: [["in_progress", "开始执行"], ["cancelled", "取消任务"]],
+        in_progress: [
+          ["blocked", "标记阻塞"],
+          ...(task.requires_review ? [["review", "提交验收"]] : [["done", "完成任务"]]),
+          ["cancelled", "取消任务"],
+        ],
+        blocked: [["in_progress", "解除阻塞"], ["cancelled", "取消任务"]],
+        review: canManageTeam || canReviewProject
+          ? [["done", "验收通过"], ["in_progress", "验收退回"]]
+          : [],
+        done: canReopen ? [["in_progress", "重新打开任务"]] : [],
+        cancelled: canReopen ? [["todo", "重新打开任务"]] : [],
+      };
+      const availableTransitions = transitions[task.status] ?? [];
+      for (const [value, label] of availableTransitions) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        if (value === "done" && Number(task.progress) !== 100) {
+          option.disabled = true;
+          option.textContent += "（进度需达到 100%）";
+        }
+        targetSelect.append(option);
+      }
+      const needsReason = () =>
+        (task.status === "review" && targetSelect.value === "in_progress")
+        || (task.status === "done" && targetSelect.value === "in_progress")
+        || (task.status === "cancelled" && targetSelect.value === "todo");
+      targetSelect.addEventListener("change", () => {
+        reasonInput.required = needsReason();
+      });
+      reasonInput.required = needsReason();
+      if (availableTransitions.length === 0) {
+        statusMessage.textContent = "当前状态没有可用的状态操作，或当前账号缺少对应授权。";
+        statusMessage.dataset.state = "info";
+        statusButton.disabled = true;
+      } else {
+        statusMessage.textContent = "可用操作已按当前状态和权限快照筛选；提交时服务端仍会重新校验。";
+      }
+      statusForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!statusForm.reportValidity()) return;
+        if (targetSelect.value === "done" && Number(task.progress) !== 100) {
+          statusMessage.textContent = "任务进度必须先达到 100% 才能完成。";
+          statusMessage.dataset.state = "error";
+          return;
+        }
+        statusButton.disabled = true;
+        statusMessage.textContent = "正在提交状态变更…";
+        statusMessage.dataset.state = "info";
+        try {
+          await postDirectoryJson("/api/tasks/status", {
+            task_id: taskId,
+            expected_version: task.version,
+            target_status: targetSelect.value,
+            reason: reasonInput.value.trim() || null,
+          });
+          statusMessage.textContent = "状态已更新，正在刷新任务和历史记录…";
+          statusMessage.dataset.state = "success";
+          await loadTaskDetail();
+        } catch (error) {
+          statusMessage.textContent = error?.status === 409
+            ? "任务已被其他操作更新，请刷新页面后重新提交。"
+            : error instanceof Error ? error.message : "状态更新失败。";
+          statusMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+          statusButton.disabled = false;
+        }
+      });
+      statusPanel.append(statusHeading, statusMessage, statusForm);
+      taskDetail.insertBefore(statusPanel, taskDetail.querySelector(".detail-columns"));
 
 
 
