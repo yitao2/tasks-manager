@@ -163,5 +163,63 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
             self.db.execute("DELETE FROM permission_delegation_events WHERE id=1")
 
 
+
+    def effective_team_permissions(self, delegatee_id, team_id, now):
+        return {
+            row[0]
+            for row in self.db.execute(
+                """
+                SELECT p.permission_key
+                FROM permission_delegations d
+                JOIN permissions p ON p.id = d.permission_id
+                JOIN users delegator ON delegator.id = d.delegator_id AND delegator.status = 'active'
+                JOIN user_roles ur
+                  ON ur.user_id = d.delegator_id
+                 AND ur.scope_type = d.scope_type
+                 AND ur.scope_id = d.scope_id
+                 AND ur.revoked_at IS NULL
+                JOIN role_permissions rp
+                  ON rp.role_id = ur.role_id AND rp.permission_id = d.permission_id
+                JOIN teams t ON t.id = d.scope_id AND t.status = 'active'
+                JOIN team_members dm
+                  ON dm.team_id = t.id AND dm.user_id = d.delegator_id AND dm.status = 'active'
+                JOIN team_members em
+                  ON em.team_id = t.id AND em.user_id = d.delegatee_id AND em.status = 'active'
+                WHERE d.delegatee_id = ?
+                  AND d.scope_type = 'team'
+                  AND d.scope_id = ?
+                  AND d.revoked_at IS NULL
+                  AND d.starts_at <= ?
+                  AND d.expires_at > ?
+                  AND p.delegable = 1
+                """,
+                (delegatee_id, team_id, now, now),
+            )
+        }
+
+    def test_delegated_permission_is_effective_only_inside_its_time_window(self):
+        self.create_delegation(2, 4, "team", 10, 22)
+        self.assertEqual(self.effective_team_permissions(4, 10, 200), {"task:manage"})
+        self.assertEqual(self.effective_team_permissions(4, 10, 499), {"task:manage"})
+        self.assertEqual(self.effective_team_permissions(4, 10, 500), set())
+        self.assertEqual(self.effective_team_permissions(4, 20, 300), set())
+
+    def test_delegation_stops_when_delegator_loses_direct_permission_or_membership(self):
+        self.create_delegation(2, 4, "team", 10, 22)
+        self.db.execute("UPDATE user_roles SET revoked_at=250 WHERE user_id=2 AND role_id=3")
+        self.assertEqual(self.effective_team_permissions(4, 10, 300), set())
+        self.db.execute("UPDATE user_roles SET revoked_at=NULL WHERE user_id=2 AND role_id=3")
+        self.db.execute("UPDATE team_members SET status='inactive', left_at=260 WHERE team_id=10 AND user_id=2")
+        self.assertEqual(self.effective_team_permissions(4, 10, 300), set())
+
+    def test_delegation_stops_when_delegator_is_disabled_or_delegatee_leaves(self):
+        self.create_delegation(2, 4, "team", 10, 22)
+        self.db.execute("UPDATE users SET status='disabled' WHERE id=2")
+        self.assertEqual(self.effective_team_permissions(4, 10, 300), set())
+        self.db.execute("UPDATE users SET status='active' WHERE id=2")
+        self.db.execute("UPDATE team_members SET status='inactive', left_at=260 WHERE team_id=10 AND user_id=4")
+        self.assertEqual(self.effective_team_permissions(4, 10, 300), set())
+
+
 if __name__ == "__main__":
     unittest.main()
