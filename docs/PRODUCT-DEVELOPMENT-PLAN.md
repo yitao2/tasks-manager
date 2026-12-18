@@ -534,3 +534,14 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 ### 10.4 任务详情与历史 API
 
 任务详情、不可变事件时间线和进度更新历史 API 已实现，支持 ID 游标分页并在 SQL 层执行资源 scope 过滤。前端可据此构建任务详情页、操作时间线和进度记录面板。
+
+
+### 10.5 2026-12-18 Topcoat 基础应用壳实施
+
+- 正式 Worker 新增 `GET /` 产品入口页面，位于 `crates/task-worker/src/ui.rs`；`lib.rs` 注册 UI 模块。
+- 新增 `crates/task-worker/src/assets/app.css`，完成桌面侧栏布局、工作台结构、模块状态卡片和窄屏响应式样式。
+- 页面使用 Topcoat SSR `view!`、`asset!` 和 `topcoat::runtime::script()`；沿用正式 Worker 已注册的 AssetConfig 与 Runtime 路由层，不引入单独前端框架。
+- 安全边界：当前页面不读取或展示任何业务数据；任务、组织、项目、通知和管理入口仍为不可用占位。认证/KDF 未验收前，不提供假身份、不开放登录和写操作。
+- 提交：`ab63d43828fabdf3c707bb455e5f0bbab49eeed3`（样式资源）、`a73c4b289acf2d0c769d9509309eedeefd12c80d`（Topcoat 页面）、`29365c8e1b97db335bcf724f3b364370ac5f83ce`（模块注册）。
+- 验证：Rustfmt Auto Fix Run `50263996959` 成功；Product Core Run `50263996991` 成功。Product Worker Run `50263997096` 尚在排队，等待同分支较早的 Worker artifact 构建 Run `50263138012` 结束；Auth Benchmark Run `50263997058` 尚在排队，较早的 Run `50263138178` 仍在 cargo-audit 安装步骤。
+- 状态：基础应用壳已提交，尚未取得本次提交的 Worker Wasm/Topcoat artifact/D1 migration ledger 完整验证；不标记为 UI 阶段完成。
