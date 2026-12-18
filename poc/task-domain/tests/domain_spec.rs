@@ -160,3 +160,90 @@ fn specification_validates_task_schedule_dates_and_order() {
         Ok(())
     );
 }
+
+fn task_event(
+    task_id: i64,
+    event_type: teamwork_task_domain::TaskEventType,
+    created_at: i64,
+) -> teamwork_task_domain::TaskEvent {
+    teamwork_task_domain::TaskEvent {
+        id: created_at,
+        task_id,
+        actor_id: 1,
+        event_type,
+        field_name: None,
+        old_value: None,
+        new_value: None,
+        reason: None,
+        created_at,
+    }
+}
+
+#[test]
+fn specification_calculates_multiple_and_open_blocked_intervals() {
+    use teamwork_task_domain::{TaskEventType, calculate_blocked_duration_ms};
+
+    let events = [
+        task_event(10, TaskEventType::Created, 100),
+        task_event(10, TaskEventType::Blocked, 200),
+        task_event(10, TaskEventType::Unblocked, 500),
+        task_event(10, TaskEventType::Blocked, 700),
+    ];
+
+    assert_eq!(calculate_blocked_duration_ms(&events, 1_000), Ok(600));
+}
+
+#[test]
+fn specification_rejects_invalid_blocked_event_sequences() {
+    use teamwork_task_domain::{BlockedDurationError, TaskEventType, calculate_blocked_duration_ms};
+
+    let unblocked_first = [task_event(10, TaskEventType::Unblocked, 100)];
+    assert_eq!(
+        calculate_blocked_duration_ms(&unblocked_first, 200),
+        Err(BlockedDurationError::UnblockedWithoutBlocked)
+    );
+
+    let repeated_blocked = [
+        task_event(10, TaskEventType::Blocked, 100),
+        task_event(10, TaskEventType::Blocked, 200),
+    ];
+    assert_eq!(
+        calculate_blocked_duration_ms(&repeated_blocked, 300),
+        Err(BlockedDurationError::RepeatedBlocked)
+    );
+
+    let out_of_order = [
+        task_event(10, TaskEventType::Blocked, 200),
+        task_event(10, TaskEventType::Unblocked, 100),
+    ];
+    assert_eq!(
+        calculate_blocked_duration_ms(&out_of_order, 300),
+        Err(BlockedDurationError::EventsOutOfOrder)
+    );
+
+    let mixed_tasks = [
+        task_event(10, TaskEventType::Blocked, 100),
+        task_event(11, TaskEventType::Unblocked, 200),
+    ];
+    assert_eq!(
+        calculate_blocked_duration_ms(&mixed_tasks, 300),
+        Err(BlockedDurationError::MultipleTasks)
+    );
+
+    let cutoff_before_last = [task_event(10, TaskEventType::Created, 200)];
+    assert_eq!(
+        calculate_blocked_duration_ms(&cutoff_before_last, 100),
+        Err(BlockedDurationError::CutoffBeforeLastEvent)
+    );
+}
+
+#[test]
+fn specification_returns_zero_when_no_blocked_events_exist() {
+    use teamwork_task_domain::{TaskEventType, calculate_blocked_duration_ms};
+
+    let events = [
+        task_event(10, TaskEventType::Created, 100),
+        task_event(10, TaskEventType::ProgressUpdated, 200),
+    ];
+    assert_eq!(calculate_blocked_duration_ms(&events, 300), Ok(0));
+}
