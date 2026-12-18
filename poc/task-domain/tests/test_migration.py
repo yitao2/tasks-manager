@@ -203,6 +203,55 @@ class TaskDomainMigrationTests(unittest.TestCase):
             ],
         )
 
+    def test_team_task_list_uses_authorized_scope_and_stable_cursor_pagination(self):
+        self.db.execute("INSERT INTO teams(id) VALUES (11)")
+        self.insert_task(task_no="T-001", updated_at=100)
+        self.insert_task(
+            task_no="T-002",
+            status="in_progress",
+            progress=10,
+            updated_at=200,
+        )
+        self.insert_task(task_no="T-003", updated_at=200)
+        self.insert_task(task_no="T-004", updated_at=300)
+        self.insert_task(task_no="T-005", team_id=11, updated_at=400)
+        self.insert_task(task_no="T-006", archived_at=5, updated_at=500)
+
+        query = (
+            Path(__file__).parents[1]
+            / "queries"
+            / "team_task_list.sql"
+        ).read_text(encoding="utf-8")
+
+        first_page = self.db.execute(
+            query,
+            (10, None, None, None, None, None, None, 2),
+        ).fetchall()
+        self.assertEqual([row[1] for row in first_page], ["T-004", "T-003"])
+
+        last_updated_at = first_page[-1][9]
+        last_id = first_page[-1][0]
+        second_page = self.db.execute(
+            query,
+            (
+                10,
+                None,
+                None,
+                last_updated_at,
+                last_updated_at,
+                last_updated_at,
+                last_id,
+                2,
+            ),
+        ).fetchall()
+        self.assertEqual([row[1] for row in second_page], ["T-002", "T-001"])
+
+        filtered = self.db.execute(
+            query,
+            (10, "in_progress", "in_progress", None, None, None, None, 10),
+        ).fetchall()
+        self.assertEqual([row[1] for row in filtered], ["T-002"])
+
     def test_task_events_are_append_only(self):
         self.insert_task()
         self.db.execute(
