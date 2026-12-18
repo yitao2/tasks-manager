@@ -596,3 +596,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 根因不是业务代码：Worker 配置使用 `2026-12-18`，而该 CI 固定 Wrangler 所捆绑的 workerd 仅支持到 `2026-10-03`，因此运行时拒绝启动。
 - 已将正式 Worker 与认证 KDF POC 的 `compatibility_date` 统一调整为 `2026-10-03`，不修改密码算法参数，也不影响 Cloudflare 生产部署授权边界。
 - 最新修正提交：`a45b316b75c6754a583073b56d18cab8f736a206`（正式 Worker）、`16595e00141eaa4bcec78de3ad6104204001698a`（KDF POC）。等待最新 CI 复验。
+
+
+### 10.12 本地 Session 过期验收脚本修正
+
+- GitHub Actions Run #52（Run ID：50273382366）中，Rustfmt、Wasm 构建、Clippy、依赖审计、本地 D1 migration，以及此前 Session 创建、隔离、并发访问、Token 轮换和撤销检查均通过。
+- 失败发生在测试脚本调用 `POST /test/session/expire` 时，返回 HTTP 404；远程 KDF job 和正式部署 job 均被跳过，未执行 Cloudflare 远程 KDF，也未部署正式 Worker。
+- 已调整验收脚本：通过 Wrangler `--local` 将本地 D1 测试用户的 `expires_at_ms` 设置为过期值，再调用 Session 查询接口验证服务端过期判定。此方式直接验证持久化过期状态，不依赖辅助测试路由。
+- 修正提交：`d46104ad05ec9e9191d9db645faf499d33822742`（`test: 修正本地 Session 过期验收`）。
+- 最新修正尚待 CI 复验；在新的 Worker 测试通过前，不标记浏览器 E2E 或 Session 全部验收完成。
+- 工程执行约束：日常功能提交只执行本地/CI 构建与测试；不得自动部署 Cloudflare。远程平台测试仅在确有平台特性需要验证时单独执行，正式部署必须针对指定 commit 单独取得用户授权。
