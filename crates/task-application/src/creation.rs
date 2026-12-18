@@ -195,7 +195,9 @@ where
             TaskCreationMode::SelfCreated => (TaskSource::SelfCreated, actor_id, false),
             TaskCreationMode::ManagerAssigned => (
                 TaskSource::ManagerAssigned,
-                request.assignee_id.ok_or(CreateTaskError::AssigneeRequired)?,
+                request
+                    .assignee_id
+                    .ok_or(CreateTaskError::AssigneeRequired)?,
                 true,
             ),
         };
@@ -335,7 +337,9 @@ mod tests {
         let mut service = TaskCreationService::new(
             FakeRepository::default(),
             FakePolicy {
-                grant: Ok(TaskCreationGrant { mode: TaskCreationMode::SelfCreated }),
+                grant: Ok(TaskCreationGrant {
+                    mode: TaskCreationMode::SelfCreated,
+                }),
             },
         );
         let created = block_on(service.create(7, request(Some(99)), 1_000)).unwrap();
@@ -352,7 +356,9 @@ mod tests {
         let mut service = TaskCreationService::new(
             FakeRepository::default(),
             FakePolicy {
-                grant: Ok(TaskCreationGrant { mode: TaskCreationMode::ManagerAssigned }),
+                grant: Ok(TaskCreationGrant {
+                    mode: TaskCreationMode::ManagerAssigned,
+                }),
             },
         );
         let created = block_on(service.create(7, request(Some(8)), 1_000)).unwrap();

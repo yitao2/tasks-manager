@@ -3,6 +3,7 @@
 //! 本 crate 编排身份授权、领域规则和仓储事务边界；不依赖 Workers、D1 或 HTTP 框架。
 //! 具体运行时通过 TaskRepository 实现 D1 Batch 原子写入。
 
+/// 任务创建用例及授权、持久化端口。
 pub mod creation;
 
 use teamwork_task_domain::{
