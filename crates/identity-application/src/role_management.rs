@@ -150,19 +150,21 @@ fn authorize_role_change(
     if role_key == "system_admin" || role_key == "employee" {
         return Err(RoleManagementError::UnsupportedRole);
     }
-    let is_system_admin =
-        authorization.has_permission("system:admin", ResourceScope::Global);
+    let is_system_admin = authorization.has_permission("system:admin", ResourceScope::Global);
     let allowed = match (role_key, scope) {
         ("team_member", ResourceScope::Team(team_id)) => {
             is_system_admin
-                || authorization.has_permission("role:assign:team_member", ResourceScope::Team(team_id))
+                || authorization
+                    .has_permission("role:assign:team_member", ResourceScope::Team(team_id))
         }
         ("project_member", ResourceScope::Project(project_id)) => {
             is_system_admin
-                || authorization.has_permission("project:manage_members", ResourceScope::Project(project_id))
+                || authorization
+                    .has_permission("project:manage_members", ResourceScope::Project(project_id))
         }
-        ("team_leader", ResourceScope::Team(_))
-        | ("project_leader", ResourceScope::Project(_)) => is_system_admin,
+        ("team_leader", ResourceScope::Team(_)) | ("project_leader", ResourceScope::Project(_)) => {
+            is_system_admin
+        }
         _ => false,
     };
     if allowed {
@@ -172,17 +174,13 @@ fn authorize_role_change(
     }
 }
 
-fn map_authorization_error(
-    error: AuthorizationRepositoryError,
-) -> RoleManagementError {
+fn map_authorization_error(error: AuthorizationRepositoryError) -> RoleManagementError {
     match error {
         AuthorizationRepositoryError::Unavailable => RoleManagementError::StorageUnavailable,
     }
 }
 
-fn map_repository_error(
-    error: RoleManagementRepositoryError,
-) -> RoleManagementError {
+fn map_repository_error(error: RoleManagementRepositoryError) -> RoleManagementError {
     match error {
         RoleManagementRepositoryError::Conflict => RoleManagementError::Conflict,
         RoleManagementRepositoryError::Unavailable => RoleManagementError::StorageUnavailable,
