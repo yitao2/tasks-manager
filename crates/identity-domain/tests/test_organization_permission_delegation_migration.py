@@ -17,6 +17,7 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
             "0004_task_management_permissions.sql",
             "0005_permission_delegations.sql",
             "0006_task_event_delegator.sql",
+            "0007_delegation_window_reuse.sql",
             "0007_permission_delegation_overlap.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
@@ -33,6 +34,7 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
                 (3, "project-leader", "project-leader", "项目负责人"),
                 (4, "delegatee", "delegatee", "代理人"),
                 (5, "unprivileged", "unprivileged", "无权限成员"),
+                (6, "second-manager", "second-manager", "第二位经理"),
             ],
         )
         self.db.execute(
@@ -41,7 +43,7 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         )
         self.db.executemany(
             "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, ?, 100)",
-            [(2,), (4,), (5,)],
+            [(2,), (4,), (5,), (6,)],
         )
         self.db.execute(
             "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) "
@@ -58,6 +60,10 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.db.execute(
             "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
             "VALUES (3, 5, 'project', 100, 1, 100)"
+        )
+        self.db.execute(
+            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
+            "VALUES (6, 7, 'team', 10, 1, 100)"
         )
 
     def tearDown(self):
@@ -132,6 +138,11 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
             "UPDATE permission_delegations SET revoked_at=300, revoked_by=2 WHERE id=1"
         )
         self.create_delegation(2, 4, "team", 10, 22, starts_at=400, expires_at=700)
+
+    def test_overlapping_grants_from_different_delegators_are_rejected(self):
+        self.create_delegation(2, 4, "team", 10, 22)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(6, 4, "team", 10, 22)
 
     def test_expired_delegation_can_be_reissued_without_deleting_history(self):
         self.create_delegation(2, 4, "team", 10, 22, starts_at=200, expires_at=500)

@@ -101,9 +101,9 @@
 - 阶段：P0-C / P0-E / P0-F
 - 用户决策（2026-12-18）：允许多名团队负责人；支持经理→主管→组长→成员任意深度的单直属上级链；采用方案 A，允许系统管理员和具备对应 team/project scope reopen 权限的管理者重新打开终态任务；支持限时、限定 scope、不可转授的代理管理。
 - 冻结约束：汇报关系、成员关系、永久角色、代理授权相互独立；上级不会因 manager_id 自动继承权限；管理人员只能创建直属下一层角色；代理权限不能超过被代理人当前直接持有权限，不能代理 system_admin，不能跨 scope、不能二次转授；到期/撤销/成员失效/被代理人失去直接权限后立即失效。
-- 当前实现（PR #1）：新增 team_manager/team_supervisor 角色和逐级授予；新增 RoleManagementService 与 D1RoleManagementRepository；新增 permission_delegations 与 append-only permission_delegation_events；新增有效权限快照及来源标记；任务事件写入代理 delegator 身份；新增代理创建/列表/撤销 API；team/project reopen 使用不同权限键；新增 0007 migration 允许到期后重新委派并拒绝时间区间重叠。
-- 验证状态：Product Core 与 Product Worker 在 commit `726363d8` 通过；随后新增代理来源审计、task event delegator、时间区间修复和项目任务成员范围校验。最新 head `01c6c5ba183cd3e0e563703e8794e5783973f3b0` 尚无 CI run/status，必须重新执行 Rustfmt、workspace tests、Clippy、Wasm build 和全量空库 migration tests。
-- 未完成：代理与角色 API 的 Worker 集成测试、完整汇报链变更 API、通知中心 UI、跨团队/项目端到端测试和安全审查。
+- 当前实现（PR #1）：新增 team_manager/team_supervisor 角色和逐级授予；新增 RoleManagementService 与 D1RoleManagementRepository；新增 permission_delegations 与 append-only permission_delegation_events；新增有效权限快照及来源标记；任务事件写入代理 delegator 身份；新增代理创建/列表/撤销 API；team/project reopen 使用不同权限键；新增 0007 migration 允许到期后重新委派，并限制同一代理人/权限/scope 的重叠授权窗口；已明确不同 delegator 的同权限重叠委派也拒绝，以确保审计来源唯一。
+- 验证状态：Product Core 与 Product Worker 在 commit `726363d8` 通过；随后新增代理来源审计、task event delegator、时间区间修复和项目任务成员范围校验。最新 head `89cae05becd3a04c5fa810a04ddbd781103ba661` 的 Product Core、Product Worker 均通过；Rustfmt Auto Fix workflow 成功；Auth Benchmark run `50252805306` 仍在执行依赖审计。
+- 未完成：账号创建 API 与组织管理 UI（受生产 KDF 门禁影响）、完整汇报链变更 API、通知中心 UI、跨团队/项目 Worker 集成测试和安全审查。
 - 状态：产品决策已关闭；代码已进入 PR #1，最新提交待 CI/代码审查；PR 仍 Draft，未合并、未部署。
 
 ### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名
@@ -179,8 +179,8 @@
 - 用户决策（2026-12-18）：第一版只做 D1 站内通知，不接邮件、IM、短信或浏览器 Push；采用 `docs/NOTIFICATION-SPEC.md` 第 2 节的直接相关人收件人映射。
 - 已冻结规则：进展/阻塞/验收申请/完成通知创建者；验收退回通知负责人；截止日期变化和 reopen 通知创建者及负责人并排除操作者；按 `(event_id, recipient_id)` 去重；不因 manager_id 自动通知汇报链，不默认通知所有团队负责人或协作者；禁用/归档用户不接收新通知。
 - 一致性：任务主体、TaskEvent、notifications 必须同一 D1 Batch 原子写入；通知失败则任务操作整体回滚。通知读取和已读操作必须绑定认证上下文中的当前用户。
-- 当前实现边界：正式 Worker 任务创建路径已有 task_assigned 通知；其他事件到通知的映射、正式通知 API/UI 仍需逐项核验和补齐。纯领域 SQL/POC 测试不等于生产通知闭环。
-- 下一工作项：审计正式任务事件写入用例及 D1 Batch 适配器，按冻结映射补齐通知行、去重/回滚测试，再实现当前用户隔离的通知列表、未读数和已读 API。
+- 当前实现边界：正式 Worker 的 D1 migration trigger 已覆盖任务分配、进展、阻塞、验收申请/退回、完成、截止日期变化和 reopen；正式 Worker 已提供当前用户隔离的通知列表、未读数、单条已读和全部已读 API。通知中心 UI、Worker 集成测试与浏览器 E2E 尚未完成。
+- 下一工作项：完成通知中心 UI、API/Worker 集成测试、D1 Batch 事务失败回滚和收件人隔离端到端验收。
 - 状态：产品决策关闭；代码实施未完成。
 ## 已完成的代码审查修复
 

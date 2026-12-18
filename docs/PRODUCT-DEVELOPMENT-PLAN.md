@@ -512,5 +512,5 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - PR #1 已新增 permission_delegations、permission_delegation_events，包括有效期、撤销、权限白名单、scope、不可转授约束；增加有效权限快照及来源标记，并将代理来源写入任务事件。
 - PR #1 已新增角色授予/撤销、代理授权列表/创建/撤销 API；正式任务创建、状态变更、进度更新和任务查询 API 已进入该分支。
 - 团队/项目 reopen 权限已分别落到 team/project scope，并通过授权来源继续记录代理审计。
-- 最新 head `01c6c5ba183cd3e0e563703e8794e5783973f3b0` 包含代理授权时间区间修复、任务事件代理身份和项目任务成员范围校验；当前没有该 head 对应的 CI run/status。旧 head 的通过结果不能替代最新验证。
+- 最新 head `89cae05becd3a04c5fa810a04ddbd781103ba661` 的 Product Core 与 Product Worker 均通过；Rustfmt Auto Fix workflow 成功，Auth Benchmark run `50252805306` 仍在执行依赖审计。
 - 未完成：通知中心 UI、账号/组织 API/UI、登录与密码流程、统计 UI、浏览器 E2E、完整安全验收、远程 KDF 资源验证和发布验收。

@@ -1,5 +1,6 @@
--- Allow a new delegation after the previous grant has expired.
--- Keep historical rows; reject only overlapping, non-revoked time windows.
+-- Prevent overlapping active delegation windows for the same delegatee,
+-- permission and resource scope, regardless of which manager issued them.
+-- This keeps a single unambiguous delegator provenance for every effective grant.
 
 DROP INDEX IF EXISTS idx_permission_delegations_active_unique;
 
@@ -10,8 +11,7 @@ BEGIN
     SELECT CASE WHEN EXISTS (
         SELECT 1
         FROM permission_delegations existing
-        WHERE existing.delegator_id = NEW.delegator_id
-          AND existing.delegatee_id = NEW.delegatee_id
+        WHERE existing.delegatee_id = NEW.delegatee_id
           AND existing.permission_id = NEW.permission_id
           AND existing.scope_type = NEW.scope_type
           AND existing.scope_id = NEW.scope_id

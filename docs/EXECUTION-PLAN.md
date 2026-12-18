@@ -360,7 +360,7 @@ Commit message：
 5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；新增 TaskSchedule、TaskReopened、阻塞时长、任务快照事件、项目进度/工时覆盖率、按时完成计算、项目进度样本/事件趋势查询，以及团队任务列表固定排序游标分页 SQL；Run `50200179301` fmt、单测、Clippy、SQLite migration/query tests 全部通过。已完成 SQLite EXPLAIN QUERY PLAN 索引验收，并增加个人工作台负责人/协作者列表、状态/逾期统计、团队成员工作量和通知列表/未读/已读 SQL；通知 recipient scope、稳定游标分页、已读幂等及查询索引 Run `50205181872` 的 fmt、Rust 单测、Clippy、SQLite migration/query/EXPLAIN 全部通过。已建立 `poc/task-application` 应用服务 crate，状态变更编排已改为 async：异步授权、异步仓储、领域状态机、事件生成、乐观锁和原子 D1 Batch 端口；Run `50203272233` 已通过格式、测试和 Clippy；应用服务层 async 端口与状态变更测试已验收。已增加 `poc/topcoat-worker/src/task_repository.rs` 的异步 D1 Adapter，采用 D1 Batch 与 changes() 事件写入守卫；Run `50203953266` 的 SQLite 并发/回滚语义测试通过，Worker Wasm cargo check 与 Clippy Run `50203953388` 全部通过。Worker D1 Adapter 的任务记录领域不变量校验已通过 Wasm cargo check/Clippy Run `50205339052`。本地 Wrangler D1 集成暂受 BLK-014 账号/组织基础表迁移依赖限制；继续推进不依赖该迁移的应用服务和查询工作，并等待 RBAC/通知 Spec 冻结后接入真实 API。
 6. 已完成账号创建授权、团队 scope、汇报环检测和 Session 生命周期纯 Rust POC。2026-12-18 补强团队负责人必须绑定有效团队，并分别校验有效团队成员关系、团队负责人角色和同 scope 创建权限；新增 unit/integration 回归测试。GitHub Actions Account Domain Run #28（`50211029422`，commit `a71065a`）fmt、单测、Clippy 全部通过。继续完善账号/Session/审计 D1 Schema 与独立测试；RBAC 表结构决策仍登记为 BLK-011。
 7. 已完成认证/Session、账号管理、任务/项目、进度统计、站内通知的设计与独立测试 Spec；继续校准互相引用和决策一致性。
-8. 团队多负责人策略已冻结为允许多名有效负责人；RBAC 采用方案 A。2026-12-18 用户进一步确认支持任意深度单直属上级汇报链、限时且不可转授的代理管理，以及按 team/project scope 授权任务 reopen。后续实现代理授权实体、逐级管理角色授予与 project reopen 权限；汇报关系不自动继承权限。
+8. 团队多负责人策略已冻结为允许多名有效负责人；RBAC 采用方案 A。2026-12-18 用户进一步确认支持任意深度单直属上级汇报链、限时且不可转授的代理管理，以及按 team/project scope 授权任务 reopen。当前分支已实现逐级管理角色、代理授权/撤销/有效权限解析、project reopen 权限与任务事件代理审计；下一步完成账号 API/UI、汇报链维护 API、通知 UI 和端到端安全测试。
 9. 根据 CI 日志修复格式、编译、Clippy 和 Wasm 兼容问题；普通格式、编译和测试失败均已按 CI 日志自动修复；任务版本守卫/事件回滚测试 Run `50203953266`、通知查询隔离测试 Run `50205181872` 均已通过；Worker D1 Adapter 领域记录校验后的 Wasm 构建与 Clippy Run `50204865736` 已通过。
 10. 在不触发远程部署的前提下完成本地与 CI 验收；Workers 真实 CPU/内存测试需用户对指定 commit 单次授权。
 11. 汇总真正需要用户决策的 B0/B1 卡点，给出方案和推荐。
@@ -375,7 +375,7 @@ Commit message：
 4. 正式身份领域实现用户生命周期、Session 校验、账号创建范围授权、直属汇报关系环检测和审计事件；身份应用层提供 Session 认证、Session 撤销和账号创建服务；Session 撤销与审计写入原子化。
 5. 正式 users/sessions/audit_logs migration 与 SQLite 约束测试已加入 Product Core CI；Worker D1 SessionRepository/SessionRevocationRepository 已连接正式身份应用端口。
 6. Product Core Run `50218413542` 和正式 Worker Wasm CI Run `50218413550` 均通过。Session TokenHash 不派生 Debug；Worker 默认构建不包含模拟 Session 测试路由，隔离测试 feature 单独构建和检查。
-7. 当前仍未完成：Workers Free 真实 KDF CPU/内存/并发验证；真实登录/登出/密码重置；正式任务 HTTP API 与 UI；账号 D1 仓储实现；Worker 本地 migration runner 与空库端到端验证；远程 D1 migration 和部署。RBAC A/B 已决策采用 A，组织/RBAC schema 已建立本地迁移与测试。不得把当前状态描述为产品可用。
+7. 当前仍未完成：Workers Free 真实 KDF CPU/内存/并发验证；真实登录/登出/密码重置；账号创建 API/UI 与管理页面；任务/项目/统计 UI；通知中心 UI；完整 Worker 集成和浏览器 E2E；远程 D1 migration 和部署。RBAC A/B 已决策采用 A，组织/RBAC schema 已建立本地迁移与测试。不得把当前状态描述为产品可用。
 8. 新增正式独立 Worker crate `crates/task-worker`，包含 Topcoat 运行时入口、`/health` 和 D1 任务/Session/撤销适配器；Product Worker Run `50218413550`（commit `54eb56708a8b13e4cdebb0eb67ca19fc561b3433`）Wasm 构建与 Clippy 通过。该 Worker 尚无真实业务 API，也未部署。
 9. 正式身份应用层已建立账号创建用例和初始凭据签发端口；权限拒绝、凭据服务失败、仓储冲突均有测试。由于 KDF 与 RBAC/D1 schema 未冻结，真实凭据签发和账号 D1 仓储暂不实现。
 10. `audit_logs` 已成为正式 schema；task.created 和 session.revoked 的审计记录与对应业务写入在同一 D1 Batch 中提交。审计 metadata 只允许 allowlist 字段，不得记录密码、Token、TokenHash 或 Cookie。
