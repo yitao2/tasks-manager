@@ -128,7 +128,7 @@ pub struct NotificationReadAllResponse {
     /// 稳定错误标识。
     pub error: Option<&'static str>,
     /// 本次标记为已读的数量。
-    pub updated_count: u64,
+    pub updated_count: usize,
 }
 
 fn now_ms() -> i64 {

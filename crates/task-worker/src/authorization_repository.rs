@@ -87,7 +87,11 @@ impl<'a> D1AuthorizationRepository<'a> {
         if user_id <= 0 {
             return Err(AuthorizationRepositoryError::Unavailable);
         }
-        let db = self.database().await?;
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| AuthorizationRepositoryError::Unavailable)?,
+        );
         let user_value = user_id.to_string();
         let user = D1Type::Text(user_value.as_str());
         let now_value = SystemTime::now()

@@ -23,7 +23,11 @@ use teamwork_identity_application::{
     delegation_management::{DelegationManagementError, DelegationManagementService},
     role_management::{RoleManagementError, RoleManagementService},
 };
-use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
+use teamwork_identity_domain::{
+    SessionPurpose,
+    authorization::ResourceScope,
+    delegation::EffectivePermissionSource,
+};
 
 /// 构建正式 TeamWork Worker 路由器。
 pub fn router(assets: AssetConfig) -> Router {
