@@ -30,10 +30,10 @@
 
 - 等级：B1
 - 阶段：P0-A
-- 现状：2026-12-18 已在 Dashboard 确认目标 Worker 与仓库，Build Watch Include 已精确修改为 `DEPLOY-TRIGGER.md`；Exclude 为空；Disable builds 保持启用。
-- 影响：普通源码 push 不再匹配 Cloudflare Build Watch；仅显式修改 DEPLOY-TRIGGER.md 才触发构建。
+- 现状：2026-12-18 已在 Dashboard 确认目标 Worker 与仓库，Build Watch Include 已精确修改为 `DEPLOY-TRIGGER.md`；Exclude 为空；Disable builds=ON（Cloudflare Builds 整体禁用）。
+- 影响：Cloudflare 自动构建当前完全关闭；普通源码 push 和 DEPLOY-TRIGGER.md 修改均不会触发构建。
 - 可继续工作：所有其他代码、文档和独立 GitHub CI 工作线。
-- 处理：新增根目录 `DEPLOY-TRIGGER.md` 并将 Build Watch Include 改为该精确路径；Dashboard 保存后重新读取确认。未触发构建、未部署、未改动其他设置。
+- 处理：将 Disable builds 保持为启用状态以完全关闭 Cloudflare 自动构建；Build Watch Include 收窄为 `DEPLOY-TRIGGER.md` 作为未来重新启用时的白名单。手动 GitHub Actions 部署链路仍需核验 Secrets 存在性和 workflow 可用性。未触发构建、未部署、未改动其他设置。
 - 验证证据：TinyFish Dashboard run `e3855cee-1fd8-4816-ad5f-33c73b4bb472`，2026-12-18 完成。
 - 状态：已关闭。
 
