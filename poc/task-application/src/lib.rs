@@ -75,9 +75,10 @@ pub enum TaskApplicationError {
 ///
 /// 实现必须根据认证身份、RBAC 和任务资源范围进行服务端判断；
 /// 不得信任请求体中的角色、team_id 或 can_reopen 标志。
+#[allow(async_fn_in_trait)]
 pub trait TaskPolicy {
     /// 检查操作者是否可以将任务变更为目标状态。
-    fn authorize_status_change(
+    async fn authorize_status_change(
         &self,
         actor_id: i64,
         task: &Task,
@@ -90,15 +91,16 @@ pub trait TaskPolicy {
 /// D1 实现必须在 commit_status_change 中使用单个 D1 Batch：
 /// 带 expected_version 条件更新任务，并追加全部 TaskEvent；
 /// 任一写入失败必须整体回滚。版本不匹配必须返回 Conflict。
+#[allow(async_fn_in_trait)]
 pub trait TaskRepository {
     /// 按 ID 读取任务；不存在时返回 None。
-    fn find_task(&self, task_id: i64) -> Result<Option<Task>, TaskRepositoryError>;
+    async fn find_task(&self, task_id: i64) -> Result<Option<Task>, TaskRepositoryError>;
 
     /// 判断任务是否存在首次完成事件。
-    fn has_previous_completion(&self, task_id: i64) -> Result<bool, TaskRepositoryError>;
+    async fn has_previous_completion(&self, task_id: i64) -> Result<bool, TaskRepositoryError>;
 
     /// 原子提交任务状态和对应事件。
-    fn commit_status_change(
+    async fn commit_status_change(
         &mut self,
         expected_version: i64,
         updated_task: Task,
@@ -126,7 +128,7 @@ where
     ///
     /// 授权、状态机和进度校验全部通过后才生成事件；最终由仓储在单个事务批次中
     /// 提交任务与事件。并发请求若使用旧版本，必须返回 Conflict，不能覆盖新状态。
-    pub fn change_status(
+    pub async fn change_status(
         &mut self,
         actor_id: i64,
         request: StatusChangeRequest<'_>,
@@ -139,12 +141,14 @@ where
         let before = self
             .repository
             .find_task(request.task_id)
+            .await
             .map_err(map_repository_error)?
             .ok_or(TaskApplicationError::NotFound)?;
 
         let grant = self
             .policy
             .authorize_status_change(actor_id, &before, request.target_status)
+            .await
             .map_err(map_policy_error)?;
 
         if before.archived_at.is_some() {
@@ -192,6 +196,7 @@ where
         let has_previous_completion = if request.target_status == TaskStatus::Done {
             self.repository
                 .has_previous_completion(before.id)
+                .await
                 .map_err(map_repository_error)?
         } else {
             false
@@ -209,6 +214,7 @@ where
 
         self.repository
             .commit_status_change(request.expected_version, after, events)
+            .await
             .map_err(map_repository_error)
     }
 }
@@ -229,6 +235,10 @@ fn map_policy_error(error: TaskPolicyError) -> TaskApplicationError {
 
 #[cfg(test)]
 mod tests {
+    use std::future::Future;
+    use std::sync::Arc;
+    use std::task::{Context, Poll, Wake, Waker};
+
     use super::{
         StatusChangeGrant, StatusChangeRequest, TaskApplicationError, TaskApplicationService,
         TaskPolicy, TaskPolicyError, TaskRepository, TaskRepositoryError,
@@ -243,7 +253,7 @@ mod tests {
     }
 
     impl TaskPolicy for FakePolicy {
-        fn authorize_status_change(
+        async fn authorize_status_change(
             &self,
             _actor_id: i64,
             _task: &Task,
@@ -261,7 +271,7 @@ mod tests {
     }
 
     impl TaskRepository for FakeRepository {
-        fn find_task(&self, task_id: i64) -> Result<Option<Task>, TaskRepositoryError> {
+        async fn find_task(&self, task_id: i64) -> Result<Option<Task>, TaskRepositoryError> {
             Ok(self
                 .task
                 .as_ref()
@@ -269,11 +279,11 @@ mod tests {
                 .cloned())
         }
 
-        fn has_previous_completion(&self, _task_id: i64) -> Result<bool, TaskRepositoryError> {
+        async fn has_previous_completion(&self, _task_id: i64) -> Result<bool, TaskRepositoryError> {
             Ok(self.previous_completion)
         }
 
-        fn commit_status_change(
+        async fn commit_status_change(
             &mut self,
             expected_version: i64,
             updated_task: Task,
@@ -330,6 +340,34 @@ mod tests {
         )
     }
 
+    struct NoopWake;
+
+    impl Wake for NoopWake {
+        fn wake(self: Arc<Self>) {}
+    }
+
+    fn block_on<F: Future>(future: F) -> F::Output {
+        let waker = Waker::from(Arc::new(NoopWake));
+        let mut context = Context::from_waker(&waker);
+        let mut future = std::pin::pin!(future);
+
+        loop {
+            match future.as_mut().poll(&mut context) {
+                Poll::Ready(output) => return output,
+                Poll::Pending => std::thread::yield_now(),
+            }
+        }
+    }
+
+    fn run_change_status(
+        service: &mut TaskApplicationService<FakeRepository, FakePolicy>,
+        actor_id: i64,
+        request: StatusChangeRequest<'_>,
+        now_ms: i64,
+    ) -> Result<Task, TaskApplicationError> {
+        block_on(service.change_status(actor_id, request, now_ms))
+    }
+
     fn request(target_status: TaskStatus, reason: Option<&str>) -> StatusChangeRequest<'_> {
         StatusChangeRequest {
             task_id: 7,
@@ -346,9 +384,13 @@ mod tests {
             Ok(StatusChangeGrant { can_reopen: false }),
         );
 
-        let updated = service
-            .change_status(1, request(TaskStatus::Blocked, None), 500)
-            .expect("合法状态变更应成功");
+        let updated = run_change_status(
+            &mut service,
+            1,
+            request(TaskStatus::Blocked, None),
+            500,
+        )
+        .expect("合法状态变更应成功");
 
         assert_eq!(updated.status, TaskStatus::Blocked);
         assert_eq!(updated.version, 4);
@@ -374,9 +416,13 @@ mod tests {
             Ok(StatusChangeGrant { can_reopen: false }),
         );
 
-        service
-            .change_status(1, request(TaskStatus::Cancelled, None), 500)
-            .expect("阻塞任务可以取消");
+        run_change_status(
+            &mut service,
+            1,
+            request(TaskStatus::Cancelled, None),
+            500,
+        )
+        .expect("阻塞任务可以取消");
 
         let events = &service.repository.committed.as_ref().unwrap().2;
         assert_eq!(
@@ -400,7 +446,7 @@ mod tests {
         );
 
         assert_eq!(
-            service.change_status(1, request(TaskStatus::Done, None), 500),
+            run_change_status(&mut service, 1, request(TaskStatus::Done, None), 500),
             Err(TaskApplicationError::InvalidProgress(
                 teamwork_task_domain::ProgressError::DoneMustBeComplete
             ))
@@ -415,7 +461,12 @@ mod tests {
             Ok(StatusChangeGrant { can_reopen: false }),
         );
         assert_eq!(
-            denied.change_status(1, request(TaskStatus::InProgress, Some("重新安排")), 500),
+            run_change_status(
+                &mut denied,
+                1,
+                request(TaskStatus::InProgress, Some("重新安排")),
+                500,
+            ),
             Err(TaskApplicationError::InvalidTransition(
                 TransitionError::ReopenForbidden
             ))
@@ -427,7 +478,12 @@ mod tests {
             Ok(StatusChangeGrant { can_reopen: true }),
         );
         assert_eq!(
-            missing_reason.change_status(1, request(TaskStatus::InProgress, None), 500),
+            run_change_status(
+                &mut missing_reason,
+                1,
+                request(TaskStatus::InProgress, None),
+                500,
+            ),
             Err(TaskApplicationError::InvalidTransition(
                 TransitionError::ReasonRequired
             ))
@@ -441,9 +497,13 @@ mod tests {
         cancelled.requires_review = true;
         let mut service = service(cancelled, Ok(StatusChangeGrant { can_reopen: true }));
 
-        let updated = service
-            .change_status(1, request(TaskStatus::Todo, Some("重新排期")), 500)
-            .expect("有权限和原因时可以重新打开已取消任务");
+        let updated = run_change_status(
+            &mut service,
+            1,
+            request(TaskStatus::Todo, Some("重新排期")),
+            500,
+        )
+        .expect("有权限和原因时可以重新打开已取消任务");
 
         assert_eq!(updated.status, TaskStatus::Todo);
         assert_eq!(updated.progress, 0);
@@ -470,7 +530,7 @@ mod tests {
         stale_request.expected_version = 1;
 
         assert_eq!(
-            service.change_status(99, stale_request, 500),
+            run_change_status(&mut service, 99, stale_request, 500),
             Err(TaskApplicationError::Forbidden)
         );
         assert!(service.repository.committed.is_none());
@@ -484,7 +544,7 @@ mod tests {
         );
 
         assert_eq!(
-            service.change_status(1, request(TaskStatus::Blocked, None), 500),
+            run_change_status(&mut service, 1, request(TaskStatus::Blocked, None), 500),
             Err(TaskApplicationError::AuthorizationUnavailable)
         );
         assert!(service.repository.committed.is_none());
@@ -509,7 +569,7 @@ mod tests {
         let mut request = request(TaskStatus::Blocked, None);
         request.expected_version = i64::MAX;
         assert_eq!(
-            service.change_status(1, request, 500),
+            run_change_status(&mut service, 1, request, 500),
             Err(TaskApplicationError::VersionOverflow)
         );
         assert!(service.repository.committed.is_none());
@@ -561,7 +621,7 @@ mod tests {
         stale_request.expected_version = 2;
 
         assert_eq!(
-            service.change_status(1, stale_request, 500),
+            run_change_status(&mut service, 1, stale_request, 500),
             Err(TaskApplicationError::Conflict)
         );
         assert!(service.repository.committed.is_none());
@@ -596,9 +656,13 @@ mod tests {
             },
         );
 
-        service
-            .change_status(1, request(TaskStatus::Done, None), 500)
-            .expect("再次完成应成功");
+        run_change_status(
+            &mut service,
+            1,
+            request(TaskStatus::Done, None),
+            500,
+        )
+        .expect("再次完成应成功");
 
         let events = &service.repository.committed.as_ref().unwrap().2;
         assert!(
