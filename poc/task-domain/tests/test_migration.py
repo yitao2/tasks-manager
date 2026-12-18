@@ -203,6 +203,69 @@ class TaskDomainMigrationTests(unittest.TestCase):
             ],
         )
 
+    def test_personal_task_list_includes_assignee_and_collaborator_without_duplicates(self):
+        self.insert_task(task_no="T-001", updated_at=100)
+        self.insert_task(
+            task_no="T-002",
+            assignee_id=1,
+            status="in_progress",
+            progress=20,
+            updated_at=200,
+        )
+        self.insert_task(task_no="T-003", updated_at=300)
+        self.insert_task(
+            task_no="T-004",
+            assignee_id=1,
+            updated_at=400,
+        )
+        self.insert_task(task_no="T-005", updated_at=500)
+        self.insert_task(
+            task_no="T-006",
+            archived_at=5,
+            updated_at=600,
+        )
+        self.db.executemany(
+            "INSERT INTO task_collaborators(task_id, user_id, created_at) VALUES (?, 1, 1)",
+            [(3,), (4,), (6,)],
+        )
+
+        query = (
+            Path(__file__).parents[1]
+            / "queries"
+            / "personal_task_list.sql"
+        ).read_text(encoding="utf-8")
+        first_page = self.db.execute(
+            query,
+            (1, 1, None, None, None, None, None, None, 2),
+        ).fetchall()
+        self.assertEqual([row[1] for row in first_page], ["T-004", "T-003"])
+
+        second_page = self.db.execute(
+            query,
+            (
+                1,
+                1,
+                None,
+                None,
+                first_page[-1][10],
+                first_page[-1][10],
+                first_page[-1][10],
+                first_page[-1][0],
+                2,
+            ),
+        ).fetchall()
+        self.assertEqual([row[1] for row in second_page], ["T-002"])
+        self.assertEqual(
+            len({row[0] for row in first_page + second_page}),
+            3,
+        )
+
+        filtered = self.db.execute(
+            query,
+            (1, 1, "in_progress", "in_progress", None, None, None, None, 10),
+        ).fetchall()
+        self.assertEqual([row[1] for row in filtered], ["T-002"])
+
     def test_task_queries_use_expected_scope_indexes(self):
         query_dir = Path(__file__).parents[1] / "queries"
         project_progress = (query_dir / "project_progress.sql").read_text(
