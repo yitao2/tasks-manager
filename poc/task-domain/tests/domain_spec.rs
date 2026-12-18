@@ -313,7 +313,10 @@ fn specification_derives_status_and_lifecycle_events() {
     let events = derive_task_events(&before, &blocked, 2, 2_000, false, None)
         .expect("同一任务的状态更新应能生成事件");
     assert_eq!(
-        events.iter().map(|event| event.event_type).collect::<Vec<_>>(),
+        events
+            .iter()
+            .map(|event| event.event_type)
+            .collect::<Vec<_>>(),
         vec![TaskEventType::StatusChanged, TaskEventType::Blocked]
     );
 
@@ -334,9 +337,8 @@ fn specification_derives_status_and_lifecycle_events() {
         ]
     );
 
-    let repeated_completion =
-        derive_task_events(&before, &reopened, 2, 4_000, true, None)
-            .expect("再次完成应能生成事件");
+    let repeated_completion = derive_task_events(&before, &reopened, 2, 4_000, true, None)
+        .expect("再次完成应能生成事件");
     assert_eq!(
         repeated_completion[1].event_type,
         TaskEventType::CompletedAgain
@@ -368,14 +370,8 @@ fn specification_derives_assignment_and_due_date_change_events() {
     );
     assert_eq!(events[0].old_value.as_deref(), Some("2"));
     assert_eq!(events[0].new_value.as_deref(), Some("3"));
-    assert_eq!(
-        events[1].old_value.as_deref(),
-        Some("2026-12-31")
-    );
-    assert_eq!(
-        events[1].new_value.as_deref(),
-        Some("2027-01-15")
-    );
+    assert_eq!(events[1].old_value.as_deref(), Some("2026-12-31"));
+    assert_eq!(events[1].new_value.as_deref(), Some("2027-01-15"));
 }
 
 #[test]
