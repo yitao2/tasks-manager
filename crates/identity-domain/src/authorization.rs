@@ -46,9 +46,9 @@ impl AuthorizationSnapshot {
         }) {
             return true;
         }
-        self.permissions.iter().any(|grant| {
-            grant.permission_key == permission_key && grant.scope == target
-        })
+        self.permissions
+            .iter()
+            .any(|grant| grant.permission_key == permission_key && grant.scope == target)
     }
 }
 

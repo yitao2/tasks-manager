@@ -6,10 +6,10 @@ use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, val
 
 /// 账号创建应用用例与凭据签发端口。
 pub mod account_creation;
-/// Session 撤销与生命周期用例。
-pub mod session_lifecycle;
 /// RBAC 授权查询应用服务。
 pub mod authorization;
+/// Session 撤销与生命周期用例。
+pub mod session_lifecycle;
 
 /// 从同一一致性读取中取得的会话及用户认证状态。
 #[derive(Clone, Eq, PartialEq)]
