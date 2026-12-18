@@ -1,0 +1,163 @@
+//! 限时权限代理的创建与撤销应用用例。
+use teamwork_identity_domain::{
+    authorization::{AuthorizationSnapshot, ResourceScope},
+    delegation::{DelegationPolicyError, authorize_delegation},
+};
+use crate::authorization::{AuthorizationRepository, AuthorizationRepositoryError};
+
+/// 权限代理仓储错误。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DelegationRepositoryError {
+    /// 代理授权冲突、无效成员或操作者无权撤销。
+    Conflict,
+    /// 代理授权或审计数据不可用。
+    Unavailable,
+}
+
+/// 权限代理持久化端口。
+#[allow(async_fn_in_trait)]
+pub trait DelegationRepository {
+    /// 原子创建代理授权并写入 append-only 审计事件。
+    async fn create_delegation_atomic(&mut self, delegator_id: i64, delegatee_id: i64, permission_key: &str, scope: ResourceScope, starts_at: i64, expires_at: i64, now: i64) -> Result<i64, DelegationRepositoryError>;
+    /// 原子撤销代理授权并写入 append-only 审计事件；仅被代理人或系统管理员可撤销。
+    async fn revoke_delegation_atomic(&mut self, actor_id: i64, delegation_id: i64, now: i64) -> Result<(), DelegationRepositoryError>;
+}
+
+/// 权限代理用例失败原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DelegationManagementError {
+    /// 请求标识或时间无效。
+    InvalidIdentifier,
+    /// 操作者授权上下文无效或存储不可用。
+    AuthorizationUnavailable,
+    /// 代理策略拒绝请求。
+    Forbidden(DelegationPolicyError),
+    /// 代理授权已存在、已撤销或无权操作。
+    Conflict,
+    /// 代理授权或审计存储不可用。
+    StorageUnavailable,
+}
+
+/// 编排授权检查和 D1 代理授权写入的应用服务。
+pub struct DelegationManagementService<A, R> {
+    authorization_repository: A,
+    delegation_repository: R,
+}
+
+impl<A, R> DelegationManagementService<A, R>
+where
+    A: AuthorizationRepository,
+    R: DelegationRepository,
+{
+    /// 使用 RBAC 快照仓储和代理授权仓储构造服务。
+    pub fn new(authorization_repository: A, delegation_repository: R) -> Self {
+        Self { authorization_repository, delegation_repository }
+    }
+
+    /// 创建代理授权；操作者必须是被代理人本人并直接持有被委派权限。
+    pub async fn create(&mut self, actor_id: i64, delegatee_id: i64, permission_key: &str, scope: ResourceScope, starts_at: i64, expires_at: i64, now: i64) -> Result<i64, DelegationManagementError> {
+        if actor_id <= 0 || delegatee_id <= 0 || now < 0 {
+            return Err(DelegationManagementError::InvalidIdentifier);
+        }
+        let authorization = self.authorization_repository.load_authorization(actor_id).await
+            .map_err(|_| DelegationManagementError::AuthorizationUnavailable)?;
+        if authorization.user_id != actor_id {
+            return Err(DelegationManagementError::AuthorizationUnavailable);
+        }
+        authorize_delegation(&authorization, actor_id, delegatee_id, permission_key, scope, starts_at, expires_at, now)
+            .map_err(DelegationManagementError::Forbidden)?;
+        self.delegation_repository.create_delegation_atomic(actor_id, delegatee_id, permission_key, scope, starts_at, expires_at, now)
+            .await.map_err(map_repository_error)
+    }
+
+    /// 撤销代理授权；仓储必须再次校验操作者是被代理人或系统管理员。
+    pub async fn revoke(&mut self, actor_id: i64, delegation_id: i64, now: i64) -> Result<(), DelegationManagementError> {
+        if actor_id <= 0 || delegation_id <= 0 || now < 0 {
+            return Err(DelegationManagementError::InvalidIdentifier);
+        }
+        let authorization = self.authorization_repository.load_authorization(actor_id).await
+            .map_err(|_| DelegationManagementError::AuthorizationUnavailable)?;
+        if authorization.user_id != actor_id {
+            return Err(DelegationManagementError::AuthorizationUnavailable);
+        }
+        self.delegation_repository.revoke_delegation_atomic(actor_id, delegation_id, now)
+            .await.map_err(map_repository_error)
+    }
+}
+
+fn map_repository_error(error: DelegationRepositoryError) -> DelegationManagementError {
+    match error {
+        DelegationRepositoryError::Conflict => DelegationManagementError::Conflict,
+        DelegationRepositoryError::Unavailable => DelegationManagementError::StorageUnavailable,
+    }
+}
+
+#[cfg(test)]
+]
+mod tests {
+    use super::*;
+    use std::{future::Future, task::{Context, Poll, Waker}};
+    use teamwork_identity_domain::authorization::ScopedPermission;
+
+    struct FakeAuthorizationRepository { snapshot: AuthorizationSnapshot }
+    impl AuthorizationRepository for FakeAuthorizationRepository {
+        async fn load_authorization(&self, _user_id: i64) -> Result<AuthorizationSnapshot, AuthorizationRepositoryError> {
+            Ok(self.snapshot.clone())
+        }
+    }
+    #[derive(Default)]
+    struct FakeDelegationRepository {
+        created: Option<(i64, i64, String, ResourceScope, i64, i64, i64)>,
+        revoked: Option<(i64, i64, i64)>,
+    }
+    impl DelegationRepository for FakeDelegationRepository {
+        async fn create_delegation_atomic(&mut self, delegator_id: i64, delegatee_id: i64, permission_key: &str, scope: ResourceScope, starts_at: i64, expires_at: i64, now: i64) -> Result<i64, DelegationRepositoryError> {
+            self.created = Some((delegator_id, delegatee_id, permission_key.to_owned(), scope, starts_at, expires_at, now));
+            Ok(88)
+        }
+        async fn revoke_delegation_atomic(&mut self, actor_id: i64, delegation_id: i64, now: i64) -> Result<(), DelegationRepositoryError> {
+            self.revoked = Some((actor_id, delegation_id, now));
+            Ok(())
+        }
+    }
+    fn block_on<F: Future>(future: F) -> F::Output {
+        let mut context = Context::from_waker(Waker::noop());
+        let mut future = std::pin::pin!(future);
+        loop {
+            match future.as_mut().poll(&mut context) {
+                Poll::Ready(output) => return output,
+                Poll::Pending => std::thread::yield_now(),
+            }
+        }
+    }
+    fn authorization() -> AuthorizationSnapshot {
+        AuthorizationSnapshot {
+            user_id: 2,
+            permissions: vec![
+                ScopedPermission { permission_key: "permission:delegate".into(), scope: ResourceScope::Team(10) },
+                ScopedPermission { permission_key: "task:manage".into(), scope: ResourceScope::Team(10) },
+            ],
+        }
+    }
+    #[test]
+    fn create_delegation_requires_direct_permission_and_exact_scope() {
+        let mut service = DelegationManagementService::new(
+            FakeAuthorizationRepository { snapshot: authorization() },
+            FakeDelegationRepository::default(),
+        );
+        assert_eq!(block_on(service.create(2, 4, "task:manage", ResourceScope::Team(10), 200, 500, 100)), Ok(88));
+        assert_eq!(service.delegation_repository.created, Some((2, 4, "task:manage".into(), ResourceScope::Team(10), 200, 500, 100)));
+        assert_eq!(
+            block_on(service.create(2, 4, "task:manage", ResourceScope::Team(20), 200, 500, 100)),
+            Err(DelegationManagementError::Forbidden(DelegationPolicyError::PermissionDenied))
+        );
+    }
+    #[test]
+    fn invalid_actor_snapshot_is_rejected() {
+        let mut service = DelegationManagementService::new(
+            FakeAuthorizationRepository { snapshot: AuthorizationSnapshot { user_id: 9, permissions: Vec::new() } },
+            FakeDelegationRepository::default(),
+        );
+        assert_eq!(block_on(service.create(2, 4, "task:manage", ResourceScope::Team(10), 200, 500, 100)), Err(DelegationManagementError::AuthorizationUnavailable));
+    }
+}

@@ -6,6 +6,8 @@
 pub mod account;
 /// 基于 RBAC 资源范围的权限判定。
 pub mod authorization;
+/// 限时、单层级且不可转授的权限代理规则。
+pub mod delegation;
 
 /// 用户账号生命周期状态。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

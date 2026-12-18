@@ -10,6 +10,8 @@ pub mod account_creation;
 pub mod authorization;
 /// 角色授予与撤销应用用例。
 pub mod role_management;
+/// 限时权限代理的创建与撤销用例。
+pub mod delegation_management;
 /// Session 撤销与生命周期用例。
 pub mod session_lifecycle;
 
