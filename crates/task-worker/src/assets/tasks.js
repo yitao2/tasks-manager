@@ -221,6 +221,26 @@ async function requestDirectoryJson(url) {
   return result;
 }
 
+async function postDirectoryJson(url, body) {
+  const response = await fetch(url, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error("请求失败（HTTP " + response.status + "）"); }
+  if (response.status === 401 || response.status === 403) {
+    const error = new Error(response.status === 401 ? "当前没有有效登录会话。" : "当前账号没有执行此操作的权限。");
+    error.status = response.status;
+    throw error;
+  }
+  if (!response.ok || !result.ok) {
+    throw new Error(result.error || "请求失败（HTTP " + response.status + "）");
+  }
+  return result;
+}
 function setDirectoryMessage(target, text, state = "info") {
   target.textContent = text;
   target.dataset.state = state;
@@ -629,6 +649,25 @@ if (notificationList && notificationMessage && notificationUnreadCount && notifi
     const time = Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN");
     meta.textContent = `${time} · 事件 #${notification.event_id}`;
     item.append(header, taskLink, meta);
+
+    if (notification.read_at == null) {
+      const readButton = document.createElement("button");
+      readButton.type = "button";
+      readButton.className = "notification-read-button";
+      readButton.textContent = "标记已读";
+      readButton.addEventListener("click", async () => {
+        readButton.disabled = true;
+        try {
+          await postDirectoryJson("/api/notifications/read", { notification_id: Number(notification.id) });
+          await loadNotifications();
+          await loadUnreadCount();
+        } catch (error) {
+          readButton.disabled = false;
+          notificationStatus(error instanceof Error ? error.message : "标记通知已读失败。", error?.status === 401 ? "warning" : "error");
+        }
+      });
+      item.append(readButton);
+    }
     return item;
   }
 
@@ -666,6 +705,26 @@ if (notificationList && notificationMessage && notificationUnreadCount && notifi
       notificationLoadMore.disabled = !cursor;
     }
   }
+
+  const notificationToolbar = notificationUnreadCount.parentElement;
+  const readAllButton = document.createElement("button");
+  readAllButton.type = "button";
+  readAllButton.className = "notification-read-all-button";
+  readAllButton.textContent = "全部标记为已读";
+  readAllButton.addEventListener("click", async () => {
+    readAllButton.disabled = true;
+    try {
+      await postDirectoryJson("/api/notifications/read-all", {});
+      await loadNotifications();
+      await loadUnreadCount();
+      notificationStatus("未读通知已全部标记为已读。", "success");
+    } catch (error) {
+      notificationStatus(error instanceof Error ? error.message : "批量标记通知已读失败。", error?.status === 401 ? "warning" : "error");
+    } finally {
+      readAllButton.disabled = false;
+    }
+  });
+  notificationToolbar?.append(readAllButton);
 
   notificationLoadMore.addEventListener("click", () => loadNotifications({ append: true }));
   loadUnreadCount();
