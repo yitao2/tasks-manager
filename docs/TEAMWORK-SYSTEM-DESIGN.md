@@ -332,7 +332,8 @@ WHERE id = ? AND version = ?;
 | 表 | 作用 |
 |---|---|
 | `users` | 用户账号、直属上级和状态 |
-| `roles` / `permissions` | 角色与权限定义 |
+| `roles` / `permissions` | 角色与权限定义，唯一授权事实来源 |
+| `role_permissions` / `user_roles` | 角色权限映射、用户在 global/team/project scope 下的角色授予 |
 | `user_roles` / `role_permissions` | 用户角色、角色权限关联 |
 | `audit_logs` | 账号、权限和敏感操作审计 |
 | `teams` | 团队 |
@@ -368,14 +369,11 @@ WHERE id = ? AND version = ?;
 - 第一版只使用应用内密码凭据；未来接入 OIDC 时另建 `external_identities` 关联表，不改变内部 `users.id`。
 - `manager_id` 表示公司汇报关系；`team_members` 表示团队参与关系，两者不得混用。
 
-### 6.3 RBAC 数据事实来源（待冻结）
+### 6.3 RBAC 数据事实来源（已冻结，DEC-0020）
 
-当前设计同时涉及用户全局角色、团队/项目角色和 RBAC 关联表，必须在生成生产 migration 前统一来源，详见 `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` 与 BLK-011。
+用户已明确选择方案 A：`roles / permissions / role_permissions / user_roles` 是唯一角色/权限事实来源；`user_roles` 按 global/team/project scope 授权；`team_members` 和 `project_members` 只表示成员关系；`users` 不持久化 `global_role`，成员表不持久化 role 字段。禁止同时启用两套角色事实来源。
 
-- 推荐方案 A：`roles / permissions / role_permissions / user_roles` 为唯一角色/权限事实来源；`user_roles` 按 global/team/project scope 授权；`team_members` 和 `project_members` 只表示成员关系；不再持久化 `users.global_role` 或成员表 role 字段。
-- 备选方案 B：不创建 roles/permissions 关联表；保留 `users.global_role`、`team_members.role`、`project_members.role`，由代码中的固定权限映射负责授权。
-- 禁止同时启用 A/B 两套角色事实来源。
-- 当前代码 POC 的授权上下文按资源范围建模，但生产 D1 Schema 在 A/B 决策完成前不得冻结。
+正式本地迁移为 `crates/identity-domain/migrations/0002_organization_rbac.sql`，由 SQLite/CI 测试验证角色 Scope、资源存在性、有效成员关系、权限 Scope 一致性和授权历史保留。远程 D1 尚未应用迁移，仍受单次授权门禁约束。
 
 **teams**
 

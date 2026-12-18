@@ -170,9 +170,9 @@ UI 不得直接访问 D1，也不得自行决定角色或资源权限。Domain �
 ### 4.1 逻辑表域
 
 - Identity：users、sessions。
-- Authorization：roles、permissions、user_roles、role_permissions（最终结构以 BLK-011 决策为准）。
-- Organization：teams、team_members。
-- Project：projects、project_members。
+- Authorization：roles、permissions、role_permissions、user_roles；采用 DEC-0020 统一 RBAC 唯一授权事实来源，user_roles 支持 global/team/project scope。
+- Organization：teams、team_members（仅成员关系，不存角色）。
+- Project：projects、project_members（仅成员关系，不存角色）。
 - Task：tasks、task_collaborators、task_updates、task_events。
 - Notification：notifications。
 - Audit：audit_logs。

@@ -151,7 +151,7 @@ CI 证据：
 
 详细卡点、影响范围和备选方案以 `docs/EXECUTION-BLOCKERS.md` 为准。
 
-当前不再有 Zero Trust 财务授权待办。主要技术卡点包括：应用内密码哈希算法在 Cloudflare Workers CPU 限额下的安全性与可行性；模拟用户 ID 路由不能暴露到公网；任务 D1 运行时迁移依赖账号/组织基础表与 RBAC 冻结（BLK-014/BLK-011）；站内通知收件人规则仍待冻结。
+当前不再有 Zero Trust 财务授权或 RBAC A/B 决策待办。主要技术/发布门禁包括：应用内密码哈希算法在 Cloudflare Workers CPU 限额下的安全性与可行性（BLK-001/BLK-013）；模拟用户 ID 路由不能暴露到公网（BLK-004/BLK-005）；任务 D1 运行时迁移需接入已冻结的账号/组织基础表（BLK-014）；任务 reopen scope 与团队负责人规则按 BLK-008 决策台账继续处理。
 
 
 ## 7. 2026-12-18 RBAC 方案 A 已冻结
@@ -162,4 +162,5 @@ CI 证据：
 - Migration 通过 SQLite 触发器验证角色 Scope、有效团队/项目和成员关系；角色权限映射的 Scope 必须一致。系统管理员角色不会被 migration 自动授予。
 - 新增组织/RBAC SQLite 集成测试，并纳入 Product Core CI。
 - 仅完成本地/CI schema 验证，未对 Cloudflare 远程 D1 执行 migration，也未部署或开放公网。
-- 下一步：RBAC D1 查询仓储、服务端授权上下文解析、账号/团队成员/角色/审计原子创建；再把任务 migration 纳入统一空库初始化链。
+- 新增正式 `AuthorizationSnapshot`、默认拒绝的资源范围权限判定与 `AuthorizationService`；新增 Worker `D1AuthorizationRepository`，从 user_roles/roles/role_permissions/permissions 读取授权，并在 team/project scope 下强制关联有效成员关系。
+- Product Core 与 Worker CI 正在验证该批实现；后续继续账号创建 D1 原子仓储、角色授予/撤销用例和任务 migration runner。
