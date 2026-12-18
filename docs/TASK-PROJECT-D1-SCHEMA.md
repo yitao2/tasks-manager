@@ -23,6 +23,7 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 | task_collaborators | 任务协作者 | 每任务/用户唯一；角色白名单 |
 | task_updates | 进展提交 | 进度前后值范围；内容非空；追加式不可修改/删除 |
 | task_events | 任务事件历史 | 追加式不可修改/删除 |
+| notifications | 站内通知 | 收件人/事件唯一；通知类型白名单；用户仅更新自己的 read_at |
 
 任务主表使用乐观锁 `version`。应用更新必须执行带旧版本条件的 UPDATE，并在同一 D1 批次中写入 TaskUpdate 和 TaskEvent。
 
@@ -34,6 +35,8 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 - `idx_tasks_creator_created`：个人创建任务历史。
 - `idx_task_collaborators_user`：用户参与任务查询。
 - `idx_task_updates_task_created` / `idx_task_events_task_created`：任务时间线。
+- `idx_notifications_recipient_read_created`：个人通知列表和未读数量。
+- `idx_notifications_task_created`：任务通知历史。
 
 ## 4. 不变量和服务端责任
 
@@ -42,7 +45,7 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 - creator_id、source、team_id、project_id、assignee_id 必须由认证上下文和资源授权计算；不能信任请求体。
 - 同一个项目与团队的归属/协作关系必须在服务端校验。
 - 任务状态转换规则由 Rust Domain 校验，不能仅靠 CHECK 约束。
-- 任务更新、进展记录、事件写入必须原子提交。
+- 任务更新、进展记录、事件和对应站内通知写入必须在同一 D1 Batch 原子提交。
 - 事件和进展记录不可修改/删除；纠错通过追加更正事件。
 - 任务逻辑归档，不物理删除历史。
 - 用户/团队/项目前置表的完整状态与授权约束由 P0-E 迁移负责。
@@ -51,7 +54,7 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 - 团队负责人多负责人策略：当前迁移不创建唯一负责人索引。
 - 任务 reopen 权限：由显式 RBAC 权限和资源 scope 决定，待产品规则冻结。
-- 通知采用独立可重试副作用，不纳入本迁移；任务事件作为可恢复事实来源。
+- 第一版仅提供 D1 站内通知；任务主体、TaskEvent 与通知记录在同一 D1 Batch 原子提交，任一写入失败则整个业务操作回滚。邮件/IM 等外部推送不在第一版范围，未来增加时再引入 outbox/重试机制。
 - 日期业务时区由公司配置；时间戳存 UTC。
 
 ## 6. 验证状态
@@ -61,5 +64,6 @@ CI 对迁移执行 SQLite in-memory 测试，覆盖：
 - 标题、枚举、进度、预计耗时和唯一编号约束。
 - task_events / task_updates 追加式约束。
 - task_collaborators 唯一关系。
+- notifications 收件人/事件唯一、类型白名单、写入失败回滚和 read_at 更新。
 
 本地/CI SQLite 测试不等同于远程 D1 部署验收。远程应用迁移必须另行授权，并在真实 D1 的隔离测试库验证后才能考虑生产迁移。
