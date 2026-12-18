@@ -27,6 +27,8 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 任务主表使用乐观锁 `version`。应用更新必须执行带旧版本条件的 UPDATE，并在同一 D1 批次中写入 TaskUpdate 和 TaskEvent。
 
+项目进度样本查询位于 `poc/task-domain/queries/project_progress.sql`。调用方必须先从认证/RBAC 上下文取得授权 team_id，并同时传入 project_id；禁止仅按 project_id 查询后再在内存过滤。查询返回的 archived 标记由领域统计函数排除。
+
 ## 3. 索引
 
 - `idx_tasks_assignee_status_due`：个人任务工作台。
@@ -65,5 +67,6 @@ CI 对迁移执行 SQLite in-memory 测试，覆盖：
 - task_events / task_updates 追加式约束。
 - task_collaborators 唯一关系。
 - notifications 收件人/事件唯一、类型白名单、写入失败回滚和 read_at 更新。
+- 项目进度查询同时应用 team_id/project_id scope，跨团队项目任务不会因共享 project_id 而泄露。
 
 本地/CI SQLite 测试不等同于远程 D1 部署验收。远程应用迁移必须另行授权，并在真实 D1 的隔离测试库验证后才能考虑生产迁移。
