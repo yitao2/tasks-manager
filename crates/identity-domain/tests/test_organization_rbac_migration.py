@@ -110,7 +110,7 @@ class OrganizationRbacMigrationTests(unittest.TestCase):
 
     def test_role_permission_scope_must_match_role_scope(self):
         self.db.execute(
-            "INSERT INTO role_permissions (role_id, permission_id, created_at) VALUES (3, 7, 100)"
+            "INSERT INTO role_permissions (role_id, permission_id, created_at) VALUES (3, 15, 100)"
         )
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
