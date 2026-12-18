@@ -29,10 +29,13 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 项目进度样本查询位于 `poc/task-domain/queries/project_progress.sql`；事件趋势查询位于 `poc/task-domain/queries/project_event_trends.sql`。调用方必须先从认证/RBAC 上下文取得授权 team_id，并同时传入 project_id；禁止仅按 project_id 查询后再在内存过滤。事件趋势使用 UTC 半开时间窗口 `[start, end)`，并排除已归档任务。
 
+团队任务列表查询位于 `poc/task-domain/queries/team_task_list.sql`，固定使用 `updated_at DESC, id DESC` 游标排序；调用方只能传入已授权 team_id 和经过白名单验证的 status。不同排序方式必须选择独立静态 SQL，不得拼接用户输入作为 ORDER BY。
+
 ## 3. 索引
 
 - `idx_tasks_assignee_status_due`：个人任务工作台。
 - `idx_tasks_team_status_due`：团队状态与逾期视图。
+- `idx_tasks_team_updated_id`：团队任务列表的稳定游标排序。
 - `idx_tasks_project_status`：项目任务列表。
 - `idx_tasks_creator_created`：个人创建任务历史。
 - `idx_task_collaborators_user`：用户参与任务查询。
@@ -67,6 +70,6 @@ CI 对迁移执行 SQLite in-memory 测试，覆盖：
 - task_events / task_updates 追加式约束。
 - task_collaborators 唯一关系。
 - notifications 收件人/事件唯一、类型白名单、写入失败回滚和 read_at 更新。
-- 项目进度与事件趋势查询同时应用 team_id/project_id scope，跨团队项目任务不会因共享 project_id 而泄露；趋势统计严格使用 UTC 半开时间窗口。
+- 项目进度与事件趋势查询同时应用 team_id/project_id scope，跨团队项目任务不会因共享 project_id 而泄露；趋势统计严格使用 UTC 半开时间窗口。团队任务列表在 SQL 层应用 team_id、status 白名单过滤、归档排除和稳定游标分页。
 
 本地/CI SQLite 测试不等同于远程 D1 部署验收。远程应用迁移必须另行授权，并在真实 D1 的隔离测试库验证后才能考虑生产迁移。
