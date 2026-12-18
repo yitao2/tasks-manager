@@ -97,10 +97,10 @@ if (listBody && statusFilter && message && loadMoreButton) {
     titleCell.append(titleLink);
     row.append(titleCell);
 
-    const statusCell = appendCell(row, statusLabels[task.status] ?? task.status);
+    const statusCell = appendCell(row, detailStatusLabels[task.status] ?? task.status);
     statusCell.dataset.status = task.status;
 
-    appendCell(row, priorityLabels[task.priority] ?? task.priority);
+    appendCell(row, detailPriorityLabels[task.priority] ?? task.priority);
 
     const progressCell = document.createElement("td");
     const progress = document.createElement("progress");
@@ -416,6 +416,20 @@ if (projectDirectory && projectMessage) {
 const taskDetail = document.querySelector("#task-detail");
 if (taskDetail) {
   const taskId = Number(taskDetail.dataset.taskId);
+  const detailStatusLabels = {
+    todo: "待处理",
+    in_progress: "进行中",
+    blocked: "已阻塞",
+    review: "待验收",
+    done: "已完成",
+    cancelled: "已取消",
+  };
+  const detailPriorityLabels = {
+    urgent: "紧急",
+    high: "高",
+    normal: "普通",
+    low: "低",
+  };
   const message = document.querySelector("#task-detail-message");
   const summary = document.querySelector("#task-detail-summary");
   const eventsList = document.querySelector("#task-events");
