@@ -271,6 +271,26 @@ mod tests {
         }
     }
 
+    fn supervisor_authorization() -> AuthorizationSnapshot {
+        AuthorizationSnapshot {
+            user_id: 2,
+            permissions: vec![ScopedPermission {
+                permission_key: "role:assign:team_leader".to_owned(),
+                scope: ResourceScope::Team(10),
+            }],
+        }
+    }
+
+    fn manager_authorization() -> AuthorizationSnapshot {
+        AuthorizationSnapshot {
+            user_id: 2,
+            permissions: vec![ScopedPermission {
+                permission_key: "role:assign:team_supervisor".to_owned(),
+                scope: ResourceScope::Team(10),
+            }],
+        }
+    }
+
     fn admin_authorization() -> AuthorizationSnapshot {
         AuthorizationSnapshot {
             user_id: 1,
@@ -320,6 +340,41 @@ mod tests {
     }
 
     #[test]
+    fn supervisor_and_manager_can_only_grant_the_next_management_level() {
+        let mut supervisor = RoleManagementService::new(
+            FakeAuthorizationRepository {
+                snapshot: supervisor_authorization(),
+                unavailable: false,
+            },
+            FakeRoleRepository::default(),
+        );
+        assert_eq!(
+            block_on(supervisor.grant(2, 7, "team_leader", ResourceScope::Team(10), 100)),
+            Ok(())
+        );
+        assert_eq!(
+            block_on(supervisor.grant(2, 7, "team_supervisor", ResourceScope::Team(10), 100)),
+            Err(RoleManagementError::Forbidden)
+        );
+
+        let mut manager = RoleManagementService::new(
+            FakeAuthorizationRepository {
+                snapshot: manager_authorization(),
+                unavailable: false,
+            },
+            FakeRoleRepository::default(),
+        );
+        assert_eq!(
+            block_on(manager.grant(2, 7, "team_supervisor", ResourceScope::Team(10), 100)),
+            Ok(())
+        );
+        assert_eq!(
+            block_on(manager.grant(2, 7, "team_manager", ResourceScope::Team(10), 100)),
+            Err(RoleManagementError::Forbidden)
+        );
+    }
+
+    #[test]
     fn project_leader_scope_and_system_admin_role_allowlist_are_enforced() {
         let project_leader = AuthorizationSnapshot {
             user_id: 9,
@@ -353,6 +408,10 @@ mod tests {
         );
         assert_eq!(
             block_on(admin.grant(1, 7, "team_leader", ResourceScope::Team(10), 100)),
+            Ok(())
+        );
+        assert_eq!(
+            block_on(admin.grant(1, 7, "team_manager", ResourceScope::Team(10), 100)),
             Ok(())
         );
         assert_eq!(
