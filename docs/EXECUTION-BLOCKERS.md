@@ -141,6 +141,17 @@
 - 影响：账号 D1 migration 和角色 API 在冻结前暂缓；认证 Session、任务领域和项目领域可继续。
 - 用户决策：在 P0-E migration 实现前确认 A/B；目前不阻塞其他工作。
 
+### BLK-014：任务 D1 运行时迁移依赖账号/组织基础表冻结
+
+- 等级：B1（数据模型依赖，不阻塞领域查询、应用服务和 Wasm 编译）
+- 阶段：P0-E
+- 现状：`poc/task-domain/migrations/0001_task_domain.sql` 依赖既有 `users(id)`、`teams(id)`、`projects(id)`。当前账号/组织 D1 migration 尚未冻结和合并；RBAC A/B（BLK-011）仍待决定。
+- 已完成：D1TaskRepository 的异步读取和 Batch 写入适配已实现，并通过 Worker Wasm 编译/Clippy；SQLite migration、版本守卫和事务回滚测试已通过。
+- 暂缓：将任务 migration 接入 Worker 的本地/远程 D1 migration 链，以及真实 Wrangler D1 端到端写入测试。
+- 原因：不能在任务 migration 中重复创建 users/teams/projects，也不能提前固定与最终 RBAC/成员关系不一致的外键和资源范围。
+- 继续条件：先冻结账号/组织基础表与迁移顺序，再把 task-domain migration 纳入 Worker 本地迁移链；远程 D1 应用仍需用户对具体 migration 明确授权。
+- 影响：当前 D1 Adapter 仅证明 Wasm 编译兼容，不代表真实 D1 表结构和运行时事务验收完成。
+
 ### BLK-013：真实 Workers CPU 验证的安全调用通道待确定
 
 - 等级：B0（远程执行授权门禁）/ B1（验证路径）
