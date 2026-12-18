@@ -1,0 +1,12 @@
+version = 4
+
+[[package]]
+name = "teamwork-task-application"
+version = "0.1.0"
+dependencies = [
+ "teamwork-task-domain",
+]
+
+[[package]]
+name = "teamwork-task-domain"
+version = "0.1.0"
