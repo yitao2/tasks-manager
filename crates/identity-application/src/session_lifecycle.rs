@@ -21,6 +21,7 @@ pub trait SessionRevocationRepository {
     /// 撤销指定用户所有尚未撤销且未过期的会话，返回受影响行数。
     async fn revoke_all_active_sessions(
         &self,
+        actor_id: i64,
         user_id: i64,
         now: i64,
     ) -> Result<u64, SessionRevocationRepositoryError>;
@@ -74,14 +75,15 @@ where
     /// 用户 auth_version 与相关账号字段；不得只调用本方法替代完整的安全状态变更。
     pub async fn revoke_all_active(
         &self,
+        actor_id: i64,
         user_id: i64,
         now: i64,
     ) -> Result<u64, SessionRevocationError> {
-        if user_id <= 0 || now < 0 {
+        if actor_id <= 0 || user_id <= 0 || now < 0 {
             return Err(SessionRevocationError::InvalidIdentifier);
         }
         self.repository
-            .revoke_all_active_sessions(user_id, now)
+            .revoke_all_active_sessions(actor_id, user_id, now)
             .await
             .map_err(|_| SessionRevocationError::StorageUnavailable)
     }
@@ -119,6 +121,7 @@ mod tests {
 
         async fn revoke_all_active_sessions(
             &self,
+            _actor_id: i64,
             _user_id: i64,
             _now: i64,
         ) -> Result<u64, SessionRevocationRepositoryError> {
@@ -160,7 +163,7 @@ mod tests {
             unavailable: false,
             calls: Cell::new(0),
         });
-        assert_eq!(block_on(service.revoke_all_active(7, 1_000)), Ok(3));
+        assert_eq!(block_on(service.revoke_all_active(7, 7, 1_000)), Ok(3));
     }
 
     #[test]

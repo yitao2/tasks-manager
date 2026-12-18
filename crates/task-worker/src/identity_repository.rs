@@ -147,29 +147,48 @@ impl SessionRevocationRepository for D1SessionRepository<'_> {
         let user_id = D1Type::Text(user_id_value.as_str());
         let session_id = D1Type::Text(session_id_value.as_str());
         let now_value = D1Type::Text(now_value.as_str());
-        let result = db
+        let revoke = db
             .prepare(
                 "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id = ? AND revoked_at IS NULL AND expires_at > ?",
             )
             .bind_refs([&now_value, &user_id, &session_id, &now_value])
-            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
-            .run()
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
+        let actor_id = D1Type::Text(user_id_value.as_str());
+        let audit_session_id = D1Type::Text(session_id_value.as_str());
+        let audit_time = D1Type::Text(now.to_string().as_str());
+        let audit = db
+            .prepare(
+                "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'session.revoked', 'session', ?, '用户主动登出', json_object('session_id', ?), ? WHERE changes() = 1",
+            )
+            .bind_refs([&actor_id, &session_id, &audit_session_id, &audit_time])
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
+        let results = db
+            .batch(vec![revoke, audit])
             .into_send()
             .await
             .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
-        if !result.success() {
+        if results.len() != 2 || results.iter().any(|result| !result.success()) {
             return Err(SessionRevocationRepositoryError::Unavailable);
         }
-        let changes = result
+        let revoked = results[0]
             .meta()
             .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
             .and_then(|meta| meta.changes)
             .unwrap_or_default();
-        Ok(changes > 0)
+        let audited = results[1]
+            .meta()
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if (revoked > 0 && audited != 1) || (revoked == 0 && audited != 0) {
+            return Err(SessionRevocationRepositoryError::Unavailable);
+        }
+        Ok(revoked > 0)
     }
 
     async fn revoke_all_active_sessions(
         &self,
+        actor_id: i64,
         user_id: i64,
         now: i64,
     ) -> Result<u64, SessionRevocationRepositoryError> {
@@ -178,28 +197,45 @@ impl SessionRevocationRepository for D1SessionRepository<'_> {
                 .d1("DB")
                 .map_err(|_| SessionRevocationRepositoryError::Unavailable)?,
         );
+        let actor_id_value = actor_id.to_string();
         let user_id_value = user_id.to_string();
         let now_value = now.to_string();
+        let actor_id = D1Type::Text(actor_id_value.as_str());
         let user_id = D1Type::Text(user_id_value.as_str());
         let now_value = D1Type::Text(now_value.as_str());
-        let result = db
+        let revoke = db
             .prepare(
                 "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?",
             )
             .bind_refs([&now_value, &user_id, &now_value])
-            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
-            .run()
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
+        let audit = db
+            .prepare(
+                "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'session.revoked', 'user', ?, '批量撤销用户活跃会话', json_object('revoked_count', changes()), ? WHERE changes() > 0",
+            )
+            .bind_refs([&actor_id, &user_id, &now_value])
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
+        let results = db
+            .batch(vec![revoke, audit])
             .into_send()
             .await
             .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
-        if !result.success() {
+        if results.len() != 2 || results.iter().any(|result| !result.success()) {
             return Err(SessionRevocationRepositoryError::Unavailable);
         }
-        let changes = result
+        let revoked = results[0]
             .meta()
             .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
             .and_then(|meta| meta.changes)
             .unwrap_or_default();
-        u64::try_from(changes).map_err(|_| SessionRevocationRepositoryError::Unavailable)
+        let audited = results[1]
+            .meta()
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if (revoked > 0 && audited != 1) || (revoked == 0 && audited != 0) {
+            return Err(SessionRevocationRepositoryError::Unavailable);
+        }
+        u64::try_from(revoked).map_err(|_| SessionRevocationRepositoryError::Unavailable)
     }
 }

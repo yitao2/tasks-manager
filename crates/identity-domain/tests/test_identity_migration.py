@@ -139,6 +139,89 @@ class IdentityMigrationTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual(rows, [(1, 10000, 200), (1, 10000, 200), (1, 100, None), (2, 10000, None)])
 
+    def test_session_revocation_and_audit_log_commit_or_rollback_together(self):
+        self.insert_user(1, "Alice", "alice", status="active", force_password_reset=0)
+        self.db.execute(
+            """
+            INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at)
+            VALUES (1, ?, 0, 10000, 100)
+            """,
+            (bytes([8]) * 32,),
+        )
+        self.db.commit()
+
+        self.db.execute("BEGIN")
+        self.db.execute(
+            """
+            UPDATE sessions SET revoked_at = 200
+            WHERE user_id = 1 AND id = 1 AND revoked_at IS NULL AND expires_at > 200
+            """
+        )
+        self.db.execute(
+            """
+            INSERT INTO audit_logs (
+                actor_id, action, target_type, target_id, summary, metadata_json, created_at
+            )
+            SELECT 1, 'session.revoked', 'session', 1, '用户主动登出',
+                json_object('session_id', 1), 200
+            WHERE changes() = 1
+            """
+        )
+        self.db.commit()
+        self.assertEqual(
+            self.db.execute("SELECT revoked_at FROM sessions WHERE id=1").fetchone()[0],
+            200,
+        )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM audit_logs WHERE action='session.revoked'").fetchone()[0],
+            1,
+        )
+
+        self.db.execute(
+            """
+            CREATE TRIGGER reject_session_audit
+            BEFORE INSERT ON audit_logs
+            WHEN NEW.action = 'session.revoked'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced audit failure');
+            END;
+            """
+        )
+        self.db.execute(
+            """
+            INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at)
+            VALUES (1, ?, 0, 10000, 101)
+            """,
+            (bytes([9]) * 32,),
+        )
+        self.db.commit()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("BEGIN")
+            self.db.execute(
+                """
+                UPDATE sessions SET revoked_at = 300
+                WHERE user_id = 1 AND id = 2 AND revoked_at IS NULL AND expires_at > 300
+                """
+            )
+            self.db.execute(
+                """
+                INSERT INTO audit_logs (
+                    actor_id, action, target_type, target_id, summary, metadata_json, created_at
+                )
+                SELECT 1, 'session.revoked', 'session', 2, '用户主动登出',
+                    json_object('session_id', 2), 300
+                WHERE changes() = 1
+                """
+            )
+        self.db.rollback()
+        self.assertIsNone(
+            self.db.execute("SELECT revoked_at FROM sessions WHERE id=2").fetchone()[0]
+        )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM audit_logs WHERE action='session.revoked'").fetchone()[0],
+            1,
+        )
+
     def test_audit_log_requires_valid_actor_target_and_json_metadata(self):
         self.insert_user(1, "Alice", "alice", status="active", force_password_reset=0)
         self.db.execute(
