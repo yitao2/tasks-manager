@@ -355,11 +355,11 @@ Commit message：
 2. 建立阻塞/决策台账。
 3. 已完成 Cloudflare 自动构建关闭与 GitHub Worker POC workflow 手动化；持续核查 GitHub Actions 最新状态，不再反复核对已确认的 Dashboard 配置。
 4. 已建立独立 `poc/auth-benchmark` scaffold、Cargo/npm lockfiles、正确性参考向量和 CI；继续完善测试与依赖审计。
-5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；新增 TaskSchedule、TaskReopened、阻塞时长、任务快照事件、项目进度/工时覆盖率、按时完成计算、项目进度样本/事件趋势查询，以及团队任务列表固定排序游标分页 SQL；Run `50200179301` fmt、单测、Clippy、SQLite migration/query tests 全部通过。已完成 SQLite EXPLAIN QUERY PLAN 索引验收，并增加个人工作台负责人/协作者列表 SQL；新增项目任务列表 SQL，强制 team_id/project_id 双重 scope；新增个人工作台状态/逾期统计与团队成员当前工作量 SQL；Run `50204615757` 的格式、Rust 单测、Clippy、SQLite migration/query 和 EXPLAIN 索引计划验收全部通过。已建立 `poc/task-application` 应用服务 crate，状态变更编排已改为 async：异步授权、异步仓储、领域状态机、事件生成、乐观锁和原子 D1 Batch 端口；Run `50203272233` 已通过格式、测试和 Clippy；应用服务层 async 端口与状态变更测试已验收。已增加 `poc/topcoat-worker/src/task_repository.rs` 的异步 D1 Adapter，采用 D1 Batch 与 changes() 事件写入守卫；Run `50203953266` 的 SQLite 并发/回滚语义测试通过，Worker Wasm cargo check 与 Clippy Run `50203953388` 全部通过。下一步推进本地 Wrangler D1 集成测试和 HTTP API 授权集成。
+5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；新增 TaskSchedule、TaskReopened、阻塞时长、任务快照事件、项目进度/工时覆盖率、按时完成计算、项目进度样本/事件趋势查询，以及团队任务列表固定排序游标分页 SQL；Run `50200179301` fmt、单测、Clippy、SQLite migration/query tests 全部通过。已完成 SQLite EXPLAIN QUERY PLAN 索引验收，并增加个人工作台负责人/协作者列表、状态/逾期统计、团队成员工作量和通知列表/未读/已读 SQL；通知 recipient scope、稳定游标分页、已读幂等及查询索引 Run `50205181872` 的 fmt、Rust 单测、Clippy、SQLite migration/query/EXPLAIN 全部通过。已建立 `poc/task-application` 应用服务 crate，状态变更编排已改为 async：异步授权、异步仓储、领域状态机、事件生成、乐观锁和原子 D1 Batch 端口；Run `50203272233` 已通过格式、测试和 Clippy；应用服务层 async 端口与状态变更测试已验收。已增加 `poc/topcoat-worker/src/task_repository.rs` 的异步 D1 Adapter，采用 D1 Batch 与 changes() 事件写入守卫；Run `50203953266` 的 SQLite 并发/回滚语义测试通过，Worker Wasm cargo check 与 Clippy Run `50203953388` 全部通过。Worker D1 Adapter 的任务记录领域不变量校验已通过 Wasm cargo check/Clippy Run `50204865736`。本地 Wrangler D1 集成暂受 BLK-014 账号/组织基础表迁移依赖限制；继续推进不依赖该迁移的应用服务和查询工作，并等待 RBAC/通知 Spec 冻结后接入真实 API。
 6. 已完成账号创建授权、团队 scope、汇报环检测和 Session 生命周期纯 Rust POC；继续完善账号/Session/审计 D1 Schema 与独立测试。
 7. 已完成认证/Session、账号管理、任务/项目、进度统计、站内通知的设计与独立测试 Spec；继续校准互相引用和决策一致性。
 8. 对团队多负责人、RBAC A/B、任务 reopen scope 等待决策项保持隔离，不阻塞其他实现。
-9. 根据 CI 日志修复格式、编译、Clippy 和 Wasm 兼容问题；普通格式、编译和测试失败均已按 CI 日志自动修复；最新任务版本守卫/事件回滚测试 Run `50203953266` 已通过，Worker D1 Adapter Wasm 构建与 Clippy Run `50203953388` 已通过。
+9. 根据 CI 日志修复格式、编译、Clippy 和 Wasm 兼容问题；普通格式、编译和测试失败均已按 CI 日志自动修复；任务版本守卫/事件回滚测试 Run `50203953266`、通知查询隔离测试 Run `50205181872` 均已通过；Worker D1 Adapter 领域记录校验后的 Wasm 构建与 Clippy Run `50204865736` 已通过。
 10. 在不触发远程部署的前提下完成本地与 CI 验收；Workers 真实 CPU/内存测试需用户对指定 commit 单次授权。
 11. 汇总真正需要用户决策的 B0/B1 卡点，给出方案和推荐。
 
