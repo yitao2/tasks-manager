@@ -73,6 +73,15 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
                       'manager_assigned', 'in_progress', 'high', 25, 120, 1, 2, 100, 200)
             """
         )
+        self.db.execute(
+            """
+            INSERT INTO tasks (
+                id, task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, requires_review, version, created_at, updated_at
+            ) VALUES (2, 'B-1', '项目 B 任务', 10, 101, 2, 3,
+                      'manager_assigned', 'todo', 'normal', 0, 0, 1, 100, 100)
+            """
+        )
         self.db.executemany(
             """
             INSERT INTO task_events (
