@@ -26,18 +26,16 @@
 - 推荐：先执行 A；失败后优先比较 C 与 B，不降低算法安全参数。
 - 用户决策：仅在 A 失败并完成成本/能力比较后提出。
 
-### BLK-002：Cloudflare 构建触发策略与现状文档需要重新核实
+### BLK-002：Cloudflare 构建触发策略（已解决）
 
 - 等级：B1
 - 阶段：P0-A
-- 现状：仓库状态文档记录 Build Watch 路径过滤和 Push-to-deploy；近期 Dashboard 只读检查显示 Disable builds 关闭、Include 为 `poc/topcoat-worker/*`，未找到独立 Push-to-deploy 开关。不同时间点记录可能不一致。
-- 影响：Worker 目录内 push 是否自动触发构建/部署，需要以当前 Dashboard 为准。
-- 可继续工作：所有 docs-only 变更、独立 benchmark 路径、GitHub CI 设计。
-- 方案 A：保留现有 Cloudflare Builds 路径触发，严格避免无意修改 `poc/topcoat-worker/**`。
-- 方案 B：确认 GitHub Actions 手动部署链路和所需 Secret 存在后，禁用 Cloudflare Builds，改用显式手动部署。
-- 方案 C：将 Cloudflare Build Watch Include 改为专用触发文件（须先确认 glob 行为）。
-- 推荐：先只读核实，不立即更改；再结合手动部署链路可用性决定。
-- 用户决策：如需修改 Dashboard 构建/部署设置，将提供明确选项后再执行。
+- 现状：2026-12-18 已在 Dashboard 确认目标 Worker 与仓库，Build Watch Include 已精确修改为 `DEPLOY-TRIGGER.md`；Exclude 为空；Disable builds 保持启用。
+- 影响：普通源码 push 不再匹配 Cloudflare Build Watch；仅显式修改 DEPLOY-TRIGGER.md 才触发构建。
+- 可继续工作：所有其他代码、文档和独立 GitHub CI 工作线。
+- 处理：新增根目录 `DEPLOY-TRIGGER.md` 并将 Build Watch Include 改为该精确路径；Dashboard 保存后重新读取确认。未触发构建、未部署、未改动其他设置。
+- 验证证据：TinyFish Dashboard run `e3855cee-1fd8-4816-ad5f-33c73b4bb472`，2026-12-18 完成。
+- 状态：已关闭。
 
 ### BLK-003：GitHub Actions 手动部署 Secrets 可用性未知
 
