@@ -211,7 +211,7 @@ pub struct EffectiveAuthorizationSnapshot {
 }
 
 impl EffectiveAuthorizationSnapshot {
-    /// 判断是否在指定 Scope 内拥有权限；全局管理员只能由直接全局授予产生。
+    /// 判断是否在指定 Scope 内拥有直接或代理权限；全局管理员只能由直接全局授予产生。
     pub fn has_permission(&self, permission_key: &str, target: ResourceScope) -> bool {
         self.user_id > 0
             && (self
@@ -223,6 +223,29 @@ impl EffectiveAuthorizationSnapshot {
                         && grant.scope == ResourceScope::Global
                         && grant.source == EffectivePermissionSource::Direct
                 }))
+    }
+
+    /// 判断用户是否直接持有指定 Scope 的权限。
+    pub fn has_direct_permission(&self, permission_key: &str, target: ResourceScope) -> bool {
+        self.user_id > 0
+            && self.permissions.iter().any(|grant| {
+                grant.permission_key == permission_key
+                    && grant.scope == target
+                    && grant.source == EffectivePermissionSource::Direct
+            })
+    }
+
+    /// 返回指定权限在目标 Scope 内的代理授予人；直接权限优先时调用方应先检查直接授权。
+    pub fn delegated_by(&self, permission_key: &str, target: ResourceScope) -> Option<i64> {
+        self.permissions.iter().find_map(|grant| {
+            if grant.permission_key != permission_key || grant.scope != target {
+                return None;
+            }
+            match grant.source {
+                EffectivePermissionSource::Direct => None,
+                EffectivePermissionSource::Delegated { delegator_id } => Some(delegator_id),
+            }
+        })
     }
 }
 

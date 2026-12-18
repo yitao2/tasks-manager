@@ -1,4 +1,7 @@
-use teamwork_identity_domain::authorization::AuthorizationSnapshot;
+use teamwork_identity_domain::{
+    authorization::AuthorizationSnapshot,
+    delegation::EffectiveAuthorizationSnapshot,
+};
 
 /// RBAC 权限快照读取错误。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -24,5 +27,5 @@ pub trait EffectiveAuthorizationRepository {
     async fn load_effective_authorization(
         &self,
         user_id: i64,
-    ) -> Result<AuthorizationSnapshot, AuthorizationRepositoryError>;
+    ) -> Result<EffectiveAuthorizationSnapshot, AuthorizationRepositoryError>;
 }
