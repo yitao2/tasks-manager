@@ -449,3 +449,5 @@ Commit message：
 5. 通知 API 继续按认证上下文限定 recipient：列表、未读数、read-one、read-all 均不得接受客户端指定 recipient_id；随后实现通知中心 UI。上述工作不得以 POC SQL 或文档替代正式 Worker 功能验收。
 6. 并行继续 BLK-008：独立代理授权表/迁移/过期撤销校验、管理角色显式授予，以及 project scope 的 `task:reopen:project` 权限目录和服务端校验。
 7. 每次提交前对所有 Rust 文件执行 `cargo fmt --all`，并在 CI 复核 fmt、测试、Clippy、Wasm build 和本地空库 migration。远程 D1、远程执行和公网开放仍严格逐次授权。
+
+- BLK-008 多层级组织已细化为 team_manager → team_supervisor → team_leader → team_member 的逐级角色链；每级只能创建直属下一层，系统管理员可创建任意非系统管理员层级。实现仍待完成。
