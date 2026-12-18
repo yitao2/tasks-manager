@@ -18,7 +18,7 @@ fn render_page(title: &'static str, description: &'static str, active: &'static 
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
-                if active == "my-tasks" {
+                if active == "my-tasks" || active == "dashboard" {
                     <script type="module" src=(TASKS_JS)></script>
                 }
                 topcoat::runtime::script()
@@ -124,7 +124,42 @@ fn render_page(title: &'static str, description: &'static str, active: &'static 
                             <h2>(title)</h2>
                             <p>(description)</p>
                         </section>
-                        if active == "my-tasks" {
+                        if active == "dashboard" {
+                            <section class="metric-grid" id="dashboard-metrics" aria-label="个人任务统计">
+                                <article class="metric-card">
+                                    <div class="metric-label">"任务总数"</div>
+                                    <div class="metric-value" data-summary="total_task_count">"—"</div>
+                                </article>
+                                <article class="metric-card">
+                                    <div class="metric-label">"待处理"</div>
+                                    <div class="metric-value" data-summary="todo_count">"—"</div>
+                                </article>
+                                <article class="metric-card">
+                                    <div class="metric-label">"进行中"</div>
+                                    <div class="metric-value" data-summary="in_progress_count">"—"</div>
+                                </article>
+                                <article class="metric-card">
+                                    <div class="metric-label">"已阻塞"</div>
+                                    <div class="metric-value" data-summary="blocked_count">"—"</div>
+                                </article>
+                                <article class="metric-card">
+                                    <div class="metric-label">"待验收"</div>
+                                    <div class="metric-value" data-summary="review_count">"—"</div>
+                                </article>
+                                <article class="metric-card">
+                                    <div class="metric-label">"已完成"</div>
+                                    <div class="metric-value" data-summary="done_count">"—"</div>
+                                </article>
+                            </section>
+                            <p
+                                id="dashboard-message"
+                                class="dashboard-message"
+                                role="status"
+                                aria-live="polite"
+                            >
+                                "正在加载个人工作台…"
+                            </p>
+                        } else if active == "my-tasks" {
                             <section class="task-panel" aria-label="我的任务列表">
                                 <div class="task-toolbar">
                                     <label for="task-status">"任务状态"</label>
