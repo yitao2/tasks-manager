@@ -238,6 +238,20 @@ fn specification_rejects_invalid_blocked_event_sequences() {
 }
 
 #[test]
+fn specification_rejects_blocked_duration_integer_overflow() {
+    use teamwork_task_domain::{BlockedDurationError, TaskEventType, calculate_blocked_duration_ms};
+
+    let events = [
+        task_event(10, TaskEventType::Blocked, i64::MIN),
+        task_event(10, TaskEventType::Unblocked, i64::MAX),
+    ];
+    assert_eq!(
+        calculate_blocked_duration_ms(&events, i64::MAX),
+        Err(BlockedDurationError::DurationOverflow)
+    );
+}
+
+#[test]
 fn specification_returns_zero_when_no_blocked_events_exist() {
     use teamwork_task_domain::{TaskEventType, calculate_blocked_duration_ms};
 
