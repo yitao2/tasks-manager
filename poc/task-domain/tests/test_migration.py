@@ -203,6 +203,40 @@ class TaskDomainMigrationTests(unittest.TestCase):
             ],
         )
 
+    def test_task_queries_use_expected_scope_indexes(self):
+        query_dir = Path(__file__).parents[1] / "queries"
+        project_progress = (query_dir / "project_progress.sql").read_text(
+            encoding="utf-8"
+        )
+        project_events = (query_dir / "project_event_trends.sql").read_text(
+            encoding="utf-8"
+        )
+        team_task_list = (query_dir / "team_task_list.sql").read_text(
+            encoding="utf-8"
+        )
+
+        project_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + project_progress,
+            (10, 20),
+        ).fetchall()
+        project_details = " ".join(row[3] for row in project_plan)
+        self.assertIn("idx_tasks_team_project", project_details)
+
+        event_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + project_events,
+            (10, 20, 100, 300),
+        ).fetchall()
+        event_details = " ".join(row[3] for row in event_plan)
+        self.assertIn("idx_tasks_team_project", event_details)
+        self.assertIn("idx_task_events_task_created", event_details)
+
+        task_list_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + team_task_list,
+            (10, None, None, None, None, None, None, 20),
+        ).fetchall()
+        task_list_details = " ".join(row[3] for row in task_list_plan)
+        self.assertIn("idx_tasks_team_updated_id", task_list_details)
+
     def test_team_task_list_uses_authorized_scope_and_stable_cursor_pagination(self):
         self.db.execute("INSERT INTO teams(id) VALUES (11)")
         self.insert_task(task_no="T-001", updated_at=100)
