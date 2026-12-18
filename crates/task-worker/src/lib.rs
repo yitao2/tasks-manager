@@ -10,6 +10,8 @@ mod delegation_repository;
 pub mod identity_repository;
 /// 站内通知列表、未读数与已读操作 API。
 pub mod notification_api;
+/// 当前用户可访问的团队、项目与成员目录 API。
+pub mod organization_api;
 /// D1 角色授予与撤销仓储。
 pub mod role_repository;
 /// 任务状态与进度更新 API。
