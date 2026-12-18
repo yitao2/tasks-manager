@@ -220,3 +220,12 @@
 
 - 任务列表使用列表模块内的 statusLabels/priorityLabels；任务详情使用详情模块内的 detailStatusLabels/detailPriorityLabels，避免跨块引用导致运行时 ReferenceError。
 - UI smoke 同时检查列表和详情两组映射表达式；JS 语法检查仍由 smoke 脚本执行。
+
+
+### 6.14 我的任务团队与项目筛选
+
+- 我的任务工具栏增加团队、项目筛选项；选项分别从当前 Session 可访问的 GET /api/teams 与 GET /api/projects 动态加载，不使用静态业务数据。
+- 筛选条件通过 POST /api/tasks/query 的 team_id、project_id 字段提交，由服务端继续执行 RBAC Scope 过滤；切换筛选条件时重新从第一页加载，游标不跨筛选条件复用。
+- 筛选请求进行中再次切换条件时，记录待刷新状态并在当前请求结束后重新查询，避免旧条件结果覆盖新条件。
+- 优先级筛选暂不在客户端实现：当前查询 DTO 未提供 priority 字段，客户端分页后过滤会破坏游标分页语义。后续需同步扩展请求 DTO、SQL 仓储和查询测试，再开放优先级筛选。
+- 本功能只接入已有查询字段，不改变任务权限规则；UI smoke 覆盖筛选控件和请求字段，真实 Session 下的筛选/分页组合仍需浏览器 E2E。

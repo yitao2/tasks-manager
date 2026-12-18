@@ -638,3 +638,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 代码审查发现任务列表和任务详情分别存在跨块引用标签映射常量的问题，可能导致任务数据加载后触发 ReferenceError。
 - 已按页面模块分别使用各自作用域内的状态/优先级映射，并在 UI smoke 中增加列表和详情两组静态断言。
 - 需由当前 PR head 的 Product Worker 本地 Wrangler smoke 进一步验证；静态断言通过不等于浏览器真实 Session E2E 完成。
+
+
+### 10.17 我的任务团队与项目筛选实施记录（2026-12-18）
+
+- 我的任务页已补充团队和项目筛选控件，候选项从当前 Session 可访问的正式目录 API 动态加载。
+- 筛选参数通过既有 team_id/project_id 查询字段交由服务端执行，变更筛选时重置游标并从第一页查询；请求竞争时安排最新条件重新加载。
+- 不通过浏览器分页后过滤实现优先级筛选。当前 API 查询契约尚无 priority 参数，后续需扩展 Rust DTO、SQL 仓储和回归测试。
+- 本次修改包含 Rust SSR 模板，必须以本次提交对应的 Rustfmt Auto Fix / Product Core / Product Worker CI 结果作为格式与构建证据；不代表真实 Session 浏览器 E2E 已通过。

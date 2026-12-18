@@ -574,3 +574,12 @@ Commit message：
 - 审查任务列表与详情页新增交互时发现标签字典跨块引用错误：任务列表误引用详情模块的局部常量，详情页曾误引用列表模块常量，运行时会导致 ReferenceError。
 - 已分别修正为各自作用域内的状态/优先级映射；新增 smoke 静态断言同时检查两处映射，防止回归。
 - 本次仅修改 JavaScript、shell 和 Markdown，无 Rust 源码变更。
+
+
+### 10.12 2026-12-18 我的任务团队与项目筛选
+
+- 我的任务工具栏增加团队和项目筛选，候选项由当前 Session 可访问的团队/项目 API 动态加载。
+- 任务查询将 team_id、project_id 与 status 一并交给服务端，筛选变更从第一页重新请求；避免复用旧游标或在客户端分页后过滤。
+- 增加请求期间筛选变更的待刷新处理，防止较早请求的结果覆盖用户最新筛选条件。
+- UI smoke 新增筛选控件、请求字段和项目目录 API 断言；本轮涉及 Rust SSR 模板，提交前必须执行 workspace 与 Worker crate 的 cargo fmt --all，并由 CI 复核 Rustfmt、Wasm、Clippy、Topcoat artifact 和本地 Wrangler smoke。
+- 优先级筛选暂不伪装为客户端能力：需扩展 Rust 查询 DTO、SQL 和测试后再接入。

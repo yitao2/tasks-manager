@@ -183,6 +183,14 @@ fn render_page(
                                         <option value="done">"已完成"</option>
                                         <option value="cancelled">"已取消"</option>
                                     </select>
+                                    <label for="task-team">"所属团队"</label>
+                                    <select id="task-team">
+                                        <option value="">"全部团队"</option>
+                                    </select>
+                                    <label for="task-project">"所属项目"</label>
+                                    <select id="task-project">
+                                        <option value="">"全部项目"</option>
+                                    </select>
                                     <span
                                         id="task-list-message"
                                         class="task-list-message"

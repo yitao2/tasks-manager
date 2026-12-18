@@ -49,12 +49,15 @@ if (dashboard && dashboardMessage) {
 
 const listBody = document.querySelector("#task-list-body");
 const statusFilter = document.querySelector("#task-status");
+const teamFilter = document.querySelector("#task-team");
+const projectFilter = document.querySelector("#task-project");
 const message = document.querySelector("#task-list-message");
 const loadMoreButton = document.querySelector("#task-load-more");
 
-if (listBody && statusFilter && message && loadMoreButton) {
+if (listBody && statusFilter && teamFilter && projectFilter && message && loadMoreButton) {
   let nextCursor = null;
   let loading = false;
+  let pendingReload = false;
 
   const statusLabels = {
     todo: "待处理",
@@ -117,14 +120,18 @@ if (listBody && statusFilter && message && loadMoreButton) {
   }
 
   async function loadTasks({ append = false } = {}) {
-    if (loading) return;
+    if (loading) {
+      if (!append) pendingReload = true;
+      return;
+    }
     loading = true;
+    if (!append) nextCursor = null;
     loadMoreButton.disabled = true;
     setMessage(append ? "正在加载更多任务…" : "正在加载任务…");
 
     const body = {
-      team_id: null,
-      project_id: null,
+      team_id: teamFilter.value ? Number(teamFilter.value) : null,
+      project_id: projectFilter.value ? Number(projectFilter.value) : null,
       assignee_id: null,
       status: statusFilter.value || null,
       cursor_updated_at: append ? nextCursor?.updated_at ?? null : null,
@@ -182,10 +189,40 @@ if (listBody && statusFilter && message && loadMoreButton) {
       setMessage(error instanceof Error ? error.message : "任务查询暂时不可用。", "error");
     } finally {
       loading = false;
-      loadMoreButton.disabled = !nextCursor;
+      if (pendingReload) {
+        pendingReload = false;
+        void loadTasks();
+      } else {
+        loadMoreButton.disabled = !nextCursor;
+      }
     }
   }
 
+  async function loadTaskFilters() {
+    try {
+      const [teamsResult, projectsResult] = await Promise.all([
+        requestDirectoryJson("/api/teams"),
+        requestDirectoryJson("/api/projects"),
+      ]);
+      for (const team of teamsResult.teams) {
+        const option = document.createElement("option");
+        option.value = String(team.id);
+        option.textContent = team.name;
+        teamFilter.append(option);
+      }
+      for (const project of projectsResult.projects) {
+        const option = document.createElement("option");
+        option.value = String(project.id);
+        option.textContent = project.name;
+        projectFilter.append(option);
+      }
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? "筛选项加载失败：" + error.message : "团队和项目筛选项暂时不可用。",
+        error?.status === 401 ? "warning" : "error",
+      );
+    }
+  }
 
   // 任务创建表单只提交当前页面可选的团队；负责人由服务端按自主创建规则确定。
   const createPanel = document.createElement("section");
@@ -373,7 +410,10 @@ if (listBody && statusFilter && message && loadMoreButton) {
   })();
 
   statusFilter.addEventListener("change", () => loadTasks());
+  teamFilter.addEventListener("change", () => loadTasks());
+  projectFilter.addEventListener("change", () => loadTasks());
   loadMoreButton.addEventListener("click", () => loadTasks({ append: true }));
+  void loadTaskFilters();
   loadTasks();
 }
 

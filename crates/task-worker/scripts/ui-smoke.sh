@@ -117,7 +117,12 @@ grep -Fq 'detailStatusLabels[task.status]' "$state_dir/js"
 grep -Fq 'detailPriorityLabels[task.priority]' "$state_dir/js"
 grep -Fq 'statusLabels[task.status]' "$state_dir/js"
 grep -Fq 'priorityLabels[task.priority]' "$state_dir/js"
+grep -Fq 'id="task-team"' "$home_file"
+grep -Fq 'id="task-project"' "$home_file"
+grep -Fq 'team_id: teamFilter.value ? Number(teamFilter.value) : null' "$state_dir/js"
+grep -Fq 'project_id: projectFilter.value ? Number(projectFilter.value) : null' "$state_dir/js"
 grep -Fq '"/api/teams/"' "$state_dir/js"
+grep -Fq '"/api/projects"' "$state_dir/js"
 
 for route in /my-tasks /teams /projects /notifications /admin/users /reports /tasks/1; do
   status="$(curl --silent --output "$state_dir/route.html" --write-out "%{http_code}" "$base_url$route")"
