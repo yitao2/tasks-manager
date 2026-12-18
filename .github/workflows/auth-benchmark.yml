@@ -59,6 +59,17 @@ jobs:
         working-directory: poc/auth-benchmark
         run: npm ci --no-audit --no-fund
 
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.23.0 --locked
+
+      - name: Audit Rust dependencies
+        working-directory: poc/auth-benchmark
+        run: cargo audit --file Cargo.lock
+
+      - name: Audit npm dependencies
+        working-directory: poc/auth-benchmark
+        run: npm audit --audit-level=high
+
       - name: Verify PBKDF2 Web Crypto reference vector
         working-directory: poc/auth-benchmark
         run: npm run test:pbkdf2
