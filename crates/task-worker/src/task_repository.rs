@@ -389,6 +389,21 @@ impl TaskCreationRepository for D1TaskRepository<'_> {
                 .bind_refs([&recipient_id, &actor_id, &event_created_at])
                 .map_err(|_| TaskRepositoryError::Unavailable)?,
             );
+            statements.push(
+                db.prepare(
+                    "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'task.created', 'task', task_id, '创建任务', json_object('source', 'manager_assigned', 'task_no', (SELECT task_no FROM tasks WHERE id = task_id)), ? FROM notifications WHERE id = last_insert_rowid() AND changes() = 1",
+                )
+                .bind_refs([&actor_id, &event_created_at])
+                .map_err(|_| TaskRepositoryError::Unavailable)?,
+            );
+        } else {
+            statements.push(
+                db.prepare(
+                    "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'task.created', 'task', task_id, '创建任务', json_object('source', 'self_created', 'task_no', (SELECT task_no FROM tasks WHERE id = task_id)), ? FROM task_events WHERE id = last_insert_rowid() AND changes() = 1",
+                )
+                .bind_refs([&actor_id, &event_created_at])
+                .map_err(|_| TaskRepositoryError::Unavailable)?,
+            );
         }
 
         let results = db
@@ -397,7 +412,7 @@ impl TaskCreationRepository for D1TaskRepository<'_> {
             .await
             .map_err(|_| TaskRepositoryError::Unavailable)?;
 
-        let expected_results = if needs_assignment_notification { 4 } else { 3 };
+        let expected_results = if needs_assignment_notification { 5 } else { 4 };
         if results.len() != expected_results || results.iter().any(|result| !result.success()) {
             return Err(TaskRepositoryError::Unavailable);
         }

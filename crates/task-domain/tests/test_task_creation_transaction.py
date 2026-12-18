@@ -12,12 +12,19 @@ class TaskCreationTransactionTests(unittest.TestCase):
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.executescript(
             """
-            CREATE TABLE users (id INTEGER PRIMARY KEY);
             CREATE TABLE teams (id INTEGER PRIMARY KEY);
             CREATE TABLE projects (id INTEGER PRIMARY KEY);
-            INSERT INTO users(id) VALUES (1), (2);
             INSERT INTO teams(id) VALUES (10);
             INSERT INTO projects(id) VALUES (20);
+            """
+        )
+        identity_migration = Path(__file__).parents[2] / "identity-domain" / "migrations" / "0001_identity.sql"
+        self.db.executescript(identity_migration.read_text(encoding="utf-8"))
+        self.db.executescript(
+            """
+            INSERT INTO users(id, username, username_normalized, display_name, password_hash, status, force_password_reset, created_at, updated_at)
+            VALUES (1, 'manager', 'manager', '主管', 'test-hash', 'active', 0, 100, 100),
+                   (2, 'member', 'member', '成员', 'test-hash', 'active', 0, 100, 100);
             """
         )
         self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
@@ -85,6 +92,32 @@ class TaskCreationTransactionTests(unittest.TestCase):
                 (assignee_id, creator_id, 1000),
             )
             self.assertEqual(self.db.execute("SELECT changes()").fetchone()[0], 1)
+            self.db.execute(
+                """
+                INSERT INTO audit_logs (
+                    actor_id, action, target_type, target_id, summary, metadata_json, created_at
+                )
+                SELECT ?, 'task.created', 'task', task_id, '创建任务',
+                    json_object('source', 'manager_assigned', 'task_no',
+                        (SELECT task_no FROM tasks WHERE id = task_id)), ?
+                FROM notifications WHERE id = last_insert_rowid() AND changes() = 1
+                """,
+                (creator_id, 1000),
+            )
+        else:
+            self.db.execute(
+                """
+                INSERT INTO audit_logs (
+                    actor_id, action, target_type, target_id, summary, metadata_json, created_at
+                )
+                SELECT ?, 'task.created', 'task', task_id, '创建任务',
+                    json_object('source', 'self_created', 'task_no',
+                        (SELECT task_no FROM tasks WHERE id = task_id)), ?
+                FROM task_events WHERE id = last_insert_rowid() AND changes() = 1
+                """,
+                (creator_id, 1000),
+            )
+        self.assertEqual(self.db.execute("SELECT changes()").fetchone()[0], 1)
         self.db.commit()
         return inserted_id
 
@@ -111,6 +144,14 @@ class TaskCreationTransactionTests(unittest.TestCase):
             notification,
             (2, 1, task_id, 1, "task_assigned"),
         )
+        audit = self.db.execute(
+            """
+            SELECT actor_id, action, target_type, target_id
+            FROM audit_logs WHERE target_type='task' AND target_id=?
+            """,
+            (task_id,),
+        ).fetchone()
+        self.assertEqual(audit, (1, "task.created", "task", task_id))
 
     def test_self_created_task_is_assigned_to_creator_without_assignment_notice(self):
         task_id = self.create_task("self_created", 1, 1, False)
@@ -127,6 +168,30 @@ class TaskCreationTransactionTests(unittest.TestCase):
             self.db.execute("SELECT count(*) FROM notifications WHERE task_id=?", (task_id,)).fetchone()[0],
             0,
         )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM audit_logs WHERE target_id=?", (task_id,)).fetchone()[0],
+            1,
+        )
+
+    def test_audit_failure_rolls_back_task_event_notification_and_task(self):
+        self.db.execute(
+            """
+            CREATE TRIGGER reject_task_audit
+            BEFORE INSERT ON audit_logs
+            WHEN NEW.action = 'task.created'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced audit failure');
+            END;
+            """
+        )
+        self.db.commit()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_task("manager_assigned", 1, 2, True)
+        self.db.rollback()
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM task_events").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM notifications").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM audit_logs").fetchone()[0], 0)
 
     def test_failed_initial_event_rolls_back_task_insert_and_task_number(self):
         self.db.execute(
