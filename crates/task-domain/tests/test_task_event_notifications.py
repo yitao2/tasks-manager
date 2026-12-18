@@ -52,6 +52,8 @@ class TaskEventNotificationTests(unittest.TestCase):
             """
         )
 
+        self.db.commit()
+
     def tearDown(self):
         self.db.close()
 

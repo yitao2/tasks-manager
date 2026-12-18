@@ -20,7 +20,7 @@ BEGIN
         event_id,
         notification_type,
         NULL,
-        created_at
+        notification_recipients.created_at
     FROM (
         SELECT
             t.creator_id AS recipient_id,
