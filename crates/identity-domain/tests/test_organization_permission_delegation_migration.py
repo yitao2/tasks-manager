@@ -188,5 +188,27 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.assertNotIn("team:manage", self.permissions_for("team_leader"))
 
 
+
+    def test_role_assignment_permissions_cannot_be_delegated(self):
+        rows = dict(
+            self.db.execute(
+                """
+                SELECT permission_key, delegable
+                FROM permissions
+                WHERE permission_key IN (
+                    'role:assign:team_supervisor',
+                    'role:assign:team_leader',
+                    'role:assign:team_member'
+                )
+                """
+            )
+        )
+        self.assertEqual(rows, {
+            "role:assign:team_supervisor": 0,
+            "role:assign:team_leader": 0,
+            "role:assign:team_member": 0,
+        })
+
+
 if __name__ == "__main__":
     unittest.main()
