@@ -7,7 +7,7 @@
 
 | 项目 | 当前状态 | 证据/说明 |
 |---|---|---|
-| Cloudflare Worker | Production Ready | `teamwork-topcoat-poc-phase0`；最新确认版本 `38abf3ba`，承载 100% 流量 |
+| Cloudflare Worker | Production Ready | `teamwork-topcoat-poc-phase0`；2026-12-18 02:05:13 UTC 只读复核版本 `05cbe0a7`，对应 commit `5f11c8ff1f41c97277b4a9f2847088063176167b`，承载 100% 流量 |
 | Git 来源 | 已连接 | `yitao2/tasks-manager`，production branch：`main` |
 | 构建目录 | 已配置 | `poc/topcoat-worker` |
 | Build command | 已配置 | `bash scripts/cloudflare-build.sh` |
@@ -19,9 +19,19 @@
 | Custom Domain / Route | 未配置 | 符合当前 POC 范围 |
 | Worker-level Access | 不再作为第一版依赖 | 决定采用 TeamWork 应用内认证；不创建 Zero Trust 组织 |
 | Zero Trust Free 激活 | 不再推进 | 应用内认证方案不依赖 Zero Trust；不提交付款资料或超额扣费授权 |
-| Workers Logs / Traces | 关闭 | 远程 CPU/请求观测尚无证据 |
+| Workers Logs / Traces | 已启用 | 2026-12-18 Cloudflare Dashboard 只读检查显示 Logs、Traces 均 Enabled；尚未采集 KDF CPU/内存验收数据 |
 
-历史部署记录：此前提交 `767e19b` 曾成功生成 Worker 版本。2026-12-18 本轮未部署，因此不声称该历史版本仍是当前线上版本。Worker 保持无公网入口。
+部署记录：Cloudflare Dashboard 于 2026-12-18 02:05:13 UTC 显示最新生产版本 `05cbe0a7` Ready，来源 commit `5f11c8ff1f41c97277b4a9f2847088063176167b`，构建耗时 5m24s，100% 流量，检查时错误率 0%。当前 `wrangler.jsonc` 的 `env.phase0.workers_dev=false`、`preview_urls=false`；Dashboard 展示的标准 workers.dev hostname 不等于已验证可公网访问，本轮没有尝试公开访问。Worker 无自定义域名/Route。
+
+## 1.1 2026-12-18 Cloudflare Dashboard 只读复核补充
+
+- 最新生产版本：`05cbe0a7`，commit：`5f11c8ff1f41c97277b4a9f2847088063176167b`；状态 Ready，2026-12-18 02:05:13 UTC，构建耗时 5m24s，流量 100%，检查时错误率 0%。
+- Build 配置：Root `poc/topcoat-worker`；Build `bash scripts/cloudflare-build.sh`；Deploy `npm run deploy:phase0`；生产分支 `main`；Build Watch Include `DEPLOY-TRIGGER.md`。
+- D1：Binding `DB` → `teamwork-phase0-poc`，UUID 与仓库 `wrangler.jsonc` 一致。
+- Dashboard 显示 Workers Logs、Traces 已启用；本轮没有更改它们。
+- 仓库 `wrangler.jsonc` 明确关闭 `workers_dev` 和 `preview_urls`；Dashboard 展示的标准 hostname 不作为公网可达证据。本轮未请求该 URL。
+- Cloudflare Access 未配置，符合 DEC-0018 的应用内认证决策；正式认证和授权完成前仍禁止开放公网入口。
+- 先前状态文档记录 Disable builds=ON；本次只读检查没有重新确认该开关，也没有触发部署。由于 Dashboard 当前部署记录包含上述较新版本，必须把“开关当前值”和“最近一次部署的触发时间”分开记录，不能据此推断普通 push 仍会触发部署。
 
 ## 2. 安全边界
 
@@ -49,7 +59,7 @@
 - Workers Builds 当前配置了 `SKIP_DEPENDENCY_INSTALL=1` 和 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
 - 当前尚未配置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED`，与 Access 尚未启用的状态一致。
 - 2026-12-18 已在 Cloudflare Dashboard 复核并修改：目标 Worker=`teamwork-topcoat-poc-phase0`，仓库=`yitao2/tasks-manager`；Build Watch Include=`DEPLOY-TRIGGER.md`，Exclude 为空，Disable builds=ON（保持原值）。**Cloudflare Builds 当前整体禁用；即使修改标记文件也不会启动 Cloudflare Build。** 同时 `.github/workflows/teamwork-poc.yml` 已移除 push 触发器，仅保留 `workflow_dispatch`：手动运行默认只构建/测试，只有显式勾选 `confirm_deploy=true` 才进入远程 D1 迁移与 Worker 部署 job。修改后未触发 build/deploy，未开启 workers.dev/Preview URL。
-- Workers Logs 和 Traces 当前关闭。启用前核对 Free 计划可用性、保留期限和费用，不得意外启用付费功能。
+- Dashboard 只读复核显示 Workers Logs 和 Traces 已启用；本轮未修改相关设置。后续须核对 Free 计划的可用性、保留期限和费用，再决定是否保留。
 
 ## 5. 后续执行顺序
 
