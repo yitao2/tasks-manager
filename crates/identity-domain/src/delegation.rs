@@ -478,6 +478,23 @@ mod tests {
     }
 
     #[test]
+    fn effective_snapshot_preserves_direct_and_delegated_permission_sources() {
+        let snapshot = resolve_effective_permissions(4, true, &[], &[grant()], 200);
+        assert!(!snapshot.has_direct_permission("task:manage", ResourceScope::Team(10)));
+        assert_eq!(
+            snapshot.delegated_by("task:manage", ResourceScope::Team(10)),
+            Some(2)
+        );
+
+        let direct = resolve_effective_permissions(4, true, &direct(), &[grant()], 200);
+        assert!(direct.has_direct_permission("task:manage", ResourceScope::Team(10)));
+        assert_eq!(
+            direct.delegated_by("task:manage", ResourceScope::Team(10)),
+            Some(2)
+        );
+    }
+
+    #[test]
     fn delegation_does_not_become_transitive_or_survive_inactive_delegatee() {
         let first = resolve_effective_permissions(4, true, &[], &[grant()], 200);
         let second = resolve_effective_permissions(5, true, &[], &[grant()], 200);
