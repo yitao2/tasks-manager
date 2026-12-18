@@ -156,10 +156,7 @@ async fn current_user_id(cx: &Cx) -> Result<Option<i64>> {
     }
 }
 
-fn team_error(
-    status: StatusCode,
-    error: &'static str,
-) -> (StatusCode, Json<TeamListResponse>) {
+fn team_error(status: StatusCode, error: &'static str) -> (StatusCode, Json<TeamListResponse>) {
     (
         status,
         Json(TeamListResponse {
@@ -223,9 +220,7 @@ pub async fn list_teams(cx: &Cx) -> Result<(StatusCode, Json<TeamListResponse>)>
         }
     };
     let statement = match db
-        .prepare(include_str!(
-            "../../task-domain/queries/team_list.sql"
-        ))
+        .prepare(include_str!("../../task-domain/queries/team_list.sql"))
         .bind_refs([&user])
     {
         Ok(statement) => statement,
@@ -289,9 +284,7 @@ pub async fn list_projects(cx: &Cx) -> Result<(StatusCode, Json<ProjectListRespo
         }
     };
     let statement = match db
-        .prepare(include_str!(
-            "../../task-domain/queries/project_list.sql"
-        ))
+        .prepare(include_str!("../../task-domain/queries/project_list.sql"))
         .bind_refs([&user])
     {
         Ok(statement) => statement,
@@ -386,10 +379,7 @@ pub async fn list_team_members(
         }
     };
     let members = match result.results::<OrganizationMemberRow>() {
-        Ok(rows) => rows
-            .into_iter()
-            .map(OrganizationMemberView::from)
-            .collect(),
+        Ok(rows) => rows.into_iter().map(OrganizationMemberView::from).collect(),
         Err(_) => {
             return Ok(member_error(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -463,10 +453,7 @@ pub async fn list_project_members(
         }
     };
     let members = match result.results::<OrganizationMemberRow>() {
-        Ok(rows) => rows
-            .into_iter()
-            .map(OrganizationMemberView::from)
-            .collect(),
+        Ok(rows) => rows.into_iter().map(OrganizationMemberView::from).collect(),
         Err(_) => {
             return Ok(member_error(
                 StatusCode::SERVICE_UNAVAILABLE,
