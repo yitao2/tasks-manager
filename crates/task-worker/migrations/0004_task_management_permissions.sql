@@ -6,7 +6,7 @@ INSERT INTO permissions (id, permission_key, scope_type, description, created_at
     (23, 'task:review', 'project', '验收或退回授权项目内的任务', 0);
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)
-VALUES (3, 21, 0);
+VALUES (3, 22, 0);
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)
-VALUES (5, 22, 0);
+VALUES (5, 23, 0);
