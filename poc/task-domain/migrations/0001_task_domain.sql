@@ -76,6 +76,8 @@ CREATE TABLE task_updates (
 
 CREATE INDEX idx_task_updates_task_created
     ON task_updates(task_id, created_at);
+CREATE INDEX idx_task_updates_task_created_id
+    ON task_updates(task_id, created_at DESC, id DESC);
 
 CREATE TABLE task_events (
     id INTEGER PRIMARY KEY,
