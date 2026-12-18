@@ -11,6 +11,25 @@ use teamwork_task_domain::{
     derive_task_events, validate_progress, validate_transition,
 };
 
+/// 根据全局、团队和项目范围的有效授权判断是否允许重新打开任务。
+///
+/// 团队范围授权覆盖该团队内的项目任务；项目范围授权必须同时满足团队与项目成员关系。
+pub fn can_reopen_task_with_scoped_permissions(
+    is_system_admin: bool,
+    is_active_team_member: bool,
+    is_active_project_member: bool,
+    is_project_task: bool,
+    has_team_scope_permission: bool,
+    has_project_scope_permission: bool,
+) -> bool {
+    is_system_admin
+        || (is_active_team_member && has_team_scope_permission)
+        || (is_project_task
+            && is_active_team_member
+            && is_active_project_member
+            && has_project_scope_permission)
+}
+
 /// 状态变更授权结果。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StatusChangeGrant {
@@ -784,6 +803,40 @@ mod tests {
             ))
         );
         assert!(missing_reason.repository.committed.is_none());
+    }
+
+    #[test]
+    fn team_scope_reopen_permission_covers_project_tasks_in_the_same_team() {
+        assert!(can_reopen_task_with_scoped_permissions(
+            false, true, false, true, true, false
+        ));
+    }
+
+    #[test]
+    fn project_scope_reopen_requires_active_team_and_project_membership() {
+        assert!(can_reopen_task_with_scoped_permissions(
+            false, true, true, true, false, true
+        ));
+        assert!(!can_reopen_task_with_scoped_permissions(
+            false, true, false, true, false, true
+        ));
+        assert!(!can_reopen_task_with_scoped_permissions(
+            false, false, true, true, false, true
+        ));
+    }
+
+    #[test]
+    fn team_scope_reopen_permission_cannot_cross_team_membership() {
+        assert!(!can_reopen_task_with_scoped_permissions(
+            false, false, true, true, true, false
+        ));
+    }
+
+    #[test]
+    fn system_admin_can_reopen_without_resource_membership() {
+        assert!(can_reopen_task_with_scoped_permissions(
+            true, false, false, true, false, false
+        ));
     }
 
     #[test]

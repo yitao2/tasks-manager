@@ -9,7 +9,7 @@ use crate::authorization_repository::D1AuthorizationRepository;
 use teamwork_identity_application::authorization::EffectiveAuthorizationRepository;
 use teamwork_identity_domain::authorization::ResourceScope;
 use teamwork_task_application::{
-    TaskPolicy, TaskPolicyError,
+    TaskPolicy, TaskPolicyError, can_reopen_task_with_scoped_permissions,
     creation::{TaskCreationGrant, TaskCreationMode, TaskCreationPolicy, TaskCreationPolicyError},
 };
 use teamwork_task_domain::{Task, TaskStatus};
@@ -330,7 +330,7 @@ impl TaskPolicy for D1TaskPolicy<'_> {
                 authorization.delegated_by("task:reopen:project", scope)
             }
         });
-        let can_reopen = can_reopen_task(
+        let can_reopen = can_reopen_task_with_scoped_permissions(
             is_admin,
             grants.is_team_member != 0,
             grants.is_project_member != 0,
@@ -369,25 +369,6 @@ impl TaskPolicy for D1TaskPolicy<'_> {
     }
 }
 
-fn can_reopen_task(
-    is_admin: bool,
-    is_team_member: bool,
-    is_project_member: bool,
-    is_project_task: bool,
-    has_team_permission: bool,
-    has_project_permission: bool,
-) -> bool {
-    is_admin
-        || (is_team_member && has_team_permission)
-        || (is_project_task
-            && has_task_scope_membership(
-                i64::from(is_team_member),
-                i64::from(is_project_member),
-                true,
-            )
-            && has_project_permission)
-}
-
 fn has_task_scope_membership(
     is_team_member: i64,
     is_project_member: i64,
@@ -420,20 +401,5 @@ mod tests {
         assert!(!has_task_scope_membership(0, 1, false));
     }
 
-    #[test]
-    fn team_scope_manager_can_reopen_a_project_task_in_its_team() {
-        assert!(can_reopen_task(true, true, false, true, true, false));
-    }
 
-    #[test]
-    fn project_scope_reopen_requires_both_team_and_project_membership() {
-        assert!(can_reopen_task(false, true, true, true, false, true));
-        assert!(!can_reopen_task(false, true, false, true, false, true));
-        assert!(!can_reopen_task(false, false, true, true, false, true));
-    }
-
-    #[test]
-    fn team_scope_permission_does_not_cross_team_membership() {
-        assert!(!can_reopen_task(false, false, true, true, true, false));
-    }
 }
