@@ -313,32 +313,39 @@ impl TaskPolicy for D1TaskPolicy<'_> {
             && has_task_scope_membership(grants.is_team_member, grants.is_project_member, true)
             && task.status == TaskStatus::Review
             && matches!(target_status, TaskStatus::Done | TaskStatus::InProgress);
-        let (reopen_permission, reopen_scope, has_reopen_permission) = match task.project_id {
-            Some(project_id) => (
-                "task:reopen:project",
-                ResourceScope::Project(project_id),
-                grants.can_reopen_project != 0,
-            ),
-            None => (
-                "task:reopen",
-                team_scope,
-                grants.is_team_member != 0 && grants.can_reopen_team != 0,
-            ),
-        };
-        let has_direct_reopen_permission =
-            authorization.has_direct_permission(reopen_permission, reopen_scope);
-        let reopen_delegator = if has_direct_reopen_permission {
+        let has_team_reopen = grants.is_team_member != 0 && grants.can_reopen_team != 0;
+        let has_project_reopen = task.project_id.is_some()
+            && grants.can_reopen_project != 0
+            && has_task_scope_membership(grants.is_team_member, grants.is_project_member, true);
+        let team_reopen_direct =
+            authorization.has_direct_permission("task:reopen", team_scope);
+        let team_reopen_delegator = if team_reopen_direct {
             None
         } else {
-            authorization.delegated_by(reopen_permission, reopen_scope)
+            authorization.delegated_by("task:reopen", team_scope)
         };
-        let can_reopen = is_admin
-            || (has_reopen_permission
-                && has_task_scope_membership(
-                    grants.is_team_member,
-                    grants.is_project_member,
-                    task.project_id.is_some(),
-                ));
+        let project_reopen_delegator = project_scope.and_then(|scope| {
+            if authorization.has_direct_permission("task:reopen:project", scope) {
+                None
+            } else {
+                authorization.delegated_by("task:reopen:project", scope)
+            }
+        });
+        let can_reopen = can_reopen_task(
+            is_admin,
+            grants.is_team_member != 0,
+            grants.is_project_member != 0,
+            task.project_id.is_some(),
+            has_team_reopen,
+            has_project_reopen,
+        );
+        let reopen_delegator = if has_project_reopen {
+            project_reopen_delegator
+        } else if has_team_reopen {
+            team_reopen_delegator
+        } else {
+            None
+        };
         let is_reopen = matches!(task.status, TaskStatus::Done | TaskStatus::Cancelled)
             && matches!(target_status, TaskStatus::Todo | TaskStatus::InProgress)
             && can_reopen;
@@ -363,6 +370,25 @@ impl TaskPolicy for D1TaskPolicy<'_> {
     }
 }
 
+fn can_reopen_task(
+    is_admin: bool,
+    is_team_member: bool,
+    is_project_member: bool,
+    is_project_task: bool,
+    has_team_permission: bool,
+    has_project_permission: bool,
+) -> bool {
+    is_admin
+        || (is_team_member && has_team_permission)
+        || (is_project_task
+            && has_task_scope_membership(
+                i64::from(is_team_member),
+                i64::from(is_project_member),
+                true,
+            )
+            && has_project_permission)
+}
+
 fn has_task_scope_membership(
     is_team_member: i64,
     is_project_member: i64,
@@ -380,7 +406,7 @@ fn optional_text(value: Option<&str>) -> D1Type<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::has_task_scope_membership;
+    use super::{can_reopen_task, has_task_scope_membership};
 
     #[test]
     fn project_task_access_requires_both_active_team_and_project_membership() {
@@ -393,5 +419,22 @@ mod tests {
     fn team_task_access_requires_team_membership_only() {
         assert!(has_task_scope_membership(1, 0, false));
         assert!(!has_task_scope_membership(0, 1, false));
+    }
+
+    #[test]
+    fn team_scope_manager_can_reopen_a_project_task_in_its_team() {
+        assert!(can_reopen_task(true, true, false, true, true, false));
+    }
+
+    #[test]
+    fn project_scope_reopen_requires_both_team_and_project_membership() {
+        assert!(can_reopen_task(false, true, true, true, false, true));
+        assert!(!can_reopen_task(false, true, false, true, false, true));
+        assert!(!can_reopen_task(false, false, true, true, false, true));
+    }
+
+    #[test]
+    fn team_scope_permission_does_not_cross_team_membership() {
+        assert!(!can_reopen_task(false, false, true, true, true, false));
     }
 }
