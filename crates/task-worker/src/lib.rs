@@ -2,7 +2,7 @@
 
 /// D1 账号创建与授权上下文仓储。
 pub mod account_repository;
-mod app;
+mod app;\n/// 任务状态与进度更新 API。\npub mod task_api;
 /// D1 统一 RBAC 权限查询仓储。
 pub mod authorization_repository;
 /// D1 身份与 Session 访问适配器。
