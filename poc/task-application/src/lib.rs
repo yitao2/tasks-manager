@@ -461,6 +461,22 @@ mod tests {
     }
 
     #[test]
+    fn denied_actor_cannot_probe_task_version() {
+        let mut service = service(
+            task(TaskStatus::InProgress, 30),
+            Err(TaskPolicyError::Denied),
+        );
+        let mut stale_request = request(TaskStatus::Blocked, None);
+        stale_request.expected_version = 1;
+
+        assert_eq!(
+            service.change_status(99, stale_request, 500),
+            Err(TaskApplicationError::Forbidden)
+        );
+        assert!(service.repository.committed.is_none());
+    }
+
+    #[test]
     fn authorization_unavailable_fails_closed_without_writes() {
         let mut service = service(
             task(TaskStatus::InProgress, 30),
