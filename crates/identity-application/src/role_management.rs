@@ -54,7 +54,7 @@ pub enum RoleManagementError {
     StorageUnavailable,
 }
 
-/// 只允许按资源范围授予普通成员角色；管理角色必须由系统管理员授予。
+/// 按经理→主管→组长→成员的层级规则授予团队角色；经理角色仅由系统管理员授予。
 pub struct RoleManagementService<A, R> {
     authorization_repository: A,
     role_repository: R,
@@ -157,14 +157,23 @@ fn authorize_role_change(
                 || authorization
                     .has_permission("role:assign:team_member", ResourceScope::Team(team_id))
         }
+        ("team_leader", ResourceScope::Team(team_id)) => {
+            is_system_admin
+                || authorization
+                    .has_permission("role:assign:team_leader", ResourceScope::Team(team_id))
+        }
+        ("team_supervisor", ResourceScope::Team(team_id)) => {
+            is_system_admin
+                || authorization
+                    .has_permission("role:assign:team_supervisor", ResourceScope::Team(team_id))
+        }
+        ("team_manager", ResourceScope::Team(_)) => is_system_admin,
         ("project_member", ResourceScope::Project(project_id)) => {
             is_system_admin
                 || authorization
                     .has_permission("project:manage_members", ResourceScope::Project(project_id))
         }
-        ("team_leader", ResourceScope::Team(_)) | ("project_leader", ResourceScope::Project(_)) => {
-            is_system_admin
-        }
+        ("project_leader", ResourceScope::Project(_)) => is_system_admin
         _ => false,
     };
     if allowed {

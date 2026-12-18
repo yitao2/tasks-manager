@@ -28,6 +28,8 @@ fn role_definition(
     let (role_id, scope_type, scope_id) = match (role_key, scope) {
         ("team_member", ResourceScope::Team(id)) => (4, "team", id),
         ("team_leader", ResourceScope::Team(id)) => (3, "team", id),
+        ("team_manager", ResourceScope::Team(id)) => (7, "team", id),
+        ("team_supervisor", ResourceScope::Team(id)) => (8, "team", id),
         ("project_member", ResourceScope::Project(id)) => (6, "project", id),
         ("project_leader", ResourceScope::Project(id)) => (5, "project", id),
         _ => return Err(RoleManagementRepositoryError::Conflict),
@@ -46,7 +48,13 @@ fn grant_guard(role_key: &str) -> Result<&'static str, RoleManagementRepositoryE
         "project_member" => Ok(
             "AND (EXISTS (SELECT 1 FROM user_roles admin_ur JOIN roles admin_r ON admin_r.id = admin_ur.role_id WHERE admin_ur.user_id = ? AND admin_ur.scope_type = 'global' AND admin_ur.scope_id IS NULL AND admin_ur.revoked_at IS NULL AND admin_r.role_key = 'system_admin') OR EXISTS (SELECT 1 FROM user_roles leader_ur JOIN roles leader_r ON leader_r.id = leader_ur.role_id JOIN role_permissions rp ON rp.role_id = leader_r.id JOIN permissions p ON p.id = rp.permission_id JOIN project_members pm ON pm.project_id = leader_ur.scope_id AND pm.user_id = leader_ur.user_id AND pm.status = 'active' JOIN projects pr ON pr.id = leader_ur.scope_id AND pr.status = 'active' WHERE leader_ur.user_id = ? AND leader_ur.scope_type = 'project' AND leader_ur.scope_id = ? AND leader_ur.revoked_at IS NULL AND leader_r.role_key = 'project_leader' AND p.permission_key = 'project:manage_members'))",
         ),
-        "team_leader" | "project_leader" => Ok(
+        "team_leader" => Ok(
+            "AND (EXISTS (SELECT 1 FROM user_roles admin_ur JOIN roles admin_r ON admin_r.id = admin_ur.role_id WHERE admin_ur.user_id = ? AND admin_ur.scope_type = 'global' AND admin_ur.scope_id IS NULL AND admin_ur.revoked_at IS NULL AND admin_r.role_key = 'system_admin') OR EXISTS (SELECT 1 FROM user_roles supervisor_ur JOIN roles supervisor_r ON supervisor_r.id = supervisor_ur.role_id JOIN role_permissions rp ON rp.role_id = supervisor_r.id JOIN permissions p ON p.id = rp.permission_id JOIN team_members tm ON tm.team_id = supervisor_ur.scope_id AND tm.user_id = supervisor_ur.user_id AND tm.status = 'active' JOIN teams t ON t.id = supervisor_ur.scope_id AND t.status = 'active' WHERE supervisor_ur.user_id = ? AND supervisor_ur.scope_type = 'team' AND supervisor_ur.scope_id = ? AND supervisor_ur.revoked_at IS NULL AND supervisor_r.role_key = 'team_supervisor' AND p.permission_key = 'role:assign:team_leader'))",
+        ),
+        "team_supervisor" => Ok(
+            "AND (EXISTS (SELECT 1 FROM user_roles admin_ur JOIN roles admin_r ON admin_r.id = admin_ur.role_id WHERE admin_ur.user_id = ? AND admin_ur.scope_type = 'global' AND admin_ur.scope_id IS NULL AND admin_ur.revoked_at IS NULL AND admin_r.role_key = 'system_admin') OR EXISTS (SELECT 1 FROM user_roles manager_ur JOIN roles manager_r ON manager_r.id = manager_ur.role_id JOIN role_permissions rp ON rp.role_id = manager_r.id JOIN permissions p ON p.id = rp.permission_id JOIN team_members tm ON tm.team_id = manager_ur.scope_id AND tm.user_id = manager_ur.user_id AND tm.status = 'active' JOIN teams t ON t.id = manager_ur.scope_id AND t.status = 'active' WHERE manager_ur.user_id = ? AND manager_ur.scope_type = 'team' AND manager_ur.scope_id = ? AND manager_ur.revoked_at IS NULL AND manager_r.role_key = 'team_manager' AND p.permission_key = 'role:assign:team_supervisor'))",
+        ),
+        "team_manager" | "project_leader" => Ok(
             "AND EXISTS (SELECT 1 FROM user_roles admin_ur JOIN roles admin_r ON admin_r.id = admin_ur.role_id WHERE admin_ur.user_id = ? AND admin_ur.scope_type = 'global' AND admin_ur.scope_id IS NULL AND admin_ur.revoked_at IS NULL AND admin_r.role_key = 'system_admin')",
         ),
         _ => Err(RoleManagementRepositoryError::Conflict),
@@ -86,7 +94,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
         sql.push_str(guard);
         let mut statement = db.prepare(&sql);
         statement = match role_key {
-            "team_member" | "project_member" => statement
+            "team_member" | "project_member" | "team_leader" | "team_supervisor" => statement
                 .bind_refs([
                     &target,
                     &role,
@@ -101,7 +109,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
                     &scope_id,
                 ])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
-            "team_leader" | "project_leader" => statement
+            "team_manager" | "project_leader" => statement
                 .bind_refs([
                     &target,
                     &role,
@@ -176,7 +184,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
         sql.push_str(guard);
         let mut statement = db.prepare(&sql);
         statement = match role_key {
-            "team_member" | "project_member" => statement
+            "team_member" | "project_member" | "team_leader" | "team_supervisor" => statement
                 .bind_refs([
                     &now,
                     &target,
@@ -189,7 +197,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
                     &scope_id,
                 ])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
-            "team_leader" | "project_leader" => statement
+            "team_manager" | "project_leader" => statement
                 .bind_refs([&now, &target, &role, &scope_type, &scope_id, &actor, &actor])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             _ => return Err(RoleManagementRepositoryError::Conflict),
