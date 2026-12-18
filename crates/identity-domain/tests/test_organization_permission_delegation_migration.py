@@ -163,5 +163,36 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
             self.db.execute("DELETE FROM permission_delegation_events WHERE id=1")
 
 
+
+    def test_delegation_cannot_start_before_it_is_created(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(
+                2, 4, "team", 10, 22,
+                starts_at=100, expires_at=500, created_at=200,
+            )
+
+    def test_delegate_permissions_are_not_themselves_delegable(self):
+        rows = self.db.execute(
+            """
+            SELECT r.role_key, p.permission_key
+            FROM roles r
+            JOIN role_permissions rp ON rp.role_id = r.id
+            JOIN permissions p ON p.id = rp.permission_id
+            WHERE p.permission_key IN ('permission:delegate', 'permission:delegate:project')
+            """
+        ).fetchall()
+        self.assertEqual(
+            set(rows),
+            {
+                ("team_leader", "permission:delegate"),
+                ("project_leader", "permission:delegate:project"),
+            },
+        )
+        delegable = self.db.execute(
+            "SELECT delegable FROM permissions WHERE permission_key='permission:delegate'"
+        ).fetchone()[0]
+        self.assertEqual(delegable, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
