@@ -16,6 +16,7 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
             "0003_task_domain.sql",
             "0004_task_management_permissions.sql",
             "0005_permission_delegations.sql",
+            "0006_task_event_delegator.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
