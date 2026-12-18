@@ -8,12 +8,12 @@ pub mod authorization_repository;
 mod delegation_repository;
 /// D1 身份与 Session 访问适配器。
 pub mod identity_repository;
+/// 站内通知列表、未读数与已读操作 API。
+pub mod notification_api;
 /// D1 角色授予与撤销仓储。
 pub mod role_repository;
 /// 任务状态与进度更新 API。
 pub mod task_api;
-/// 站内通知列表、未读数与已读操作 API。
-pub mod notification_api;
 /// D1 任务创建资源范围授权策略。
 pub mod task_policy;
 /// D1 任务仓储适配器。

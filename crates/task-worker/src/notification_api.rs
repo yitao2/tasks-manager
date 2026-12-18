@@ -163,9 +163,7 @@ fn list_error(
 
 /// 查询当前登录用户的站内通知，使用 created_at/id 复合游标分页。
 #[route(GET "/api/notifications")]
-pub async fn list_notifications(
-    cx: &Cx,
-) -> Result<(StatusCode, Json<NotificationListResponse>)> {
+pub async fn list_notifications(cx: &Cx) -> Result<(StatusCode, Json<NotificationListResponse>)> {
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
         Ok(Some(session)) => session,
         Ok(None) => return Ok(list_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
@@ -330,11 +328,7 @@ pub async fn unread_notification_count(
             ));
         }
     };
-    let row = match statement
-        .first::<UnreadCountRow>(None)
-        .into_send()
-        .await
-    {
+    let row = match statement.first::<UnreadCountRow>(None).into_send().await {
         Ok(Some(row)) => row,
         _ => {
             return Ok((
