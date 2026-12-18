@@ -9,11 +9,21 @@ use worker::{
     send::{IntoSendFuture, SendWrapper},
 };
 
-use crate::identity_repository::authenticate_current_session;
+use crate::{
+    authorization_repository::D1AuthorizationRepository,
+    identity_repository::authenticate_current_session,
+    manager_repository::D1ManagerChangeRepository,
+};
+use teamwork_identity_application::manager_management::{
+    ManagerChangeError, ManagerChangeService,
+};
+use teamwork_identity_domain::account::ManagerRelationError;
+use web_time::{SystemTime, UNIX_EPOCH};
 use teamwork_identity_domain::SessionPurpose;
 
 path_param!(team_id: i64);
 path_param!(project_id: i64);
+path_param!(user_id: i64);
 
 /// 团队目录条目。
 #[derive(Debug, Serialize)]
@@ -469,4 +479,132 @@ pub async fn list_project_members(
             members,
         }),
     ))
+}
+
+
+/// 修改直属上级 API 请求体。
+#[derive(Deserialize)]
+pub struct ChangeManagerBody {
+    /// 新直属上级用户 ID；为空表示将目标用户调整为组织根节点。
+    pub manager_id: Option<i64>,
+    /// 调整原因，写入不可变组织审计事件。
+    pub reason: Option<String>,
+}
+
+/// 直属上级变更 API 响应。
+#[derive(Debug, Serialize)]
+pub struct ManagerChangeResponse {
+    /// 请求是否成功。
+    pub ok: bool,
+    /// 稳定错误标识。
+    pub error: Option<&'static str>,
+    /// 被调整的用户 ID。
+    pub user_id: Option<i64>,
+    /// 调整后的直属上级 ID。
+    pub manager_id: Option<i64>,
+}
+
+fn manager_change_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<ManagerChangeResponse>) {
+    (
+        status,
+        Json(ManagerChangeResponse {
+            ok: false,
+            error: Some(error),
+            user_id: None,
+            manager_id: None,
+        }),
+    )
+}
+
+fn now_ms() -> i64 {
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    i64::try_from(millis).unwrap_or(i64::MAX)
+}
+
+/// 仅允许系统管理员调整用户直属上级；服务端校验完整汇报链并写入审计事件。
+#[route(PATCH "/api/users/{user_id}/manager")]
+pub async fn change_user_manager(
+    cx: &Cx,
+    Json(input): Json<ChangeManagerBody>,
+) -> Result<(StatusCode, Json<ManagerChangeResponse>)> {
+    let actor_id = match current_user_id(cx).await {
+        Ok(Some(user_id)) => user_id,
+        Ok(None) => {
+            return Ok(manager_change_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(manager_change_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    let target_user_id = match path_param::<UserId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(manager_change_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_user_id",
+            ));
+        }
+    };
+    let mut service = ManagerChangeService::new(
+        D1AuthorizationRepository::new(cx),
+        D1ManagerChangeRepository::new(cx),
+    );
+    match service
+        .change(
+            actor_id,
+            target_user_id,
+            input.manager_id,
+            input.reason.as_deref(),
+            now_ms(),
+        )
+        .await
+    {
+        Ok(()) => Ok((
+            StatusCode::OK,
+            Json(ManagerChangeResponse {
+                ok: true,
+                error: None,
+                user_id: Some(target_user_id),
+                manager_id: input.manager_id,
+            }),
+        )),
+        Err(error) => {
+            let (status, code) = match error {
+                ManagerChangeError::InvalidIdentifier => {
+                    (StatusCode::BAD_REQUEST, "invalid_manager_change")
+                }
+                ManagerChangeError::Forbidden => {
+                    (StatusCode::FORBIDDEN, "permission_denied")
+                }
+                ManagerChangeError::InvalidAuthorizationContext
+                | ManagerChangeError::InvalidRelation(ManagerRelationError::UnknownUser)
+                | ManagerChangeError::InvalidRelation(ManagerRelationError::UnknownManager) => {
+                    (StatusCode::NOT_FOUND, "user_or_manager_not_found")
+                }
+                ManagerChangeError::InvalidRelation(
+                    ManagerRelationError::CycleDetected
+                    | ManagerRelationError::ExistingCycle,
+                )
+                | ManagerChangeError::Conflict => {
+                    (StatusCode::CONFLICT, "manager_relation_conflict")
+                }
+                ManagerChangeError::StorageUnavailable => {
+                    (StatusCode::SERVICE_UNAVAILABLE, "organization_service_unavailable")
+                }
+            };
+            Ok(manager_change_error(status, code))
+        }
+    }
 }
