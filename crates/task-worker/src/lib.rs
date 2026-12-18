@@ -16,6 +16,8 @@ pub mod notification_api;
 pub mod organization_api;
 /// D1 角色授予与撤销仓储。
 pub mod role_repository;
+/// D1 直属上级变更与审计仓储。
+pub mod manager_repository;
 /// 任务状态与进度更新 API。
 pub mod task_api;
 /// D1 任务创建资源范围授权策略。
