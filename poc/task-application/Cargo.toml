@@ -1,0 +1,9 @@
+[package]
+name = "teamwork-task-application"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+teamwork-task-domain = { path = "../task-domain" }
