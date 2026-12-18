@@ -378,6 +378,24 @@ mod tests {
     }
 
     #[test]
+    fn delegated_assignment_keeps_the_delegator_on_the_new_task() {
+        let mut service = TaskCreationService::new(
+            FakeRepository::default(),
+            FakePolicy {
+                grant: Ok(TaskCreationGrant {
+                    mode: TaskCreationMode::ManagerAssigned,
+                    delegator_id: Some(2),
+                }),
+            },
+        );
+        block_on(service.create(7, request(Some(8)), 1_000)).unwrap();
+        assert_eq!(
+            service.repository.created.as_ref().unwrap().delegator_id,
+            Some(2)
+        );
+    }
+
+    #[test]
     fn manager_assignment_without_assignee_is_rejected_before_write() {
         let mut service = TaskCreationService::new(
             FakeRepository::default(),

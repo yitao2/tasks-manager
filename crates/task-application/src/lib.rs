@@ -526,10 +526,48 @@ mod tests {
     }
 
     #[test]
+    fn delegated_task_updates_keep_the_delegator_in_the_event() {
+        let mut progress_service = service(
+            task(TaskStatus::InProgress, 30),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: Some(9),
+            }),
+        );
+        block_on(progress_service.update_progress(
+            7,
+            super::ProgressUpdateRequest {
+                task_id: 7,
+                expected_version: 3,
+                progress: 40,
+                content: "代理更新进度",
+                blocker: None,
+                next_step: None,
+            },
+            600,
+        ))
+        .unwrap();
+        let progress_events = &progress_service.repository.progress_committed.as_ref().unwrap().3;
+        assert!(progress_events.iter().all(|event| event.delegator_id == Some(9)));
+
+        let mut status_service = service(
+            task(TaskStatus::InProgress, 30),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: Some(9),
+            }),
+        );
+        run_change_status(&mut status_service, 7, request(TaskStatus::Blocked, Some("代理阻塞")), 700)
+            .unwrap();
+        let status_events = &status_service.repository.committed.as_ref().unwrap().2;
+        assert!(status_events.iter().all(|event| event.delegator_id == Some(9)));
+    }
+
+    #[test]
     fn progress_update_validates_authorization_content_and_domain_invariants() {
         let mut progress_service = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
         );
         let updated = block_on(progress_service.update_progress(
             1,
@@ -690,7 +728,7 @@ mod tests {
 
         let mut missing_reason = service(
             task(TaskStatus::Done, 100),
-            Ok(StatusChangeGrant { can_reopen: true }),
+            Ok(StatusChangeGrant { can_reopen: true, delegator_id: None }),
         );
         assert_eq!(
             run_change_status(
