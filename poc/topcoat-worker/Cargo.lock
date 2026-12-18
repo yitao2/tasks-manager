@@ -1243,10 +1243,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "teamwork-task-application"
+version = "0.1.0"
+dependencies = [
+ "teamwork-task-domain",
+]
+
+[[package]]
+name = "teamwork-task-domain"
+version = "0.1.0"
+
+[[package]]
 name = "teamwork-topcoat-poc"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "teamwork-task-application",
+ "teamwork-task-domain",
  "topcoat",
  "topcoat-cloudflare",
  "wasm-bindgen",
