@@ -225,8 +225,7 @@ INSERT INTO role_permissions (role_id, permission_id, created_at)
 SELECT 3, id, 0 FROM permissions
 WHERE permission_key IN (
     'user:read:team', 'user:create:direct_report', 'team:manage',
-    'role:assign:team_member', 'task:read', 'task:create', 'task:assign',
-    'task:reopen'
+    'role:assign:team_member', 'task:read', 'task:create', 'task:assign'
 );
 
 INSERT INTO role_permissions (role_id, permission_id, created_at)

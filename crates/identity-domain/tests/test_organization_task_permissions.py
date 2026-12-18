@@ -38,7 +38,7 @@ class TaskPermissionMigrationTests(unittest.TestCase):
 
     def test_team_leader_can_manage_tasks_in_its_team_scope(self):
         self.assertIn("task:manage", self.permissions_for("team_leader"))
-        self.assertIn("task:reopen", self.permissions_for("team_leader"))
+        self.assertNotIn("task:reopen", self.permissions_for("team_leader"))
 
     def test_project_leader_can_review_tasks_in_its_project_scope(self):
         self.assertIn("task:review", self.permissions_for("project_leader"))
