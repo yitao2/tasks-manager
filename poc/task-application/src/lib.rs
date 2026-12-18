@@ -142,6 +142,11 @@ where
             .map_err(map_repository_error)?
             .ok_or(TaskApplicationError::NotFound)?;
 
+        let grant = self
+            .policy
+            .authorize_status_change(actor_id, &before, request.target_status)
+            .map_err(map_policy_error)?;
+
         if before.archived_at.is_some() {
             return Err(TaskApplicationError::Archived);
         }
@@ -149,11 +154,6 @@ where
         if before.version != request.expected_version {
             return Err(TaskApplicationError::Conflict);
         }
-
-        let grant = self
-            .policy
-            .authorize_status_change(actor_id, &before, request.target_status)
-            .map_err(map_policy_error)?;
 
         validate_transition(
             before.status,
