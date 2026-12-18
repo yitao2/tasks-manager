@@ -386,8 +386,18 @@ pub async fn revoke_delegation(
 ) -> Result<(StatusCode, Json<DelegationApiResponse>)> {
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
         Ok(Some(session)) => session,
-        Ok(None) => return Ok(delegation_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
-        Err(_) => return Ok(delegation_error(StatusCode::SERVICE_UNAVAILABLE, "authentication_unavailable")),
+        Ok(None) => {
+            return Ok(delegation_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(delegation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
     };
     let mut service = DelegationManagementService::new(
         D1AuthorizationRepository::new(cx),

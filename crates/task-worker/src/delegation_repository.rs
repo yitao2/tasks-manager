@@ -153,8 +153,11 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             return Err(DelegationRepositoryError::Unavailable);
         }
         for result in &results {
-            let changes = result.meta().map_err(|_| DelegationRepositoryError::Unavailable)?
-                .and_then(|meta| meta.changes).unwrap_or_default();
+            let changes = result
+                .meta()
+                .map_err(|_| DelegationRepositoryError::Unavailable)?
+                .and_then(|meta| meta.changes)
+                .unwrap_or_default();
             if changes != 1 {
                 return Err(DelegationRepositoryError::Conflict);
             }
