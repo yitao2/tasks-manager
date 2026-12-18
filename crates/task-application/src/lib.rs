@@ -599,7 +599,7 @@ mod tests {
 
         let mut empty = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
         );
         assert_eq!(
             block_on(empty.update_progress(
@@ -619,7 +619,7 @@ mod tests {
 
         let mut todo = service(
             task(TaskStatus::Todo, 0),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
         );
         assert_eq!(
             block_on(todo.update_progress(
@@ -644,7 +644,7 @@ mod tests {
     fn status_change_commits_task_and_events_with_expected_version() {
         let mut service = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
         );
 
         let updated = run_change_status(&mut service, 1, request(TaskStatus::Blocked, None), 500)
@@ -671,7 +671,7 @@ mod tests {
     fn blocked_to_cancelled_records_unblock_before_cancelled_event() {
         let mut service = service(
             task(TaskStatus::Blocked, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
         );
 
         run_change_status(&mut service, 1, request(TaskStatus::Cancelled, None), 500)
@@ -695,7 +695,7 @@ mod tests {
     fn done_requires_full_progress_before_commit() {
         let mut service = service(
             task(TaskStatus::InProgress, 80),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
         );
 
         assert_eq!(
@@ -711,7 +711,7 @@ mod tests {
     fn reopen_requires_authorization_and_reason() {
         let mut denied = service(
             task(TaskStatus::Done, 100),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
         );
         assert_eq!(
             run_change_status(
@@ -748,7 +748,7 @@ mod tests {
     fn cancelled_reopen_resets_progress_and_records_progress_event() {
         let mut cancelled = task(TaskStatus::Cancelled, 65);
         cancelled.requires_review = true;
-        let mut service = service(cancelled, Ok(StatusChangeGrant { can_reopen: true }));
+        let mut service = service(cancelled, Ok(StatusChangeGrant { can_reopen: true, delegator_id: None }));
 
         let updated = run_change_status(
             &mut service,
@@ -816,7 +816,7 @@ mod tests {
                 progress_committed: None,
             },
             FakePolicy {
-                grant: Ok(StatusChangeGrant { can_reopen: false }),
+                grant: Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
             },
         );
 
@@ -840,7 +840,7 @@ mod tests {
                 progress_committed: None,
             },
             FakePolicy {
-                grant: Ok(StatusChangeGrant { can_reopen: false }),
+                grant: Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
             },
         );
 
@@ -855,7 +855,7 @@ mod tests {
     fn optimistic_lock_conflict_is_returned_without_success() {
         let mut service = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
         );
         service.repository.commit_error = Some(TaskRepositoryError::Conflict);
 
@@ -870,7 +870,7 @@ mod tests {
     fn stale_version_is_rejected_before_authorization_or_commit() {
         let mut service = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
         );
         let mut stale_request = request(TaskStatus::Blocked, None);
         stale_request.expected_version = 2;
@@ -886,7 +886,7 @@ mod tests {
     fn archived_task_cannot_be_changed() {
         let mut archived = task(TaskStatus::InProgress, 30);
         archived.archived_at = Some(200);
-        let mut service = service(archived, Ok(StatusChangeGrant { can_reopen: false }));
+        let mut service = service(archived, Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }));
 
         assert_eq!(
             run_change_status(&mut service, 1, request(TaskStatus::Blocked, None), 500),
@@ -908,7 +908,7 @@ mod tests {
                 progress_committed: None,
             },
             FakePolicy {
-                grant: Ok(StatusChangeGrant { can_reopen: false }),
+                grant: Ok(StatusChangeGrant { can_reopen: false, delegator_id: None }),
             },
         );
 
