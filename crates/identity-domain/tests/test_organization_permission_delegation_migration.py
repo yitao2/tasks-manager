@@ -257,5 +257,17 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         )
 
 
+
+    def test_expired_delegation_can_be_reissued_but_overlapping_window_is_rejected(self):
+        self.create_delegation(2, 4, "team", 10, 22, starts_at=200, expires_at=500, created_at=200)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(2, 4, "team", 10, 22, starts_at=400, expires_at=600, created_at=300)
+        self.create_delegation(2, 4, "team", 10, 22, starts_at=500, expires_at=800, created_at=500)
+        count = self.db.execute(
+            "SELECT count(*) FROM permission_delegations WHERE delegatee_id=4 AND permission_id=22"
+        ).fetchone()[0]
+        self.assertEqual(count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
