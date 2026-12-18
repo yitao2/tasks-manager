@@ -1,0 +1,58 @@
+# Workers Free 密码 KDF Benchmark 计划
+
+> 日期：2026-12-18
+> 状态：研究与测试设计完成；隔离 Worker 部署尚未获授权
+> 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
+
+## 1. 约束与证据
+
+- Workers Free：每次 HTTP 请求 CPU 10 ms、内存 128 MB；网络等待不计入 CPU 时间。
+- Cloudflare Workers Web Crypto 支持 PBKDF2 的 deriveBits；官方文档指出 Web Crypto 比纯 JavaScript 密码运算快，适合 CPU 密集型密码操作。
+- Workers 的 Node.js crypto 不支持 argon2 / argon2Sync；Argon2id 若验证，需采用兼容 Workers 的 Rust/Wasm 实现或其他可验证实现。
+- OWASP Password Storage Cheat Sheet 基线：
+  - Argon2id：m=19 MiB、t=2、p=1。
+  - scrypt：N=2^17、r=8、p=1。
+  - PBKDF2-HMAC-SHA256：600,000 iterations（OWASP 在 FIPS 需求下列为推荐配置）。
+- scrypt 的 N=2^17/r=8 约需 128 MiB，等于 Workers Free 128 MB 内存上限，尚未包含 Worker runtime 和其他业务对象，不能假定可安全运行。
+
+## 2. 候选算法与测试矩阵
+
+| 候选 | 参数 | 实现路径 | 目的 |
+|---|---|---|---|
+| PBKDF2-HMAC-SHA256 | 100k / 200k / 400k / 600k；16-byte salt；32-byte output | Workers Web Crypto crypto.subtle.deriveBits | 测试原生 Web Crypto 性能与 10 ms CPU 门槛 |
+| Argon2id | m=19 MiB、t=2、p=1 | Rust argon2 编译为 Wasm | 测试 OWASP 首选方案能否在 Free 限制内运行 |
+| scrypt | N=2^17、r=8、p=1 | 仅作资源边界验证 | 预计 128 MiB 基线无可用余量，不作为默认候选 |
+
+不能把 PBKDF2 低于 600k 的测试参数直接当作生产选型；它们只用于测量性能曲线。
+
+## 3. 测量方式
+
+1. 使用独立临时 Worker，不绑定正式 D1，不访问真实用户数据。
+2. 请求必须校验 BENCH_TOKEN；只允许预设算法和参数白名单，拒绝任意迭代次数/内存参数。
+3. 每个参数先 warm-up 5 次，再运行 30 次；记录 p50/p95 wall time、成功/失败、Worker CPU limit 1102 和内存错误。
+4. 以 Cloudflare 实际 Worker 执行结果为准；本地 Node/Wasm wall time 只作预筛选，不能替代 Workers Free CPU 验证。
+5. 目标是 p95 不超过 7 ms，给 10 ms CPU 上限保留至少 30% 余量；任何 1102、内存错误或参数无法稳定复现均判失败。
+6. 端点只用于短期验证，完成后删除临时 Worker 和密钥。
+
+## 4. 生产安全约束
+
+- 每个用户使用独立、随机且至少 16 bytes 的 salt。
+- 密码哈希记录必须携带算法标识、参数版本、salt 和输出；为未来升级保留 rehash 路径。
+- 不使用 SHA-256 单次/少量迭代直接存储密码。
+- 密码比较必须常量时间；登录接口需限速/防暴力破解；不在日志中记录明文密码或完整哈希。
+- 如使用 pepper，必须放在 Worker Secret，不得存入 D1 或公开仓库。
+- 不允许为了适配 10 ms 将 Argon2id/scrypt/PBKDF2 参数降低到未通过安全评审的水平。
+
+## 5. 决策门槛
+
+- Argon2id 达到基线且 p95 CPU 低于 7 ms：优先选 Argon2id。
+- Argon2id 不可行，但 PBKDF2-HMAC-SHA256 600k 稳定达到门槛：提交安全评审后再决定是否采用。
+- 两者都不满足：停止自建密码登录，比较 OIDC/Auth Provider 与 Workers 付费资源；不以弱哈希作为免费方案的折中。
+- 实际远程 benchmark Worker 部署前必须取得用户单独授权；GitHub/TinyFish 授权不等于 Cloudflare 部署授权。
+
+## 6. 官方参考
+
+- Cloudflare Workers Limits：https://developers.cloudflare.com/workers/platform/limits/
+- Cloudflare Workers Web Crypto：https://developers.cloudflare.com/workers/runtime-apis/web-crypto/
+- Cloudflare Node.js crypto compatibility：https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/
+- OWASP Password Storage Cheat Sheet：https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
