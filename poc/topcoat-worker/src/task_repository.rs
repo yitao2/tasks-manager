@@ -5,9 +5,8 @@ use worker::{
     send::{IntoSendFuture, SendWrapper},
 };
 
-use teamwork_task_application::{
-    NewTask, TaskCreationRepository, TaskProgressRepository, TaskRepository, TaskRepositoryError,
-};
+use teamwork_task_application::creation::{NewTask, TaskCreationRepository};
+use teamwork_task_application::{TaskProgressRepository, TaskRepository, TaskRepositoryError};
 use teamwork_task_domain::{
     Task, TaskEventDraft, TaskPriority, TaskSchedule, TaskSource, TaskStatus, TaskUpdateDraft,
     validate_iso_date, validate_progress, validate_task_schedule,

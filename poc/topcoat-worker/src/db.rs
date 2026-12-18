@@ -318,6 +318,7 @@ pub async fn create_user_item(cx: &Cx, user_id: i64, name: &str) -> Result<()> {
     ensure_success(&result)
 }
 
+#[cfg(feature = "poc-session-tests")]
 /// 只查询指定用户自己的私有测试记录。
 pub async fn list_user_items(cx: &Cx, user_id: i64) -> Result<Vec<PocUserItem>> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
