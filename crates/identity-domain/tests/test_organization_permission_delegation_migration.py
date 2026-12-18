@@ -230,5 +230,20 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.assertEqual(self.effective_project_permissions(4, 200, 300), set())
 
 
+
+    def test_task_events_can_record_the_delegated_manager(self):
+        columns = {
+            row[1]
+            for row in self.db.execute("PRAGMA table_info(task_events)")
+        }
+        self.assertIn("delegator_id", columns)
+        self.assertTrue(
+            any(
+                row[2] == "users" and row[3] == "delegator_id"
+                for row in self.db.execute("PRAGMA foreign_key_list(task_events)")
+            )
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
