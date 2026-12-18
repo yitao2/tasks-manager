@@ -88,8 +88,14 @@ if (listBody && statusFilter && message && loadMoreButton) {
     const row = document.createElement("tr");
     appendCell(row, task.task_no);
 
-    const titleCell = appendCell(row, task.title);
+    const titleCell = document.createElement("td");
     titleCell.classList.add("task-title-cell");
+    const titleLink = document.createElement("a");
+    titleLink.className = "task-title-link";
+    titleLink.href = `/tasks/${encodeURIComponent(task.id)}`;
+    titleLink.textContent = task.title;
+    titleCell.append(titleLink);
+    row.append(titleCell);
 
     const statusCell = appendCell(row, statusLabels[task.status] ?? task.status);
     statusCell.dataset.status = task.status;
@@ -404,4 +410,250 @@ if (projectDirectory && projectMessage) {
   }
 
   loadProjects();
+}
+
+
+const taskDetail = document.querySelector("#task-detail");
+if (taskDetail) {
+  const taskId = Number(taskDetail.dataset.taskId);
+  const message = document.querySelector("#task-detail-message");
+  const summary = document.querySelector("#task-detail-summary");
+  const eventsList = document.querySelector("#task-events");
+  const updatesList = document.querySelector("#task-updates");
+
+  const formatTime = (value) => {
+    if (value == null) return "—";
+    const date = new Date(Number(value));
+    return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN");
+  };
+
+  function appendDetailField(list, label, value) {
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const description = document.createElement("dd");
+    description.textContent = value == null || value === "" ? "—" : String(value);
+    list.append(term, description);
+  }
+
+  async function getTaskJson(url, options = {}) {
+    const response = await fetch(url, { credentials: "same-origin", ...options });
+    if (!response.ok) {
+      const error = new Error(
+        response.status === 401 ? "当前没有有效登录会话。"
+          : response.status === 403 ? "当前账号没有查看该任务的权限。"
+            : response.status === 404 ? "任务不存在或当前账号无权访问。"
+              : `任务查询失败（HTTP ${response.status}）`,
+      );
+      error.status = response.status;
+      throw error;
+    }
+    const result = await response.json();
+    if (!result.ok) throw new Error(result.error || "任务查询失败");
+    return result;
+  }
+
+  async function loadTaskDetail() {
+    if (!Number.isSafeInteger(taskId) || taskId <= 0) {
+      message.textContent = "任务编号无效。";
+      message.dataset.state = "error";
+      return;
+    }
+
+    message.textContent = "正在加载任务详情、事件和进度记录…";
+    try {
+      const detail = await getTaskJson(`/api/tasks/${encodeURIComponent(taskId)}`);
+      if (!detail.task) throw new Error("任务详情为空");
+      const task = detail.task;
+
+      const title = document.createElement("h2");
+      title.className = "detail-title";
+      title.textContent = task.title;
+      const number = document.createElement("p");
+      number.className = "directory-key";
+      number.textContent = task.task_no;
+      const description = document.createElement("p");
+      description.className = "detail-description";
+      description.textContent = task.description || "暂无任务描述。";
+      const fields = document.createElement("dl");
+      fields.className = "detail-summary";
+      for (const [label, value] of [
+        ["状态", statusLabels[task.status] ?? task.status],
+        ["优先级", priorityLabels[task.priority] ?? task.priority],
+        ["进度", `${task.progress}%`],
+        ["负责人", task.assignee_name],
+        ["创建人", task.creator_name],
+        ["团队", task.team_name],
+        ["项目", task.project_name ?? "未关联项目"],
+        ["开始日期", task.start_date],
+        ["截止日期", task.due_date],
+        ["预计工时（分钟）", task.estimate_minutes],
+        ["需要验收", task.requires_review ? "是" : "否"],
+        ["最后更新", formatTime(task.updated_at)],
+      ]) appendDetailField(fields, label, value);
+      summary.replaceChildren(title, number, description, fields);
+
+      const historyBody = JSON.stringify({ task_id: taskId, before_id: null, limit: 50 });
+      const headers = { "content-type": "application/json" };
+      const [events, updates] = await Promise.all([
+        getTaskJson("/api/tasks/events/query", { method: "POST", headers, body: historyBody }),
+        getTaskJson("/api/tasks/updates/query", { method: "POST", headers, body: historyBody }),
+      ]);
+
+      const eventItems = events.events.map((event) => {
+        const item = document.createElement("li");
+        item.className = "history-item";
+        const heading = document.createElement("strong");
+        heading.textContent = event.event_type;
+        const meta = document.createElement("p");
+        meta.className = "history-meta";
+        meta.textContent = `${event.actor_name} · ${formatTime(event.created_at)}`;
+        const detail = document.createElement("p");
+        detail.textContent = [
+          event.field_name,
+          event.old_value == null ? null : `原值：${event.old_value}`,
+          event.new_value == null ? null : `新值：${event.new_value}`,
+          event.reason,
+          event.delegator_name == null ? null : `代理授权人：${event.delegator_name}`,
+        ].filter(Boolean).join("；");
+        item.append(heading, meta);
+        if (detail.textContent) item.append(detail);
+        return item;
+      });
+      eventsList.replaceChildren(...eventItems);
+      if (eventItems.length === 0) {
+        const empty = document.createElement("li");
+        empty.textContent = "暂无事件记录。";
+        eventsList.append(empty);
+      }
+
+      const updateItems = updates.updates.map((update) => {
+        const item = document.createElement("li");
+        item.className = "history-item";
+        const heading = document.createElement("strong");
+        heading.textContent = `进度 ${update.progress_before}% → ${update.progress_after}%`;
+        const meta = document.createElement("p");
+        meta.className = "history-meta";
+        meta.textContent = `${update.author_name} · ${formatTime(update.created_at)}`;
+        const content = document.createElement("p");
+        content.textContent = update.content;
+        item.append(heading, meta, content);
+        if (update.blocker) {
+          const blocker = document.createElement("p");
+          blocker.textContent = `阻塞原因：${update.blocker}`;
+          item.append(blocker);
+        }
+        if (update.next_step) {
+          const next = document.createElement("p");
+          next.textContent = `下一步：${update.next_step}`;
+          item.append(next);
+        }
+        return item;
+      });
+      updatesList.replaceChildren(...updateItems);
+      if (updateItems.length === 0) {
+        const empty = document.createElement("li");
+        empty.textContent = "暂无进度更新。";
+        updatesList.append(empty);
+      }
+
+      message.textContent = "任务详情和历史记录已按当前用户权限加载。";
+      message.dataset.state = "success";
+    } catch (error) {
+      message.textContent = error instanceof Error ? error.message : "任务详情暂时不可用。";
+      message.dataset.state = error?.status === 401 ? "warning" : "error";
+      summary.replaceChildren();
+      eventsList.replaceChildren();
+      updatesList.replaceChildren();
+    }
+  }
+
+  loadTaskDetail();
+}
+
+const notificationList = document.querySelector("#notification-list");
+const notificationMessage = document.querySelector("#notification-message");
+const notificationUnreadCount = document.querySelector("#notification-unread-count");
+const notificationLoadMore = document.querySelector("#notification-load-more");
+
+if (notificationList && notificationMessage && notificationUnreadCount && notificationLoadMore) {
+  let cursor = null;
+  let loading = false;
+
+  function notificationStatus(text, state = "info") {
+    notificationMessage.textContent = text;
+    notificationMessage.dataset.state = state;
+  }
+
+  async function loadUnreadCount() {
+    try {
+      const result = await requestDirectoryJson("/api/notifications/unread-count");
+      notificationUnreadCount.textContent = `未读数量：${result.unread_count}`;
+    } catch (error) {
+      notificationUnreadCount.textContent = "未读数量：—";
+      if (error?.status === 401) notificationStatus("当前没有有效登录会话。", "warning");
+    }
+  }
+
+  function renderNotification(notification) {
+    const item = document.createElement("li");
+    item.className = "notification-item";
+    const header = document.createElement("div");
+    header.className = "notification-header";
+    const type = document.createElement("strong");
+    type.textContent = notification.notification_type;
+    const state = document.createElement("span");
+    state.className = "notification-status";
+    state.textContent = notification.read_at == null ? "未读" : "已读";
+    header.append(type, state);
+    const taskLink = document.createElement("a");
+    taskLink.className = "notification-task";
+    taskLink.href = `/tasks/${encodeURIComponent(notification.task_id)}`;
+    taskLink.textContent = `查看关联任务 #${notification.task_id}`;
+    const meta = document.createElement("p");
+    meta.className = "history-meta";
+    const date = new Date(Number(notification.created_at));
+    const time = Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN");
+    meta.textContent = `${time} · 事件 #${notification.event_id}`;
+    item.append(header, taskLink, meta);
+    return item;
+  }
+
+  async function loadNotifications({ append = false } = {}) {
+    if (loading) return;
+    loading = true;
+    notificationLoadMore.disabled = true;
+    notificationStatus(append ? "正在加载更早的通知…" : "正在加载站内通知…");
+    const params = new URLSearchParams({ limit: "20" });
+    if (append && cursor) {
+      params.set("cursor_created_at", String(cursor.created_at));
+      params.set("cursor_id", String(cursor.id));
+    }
+    try {
+      const result = await requestDirectoryJson(`/api/notifications?${params.toString()}`);
+      const items = result.notifications.map(renderNotification);
+      if (append) notificationList.append(...items);
+      else notificationList.replaceChildren(...items);
+      cursor = result.next_cursor;
+      notificationLoadMore.hidden = !cursor;
+      notificationStatus(
+        items.length === 0 && !append ? "当前没有站内通知。" : `已加载 ${notificationList.children.length} 条通知。`,
+        "success",
+      );
+    } catch (error) {
+      if (!append) notificationList.replaceChildren();
+      cursor = null;
+      notificationLoadMore.hidden = true;
+      notificationStatus(
+        error instanceof Error ? error.message : "站内通知暂时不可用。",
+        error?.status === 401 ? "warning" : "error",
+      );
+    } finally {
+      loading = false;
+      notificationLoadMore.disabled = !cursor;
+    }
+  }
+
+  notificationLoadMore.addEventListener("click", () => loadNotifications({ append: true }));
+  loadUnreadCount();
+  loadNotifications();
 }

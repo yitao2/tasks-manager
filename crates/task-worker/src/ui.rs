@@ -2,19 +2,24 @@ use topcoat::{
     Result,
     asset::{Asset, asset},
     context::Cx,
-    router::page,
+    router::{page, path_param},
     view::{View, view},
 };
 
 const APP_CSS: Asset = asset!("./assets/app.css");
 const TASKS_JS: Asset = asset!("./assets/tasks.js");
 
+path_param!(task_id: i64);
+
 fn render_page(
     __cx: &Cx,
     title: &'static str,
     description: &'static str,
     active: &'static str,
+    task_id: Option<i64>,
 ) -> impl View {
+    let task_id_value = task_id.unwrap_or_default();
+
     view! {
         <!DOCTYPE html>
         <html lang="zh-CN">
@@ -24,7 +29,7 @@ fn render_page(
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
-                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" {
+                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" {
                     <script type="module" src=(TASKS_JS)></script>
                 }
                 topcoat::runtime::script()
@@ -234,6 +239,41 @@ fn render_page(
                                 </p>
                                 <div id="project-directory" class="directory-grid"></div>
                             </section>
+                        } else if active == "task-detail" {
+                            <section id="task-detail" class="detail-layout" data-task-id=(task_id_value)>
+                                <p id="task-detail-message" class="dashboard-message" role="status" aria-live="polite">
+                                    "正在加载任务详情…"
+                                </p>
+                                <div id="task-detail-summary" class="detail-card"></div>
+                                <div class="detail-columns">
+                                    <section class="detail-card">
+                                        <h2>"任务事件时间线"</h2>
+                                        <ol id="task-events" class="history-list"></ol>
+                                    </section>
+                                    <section class="detail-card">
+                                        <h2>"进度更新记录"</h2>
+                                        <ol id="task-updates" class="history-list"></ol>
+                                    </section>
+                                </div>
+                            </section>
+                        } else if active == "notifications" {
+                            <section class="notification-panel">
+                                <div class="notification-toolbar">
+                                    <span id="notification-unread-count" class="status-pill">"未读数量：—"</span>
+                                    <p id="notification-message" class="dashboard-message" role="status" aria-live="polite">
+                                        "正在加载站内通知…"
+                                    </p>
+                                </div>
+                                <ol id="notification-list" class="notification-list"></ol>
+                                <div class="task-pagination">
+                                    <button id="notification-load-more" type="button" hidden="hidden" disabled="disabled">
+                                        "加载更多"
+                                    </button>
+                                </div>
+                                <p class="directory-hint">
+                                    "当前提供只读通知列表；已读操作将在写请求安全校验接入后开放。"
+                                </p>
+                            </section>
                         } else {
                             <h2 class="section-heading">"当前状态"</h2>
                             <section class="next-step">
@@ -261,6 +301,7 @@ pub async fn index(cx: &Cx) -> Result<impl View> {
         "工作台",
         "统一查看个人任务、团队进度、项目状态与站内通知。认证验收完成后，将从当前用户的授权范围加载真实摘要。",
         "dashboard",
+        None,
     ))
 }
 
@@ -272,6 +313,7 @@ pub async fn my_tasks(cx: &Cx) -> Result<impl View> {
         "我的任务",
         "集中查看分配给自己和由自己创建的任务，并按状态、优先级、团队与项目筛选。",
         "my-tasks",
+        None,
     ))
 }
 
@@ -283,6 +325,7 @@ pub async fn teams(cx: &Cx) -> Result<impl View> {
         "团队管理",
         "查看授权团队、成员工作量与多层级汇报关系。团队成员关系与角色授权分别管理。",
         "teams",
+        None,
     ))
 }
 
@@ -294,6 +337,7 @@ pub async fn projects(cx: &Cx) -> Result<impl View> {
         "项目管理",
         "查看授权项目、项目成员、任务分布与项目进度。项目数据按服务端项目 Scope 隔离。",
         "projects",
+        None,
     ))
 }
 
@@ -305,6 +349,7 @@ pub async fn notifications(cx: &Cx) -> Result<impl View> {
         "站内通知",
         "查看与本人直接相关的任务通知，支持未读筛选、单条已读与全部已读。",
         "notifications",
+        None,
     ))
 }
 
@@ -316,6 +361,7 @@ pub async fn admin_users(cx: &Cx) -> Result<impl View> {
         "账号与权限",
         "管理账号、逐级直属下级、团队/项目角色、临时代理授权与审计记录。",
         "admin-users",
+        None,
     ))
 }
 
@@ -327,5 +373,23 @@ pub async fn reports(cx: &Cx) -> Result<impl View> {
         "统计分析",
         "汇总个人、团队与项目进度；时间趋势和逾期指标将在业务时区口径冻结后接入。",
         "reports",
+        None,
+    ))
+}
+
+
+/// 单个任务详情、事件时间线与进度记录页面。
+#[page("/tasks/{task_id}")]
+pub async fn task_detail_page(cx: &Cx) -> Result<impl View> {
+    let task_id = match path_param::<TaskId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => 0,
+    };
+    Ok(render_page(
+        cx,
+        "任务详情",
+        "查看任务基本信息、不可变事件时间线和历史进度更新。内容严格受当前用户的任务访问范围限制。",
+        "task-detail",
+        Some(task_id),
     ))
 }
