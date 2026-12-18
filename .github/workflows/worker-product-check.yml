@@ -59,6 +59,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build Topcoat Cloudflare Worker artifact
         run: npm run build
+      - name: Smoke test Topcoat SSR routes and assets with local Wrangler
+        run: bash scripts/ui-smoke.sh
       - name: Apply all D1 migrations to a fresh local database
         run: npm run db:migrate:local
       - name: Verify local D1 migration ledger

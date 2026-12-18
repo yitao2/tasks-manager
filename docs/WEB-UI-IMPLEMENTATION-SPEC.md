@@ -158,3 +158,19 @@
 - `topcoat-cloudflare build`：成功，确认 Topcoat 页面、CSS/JS asset 声明可进入正式 Worker 构建产物。
 - 全量 D1 migrations 在全新本地数据库执行：成功；migration ledger 核验：成功。
 - 本轮未执行 Cloudflare 远程部署、生产 D1 写入或公网发布。
+
+
+### 6.6 任务详情与通知中心
+
+- `GET /tasks/{task_id}` 页面调用 `GET /api/tasks/{task_id}`，并行读取 `POST /api/tasks/events/query` 与 `POST /api/tasks/updates/query`，展示任务字段、事件时间线和进度历史。
+- 我的任务列表标题链接到任务详情页；任务 ID 从服务端列表结果生成，详情 API 仍重新执行 Session 和资源 Scope 检查。
+- 通知中心调用 `GET /api/notifications/unread-count` 与 `GET /api/notifications`，支持服务端游标分页，通知关联任务入口再次通过任务详情 API 做权限检查。
+- 通知当前为只读。单条已读/全部已读操作等待 CSRF/Origin 校验统一接入后再开放。
+- 任务详情和通知数据使用 DOM textContent 写入，不把服务端字段拼接成 HTML。
+
+### 6.7 本地 Wrangler 页面冒烟测试
+
+- 在正式 Worker artifact 构建后启动 `wrangler dev --local`，不连接 Cloudflare 远程账户、不访问生产 D1。
+- 验证 `/`、`/my-tasks`、`/teams`、`/projects`、`/notifications`、`/admin/users`、`/reports` 和 `/tasks/1` 返回 HTTP 200。
+- 从 SSR HTML 提取 CSS/JS asset URL 并请求验证；确认样式和交互脚本资源可被本地 Worker 正常服务。
+- 该测试验证路由与资源装配，不替代浏览器 E2E、真实登录或权限矩阵测试。

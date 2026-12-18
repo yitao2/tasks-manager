@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+port="${PORT:-8787}"
+base_url="http://127.0.0.1:${port}"
+state_dir="$(mktemp -d)"
+log_file="$(mktemp)"
+home_file="$(mktemp)"
+
+cleanup() {
+  if [[ -n "${wrangler_pid:-}" ]]; then
+    kill -- "-${wrangler_pid}" >/dev/null 2>&1 || true
+    wait "${wrangler_pid}" >/dev/null 2>&1 || true
+  fi
+  rm -rf "$state_dir"
+  rm -f "$log_file" "$home_file"
+}
+trap cleanup EXIT
+
+setsid npx wrangler dev \
+  --local \
+  --ip 127.0.0.1 \
+  --port "$port" \
+  --persist-to "$state_dir" \
+  --no-open >"$log_file" 2>&1 &
+wrangler_pid=$!
+
+ready=false
+for _ in $(seq 1 60); do
+  if curl --silent --show-error --fail "$base_url/" -o "$home_file"; then
+    ready=true
+    break
+  fi
+  if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then
+    cat "$log_file"
+    exit 1
+  fi
+  sleep 1
+done
+
+if [[ "$ready" != true ]]; then
+  cat "$log_file"
+  echo "Wrangler local Worker did not become ready within 60 seconds." >&2
+  exit 1
+fi
+
+grep -Fq "TeamWork" "$home_file"
+grep -Fq "工作台" "$home_file"
+grep -Fq "认证验收进行中" "$home_file"
+
+node --input-type=commonjs - "$home_file" "$state_dir" <<'NODE'
+const fs = require("node:fs");
+const html = fs.readFileSync(process.argv[2], "utf8");
+const outputDir = process.argv[3];
+const css = html.match(/href=["']([^"']+\.css(?:\?[^"']*)?)["']/);
+const js = html.match(/src=["']([^"']+\.js(?:\?[^"']*)?)["']/);
+
+if (!css || !js) {
+  throw new Error("SSR output did not contain both CSS and JavaScript asset URLs.");
+}
+
+fs.writeFileSync(`${outputDir}/css-url`, css[1]);
+fs.writeFileSync(`${outputDir}/js-url`, js[1]);
+NODE
+
+for asset_kind in css js; do
+  asset_path="$(cat "$state_dir/$asset_kind-url")"
+  if [[ "$asset_path" =~ ^https?:// ]]; then
+    asset_url="$asset_path"
+  else
+    asset_url="$base_url$asset_path"
+  fi
+  curl --silent --show-error --fail "$asset_url" -o "$state_dir/$asset_kind"
+done
+
+grep -Fq ".app-shell" "$state_dir/css"
+grep -Fq "loadDashboard" "$state_dir/js"
+
+for route in /my-tasks /teams /projects /notifications /admin/users /reports /tasks/1; do
+  status="$(curl --silent --output "$state_dir/route.html" --write-out "%{http_code}" "$base_url$route")"
+  if [[ "$status" != "200" ]]; then
+    echo "Expected HTTP 200 for $route, received $status." >&2
+    cat "$state_dir/route.html"
+    exit 1
+  fi
+done
+
+echo "Topcoat SSR routes and hashed CSS/JS assets passed local Wrangler smoke tests."

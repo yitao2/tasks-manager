@@ -557,3 +557,14 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 最新代码基线：`08014817fe10150e55a064ed7d97c3db9bd4f115`。
 - 验证结果：Rustfmt Auto Fix Run `50265600041` 成功；Product Core Run `50265600043` 成功；Product Worker Run `50265600118` 成功，包含 Worker Wasm 编译、Wasm Clippy、Topcoat Cloudflare artifact 构建、全量 D1 migration fresh-db 初始化和 migration ledger 核验。
 - 不代表生产部署、浏览器 E2E 或 Cloudflare 远程 KDF 资源验收已完成；这些仍是后续独立验收项。
+
+
+### 10.7 2026-12-18 任务详情与站内通知查询
+
+- 任务列表标题现在进入 `/tasks/{task_id}`，详情页调用 `GET /api/tasks/{task_id}`；事件和进度历史分别调用现有只读查询 API，展示当前用户有权访问的记录。
+- 站内通知页接入未读数和通知列表，支持服务端复合游标分页，并提供关联任务入口。
+- 通知已读/全部已读操作暂不开放；等待写请求 CSRF/Origin 安全校验接入，避免先开放状态变更。
+- 任务详情、通知页面不使用模拟身份或演示数据；未登录/越权/资源不可访问时显示明确状态。
+- 最新代码：`191e4e75dfc707694f88ce82d01a8246156367c5`。Rustfmt Run `50266888299` 成功；Product Core Run `50266888323` 成功；Product Worker Run `50266888339` 成功，包含 Wasm 编译、Clippy、Topcoat Cloudflare artifact、全量 D1 migrations 和 migration ledger。
+- 追加本地 Wrangler UI smoke test：启动本地 Worker，验证根页面、七个核心页面路由以及内容哈希 CSS/JS 资源均可返回；该 smoke test 在本次提交后由 CI 执行。
+- 尚未完成浏览器交互 E2E、真实 Cloudflare KDF 资源测量、远程部署和生产数据迁移。
