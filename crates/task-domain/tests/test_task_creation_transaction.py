@@ -124,6 +124,42 @@ class TaskCreationTransactionTests(unittest.TestCase):
         self.db.commit()
         return inserted_id
 
+
+    def test_system_admin_can_create_for_a_team_without_personal_membership(self):
+        self.db.execute(
+            "INSERT INTO users(id, username, username_normalized, display_name, password_hash, status, force_password_reset, created_at, updated_at) "
+            "VALUES (3, 'admin', 'admin', '系统管理员', 'test-hash', 'active', 0, 100, 100)"
+        )
+        self.db.execute(
+            "INSERT INTO user_roles(user_id, role_id, scope_type, scope_id, granted_by, created_at) "
+            "VALUES (3, 1, 'global', NULL, 3, 100)"
+        )
+        admin = self.db.execute(
+            """
+            SELECT
+                EXISTS(
+                    SELECT 1 FROM users u
+                    JOIN user_roles ur ON ur.user_id=u.id
+                    JOIN roles r ON r.id=ur.role_id
+                    WHERE u.id=? AND u.status='active'
+                      AND ur.scope_type='global' AND ur.scope_id IS NULL
+                      AND ur.revoked_at IS NULL AND r.role_key='system_admin'
+                ) AS is_system_admin,
+                EXISTS(
+                    SELECT 1 FROM team_members tm
+                    JOIN teams t ON t.id=tm.team_id AND t.status='active'
+                    WHERE tm.team_id=? AND tm.user_id=? AND tm.status='active'
+                ) AS actor_is_active_member
+            """,
+            (3, 10, 3),
+        ).fetchone()
+        self.assertEqual(admin, (1, 0))
+        # 管理员不要求个人团队/项目成员关系；被分配者仍须是有效团队成员。
+        assignee = self.db.execute(
+            "SELECT count(*) FROM team_members WHERE team_id=10 AND user_id=2 AND status='active'"
+        ).fetchone()[0]
+        self.assertEqual(assignee, 1)
+
     def test_manager_assignment_creates_task_event_and_notification_atomically(self):
         task_id = self.create_task("manager_assigned", 1, 2, True)
         task = self.db.execute(

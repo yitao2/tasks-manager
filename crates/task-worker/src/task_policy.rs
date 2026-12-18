@@ -89,16 +89,16 @@ impl TaskCreationPolicy for D1TaskCreationPolicy<'_> {
             .map_err(|_| TaskCreationPolicyError::Unavailable)?
             .ok_or(TaskCreationPolicyError::Denied)?;
 
-        if row.actor_is_active_member == 0
+        let is_admin = row.is_system_admin != 0;
+        if (!is_admin && row.actor_is_active_member == 0)
             || row.assignee_is_active_member == 0
             || row.project_is_valid == 0
-            || row.actor_is_project_member == 0
+            || (!is_admin && row.actor_is_project_member == 0)
             || row.assignee_is_project_member == 0
         {
             return Err(TaskCreationPolicyError::Denied);
         }
 
-        let is_admin = row.is_system_admin != 0;
         let mode = if requested_assignee_id.is_some() {
             if !is_admin && row.can_assign_team == 0 && row.can_assign_project == 0 {
                 return Err(TaskCreationPolicyError::Denied);
