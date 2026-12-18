@@ -4,7 +4,6 @@ import unittest
 
 
 MIGRATIONS = Path(__file__).parents[2] / "task-worker" / "migrations"
-NOTIFICATION_SQL = Path(__file__).parents[1] / "queries" / "task_event_notification_insert.sql"
 
 
 class TaskEventNotificationTests(unittest.TestCase):
@@ -19,6 +18,7 @@ class TaskEventNotificationTests(unittest.TestCase):
             "0005_permission_delegations.sql",
             "0006_task_event_delegator.sql",
             "0007_permission_delegation_overlap.sql",
+            "0008_task_event_notifications.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
@@ -65,7 +65,6 @@ class TaskEventNotificationTests(unittest.TestCase):
             """,
             (task_id, actor_id, event_type, old_value, new_value),
         )
-        self.db.execute(NOTIFICATION_SQL.read_text(encoding="utf-8"))
 
     def notifications(self):
         return self.db.execute(
@@ -162,7 +161,6 @@ class TaskEventNotificationTests(unittest.TestCase):
                 ) VALUES (100, 2, 'task.progress_updated', '30', '40', 200)
                 """
             )
-            self.db.execute(NOTIFICATION_SQL.read_text(encoding="utf-8"))
         self.db.rollback()
         self.assertEqual(
             self.db.execute("SELECT progress, version FROM tasks WHERE id=100").fetchone(),

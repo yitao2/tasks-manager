@@ -19,6 +19,7 @@ class NotificationQueryTests(unittest.TestCase):
             "0005_permission_delegations.sql",
             "0006_task_event_delegator.sql",
             "0007_permission_delegation_overlap.sql",
+            "0008_task_event_notifications.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
@@ -54,7 +55,7 @@ class NotificationQueryTests(unittest.TestCase):
         self.db.executemany(
             """
             INSERT INTO task_events (id, task_id, actor_id, event_type, created_at)
-            VALUES (?, 100, 3, 'task.progress_updated', ?)
+            VALUES (?, 100, 3, 'task.created', ?)
             """,
             [(1, 100), (2, 200), (3, 300), (4, 400)],
         )

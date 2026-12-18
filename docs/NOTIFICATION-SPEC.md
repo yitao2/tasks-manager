@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：产品规则已冻结（2026-12-18）；事件映射与原子通知实现待完成
+> 状态：产品规则已冻结（2026-12-18）；事件触发器与 API 已进入实现，UI 与最新 CI 验收待完成
 > 依据：`docs/TASK-PROJECT-DOMAIN-SPEC.md`
 
 ## 1. 目标与边界
@@ -63,7 +63,7 @@ notifications:
 
 ## 5. 并发与一致性
 
-- 通知生成与对应任务事件同一 D1 Batch。
+- 通知由 task_events AFTER INSERT 触发器生成；触发器执行失败会使事件插入失败，并由外层 D1 Batch 原子回滚任务主体、TaskEvent 与通知。
 - (event_id, recipient_id) 唯一约束兜底重复请求。
 - 标记已读使用条件更新：WHERE id=? AND recipient_id=? AND read_at IS NULL。
 - 并发标记已读保持幂等；受影响行数为 0 时返回“已读或不存在”，不泄露其他用户通知是否存在。
@@ -94,7 +94,7 @@ notifications:
 
 ## 8. 实施状态（2026-12-18）
 
-- 已实现：任务进度更新、进入阻塞、提交验收、验收退回、完成、重新打开和截止日期变更事件的通知 SQL；通知与对应 TaskEvent 在同一个 D1 Batch 中提交。
+- 已实现：通过 `0008_task_event_notifications.sql` 的 `AFTER INSERT` 触发器映射任务分配、进度、阻塞、验收提交/退回、完成、截止日期变更和 reopen 通知；触发器与 TaskEvent 同事务执行。
 - 已实现：通知列表复合游标分页、未读数量、单条已读、全部已读 API；查询和更新均由认证 Session 提供 recipient_id，单条已读对“已读/非本人通知”采用相同幂等响应。
 - 已新增 SQLite 回归测试覆盖通知接收人映射、creator/assignee 去重、actor 排除、disabled 用户排除、通知失败回滚、收件人隔离、游标分页和 read-all 幂等。
 - 尚未完成：通知中心 UI、浏览器端交互测试，以及最新 Worker head 的 CI/真实 D1 验收。
