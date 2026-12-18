@@ -77,6 +77,20 @@ class TaskDomainMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.insert_task()
 
+    def test_task_schedule_start_date_must_not_follow_due_date(self):
+        self.insert_task(start_date="2026-12-18", due_date="2026-12-18")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_task(
+                task_no="T-002",
+                start_date="2026-12-20",
+                due_date="2026-12-19",
+            )
+        self.insert_task(
+            task_no="T-003",
+            start_date=None,
+            due_date="2026-12-19",
+        )
+
     def test_task_and_history_writes_rollback_together(self):
         self.insert_task()
         self.db.commit()
