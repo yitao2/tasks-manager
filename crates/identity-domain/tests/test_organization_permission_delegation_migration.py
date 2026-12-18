@@ -188,5 +188,21 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.assertNotIn("team:manage", self.permissions_for("team_leader"))
 
 
+
+    def test_manager_roles_are_separate_from_project_leadership(self):
+        self.assertEqual(
+            self.db.execute(
+                "SELECT scope_type FROM roles WHERE role_key='team_manager'"
+            ).fetchone()[0],
+            "team",
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT scope_type FROM roles WHERE role_key='project_leader'"
+            ).fetchone()[0],
+            "project",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
