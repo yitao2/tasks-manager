@@ -22,8 +22,8 @@
 - 密码存储安全基线：OWASP 当前推荐 Argon2id 至少 19 MiB、t=2、p=1；scrypt N=2^17/r=8/p=1；PBKDF2-HMAC-SHA256 600,000 次作为 FIPS 需求下的推荐基线。scrypt 该参数约需 128 MiB，已等于 Workers Free 内存上限，无法为运行时留出安全余量。
 - 影响：不能只凭本地 benchmark 冻结生产密码哈希算法；未完成目标 Workers Free 的 CPU/内存验证前，不实现/开放真实密码登录。
 - 当前结论：不降低 OWASP 参数换取 10 ms；优先测试 Web Crypto PBKDF2 与 Rust/Wasm Argon2id。若两者均无法在 10 ms 限制内达到安全基线，则评估 OIDC/Auth Provider 或改变运行环境/付费计划。
-- 可继续工作：完成 benchmark harness、Auth/RBAC Spec、账号模型、登录/会话接口设计和不依赖真实 KDF 的测试。
-- 方案 A：部署隔离的临时 KDF benchmark Worker，使用无真实用户数据的测试口令，测量候选算法 p50/p95、CPU 超限和内存；需要单独授权临时远程部署，并为端点配置访问密钥。
+- 可继续工作：现有 poc/auth-benchmark 已包含 Argon2id/scrypt Rust-Wasm 与 PBKDF2 Web Crypto 候选、合成向量和 CI；可继续完善 Auth/RBAC Spec、账号模型、登录/会话接口设计和不依赖真实 KDF 的测试。
+- 方案 A：使用现有 poc/auth-benchmark 执行 Wrangler remote development；仅通过本地代理访问临时 Cloudflare Preview 执行环境，不创建持久化部署/公开 URL，使用合成口令测量候选算法 p50/p95、CPU 超限和内存；需要单独授权该 commit 的远程执行。
 - 方案 B：若 Free 资源不满足，评估 Workers 付费资源成本和限额（需要用户明确预算/付费决策）。
 - 方案 C：评估外部 OIDC/Auth Provider 或不同运行环境；比较员工登录体验、用户数上限、成本、数据控制和维护负担。
 - 推荐：先准备 A 的隔离 benchmark；实际部署前向用户申请一次明确授权。A 失败后优先比较 C 与 B，不降低算法安全参数。

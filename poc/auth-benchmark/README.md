@@ -46,4 +46,4 @@ GitHub Actions 除格式、Rust 单测、Wasm Clippy 和 Wasm 构建外，还执
 
 ## 后续验收
 
-真实 Cloudflare CPU、内存、冷/热 isolate、并发和 Error 1102 验证，需要后续单独部署到无公开 URL、无 D1 绑定的隔离 Worker。部署前必须取得用户对指定 commit 和资源的明确授权。
+真实 Cloudflare CPU、内存、冷/热 isolate、并发和 Error 1102 验证，使用 docs/AUTH-KDF-WORKERS-RUNBOOK.md 中的 Wrangler remote development 流程；不创建持久化部署，不开放 workers.dev / Preview URL，不绑定 D1。远程代码执行仍须先取得用户对指定 commit 的单次明确授权。

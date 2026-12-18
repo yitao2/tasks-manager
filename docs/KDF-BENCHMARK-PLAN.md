@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-18
-> 状态：研究与测试设计完成；隔离 Worker 部署尚未获授权
+> 状态：候选算法 POC 与远程验证 Runbook 已存在；远程执行尚未获授权
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据
@@ -15,7 +15,11 @@
   - PBKDF2-HMAC-SHA256：600,000 iterations（OWASP 在 FIPS 需求下列为推荐配置）。
 - scrypt 的 N=2^17/r=8 约需 128 MiB，等于 Workers Free 128 MB 内存上限，尚未包含 Worker runtime 和其他业务对象，不能假定可安全运行。
 
-## 2. 候选算法与测试矩阵
+## 2. 现有 POC 与候选算法
+
+仓库已有独立的 poc/auth-benchmark：Rust/Wasm Argon2id 与 scrypt、Workers 原生 Web Crypto PBKDF2、独立路由、合成测试向量和 GitHub Actions 本地构建/测试。远程执行步骤见 docs/AUTH-KDF-WORKERS-RUNBOOK.md。本计划不重复创建 benchmark harness。
+
+## 3. 候选算法与测试矩阵
 
 | 候选 | 参数 | 实现路径 | 目的 |
 |---|---|---|---|
@@ -25,16 +29,16 @@
 
 不能把 PBKDF2 低于 600k 的测试参数直接当作生产选型；它们只用于测量性能曲线。
 
-## 3. 测量方式
+## 4. 测量方式
 
-1. 使用独立临时 Worker，不绑定正式 D1，不访问真实用户数据。
+1. 使用现有 poc/auth-benchmark Wrangler remote development，不创建持久化 Worker，不绑定正式 D1，不访问真实用户数据。
 2. 请求必须校验 BENCH_TOKEN；只允许预设算法和参数白名单，拒绝任意迭代次数/内存参数。
 3. 每个参数先 warm-up 5 次，再运行 30 次；记录 p50/p95 wall time、成功/失败、Worker CPU limit 1102 和内存错误。
 4. 以 Cloudflare 实际 Worker 执行结果为准；本地 Node/Wasm wall time 只作预筛选，不能替代 Workers Free CPU 验证。
 5. 目标是 p95 不超过 7 ms，给 10 ms CPU 上限保留至少 30% 余量；任何 1102、内存错误或参数无法稳定复现均判失败。
 6. 端点只用于短期验证，完成后删除临时 Worker 和密钥。
 
-## 4. 生产安全约束
+## 5. 生产安全约束
 
 - 每个用户使用独立、随机且至少 16 bytes 的 salt。
 - 密码哈希记录必须携带算法标识、参数版本、salt 和输出；为未来升级保留 rehash 路径。
@@ -43,14 +47,14 @@
 - 如使用 pepper，必须放在 Worker Secret，不得存入 D1 或公开仓库。
 - 不允许为了适配 10 ms 将 Argon2id/scrypt/PBKDF2 参数降低到未通过安全评审的水平。
 
-## 5. 决策门槛
+## 6. 决策门槛
 
 - Argon2id 达到基线且 p95 CPU 低于 7 ms：优先选 Argon2id。
 - Argon2id 不可行，但 PBKDF2-HMAC-SHA256 600k 稳定达到门槛：提交安全评审后再决定是否采用。
 - 两者都不满足：停止自建密码登录，比较 OIDC/Auth Provider 与 Workers 付费资源；不以弱哈希作为免费方案的折中。
 - 实际远程 benchmark Worker 部署前必须取得用户单独授权；GitHub/TinyFish 授权不等于 Cloudflare 部署授权。
 
-## 6. 官方参考
+## 7. 官方参考
 
 - Cloudflare Workers Limits：https://developers.cloudflare.com/workers/platform/limits/
 - Cloudflare Workers Web Crypto：https://developers.cloudflare.com/workers/runtime-apis/web-crypto/
