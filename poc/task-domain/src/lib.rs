@@ -577,6 +577,124 @@ pub struct TaskDraft<'a> {
     pub estimate_minutes: Option<i64>,
 }
 
+/// 用于项目进度汇总的任务样本。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TaskProgressSample {
+    /// 当前任务状态。
+    pub status: TaskStatus,
+    /// 当前进度，范围为 0..=100。
+    pub progress: u8,
+    /// 预计耗时，单位为正整数分钟；未估算时为空。
+    pub estimate_minutes: Option<i64>,
+    /// 是否已逻辑归档。
+    pub is_archived: bool,
+}
+
+/// 项目进度统计结果。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProjectProgressSummary {
+    /// 未归档且未取消的有效任务数量。
+    pub active_task_count: usize,
+    /// 当前处于 done 状态的有效任务数量。
+    pub completed_task_count: usize,
+    /// 当前处于 cancelled 状态且未归档的任务数量。
+    pub cancelled_task_count: usize,
+    /// 有预计工时的有效任务数量。
+    pub estimated_task_count: usize,
+    /// 按任务数量计算的完成百分比；无有效任务时为空。
+    pub task_completion_percent: Option<f64>,
+    /// 有预计工时任务占有效任务的百分比；无有效任务时为空。
+    pub estimate_coverage_percent: Option<f64>,
+    /// 仅按有预计工时任务计算的工时加权进度百分比；无工时样本时为空。
+    pub weighted_progress_percent: Option<f64>,
+    /// 是否存在未填写预计工时的有效任务。
+    pub is_partial_estimate: bool,
+}
+
+/// 项目进度计算失败原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectProgressError {
+    /// 任务进度违反范围或终态不变量。
+    InvalidProgress(ProgressError),
+    /// 预计耗时不是正整数分钟。
+    InvalidEstimate,
+    /// 工时加权累计发生整数溢出。
+    ArithmeticOverflow,
+}
+
+/// 根据有效任务样本计算项目任务数进度、工时覆盖率和工时加权进度。
+///
+/// cancelled 与 archived 任务不进入正常完成率分母；工时缺失时只对已估算任务
+/// 计算加权值，并通过 is_partial_estimate 明确标记部分估算。
+pub fn calculate_project_progress(
+    samples: &[TaskProgressSample],
+) -> Result<ProjectProgressSummary, ProjectProgressError> {
+    let mut active_task_count = 0_usize;
+    let mut completed_task_count = 0_usize;
+    let mut cancelled_task_count = 0_usize;
+    let mut estimated_task_count = 0_usize;
+    let mut total_estimate_minutes = 0_i128;
+    let mut weighted_progress_total = 0_i128;
+
+    for sample in samples {
+        if sample.is_archived {
+            continue;
+        }
+
+        if sample.status == TaskStatus::Cancelled {
+            cancelled_task_count += 1;
+            continue;
+        }
+
+        validate_progress(sample.status, i64::from(sample.progress))
+            .map_err(ProjectProgressError::InvalidProgress)?;
+
+        if let Some(minutes) = sample.estimate_minutes {
+            if minutes <= 0 {
+                return Err(ProjectProgressError::InvalidEstimate);
+            }
+
+            let estimate = i128::from(minutes);
+            total_estimate_minutes = total_estimate_minutes
+                .checked_add(estimate)
+                .ok_or(ProjectProgressError::ArithmeticOverflow)?;
+            let weighted_progress = estimate
+                .checked_mul(i128::from(sample.progress))
+                .ok_or(ProjectProgressError::ArithmeticOverflow)?;
+            weighted_progress_total = weighted_progress_total
+                .checked_add(weighted_progress)
+                .ok_or(ProjectProgressError::ArithmeticOverflow)?;
+            estimated_task_count += 1;
+        }
+
+        active_task_count += 1;
+        if sample.status == TaskStatus::Done {
+            completed_task_count += 1;
+        }
+    }
+
+    let task_completion_percent = (active_task_count > 0).then(|| {
+        completed_task_count as f64 * 100.0 / active_task_count as f64
+    });
+    let estimate_coverage_percent = (active_task_count > 0).then(|| {
+        estimated_task_count as f64 * 100.0 / active_task_count as f64
+    });
+    let weighted_progress_percent = (total_estimate_minutes > 0).then(|| {
+        weighted_progress_total as f64 / total_estimate_minutes as f64
+    });
+
+    Ok(ProjectProgressSummary {
+        active_task_count,
+        completed_task_count,
+        cancelled_task_count,
+        estimated_task_count,
+        task_completion_percent,
+        estimate_coverage_percent,
+        weighted_progress_percent,
+        is_partial_estimate: active_task_count > 0 && estimated_task_count < active_task_count,
+    })
+}
+
 /// 任务计划日期字段。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TaskSchedule<'a> {
