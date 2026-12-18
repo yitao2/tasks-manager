@@ -198,13 +198,15 @@ impl<'a> D1TaskPolicy<'a> {
         let assignee_value = task.assignee_id.to_string();
         let assignee = D1Type::Text(assignee_value.as_str());
         let row = db.prepare(
-            "SELECT                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key='system:admin') AS is_admin,                 CASE WHEN ? = ? THEN 1 ELSE 0 END AS is_assignee,                 EXISTS(SELECT 1 FROM team_members tm JOIN teams t ON t.id=tm.team_id AND t.status='active' WHERE tm.team_id=? AND tm.user_id=? AND tm.status='active') AS is_team_member,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:update:own') AS can_update_own,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:manage') AS can_manage_team,                 CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN project_members pm ON pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE ur.user_id=? AND ur.scope_type='project' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:review') END AS can_review_project,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:reopen') AS can_reopen_team,                 CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN project_members pm ON pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE ur.user_id=? AND ur.scope_type='project' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:reopen:project') END AS can_reopen_project              FROM users u WHERE u.id=? AND u.status='active' LIMIT 1"
+            "SELECT                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key='system:admin') AS is_admin,                 CASE WHEN ? = ? THEN 1 ELSE 0 END AS is_assignee,                 EXISTS(SELECT 1 FROM team_members tm JOIN teams t ON t.id=tm.team_id AND t.status='active' WHERE tm.team_id=? AND tm.user_id=? AND tm.status='active') AS is_team_member,                 CASE WHEN ? IS NULL THEN 1 ELSE EXISTS(SELECT 1 FROM project_members pm JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE pm.project_id=? AND pm.user_id=? AND pm.status='active') END AS is_project_member,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:update:own') AS can_update_own,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:manage') AS can_manage_team,                 CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN project_members pm ON pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE ur.user_id=? AND ur.scope_type='project' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:review') END AS can_review_project,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:reopen') AS can_reopen_team,                 CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN project_members pm ON pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE ur.user_id=? AND ur.scope_type='project' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:reopen:project') END AS can_reopen_project              FROM users u WHERE u.id=? AND u.status='active' LIMIT 1"
         )
         .bind_refs([
             &actor, &actor, &assignee, &team, &actor,
+            &project, &project, &actor,
             &actor, &team, &actor, &team,
             &project, &actor, &project,
             &actor, &team, &project, &actor, &project,
+            &actor,
         ])
         .map_err(|_| TaskPolicyError::Unavailable)?
         .first::<TaskAuthorizationRow>(None)
@@ -241,6 +243,7 @@ struct TaskAuthorizationRow {
     is_admin: i64,
     is_assignee: i64,
     is_team_member: i64,
+    is_project_member: i64,
     can_update_own: i64,
     can_manage_team: i64,
     can_review_project: i64,
@@ -267,7 +270,11 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         let is_manager = grants.is_team_member != 0 && grants.can_manage_team != 0;
         let is_assignee = task.status != TaskStatus::Review
             && grants.is_assignee != 0
-            && grants.is_team_member != 0
+            && has_task_scope_membership(
+                grants.is_team_member,
+                grants.is_project_member,
+                task.project_id.is_some(),
+            )
             && grants.can_update_own != 0;
         if is_admin || is_assignee {
             Ok(None)
@@ -308,6 +315,11 @@ impl TaskPolicy for D1TaskPolicy<'_> {
             }
         });
         let is_project_reviewer = grants.can_review_project != 0
+            && has_task_scope_membership(
+                grants.is_team_member,
+                grants.is_project_member,
+                true,
+            )
             && task.status == TaskStatus::Review
             && matches!(target_status, TaskStatus::Done | TaskStatus::InProgress);
         let (reopen_permission, reopen_scope, has_reopen_permission) =
@@ -330,7 +342,13 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         } else {
             authorization.delegated_by(reopen_permission, reopen_scope)
         };
-        let can_reopen = is_admin || has_reopen_permission;
+        let can_reopen = is_admin
+            || (has_reopen_permission
+                && has_task_scope_membership(
+                    grants.is_team_member,
+                    grants.is_project_member,
+                    task.project_id.is_some(),
+                ));
         let is_reopen = matches!(task.status, TaskStatus::Done | TaskStatus::Cancelled)
             && matches!(target_status, TaskStatus::Todo | TaskStatus::InProgress)
             && can_reopen;
@@ -355,9 +373,35 @@ impl TaskPolicy for D1TaskPolicy<'_> {
     }
 }
 
+fn has_task_scope_membership(
+    is_team_member: i64,
+    is_project_member: i64,
+    is_project_task: bool,
+) -> bool {
+    is_team_member != 0 && (!is_project_task || is_project_member != 0)
+}
+
 fn optional_text(value: Option<&str>) -> D1Type<'_> {
     match value {
         Some(value) => D1Type::Text(value),
         None => D1Type::Null,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_task_scope_membership;
+
+    #[test]
+    fn project_task_access_requires_both_active_team_and_project_membership() {
+        assert!(has_task_scope_membership(1, 1, true));
+        assert!(!has_task_scope_membership(0, 1, true));
+        assert!(!has_task_scope_membership(1, 0, true));
+    }
+
+    #[test]
+    fn team_task_access_requires_team_membership_only() {
+        assert!(has_task_scope_membership(1, 0, false));
+        assert!(!has_task_scope_membership(0, 1, false));
     }
 }
