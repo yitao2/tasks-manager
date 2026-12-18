@@ -273,6 +273,58 @@ class TaskDomainMigrationTests(unittest.TestCase):
             ],
         )
 
+    def test_team_member_workload_excludes_completed_cancelled_and_other_teams(self):
+        self.db.execute("INSERT INTO teams(id) VALUES (11)")
+        self.insert_task(task_no="T-001", assignee_id=1, estimate_minutes=60)
+        self.insert_task(
+            task_no="T-002",
+            assignee_id=1,
+            status="in_progress",
+            progress=20,
+            estimate_minutes=30,
+        )
+        self.insert_task(
+            task_no="T-003",
+            assignee_id=2,
+            status="blocked",
+            progress=40,
+        )
+        self.insert_task(
+            task_no="T-004",
+            assignee_id=2,
+            status="done",
+            progress=100,
+            estimate_minutes=50,
+        )
+        self.insert_task(
+            task_no="T-005",
+            assignee_id=2,
+            status="cancelled",
+            estimate_minutes=10,
+        )
+        self.insert_task(
+            task_no="T-006",
+            team_id=11,
+            assignee_id=2,
+            status="in_progress",
+            progress=10,
+            estimate_minutes=90,
+        )
+
+        query = (
+            Path(__file__).parents[1]
+            / "queries"
+            / "team_member_workload.sql"
+        ).read_text(encoding="utf-8")
+        rows = self.db.execute(query, (10,)).fetchall()
+        self.assertEqual(
+            rows,
+            [
+                (1, 2, 90, 2, 1, 1, 0, 0),
+                (2, 1, 0, 0, 0, 0, 1, 0),
+            ],
+        )
+
     def test_personal_task_summary_counts_visible_statuses_and_overdue_tasks(self):
         self.insert_task(
             task_no="T-001",
@@ -506,6 +558,16 @@ class TaskDomainMigrationTests(unittest.TestCase):
         summary_details = " ".join(row[3] for row in summary_plan)
         self.assertIn("idx_tasks_assignee_status_due", summary_details)
         self.assertIn("idx_task_collaborators_user", summary_details)
+
+        workload_query = (query_dir / "team_member_workload.sql").read_text(
+            encoding="utf-8"
+        )
+        workload_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + workload_query,
+            (10,),
+        ).fetchall()
+        workload_details = " ".join(row[3] for row in workload_plan)
+        self.assertIn("idx_tasks_team_assignee_status", workload_details)
 
     def test_team_task_list_uses_authorized_scope_and_stable_cursor_pagination(self):
         self.db.execute("INSERT INTO teams(id) VALUES (11)")
