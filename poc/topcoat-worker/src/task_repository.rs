@@ -9,7 +9,7 @@ use teamwork_task_application::{
     TaskRepository, TaskRepositoryError,
 };
 use teamwork_task_domain::{
-    Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus,
+    Task, TaskEventDraft, TaskPriority, TaskSource, TaskStatus,
 };
 
 /// Cloudflare D1 任务仓储。
@@ -124,11 +124,19 @@ impl TaskRepository for D1TaskRepository<'_> {
 
         let status = D1Type::Text(updated_task.status.as_str());
         let progress = D1Type::Integer(i32::from(updated_task.progress));
-        let started_at = optional_integer(updated_task.started_at);
-        let completed_at = optional_integer(updated_task.completed_at);
-        let updated_at = integer_text(updated_task.updated_at);
-        let task_id = integer_text(updated_task.id);
-        let expected_version = integer_text(expected_version);
+        let started_at = match updated_task.started_at {
+            Some(value) => D1Type::Real(value as f64),
+            None => D1Type::Null,
+        };
+        let completed_at = match updated_task.completed_at {
+            Some(value) => D1Type::Real(value as f64),
+            None => D1Type::Null,
+        };
+        let updated_at = D1Type::Real(updated_task.updated_at as f64);
+        let task_id_value = updated_task.id.to_string();
+        let task_id = D1Type::Text(task_id_value.as_str());
+        let expected_version_value = expected_version.to_string();
+        let expected_version = D1Type::Text(expected_version_value.as_str());
 
         let update = db
             .prepare(
@@ -152,18 +160,22 @@ impl TaskRepository for D1TaskRepository<'_> {
         let mut statements = Vec::with_capacity(events.len() + 1);
         statements.push(update);
 
-        let guard_task_id = integer_text(updated_task.id);
-        let committed_version = integer_text(updated_task.version);
+        let guard_task_id_value = updated_task.id.to_string();
+        let guard_task_id = D1Type::Text(guard_task_id_value.as_str());
+        let committed_version_value = updated_task.version.to_string();
+        let committed_version = D1Type::Text(committed_version_value.as_str());
 
         for event in &events {
-            let task_id = integer_text(event.task_id);
-            let actor_id = integer_text(event.actor_id);
+            let task_id_value = event.task_id.to_string();
+            let task_id = D1Type::Text(task_id_value.as_str());
+            let actor_id_value = event.actor_id.to_string();
+            let actor_id = D1Type::Text(actor_id_value.as_str());
             let event_type = D1Type::Text(event.event_type.as_str());
             let field_name = optional_text(event.field_name.as_deref());
             let old_value = optional_text(event.old_value.as_deref());
             let new_value = optional_text(event.new_value.as_deref());
             let reason = optional_text(event.reason.as_deref());
-            let created_at = integer_text(event.created_at);
+            let created_at = D1Type::Real(event.created_at as f64);
 
             let statement = event_insert
                 .bind_refs([
@@ -265,17 +277,6 @@ impl TryFrom<TaskRow> for Task {
             updated_at: row.updated_at,
             archived_at: row.archived_at,
         })
-    }
-}
-
-fn integer_text(value: i64) -> D1Type<'static> {
-    D1Type::Text(Box::leak(value.to_string().into_boxed_str()))
-}
-
-fn optional_integer(value: Option<i64>) -> D1Type<'static> {
-    match value {
-        Some(value) => integer_text(value),
-        None => D1Type::Null,
     }
 }
 
