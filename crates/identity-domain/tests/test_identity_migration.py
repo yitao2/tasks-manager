@@ -87,6 +87,58 @@ class IdentityMigrationTests(unittest.TestCase):
                 (b"short",),
             )
 
+    def test_single_session_revocation_is_user_scoped_and_idempotent(self):
+        self.insert_user(1, "Alice", "alice", status="active", force_password_reset=0)
+        self.insert_user(2, "Bob", "bob", status="active", force_password_reset=0)
+        self.db.executemany(
+            """
+            INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at)
+            VALUES (?, ?, 0, 10000, 100)
+            """,
+            [(1, bytes([1]) * 32), (2, bytes([2]) * 32)],
+        )
+        sql = """
+            UPDATE sessions SET revoked_at = ?
+            WHERE user_id = ? AND id = ? AND revoked_at IS NULL AND expires_at > ?
+        """
+        self.assertEqual(self.db.execute(sql, (200, 1, 1, 200)).rowcount, 1)
+        self.assertEqual(self.db.execute(sql, (300, 1, 1, 300)).rowcount, 0)
+        self.assertEqual(
+            self.db.execute("SELECT revoked_at FROM sessions WHERE user_id=1").fetchone()[0],
+            200,
+        )
+        self.assertIsNone(
+            self.db.execute("SELECT revoked_at FROM sessions WHERE user_id=2").fetchone()[0]
+        )
+
+    def test_revoke_all_active_sessions_preserves_other_users_and_expired_sessions(self):
+        self.insert_user(1, "Alice", "alice", status="active", force_password_reset=0)
+        self.insert_user(2, "Bob", "bob", status="active", force_password_reset=0)
+        self.db.executemany(
+            """
+            INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at)
+            VALUES (?, ?, 0, ?, 100)
+            """,
+            [
+                (1, bytes([1]) * 32, 10000),
+                (1, bytes([2]) * 32, 10000),
+                (1, bytes([3]) * 32, 100),
+                (2, bytes([4]) * 32, 10000),
+            ],
+        )
+        changed = self.db.execute(
+            """
+            UPDATE sessions SET revoked_at = ?
+            WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+            """,
+            (200, 1, 200),
+        ).rowcount
+        self.assertEqual(changed, 2)
+        rows = self.db.execute(
+            "SELECT user_id, expires_at, revoked_at FROM sessions ORDER BY id"
+        ).fetchall()
+        self.assertEqual(rows, [(1, 10000, 200), (1, 10000, 200), (1, 100, None), (2, 10000, None)])
+
     def test_session_snapshot_query_reads_session_and_user_auth_state_together(self):
         self.insert_user(
             1,
