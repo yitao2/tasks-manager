@@ -6,7 +6,10 @@ use worker::{
 };
 
 use teamwork_task_application::{TaskRepository, TaskRepositoryError};
-use teamwork_task_domain::{Task, TaskEventDraft, TaskPriority, TaskSource, TaskStatus};
+use teamwork_task_domain::{
+    Task, TaskEventDraft, TaskPriority, TaskSchedule, TaskSource, TaskStatus, validate_iso_date,
+    validate_progress, validate_task_schedule,
+};
 
 /// Cloudflare D1 任务仓储。
 ///
@@ -236,7 +239,7 @@ impl TryFrom<TaskRow> for Task {
         };
         let progress = u8::try_from(row.progress).map_err(|_| TaskRepositoryError::Unavailable)?;
 
-        Ok(Self {
+        let task = Self {
             id: row.id,
             task_no: row.task_no,
             title: row.title,
@@ -260,7 +263,20 @@ impl TryFrom<TaskRow> for Task {
             created_at: row.created_at,
             updated_at: row.updated_at,
             archived_at: row.archived_at,
+        };
+
+        validate_progress(task.status, i64::from(task.progress))
+            .map_err(|_| TaskRepositoryError::Unavailable)?;
+        validate_task_schedule(&TaskSchedule {
+            start_date: task.start_date.as_deref(),
+            due_date: task.due_date.as_deref(),
         })
+        .map_err(|_| TaskRepositoryError::Unavailable)?;
+        if let Some(original_due_date) = task.original_due_date.as_deref() {
+            validate_iso_date(original_due_date).map_err(|_| TaskRepositoryError::Unavailable)?;
+        }
+
+        Ok(task)
     }
 }
 
