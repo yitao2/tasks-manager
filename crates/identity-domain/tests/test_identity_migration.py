@@ -139,6 +139,42 @@ class IdentityMigrationTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual(rows, [(1, 10000, 200), (1, 10000, 200), (1, 100, None), (2, 10000, None)])
 
+    def test_audit_log_requires_valid_actor_target_and_json_metadata(self):
+        self.insert_user(1, "Alice", "alice", status="active", force_password_reset=0)
+        self.db.execute(
+            """
+            INSERT INTO audit_logs (
+                actor_id, action, target_type, target_id, summary, metadata_json, created_at
+            ) VALUES (1, 'account.created', 'user', 2, '创建成员账号', '{"team_id":10}', 200)
+            """
+        )
+        row = self.db.execute(
+            "SELECT actor_id, action, target_type, target_id, metadata_json FROM audit_logs"
+        ).fetchone()
+        self.assertEqual(row, (1, "account.created", "user", 2, '{"team_id":10}'))
+
+        invalid_statements = [
+            """
+            INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, created_at)
+            VALUES (999, 'account.created', 'user', 3, 'bad actor', 201)
+            """,
+            """
+            INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, created_at)
+            VALUES (1, 'unknown.action', 'user', 3, 'bad action', 201)
+            """,
+            """
+            INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, created_at)
+            VALUES (1, 'account.created', 'unknown', 3, 'bad target', 201)
+            """,
+            """
+            INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at)
+            VALUES (1, 'account.created', 'user', 3, 'bad json', '{invalid}', 201)
+            """,
+        ]
+        for statement in invalid_statements:
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.db.execute(statement)
+
     def test_session_snapshot_query_reads_session_and_user_auth_state_together(self):
         self.insert_user(
             1,

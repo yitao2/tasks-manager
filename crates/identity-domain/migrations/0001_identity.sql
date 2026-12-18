@@ -50,3 +50,45 @@ CREATE INDEX idx_sessions_expiry
 CREATE INDEX idx_sessions_active_user
     ON sessions(user_id, expires_at)
     WHERE revoked_at IS NULL;
+
+CREATE TABLE audit_logs (
+    id INTEGER PRIMARY KEY,
+    actor_id INTEGER NOT NULL REFERENCES users(id),
+    action TEXT NOT NULL CHECK (
+        action IN (
+            'account.created',
+            'account.disabled',
+            'account.archived',
+            'password.reset',
+            'session.revoked',
+            'role.granted',
+            'role.revoked',
+            'team.created',
+            'team.member_added',
+            'team.member_removed',
+            'project.created',
+            'project.member_added',
+            'project.member_removed',
+            'task.created',
+            'task.updated',
+            'task.status_changed',
+            'task.progress_updated'
+        )
+    ),
+    target_type TEXT NOT NULL
+        CHECK (target_type IN ('user', 'session', 'team', 'project', 'task')),
+    target_id INTEGER NOT NULL CHECK (target_id > 0),
+    summary TEXT NOT NULL CHECK (length(trim(summary)) > 0),
+    metadata_json TEXT NOT NULL DEFAULT '{}'
+        CHECK (json_valid(metadata_json)),
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX idx_audit_logs_actor_created
+    ON audit_logs(actor_id, created_at DESC, id DESC);
+
+CREATE INDEX idx_audit_logs_target_created
+    ON audit_logs(target_type, target_id, created_at DESC, id DESC);
+
+CREATE INDEX idx_audit_logs_action_created
+    ON audit_logs(action, created_at DESC, id DESC);
