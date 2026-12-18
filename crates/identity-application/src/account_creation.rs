@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use teamwork_identity_domain::account::{
-    AccountActor, AccountPolicyError, AccountRole, CreateAccountCommand, CreateAccountDecision,
+    AccountActor, AccountPolicyError, AccountRole, CreateAccountCommand,
     authorize_account_creation,
 };
 
