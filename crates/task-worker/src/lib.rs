@@ -9,9 +9,9 @@ pub mod authorization_repository;
 pub mod identity_repository;
 /// D1 角色授予与撤销仓储。
 pub mod role_repository;
-/// D1 任务仓储适配器。
-pub mod task_repository;
 /// D1 任务创建资源范围授权策略。
 pub mod task_policy;
+/// D1 任务仓储适配器。
+pub mod task_repository;
 
 topcoat_cloudflare::entrypoint!(app::router);
