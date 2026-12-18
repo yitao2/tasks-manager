@@ -222,4 +222,3 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
         Ok(())
     }
 }
-
