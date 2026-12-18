@@ -163,5 +163,30 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
             self.db.execute("DELETE FROM permission_delegation_events WHERE id=1")
 
 
+
+    def permissions_for(self, role_key):
+        return {
+            row[0]
+            for row in self.db.execute(
+                """
+                SELECT p.permission_key
+                FROM roles r
+                JOIN role_permissions rp ON rp.role_id = r.id
+                JOIN permissions p ON p.id = rp.permission_id
+                WHERE r.role_key = ?
+                """,
+                (role_key,),
+            )
+        }
+
+    def test_team_management_roles_form_a_strict_next_level_ladder(self):
+        self.assertIn("role:assign:team_supervisor", self.permissions_for("team_manager"))
+        self.assertIn("role:assign:team_leader", self.permissions_for("team_supervisor"))
+        self.assertIn("role:assign:team_member", self.permissions_for("team_leader"))
+        self.assertNotIn("role:assign:team_leader", self.permissions_for("team_manager"))
+        self.assertNotIn("role:assign:team_supervisor", self.permissions_for("team_supervisor"))
+        self.assertNotIn("team:manage", self.permissions_for("team_leader"))
+
+
 if __name__ == "__main__":
     unittest.main()
