@@ -182,3 +182,9 @@
 - 请求使用 same-origin Cookie 和 JSON body；不开放跨域写入，不为通知路由配置 Origin 豁免。
 - 操作成功后刷新通知列表和未读数量；失败显示 401/403/服务错误状态，不乐观地提前修改已读状态。
 - 本地 smoke test 检查 JS 资产包含单条/批量已读 API 调用；浏览器交互 E2E 仍需覆盖已读幂等、跨用户隔离和跨站请求拒绝。
+
+### 6.9 写请求跨站防护测试
+
+- 本地 Wrangler smoke 对通知写接口发送 `Origin: https://attacker.invalid` 与 `Sec-Fetch-Site: cross-site`，预期 403；验证 Topcoat 0.9 全局 OriginPolicy。
+- 同一接口发送当前 Worker Origin 与 `Sec-Fetch-Site: same-origin`，但不带 Session，预期 401；证明同源请求通过 Origin 层后仍由 Session 层执行认证。
+- 该 smoke 不替代真实浏览器 E2E，也不替代真实 Session 下的通知已读功能验证。
