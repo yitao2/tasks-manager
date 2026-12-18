@@ -273,6 +273,66 @@ class TaskDomainMigrationTests(unittest.TestCase):
             ],
         )
 
+    def test_personal_task_summary_counts_visible_statuses_and_overdue_tasks(self):
+        self.insert_task(
+            task_no="T-001",
+            assignee_id=1,
+            due_date="2026-12-17",
+        )
+        self.insert_task(
+            task_no="T-002",
+            assignee_id=1,
+            status="in_progress",
+            progress=20,
+            due_date="2026-12-19",
+        )
+        self.insert_task(
+            task_no="T-003",
+            status="blocked",
+            progress=30,
+            due_date="2026-12-15",
+        )
+        self.insert_task(
+            task_no="T-004",
+            assignee_id=1,
+            status="done",
+            progress=100,
+            due_date="2026-12-10",
+        )
+        self.insert_task(
+            task_no="T-005",
+            assignee_id=1,
+            status="cancelled",
+            due_date="2026-12-10",
+        )
+        self.insert_task(
+            task_no="T-006",
+            assignee_id=1,
+            status="in_progress",
+            progress=40,
+            due_date="2026-12-10",
+            archived_at=5,
+        )
+        self.insert_task(task_no="T-007")
+        self.insert_task(
+            task_no="T-008",
+            assignee_id=1,
+            status="review",
+            progress=80,
+        )
+        self.db.executemany(
+            "INSERT INTO task_collaborators(task_id, user_id, created_at) VALUES (?, 1, 1)",
+            [(3,), (8,)],
+        )
+
+        query = (
+            Path(__file__).parents[1]
+            / "queries"
+            / "personal_task_summary.sql"
+        ).read_text(encoding="utf-8")
+        summary = self.db.execute(query, (1, 1, "2026-12-18")).fetchone()
+        self.assertEqual(summary, (6, 1, 1, 1, 1, 1, 1, 2))
+
     def test_personal_task_list_includes_assignee_and_collaborator_without_duplicates(self):
         self.insert_task(task_no="T-001", updated_at=100)
         self.insert_task(
