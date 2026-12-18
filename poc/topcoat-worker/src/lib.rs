@@ -2,5 +2,6 @@
 
 mod app;
 mod db;
+pub mod task_repository;
 
 topcoat_cloudflare::entrypoint!(app::router);
