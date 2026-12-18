@@ -188,5 +188,11 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.assertNotIn("team:manage", self.permissions_for("team_leader"))
 
 
+
+    def test_upper_management_roles_cannot_grant_member_role_directly(self):
+        self.assertNotIn("role:assign:team_member", self.permissions_for("team_manager"))
+        self.assertNotIn("role:assign:team_member", self.permissions_for("team_supervisor"))
+
+
 if __name__ == "__main__":
     unittest.main()
