@@ -5,9 +5,7 @@ use worker::{
     send::{IntoSendFuture, SendWrapper},
 };
 
-use teamwork_identity_application::{
-    SessionRepository, SessionRepositoryError, SessionSnapshot,
-};
+use teamwork_identity_application::{SessionRepository, SessionRepositoryError, SessionSnapshot};
 use teamwork_identity_domain::{SessionRecord, UserAuthState, UserStatus};
 
 /// Cloudflare D1 Session 查询仓储。
