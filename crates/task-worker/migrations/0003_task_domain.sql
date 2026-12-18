@@ -168,3 +168,98 @@ BEFORE DELETE ON task_updates
 BEGIN
     SELECT RAISE(ABORT, 'task_updates are append-only');
 END;
+
+
+-- Defense in depth: task assignment and project ownership must remain valid
+-- even if a future application path bypasses the current authorization service.
+CREATE TRIGGER tasks_validate_scope_insert
+BEFORE INSERT ON tasks
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1 FROM teams
+            WHERE id = NEW.team_id AND status = 'active'
+        ) THEN RAISE(ABORT, 'task requires an active team')
+    END;
+    SELECT CASE
+        WHEN NEW.project_id IS NOT NULL
+         AND NOT EXISTS (
+            SELECT 1 FROM projects
+            WHERE id = NEW.project_id
+              AND team_id = NEW.team_id
+              AND status = 'active'
+         ) THEN RAISE(ABORT, 'task project must belong to its active team')
+    END;
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1
+            FROM users u
+            INNER JOIN team_members tm
+                ON tm.user_id = u.id
+               AND tm.team_id = NEW.team_id
+               AND tm.status = 'active'
+            WHERE u.id = NEW.assignee_id
+              AND u.status = 'active'
+        ) THEN RAISE(ABORT, 'task assignee must be an active team member')
+    END;
+    SELECT CASE
+        WHEN NEW.project_id IS NOT NULL
+         AND NOT EXISTS (
+            SELECT 1
+            FROM project_members pm
+            INNER JOIN projects p
+                ON p.id = pm.project_id
+               AND p.team_id = NEW.team_id
+               AND p.status = 'active'
+            WHERE pm.project_id = NEW.project_id
+              AND pm.user_id = NEW.assignee_id
+              AND pm.status = 'active'
+         ) THEN RAISE(ABORT, 'task assignee must be an active project member')
+    END;
+END;
+
+CREATE TRIGGER tasks_validate_scope_update
+BEFORE UPDATE OF team_id, project_id, assignee_id ON tasks
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1 FROM teams
+            WHERE id = NEW.team_id AND status = 'active'
+        ) THEN RAISE(ABORT, 'task requires an active team')
+    END;
+    SELECT CASE
+        WHEN NEW.project_id IS NOT NULL
+         AND NOT EXISTS (
+            SELECT 1 FROM projects
+            WHERE id = NEW.project_id
+              AND team_id = NEW.team_id
+              AND status = 'active'
+         ) THEN RAISE(ABORT, 'task project must belong to its active team')
+    END;
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1
+            FROM users u
+            INNER JOIN team_members tm
+                ON tm.user_id = u.id
+               AND tm.team_id = NEW.team_id
+               AND tm.status = 'active'
+            WHERE u.id = NEW.assignee_id
+              AND u.status = 'active'
+        ) THEN RAISE(ABORT, 'task assignee must be an active team member')
+    END;
+    SELECT CASE
+        WHEN NEW.project_id IS NOT NULL
+         AND NOT EXISTS (
+            SELECT 1
+            FROM project_members pm
+            INNER JOIN projects p
+                ON p.id = pm.project_id
+               AND p.team_id = NEW.team_id
+               AND p.status = 'active'
+            WHERE pm.project_id = NEW.project_id
+              AND pm.user_id = NEW.assignee_id
+              AND pm.status = 'active'
+         ) THEN RAISE(ABORT, 'task assignee must be an active project member')
+    END;
+END;
