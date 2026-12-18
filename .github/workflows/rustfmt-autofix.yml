@@ -1,0 +1,43 @@
+name: Rustfmt Auto Fix
+
+on:
+  pull_request:
+    paths:
+      - "crates/**/*.rs"
+      - ".github/workflows/rustfmt-autofix.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rustfmt-autofix-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  format:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+          components: rustfmt
+      - name: Format workspace Rust sources
+        run: |
+          cargo fmt --all
+          (cd crates/task-worker && cargo fmt --all)
+      - name: Commit formatting corrections
+        run: |
+          if git diff --quiet -- '*.rs'; then
+            echo "Rust sources are already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- ':(glob)**/*.rs'
+          git commit -m "style: 自动格式化 Rust 源码"
+          git push

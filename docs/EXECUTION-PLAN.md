@@ -41,7 +41,7 @@
 
 ### 2.2 第一版明确不做
 
-- 公开注册、邮件自助找回、复杂审批流、多直属上级/矩阵汇报。
+- 公开注册、邮件自助找回、复杂审批流、多直属上级/矩阵汇报；第一版支持任意深度单直属上级汇报链。
 - 微服务拆分、独立常驻后台进程、必须付费的 VPS。
 - 在认证安全验收前开放公网 Worker。
 - 未经明确批准的远程部署、付款方式、超额计费授权。
@@ -394,7 +394,7 @@ Commit message：
 1. 正式任务 D1 migration 新增插入/更新触发器：团队必须有效；项目必须有效且属于任务团队；负责人必须是有效团队成员；项目任务负责人还必须是有效项目成员。SQLite 回归测试覆盖跨团队项目、无效团队成员、项目成员失效和更新绕过路径。
 2. 新增 `crates/task-domain/queries/task_list.sql`，按当前有效用户、global/team/project RBAC scope 在 SQL 层过滤任务；项目 scope 额外要求有效团队成员关系与有效项目成员关系；支持团队/项目/负责人/状态筛选、稳定复合游标分页和 100 条上限。
 3. 新增 SQLite 查询测试覆盖团队隔离、项目隔离、系统管理员范围、无权限用户、禁用账号、归档资源、筛选与游标分页。
-4. 任务 reopen 权限定义保留，但在 BLK-008 决策前不授予任何普通角色；临时仅系统管理员可通过全局管理权限重新打开终态任务。该默认拒绝策略不是最终产品规则。
+4. 任务 reopen 已按 BLK-008 方案 A 实现 team/project scope 权限校验；最新 PR head 的 CI 尚待验证。
 5. 主分支 Product Core Run `50239467389` 已通过格式、Rust 单测、Clippy、任务事务、身份/Session 与组织/RBAC migration 测试。Worker Run `50238665019` 已通过 Rustfmt、正式 Wasm 编译、Clippy、Topcoat Worker artifact build、空库全量 D1 migration 与 ledger 检查；该 run 验证了任务 D1 scope triggers 所在版本。
 6. 正式任务 API 正在独立 Draft PR #1（`feature/task-lifecycle-api`）推进，包含任务创建、状态更新、进度记录、按 RBAC scope 的任务列表查询（`POST /api/tasks/query`）及角色管理 API。查询 SQL 使用 D1 支持的编号位置参数，并通过 limit+1 实现准确的下一页游标判断。PR 当前 head `33f15d0` 的 Product Core Run `50240191379` 已通过；对应 Worker Run `50240191347` 仍在排队/执行，PR 未合并、未部署。
 7. 主分支 Product Core Run `50239962718` 已通过；主分支 Worker Run `50239962621` 正在验证最新位置参数版本。下一步：完成 PR Worker CI，复核任务查询、状态/进度授权和角色管理后合并；随后补充任务详情、账号创建 API（受 KDF 门禁限制）、UI、通知接收规则与端到端测试。远程 migration/部署仍受 BLK-005 逐次授权门禁约束。
@@ -447,5 +447,19 @@ Commit message：
 3. 已更新 `docs/EXECUTION-BLOCKERS.md`，将 BLK-015 改为产品决策关闭、实施待完成，并明确下一工作包；文档提交 `732765ed1bb7c17a0fa1996ff450f8a9c9dd46e9`。
 4. 当前优先级：先审计正式 `crates/task-worker` 任务事件和 D1 Batch 路径，补齐进展、blocked、review、完成、截止日期变化、reopen 的通知收件人映射；随后增加去重、操作者排除、重复收件人合并、禁用用户排除和失败整体回滚测试。
 5. 通知 API 继续按认证上下文限定 recipient：列表、未读数、read-one、read-all 均不得接受客户端指定 recipient_id；随后实现通知中心 UI。上述工作不得以 POC SQL 或文档替代正式 Worker 功能验收。
-6. 并行继续 BLK-008：独立代理授权表/迁移/过期撤销校验、管理角色显式授予，以及 project scope 的 `task:reopen:project` 权限目录和服务端校验。
+6. BLK-008 产品决策已关闭；代理授权表/迁移/过期撤销、管理角色显式授予，以及 project scope 的 `task:reopen:project` 权限目录和服务端校验已进入 PR #1，最新 head 待 CI 验证。
 7. 每次提交前对所有 Rust 文件执行 `cargo fmt --all`，并在 CI 复核 fmt、测试、Clippy、Wasm build 和本地空库 migration。远程 D1、远程执行和公网开放仍严格逐次授权。
+
+- BLK-008 已按 team_manager → team_supervisor → team_leader → team_member 逐级角色链实施；每级只能创建直属下一层，系统管理员可创建任意非系统管理员层级。代码在 PR #1，最新提交待 CI 验证。
+
+
+### 9.6 2026-12-18 多层级组织与代理授权实现进展
+
+1. PR #1 新增 team_manager → team_supervisor → team_leader → team_member 逐级角色；账号创建领域策略只允许管理者创建直属下一层，服务端固定 manager_id，D1 写入再次检查直接汇报关系、成员关系和同 scope 权限。
+2. 新增 RoleManagementService 与 D1RoleManagementRepository，支持授予/撤销团队和项目角色；角色授予需由系统管理员或具有下一层角色授予权限的直属上级执行。
+3. 新增 permission_delegations / permission_delegation_events，限制 team/project scope、可委派权限白名单、有效期、单向撤销、不可转授和 append-only 审计；代理权限解析时实时检查被代理人直接持权、双方账号/成员状态和时间窗口。
+4. 新增代理授权创建、列表、撤销 API；任务操作事件记录 delegator 身份，保持责任链。
+5. 任务 team/project reopen 分别校验 scope 权限，代理执行时保留代理来源。
+6. 新增 0007 migration，允许已过期的代理授权保留历史并重新委派，拒绝有效时间区间重叠。
+7. 最新 head `01c6c5ba183cd3e0e563703e8794e5783973f3b0` 已增加项目任务成员范围校验和测试；当前尚无该 head 对应的 CI run/status，需重新验证 fmt、测试、Clippy、Wasm 和全量空库 migration。
+8. 继续工作：通知事件完整映射、通知 API、组织管理 API 完整性、账号/组织/任务 UI、真实登录和 KDF 门禁、安全测试、统计 UI。

@@ -92,48 +92,16 @@
 - 影响：仅阻塞任务领域 crate 的 CI 验收；认证 benchmark 与领域规范继续并行。
 - 用户决策：无。
 
-### BLK-008：多层级组织管理、代理授权与任务 reopen 规则（已决策，待完整实施）
+### BLK-008：多层级组织管理、代理授权与任务 reopen（产品决策已关闭，实施验证中）
 
-- 等级：B1（产品规则已决策；组织管理与任务授权实现继续推进）
+- 等级：B1（实现/验收工作项，不再需要用户决策）
 - 阶段：P0-C / P0-E / P0-F
-- 用户决策（2026-12-18）：
-  1. **多负责人**：同一团队允许多名有效负责人，不设置唯一负责人约束。
-  2. **多层级汇报**：支持经理 → 主管 → 组长 → 成员等任意深度的直属汇报链；每个用户第一版仍只有一个直属上级。
-  3. **代理管理**：支持在明确资源范围、权限集合和有效期限内委派代理管理权限；代理不得自行转授，也不得改变被代理人的永久角色或汇报关系。
-  4. **任务 reopen**：采用方案 A。系统管理员，以及持有对应 team/project scope reopen 权限的管理人员，可以重新打开其授权范围内的终态任务。
-- 当前实现与差距：
-  - `users.manager_id` 已能表达任意深度的单直属上级关系，并已有汇报环检测。
-  - RBAC 已支持 global/team/project scope，多名 team_leader 可并存。
-  - 当前账号创建应用规则仍主要允许团队负责人创建直属普通成员；尚未完整支持逐级创建/授予下一级管理角色。
-  - 当前 Schema 尚无独立的限时代理授权实体；不得把 manager_id 或永久 user_roles 直接当作代理记录。
-  - 现有 `task:reopen` 为 team scope 权限目录项；需要补齐 project scope 权限和角色映射，并在服务端按目标任务实际 scope 校验。
-- 冻结的组织规则：
-  - 汇报关系、团队/项目成员关系、永久 RBAC 角色、临时代理授权是四种独立事实，不得混为一谈。
-  - 每个员工只有一个主要直属上级；上级链可以任意深，但不能形成环。
-  - 上级不会仅因 manager_id 自动继承下级资源权限；每级管理权限必须显式授予并绑定 scope。
-  - 同一团队允许多个负责人；代理关系必须有明确被代理人、代理人、scope、权限白名单、开始/到期时间、撤销时间和审计记录。
-  - 代理权限不得超过被代理人在该 scope 内可委派的权限；禁止代理转授权、系统管理员权限委派和跨 scope 使用。
-  - 管理员可调整汇报关系；普通管理人员创建下级时，服务端将 manager_id 固定为当前操作者。下一级管理角色只能通过显式、受限的管理角色授予流程获得，不能由客户端请求体自助提升。
-- reopen 授权规则：
-  - 全局 system_admin 可跨范围执行。
-  - 团队任务要求有效 team scope 的 `task:reopen`。
-  - 项目任务要求有效 project scope 的 `task:reopen:project`（新增权限目录项）。
-  - 授权上下文必须同时校验当前账号有效、角色有效、成员关系有效、目标资源有效；拒绝默认关闭。
-- 后续实施：
-  1. 新增组织层级/代理授权 Spec 与权限矩阵。
-  2. 设计独立代理授权表及有效期/撤销/审计约束，补充迁移和 SQLite 测试。
-  3. 扩展账号创建与角色授予用例，支持授权范围内的逐级管理人员创建/晋升，仍禁止自助提权。
-  4. 增加任意深度祖先链、环检测、代理过期/撤销/越权/不可转授测试。
-  5. 为 team/project scope 分别补齐 reopen 权限及终态任务授权测试。
-- 状态：产品决策已完成；实现与验收未完成，不再要求用户对 BLK-008 做选择。
-
-### BLK-008 实施进展（2026-12-18）
-
-- 已新增 `0005_permission_delegations.sql`：权限委派表、显式 delegable 白名单、同 Scope 直接权限验证触发器、有效成员校验、不可转授/不可删除/只可撤销一次约束，以及独立 append-only 委派审计事件表。
-- 团队负责人和项目负责人获得各自 Scope 的 `permission:delegate` 能力；该能力本身不可委派。
-- 代理权限白名单仅限任务执行操作，不含账号创建、角色授予、团队管理或系统管理员权限。
-- 已新增 SQLite migration 测试覆盖跨 Scope、无原始权限、非成员、非委派权限、自我委派、有效期、重复授权、撤销和审计不可变性。
-- 下一步：把有效代理授权合并进服务端授权快照，并实现创建/撤销委派 API；随后扩展逐级管理角色授予和直属下级创建。
+- 用户决策（2026-12-18）：允许多名团队负责人；支持经理→主管→组长→成员任意深度的单直属上级链；采用方案 A，允许系统管理员和具备对应 team/project scope reopen 权限的管理者重新打开终态任务；支持限时、限定 scope、不可转授的代理管理。
+- 冻结约束：汇报关系、成员关系、永久角色、代理授权相互独立；上级不会因 manager_id 自动继承权限；管理人员只能创建直属下一层角色；代理权限不能超过被代理人当前直接持有权限，不能代理 system_admin，不能跨 scope、不能二次转授；到期/撤销/成员失效/被代理人失去直接权限后立即失效。
+- 当前实现（PR #1）：新增 team_manager/team_supervisor 角色和逐级授予；新增 RoleManagementService 与 D1RoleManagementRepository；新增 permission_delegations 与 append-only permission_delegation_events；新增有效权限快照及来源标记；任务事件写入代理 delegator 身份；新增代理创建/列表/撤销 API；team/project reopen 使用不同权限键；新增 0007 migration 允许到期后重新委派并拒绝时间区间重叠。
+- 验证状态：Product Core 与 Product Worker 在 commit `726363d8` 通过；随后新增代理来源审计、task event delegator、时间区间修复和项目任务成员范围校验。最新 head `01c6c5ba183cd3e0e563703e8794e5783973f3b0` 尚无 CI run/status，必须重新执行 Rustfmt、workspace tests、Clippy、Wasm build 和全量空库 migration tests。
+- 未完成：代理与角色 API 的 Worker 集成测试、完整汇报链变更 API、通知事件映射、UI、跨团队/项目端到端测试和安全审查。
+- 状态：产品决策已关闭；代码已进入 PR #1，最新提交待 CI/代码审查；PR 仍 Draft，未合并、未部署。
 
 ### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名
 
@@ -171,16 +139,16 @@
 - 实施：新增 `0002_organization_rbac.sql`，创建组织成员关系、RBAC 定义/映射/授权表及 Scope 校验触发器；新增 SQLite 测试覆盖核心约束。
 - 状态：已关闭（2026-12-18）；远程 D1 应用仍受 BLK-005 单次授权门禁约束。
 
-### BLK-014：任务 D1 运行时迁移依赖账号/组织基础表（部分解决）
+### BLK-014：任务 D1 运行时迁移依赖账号/组织基础表（本地迁移链已建立，最新版本待验证）
 
 - 等级：B1（数据模型依赖，不阻塞领域查询、应用服务和 Wasm 编译）
 - 阶段：P0-E
-- 现状：`poc/task-domain/migrations/0001_task_domain.sql` 依赖既有 `users(id)`、`teams(id)`、`projects(id)`。当前账号/组织 D1 migration 尚未冻结和合并；RBAC A/B（BLK-011）仍待决定。
+- 现状：`poc/task-domain/migrations/0001_task_domain.sql` 依赖既有 `users(id)`、`teams(id)`、`projects(id)`。当前账号/组织 D1 migration 尚未冻结和合并；RBAC A 已由用户决定并通过 `0002_organization_rbac.sql` 建立。
 - 已完成：正式 `crates/task-domain/migrations/0001_task_domain.sql` 仍依赖 users/teams/projects；正式 `crates/identity-domain/migrations/0001_identity.sql` 已建立 users/sessions 基础表并通过 SQLite 约束测试。正式 `crates/task-worker` 中的 D1 TaskRepository、SessionRepository 和 SessionRevocationRepository 已接入正式 application ports，Wasm 构建/Clippy Run `50218413550` 通过；任务 Batch 原子语义、事件/审计/通知回滚测试通过。
-- 暂缓：将 task migration 接入 Worker 的本地/远程 D1 migration 链；teams/projects/team_members/project_members/RBAC 相关表尚未形成最终迁移顺序；真实 Wrangler D1 端到端写入测试未执行。users/sessions/audit_logs migration 仅在 SQLite CI 验证，未应用到远程 D1。
+- 暂缓：将 task migration 接入 Worker 的本地/远程 D1 migration 链；teams/projects/team_members/project_members/RBAC 已进入正式 Worker migration；代理授权 `0005_permission_delegations.sql` 和任务事件代理来源 `0006_task_event_delegator.sql` 已在 PR #1 增量添加；真实 Wrangler D1 端到端写入测试未执行。users/sessions/audit_logs migration 仅在 SQLite CI 验证，未应用到远程 D1。
 - 原因：不能在任务 migration 中重复创建 users/teams/projects，也不能提前固定与最终 RBAC/成员关系不一致的外键和资源范围。
 - 继续条件：组织与 RBAC 基础表现已冻结并由 `0002_organization_rbac.sql` 提供；下一步将 task-domain migration 接入 Worker 本地 migration runner，并验证从空 SQLite/D1 schema 按 0001→0002→task migration 顺序完整初始化。远程 D1 应用仍需用户对具体 migration 明确授权。
-- 影响：当前 D1 Adapter 仅证明 Wasm 编译兼容，不代表真实 D1 表结构和运行时事务验收完成。
+- 影响：本地 SQLite migration 测试覆盖 0001–0007；最新 PR 的 Worker 空库 migration CI 尚待验证。D1 真实远程运行时和远程迁移仍未验收。
 
 ### BLK-013：真实 Workers CPU 验证的安全调用通道待确定
 
@@ -230,3 +198,5 @@
 |---|---|---|---|
 | 2026-12-17 | 不采用 Cloudflare Access | 改用 TeamWork 应用内认证 | 已纳入认证设计 |
 | 2026-12-17 | 团队负责人能否创建下级账号 | 允许经明确授权的团队负责人创建本团队直属普通成员 | 已纳入账号管理 Spec |
+
+- 组织管理实现下一步：新增 team_manager/team_supervisor 角色与 role:assign 权限，扩展账号创建授权上下文、D1 创建守卫和角色管理 API；验证直属汇报链与逐级授予，不能因 manager_id 自动继承权限。
