@@ -122,7 +122,7 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.create_delegation(2, 2, "team", 10, 22)
 
-    def test_delegation_window_and_active_uniqueness_are_enforced(self):
+    def test_delegation_window_and_overlapping_time_windows_are_enforced(self):
         with self.assertRaises(sqlite3.IntegrityError):
             self.create_delegation(2, 4, "team", 10, 22, starts_at=500, expires_at=500)
         self.create_delegation(2, 4, "team", 10, 22)
