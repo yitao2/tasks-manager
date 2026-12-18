@@ -215,3 +215,12 @@
 - 方案：待用户确认公司业务时区和默认统计窗口后，补齐逾期、首次完成趋势、按时完成率和阻塞时长查询。
 - 推荐：不猜测时区；先完成无时区歧义的状态/工作量/项目进度页面。
 - 用户决策：暂不需要；到实现时间敏感指标前集中提供选项。
+
+
+### BLK-017：直属上级变更 API 与 D1 审计验证（实现已提交，等待 CI）
+
+- 等级：B1（组织管理完整性）
+- 实现：`ManagerChangeService`、`D1ManagerChangeRepository`、`PATCH /api/users/{user_id}/manager`、`0009_manager_change_events.sql`。
+- 安全：仅系统管理员全局 `user:change_manager`；服务层完整汇报链环检测；D1 trigger 再次阻止自环/祖先环及非 active 经理；更新与审计同批原子提交。
+- 验证：应用层单测 + SQLite 迁移测试已加入；等待 Product Core、Worker Wasm、Clippy、全量迁移 ledger 验证。
+- 状态：待 CI，不需要用户决策。

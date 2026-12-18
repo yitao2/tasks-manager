@@ -20,6 +20,7 @@ class NotificationQueryTests(unittest.TestCase):
             "0006_task_event_delegator.sql",
             "0007_permission_delegation_overlap.sql",
             "0008_task_event_notifications.sql",
+            "0009_manager_change_events.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(

@@ -472,3 +472,13 @@ Commit message：
 - 新增正式 Worker API：`GET /api/analytics/personal`、`GET /api/teams/{team_id}/analytics/workload`、`GET /api/projects/{project_id}/analytics/progress`。
 - 尚未覆盖：逾期统计、按时完成率、阻塞时长、周期趋势；因公司业务时区与趋势默认窗口未冻结，不用 UTC 日期做近似替代。
 - CI：Product Core 在 commit `415bb5dd481ad63683a7d8bedb334e93b9d2979b` 通过；Worker Wasm 构建/Clippy/迁移验证仍在排队。
+
+
+### 9.6 多层级汇报关系维护 API
+
+- 新增 `ManagerChangeService`：仅具有全局 `user:change_manager` 的系统管理员可修改直属上级。
+- 新增 `D1ManagerChangeRepository`：读取有效用户关系图，并通过单个 D1 Batch 更新 `users.manager_id` 与写入不可变审计事件。
+- 新增 `0009_manager_change_events.sql`：审计表 append-only；数据库触发器阻止指向非 active 经理和形成汇报环。
+- 新增 `PATCH /api/users/{user_id}/manager`。
+- 新增应用层测试和 SQLite 迁移测试，覆盖授权拒绝、环检测、未知经理、幂等和审计不可变。
+- 账号创建 API 仍受初始凭据 KDF 验收门禁约束；本 API 不生成账号凭据。
