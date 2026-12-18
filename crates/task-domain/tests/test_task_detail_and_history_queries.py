@@ -46,19 +46,19 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
             "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (?, ?, 100)",
             [(10, 1), (10, 2), (10, 3), (20, 4)],
         )
-        self.db.execute(
-            "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) VALUES (100, 10, 'project-a', '项目 A', 1, 100, 100)"
+        self.db.executemany(
+            "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) VALUES (?, 10, ?, ?, 1, 100, 100)",
+            [(100, "project-a", "项目 A"), (101, "project-b", "项目 B")],
         )
         self.db.executemany(
-            "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (100, ?, 100)",
-            [(1,), (3,)],
+            "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (?, ?, 100)",
+            [(100, 1), (100, 3), (101, 2)],
         )
         self.db.executemany(
             "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (?, ?, ?, ?, 1, 100)",
             [
                 (1, 1, "global", None),
                 (2, 7, "team", 10),
-                (3, 4, "team", 10),
                 (3, 6, "project", 100),
                 (4, 4, "team", 20),
             ],
@@ -107,6 +107,11 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
         self.assertEqual(manager[7], "项目 A")
         self.assertEqual(member[0:3], (1, "A-1", "任务详情"))
         self.assertEqual(member[11], "团队成员")
+
+    def test_project_member_cannot_read_another_project_even_when_assigned(self):
+        self.assertIsNone(self.query("task_detail.sql", (3, 2)).fetchone())
+        manager = self.query("task_detail.sql", (2, 2)).fetchone()
+        self.assertEqual(manager[0:3], (2, "B-1", "项目 B 任务"))
 
     def test_task_detail_hides_tasks_outside_authorized_scope(self):
         self.assertIsNone(self.query("task_detail.sql", (4, 1)).fetchone())
