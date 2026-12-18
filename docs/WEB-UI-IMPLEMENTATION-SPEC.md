@@ -198,3 +198,11 @@
 - 写入成功后重新读取任务详情与历史；版本冲突提示用户刷新后重试。所有写入仍由 Worker Session、OriginPolicy、任务 Scope 和乐观锁校验，前端按钮不构成授权边界。
 - 表单使用 DOM API 创建控件并通过 textContent 写入服务端文本，不使用服务端字段拼接 HTML；窄屏切换为单列布局。
 - 当前代码变更涉及 JavaScript、CSS、UI smoke 脚本和规格文档；未修改 Rust 源码，因此本次不产生 Rustfmt 例外。CI 仍须执行 JS 语法检查、Worker 构建与本地 UI smoke。
+
+
+### 6.11 任务状态流转与验收交互
+
+- 任务详情页按当前状态构建允许的状态目标：开始、阻塞/解除阻塞、提交验收、完成、取消、验收退回及重新打开。
+- 重新打开入口只在 /api/me/permissions 返回对应 team/project scope 权限或全局 system:admin 时显示；验收操作按 team task:manage / project task:review 权限快照展示。权限快照不可用时隐藏需要额外权限的操作。
+- 退回与重新打开要求填写原因；完成任务前检查进度为 100%。所有状态变更仍提交详情版本号到 POST /api/tasks/status，由服务端状态机、权限和乐观锁做最终校验。
+- 成功后重新加载详情、事件和进度历史；版本冲突提示刷新重试。UI smoke 增加状态 API 和权限快照路径断言。

@@ -548,5 +548,14 @@ Commit message：
 - 任务详情页增加进度更新表单，使用详情读取的 version 提交乐观锁；成功后重新读取任务、事件时间线和进度历史，版本冲突明确提示刷新重试。
 - 表单使用 DOM API，不拼接服务端 HTML；增加窄屏单列样式。UI smoke 增加任务创建、进展提交和成员目录 API 资源断言。
 - 本轮只修改 JS/CSS/shell smoke/Markdown，没有 Rust 源码改动；Rustfmt 不适用。最终 PR head 的 Product Core、Product Worker、Rustfmt Auto Fix 仍必须分别取得 CI 证据。
-- Session 过期验收修复 d46104a 只修改手动 POC workflow；该 workflow 没有 push/PR 自动触发器，Product Worker CI 不会覆盖它。需在后续可用的 GitHub Actions 手动触发能力下，以 confirm_remote_test=false、confirm_deploy=false 运行本地 POC 验收；当前不得声称该脚本修复已通过。
+- Session 过期验收修复 d46104a 由 POC 本地验收 workflow 覆盖；现已增加 PR 路径触发，只在 POC workflow 或 poc/topcoat-worker 变更时运行本地构建/测试。远程 KDF 与远程部署 job 仍仅在 workflow_dispatch 且对应确认输入为 true 时执行。
 - 后续执行队列：验证当前 head 的 CI；完善任务状态流转/验收/重开 UI；完成团队/项目/成员与角色管理 UI；完成通知交互浏览器 E2E；推进真实认证与账号 API（仍受 KDF 门禁）；最后进行权限矩阵、安全、负载、备份恢复验收。
+
+
+### 10.9 2026-12-18 任务状态流转 UI
+
+- 任务详情页增加状态流转表单，按当前任务状态生成可用目标，并根据 /api/me/permissions 的有效 scope 快照决定是否展示验收和重新打开入口。
+- 退回与重新打开强制填写原因；完成操作要求进度为 100%；提交详情 version 到状态 API，冲突时要求刷新重试。
+- 服务端仍执行最终 Session、RBAC、状态机、任务 scope 和乐观锁检查；前端筛选仅改善交互，不构成安全边界。
+- UI smoke 静态检查新增 /api/tasks/status 与 /api/me/permissions；本次仅改 JavaScript、shell 与 Markdown，不改 Rust 源码。
+- POC 本地验收 workflow 已调整为 PR 路径触发：仅在 teamwork-poc workflow 或 poc/topcoat-worker 文件变更时自动运行本地 build/test；远程 KDF job 和远程 D1/正式部署 job 仍分别要求显式 workflow_dispatch 输入，PR 事件不会触发远程操作。
