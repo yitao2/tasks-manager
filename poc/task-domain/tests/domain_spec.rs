@@ -337,8 +337,8 @@ fn specification_derives_status_and_lifecycle_events() {
         ]
     );
 
-    let repeated_completion = derive_task_events(&before, &reopened, 2, 4_000, true, None)
-        .expect("再次完成应能生成事件");
+    let repeated_completion =
+        derive_task_events(&before, &reopened, 2, 4_000, true, None).expect("再次完成应能生成事件");
     assert_eq!(
         repeated_completion[1].event_type,
         TaskEventType::CompletedAgain
@@ -365,7 +365,10 @@ fn specification_derives_assignment_and_due_date_change_events() {
     let events = derive_task_events(&before, &after, 1, 2_000, false, None)
         .expect("负责人和截止日期变更应能生成事件");
     assert_eq!(
-        events.iter().map(|event| event.event_type).collect::<Vec<_>>(),
+        events
+            .iter()
+            .map(|event| event.event_type)
+            .collect::<Vec<_>>(),
         vec![TaskEventType::Assigned, TaskEventType::DueDateChanged]
     );
     assert_eq!(events[0].old_value.as_deref(), Some("2"));
