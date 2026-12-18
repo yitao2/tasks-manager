@@ -244,6 +244,8 @@ pub enum TaskNotificationType {
     TaskCompleted,
     /// 任务截止日期变更。
     TaskDueDateChanged,
+    /// 任务重新打开。
+    TaskReopened,
 }
 
 impl TaskNotificationType {
@@ -257,6 +259,7 @@ impl TaskNotificationType {
             Self::TaskReviewReturned => "task_review_returned",
             Self::TaskCompleted => "task_completed",
             Self::TaskDueDateChanged => "task_due_date_changed",
+            Self::TaskReopened => "task_reopened",
         }
     }
 }
