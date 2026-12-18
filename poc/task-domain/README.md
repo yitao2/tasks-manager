@@ -19,6 +19,7 @@
 - D1 兼容 SQLite schema 草案：tasks、task_collaborators、task_updates、task_events、notifications。
 - task_updates / task_events 追加式约束；首次完成事件唯一性和事件类型白名单；站内通知收件人/事件唯一约束。
 - 项目进度样本 SQL 查询：同时按已授权 team_id 与 project_id 过滤，返回状态、进度、工时和归档标记。
+- 项目新增/首次完成/重复完成事件趋势 SQL 查询：按 team_id、project_id 和 UTC 半开时间窗口过滤，排除归档任务。
 - 独立集成测试、SQLite migration 测试和统计查询 scope 测试。
 
 ## 本地验证
