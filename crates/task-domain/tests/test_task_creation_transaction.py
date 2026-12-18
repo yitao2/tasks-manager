@@ -141,7 +141,7 @@ class TaskCreationTransactionTests(unittest.TestCase):
         )
         self.db.commit()
         with self.assertRaises(sqlite3.IntegrityError):
-            self.create_task("manager_assigned", 999, 2, True)
+            self.create_task("manager_assigned", 1, 2, True)
         self.db.rollback()
         self.assertEqual(self.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 0)
         self.assertEqual(self.db.execute("SELECT count(*) FROM task_events").fetchone()[0], 0)
