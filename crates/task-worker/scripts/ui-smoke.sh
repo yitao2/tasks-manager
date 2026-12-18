@@ -22,7 +22,7 @@ setsid npx wrangler dev \
   --ip 127.0.0.1 \
   --port "$port" \
   --persist-to "$state_dir" \
-  --no-open >"$log_file" 2>&1 &
+  >"$log_file" 2>&1 &
 wrangler_pid=$!
 
 ready=false
