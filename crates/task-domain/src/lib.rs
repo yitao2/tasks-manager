@@ -338,6 +338,8 @@ pub struct TaskEventDraft {
     pub task_id: i64,
     /// 执行操作的用户 ID。
     pub actor_id: i64,
+    /// 代理执行时对应的被代理管理者 ID；直接执行时为空。
+    pub delegator_id: Option<i64>,
     /// 事件类型。
     pub event_type: TaskEventType,
     /// 发生变化的字段名称。
