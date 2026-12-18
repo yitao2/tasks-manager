@@ -1,0 +1,33 @@
+# TeamWork 任务应用服务
+
+本 crate 位于纯领域规则与具体 HTTP/D1 运行时之间，负责编排：
+
+1. 从认证上下文接收操作者 ID。
+2. 通过 TaskPolicy 执行服务端 RBAC 与资源范围授权。
+3. 调用 task-domain 校验状态转换和进度不变量。
+4. 从任务快照生成 TaskEvent 草稿。
+5. 通过 TaskRepository 原子提交任务和事件，并使用 version 乐观锁处理并发。
+
+## 当前实现
+
+- 已实现任务状态变更应用服务。
+- 授权不可用时失败关闭，不会继续写入。
+- 已归档任务不能通过普通状态接口修改。
+- 重新打开必须由授权端口授予专门权限，并提供原因。
+- cancelled -> todo 时将进度重置为 0，并生成进度变更事件。
+- 进入 done 时校验进度必须为 100，并记录最近完成时间。
+- Repository 必须使用单个 D1 Batch 条件更新任务并追加全部事件；当前仅提供端口和 Fake Repository 测试，尚未实现 D1 Adapter。
+
+## 验收
+
+执行：
+
+```bash
+cargo fmt --all -- --check
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
+```
+
+GitHub Actions：`.github/workflows/task-application.yml`。
+
+本 crate 通过不代表 HTTP API、D1 持久化、真实 RBAC 或公网认证已经完成。
