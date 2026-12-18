@@ -73,10 +73,10 @@ jobs:
           : > "$report"
           for algorithm in argon2id scrypt pbkdf2-webcrypto; do
             log="$RUNNER_TEMP/wrangler-${algorithm}.log"
-            npx wrangler dev --remote --ip 127.0.0.1 --port 8787 --no-open >"$log" 2>&1 &
+            setsid npx wrangler dev --remote --ip 127.0.0.1 --port 8787 >"$log" 2>&1 &
             wrangler_pid=$!
             cleanup() {
-              kill "$wrangler_pid" >/dev/null 2>&1 || true
+              kill -- "-$wrangler_pid" >/dev/null 2>&1 || true
               wait "$wrangler_pid" >/dev/null 2>&1 || true
             }
             trap cleanup EXIT
