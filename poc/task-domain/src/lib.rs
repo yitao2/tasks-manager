@@ -370,21 +370,30 @@ pub fn derive_task_events(
             created_at,
         });
 
-        let lifecycle_event = match (before.status, after.status) {
-            (TaskStatus::Done, TaskStatus::InProgress)
-            | (TaskStatus::Cancelled, TaskStatus::Todo) => Some(TaskEventType::Reopened),
-            (_, TaskStatus::Done) => Some(if has_previous_completion {
-                TaskEventType::CompletedAgain
-            } else {
-                TaskEventType::CompletedFirst
-            }),
-            (_, TaskStatus::Blocked) => Some(TaskEventType::Blocked),
-            (TaskStatus::Blocked, _) => Some(TaskEventType::Unblocked),
-            (_, TaskStatus::Cancelled) => Some(TaskEventType::Cancelled),
-            _ => None,
-        };
+        let mut lifecycle_events = Vec::new();
 
-        if let Some(event_type) = lifecycle_event {
+        if before.status == TaskStatus::Blocked && after.status != TaskStatus::Blocked {
+            lifecycle_events.push(TaskEventType::Unblocked);
+        }
+
+        match (before.status, after.status) {
+            (TaskStatus::Done, TaskStatus::InProgress)
+            | (TaskStatus::Cancelled, TaskStatus::Todo) => {
+                lifecycle_events.push(TaskEventType::Reopened);
+            }
+            (_, TaskStatus::Done) => {
+                lifecycle_events.push(if has_previous_completion {
+                    TaskEventType::CompletedAgain
+                } else {
+                    TaskEventType::CompletedFirst
+                });
+            }
+            (_, TaskStatus::Blocked) => lifecycle_events.push(TaskEventType::Blocked),
+            (_, TaskStatus::Cancelled) => lifecycle_events.push(TaskEventType::Cancelled),
+            _ => {}
+        }
+
+        for event_type in lifecycle_events {
             events.push(TaskEventDraft {
                 task_id: after.id,
                 actor_id,
