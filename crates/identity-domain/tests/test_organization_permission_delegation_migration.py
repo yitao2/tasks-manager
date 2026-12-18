@@ -229,5 +229,31 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.assertEqual(self.effective_project_permissions(4, 200, 300), set())
 
 
+
+    def test_delegable_task_permissions_keep_their_resource_scope(self):
+        scopes = dict(
+            self.db.execute(
+                """
+                SELECT permission_key, scope_type
+                FROM permissions
+                WHERE permission_key IN (
+                    'task:manage',
+                    'task:assign',
+                    'task:assign:project',
+                    'task:reopen',
+                    'task:review',
+                    'task:reopen:project'
+                )
+                """
+            )
+        )
+        self.assertEqual(scopes["task:manage"], "team")
+        self.assertEqual(scopes["task:assign"], "team")
+        self.assertEqual(scopes["task:assign:project"], "project")
+        self.assertEqual(scopes["task:reopen"], "team")
+        self.assertEqual(scopes["task:review"], "project")
+        self.assertEqual(scopes["task:reopen:project"], "project")
+
+
 if __name__ == "__main__":
     unittest.main()
