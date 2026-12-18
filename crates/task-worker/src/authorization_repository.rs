@@ -9,7 +9,9 @@ use worker::{
 use teamwork_identity_application::authorization::{
     AuthorizationRepository, AuthorizationRepositoryError, EffectiveAuthorizationRepository,
 };
-use teamwork_identity_domain::authorization::{AuthorizationSnapshot, ResourceScope, ScopedPermission};
+use teamwork_identity_domain::authorization::{
+    AuthorizationSnapshot, ResourceScope, ScopedPermission,
+};
 
 /// 从 D1 读取 RBAC 直接授权与有效代理授权快照。
 pub struct D1AuthorizationRepository<'a> {
@@ -46,9 +48,7 @@ impl<'a> D1AuthorizationRepository<'a> {
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_millis();
-            let now_value = i64::try_from(now_value)
-                .unwrap_or(i64::MAX)
-                .to_string();
+            let now_value = i64::try_from(now_value).unwrap_or(i64::MAX).to_string();
             let now = D1Type::Text(now_value.as_str());
             db.prepare(effective_query)
                 .bind_refs([&now, &now, &user_id])
