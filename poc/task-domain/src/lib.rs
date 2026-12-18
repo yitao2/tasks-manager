@@ -673,15 +673,12 @@ pub fn calculate_project_progress(
         }
     }
 
-    let task_completion_percent = (active_task_count > 0).then(|| {
-        completed_task_count as f64 * 100.0 / active_task_count as f64
-    });
-    let estimate_coverage_percent = (active_task_count > 0).then(|| {
-        estimated_task_count as f64 * 100.0 / active_task_count as f64
-    });
-    let weighted_progress_percent = (total_estimate_minutes > 0).then(|| {
-        weighted_progress_total as f64 / total_estimate_minutes as f64
-    });
+    let task_completion_percent = (active_task_count > 0)
+        .then(|| completed_task_count as f64 * 100.0 / active_task_count as f64);
+    let estimate_coverage_percent = (active_task_count > 0)
+        .then(|| estimated_task_count as f64 * 100.0 / active_task_count as f64);
+    let weighted_progress_percent = (total_estimate_minutes > 0)
+        .then(|| weighted_progress_total as f64 / total_estimate_minutes as f64);
 
     Ok(ProjectProgressSummary {
         active_task_count,
