@@ -400,6 +400,4 @@ mod tests {
         assert!(has_task_scope_membership(1, 0, false));
         assert!(!has_task_scope_membership(0, 1, false));
     }
-
-
 }
