@@ -604,7 +604,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --yes build-essential pkg-config libssl-dev
 
       - name: Install worker-build
-        run: cargo install worker-build --locked
+        run: cargo install worker-build --version 0.8.7 --locked
 
       - name: Build isolated benchmark Worker
         working-directory: poc/auth-benchmark
@@ -612,6 +612,7 @@ jobs:
           cargo fmt --all -- --check
           cargo test --locked
           npm ci --no-audit --no-fund
+          npm run test:pbkdf2
           npm run build
 
       - name: Run one-time remote development benchmark
