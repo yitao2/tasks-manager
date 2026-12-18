@@ -1,10 +1,7 @@
 use serde::Deserialize;
-use topcoat::{
-    Result,
-    context::Cx,
-    #[cfg(feature = "poc-session-tests")]
-    session::{Session, TokenHash},
-};
+use topcoat::{Result, context::Cx};
+#[cfg(feature = "poc-session-tests")]
+use topcoat::session::{Session, TokenHash};
 #[cfg(feature = "poc-session-tests")]
 use web_time::{SystemTime, UNIX_EPOCH};
 use worker::{
