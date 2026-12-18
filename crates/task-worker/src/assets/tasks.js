@@ -97,10 +97,10 @@ if (listBody && statusFilter && message && loadMoreButton) {
     titleCell.append(titleLink);
     row.append(titleCell);
 
-    const statusCell = appendCell(row, detailStatusLabels[task.status] ?? task.status);
+    const statusCell = appendCell(row, statusLabels[task.status] ?? task.status);
     statusCell.dataset.status = task.status;
 
-    appendCell(row, detailPriorityLabels[task.priority] ?? task.priority);
+    appendCell(row, priorityLabels[task.priority] ?? task.priority);
 
     const progressCell = document.createElement("td");
     const progress = document.createElement("progress");
