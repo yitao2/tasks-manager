@@ -347,7 +347,7 @@ pub async fn notifications(cx: &Cx) -> Result<impl View> {
     Ok(render_page(
         cx,
         "站内通知",
-        "查看与本人直接相关的任务通知，支持未读筛选、单条已读与全部已读。",
+        "查看未读数量与通知记录；已读操作将在写请求安全校验接入后开放。",
         "notifications",
         None,
     ))
