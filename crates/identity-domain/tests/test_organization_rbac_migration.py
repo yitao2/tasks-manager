@@ -47,6 +47,27 @@ class OrganizationRbacMigrationTests(unittest.TestCase):
     def tearDown(self):
         self.db.close()
 
+    def insert_user(self, user_id, username, normalized, **overrides):
+        values = {
+            "id": user_id,
+            "username": username,
+            "username_normalized": normalized,
+            "display_name": username,
+            "password_hash": "test-only-hash",
+            "status": "pending",
+            "force_password_reset": 1,
+            "auth_version": 0,
+            "created_at": 200,
+            "updated_at": 200,
+        }
+        values.update(overrides)
+        columns = ", ".join(values)
+        placeholders = ", ".join("?" for _ in values)
+        self.db.execute(
+            f"INSERT INTO users ({columns}) VALUES ({placeholders})",
+            tuple(values.values()),
+        )
+
     def grant(self, user_id, role_id, scope_type, scope_id, granted_by=1):
         return self.db.execute(
             """
