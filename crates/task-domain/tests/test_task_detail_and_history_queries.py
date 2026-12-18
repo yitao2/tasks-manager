@@ -52,7 +52,7 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
         )
         self.db.executemany(
             "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (?, ?, 100)",
-            [(100, 1), (100, 3), (101, 2)],
+            [(100, 1), (100, 3), (101, 2), (101, 3)],
         )
         self.db.executemany(
             "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (?, ?, ?, ?, 1, 100)",
