@@ -126,6 +126,29 @@ pub fn authorize_delegation(
     })
 }
 
+/// 当前用户参与的代理授权记录；用于管理界面展示和撤销操作。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DelegationRecord {
+    /// 代理授权记录 ID。
+    pub id: i64,
+    /// 被代理的管理者 ID。
+    pub delegator_id: i64,
+    /// 获得临时权限的代理人 ID。
+    pub delegatee_id: i64,
+    /// 被委派的权限标识。
+    pub permission_key: String,
+    /// 权限资源范围。
+    pub scope: ResourceScope,
+    /// 生效时间，UTC Unix 毫秒。
+    pub starts_at: i64,
+    /// 到期时间，UTC Unix 毫秒。
+    pub expires_at: i64,
+    /// 撤销时间；未撤销时为空。
+    pub revoked_at: Option<i64>,
+    /// 创建时间，UTC Unix 毫秒。
+    pub created_at: i64,
+}
+
 /// 从存储层读取的一条代理授权及其当前有效性事实。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DelegationGrant {

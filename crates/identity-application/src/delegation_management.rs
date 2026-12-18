@@ -31,6 +31,12 @@ pub trait DelegationRepository {
         delegation_id: i64,
         now: i64,
     ) -> Result<(), DelegationRepositoryError>;
+
+    /// 仅列出当前用户作为被代理人或代理人的授权记录。
+    async fn list_delegations_for_user(
+        &self,
+        user_id: i64,
+    ) -> Result<Vec<DelegationRecord>, DelegationRepositoryError>;
 }
 
 /// 权限代理用例失败原因。
@@ -90,6 +96,20 @@ where
             .map_err(DelegationManagementError::Forbidden)?;
         self.delegation_repository
             .create_delegation_atomic(decision, now)
+            .await
+            .map_err(map_repository_error)
+    }
+
+    /// 列出当前用户参与的代理授权记录，不返回无关用户的代理关系。
+    pub async fn list(
+        &self,
+        user_id: i64,
+    ) -> Result<Vec<DelegationRecord>, DelegationManagementError> {
+        if user_id <= 0 {
+            return Err(DelegationManagementError::InvalidIdentifier);
+        }
+        self.delegation_repository
+            .list_delegations_for_user(user_id)
             .await
             .map_err(map_repository_error)
     }
@@ -187,6 +207,13 @@ mod tests {
         ) -> Result<(), DelegationRepositoryError> {
             self.revoked = Some((actor_id, delegation_id, now));
             Ok(())
+        }
+
+        async fn list_delegations_for_user(
+            &self,
+            _user_id: i64,
+        ) -> Result<Vec<DelegationRecord>, DelegationRepositoryError> {
+            Ok(Vec::new())
         }
     }
 
