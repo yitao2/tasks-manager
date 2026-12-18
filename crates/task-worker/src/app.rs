@@ -21,11 +21,6 @@ use teamwork_identity_application::{
     authorization::AuthorizationRepository,
     role_management::{RoleManagementError, RoleManagementService},
 };
-use crate::{
-    authorization_repository::D1AuthorizationRepository,
-    identity_repository::authenticate_current_session,
-    role_repository::D1RoleManagementRepository,
-};
 use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
 
 /// 构建正式 TeamWork Worker 路由器。
