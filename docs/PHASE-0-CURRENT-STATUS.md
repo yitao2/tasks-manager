@@ -80,7 +80,7 @@
 |---|---|---|
 | 认证与 Session 规范 | `docs/AUTHENTICATION-TEST-SPEC.md` | 已建立，待冻结 |
 | 账号管理独立测试 | `docs/ACCOUNT-MANAGEMENT-TEST-SPEC.md` | 已建立，待冻结 |
-| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、团队范围角色/权限、直属下级强制绑定、汇报环检测和 Session 生命周期校验；Run `50195826263`（最新账号领域提交 `59ade4a`）：fmt、单测、Clippy 全部通过。账号创建设计已补充用户/团队成员/角色/审计原子写入要求 |
+| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、团队范围角色/权限、直属下级强制绑定、汇报环检测和 Session 生命周期校验；Run `50195826263`（最新代码提交 `59ade4a`）：fmt、单测、Clippy 全部通过。账号创建设计和独立测试 Spec 已补充用户/团队成员/角色/审计原子写入及失败回滚要求 |
 | 账号/RBAC D1 Schema | `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` | 已形成 A/B 方案，待冻结；不阻塞其他工作 |
 | 进度统计 Spec | `docs/PROGRESS-ANALYTICS-SPEC.md`、`docs/PROGRESS-ANALYTICS-TEST-SPEC.md` | 指标公式、事件口径和独立测试矩阵已建立 |
 | 站内通知 Spec | `docs/NOTIFICATION-SPEC.md`、`docs/NOTIFICATION-TEST-SPEC.md` | 收件人规则、通知事务和独立测试矩阵已建立，待冻结 | 
@@ -88,7 +88,7 @@
 | 账号与上下级 | `docs/ACCOUNT-MANAGEMENT-DESIGN.md`；总体设计已同步团队负责人创建规则 | 设计已提交 |
 | 任务/项目领域 | `docs/TASK-PROJECT-DOMAIN-SPEC.md` | 初版待评审，存在 BLK-008 产品规则 | 
 | 任务 D1 Schema | `docs/TASK-PROJECT-D1-SCHEMA.md` 与隔离 SQL migration | SQLite CI 验证中，未应用远程 D1 |
-| 任务领域纯 Rust crate | `poc/task-domain`：状态机、进度、日期/计划顺序校验、TaskReopened 通知类型、累计阻塞时长、任务快照事件生成、项目进度/工时覆盖率和按时完成判断 | Run `50199614717`：fmt、Rust 单测、Clippy、SQLite migration tests 全部通过；覆盖日期边界、事件生命周期、阻塞时长异常序列、项目空数据/取消归档/部分估算、工时加权与按时完成边界 |
+| 任务领域纯 Rust crate | `poc/task-domain`：状态机、日期、事件、通知、阻塞时长、项目进度/工时覆盖率、按时完成计算；新增项目进度 SQL 双重 scope 查询 | Run `50199838322`：fmt、Rust 单测、Clippy、SQLite migration/query tests 全部通过；验证跨团队同项目数据不会越过 team_id scope，归档任务返回标记供领域层排除 |
 | 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | scrypt API 编译问题已修复；新 CI 排队中；Run `50035416632`：锁定 Cargo/npm 依赖、native tests、Wasm Clippy、PBKDF2 Web Crypto 参考向量、worker-build Wasm artifact 全部通过；尚无真实 Workers CPU/内存结论 |
 
 当前任务领域 crate 只实现纯状态机和进度不变量，不含 D1、身份授权或 HTTP API；不能视为任务管理功能已经完成。
