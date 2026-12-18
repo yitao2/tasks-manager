@@ -7,10 +7,7 @@ use worker::{
 
 use crate::authorization_repository::D1AuthorizationRepository;
 use teamwork_identity_application::authorization::EffectiveAuthorizationRepository;
-use teamwork_identity_domain::{
-    authorization::ResourceScope,
-    delegation::EffectiveAuthorizationSnapshot,
-};
+use teamwork_identity_domain::authorization::ResourceScope;
 use teamwork_task_application::{
     TaskPolicy, TaskPolicyError,
     creation::{TaskCreationGrant, TaskCreationMode, TaskCreationPolicy, TaskCreationPolicyError},
@@ -183,7 +180,7 @@ impl<'a> D1TaskPolicy<'a> {
         &self,
         actor_id: i64,
         task: &Task,
-    ) -> Result<TaskAuthorizationRow, TaskPolicyError> {
+    ) -> Result<(TaskAuthorizationRow, teamwork_identity_domain::delegation::EffectiveAuthorizationSnapshot), TaskPolicyError> {
         if actor_id <= 0 || task.id <= 0 || task.team_id <= 0 {
             return Err(TaskPolicyError::Denied);
         }
@@ -235,7 +232,7 @@ impl<'a> D1TaskPolicy<'a> {
                     .has_permission("task:reopen:project", ResourceScope::Project(project_id)),
             );
         }
-        Ok(row)
+        Ok((row, authorization))
     }
 }
 
@@ -256,16 +253,26 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         &self,
         actor_id: i64,
         task: &Task,
-    ) -> Result<(), TaskPolicyError> {
-        let grants = self.load_grants(actor_id, task).await?;
+    ) -> Result<Option<i64>, TaskPolicyError> {
+        let (grants, authorization) = self.load_grants(actor_id, task).await?;
         let is_admin = grants.is_admin != 0;
+        let team_scope = ResourceScope::Team(task.team_id);
+        let has_direct_manager_permission =
+            authorization.has_direct_permission("task:manage", team_scope);
+        let manager_delegator = if has_direct_manager_permission {
+            None
+        } else {
+            authorization.delegated_by("task:manage", team_scope)
+        };
         let is_manager = grants.is_team_member != 0 && grants.can_manage_team != 0;
         let is_assignee = task.status != TaskStatus::Review
             && grants.is_assignee != 0
             && grants.is_team_member != 0
             && grants.can_update_own != 0;
-        if is_admin || is_manager || is_assignee {
-            Ok(())
+        if is_admin || is_assignee {
+            Ok(None)
+        } else if is_manager {
+            Ok(manager_delegator)
         } else {
             Err(TaskPolicyError::Denied)
         }
@@ -277,28 +284,74 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         task: &Task,
         target_status: TaskStatus,
     ) -> Result<teamwork_task_application::StatusChangeGrant, TaskPolicyError> {
-        let grants = self.load_grants(actor_id, task).await?;
+        let (grants, authorization) = self.load_grants(actor_id, task).await?;
         let is_admin = grants.is_admin != 0;
+        let team_scope = ResourceScope::Team(task.team_id);
+        let has_direct_manager_permission =
+            authorization.has_direct_permission("task:manage", team_scope);
+        let manager_delegator = if has_direct_manager_permission {
+            None
+        } else {
+            authorization.delegated_by("task:manage", team_scope)
+        };
         let is_manager = grants.is_team_member != 0 && grants.can_manage_team != 0;
         let is_assignee = task.status != TaskStatus::Review
             && grants.is_assignee != 0
             && grants.is_team_member != 0
             && grants.can_update_own != 0;
+        let project_scope = task.project_id.map(ResourceScope::Project);
+        let reviewer_delegator = project_scope.and_then(|scope| {
+            if authorization.has_direct_permission("task:review", scope) {
+                None
+            } else {
+                authorization.delegated_by("task:review", scope)
+            }
+        });
         let is_project_reviewer = grants.can_review_project != 0
             && task.status == TaskStatus::Review
             && matches!(target_status, TaskStatus::Done | TaskStatus::InProgress);
-        let can_reopen = is_admin
-            || match task.project_id {
-                Some(_) => grants.can_reopen_project != 0,
-                None => grants.is_team_member != 0 && grants.can_reopen_team != 0,
+        let (reopen_permission, reopen_scope, has_reopen_permission) =
+            match task.project_id {
+                Some(project_id) => (
+                    "task:reopen:project",
+                    ResourceScope::Project(project_id),
+                    grants.can_reopen_project != 0,
+                ),
+                None => (
+                    "task:reopen",
+                    team_scope,
+                    grants.is_team_member != 0 && grants.can_reopen_team != 0,
+                ),
             };
+        let has_direct_reopen_permission =
+            authorization.has_direct_permission(reopen_permission, reopen_scope);
+        let reopen_delegator = if has_direct_reopen_permission {
+            None
+        } else {
+            authorization.delegated_by(reopen_permission, reopen_scope)
+        };
+        let can_reopen = is_admin || has_reopen_permission;
         let is_reopen = matches!(task.status, TaskStatus::Done | TaskStatus::Cancelled)
             && matches!(target_status, TaskStatus::Todo | TaskStatus::InProgress)
             && can_reopen;
         if !(is_admin || is_manager || is_assignee || is_project_reviewer || is_reopen) {
             return Err(TaskPolicyError::Denied);
         }
-        Ok(teamwork_task_application::StatusChangeGrant { can_reopen })
+        let delegator_id = if is_admin || is_assignee || has_direct_manager_permission {
+            None
+        } else if is_reopen {
+            reopen_delegator
+        } else if is_project_reviewer {
+            reviewer_delegator
+        } else if is_manager {
+            manager_delegator
+        } else {
+            None
+        };
+        Ok(teamwork_task_application::StatusChangeGrant {
+            can_reopen,
+            delegator_id,
+        })
     }
 }
 
