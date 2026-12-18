@@ -17,15 +17,12 @@ use teamwork_identity_application::{
     authorization::AuthorizationRepository,
     role_management::{RoleManagementError, RoleManagementService},
 };
-use teamwork_identity_domain::{
-    SessionPurpose,
-    authorization::ResourceScope,
-};
 use crate::{
     authorization_repository::D1AuthorizationRepository,
     identity_repository::authenticate_current_session,
     role_repository::D1RoleManagementRepository,
 };
+use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
 
 /// 构建正式 TeamWork Worker 路由器。
 pub fn router(assets: AssetConfig) -> Router {
@@ -136,7 +133,12 @@ async fn change_role(
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
         Ok(Some(session)) => session,
         Ok(None) => return Ok(api_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
-        Err(_) => return Ok(api_error(StatusCode::SERVICE_UNAVAILABLE, "authentication_unavailable")),
+        Err(_) => {
+            return Ok(api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
     };
     let Some(scope) = role_scope(&input) else {
         return Ok(api_error(StatusCode::BAD_REQUEST, "invalid_scope"));
