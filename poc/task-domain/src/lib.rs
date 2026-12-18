@@ -380,10 +380,10 @@ pub fn validate_task_schedule(schedule: &TaskSchedule<'_>) -> Result<(), TaskSch
         validate_iso_date(due_date).map_err(TaskScheduleError::InvalidDueDate)?;
     }
 
-    if let (Some(start_date), Some(due_date)) = (schedule.start_date, schedule.due_date)
-        && start_date > due_date
-    {
-        return Err(TaskScheduleError::StartAfterDueDate);
+    if let (Some(start_date), Some(due_date)) = (schedule.start_date, schedule.due_date) {
+        if start_date > due_date {
+            return Err(TaskScheduleError::StartAfterDueDate);
+        }
     }
 
     Ok(())
