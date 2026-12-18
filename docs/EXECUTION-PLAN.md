@@ -355,7 +355,7 @@ Commit message：
 2. 建立阻塞/决策台账。
 3. 已完成 Cloudflare 自动构建关闭与 GitHub Worker POC workflow 手动化；持续核查 GitHub Actions 最新状态，不再反复核对已确认的 Dashboard 配置。
 4. 已建立独立 `poc/auth-benchmark` scaffold、Cargo/npm lockfiles、正确性参考向量和 CI；继续完善测试与依赖审计。
-5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；本轮增加 TaskSchedule 领域校验（真实日期、开始/截止顺序）及 SQLite CHECK 约束，继续推进服务层事件生成、统计聚合和查询测试。
+5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；新增 TaskSchedule 领域校验（真实日期、开始/截止顺序）、SQLite CHECK 约束、TaskReopened 通知标识，以及基于 TaskEvent 的累计阻塞时长计算；继续推进服务层事件生成、统计聚合和查询测试。
 6. 已完成账号创建授权、团队 scope、汇报环检测和 Session 生命周期纯 Rust POC；继续完善账号/Session/审计 D1 Schema 与独立测试。
 7. 已完成认证/Session、账号管理、任务/项目、进度统计、站内通知的设计与独立测试 Spec；继续校准互相引用和决策一致性。
 8. 对团队多负责人、RBAC A/B、任务 reopen scope 等待决策项保持隔离，不阻塞其他实现。
