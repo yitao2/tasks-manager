@@ -1,0 +1,287 @@
+use serde::Deserialize;
+use topcoat::context::Cx;
+use worker::{
+    d1::D1Type,
+    send::{IntoSendFuture, SendWrapper},
+};
+
+use teamwork_task_application::{
+    TaskRepository, TaskRepositoryError,
+};
+use teamwork_task_domain::{
+    Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus,
+};
+
+/// Cloudflare D1 任务仓储。
+///
+/// 所有数据库 I/O 均为异步操作；状态与事件通过单个 D1 Batch 原子提交。
+pub struct D1TaskRepository<'a> {
+    cx: &'a Cx,
+}
+
+impl<'a> D1TaskRepository<'a> {
+    /// 使用当前 Worker 请求上下文创建 D1 任务仓储。
+    pub fn new(cx: &'a Cx) -> Self {
+        Self { cx }
+    }
+}
+
+#[derive(Deserialize)]
+struct TaskRow {
+    id: i64,
+    task_no: String,
+    title: String,
+    description: Option<String>,
+    team_id: i64,
+    project_id: Option<i64>,
+    creator_id: i64,
+    assignee_id: i64,
+    source: String,
+    status: String,
+    priority: String,
+    progress: i64,
+    start_date: Option<String>,
+    due_date: Option<String>,
+    original_due_date: Option<String>,
+    estimate_minutes: Option<i64>,
+    requires_review: i64,
+    started_at: Option<i64>,
+    completed_at: Option<i64>,
+    version: i64,
+    created_at: i64,
+    updated_at: i64,
+    archived_at: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct CompletionCount {
+    count: i64,
+}
+
+impl TaskRepository for D1TaskRepository<'_> {
+    async fn find_task(&self, task_id: i64) -> Result<Option<Task>, TaskRepositoryError> {
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| TaskRepositoryError::Unavailable)?,
+        );
+        let task_id = task_id.to_string();
+        let task_id = D1Type::Text(task_id.as_str());
+        let result = db
+            .prepare(
+                "SELECT id, task_no, title, description, team_id, project_id, creator_id, assignee_id, source, status, priority, progress, start_date, due_date, original_due_date, estimate_minutes, requires_review, started_at, completed_at, version, created_at, updated_at, archived_at FROM tasks WHERE id = ? LIMIT 1",
+            )
+            .bind_refs([&task_id])
+            .map_err(|_| TaskRepositoryError::Unavailable)?
+            .first::<TaskRow>(None)
+            .into_send()
+            .await
+            .map_err(|_| TaskRepositoryError::Unavailable)?;
+
+        result.map(Task::try_from).transpose()
+    }
+
+    async fn has_previous_completion(
+        &self,
+        task_id: i64,
+    ) -> Result<bool, TaskRepositoryError> {
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| TaskRepositoryError::Unavailable)?,
+        );
+        let task_id = task_id.to_string();
+        let task_id = D1Type::Text(task_id.as_str());
+        let result = db
+            .prepare(
+                "SELECT COUNT(*) AS count FROM task_events WHERE task_id = ? AND event_type = 'task.completed_first'",
+            )
+            .bind_refs([&task_id])
+            .map_err(|_| TaskRepositoryError::Unavailable)?
+            .first::<CompletionCount>(None)
+            .into_send()
+            .await
+            .map_err(|_| TaskRepositoryError::Unavailable)?;
+
+        Ok(result.is_some_and(|row| row.count > 0))
+    }
+
+    async fn commit_status_change(
+        &mut self,
+        expected_version: i64,
+        updated_task: Task,
+        events: Vec<TaskEventDraft>,
+    ) -> Result<Task, TaskRepositoryError> {
+        if events.is_empty() {
+            return Err(TaskRepositoryError::Unavailable);
+        }
+
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| TaskRepositoryError::Unavailable)?,
+        );
+
+        let status = D1Type::Text(updated_task.status.as_str());
+        let progress = D1Type::Integer(i32::from(updated_task.progress));
+        let started_at = optional_integer(updated_task.started_at);
+        let completed_at = optional_integer(updated_task.completed_at);
+        let updated_at = integer_text(updated_task.updated_at);
+        let task_id = integer_text(updated_task.id);
+        let expected_version = integer_text(expected_version);
+
+        let update = db
+            .prepare(
+                "UPDATE tasks SET status = ?, progress = ?, started_at = ?, completed_at = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ? AND archived_at IS NULL",
+            )
+            .bind_refs([
+                &status,
+                &progress,
+                &started_at,
+                &completed_at,
+                &updated_at,
+                &task_id,
+                &expected_version,
+            ])
+            .map_err(|_| TaskRepositoryError::Unavailable)?;
+
+        let event_insert = db.prepare(
+            "INSERT INTO task_events (task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM tasks WHERE id = ? AND version = ?)",
+        );
+
+        let mut statements = Vec::with_capacity(events.len() + 1);
+        statements.push(update);
+
+        let guard_task_id = integer_text(updated_task.id);
+        let committed_version = integer_text(updated_task.version);
+
+        for event in &events {
+            let task_id = integer_text(event.task_id);
+            let actor_id = integer_text(event.actor_id);
+            let event_type = D1Type::Text(event.event_type.as_str());
+            let field_name = optional_text(event.field_name.as_deref());
+            let old_value = optional_text(event.old_value.as_deref());
+            let new_value = optional_text(event.new_value.as_deref());
+            let reason = optional_text(event.reason.as_deref());
+            let created_at = integer_text(event.created_at);
+
+            let statement = event_insert
+                .bind_refs([
+                    &task_id,
+                    &actor_id,
+                    &event_type,
+                    &field_name,
+                    &old_value,
+                    &new_value,
+                    &reason,
+                    &created_at,
+                    &guard_task_id,
+                    &committed_version,
+                ])
+                .map_err(|_| TaskRepositoryError::Unavailable)?;
+            statements.push(statement);
+        }
+
+        drop(event_insert);
+        let results = db
+            .batch(statements)
+            .into_send()
+            .await
+            .map_err(|_| TaskRepositoryError::Unavailable)?;
+
+        if results.len() != events.len() + 1 {
+            return Err(TaskRepositoryError::Unavailable);
+        }
+
+        for result in &results {
+            if !result.success() {
+                return Err(TaskRepositoryError::Unavailable);
+            }
+        }
+
+        let changed = results[0]
+            .meta()
+            .map_err(|_| TaskRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+
+        if changed != 1 {
+            return Err(TaskRepositoryError::Conflict);
+        }
+
+        Ok(updated_task)
+    }
+}
+
+impl TryFrom<TaskRow> for Task {
+    type Error = TaskRepositoryError;
+
+    fn try_from(row: TaskRow) -> Result<Self, Self::Error> {
+        let status = match row.status.as_str() {
+            "todo" => TaskStatus::Todo,
+            "in_progress" => TaskStatus::InProgress,
+            "blocked" => TaskStatus::Blocked,
+            "review" => TaskStatus::Review,
+            "done" => TaskStatus::Done,
+            "cancelled" => TaskStatus::Cancelled,
+            _ => return Err(TaskRepositoryError::Unavailable),
+        };
+        let priority = match row.priority.as_str() {
+            "urgent" => TaskPriority::Urgent,
+            "high" => TaskPriority::High,
+            "normal" => TaskPriority::Normal,
+            "low" => TaskPriority::Low,
+            _ => return Err(TaskRepositoryError::Unavailable),
+        };
+        let source = match row.source.as_str() {
+            "manager_assigned" => TaskSource::ManagerAssigned,
+            "self_created" => TaskSource::SelfCreated,
+            _ => return Err(TaskRepositoryError::Unavailable),
+        };
+        let progress = u8::try_from(row.progress).map_err(|_| TaskRepositoryError::Unavailable)?;
+
+        Ok(Self {
+            id: row.id,
+            task_no: row.task_no,
+            title: row.title,
+            description: row.description,
+            team_id: row.team_id,
+            project_id: row.project_id,
+            creator_id: row.creator_id,
+            assignee_id: row.assignee_id,
+            source,
+            status,
+            priority,
+            progress,
+            start_date: row.start_date,
+            due_date: row.due_date,
+            original_due_date: row.original_due_date,
+            estimate_minutes: row.estimate_minutes,
+            requires_review: row.requires_review != 0,
+            started_at: row.started_at,
+            completed_at: row.completed_at,
+            version: row.version,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            archived_at: row.archived_at,
+        })
+    }
+}
+
+fn integer_text(value: i64) -> D1Type<'static> {
+    D1Type::Text(Box::leak(value.to_string().into_boxed_str()))
+}
+
+fn optional_integer(value: Option<i64>) -> D1Type<'static> {
+    match value {
+        Some(value) => integer_text(value),
+        None => D1Type::Null,
+    }
+}
+
+fn optional_text(value: Option<&str>) -> D1Type<'_> {
+    match value {
+        Some(value) => D1Type::Text(value),
+        None => D1Type::Null,
+    }
+}
