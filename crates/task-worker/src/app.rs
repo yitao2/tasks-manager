@@ -52,30 +52,44 @@ pub async fn health(cx: &Cx) -> Result<impl View> {
 }
 
 
+/// 团队/项目角色授予或撤销请求。
 #[derive(Deserialize)]
-struct RoleChangeRequest {
-    target_user_id: i64,
-    role_key: String,
-    scope_type: String,
-    scope_id: i64,
+pub struct RoleChangeRequest {
+    /// 被授予或撤销角色的用户 ID。
+    pub target_user_id: i64,
+    /// 角色稳定标识。
+    pub role_key: String,
+    /// 资源范围类型：team 或 project。
+    pub scope_type: String,
+    /// 资源范围 ID。
+    pub scope_id: i64,
 }
 
+/// API 操作结果。
 #[derive(Serialize)]
-struct ApiResponse {
-    ok: bool,
-    error: Option<&'static str>,
+pub struct ApiResponse {
+    /// 操作是否成功。
+    pub ok: bool,
+    /// 稳定错误标识；成功时为空。
+    pub error: Option<&'static str>,
 }
 
+/// 当前用户的一项有效权限。
 #[derive(Serialize)]
-struct PermissionView {
-    permission_key: String,
-    scope_type: &'static str,
-    scope_id: Option<i64>,
+pub struct PermissionView {
+    /// 权限稳定标识。
+    pub permission_key: String,
+    /// 权限资源范围类型。
+    pub scope_type: &'static str,
+    /// 团队或项目 ID；全局权限为空。
+    pub scope_id: Option<i64>,
 }
 
+/// 当前用户的有效权限列表。
 #[derive(Serialize)]
-struct PermissionList {
-    permissions: Vec<PermissionView>,
+pub struct PermissionList {
+    /// 服务端解析出的有效权限。
+    pub permissions: Vec<PermissionView>,
 }
 
 fn now_ms() -> i64 {
