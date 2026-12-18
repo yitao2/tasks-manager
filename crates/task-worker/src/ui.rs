@@ -1,6 +1,7 @@
 use topcoat::{
     Result,
     asset::{Asset, asset},
+    context::Cx,
     router::page,
     view::{View, view},
 };
@@ -8,7 +9,7 @@ use topcoat::{
 const APP_CSS: Asset = asset!("./assets/app.css");
 const TASKS_JS: Asset = asset!("./assets/tasks.js");
 
-fn render_page(title: &'static str, description: &'static str, active: &'static str) -> impl View {
+fn render_page(__cx: &Cx, title: &'static str, description: &'static str, active: &'static str) -> impl View {
     view! {
         <!DOCTYPE html>
         <html lang="zh-CN">
@@ -249,8 +250,8 @@ fn render_page(title: &'static str, description: &'static str, active: &'static 
 
 /// TeamWork 产品入口与个人工作台页面。
 #[page("/")]
-pub async fn index() -> Result<impl View> {
-    Ok(render_page(
+pub async fn index(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(cx,
         "工作台",
         "统一查看个人任务、团队进度、项目状态与站内通知。认证验收完成后，将从当前用户的授权范围加载真实摘要。",
         "dashboard",
@@ -259,8 +260,8 @@ pub async fn index() -> Result<impl View> {
 
 /// 我的任务列表页面。
 #[page("/my-tasks")]
-pub async fn my_tasks() -> Result<impl View> {
-    Ok(render_page(
+pub async fn my_tasks(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(cx,
         "我的任务",
         "集中查看分配给自己和由自己创建的任务，并按状态、优先级、团队与项目筛选。",
         "my-tasks",
@@ -269,8 +270,8 @@ pub async fn my_tasks() -> Result<impl View> {
 
 /// 团队管理与团队工作台页面。
 #[page("/teams")]
-pub async fn teams() -> Result<impl View> {
-    Ok(render_page(
+pub async fn teams(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(cx,
         "团队管理",
         "查看授权团队、成员工作量与多层级汇报关系。团队成员关系与角色授权分别管理。",
         "teams",
@@ -279,8 +280,8 @@ pub async fn teams() -> Result<impl View> {
 
 /// 项目管理与项目进度页面。
 #[page("/projects")]
-pub async fn projects() -> Result<impl View> {
-    Ok(render_page(
+pub async fn projects(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(cx,
         "项目管理",
         "查看授权项目、项目成员、任务分布与项目进度。项目数据按服务端项目 Scope 隔离。",
         "projects",
@@ -289,8 +290,8 @@ pub async fn projects() -> Result<impl View> {
 
 /// 站内通知中心页面。
 #[page("/notifications")]
-pub async fn notifications() -> Result<impl View> {
-    Ok(render_page(
+pub async fn notifications(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(cx,
         "站内通知",
         "查看与本人直接相关的任务通知，支持未读筛选、单条已读与全部已读。",
         "notifications",
@@ -299,8 +300,8 @@ pub async fn notifications() -> Result<impl View> {
 
 /// 管理员账号与权限管理页面。
 #[page("/admin/users")]
-pub async fn admin_users() -> Result<impl View> {
-    Ok(render_page(
+pub async fn admin_users(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(cx,
         "账号与权限",
         "管理账号、逐级直属下级、团队/项目角色、临时代理授权与审计记录。",
         "admin-users",
@@ -309,8 +310,8 @@ pub async fn admin_users() -> Result<impl View> {
 
 /// 个人、团队和项目统计分析页面。
 #[page("/reports")]
-pub async fn reports() -> Result<impl View> {
-    Ok(render_page(
+pub async fn reports(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(cx,
         "统计分析",
         "汇总个人、团队与项目进度；时间趋势和逾期指标将在业务时区口径冻结后接入。",
         "reports",
