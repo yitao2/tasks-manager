@@ -33,6 +33,17 @@ class TaskCreationTransactionTests(unittest.TestCase):
         self.db.execute(
             "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, 2, 100)"
         )
+        self.db.execute(
+            "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (20, 2, 100)"
+        )
+        self.db.execute(
+            "INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at) "
+            "VALUES (11, 'operations', '运营团队', 1, 100, 100)"
+        )
+        self.db.execute(
+            "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) "
+            "VALUES (21, 11, 'beta', '项目 Beta', 1, 100, 100)"
+        )
         self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
 
     def tearDown(self):
@@ -254,6 +265,54 @@ class TaskCreationTransactionTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT count(*) FROM task_events").fetchone()[0], 0)
         self.assertEqual(self.db.execute("SELECT count(*) FROM notifications").fetchone()[0], 0)
 
+
+
+    def insert_minimal_task(self, team_id=10, project_id=None, assignee_id=2):
+        self.db.execute(
+            """
+            INSERT INTO tasks (
+                task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, version, created_at, updated_at
+            ) VALUES ('TW-SCOPE', '范围约束测试', ?, ?, 1, ?, 'manager_assigned',
+                      'todo', 'normal', 0, 1, 1000, 1000)
+            """,
+            (team_id, project_id, assignee_id),
+        )
+
+    def test_task_insert_rejects_project_from_another_team(self):
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "project must belong"):
+            self.insert_minimal_task(team_id=10, project_id=21)
+
+    def test_task_insert_rejects_assignee_without_active_team_membership(self):
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "active team member"):
+            self.insert_minimal_task(team_id=10, project_id=None, assignee_id=1)
+
+    def test_task_insert_rejects_assignee_without_active_project_membership(self):
+        self.db.execute(
+            "UPDATE project_members SET status='inactive', left_at=200 "
+            "WHERE project_id=20 AND user_id=2"
+        )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "active project member"):
+            self.insert_minimal_task(team_id=10, project_id=20, assignee_id=2)
+
+    def test_task_update_rejects_inactive_assignee_membership(self):
+        task_id = self.create_task("manager_assigned", 1, 2, True)
+        self.db.execute(
+            "UPDATE team_members SET status='inactive', left_at=200 WHERE team_id=10 AND user_id=2"
+        )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "active team member"):
+            self.db.execute(
+                "UPDATE tasks SET assignee_id=2, version=version+1 WHERE id=?",
+                (task_id,),
+            )
+
+    def test_task_update_rejects_project_from_another_team(self):
+        task_id = self.create_task("manager_assigned", 1, 2, True)
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "project must belong"):
+            self.db.execute(
+                "UPDATE tasks SET project_id=21, version=version+1 WHERE id=?",
+                (task_id,),
+            )
 
 if __name__ == "__main__":
     unittest.main()
