@@ -48,7 +48,7 @@
 
 - Workers Builds 当前配置了 `SKIP_DEPENDENCY_INSTALL=1` 和 `TEAMWORK_REMOTE_DEPLOY_APPROVED=YES`。
 - 当前尚未配置 `TEAMWORK_ACCESS_PROTECTION_CONFIRMED`，与 Access 尚未启用的状态一致。
-- 2026-12-18 已在 Cloudflare Dashboard 复核并修改：目标 Worker=`teamwork-topcoat-poc-phase0`，仓库=`yitao2/tasks-manager`；Build Watch Include=`DEPLOY-TRIGGER.md`，Exclude 为空，Disable builds=ON（保持原值）。仅修改根目录该标记文件才匹配 Cloudflare Build Watch；普通 `poc/topcoat-worker/**` 源码提交不再触发。修改后未触发 build/deploy，未开启 workers.dev/Preview URL。
+- 2026-12-18 已在 Cloudflare Dashboard 复核并修改：目标 Worker=`teamwork-topcoat-poc-phase0`，仓库=`yitao2/tasks-manager`；Build Watch Include=`DEPLOY-TRIGGER.md`，Exclude 为空，Disable builds=ON（保持原值）。**由于 Disable builds 已启用，Cloudflare Builds 当前整体禁用；即使修改标记文件也不会启动 Cloudflare Build。** Include 仅作为未来重新启用 Builds 时的路径白名单，普通源码提交不会触发。修改后未触发 build/deploy，未开启 workers.dev/Preview URL。
 - Workers Logs 和 Traces 当前关闭。启用前核对 Free 计划可用性、保留期限和费用，不得意外启用付费功能。
 
 ## 5. 后续执行顺序
