@@ -735,6 +735,103 @@ class TaskDomainMigrationTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual([row[1] for row in filtered], ["T-002"])
 
+    def test_task_detail_uses_both_task_and_team_scope_and_keeps_archived_history(self):
+        self.db.execute("INSERT INTO teams(id) VALUES (11)")
+        self.insert_task(task_no="T-001", archived_at=5)
+        self.insert_task(task_no="T-002", team_id=11)
+
+        query_dir = Path(__file__).parents[1] / "queries"
+        detail_query = (query_dir / "task_detail.sql").read_text(encoding="utf-8")
+
+        archived_detail = self.db.execute(detail_query, (1, 10)).fetchone()
+        self.assertEqual(archived_detail[1], "T-001")
+        self.assertEqual(archived_detail[-1], 5)
+        self.assertIsNone(self.db.execute(detail_query, (1, 11)).fetchone())
+        self.assertIsNone(self.db.execute(detail_query, (2, 10)).fetchone())
+        self.assertEqual(
+            self.db.execute(detail_query, (2, 11)).fetchone()[1],
+            "T-002",
+        )
+
+    def test_task_event_history_has_team_scope_stable_cursor_and_keeps_archived_events(self):
+        self.db.execute("INSERT INTO teams(id) VALUES (11)")
+        self.insert_task(task_no="T-001", archived_at=5)
+        self.insert_task(task_no="T-002", team_id=11)
+        self.db.executemany(
+            "INSERT INTO task_events(task_id, actor_id, event_type, created_at) VALUES (?, 1, ?, ?)",
+            [
+                (1, "task.created", 100),
+                (1, "task.status_changed", 200),
+                (1, "task.progress_updated", 200),
+                (2, "task.created", 300),
+            ],
+        )
+
+        query_dir = Path(__file__).parents[1] / "queries"
+        history_query = (query_dir / "task_event_history.sql").read_text(
+            encoding="utf-8"
+        )
+        first_page = self.db.execute(
+            history_query,
+            (1, 10, None, None, None, None, 2),
+        ).fetchall()
+        self.assertEqual(
+            [row[3] for row in first_page],
+            ["task.progress_updated", "task.status_changed"],
+        )
+
+        second_page = self.db.execute(
+            history_query,
+            (
+                1,
+                10,
+                first_page[-1][8],
+                first_page[-1][8],
+                first_page[-1][8],
+                first_page[-1][0],
+                2,
+            ),
+        ).fetchall()
+        self.assertEqual([row[3] for row in second_page], ["task.created"])
+        self.assertEqual(
+            self.db.execute(
+                history_query,
+                (1, 11, None, None, None, None, 10),
+            ).fetchall(),
+            [],
+        )
+        self.assertEqual(
+            self.db.execute(
+                history_query,
+                (2, 11, None, None, None, None, 10),
+            ).fetchall()[0][3],
+            "task.created",
+        )
+
+    def test_task_detail_and_event_history_use_expected_indexes(self):
+        query_dir = Path(__file__).parents[1] / "queries"
+        detail_query = (query_dir / "task_detail.sql").read_text(encoding="utf-8")
+        detail_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + detail_query,
+            (1, 10),
+        ).fetchall()
+        self.assertIn(
+            "INTEGER PRIMARY KEY",
+            " ".join(row[3] for row in detail_plan),
+        )
+
+        history_query = (query_dir / "task_event_history.sql").read_text(
+            encoding="utf-8"
+        )
+        history_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + history_query,
+            (1, 10, None, None, None, None, 20),
+        ).fetchall()
+        self.assertIn(
+            "idx_task_events_task_created_id",
+            " ".join(row[3] for row in history_plan),
+        )
+
     def test_task_events_are_append_only(self):
         self.insert_task()
         self.db.execute(
