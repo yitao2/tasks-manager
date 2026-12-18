@@ -262,7 +262,7 @@ impl TaskProgressRepository for D1TaskRepository<'_> {
         ]).map_err(|_| TaskRepositoryError::Unavailable)?;
 
         let event_insert = db.prepare(
-            "INSERT INTO task_events (task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1",
+            "INSERT INTO task_events (task_id, actor_id, delegator_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1",
         );
         let mut statements = Vec::with_capacity(events.len() + 2);
         statements.push(task_update);
