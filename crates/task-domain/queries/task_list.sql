@@ -28,6 +28,7 @@ WHERE t.archived_at IS NULL
       OR (
           EXISTS (
               SELECT 1 FROM team_members tm
+              JOIN teams team_scope ON team_scope.id = tm.team_id AND team_scope.status = 'active'
               WHERE tm.team_id = t.team_id
                 AND tm.user_id = :actor_id AND tm.status = 'active'
           )
@@ -47,11 +48,15 @@ WHERE t.archived_at IS NULL
           t.project_id IS NOT NULL
           AND EXISTS (
               SELECT 1 FROM team_members tm
+              JOIN teams team_scope ON team_scope.id = tm.team_id AND team_scope.status = 'active'
               WHERE tm.team_id = t.team_id
                 AND tm.user_id = :actor_id AND tm.status = 'active'
           )
           AND EXISTS (
               SELECT 1 FROM project_members pm
+              JOIN projects project_scope ON project_scope.id = pm.project_id
+                AND project_scope.team_id = t.team_id
+                AND project_scope.status = 'active'
               WHERE pm.project_id = t.project_id
                 AND pm.user_id = :actor_id AND pm.status = 'active'
           )

@@ -131,5 +131,14 @@ class TaskListScopeTests(unittest.TestCase):
         self.assertEqual([row["task_no"] for row in project_rows], ["TW-1"])
 
 
+
+    def test_archived_team_is_not_visible_to_team_member(self):
+        self.db.execute("UPDATE teams SET status='archived' WHERE id=10")
+        self.assertEqual(self.list_tasks(1), [])
+
+    def test_archived_project_is_not_visible_through_project_scope(self):
+        self.db.execute("UPDATE projects SET status='archived' WHERE id=20")
+        self.assertEqual(self.list_tasks(2), [])
+
 if __name__ == "__main__":
     unittest.main()
