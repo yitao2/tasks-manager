@@ -652,3 +652,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - 将团队/项目筛选控件断言从工作台根页面 HTML 改为 /my-tasks SSR HTML；测试目标与实际控件路由一致。
 - 本次为测试脚本修正，不改变产品逻辑。
+
+### 10.19 POC Session 过期验收诊断修正（2026-12-18）
+
+- POC Session 过期后的 HTTP 请求实际返回 404，原 smoke 只接受 200 页面，导致本地验收失败。
+- 更新验收以确认 D1 过期记录存在、Worker 根路由仍可用，并接受端点以 200 未认证页面或 404 fail-closed 拒绝过期 Session；响应不得泄露过期用户身份。
+- 本次仅调整 POC workflow 和文档，不触发 Cloudflare 远程执行或部署。

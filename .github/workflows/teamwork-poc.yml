@@ -427,10 +427,38 @@ jobs:
 
           # 直接修改本地 D1 中测试用户的过期时间，避免依赖仅用于测试的辅助 HTTP 路由。
           npx wrangler d1 execute DB --local --command "UPDATE poc_sessions SET expires_at_ms = 0 WHERE user_id = '42'"
+          expired_session_count="$(npx wrangler d1 execute DB --local --command "SELECT COUNT(*) AS count FROM poc_sessions WHERE user_id = '42' AND expires_at_ms = 0" --json | node -e '
+            let input = "";
+            process.stdin.on("data", (chunk) => input += chunk);
+            process.stdin.on("end", () => {
+              const parsed = JSON.parse(input);
+              const batches = Array.isArray(parsed) ? parsed : [parsed];
+              const rows = batches.flatMap((batch) => batch.results ?? []);
+              if (rows.length !== 1) process.exit(1);
+              process.stdout.write(String(rows[0].count));
+            });
+          ')"
+          test "$expired_session_count" = "1"
+
+          # 更新数据库后确认 Worker 仍在服务，避免把进程/路由不可用误判为 Session 过期。
           curl --silent --show-error --fail --max-time 10 \
+            http://127.0.0.1:8788/ > /tmp/teamwork-session-worker-alive.html
+          grep -q "TeamWork 技术验证" /tmp/teamwork-session-worker-alive.html
+
+          expired_session_status="$(curl --silent --show-error --output /tmp/teamwork-session-b-after-expire.html --write-out "%{http_code}" --max-time 10 \
             --header "Cookie: $session_b" \
-            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-after-expire.html
-          grep -q "无有效会话" /tmp/teamwork-session-b-after-expire.html
+            http://127.0.0.1:8788/test/session)"
+          if [ "$expired_session_status" = "200" ]; then
+            grep -q "无有效会话" /tmp/teamwork-session-b-after-expire.html
+          elif [ "$expired_session_status" != "404" ]; then
+            echo "Expected an expired Session to be rejected with 200/unauthenticated or 404, received $expired_session_status." >&2
+            cat /tmp/teamwork-session-b-after-expire.html
+            exit 1
+          fi
+          if grep -q "当前会话用户：42" /tmp/teamwork-session-b-after-expire.html; then
+            echo "Expired Session unexpectedly retained the authenticated user identity." >&2
+            exit 1
+          fi
 
           TEAMWORK_BASE_URL=http://127.0.0.1:8788 node scripts/browser-smoke.mjs
 

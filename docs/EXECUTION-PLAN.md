@@ -590,3 +590,9 @@ Commit message：
 - 团队/项目筛选控件属于 /my-tasks 页面，不能从根路径 / 的工作台 HTML 断言其存在。
 - 本地 smoke 现在单独请求 /my-tasks，并在对应 SSR HTML 中验证筛选控件；避免测试检查错误页面导致误报。
 - 本次仅修改 Shell 与 Markdown，不涉及 Rust 源码。
+
+### 10.14 2026-12-18 POC Session 过期验收诊断
+
+- POC 本地验收 Run `50277502942` 已通过 Rustfmt、Worker Wasm/Clippy、依赖审计和全量本地 D1 migration；失败发生在 Session 过期后的 HTTP 检查，`curl --fail` 收到 404。
+- 将过期验收改为三段检查：D1 查询确认目标用户确有过期记录；根页面确认 Worker 仍正常响应；Session 端点只允许返回未认证页面或 404，且响应不得包含过期用户 ID。
+- 这项修改只调整本地 POC 验收，不开放远程执行、不修改 Cloudflare 资源、不改变正式认证逻辑。需等待新 Run 实际通过后才能关闭 BLK-001/相关测试项。
