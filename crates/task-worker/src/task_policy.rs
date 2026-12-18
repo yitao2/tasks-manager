@@ -337,7 +337,7 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         if !(is_admin || is_manager || is_assignee || is_project_reviewer || is_reopen) {
             return Err(TaskPolicyError::Denied);
         }
-        let delegator_id = if is_admin || is_assignee || has_direct_manager_permission {
+        let delegator_id = if is_admin || is_assignee {
             None
         } else if is_reopen {
             reopen_delegator
