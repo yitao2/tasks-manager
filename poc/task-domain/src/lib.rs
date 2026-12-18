@@ -348,6 +348,47 @@ pub struct TaskDraft<'a> {
     pub estimate_minutes: Option<i64>,
 }
 
+/// 任务计划日期字段。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TaskSchedule<'a> {
+    /// 计划开始日期，格式为 YYYY-MM-DD；未指定时为空。
+    pub start_date: Option<&'a str>,
+    /// 当前截止日期，格式为 YYYY-MM-DD；未指定时为空。
+    pub due_date: Option<&'a str>,
+}
+
+/// 任务计划日期校验失败原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TaskScheduleError {
+    /// 计划开始日期格式或取值无效。
+    InvalidStartDate(DateError),
+    /// 截止日期格式或取值无效。
+    InvalidDueDate(DateError),
+    /// 计划开始日期晚于截止日期。
+    StartAfterDueDate,
+}
+
+/// 校验任务计划日期及开始/截止日期顺序。
+///
+/// 日期均先按真实公历日期校验，再利用固定宽度 ISO 日期的字典序比较先后。
+pub fn validate_task_schedule(schedule: &TaskSchedule<'_>) -> Result<(), TaskScheduleError> {
+    if let Some(start_date) = schedule.start_date {
+        validate_iso_date(start_date).map_err(TaskScheduleError::InvalidStartDate)?;
+    }
+
+    if let Some(due_date) = schedule.due_date {
+        validate_iso_date(due_date).map_err(TaskScheduleError::InvalidDueDate)?;
+    }
+
+    if let (Some(start_date), Some(due_date)) = (schedule.start_date, schedule.due_date)
+        && start_date > due_date
+    {
+        return Err(TaskScheduleError::StartAfterDueDate);
+    }
+
+    Ok(())
+}
+
 /// 校验任务创建字段。
 pub fn validate_task_draft(draft: &TaskDraft<'_>) -> Result<(), TaskDraftError> {
     if draft.title.trim().is_empty() {
