@@ -146,8 +146,8 @@
 - 等级：B1（数据模型依赖，不阻塞领域查询、应用服务和 Wasm 编译）
 - 阶段：P0-E
 - 现状：`poc/task-domain/migrations/0001_task_domain.sql` 依赖既有 `users(id)`、`teams(id)`、`projects(id)`。当前账号/组织 D1 migration 尚未冻结和合并；RBAC A/B（BLK-011）仍待决定。
-- 已完成：正式 `crates/task-domain/migrations/0001_task_domain.sql` 仍依赖 users/teams/projects；正式 `crates/identity-domain/migrations/0001_identity.sql` 已建立 users/sessions 基础表并通过 SQLite 约束测试。正式 `crates/task-worker` 中的 D1 TaskRepository 和 SessionRepository 已接入正式 application ports，Wasm 构建/Clippy Run `50217564771` 通过；任务 Batch 原子语义与事件/通知回滚测试通过。
-- 暂缓：将 task migration 接入 Worker 的本地/远程 D1 migration 链；teams/projects/team_members/project_members/RBAC 相关表尚未形成最终迁移顺序；真实 Wrangler D1 端到端写入测试未执行。
+- 已完成：正式 `crates/task-domain/migrations/0001_task_domain.sql` 仍依赖 users/teams/projects；正式 `crates/identity-domain/migrations/0001_identity.sql` 已建立 users/sessions 基础表并通过 SQLite 约束测试。正式 `crates/task-worker` 中的 D1 TaskRepository、SessionRepository 和 SessionRevocationRepository 已接入正式 application ports，Wasm 构建/Clippy Run `50218413550` 通过；任务 Batch 原子语义、事件/审计/通知回滚测试通过。
+- 暂缓：将 task migration 接入 Worker 的本地/远程 D1 migration 链；teams/projects/team_members/project_members/RBAC 相关表尚未形成最终迁移顺序；真实 Wrangler D1 端到端写入测试未执行。users/sessions/audit_logs migration 仅在 SQLite CI 验证，未应用到远程 D1。
 - 原因：不能在任务 migration 中重复创建 users/teams/projects，也不能提前固定与最终 RBAC/成员关系不一致的外键和资源范围。
 - 继续条件：先冻结账号/组织基础表与迁移顺序，再把 task-domain migration 纳入 Worker 本地迁移链；远程 D1 应用仍需用户对具体 migration 明确授权。
 - 影响：当前 D1 Adapter 仅证明 Wasm 编译兼容，不代表真实 D1 表结构和运行时事务验收完成。

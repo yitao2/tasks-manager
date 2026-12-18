@@ -122,19 +122,20 @@
 
 任务创建实现：
 - 主管分配与员工自主创建使用同一个正式应用用例；创建者、来源、负责人和验收策略由服务端授权结果推导。
-- D1 Adapter 在同一 Batch 中写入任务、task.created 事件；主管分配额外写入 task_assigned 站内通知。任一写入失败则整批回滚。
-- SQLite 集成测试覆盖任务编号生成、事件关系、通知收件人、员工自主创建不产生分配通知，以及初始事件失败时整体回滚。
+- D1 Adapter 在同一 Batch 中写入任务、task.created 事件和 audit_logs；主管分配额外写入 task_assigned 站内通知。任一写入失败则整批回滚。
+- SQLite 集成测试覆盖任务编号生成、事件/审计关系、通知收件人、员工自主创建不产生分配通知，以及初始事件或审计写入失败时整体回滚。
 - 任务创建服务测试覆盖授权失败关闭、无负责人拒绝、标题/日期校验和两种创建模式。
 
 身份与账号基础实现：
-- 新增 users/sessions D1 基础迁移，token_hash 使用 32 字节 BLOB，Session 与用户 auth_version 在同一 JOIN 查询快照中读取。
+- 新增 users/sessions/audit_logs D1 基础迁移，token_hash 使用 32 字节 BLOB，Session 与用户 auth_version 在同一 JOIN 查询快照中读取；审计动作/目标类型、外键和 JSON 元数据由 D1 约束。
 - 新增 Session 生命周期与账号创建授权领域规则；团队负责人只能在有效管理且本人仍为成员的团队内创建直属普通成员。
+- Session 单会话/批量撤销均在同一 D1 Batch 中追加审计记录；审计失败时撤销操作整体回滚。
 - Worker D1 Session 查询适配器已接入正式身份应用端口；当前仅完成 Wasm 编译和 Clippy 验证，尚未接入正式登录/任务 API。
 - Session TokenHash 不派生 Debug，避免误进入调试日志。
 
 CI 证据：
-- Product Core Run `50216583317`（commit `91a4b84341c3428ee80bb9b20648e6598ce2834f`）：格式、正式 workspace 测试、Clippy、任务 D1 原子事务测试、身份 D1 schema 测试全部通过。
-- Worker Run `50216639113`（commit `08e841ffd7b93015aa607862ae56b60f7974dd2e`）：默认 Wasm 构建、隔离 Session 测试功能构建、两种构建的 Clippy 全部通过。
+- Product Core Run `50218413542`（commit `54eb56708a8b13e4cdebb0eb67ca19fc561b3433`）：格式、正式 domain/application 测试、Clippy、任务 D1 事务与审计回滚测试、身份/Session/audit_logs D1 schema 测试全部通过。
+- Worker Run `50218413550`（同一 commit）：正式 Worker Wasm 构建和 Clippy 通过。
 - 根目录和 Worker Cargo.lock 已纳入版本控制并启用锁定检查。
 - 新增正式独立运行时 crate `crates/task-worker`（独立 Cargo workspace），包含正式 Topcoat Worker 入口、健康探针，以及 D1 TaskRepository/SessionRepository 适配器；不再依赖 POC Worker 的演示路由。
 - 正式 Worker 当前仅提供 `/health`，没有登录/任务业务 API；不含模拟 Session 测试路由。D1 适配器已在 Wasm 目标编译并通过 Clippy，但尚未接入正式 D1 migration 链或远程数据库。

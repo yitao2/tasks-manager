@@ -214,3 +214,14 @@
 - 原因：目标用户 20–100 人，Access Free 50 用户限制不满足全部规模，Access 对外使用流程也增加员工使用成本；第一版优先无新增席位费用的应用内认证。
 - 风险：应用内认证增加密码存储、防暴力破解、会话安全和账号生命周期维护责任。必须先完成 Workers KDF 实测与独立安全测试；如果 Free 资源无法满足安全参数，评估公司已有 OIDC、外部身份服务或运行环境调整，不降低密码安全参数。
 - 远程发布：认证安全验收完成前维持 Worker 无公网入口；每次远程部署仍需针对指定 commit 单独授权。
+
+
+## DEC-0019：关键业务写入必须与审计记录原子提交
+
+- 日期：2026-12-18
+- 状态：已采用，SQLite 事务测试和正式 Worker Wasm CI 通过
+- 决策：账号、Session、任务等关键业务变更必须在同一 D1 Batch 中写入对应 audit_logs；任何审计写入失败都必须回滚对应业务变更。任务领域的 task_events 继续承载任务历史，audit_logs 负责跨模块安全与管理审计，两者不互相替代。
+- 审计结构：audit_logs 保存 actor_id、action、target_type、target_id、summary、metadata_json 和 created_at；action 与 target_type 使用白名单约束，metadata_json 必须是有效 JSON。
+- 安全边界：metadata_json 只允许写入明确 allowlist 的业务元数据；禁止密码、初始凭据、原始 Session Token、TokenHash、Cookie、密码哈希和密钥进入审计记录或日志。
+- 已实现：任务创建的 task.created 事件、audit_logs 和主管分配通知在同一 Batch 写入；Session 撤销与 session.revoked 审计在同一 Batch 写入。SQLite 测试验证事件/审计失败时任务或 Session 撤销整体回滚。
+- 未完成：账号创建 D1 仓储尚未实现；完成 RBAC schema 决策后，账号、团队成员关系、角色授予与 account.created audit 必须纳入同一原子批次。
