@@ -127,3 +127,86 @@ pub async fn authenticate_current_session(
         }
     }
 }
+
+impl teamwork_identity_application::session_lifecycle::SessionRevocationRepository
+    for D1SessionRepository<'_>
+{
+    async fn revoke_session(
+        &self,
+        user_id: i64,
+        session_id: i64,
+        now: i64,
+    ) -> Result<bool, teamwork_identity_application::session_lifecycle::SessionRevocationRepositoryError>
+    {
+        use teamwork_identity_application::session_lifecycle::SessionRevocationRepositoryError;
+
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| SessionRevocationRepositoryError::Unavailable)?,
+        );
+        let user_id_value = user_id.to_string();
+        let session_id_value = session_id.to_string();
+        let now_value = now.to_string();
+        let user_id = D1Type::Text(user_id_value.as_str());
+        let session_id = D1Type::Text(session_id_value.as_str());
+        let now_value = D1Type::Text(now_value.as_str());
+        let result = db
+            .prepare(
+                "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id = ? AND revoked_at IS NULL AND expires_at > ?",
+            )
+            .bind_refs([&now_value, &user_id, &session_id, &now_value])
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
+            .run()
+            .into_send()
+            .await
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
+        if !result.success() {
+            return Err(SessionRevocationRepositoryError::Unavailable);
+        }
+        let changes = result
+            .meta()
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        Ok(changes > 0)
+    }
+
+    async fn revoke_all_active_sessions(
+        &self,
+        user_id: i64,
+        now: i64,
+    ) -> Result<u64, teamwork_identity_application::session_lifecycle::SessionRevocationRepositoryError>
+    {
+        use teamwork_identity_application::session_lifecycle::SessionRevocationRepositoryError;
+
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| SessionRevocationRepositoryError::Unavailable)?,
+        );
+        let user_id_value = user_id.to_string();
+        let now_value = now.to_string();
+        let user_id = D1Type::Text(user_id_value.as_str());
+        let now_value = D1Type::Text(now_value.as_str());
+        let result = db
+            .prepare(
+                "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?",
+            )
+            .bind_refs([&now_value, &user_id, &now_value])
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
+            .run()
+            .into_send()
+            .await
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?;
+        if !result.success() {
+            return Err(SessionRevocationRepositoryError::Unavailable);
+        }
+        let changes = result
+            .meta()
+            .map_err(|_| SessionRevocationRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        u64::try_from(changes).map_err(|_| SessionRevocationRepositoryError::Unavailable)
+    }
+}
