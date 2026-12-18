@@ -6,7 +6,7 @@
 2. 通过 TaskPolicy 执行服务端 RBAC 与资源范围授权。
 3. 调用 task-domain 校验状态转换和进度不变量。
 4. 从任务快照生成 TaskEvent 草稿。
-5. 通过 TaskRepository 原子提交任务和事件，并使用 version 乐观锁处理并发。
+5. 通过 TaskRepository 原子提交状态变更与事件；通过 TaskProgressRepository 原子提交进度、进展记录与事件，并使用 version 乐观锁处理并发。
 
 ## 当前实现
 
