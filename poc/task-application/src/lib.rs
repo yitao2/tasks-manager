@@ -119,10 +119,7 @@ where
 {
     /// 使用仓储和授权端口创建任务应用服务。
     pub fn new(repository: R, policy: P) -> Self {
-        Self {
-            repository,
-            policy,
-        }
+        Self { repository, policy }
     }
 
     /// 执行带乐观锁的任务状态变更。
@@ -237,8 +234,7 @@ mod tests {
         TaskPolicy, TaskPolicyError, TaskRepository, TaskRepositoryError,
     };
     use teamwork_task_domain::{
-        Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus,
-        TransitionError,
+        Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus, TransitionError,
     };
 
     #[derive(Clone)]
@@ -266,13 +262,14 @@ mod tests {
 
     impl TaskRepository for FakeRepository {
         fn find_task(&self, task_id: i64) -> Result<Option<Task>, TaskRepositoryError> {
-            Ok(self.task.as_ref().filter(|task| task.id == task_id).cloned())
+            Ok(self
+                .task
+                .as_ref()
+                .filter(|task| task.id == task_id)
+                .cloned())
         }
 
-        fn has_previous_completion(
-            &self,
-            _task_id: i64,
-        ) -> Result<bool, TaskRepositoryError> {
+        fn has_previous_completion(&self, _task_id: i64) -> Result<bool, TaskRepositoryError> {
             Ok(self.previous_completion)
         }
 
@@ -361,7 +358,11 @@ mod tests {
         assert_eq!(committed.0, 3);
         assert_eq!(committed.1.status, TaskStatus::Blocked);
         assert_eq!(
-            committed.2.iter().map(|event| event.event_type).collect::<Vec<_>>(),
+            committed
+                .2
+                .iter()
+                .map(|event| event.event_type)
+                .collect::<Vec<_>>(),
             vec![TaskEventType::StatusChanged, TaskEventType::Blocked]
         );
     }
@@ -379,7 +380,10 @@ mod tests {
 
         let events = &service.repository.committed.as_ref().unwrap().2;
         assert_eq!(
-            events.iter().map(|event| event.event_type).collect::<Vec<_>>(),
+            events
+                .iter()
+                .map(|event| event.event_type)
+                .collect::<Vec<_>>(),
             vec![
                 TaskEventType::StatusChanged,
                 TaskEventType::Unblocked,
@@ -411,11 +415,7 @@ mod tests {
             Ok(StatusChangeGrant { can_reopen: false }),
         );
         assert_eq!(
-            denied.change_status(
-                1,
-                request(TaskStatus::InProgress, Some("重新安排")),
-                500
-            ),
+            denied.change_status(1, request(TaskStatus::InProgress, Some("重新安排")), 500),
             Err(TaskApplicationError::InvalidTransition(
                 TransitionError::ReopenForbidden
             ))
@@ -439,24 +439,25 @@ mod tests {
     fn cancelled_reopen_resets_progress_and_records_progress_event() {
         let mut cancelled = task(TaskStatus::Cancelled, 65);
         cancelled.requires_review = true;
-        let mut service = service(
-            cancelled,
-            Ok(StatusChangeGrant { can_reopen: true }),
-        );
+        let mut service = service(cancelled, Ok(StatusChangeGrant { can_reopen: true }));
 
         let updated = service
-            .change_status(
-                1,
-                request(TaskStatus::Todo, Some("重新排期")),
-                500,
-            )
+            .change_status(1, request(TaskStatus::Todo, Some("重新排期")), 500)
             .expect("有权限和原因时可以重新打开已取消任务");
 
         assert_eq!(updated.status, TaskStatus::Todo);
         assert_eq!(updated.progress, 0);
         let events = &service.repository.committed.as_ref().unwrap().2;
-        assert!(events.iter().any(|event| event.event_type == TaskEventType::Reopened));
-        assert!(events.iter().any(|event| event.event_type == TaskEventType::ProgressUpdated));
+        assert!(
+            events
+                .iter()
+                .any(|event| event.event_type == TaskEventType::Reopened)
+        );
+        assert!(
+            events
+                .iter()
+                .any(|event| event.event_type == TaskEventType::ProgressUpdated)
+        );
     }
 
     #[test]
@@ -508,10 +509,7 @@ mod tests {
     fn archived_task_cannot_be_changed() {
         let mut archived = task(TaskStatus::InProgress, 30);
         archived.archived_at = Some(200);
-        let mut service = service(
-            archived,
-            Ok(StatusChangeGrant { can_reopen: false }),
-        );
+        let mut service = service(archived, Ok(StatusChangeGrant { can_reopen: false }));
 
         assert_eq!(
             service.change_status(1, request(TaskStatus::Blocked, None), 500),
@@ -541,8 +539,10 @@ mod tests {
             .expect("再次完成应成功");
 
         let events = &service.repository.committed.as_ref().unwrap().2;
-        assert!(events.iter().any(|event| {
-            event.event_type == TaskEventType::CompletedAgain
-        }));
+        assert!(
+            events
+                .iter()
+                .any(|event| { event.event_type == TaskEventType::CompletedAgain })
+        );
     }
 }
