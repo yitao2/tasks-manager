@@ -6,13 +6,12 @@ use topcoat::{
 };
 
 use crate::{
-    identity_repository::authenticate_current_session,
-    task_policy::D1TaskPolicy,
+    identity_repository::authenticate_current_session, task_policy::D1TaskPolicy,
     task_repository::D1TaskRepository,
 };
 use teamwork_identity_domain::SessionPurpose;
 use teamwork_task_application::{
-    TaskApplicationError, TaskApplicationService, ProgressUpdateRequest, StatusChangeRequest,
+    ProgressUpdateRequest, StatusChangeRequest, TaskApplicationError, TaskApplicationService,
 };
 use teamwork_task_domain::TaskStatus;
 use web_time::{SystemTime, UNIX_EPOCH};
@@ -97,9 +96,7 @@ fn error_response(
     )
 }
 
-fn success_response(
-    task: teamwork_task_domain::Task,
-) -> (StatusCode, Json<TaskMutationResponse>) {
+fn success_response(task: teamwork_task_domain::Task) -> (StatusCode, Json<TaskMutationResponse>) {
     (
         StatusCode::OK,
         Json(TaskMutationResponse {
@@ -176,10 +173,7 @@ pub async fn change_task_status(
             "invalid_task_status",
         ));
     };
-    let mut service = TaskApplicationService::new(
-        D1TaskRepository::new(cx),
-        D1TaskPolicy::new(cx),
-    );
+    let mut service = TaskApplicationService::new(D1TaskRepository::new(cx), D1TaskPolicy::new(cx));
     match service
         .change_status(
             session.user_id,
