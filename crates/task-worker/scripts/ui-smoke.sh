@@ -108,6 +108,9 @@ grep -Fq ".app-shell" "$state_dir/css"
 grep -Fq "/api/analytics/personal" "$state_dir/js"
 grep -Fq '/api/notifications/read"' "$state_dir/js"
 grep -Fq '/api/notifications/read-all"' "$state_dir/js"
+grep -Fq '"/api/tasks"' "$state_dir/js"
+grep -Fq '"/api/tasks/progress"' "$state_dir/js"
+grep -Fq '"/api/teams/"' "$state_dir/js"
 
 for route in /my-tasks /teams /projects /notifications /admin/users /reports /tasks/1; do
   status="$(curl --silent --output "$state_dir/route.html" --write-out "%{http_code}" "$base_url$route")"
