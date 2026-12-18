@@ -12,9 +12,6 @@ use worker::{
 use crate::identity_repository::authenticate_current_session;
 use teamwork_identity_domain::SessionPurpose;
 
-path_param!(team_id: i64);
-path_param!(project_id: i64);
-
 /// 团队目录条目。
 #[derive(Debug, Serialize)]
 pub struct TeamView {
@@ -338,8 +335,8 @@ pub async fn list_team_members(
             ));
         }
     };
-    let team_id = match team_id(cx) {
-        Ok(value) if *value > 0 => *value,
+    let team_id = match path_param::<i64>(cx) {
+        Ok(value) if value > 0 => value,
         _ => return Ok(member_error(StatusCode::BAD_REQUEST, "invalid_team_id")),
     };
     let team_value = team_id.to_string();
@@ -412,8 +409,8 @@ pub async fn list_project_members(
             ));
         }
     };
-    let project_id = match project_id(cx) {
-        Ok(value) if *value > 0 => *value,
+    let project_id = match path_param::<i64>(cx) {
+        Ok(value) if value > 0 => value,
         _ => return Ok(member_error(StatusCode::BAD_REQUEST, "invalid_project_id")),
     };
     let project_value = project_id.to_string();
