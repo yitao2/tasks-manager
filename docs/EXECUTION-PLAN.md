@@ -438,3 +438,14 @@ Commit message：
 3. 新增 `wrangler.jsonc` 和固定版本的 `package.json`，提供 Worker build/dev 与本地 D1 migration/list 命令。
 4. Worker CI 增加 Node 工具安装、Topcoat Cloudflare artifact build、全量本地 D1 migration apply 和 migration ledger 检查。
 5. Worker 配置关闭 workers.dev 和 preview URL；未创建远程数据库、未应用远程迁移、未部署或开放公网。
+
+
+### 9.5 2026-12-18 通知规则决策落地与后续执行队列
+
+1. BLK-015 已不再等待产品决策：第一版仅 D1 站内通知，收件人按 `docs/NOTIFICATION-SPEC.md` 的直接相关人规则确定；不自动通知汇报链，不默认通知所有团队负责人或协作者。
+2. 已更新 `docs/NOTIFICATION-SPEC.md`，冻结通知事件映射、去重、当前用户隔离和原子批次语义；文档提交 `fdcadf1756f71cd677cf6426ab71887fd677a2aa`。
+3. 已更新 `docs/EXECUTION-BLOCKERS.md`，将 BLK-015 改为产品决策关闭、实施待完成，并明确下一工作包；文档提交 `732765ed1bb7c17a0fa1996ff450f8a9c9dd46e9`。
+4. 当前优先级：先审计正式 `crates/task-worker` 任务事件和 D1 Batch 路径，补齐进展、blocked、review、完成、截止日期变化、reopen 的通知收件人映射；随后增加去重、操作者排除、重复收件人合并、禁用用户排除和失败整体回滚测试。
+5. 通知 API 继续按认证上下文限定 recipient：列表、未读数、read-one、read-all 均不得接受客户端指定 recipient_id；随后实现通知中心 UI。上述工作不得以 POC SQL 或文档替代正式 Worker 功能验收。
+6. 并行继续 BLK-008：独立代理授权表/迁移/过期撤销校验、管理角色显式授予，以及 project scope 的 `task:reopen:project` 权限目录和服务端校验。
+7. 每次提交前对所有 Rust 文件执行 `cargo fmt --all`，并在 CI 复核 fmt、测试、Clippy、Wasm build 和本地空库 migration。远程 D1、远程执行和公网开放仍严格逐次授权。
