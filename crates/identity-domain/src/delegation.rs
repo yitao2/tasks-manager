@@ -1,9 +1,18 @@
 //! 限时、范围化且不可转授的权限代理规则。
+
 use crate::authorization::{AuthorizationSnapshot, ResourceScope, ScopedPermission};
 
 /// 判断权限是否属于第一版允许委派的任务操作白名单。
 pub fn is_delegable_permission(permission_key: &str) -> bool {
-    matches!(permission_key, "task:manage" | "task:assign" | "task:assign:project" | "task:reopen" | "task:review" | "task:reopen:project")
+    matches!(
+        permission_key,
+        "task:manage"
+            | "task:assign"
+            | "task:assign:project"
+            | "task:reopen"
+            | "task:review"
+            | "task:reopen:project"
+    )
 }
 
 /// 创建权限代理时的策略失败原因。
@@ -67,12 +76,14 @@ pub fn authorize_delegation(
     let scope = command.scope;
     let starts_at = command.starts_at;
     let expires_at = command.expires_at;
+
     if actor_id <= 0 || delegatee_id <= 0 || actor_id == delegatee_id || now < 0 {
         return Err(DelegationPolicyError::InvalidIdentifier);
     }
     if authorization.user_id != actor_id {
         return Err(DelegationPolicyError::PermissionDenied);
     }
+
     let scope_valid = match scope {
         ResourceScope::Team(id) | ResourceScope::Project(id) => id > 0,
         ResourceScope::Global => false,
@@ -86,20 +97,25 @@ pub fn authorize_delegation(
     if starts_at < now || expires_at <= starts_at {
         return Err(DelegationPolicyError::InvalidTimeWindow);
     }
+
     let delegate_permission = match scope {
         ResourceScope::Team(_) => "permission:delegate",
         ResourceScope::Project(_) => "permission:delegate:project",
         ResourceScope::Global => return Err(DelegationPolicyError::InvalidScope),
     };
-    let has_delegate_permission = authorization.permissions.iter().any(|grant| {
-        grant.permission_key == delegate_permission && grant.scope == scope
-    });
-    let has_target_permission = authorization.permissions.iter().any(|grant| {
-        grant.permission_key == permission_key && grant.scope == scope
-    });
+    let has_delegate_permission = authorization
+        .permissions
+        .iter()
+        .any(|grant| grant.permission_key == delegate_permission && grant.scope == scope);
+    let has_target_permission = authorization
+        .permissions
+        .iter()
+        .any(|grant| grant.permission_key == permission_key && grant.scope == scope);
+
     if !has_delegate_permission || !has_target_permission {
         return Err(DelegationPolicyError::PermissionDenied);
     }
+
     Ok(DelegationDecision {
         delegator_id: actor_id,
         delegatee_id,
@@ -145,7 +161,10 @@ pub enum EffectivePermissionSource {
     /// 用户本人永久角色授予的权限。
     Direct,
     /// 由指定管理者临时代理获得的权限。
-    Delegated { delegator_id: i64 },
+    Delegated {
+        /// 授予代理权限的管理者 ID。
+        delegator_id: i64,
+    },
 }
 
 /// 带来源信息的有效权限。
@@ -171,13 +190,16 @@ pub struct EffectiveAuthorizationSnapshot {
 impl EffectiveAuthorizationSnapshot {
     /// 判断是否在指定 Scope 内拥有权限；全局管理员只能由直接全局授予产生。
     pub fn has_permission(&self, permission_key: &str, target: ResourceScope) -> bool {
-        self.user_id > 0 && (self.permissions.iter().any(|grant| {
-            grant.permission_key == permission_key && grant.scope == target
-        }) || self.permissions.iter().any(|grant| {
-            grant.permission_key == "system:admin"
-                && grant.scope == ResourceScope::Global
-                && grant.source == EffectivePermissionSource::Direct
-        }))
+        self.user_id > 0
+            && (self
+                .permissions
+                .iter()
+                .any(|grant| grant.permission_key == permission_key && grant.scope == target)
+                || self.permissions.iter().any(|grant| {
+                    grant.permission_key == "system:admin"
+                        && grant.scope == ResourceScope::Global
+                        && grant.source == EffectivePermissionSource::Direct
+                }))
     }
 }
 
@@ -190,17 +212,24 @@ pub fn resolve_effective_permissions(
     now: i64,
 ) -> EffectiveAuthorizationSnapshot {
     let mut permissions: Vec<EffectivePermission> = if user_active && user_id > 0 {
-        direct_permissions.iter().map(|grant| EffectivePermission {
-            permission_key: grant.permission_key.clone(),
-            scope: grant.scope,
-            source: EffectivePermissionSource::Direct,
-        }).collect()
+        direct_permissions
+            .iter()
+            .map(|grant| EffectivePermission {
+                permission_key: grant.permission_key.clone(),
+                scope: grant.scope,
+                source: EffectivePermissionSource::Direct,
+            })
+            .collect()
     } else {
         Vec::new()
     };
+
     if user_active && user_id > 0 && now >= 0 {
         for delegation in delegations {
-            let scope_valid = matches!(delegation.scope, ResourceScope::Team(id) | ResourceScope::Project(id) if id > 0);
+            let scope_valid = matches!(
+                delegation.scope,
+                ResourceScope::Team(id) | ResourceScope::Project(id) if id > 0
+            );
             let valid = delegation.delegatee_id == user_id
                 && delegation.delegator_id > 0
                 && delegation.delegator_id != user_id
@@ -214,16 +243,27 @@ pub fn resolve_effective_permissions(
                 && delegation.delegator_membership_active
                 && delegation.delegatee_membership_active
                 && delegation.delegator_holds_direct_permission;
-            if !valid { continue; }
+            if !valid {
+                continue;
+            }
+
             let grant = EffectivePermission {
                 permission_key: delegation.permission_key.clone(),
                 scope: delegation.scope,
-                source: EffectivePermissionSource::Delegated { delegator_id: delegation.delegator_id },
+                source: EffectivePermissionSource::Delegated {
+                    delegator_id: delegation.delegator_id,
+                },
             };
-            if !permissions.contains(&grant) { permissions.push(grant); }
+            if !permissions.contains(&grant) {
+                permissions.push(grant);
+            }
         }
     }
-    EffectiveAuthorizationSnapshot { user_id, permissions }
+
+    EffectiveAuthorizationSnapshot {
+        user_id,
+        permissions,
+    }
 }
 
 #[cfg(test)]
@@ -232,53 +272,116 @@ mod tests {
 
     fn direct() -> Vec<ScopedPermission> {
         vec![
-            ScopedPermission { permission_key: "permission:delegate".into(), scope: ResourceScope::Team(10) },
-            ScopedPermission { permission_key: "task:manage".into(), scope: ResourceScope::Team(10) },
+            ScopedPermission {
+                permission_key: "permission:delegate".into(),
+                scope: ResourceScope::Team(10),
+            },
+            ScopedPermission {
+                permission_key: "task:manage".into(),
+                scope: ResourceScope::Team(10),
+            },
         ]
     }
 
     fn grant() -> DelegationGrant {
         DelegationGrant {
-            delegator_id: 2, delegatee_id: 4, permission_key: "task:manage".into(),
-            scope: ResourceScope::Team(10), starts_at: 100, expires_at: 500, revoked_at: None,
-            delegator_active: true, delegatee_active: true,
-            delegator_membership_active: true, delegatee_membership_active: true,
+            delegator_id: 2,
+            delegatee_id: 4,
+            permission_key: "task:manage".into(),
+            scope: ResourceScope::Team(10),
+            starts_at: 100,
+            expires_at: 500,
+            revoked_at: None,
+            delegator_active: true,
+            delegatee_active: true,
+            delegator_membership_active: true,
+            delegatee_membership_active: true,
             delegator_holds_direct_permission: true,
         }
     }
 
     #[test]
     fn manager_can_delegate_only_direct_permission_within_exact_scope() {
-        let auth = AuthorizationSnapshot { user_id: 2, permissions: direct() };
-        assert!(authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "task:manage".into(), scope: ResourceScope::Team(10), starts_at: 200, expires_at: 400 }, 150).is_ok());
+        let auth = AuthorizationSnapshot {
+            user_id: 2,
+            permissions: direct(),
+        };
+        let allowed = CreateDelegationCommand {
+            delegator_id: 2,
+            delegatee_id: 4,
+            permission_key: "task:manage".into(),
+            scope: ResourceScope::Team(10),
+            starts_at: 200,
+            expires_at: 400,
+        };
+        assert!(authorize_delegation(&auth, &allowed, 150).is_ok());
+
+        let wrong_scope = CreateDelegationCommand {
+            scope: ResourceScope::Team(20),
+            ..allowed
+        };
         assert_eq!(
-            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "task:manage".into(), scope: ResourceScope::Team(20), starts_at: 200, expires_at: 400 }, 150),
+            authorize_delegation(&auth, &wrong_scope, 150),
             Err(DelegationPolicyError::PermissionDenied)
         );
     }
 
     #[test]
     fn global_and_non_allowlisted_permissions_are_rejected() {
-        let auth = AuthorizationSnapshot { user_id: 2, permissions: direct() };
+        let auth = AuthorizationSnapshot {
+            user_id: 2,
+            permissions: direct(),
+        };
+        let global_admin = CreateDelegationCommand {
+            delegator_id: 2,
+            delegatee_id: 4,
+            permission_key: "system:admin".into(),
+            scope: ResourceScope::Team(10),
+            starts_at: 200,
+            expires_at: 400,
+        };
         assert_eq!(
-            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "system:admin".into(), scope: ResourceScope::Team(10), starts_at: 200, expires_at: 400 }, 150),
+            authorize_delegation(&auth, &global_admin, 150),
             Err(DelegationPolicyError::PermissionNotDelegable)
         );
+
+        let global_scope = CreateDelegationCommand {
+            permission_key: "task:manage".into(),
+            scope: ResourceScope::Global,
+            ..global_admin
+        };
         assert_eq!(
-            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "task:manage".into(), scope: ResourceScope::Global, starts_at: 200, expires_at: 400 }, 150),
+            authorize_delegation(&auth, &global_scope, 150),
             Err(DelegationPolicyError::InvalidScope)
         );
     }
 
     #[test]
     fn delegatee_cannot_be_self_and_window_must_be_future_and_nonempty() {
-        let auth = AuthorizationSnapshot { user_id: 2, permissions: direct() };
+        let auth = AuthorizationSnapshot {
+            user_id: 2,
+            permissions: direct(),
+        };
+        let self_delegation = CreateDelegationCommand {
+            delegator_id: 2,
+            delegatee_id: 2,
+            permission_key: "task:manage".into(),
+            scope: ResourceScope::Team(10),
+            starts_at: 200,
+            expires_at: 400,
+        };
         assert_eq!(
-            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 2, permission_key: "task:manage".into(), scope: ResourceScope::Team(10), starts_at: 200, expires_at: 400 }, 150),
+            authorize_delegation(&auth, &self_delegation, 150),
             Err(DelegationPolicyError::InvalidIdentifier)
         );
+
+        let past_start = CreateDelegationCommand {
+            delegatee_id: 4,
+            starts_at: 100,
+            ..self_delegation
+        };
         assert_eq!(
-            authorize_delegation(&auth, &CreateDelegationCommand { delegator_id: 2, delegatee_id: 4, permission_key: "task:manage".into(), scope: ResourceScope::Team(10), starts_at: 100, expires_at: 400 }, 150),
+            authorize_delegation(&auth, &past_start, 150),
             Err(DelegationPolicyError::InvalidTimeWindow)
         );
     }
@@ -287,15 +390,40 @@ mod tests {
     fn delegated_permissions_require_all_current_validity_conditions() {
         let valid = resolve_effective_permissions(4, true, &[], &[grant()], 100);
         assert!(valid.has_permission("task:manage", ResourceScope::Team(10)));
-        assert_eq!(valid.permissions[0].source, EffectivePermissionSource::Delegated { delegator_id: 2 });
+        assert_eq!(
+            valid.permissions[0].source,
+            EffectivePermissionSource::Delegated { delegator_id: 2 }
+        );
+
         let invalids = [
-            DelegationGrant { revoked_at: Some(90), ..grant() },
-            DelegationGrant { expires_at: 100, ..grant() },
-            DelegationGrant { delegator_active: false, ..grant() },
-            DelegationGrant { delegatee_active: false, ..grant() },
-            DelegationGrant { delegator_membership_active: false, ..grant() },
-            DelegationGrant { delegatee_membership_active: false, ..grant() },
-            DelegationGrant { delegator_holds_direct_permission: false, ..grant() },
+            DelegationGrant {
+                revoked_at: Some(90),
+                ..grant()
+            },
+            DelegationGrant {
+                expires_at: 100,
+                ..grant()
+            },
+            DelegationGrant {
+                delegator_active: false,
+                ..grant()
+            },
+            DelegationGrant {
+                delegatee_active: false,
+                ..grant()
+            },
+            DelegationGrant {
+                delegator_membership_active: false,
+                ..grant()
+            },
+            DelegationGrant {
+                delegatee_membership_active: false,
+                ..grant()
+            },
+            DelegationGrant {
+                delegator_holds_direct_permission: false,
+                ..grant()
+            },
         ];
         for invalid in invalids {
             let snapshot = resolve_effective_permissions(4, true, &[], &[invalid], 100);
@@ -308,6 +436,7 @@ mod tests {
         let first = resolve_effective_permissions(4, true, &[], &[grant()], 200);
         let second = resolve_effective_permissions(5, true, &[], &[grant()], 200);
         let inactive = resolve_effective_permissions(4, false, &direct(), &[grant()], 200);
+
         assert!(first.has_permission("task:manage", ResourceScope::Team(10)));
         assert!(!second.has_permission("task:manage", ResourceScope::Team(10)));
         assert!(!inactive.has_permission("task:manage", ResourceScope::Team(10)));
