@@ -6,7 +6,7 @@ use worker::{
 };
 
 use teamwork_task_application::{
-    TaskCreationRepository, TaskProgressRepository, TaskRepository, TaskRepositoryError, NewTask,
+    NewTask, TaskCreationRepository, TaskProgressRepository, TaskRepository, TaskRepositoryError,
 };
 use teamwork_task_domain::{
     Task, TaskEventDraft, TaskPriority, TaskSchedule, TaskSource, TaskStatus, TaskUpdateDraft,
@@ -313,7 +313,6 @@ impl TaskProgressRepository for D1TaskRepository<'_> {
         Ok(updated_task)
     }
 }
-
 
 impl TaskCreationRepository for D1TaskRepository<'_> {
     async fn create_task(&mut self, task: NewTask) -> Result<Task, TaskRepositoryError> {
