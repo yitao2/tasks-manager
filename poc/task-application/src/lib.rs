@@ -438,7 +438,7 @@ mod tests {
         }
     }
 
-    fn task(status: TaskStatus, progress: u8) {
+    fn task(status: TaskStatus, progress: u8) -> Task {
         Task {
             id: 7,
             task_no: "TW-0007".to_owned(),
