@@ -104,10 +104,7 @@ impl ManagerChangeRepository for D1ManagerChangeRepository<'_> {
             let meta = result
                 .meta()
                 .map_err(|_| ManagerChangeRepositoryError::Unavailable)?;
-            changed.push(
-                meta.and_then(|meta| meta.changes)
-                    .unwrap_or_default(),
-            );
+            changed.push(meta.and_then(|meta| meta.changes).unwrap_or_default());
         }
         if changed != [1, 1] {
             return Err(ManagerChangeRepositoryError::Conflict);
