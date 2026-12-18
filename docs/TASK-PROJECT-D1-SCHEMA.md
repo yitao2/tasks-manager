@@ -44,6 +44,8 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 - `idx_tasks_team_updated_id`：团队任务列表的稳定游标排序。
 - `idx_tasks_team_project`：项目进度、项目事件趋势和项目任务列表的团队/项目过滤与更新时间游标排序。
 - `idx_tasks_team_assignee_status`：团队成员当前工作量按 assignee 分组统计。
+
+团队成员工作量和个人工作台统计查询已通过 SQLite migration/query/EXPLAIN CI（Run `50204615757`）；该结果验证查询逻辑和索引选择，不替代 D1 真实数据量下的性能测试。
 - `idx_tasks_project_status`：项目任务列表。
 - `idx_tasks_creator_created`：个人创建任务历史。
 - `idx_task_collaborators_user`：用户参与任务查询。
