@@ -9,6 +9,7 @@ use worker::{
 use teamwork_identity_application::{
     AuthenticatedSession, SessionAuthenticationError, SessionAuthenticationService,
     SessionRepository, SessionRepositoryError, SessionSnapshot,
+    session_lifecycle::{SessionRevocationRepository, SessionRevocationRepositoryError},
 };
 use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, UserStatus};
 
@@ -128,17 +129,14 @@ pub async fn authenticate_current_session(
     }
 }
 
-impl teamwork_identity_application::session_lifecycle::SessionRevocationRepository
-    for D1SessionRepository<'_>
+impl SessionRevocationRepository for D1SessionRepository<'_>
 {
     async fn revoke_session(
         &self,
         user_id: i64,
         session_id: i64,
         now: i64,
-    ) -> Result<bool, teamwork_identity_application::session_lifecycle::SessionRevocationRepositoryError>
-    {
-        use teamwork_identity_application::session_lifecycle::SessionRevocationRepositoryError;
+    ) -> Result<bool, SessionRevocationRepositoryError> {
 
         let db = SendWrapper::new(
             topcoat_cloudflare::env(self.cx)
@@ -176,9 +174,7 @@ impl teamwork_identity_application::session_lifecycle::SessionRevocationReposito
         &self,
         user_id: i64,
         now: i64,
-    ) -> Result<u64, teamwork_identity_application::session_lifecycle::SessionRevocationRepositoryError>
-    {
-        use teamwork_identity_application::session_lifecycle::SessionRevocationRepositoryError;
+    ) -> Result<u64, SessionRevocationRepositoryError> {
 
         let db = SendWrapper::new(
             topcoat_cloudflare::env(self.cx)
