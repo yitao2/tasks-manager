@@ -31,10 +31,10 @@
 - 等级：B1
 - 阶段：P0-A
 - 现状：2026-12-18 已在 Dashboard 确认目标 Worker 与仓库，Build Watch Include 已精确修改为 `DEPLOY-TRIGGER.md`；Exclude 为空；Disable builds=ON（Cloudflare Builds 整体禁用）。
-- 影响：Cloudflare 自动构建当前完全关闭；普通源码 push 和 DEPLOY-TRIGGER.md 修改均不会触发构建。
+- 影响：Cloudflare Builds 当前完全禁用；GitHub Worker POC workflow 也已改为仅 `workflow_dispatch`，普通 push 不会触发 Worker 构建。手动 dispatch 默认只 build/test；只有用户显式勾选 confirm_deploy 才会进入远程部署 job。
 - 可继续工作：所有其他代码、文档和独立 GitHub CI 工作线。
-- 处理：将 Disable builds 保持为启用状态以完全关闭 Cloudflare 自动构建；Build Watch Include 收窄为 `DEPLOY-TRIGGER.md` 作为未来重新启用时的白名单。手动 GitHub Actions 部署链路仍需核验 Secrets 存在性和 workflow 可用性。未触发构建、未部署、未改动其他设置。
-- 验证证据：TinyFish Dashboard run `e3855cee-1fd8-4816-ad5f-33c73b4bb472`，2026-12-18 完成。
+- 处理：将 Disable builds 保持为启用状态；Build Watch Include 收窄为 `DEPLOY-TRIGGER.md`；移除 `.github/workflows/teamwork-poc.yml` 的 push 触发器并设置 cancel-in-progress=false。现在普通 push 不会触发 Cloudflare Build 或 Worker POC GitHub build。手动 workflow_dispatch 默认只构建/测试，部署 job 需要显式 confirm_deploy=true。未触发构建、未部署、未改动 Cloudflare 其他设置。
+- 验证证据：TinyFish Dashboard run `e3855cee-1fd8-4816-ad5f-33c73b4bb472`，2026-12-18 完成；GitHub commit `228feb0` 更新 workflow。
 - 状态：已关闭。
 
 ### BLK-003：GitHub Actions 手动部署 Secrets 可用性未知
