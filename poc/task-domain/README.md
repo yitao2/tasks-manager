@@ -28,6 +28,8 @@
 - 通知查询和索引测试 Run `50205181872` 的 fmt、单测、Clippy、SQLite migration/query/EXPLAIN 全部通过。
 - SQLite migration/query/EXPLAIN 验收 Run `50204615757` 全部通过。
 - 项目任务列表 SQL 查询：强制同时使用 team_id/project_id 双重 scope，支持状态过滤和稳定游标分页。
+- 任务详情 SQL 查询：同时限制 task_id/team_id，允许授权用户查看已归档任务的历史详情。
+- 任务事件历史 SQL 查询：按 created_at/id 双键倒序游标分页，强制通过任务关联校验 team_id，保留已归档任务的审计历史。
 - SQLite `EXPLAIN QUERY PLAN` 验收项目、事件趋势、团队列表和个人工作台查询使用预期索引。
 - 独立集成测试、SQLite migration 测试和统计查询 scope 测试。
 
