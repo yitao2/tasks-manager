@@ -148,6 +148,10 @@
 
 ## 7. 迁移实施约束
 
+- D1 migration 的唯一执行目录为 `crates/task-worker/migrations/`，文件顺序为 `0001_identity.sql`、`0002_organization_rbac.sql`、`0003_task_domain.sql`。
+- Wrangler 配置位于 `crates/task-worker/wrangler.jsonc`，本地数据库命令为 `npm run db:migrate:local` 与 `npm run db:migrations:list:local`。
+- `workers_dev=false`、`preview_urls=false`；本地构建和本地 D1 迁移不等于部署，生产 D1 迁移/部署仍需逐次授权。
+
 - 当前仅为 schema 草案，不能直接应用到既有远程 D1。
 - 先通过 Spec Review 冻结，再由独立测试 Spec 覆盖约束和权限矩阵。
 - 生成 migration 前必须检查现有 POC D1 表结构，避免重名/不兼容。

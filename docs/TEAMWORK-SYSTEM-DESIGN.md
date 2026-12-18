@@ -373,7 +373,7 @@ WHERE id = ? AND version = ?;
 
 用户已明确选择方案 A：`roles / permissions / role_permissions / user_roles` 是唯一角色/权限事实来源；`user_roles` 按 global/team/project scope 授权；`team_members` 和 `project_members` 只表示成员关系；`users` 不持久化 `global_role`，成员表不持久化 role 字段。禁止同时启用两套角色事实来源。
 
-正式本地迁移为 `crates/identity-domain/migrations/0002_organization_rbac.sql`，由 SQLite/CI 测试验证角色 Scope、资源存在性、有效成员关系、权限 Scope 一致性和授权历史保留。远程 D1 尚未应用迁移，仍受单次授权门禁约束。
+正式本地迁移为 `crates/task-worker/migrations/0002_organization_rbac.sql`，由 SQLite/CI 测试验证角色 Scope、资源存在性、有效成员关系、权限 Scope 一致性和授权历史保留。Wrangler 本地迁移与 Worker CI 已使用统一目录完成自动化验证；远程 D1 尚未应用迁移，仍受单次授权门禁约束。
 
 **teams**
 

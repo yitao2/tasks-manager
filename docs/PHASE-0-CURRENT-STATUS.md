@@ -157,10 +157,18 @@ CI 证据：
 ## 7. 2026-12-18 RBAC 方案 A 已冻结
 
 - 用户已明确选择方案 A（统一 RBAC 表作为唯一授权事实来源），见 DEC-0020；BLK-011 已关闭。
-- 新增正式本地迁移 `crates/identity-domain/migrations/0002_organization_rbac.sql`，创建 teams、team_members、projects、project_members、roles、permissions、role_permissions、user_roles。
+- 新增正式本地迁移 `crates/task-worker/migrations/0002_organization_rbac.sql`，创建 teams、team_members、projects、project_members、roles、permissions、role_permissions、user_roles。
 - users 不存 global_role；team_members/project_members 不存 role；授权统一由 user_roles 的 global/team/project scope 表达。
 - Migration 通过 SQLite 触发器验证角色 Scope、有效团队/项目和成员关系；角色权限映射的 Scope 必须一致。系统管理员角色不会被 migration 自动授予。
 - 新增组织/RBAC SQLite 集成测试，并纳入 Product Core CI。
 - 仅完成本地/CI schema 验证，未对 Cloudflare 远程 D1 执行 migration，也未部署或开放公网。
 - 新增正式 `AuthorizationSnapshot`、默认拒绝的资源范围权限判定与 `AuthorizationService`；新增 Worker `D1AuthorizationRepository`，从 user_roles/roles/role_permissions/permissions 读取授权，并在 team/project scope 下强制关联有效成员关系。
 - Product Core 与 Worker CI 正在验证该批实现；后续继续账号创建 D1 原子仓储、角色授予/撤销用例和任务 migration runner。
+
+
+## 8. 2026-12-18 Wrangler 与完整本地 D1 初始化
+
+- D1 migration 已统一到 `crates/task-worker/migrations/`，按 0001 identity、0002 organization/RBAC、0003 task domain 顺序执行。
+- `crates/task-worker/wrangler.jsonc` 提供 DB 绑定、migration 目录和 Topcoat Cloudflare build 配置；`package.json` 提供本地 dev/build/migrate/list 命令。
+- Worker CI 已增加 npm tooling、Topcoat Worker artifact build、空本地 D1 全量 migration apply 与 migration ledger 验证。
+- 本地迁移和 CI 验证不触及 Cloudflare 远程 D1；`workers_dev=false`、`preview_urls=false`，未部署和未开放公网。

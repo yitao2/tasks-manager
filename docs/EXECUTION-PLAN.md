@@ -411,9 +411,18 @@ Commit message：
 ### 9.2 2026-12-18 RBAC 方案 A 落地
 
 1. 用户明确选择方案 A：统一 RBAC 表为唯一授权事实来源。
-2. 新增 `crates/identity-domain/migrations/0002_organization_rbac.sql`，建立 teams/team_members/projects/project_members 与 roles/permissions/role_permissions/user_roles。
+2. 新增 `crates/task-worker/migrations/0002_organization_rbac.sql`，建立 teams/team_members/projects/project_members 与 roles/permissions/role_permissions/user_roles。
 3. 成员表不包含角色字段，users 不包含 global_role；角色只能由 user_roles 在 global/team/project scope 下授予。
 4. SQLite 触发器检查角色与 scope 一致、团队/项目存在且有效成员才能获得对应范围角色；role_permissions 也强制 scope 一致。
 5. 系统角色/权限目录通过 migration seed，未自动授予 system_admin；账号创建及角色授予仍须应用层授权和审计。
 6. 新增 `test_organization_rbac_migration.py` 覆盖 scope、唯一活动授权、撤销后重授、成员关系独立、跨团队与项目成员边界。
 7. 下一工作包：完成正式 RBAC 查询仓储与授权上下文构造；随后接入账号创建 D1 原子仓储。任务 Worker 本地 migration runner 与 API/UI 继续并行。
+
+
+### 9.3 统一 D1 迁移与正式 Worker 工程
+
+1. 将身份、组织/RBAC、任务三组 SQL 统一为 `crates/task-worker/migrations/0001_identity.sql`、`0002_organization_rbac.sql`、`0003_task_domain.sql`，删除领域 crate 中重复迁移副本，避免 Wrangler 执行目录与测试目录分叉。
+2. 身份、RBAC、任务事务测试统一读取 Worker migration 目录；任务事务测试改为按 0001→0002→0003 初始化真实完整 schema，不再手工伪造 teams/projects 表。
+3. 新增 `wrangler.jsonc` 和固定版本的 `package.json`，提供 Worker build/dev 与本地 D1 migration/list 命令。
+4. Worker CI 增加 Node 工具安装、Topcoat Cloudflare artifact build、全量本地 D1 migration apply 和 migration ledger 检查。
+5. Worker 配置关闭 workers.dev 和 preview URL；未创建远程数据库、未应用远程迁移、未部署或开放公网。

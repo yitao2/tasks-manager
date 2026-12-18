@@ -40,3 +40,20 @@
 - B2 普通实现问题由执行过程自行修复，不要求用户介入。
 - B1 产品/数据模型决策先提供选项和推荐，非依赖工作继续推进。
 - B0 远程部署、凭据、权限或资源变更必须单独获得用户授权。
+
+
+## 正式 Worker 本地开发
+
+工作目录：`crates/task-worker`
+
+```bash
+npm install
+npm run build
+npm run db:migrate:local
+npm run db:migrations:list:local
+npm run dev
+``
+
+- D1 migration 顺序：`migrations/0001_identity.sql` → `0002_organization_rbac.sql` → `0003_task_domain.sql`。
+- `wrangler.jsonc` 关闭 workers.dev 与 preview URL；以上命令只操作本地 Worker 和本地 D1。
+- 不要使用 `--remote`，除非已获得针对具体迁移/部署的单次明确授权。

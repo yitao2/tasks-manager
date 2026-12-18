@@ -240,5 +240,5 @@
   - 角色授予采用可撤销记录；撤销后允许重新授予，但不覆盖历史。
   - 系统管理员角色不由 migration 自动授予任何用户，必须经受保护的初始化/高权限流程。
 - 初始系统角色：system_admin、employee、team_leader、team_member、project_leader、project_member。角色权限采用 migration seed；第一版不提供自定义角色 UI。
-- 验证：`crates/identity-domain/migrations/0002_organization_rbac.sql` 与 `test_organization_rbac_migration.py` 覆盖唯一事实来源、Scope 一致性、有效成员前置条件、唯一活动授予、撤销后重授、成员关系独立及多团队成员。
+- 验证：`crates/task-worker/migrations/0002_organization_rbac.sql` 与 `test_organization_rbac_migration.py` 覆盖唯一事实来源、Scope 一致性、有效成员前置条件、唯一活动授予、撤销后重授、成员关系独立及多团队成员。
 - 安全边界：远程 D1 migration 仍需单次明确授权；本决策不授权部署、公网开放或远程数据库变更。
