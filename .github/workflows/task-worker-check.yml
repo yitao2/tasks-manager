@@ -45,6 +45,10 @@ jobs:
         working-directory: poc/topcoat-worker
         run: cargo check --locked --target wasm32-unknown-unknown
 
+      - name: Check isolated Session test routes
+        working-directory: poc/topcoat-worker
+        run: cargo check --locked --target wasm32-unknown-unknown --features poc-session-tests
+
       - name: Run Worker Wasm Clippy
         working-directory: poc/topcoat-worker
         run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
