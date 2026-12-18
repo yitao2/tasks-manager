@@ -214,3 +214,11 @@
 - 主管分配任务的“主管”判定应使用显式权限 + team scope，不应直接以 manager_id 推导全部业务权限。
 - 通知写入与任务事务的具体失败语义，需结合 D1 batch 能力验证。
 - cancelled/done reopen 的具体角色范围需在 RBAC Spec 冻结时确定；未冻结前实现不得自行放宽。
+
+
+## 任务详情与历史查询 API（2026-12-18）
+
+- `GET /api/tasks/{task_id}`：返回任务详情、团队/项目名称、创建人和负责人信息；SQL 层按当前用户 active 状态、成员关系和 RBAC scope 过滤。无权限与不存在统一返回 404。
+- `POST /api/tasks/events/query`：查询不可变任务事件历史，支持 `before_id` 游标与 1–100 条分页；事件包含实际操作者与代理授权人信息。
+- `POST /api/tasks/updates/query`：查询进度更新内容、阻塞原因和下一步计划，支持相同的 ID 游标分页。
+- 历史查询先验证任务可见性，再读取对应事件/更新；事件和进度历史均在 SQL 层重复执行 scope 过滤，不能仅依赖前置检查。

@@ -232,3 +232,12 @@
 - Rustfmt Auto Fix 已在 commit `ce75a6aea2fb92fbef7ee41d4794203c7cc76205` 成功完成。
 - 由于格式化自动提交触发 GitHub 的 workflow approval gate，最新 Worker runs 显示 `action_required`；在下一次用户提交触发新的 PR checks 后复验。
 - 不涉及用户决策；不合并、不部署。
+
+
+### BLK-019：任务详情与历史查询 Worker 验证（待最新 CI）
+
+- 实现：`GET /api/tasks/{task_id}`、`POST /api/tasks/events/query`、`POST /api/tasks/updates/query`。
+- SQL：任务详情、事件历史和进度历史均重复执行 scope 过滤；事件展示 actor/delegator 来源；ID 游标分页限制 1–100。
+- Product Core：commit `9093543dc558a1140d3f7a720acffabbb558cd4b` 已通过 SQL 回归。
+- Worker：Wasm/Clippy 已通过；Topcoat artifact 与完整 D1 migration ledger 待当前运行结束。
+- 状态：技术验证项，不需要用户决策。

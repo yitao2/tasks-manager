@@ -489,3 +489,13 @@ Commit message：
 - 新增 SQLite 事务测试：直属上级更新与审计事件同事务提交。
 - 新增失败回滚测试：环检测拒绝更新时，manager_id 与审计表均不产生部分写入。
 - Product Core 最新提交 `10b68aa1c722f9efa1d25a10b3622bedb6bdbe27` 已通过；Worker 在格式化修复提交 `ce75a6aea2fb92fbef7ee41d4794203c7cc76205` 后需要重新触发完整验证。
+
+
+### 9.8 任务详情与历史查询闭环
+
+- 新增 `task_detail.sql`、`task_events.sql`、`task_updates.sql`。
+- 新增正式 Worker API：`GET /api/tasks/{task_id}`、`POST /api/tasks/events/query`、`POST /api/tasks/updates/query`。
+- 任务详情/事件/进度历史统一使用 active user、active team、team/project membership 和 RBAC scope 过滤；未授权与不存在任务统一 404。
+- 事件历史保留实际操作者与代理人来源；进度更新历史包含内容、阻塞和下一步计划。
+- SQL 回归测试覆盖团队负责人读取项目任务、项目成员 scope 隔离、跨项目拒绝、事件代理来源和游标分页。
+- Product Core 在 commit `9093543dc558a1140d3f7a720acffabbb558cd4b` 通过；Worker Wasm/Clippy 已通过，Topcoat artifact 与全量 D1 migration ledger 仍在验证。

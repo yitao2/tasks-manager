@@ -275,7 +275,7 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 
 ## 直属上级调整 API（2026-12-18）
 
-- 系统管理员可通过 `PATCH /api/users/{user_id}/manager` 调整直属上级；请求体提供 `manager_id`（空值表示调整为组织根节点）和可选原因。
+- 系统管理员可通过 `PATCH /api/users/{user_id}/manager` 调整直属上级；设置新上级时提供正整数 `manager_id`，明确清空上级时必须提供 `clear_manager: true` 且 `manager_id: null`，避免字段缺失被误解为清空。
 - 服务端从 Session 解析操作者，并要求全局 `user:change_manager` 权限；客户端不能指定操作者或绕过权限。
 - 服务层加载有效用户汇报关系，调用领域层环检测；D1 写入再次通过触发器校验经理必须 active、不能指向自身后代。
 - 直属上级更新与 `manager_change_events` 不可变审计记录在同一 D1 Batch 中原子提交。
