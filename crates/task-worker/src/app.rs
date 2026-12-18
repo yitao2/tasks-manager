@@ -1,12 +1,30 @@
+use serde::{Deserialize, Serialize};
 use topcoat::{
     Result,
     asset::{AssetConfig, RouterBuilderAssetExt},
     context::Cx,
     cookie::RouterBuilderCookieExt,
-    router::{Router, RouterBuilderDiscoverExt, module_router, page},
+    router::{
+        Router, RouterBuilderDiscoverExt, StatusCode, content::Json, module_router, page, route,
+    },
     runtime::RouterBuilderRuntimeExt,
     session::{RouterBuilderSessionExt, SessionConfig},
     view::{View, view},
+};
+use web_time::{SystemTime, UNIX_EPOCH};
+
+use teamwork_identity_application::{
+    authorization::AuthorizationRepository,
+    role_management::{RoleManagementError, RoleManagementService},
+};
+use teamwork_identity_domain::{
+    SessionPurpose,
+    authorization::ResourceScope,
+};
+use crate::{
+    authorization_repository::D1AuthorizationRepository,
+    identity_repository::authenticate_current_session,
+    role_repository::D1RoleManagementRepository,
 };
 
 /// 构建正式 TeamWork Worker 路由器。
@@ -31,4 +49,199 @@ pub async fn health(cx: &Cx) -> Result<impl View> {
             <body><main><h1>"ok"</h1></main></body>
         </html>
     })
+}
+
+
+#[derive(Deserialize)]
+struct RoleChangeRequest {
+    target_user_id: i64,
+    role_key: String,
+    scope_type: String,
+    scope_id: i64,
+}
+
+#[derive(Serialize)]
+struct ApiResponse {
+    ok: bool,
+    error: Option<&'static str>,
+}
+
+#[derive(Serialize)]
+struct PermissionView {
+    permission_key: String,
+    scope_type: &'static str,
+    scope_id: Option<i64>,
+}
+
+#[derive(Serialize)]
+struct PermissionList {
+    permissions: Vec<PermissionView>,
+}
+
+fn now_ms() -> i64 {
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    i64::try_from(millis).unwrap_or(i64::MAX)
+}
+
+fn api_error(status: StatusCode, error: &'static str) -> (StatusCode, Json<ApiResponse>) {
+    (
+        status,
+        Json(ApiResponse {
+            ok: false,
+            error: Some(error),
+        }),
+    )
+}
+
+fn api_success() -> (StatusCode, Json<ApiResponse>) {
+    (
+        StatusCode::OK,
+        Json(ApiResponse {
+            ok: true,
+            error: None,
+        }),
+    )
+}
+
+fn role_scope(input: &RoleChangeRequest) -> Option<ResourceScope> {
+    match input.scope_type.as_str() {
+        "team" => Some(ResourceScope::Team(input.scope_id)),
+        "project" => Some(ResourceScope::Project(input.scope_id)),
+        _ => None,
+    }
+}
+
+async fn change_role(
+    cx: &Cx,
+    input: RoleChangeRequest,
+    revoke: bool,
+) -> Result<(StatusCode, Json<ApiResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return Ok(api_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
+        Err(_) => return Ok(api_error(StatusCode::SERVICE_UNAVAILABLE, "authentication_unavailable")),
+    };
+    let Some(scope) = role_scope(&input) else {
+        return Ok(api_error(StatusCode::BAD_REQUEST, "invalid_scope"));
+    };
+    let mut service = RoleManagementService::new(
+        D1AuthorizationRepository::new(cx),
+        D1RoleManagementRepository::new(cx),
+    );
+    let result = if revoke {
+        service
+            .revoke(
+                session.user_id,
+                input.target_user_id,
+                &input.role_key,
+                scope,
+                now_ms(),
+            )
+            .await
+    } else {
+        service
+            .grant(
+                session.user_id,
+                input.target_user_id,
+                &input.role_key,
+                scope,
+                now_ms(),
+            )
+            .await
+    };
+    match result {
+        Ok(()) => Ok(api_success()),
+        Err(RoleManagementError::InvalidIdentifier | RoleManagementError::UnsupportedRole) => {
+            Ok(api_error(StatusCode::BAD_REQUEST, "invalid_role_request"))
+        }
+        Err(RoleManagementError::Forbidden) => {
+            Ok(api_error(StatusCode::FORBIDDEN, "permission_denied"))
+        }
+        Err(RoleManagementError::Conflict) => {
+            Ok(api_error(StatusCode::CONFLICT, "role_assignment_conflict"))
+        }
+        Err(
+            RoleManagementError::InvalidAuthorizationContext
+            | RoleManagementError::StorageUnavailable,
+        ) => Ok(api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "authorization_unavailable",
+        )),
+    }
+}
+
+/// 返回当前已认证用户的有效 RBAC 权限快照。
+#[route(GET "/api/me/permissions")]
+pub async fn my_permissions(cx: &Cx) -> Result<(StatusCode, Json<PermissionList>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok((
+                StatusCode::UNAUTHORIZED,
+                Json(PermissionList {
+                    permissions: Vec::new(),
+                }),
+            ));
+        }
+        Err(_) => {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(PermissionList {
+                    permissions: Vec::new(),
+                }),
+            ));
+        }
+    };
+    let snapshot = match D1AuthorizationRepository::new(cx)
+        .load_authorization(session.user_id)
+        .await
+    {
+        Ok(snapshot) => snapshot,
+        Err(_) => {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(PermissionList {
+                    permissions: Vec::new(),
+                }),
+            ));
+        }
+    };
+    let permissions = snapshot
+        .permissions
+        .into_iter()
+        .map(|permission| {
+            let (scope_type, scope_id) = match permission.scope {
+                ResourceScope::Global => ("global", None),
+                ResourceScope::Team(id) => ("team", Some(id)),
+                ResourceScope::Project(id) => ("project", Some(id)),
+            };
+            PermissionView {
+                permission_key: permission.permission_key,
+                scope_type,
+                scope_id,
+            }
+        })
+        .collect();
+    Ok((StatusCode::OK, Json(PermissionList { permissions })))
+}
+
+/// 在服务端授权范围内授予团队或项目角色。
+#[route(POST "/api/roles/grant")]
+pub async fn grant_role(
+    cx: &Cx,
+    Json(input): Json<RoleChangeRequest>,
+) -> Result<(StatusCode, Json<ApiResponse>)> {
+    change_role(cx, input, false).await
+}
+
+/// 在服务端授权范围内撤销团队或项目角色。
+#[route(POST "/api/roles/revoke")]
+pub async fn revoke_role(
+    cx: &Cx,
+    Json(input): Json<RoleChangeRequest>,
+) -> Result<(StatusCode, Json<ApiResponse>)> {
+    change_role(cx, input, true).await
 }
