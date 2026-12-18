@@ -119,7 +119,8 @@ CREATE TABLE notifications (
             'task_review_requested',
             'task_review_returned',
             'task_completed',
-            'task_due_date_changed'
+            'task_due_date_changed',
+            'task_reopened'
         )
     ),
     read_at INTEGER,
