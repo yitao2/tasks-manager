@@ -14,8 +14,8 @@ topcoat-cloudflare = "=0.2.0"
 worker = { version = "=0.8.7", features = ["http", "d1"] }
 wasm-bindgen = "0.2"
 serde = { version = "1", features = ["derive"] }
-teamwork-task-application = { path = "../task-application" }
-teamwork-task-domain = { path = "../task-domain" }
+teamwork-task-application = { path = "../../crates/task-application" }
+teamwork-task-domain = { path = "../../crates/task-domain" }
 web-time = "1"
 
 [features]
