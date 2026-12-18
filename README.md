@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**Phase 0：远程验收进行中。** 本地 Rust/Wasm、SSR、D1 CRUD/Batch、Session、用户隔离、Token 并发轮换、Playwright 浏览器交互和备份恢复 POC 已通过。Cloudflare Worker 已私有部署，远程 API/D1 行为、平台 CPU/并发指标和正式身份认证尚未验收。详见[当前远程状态](docs/PHASE-0-CURRENT-STATUS.md)。
+**Phase 0：认证与业务领域基础建设中。** 任务领域与账号领域已有独立 Rust POC 和 CI；认证 KDF 已通过本地/CI 正确性与 Wasm 构建，但尚未完成 Workers 实际 CPU/内存验收。Cloudflare Worker 保持无公网入口；Build Watch 已改为仅匹配仓库根目录 `DEPLOY-TRIGGER.md`，普通源码提交不会触发 Cloudflare Build。详见[当前状态](docs/PHASE-0-CURRENT-STATUS.md)。
 
 ## 文档
 
