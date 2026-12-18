@@ -568,3 +568,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 最新代码：`191e4e75dfc707694f88ce82d01a8246156367c5`。Rustfmt Run `50266888299` 成功；Product Core Run `50266888323` 成功；Product Worker Run `50266888339` 成功，包含 Wasm 编译、Clippy、Topcoat Cloudflare artifact、全量 D1 migrations 和 migration ledger。
 - 追加本地 Wrangler UI smoke test：启动本地 Worker，验证根页面、七个核心页面路由以及内容哈希 CSS/JS 资源均可返回；该 smoke test 在本次提交后由 CI 执行。
 - 尚未完成浏览器交互 E2E、真实 Cloudflare KDF 资源测量、远程部署和生产数据迁移。
+### 10.8 2026-12-18 站内通知写操作 UI 接入
+
+- 通知 API 已有 `POST /api/notifications/read` 与 `POST /api/notifications/read-all`，服务端从有效 Session 解析 recipient，不接受客户端指定接收人；SQL 仅更新当前用户的通知。
+- 通知中心前端现在为未读通知提供单条“标记已读”操作，并提供“全部标记为已读”；成功后刷新通知列表和未读数量，失败时保留明确错误状态。
+- 写请求通过 `credentials: same-origin` 发送 JSON；Topcoat 0.9 Router 默认启用全局 OriginPolicy，对跨站状态变更请求返回 403。没有为通知路由添加 Origin 豁免，也没有关闭 Origin 验证。
+- 本地 UI smoke test 新增对单条/全部已读 API 路径的静态资源断言。该检查尚未由本次提交后的最新 Worker CI 执行；浏览器交互 E2E 仍待完成。
+- 认证/KDF 门禁未关闭前，不会伪造 Session 或开放真实员工使用；此 UI 只在存在有效 Session 时才能成功执行写操作。
+- 同步增加 `.github/workflows/auth-benchmark-remote.yml`，用于用户授权后的 Wrangler Remote Dev 合成数据验证；工作流默认不运行，需手动 dispatch 并显式确认。
+- KDF 远程执行授权已收到；远程 Worker 尚未启动，Cloudflare CPU/内存测量尚无结果。
