@@ -31,6 +31,8 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 `poc/topcoat-worker/src/task_repository.rs` 已实现 async `D1TaskRepository`：按 ID 读取任务、查询首次完成历史，并通过 D1 Batch 提交状态更新与事件。UPDATE 使用 `WHERE id=? AND version=? AND archived_at IS NULL`；每条事件使用 `INSERT ... SELECT ... WHERE changes()=1`，确保只有前一条写入实际影响一行时才追加事件，避免并发旧版本请求仅凭 version+1 条件误写事件。事件写入失败必须使 Batch 整体回滚。该适配器已通过 Worker Wasm cargo check 与 Clippy（Run `50203953388`），并通过 SQLite 版本守卫/回滚语义测试（Run `50203953266`）；尚未在本地 Wrangler D1/真实 Workers 运行时执行端到端验证。
 
+通知列表/未读数量/标记已读查询分别位于 `poc/task-domain/queries/notification_list.sql`、`notification_unread_count.sql` 和 `notification_mark_read.sql`。所有查询从认证上下文取得 recipient_id；标记已读同时限制 notification id、recipient_id 和 read_at IS NULL，零行统一表示已读或不属于当前用户。通知列表与未读数分别使用 recipient-created、recipient-read-created 索引。
+
 团队成员工作量查询位于 `poc/task-domain/queries/team_member_workload.sql`，必须传入已授权 team_id；仅统计未归档且未完成/未取消任务，按 assignee 汇总估算工时与状态分布。索引 `idx_tasks_team_assignee_status` 支持团队过滤和成员分组。
 
 团队任务列表查询位于 `poc/task-domain/queries/team_task_list.sql`，固定使用 `updated_at DESC, id DESC` 游标排序；调用方只能传入已授权 team_id 和经过白名单验证的 status。不同排序方式必须选择独立静态 SQL，不得拼接用户输入作为 ORDER BY。
