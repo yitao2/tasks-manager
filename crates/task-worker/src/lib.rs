@@ -26,5 +26,7 @@ pub mod task_policy;
 pub mod task_read_api;
 /// D1 任务仓储适配器。
 pub mod task_repository;
+/// Topcoat 产品页面与基础应用壳。
+pub mod ui;
 
 topcoat_cloudflare::entrypoint!(app::router);
