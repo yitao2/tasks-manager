@@ -88,7 +88,7 @@
 | 账号与上下级 | `docs/ACCOUNT-MANAGEMENT-DESIGN.md`；总体设计已同步团队负责人创建规则 | 设计已提交 |
 | 任务/项目领域 | `docs/TASK-PROJECT-DOMAIN-SPEC.md` | 初版待评审，存在 BLK-008 产品规则 | 
 | 任务 D1 Schema | `docs/TASK-PROJECT-D1-SCHEMA.md` 与隔离 SQL migration | SQLite CI 验证中，未应用远程 D1 |
-| 任务领域纯 Rust crate | `poc/task-domain`：状态机、进度、真实日期、任务草稿与计划日期校验；SQLite migration 加入开始/截止日期顺序 CHECK 约束及集成测试 | 基线 Run `50036155916` 通过；本轮新增测试触发过一次 rustfmt 失败并已修复，最新 Runs `50197892134`、`50197903942` 尚在队列/执行中，需以最终结果为准 |
+| 任务领域纯 Rust crate | `poc/task-domain`：状态机、进度、日期与计划顺序校验、TaskReopened 通知标识、累计阻塞时长计算；SQLite migration 加入日期顺序 CHECK 和 reopened 通知白名单 | 日期顺序扩展 Run `50197903942` 已通过 fmt/单测/Clippy/SQLite migration；阻塞时长与 reopened 通知扩展出现 rustfmt 失败，已根据日志修复，最新 Run `50198347444` 等待执行 |
 | 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | scrypt API 编译问题已修复；新 CI 排队中；Run `50035416632`：锁定 Cargo/npm 依赖、native tests、Wasm Clippy、PBKDF2 Web Crypto 参考向量、worker-build Wasm artifact 全部通过；尚无真实 Workers CPU/内存结论 |
 
 当前任务领域 crate 只实现纯状态机和进度不变量，不含 D1、身份授权或 HTTP API；不能视为任务管理功能已经完成。
