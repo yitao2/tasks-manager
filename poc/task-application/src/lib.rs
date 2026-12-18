@@ -279,7 +279,10 @@ mod tests {
                 .cloned())
         }
 
-        async fn has_previous_completion(&self, _task_id: i64) -> Result<bool, TaskRepositoryError> {
+        async fn has_previous_completion(
+            &self,
+            _task_id: i64,
+        ) -> Result<bool, TaskRepositoryError> {
             Ok(self.previous_completion)
         }
 
@@ -384,13 +387,8 @@ mod tests {
             Ok(StatusChangeGrant { can_reopen: false }),
         );
 
-        let updated = run_change_status(
-            &mut service,
-            1,
-            request(TaskStatus::Blocked, None),
-            500,
-        )
-        .expect("合法状态变更应成功");
+        let updated = run_change_status(&mut service, 1, request(TaskStatus::Blocked, None), 500)
+            .expect("合法状态变更应成功");
 
         assert_eq!(updated.status, TaskStatus::Blocked);
         assert_eq!(updated.version, 4);
@@ -416,13 +414,8 @@ mod tests {
             Ok(StatusChangeGrant { can_reopen: false }),
         );
 
-        run_change_status(
-            &mut service,
-            1,
-            request(TaskStatus::Cancelled, None),
-            500,
-        )
-        .expect("阻塞任务可以取消");
+        run_change_status(&mut service, 1, request(TaskStatus::Cancelled, None), 500)
+            .expect("阻塞任务可以取消");
 
         let events = &service.repository.committed.as_ref().unwrap().2;
         assert_eq!(
@@ -656,13 +649,8 @@ mod tests {
             },
         );
 
-        run_change_status(
-            &mut service,
-            1,
-            request(TaskStatus::Done, None),
-            500,
-        )
-        .expect("再次完成应成功");
+        run_change_status(&mut service, 1, request(TaskStatus::Done, None), 500)
+            .expect("再次完成应成功");
 
         let events = &service.repository.committed.as_ref().unwrap().2;
         assert!(
