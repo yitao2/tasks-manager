@@ -30,11 +30,13 @@ class TaskCreationTransactionTests(unittest.TestCase):
             "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) "
             "VALUES (20, 10, 'alpha', '项目 Alpha', 1, 100, 100)"
         )
-        self.db.execute(
-            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, 2, 100)"
+        self.db.executemany(
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, ?, 100)",
+            [(1,), (2,)],
         )
-        self.db.execute(
-            "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (20, 2, 100)"
+        self.db.executemany(
+            "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (20, ?, 100)",
+            [(1,), (2,)],
         )
         self.db.execute(
             "INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at) "
@@ -284,8 +286,12 @@ class TaskCreationTransactionTests(unittest.TestCase):
             self.insert_minimal_task(team_id=10, project_id=21)
 
     def test_task_insert_rejects_assignee_without_active_team_membership(self):
+        self.db.execute(
+            "UPDATE team_members SET status='inactive', left_at=200 "
+            "WHERE team_id=10 AND user_id=2"
+        )
         with self.assertRaisesRegex(sqlite3.IntegrityError, "active team member"):
-            self.insert_minimal_task(team_id=10, project_id=None, assignee_id=1)
+            self.insert_minimal_task(team_id=10, project_id=None, assignee_id=2)
 
     def test_task_insert_rejects_assignee_without_active_project_membership(self):
         self.db.execute(
