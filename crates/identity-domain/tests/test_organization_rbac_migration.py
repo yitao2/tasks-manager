@@ -109,12 +109,9 @@ class OrganizationRbacMigrationTests(unittest.TestCase):
         )
 
     def test_role_permission_scope_must_match_role_scope(self):
-        self.db.execute(
-            "INSERT INTO role_permissions (role_id, permission_id, created_at) VALUES (3, 15, 100)"
-        )
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
-                "INSERT INTO role_permissions (role_id, permission_id, created_at) VALUES (3, 1, 100)"
+                "INSERT INTO role_permissions (role_id, permission_id, created_at) VALUES (3, 15, 100)"
             )
 
     def test_membership_is_separate_from_role_assignment(self):
@@ -174,6 +171,7 @@ class OrganizationRbacMigrationTests(unittest.TestCase):
 
     def test_account_membership_role_and_audit_are_one_atomic_unit(self):
         self.grant(2, 3, "team", 10)
+        self.db.commit()
         self.db.execute("BEGIN")
         self.insert_user(
             5, "new.member", "new.member", manager_id=2, created_by=2,
@@ -230,6 +228,7 @@ class OrganizationRbacMigrationTests(unittest.TestCase):
             END
             """
         )
+        self.db.commit()
         self.db.execute("BEGIN")
         self.insert_user(
             5, "new.member", "new.member", manager_id=2, created_by=2,

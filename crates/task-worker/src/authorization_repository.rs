@@ -30,7 +30,9 @@ struct AuthorizationRow {
     permission_grants: Option<String>,
 }
 
-fn convert_row(row: AuthorizationRow) -> Result<AuthorizationSnapshot, AuthorizationRepositoryError> {
+fn convert_row(
+    row: AuthorizationRow,
+) -> Result<AuthorizationSnapshot, AuthorizationRepositoryError> {
     let mut permissions = Vec::new();
     for entry in row
         .permission_grants
