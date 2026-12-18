@@ -9,6 +9,9 @@ on:
       - "crates/task-domain/**"
       - "crates/identity-application/**"
       - "crates/identity-domain/**"
+      - "crates/task-worker/package.json"
+      - "crates/task-worker/wrangler.jsonc"
+      - "crates/task-worker/migrations/**"
       - ".github/workflows/worker-product-check.yml"
   pull_request:
     paths:
@@ -17,6 +20,9 @@ on:
       - "crates/task-domain/**"
       - "crates/identity-application/**"
       - "crates/identity-domain/**"
+      - "crates/task-worker/package.json"
+      - "crates/task-worker/wrangler.jsonc"
+      - "crates/task-worker/migrations/**"
       - ".github/workflows/worker-product-check.yml"
   workflow_dispatch:
 
@@ -46,3 +52,14 @@ jobs:
         run: cargo check --locked --target wasm32-unknown-unknown
       - name: Run formal Worker Wasm Clippy
         run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install pinned Worker tooling
+        run: npm install --no-audit --no-fund
+      - name: Build Topcoat Cloudflare Worker artifact
+        run: npm run build
+      - name: Apply all D1 migrations to a fresh local database
+        run: npm run db:migrate:local
+      - name: Verify local D1 migration ledger
+        run: npm run db:migrations:list:local

@@ -3,9 +3,9 @@ import sqlite3
 import unittest
 
 
-ROOT = Path(__file__).parents[1]
-IDENTITY_MIGRATION = ROOT / "migrations" / "0001_identity.sql"
-ORG_RBAC_MIGRATION = ROOT / "migrations" / "0002_organization_rbac.sql"
+MIGRATIONS = Path(__file__).parents[2] / "task-worker" / "migrations"
+IDENTITY_MIGRATION = MIGRATIONS / "0001_identity.sql"
+ORG_RBAC_MIGRATION = MIGRATIONS / "0002_organization_rbac.sql"
 
 
 class OrganizationRbacMigrationTests(unittest.TestCase):

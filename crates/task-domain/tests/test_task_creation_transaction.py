@@ -3,29 +3,32 @@ import sqlite3
 import unittest
 
 
-MIGRATION = Path(__file__).parents[1] / "migrations" / "0001_task_domain.sql"
+MIGRATIONS = Path(__file__).parents[2] / "task-worker" / "migrations"
+IDENTITY_MIGRATION = MIGRATIONS / "0001_identity.sql"
+ORG_RBAC_MIGRATION = MIGRATIONS / "0002_organization_rbac.sql"
+MIGRATION = MIGRATIONS / "0003_task_domain.sql"
 
 
 class TaskCreationTransactionTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.db.execute("PRAGMA foreign_keys = ON")
-        self.db.executescript(
-            """
-            CREATE TABLE teams (id INTEGER PRIMARY KEY);
-            CREATE TABLE projects (id INTEGER PRIMARY KEY);
-            INSERT INTO teams(id) VALUES (10);
-            INSERT INTO projects(id) VALUES (20);
-            """
-        )
-        identity_migration = Path(__file__).parents[2] / "identity-domain" / "migrations" / "0001_identity.sql"
-        self.db.executescript(identity_migration.read_text(encoding="utf-8"))
+        self.db.executescript(IDENTITY_MIGRATION.read_text(encoding="utf-8"))
         self.db.executescript(
             """
             INSERT INTO users(id, username, username_normalized, display_name, password_hash, status, force_password_reset, created_at, updated_at)
             VALUES (1, 'manager', 'manager', '主管', 'test-hash', 'active', 0, 100, 100),
                    (2, 'member', 'member', '成员', 'test-hash', 'active', 0, 100, 100);
             """
+        )
+        self.db.executescript(ORG_RBAC_MIGRATION.read_text(encoding="utf-8"))
+        self.db.execute(
+            "INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at) "
+            "VALUES (10, 'engineering', '研发团队', 1, 100, 100)"
+        )
+        self.db.execute(
+            "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) "
+            "VALUES (20, 10, 'alpha', '项目 Alpha', 1, 100, 100)"
         )
         self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
 

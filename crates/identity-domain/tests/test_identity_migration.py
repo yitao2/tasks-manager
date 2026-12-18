@@ -3,7 +3,7 @@ import sqlite3
 import unittest
 
 
-MIGRATION = Path(__file__).parents[1] / "migrations" / "0001_identity.sql"
+MIGRATION = Path(__file__).parents[2] / "task-worker" / "migrations" / "0001_identity.sql"
 
 
 class IdentityMigrationTests(unittest.TestCase):

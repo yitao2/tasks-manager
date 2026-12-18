@@ -1,0 +1,41 @@
+{
+  "name": "teamwork-task-manager",
+  "main": ".topcoat-cloudflare/dist/entry.ts",
+  "build": {
+    "command": "npx --no-install topcoat-cloudflare build",
+    "cwd": ".",
+    "watch_dir": [
+      "src",
+      "Cargo.toml",
+      "Cargo.lock",
+      "migrations"
+    ]
+  },
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": [
+    "no_nodejs_compat",
+    "no_nodejs_compat_v2",
+    "enable_request_signal"
+  ],
+  "assets": {
+    "directory": ".topcoat-cloudflare/dist/public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/*",
+      "!/_topcoat/assets/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "teamwork-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false
+}
