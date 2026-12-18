@@ -584,3 +584,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 最新一次 Worker CI Run `50268091865` 的 Wasm、Clippy、Topcoat artifact build 均通过；UI smoke 失败，原因已确认是 Wrangler 版本不支持 `--no-open` 参数（不是应用路由或 Wasm 构建失败）。
 - 已移除不支持参数，提交 `ccee6eda286497994fd8827b5f91a09131993a5d`；随后加入 Origin/Session 防护 smoke 断言，提交 `71ded05f27fe797281422bfc1176f78c6380325a`。
 - 截至当前，修正后的 smoke 尚无 CI 复验结果，不标记通过。Product Worker 完整验收仍待复跑。
+### 10.10 远程 KDF 验证授权后的执行门禁
+
+- 为避免复用 Phase 0/生产部署凭据，远程验证专用 Secret 定为 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`；Cloudflare Token 仅授予 `Workers Scripts:Edit` 与 `Account Analytics:Read`，不授予 D1/KV/R2 权限。
+- 远程验证已并入现有 `.github/workflows/teamwork-poc.yml` 手动工作流，分支版本增加 `confirm_remote_test` 输入和独立 job；执行时必须选择 `feature/task-lifecycle-api`，设置 `confirm_remote_test=true`，保持 `confirm_deploy=false`。
+- 该 job 依赖既有 `build-and-test` 本地 POC 验收；它不会运行 `deploy-phase0`，不会对 Phase 0 D1 执行迁移或部署正式 Worker。
+- 尚需在 GitHub Actions Secrets 配置 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 并手动启动工作流。用户已授权远程测试，但该 job 尚未执行；不能把 KDF 的 Workers CPU/内存性能视为已验收。
