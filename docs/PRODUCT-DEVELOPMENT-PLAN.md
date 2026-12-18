@@ -443,7 +443,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 真实认证流程 | Auth Spec、Session 规范和 POC | 未完成生产登录/登出闭环 |
 | Topcoat 产品 UI | POC 和设计路由 | 未完成完整页面与真实业务数据接入 |
 | 真实 D1 业务 Schema | 账号/组织与任务迁移 | 受 RBAC 决策及迁移顺序限制，未完成生产迁移 |
-| 统计分析 | 指标 Spec、查询 POC | 部分 SQL/公式完成；页面和端到端验收未完成 |
+| 统计分析 | 指标 Spec、正式 Worker 统计 SQL/API | 个人状态、团队工作量、项目进度 API 已接入；时间趋势/逾期口径和 UI/E2E 未完成 |
 | 站内通知 | Worker D1 TaskEvent trigger + notification_api | 事件通知映射、通知列表/未读数/已读 API 与 SQLite 隔离/回滚测试已实现；通知中心 UI 和最新 Worker CI 待完成 |
 | 备份恢复 | 总体设计与测试要求 | 完整远程恢复演练未完成 |
 | 内部试用 | 尚未开放公网 | 未开始 |
@@ -514,3 +514,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 团队/项目 reopen 权限已分别落到 team/project scope，并通过授权来源继续记录代理审计。
 - 最新 head `89cae05becd3a04c5fa810a04ddbd781103ba661` 的 Product Core 与 Product Worker 均通过；Rustfmt Auto Fix workflow 成功，Auth Benchmark run `50252805306` 仍在执行依赖审计。
 - 未完成：通知中心 UI、账号/组织 API/UI、登录与密码流程、统计 UI、浏览器 E2E、完整安全验收、远程 KDF 资源验证和发布验收。
+
+
+### 10.2 2026-12-18 正式统计 API 实施
+
+正式 Worker 已新增：
+- 个人工作台状态汇总 API；
+- 团队成员工作量与预计工时统计 API；
+- 项目任务数量完成比例、工时覆盖率和工时加权进度 API。
+
+统计查询在 SQL 层限制当前用户的 active 状态、团队/项目成员关系及 RBAC scope。回归测试覆盖跨范围访问、无任务成员、空结果和取消任务排除。逾期、按时完成率、阻塞时长和周期趋势仍待公司业务时区与默认周期口径冻结，暂不以 UTC 近似实现。

@@ -385,7 +385,7 @@ Commit message：
 2. 已完成 users/sessions/audit_logs 基础迁移和 teams/projects/members/RBAC schema；继续实现组织/RBAC 查询仓储、授权上下文解析与账号原子创建仓储。
 3. 将正式任务创建、进度更新、状态流转、查询服务接入 Worker API，并补权限范围和 D1 集成测试。
 4. 建立 Topcoat 正式 UI 页面与服务端表单/API，完成登录后工作台、任务列表、详情和创建页面。
-5. 继续统计、通知、审计、安全和 20–100 人场景验收。
+5. 继续统计、通知、审计、安全和 20–100 人场景验收。正式 Worker 已接入个人状态汇总、团队成员工作量、项目进度三个统计 API；逾期/时间趋势仍待业务时区和周期口径冻结。
 6. 任何远程 migration、部署或公网入口变更仍需针对指定 commit 和资源逐次授权。
 
 
@@ -463,3 +463,12 @@ Commit message：
 6. 新增 0007 migration，允许已过期的代理授权保留历史并重新委派，拒绝有效时间区间重叠；新增 0008 migration，以 D1 AFTER INSERT trigger 原子生成任务通知。
 7. 最新 head `01c6c5ba183cd3e0e563703e8794e5783973f3b0` 已增加项目任务成员范围校验和测试；当前尚无该 head 对应的 CI run/status，需重新验证 fmt、测试、Clippy、Wasm 和全量空库 migration。
 8. Product Core 最新 Run `50251030517` 已通过 Rustfmt、workspace tests、Clippy、D1 migration/transaction tests；Product Worker Run `50251030525` 尚在排队。继续工作：通知中心 UI、组织管理 API 完整性、账号/组织/任务 UI、真实登录和 KDF 门禁、安全测试、统计 UI。
+
+
+### 9.5 2026-12-18 统计查询与 API 推进
+
+- 新增正式 SQL：`personal_task_summary.sql`、`team_member_workload.sql`、`project_progress.sql`。
+- 新增 SQLite 回归测试：个人任务可见性、空结果计数、团队 scope 隔离、零任务成员、项目成员/RBAC scope、任务数与工时加权口径。
+- 新增正式 Worker API：`GET /api/analytics/personal`、`GET /api/teams/{team_id}/analytics/workload`、`GET /api/projects/{project_id}/analytics/progress`。
+- 尚未覆盖：逾期统计、按时完成率、阻塞时长、周期趋势；因公司业务时区与趋势默认窗口未冻结，不用 UTC 日期做近似替代。
+- CI：Product Core 在 commit `415bb5dd481ad63683a7d8bedb334e93b9d2979b` 通过；Worker Wasm 构建/Clippy/迁移验证仍在排队。

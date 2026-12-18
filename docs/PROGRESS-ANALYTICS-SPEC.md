@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：待评审冻结
+> 状态：部分实现；业务时区与周期趋势口径仍待冻结
 > 依据：`docs/TASK-PROJECT-DOMAIN-SPEC.md`
 
 ## 1. 统计原则
@@ -159,3 +159,13 @@
 - “临近截止日期”的默认展示窗口。
 - task.completed_first / task.completed_again 的事件生成规则由服务层保证，并由唯一约束防重复。
 - 趋势统计的默认周期（日/周/月）与最大查询范围。
+
+
+## 11. 正式 Worker 当前实现状态（2026-12-18）
+
+已接入正式 Worker 的三个统计入口：
+- `GET /api/analytics/personal`：当前用户负责或参与且有权读取的任务状态汇总。
+- `GET /api/teams/{team_id}/analytics/workload`：授权团队成员的未完成任务数量、状态分布和预计工时。
+- `GET /api/projects/{project_id}/analytics/progress`：项目任务数量完成比例、工时覆盖率和工时加权进度。
+
+以上查询在 SQL 层执行当前用户、成员关系和 RBAC scope 过滤。当前未实现逾期统计、业务日历窗口、完成趋势、按时完成率和阻塞时长 API；这些依赖业务时区、趋势周期等尚未冻结的统计口径，不得使用服务器 UTC 日期冒充公司业务时区。
