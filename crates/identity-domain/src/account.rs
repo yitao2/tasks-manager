@@ -175,10 +175,6 @@ pub fn authorize_account_creation(
     if !active_team_ids.contains(&team_id) {
         return Err(AccountPolicyError::TargetTeamNotActive);
     }
-    if !actor.active_team_member_team_ids.contains(&team_id) {
-        return Err(AccountPolicyError::TeamMembershipRequired);
-    }
-
     let (assign_permission, role) = if actor.team_manager_team_ids.contains(&team_id) {
         (
             Permission::AssignTeamSupervisor,
@@ -191,6 +187,9 @@ pub fn authorize_account_creation(
     } else {
         return Err(AccountPolicyError::TeamScopeDenied);
     };
+    if !actor.active_team_member_team_ids.contains(&team_id) {
+        return Err(AccountPolicyError::TeamMembershipRequired);
+    }
     let create_grant = PermissionGrant {
         permission: Permission::CreateDirectReport,
         team_id: Some(team_id),
