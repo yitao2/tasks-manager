@@ -776,3 +776,67 @@ a {
     text-align: left;
   }
 }
+
+
+/* 任务写入表单：保持原生控件与后台卡片视觉一致。 */
+.task-create-panel,
+.task-progress-panel {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.25rem;
+}
+
+.task-create-panel h2,
+.task-progress-panel h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.task-create-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.task-form-field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--muted, #64748b);
+  font-size: 0.875rem;
+}
+
+.task-form-field input,
+.task-form-field select,
+.task-form-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border, #dbe2ea);
+  border-radius: 0.55rem;
+  padding: 0.7rem 0.75rem;
+  background: #fff;
+  color: var(--foreground, #172033);
+  font: inherit;
+}
+
+.task-form-field textarea { resize: vertical; }
+
+.task-create-form button {
+  justify-self: start;
+  align-self: end;
+  border: 0;
+  border-radius: 0.55rem;
+  padding: 0.7rem 1rem;
+  background: var(--primary, #2457a7);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.task-create-form button:disabled { cursor: not-allowed; opacity: 0.55; }
+
+@media (max-width: 720px) {
+  .task-create-form { grid-template-columns: minmax(0, 1fr); }
+}
