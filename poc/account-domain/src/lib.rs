@@ -55,6 +55,8 @@ pub struct AccountActor {
     pub is_system_admin: bool,
     /// 当前操作者具有团队负责人角色的团队 ID 集合。
     pub team_leader_team_ids: HashSet<i64>,
+    /// 当前操作者仍是有效成员的团队 ID 集合。
+    pub active_team_member_team_ids: HashSet<i64>,
     /// 当前操作者被明确授予的权限集合。
     pub permissions: HashSet<PermissionGrant>,
 }
@@ -136,6 +138,9 @@ pub fn authorize_account_creation(
         .ok_or(AccountPolicyError::TargetTeamRequired)?;
     if !active_team_ids.contains(&team_id) {
         return Err(AccountPolicyError::TargetTeamNotActive);
+    }
+    if !actor.active_team_member_team_ids.contains(&team_id) {
+        return Err(AccountPolicyError::TeamMembershipRequired);
     }
     if !actor.team_leader_team_ids.contains(&team_id) {
         return Err(AccountPolicyError::TeamScopeDenied);
@@ -303,6 +308,8 @@ pub enum AccountPolicyError {
     TargetTeamRequired,
     /// 目标团队不存在或不是 active。
     TargetTeamNotActive,
+    /// 操作者不是目标团队的有效成员。
+    TeamMembershipRequired,
     /// 操作者没有目标团队的管理范围。
     TeamScopeDenied,
     /// 团队负责人不能指定其他直属上级。
@@ -351,6 +358,7 @@ mod tests {
             status: AccountStatus::Active,
             is_system_admin: false,
             team_leader_team_ids: HashSet::from([10]),
+            active_team_member_team_ids: HashSet::from([10]),
             permissions: HashSet::from([PermissionGrant {
                 permission: Permission::CreateDirectReport,
                 team_id: Some(10),
@@ -381,6 +389,17 @@ mod tests {
         assert_eq!(decision.manager_id, Some(2));
         assert_eq!(decision.role, AccountRole::Member);
         assert_eq!(decision.team_id, Some(10));
+    }
+
+    #[test]
+    fn team_leader_must_be_an_active_member_of_the_target_team() {
+        let mut actor = team_leader();
+        actor.active_team_member_team_ids.clear();
+
+        assert_eq!(
+            authorize_account_creation(&actor, &command(), &active_teams(), &active_users()),
+            Err(AccountPolicyError::TeamMembershipRequired)
+        );
     }
 
     #[test]
@@ -415,6 +434,7 @@ mod tests {
     fn direct_report_permission_must_match_the_target_team_scope() {
         let mut actor = team_leader();
         actor.team_leader_team_ids = HashSet::from([10, 20]);
+        actor.active_team_member_team_ids = HashSet::from([10, 20]);
         let mut request = command();
         request.team_id = Some(20);
 
@@ -442,6 +462,7 @@ mod tests {
             status: AccountStatus::Active,
             is_system_admin: false,
             team_leader_team_ids: HashSet::new(),
+            active_team_member_team_ids: HashSet::new(),
             permissions: HashSet::new(),
         };
         assert_eq!(
@@ -468,6 +489,7 @@ mod tests {
             status: AccountStatus::Active,
             is_system_admin: true,
             team_leader_team_ids: HashSet::new(),
+            active_team_member_team_ids: HashSet::new(),
             permissions: HashSet::new(),
         };
 
@@ -494,6 +516,7 @@ mod tests {
             status: AccountStatus::Active,
             is_system_admin: true,
             team_leader_team_ids: HashSet::new(),
+            active_team_member_team_ids: HashSet::new(),
             permissions: HashSet::new(),
         };
         let mut request = command();
@@ -513,6 +536,7 @@ mod tests {
             status: AccountStatus::Active,
             is_system_admin: true,
             team_leader_team_ids: HashSet::new(),
+            active_team_member_team_ids: HashSet::new(),
             permissions: HashSet::new(),
         };
 
