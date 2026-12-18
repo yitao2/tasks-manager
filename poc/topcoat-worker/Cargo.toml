@@ -16,6 +16,8 @@ wasm-bindgen = "0.2"
 serde = { version = "1", features = ["derive"] }
 teamwork-task-application = { path = "../../crates/task-application" }
 teamwork-task-domain = { path = "../../crates/task-domain" }
+teamwork-identity-application = { path = "../../crates/identity-application" }
+teamwork-identity-domain = { path = "../../crates/identity-domain" }
 web-time = "1"
 
 [features]
