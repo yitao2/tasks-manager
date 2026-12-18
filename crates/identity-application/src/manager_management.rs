@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use teamwork_identity_domain::{
     account::{ManagerRelationError, validate_manager_change},
-    authorization::{AuthorizationSnapshot, ResourceScope},
+    authorization::ResourceScope,
 };
 
 use crate::authorization::{AuthorizationRepository, AuthorizationRepositoryError};
@@ -150,7 +150,11 @@ mod tests {
         future::Future,
         task::{Context, Poll, Waker},
     };
-    use teamwork_identity_domain::authorization::{ResourceScope, ScopedPermission};
+    use teamwork_identity_domain::authorization::{
+        AuthorizationSnapshot, ResourceScope, ScopedPermission,
+    };
+
+    type RecordedManagerChange = (i64, i64, Option<i64>, Option<i64>, Option<String>, i64);
 
     struct FakeAuthorizationRepository {
         snapshot: AuthorizationSnapshot,
@@ -168,7 +172,7 @@ mod tests {
     #[derive(Default)]
     struct FakeManagerRepository {
         graph: HashMap<i64, Option<i64>>,
-        change: Option<(i64, i64, Option<i64>, Option<i64>, Option<String>, i64)>,
+        change: Option<RecordedManagerChange>,
         error: Option<ManagerChangeRepositoryError>,
     }
 
