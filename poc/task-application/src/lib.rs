@@ -28,6 +28,23 @@ pub struct StatusChangeRequest<'a> {
     pub reason: Option<&'a str>,
 }
 
+/// 任务进展提交请求。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProgressUpdateRequest<'a> {
+    /// 目标任务 ID。
+    pub task_id: i64,
+    /// 客户端读取任务时的版本号。
+    pub expected_version: i64,
+    /// 更新后的进度百分比。
+    pub progress: u8,
+    /// 本次完成内容。
+    pub content: &'a str,
+    /// 当前阻塞原因。
+    pub blocker: Option<&'a str>,
+    /// 下一步计划。
+    pub next_step: Option<&'a str>,
+}
+
 /// 仓储层错误。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TaskRepositoryError {
@@ -494,11 +511,11 @@ mod tests {
 
     #[test]
     fn progress_update_validates_authorization_content_and_domain_invariants() {
-        let mut service = service(
+        let mut progress_service = service(
             task(TaskStatus::InProgress, 30),
             Ok(StatusChangeGrant { can_reopen: false }),
         );
-        let updated = block_on(service.update_progress(
+        let updated = block_on(progress_service.update_progress(
             1,
             super::ProgressUpdateRequest {
                 task_id: 7,
