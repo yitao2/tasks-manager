@@ -361,6 +361,7 @@ pub async fn query_tasks(
         || input.cursor_updated_at.is_some_and(|value| value < 0)
         || input.cursor_id.is_some_and(|id| id <= 0)
         || input.cursor_updated_at.is_some() != input.cursor_id.is_some()
+        || input.limit.is_some_and(|limit| !(1..=100).contains(&limit))
     {
         return Ok((
             StatusCode::BAD_REQUEST,
@@ -402,8 +403,9 @@ pub async fn query_tasks(
     let cursor_updated = optional_text(cursor_updated_value.as_deref());
     let cursor_id_value = input.cursor_id.map(|value| value.to_string());
     let cursor_id = optional_text(cursor_id_value.as_deref());
-    let limit_value = i32::try_from(input.limit.unwrap_or(50).clamp(1, 100)).unwrap_or(50);
-    let limit = D1Type::Integer(limit_value);
+    let page_size = usize::try_from(input.limit.unwrap_or(50)).unwrap_or(50);
+    let query_limit_value = i32::try_from(page_size + 1).unwrap_or(51);
+    let limit = D1Type::Integer(query_limit_value);
 
     let db = match topcoat_cloudflare::env(cx).d1("DB") {
         Ok(db) => SendWrapper::new(db),
@@ -463,21 +465,20 @@ pub async fn query_tasks(
             ));
         }
     };
-    let page_size = usize::try_from(limit_value).unwrap_or(50);
-    let next_cursor = if tasks.len() == page_size {
-        tasks.last().map(|task| TaskListCursor {
-            updated_at: task.updated_at,
-            id: task.id,
-        })
-    } else {
-        None
-    };
+    let has_more = tasks.len() > page_size;
+    if has_more {
+        tasks.truncate(page_size);
+    }
+    let next_cursor = has_more.then(|| tasks.last()).flatten().map(|task| TaskListCursor {
+        updated_at: task.updated_at,
+        id: task.id,
+    });
     Ok((
         StatusCode::OK,
         Json(TaskListApiResponse {
             ok: true,
             error: None,
-            tasks: std::mem::take(&mut tasks),
+            tasks,
             next_cursor,
         }),
     ))
