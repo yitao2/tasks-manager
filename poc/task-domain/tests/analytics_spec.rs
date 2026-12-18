@@ -121,8 +121,7 @@ fn empty_or_only_cancelled_and_archived_projects_have_no_completion_ratio() {
     assert_eq!(summary.estimate_coverage_percent, None);
     assert_eq!(summary.weighted_progress_percent, None);
     assert!(!summary.is_partial_estimate);
-    let empty_summary =
-        calculate_project_progress(&[]).expect("空项目应返回空统计");
+    let empty_summary = calculate_project_progress(&[]).expect("空项目应返回空统计");
     assert_eq!(empty_summary.active_task_count, 0);
     assert_eq!(empty_summary.cancelled_task_count, 0);
     assert_eq!(empty_summary.task_completion_percent, None);
