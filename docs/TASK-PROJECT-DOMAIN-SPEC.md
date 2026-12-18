@@ -57,7 +57,7 @@
 
 - 进展提交与任务当前字段更新必须原子成功或原子失败。
 - 每次有效进度更新记录作者、进度前后值、内容和事件时间。
-- 任务事件为追加式；普通业务 API 不得修改或删除历史事件。服务层在完成授权与状态校验后，根据更新前后快照生成事件草稿：状态变化必有 task.status_changed；进入/离开 blocked 分别增加 task.blocked/task.unblocked；进入 done 根据是否存在历史首次完成事件生成 task.completed_first/task.completed_again；从 done/cancelled 重新打开生成 task.reopened；负责人、进度、截止日期变化分别生成对应字段事件。事件生成不负责授权和持久化，任务主体与事件必须同批次提交。
+- 任务事件为追加式；普通业务 API 不得修改或删除历史事件。服务层在完成授权与状态校验后，根据更新前后快照生成事件草稿：状态变化必有 task.status_changed；进入/离开 blocked 分别增加 task.blocked/task.unblocked；包括 blocked -> cancelled，必须先记录解除阻塞事件再记录取消事件；进入 done 根据是否存在历史首次完成事件生成 task.completed_first/task.completed_again；从 done/cancelled 重新打开生成 task.reopened；负责人、进度、截止日期变化分别生成对应字段事件。事件生成不负责授权和持久化，任务主体与事件必须同批次提交。
 - 不把密码、Session Token、Cookie 或其他认证秘密写入事件或审计。
 
 ## 4. 授权模型
