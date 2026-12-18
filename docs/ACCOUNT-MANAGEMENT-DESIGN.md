@@ -210,7 +210,7 @@ RBAC 表结构已冻结采用方案 A，详见 `docs/ACCOUNT-D1-SCHEMA-DRAFT.md`
 |---|---|---|---|
 | GET | `/api/admin/users` | `user:read:all` | 全公司用户列表 |
 | GET | `/api/manager/users` | `user:read:team` | 当前负责人管理范围内的用户 |
-| POST | `/api/manager/users` | `user:create:direct_report` | 在授权团队创建直属普通成员 |
+| POST | `/api/manager/users` | `user:create:direct_report` + 层级角色授予权限 | 在授权团队创建直属下一层级账号 |
 | POST | `/api/admin/users` | `user:create` | 系统管理员创建账号 |
 | POST | `/api/admin/users/:id/change-manager` | `user:change_manager` | 修改直属上级 |
 | POST | `/api/manager/users/:id/reset-password` | `user:reset_password:team` | 仅在明确授予该权限后允许 |
@@ -265,7 +265,7 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 3. 测试 AI 在独立上下文中根据本文件编写账号层级测试。
 4. 实现身份认证和授权上下文。
 5. 实现系统管理员创建账号。
-6. 实现团队负责人创建直属普通成员。
+6. 实现经理→主管、主管→组长、组长→普通成员的逐级账号创建。
 7. 实现直属下级列表、账号状态管理和审计。
 8. 完成越权、并发、循环汇报关系和双用户隔离测试。
 9. 安全验收通过前保持 Worker 公网入口关闭。
@@ -274,7 +274,7 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 
 - 不开放自助注册。
 - 系统管理员拥有全公司账号管理权。
-- 获授权的团队管理人员可创建自己授权范围内的直属下级；按经理→主管→组长→成员逐级创建，不允许跳级。
+- 团队经理、主管、组长分别创建直属主管、组长、普通成员；按经理→主管→组长→成员逐级创建，不允许跳级。
 - 创建者默认成为新账号直属上级。
 - 账号管理权限不沿组织链自动继承；代理权限独立记录、限时、可撤销且不可转授。
 - 项目负责人不能仅凭项目角色创建登录账号。
