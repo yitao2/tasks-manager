@@ -26,6 +26,7 @@ CREATE TABLE permission_delegations (
     revoked_by INTEGER REFERENCES users(id),
     created_by INTEGER NOT NULL REFERENCES users(id),
     created_at INTEGER NOT NULL CHECK (created_at >= 0),
+    CHECK (starts_at >= created_at),
     CHECK (delegator_id != delegatee_id),
     CHECK ((revoked_at IS NULL AND revoked_by IS NULL) OR
            (revoked_at IS NOT NULL AND revoked_by IS NOT NULL AND revoked_at >= created_at))

@@ -10,6 +10,9 @@ use teamwork_task_application::{
     creation::{TaskCreationGrant, TaskCreationMode, TaskCreationPolicy, TaskCreationPolicyError},
 };
 use teamwork_task_domain::{Task, TaskStatus};
+use teamwork_identity_application::authorization::AuthorizationRepository;
+use teamwork_identity_domain::authorization::ResourceScope;
+use crate::authorization_repository::D1AuthorizationRepository;
 
 /// 基于有效 Session 用户、团队/项目成员关系和统一 RBAC 表执行任务创建授权。
 pub struct D1TaskCreationPolicy<'a> {
@@ -91,6 +94,14 @@ impl TaskCreationPolicy for D1TaskCreationPolicy<'_> {
             .map_err(|_| TaskCreationPolicyError::Unavailable)?
             .ok_or(TaskCreationPolicyError::Denied)?;
 
+        let authorization = D1AuthorizationRepository::new(self.cx)
+            .load_authorization(actor_id)
+            .await
+            .map_err(|_| TaskCreationPolicyError::Unavailable)?;
+        let mut row = row;
+        row.can_assign_team = i64::from(authorization.has_permission("task:assign", ResourceScope::Team(team_id)));
+        row.can_assign_project = i64::from(project_id.is_some_and(|id| authorization.has_permission("task:assign:project", ResourceScope::Project(id))));
+
         let is_admin = row.is_system_admin != 0;
         if (!is_admin && row.actor_is_active_member == 0)
             || row.assignee_is_active_member == 0
@@ -163,7 +174,31 @@ impl<'a> D1TaskPolicy<'a> {
         .into_send()
         .await
         .map_err(|_| TaskPolicyError::Unavailable)?
-        .ok_or(TaskPolicyError::Denied)
+        .ok_or(TaskPolicyError::Denied)?;
+        let authorization = D1AuthorizationRepository::new(self.cx)
+            .load_authorization(actor_id)
+            .await
+            .map_err(|_| TaskPolicyError::Unavailable)?;
+        let mut row = row;
+        row.can_manage_team = i64::from(authorization.has_permission(
+            "task:manage",
+            ResourceScope::Team(task.team_id),
+        ));
+        row.can_reopen_team = i64::from(authorization.has_permission(
+            "task:reopen",
+            ResourceScope::Team(task.team_id),
+        ));
+        if let Some(project_id) = task.project_id {
+            row.can_review_project = i64::from(authorization.has_permission(
+                "task:review",
+                ResourceScope::Project(project_id),
+            ));
+            row.can_reopen_project = i64::from(authorization.has_permission(
+                "task:reopen:project",
+                ResourceScope::Project(project_id),
+            ));
+        }
+        Ok(row)
     }
 }
 
@@ -212,8 +247,7 @@ impl TaskPolicy for D1TaskPolicy<'_> {
             && grants.is_assignee != 0
             && grants.is_team_member != 0
             && grants.can_update_own != 0;
-        let is_project_reviewer = grants.is_team_member != 0
-            && grants.can_review_project != 0
+        let is_project_reviewer = grants.can_review_project != 0
             && task.status == TaskStatus::Review
             && matches!(target_status, TaskStatus::Done | TaskStatus::InProgress);
         let can_reopen = is_admin
