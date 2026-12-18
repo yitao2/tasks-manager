@@ -1,6 +1,10 @@
 name: TeamWork - Rust Worker and D1 POC
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/teamwork-poc.yml"
+      - "poc/topcoat-worker/**"
   workflow_dispatch:
     inputs:
       confirm_deploy:
