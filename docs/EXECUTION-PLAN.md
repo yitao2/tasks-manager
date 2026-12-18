@@ -559,3 +559,11 @@ Commit message：
 - 服务端仍执行最终 Session、RBAC、状态机、任务 scope 和乐观锁检查；前端筛选仅改善交互，不构成安全边界。
 - UI smoke 静态检查新增 /api/tasks/status 与 /api/me/permissions；本次仅改 JavaScript、shell 与 Markdown，不改 Rust 源码。
 - POC 本地验收 workflow 已调整为 PR 路径触发：仅在 teamwork-poc workflow 或 poc/topcoat-worker 文件变更时自动运行本地 build/test；远程 KDF job 和远程 D1/正式部署 job 仍分别要求显式 workflow_dispatch 输入，PR 事件不会触发远程操作。
+
+
+### 10.10 2026-12-18 组织与项目成员只读目录
+
+- 团队卡片新增组织关系入口，按当前团队成员 API 的 manager_id 构建任意深度的汇报树；上级不在当前团队集合时显示上级 ID，并使用 visited 集合防止异常环递归。
+- 项目卡片新增项目成员列表，与团队成员关系分开展示；所有成员字段使用 DOM textContent 输出。
+- UI smoke 新增成员 API 与任务详情状态/优先级标签映射断言，避免之前详情页标签变量引用错误回归。
+- 当前为只读成员目录；角色授予/撤销、团队成员加入移除、项目成员管理继续按服务端授权 API 实施。

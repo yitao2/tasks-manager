@@ -112,6 +112,9 @@ grep -Fq '"/api/tasks"' "$state_dir/js"
 grep -Fq '"/api/tasks/progress"' "$state_dir/js"
 grep -Fq '"/api/tasks/status"' "$state_dir/js"
 grep -Fq '"/api/me/permissions"' "$state_dir/js"
+grep -Fq '"/members"' "$state_dir/js"
+grep -Fq 'detailStatusLabels[task.status]' "$state_dir/js"
+grep -Fq 'detailPriorityLabels[task.priority]' "$state_dir/js"
 grep -Fq '"/api/teams/"' "$state_dir/js"
 
 for route in /my-tasks /teams /projects /notifications /admin/users /reports /tasks/1; do

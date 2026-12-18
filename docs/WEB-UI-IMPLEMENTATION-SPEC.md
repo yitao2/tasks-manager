@@ -206,3 +206,11 @@
 - 重新打开入口只在 /api/me/permissions 返回对应 team/project scope 权限或全局 system:admin 时显示；验收操作按 team task:manage / project task:review 权限快照展示。权限快照不可用时隐藏需要额外权限的操作。
 - 退回与重新打开要求填写原因；完成任务前检查进度为 100%。所有状态变更仍提交详情版本号到 POST /api/tasks/status，由服务端状态机、权限和乐观锁做最终校验。
 - 成功后重新加载详情、事件和进度历史；版本冲突提示刷新重试。UI smoke 增加状态 API 和权限快照路径断言。
+
+
+### 6.12 团队组织关系与项目成员目录
+
+- 团队页面增加组织关系视图，调用 GET /api/teams/{team_id}/members，按 manager_id 在当前团队成员集合内构建多层级树；直属上级不在当前团队集合时显示其 ID。
+- 组织树使用 visited 集合防止异常环导致无限递归；成员名称、账号和标识通过 DOM textContent 渲染。
+- 项目页面增加项目成员表，调用 GET /api/projects/{project_id}/members；该列表与团队成员关系分开展示，不将项目成员关系视为团队授权。
+- 页面仅展示当前 Session 有权读取的成员，成员管理/角色变更操作仍需后续接入对应授权 API。

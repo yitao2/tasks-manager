@@ -840,3 +840,26 @@ a {
 @media (max-width: 720px) {
   .task-create-form { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* 组织树与成员目录。 */
+.organization-tree {
+  list-style: none;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.organization-tree > li {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.65rem 0;
+}
+.organization-tree ul {
+  margin: 0.25rem 0 0 0.35rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--border, #dbe2ea);
+  list-style: none;
+}
+.member-meta {
+  color: var(--muted, #64748b);
+  font-size: 0.82rem;
+}
