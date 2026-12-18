@@ -5,12 +5,8 @@ use worker::{
     send::{IntoSendFuture, SendWrapper},
 };
 
-use teamwork_task_application::{
-    TaskRepository, TaskRepositoryError,
-};
-use teamwork_task_domain::{
-    Task, TaskEventDraft, TaskPriority, TaskSource, TaskStatus,
-};
+use teamwork_task_application::{TaskRepository, TaskRepositoryError};
+use teamwork_task_domain::{Task, TaskEventDraft, TaskPriority, TaskSource, TaskStatus};
 
 /// Cloudflare D1 任务仓储。
 ///
@@ -81,10 +77,7 @@ impl TaskRepository for D1TaskRepository<'_> {
         result.map(Task::try_from).transpose()
     }
 
-    async fn has_previous_completion(
-        &self,
-        task_id: i64,
-    ) -> Result<bool, TaskRepositoryError> {
+    async fn has_previous_completion(&self, task_id: i64) -> Result<bool, TaskRepositoryError> {
         let db = SendWrapper::new(
             topcoat_cloudflare::env(self.cx)
                 .d1("DB")
