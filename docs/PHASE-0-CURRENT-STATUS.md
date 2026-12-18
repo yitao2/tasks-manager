@@ -80,7 +80,7 @@
 |---|---|---|
 | 认证与 Session 规范 | `docs/AUTHENTICATION-TEST-SPEC.md` | 已建立，待冻结 |
 | 账号管理独立测试 | `docs/ACCOUNT-MANAGEMENT-TEST-SPEC.md` | 已建立，待冻结 |
-| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、团队范围角色/权限、直属下级强制绑定、汇报环检测和 Session 生命周期校验；最新 Session 扩展 Run `50036333160` 格式失败，已修复，Run `500363...` 后续验证中 |
+| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、团队范围角色/权限、直属下级强制绑定、汇报环检测和 Session 生命周期校验；Run `50195703548` 发现一处 rustfmt 格式问题，已修复；Run `50195770199` 正在复验 |
 | 账号/RBAC D1 Schema | `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` | 已形成 A/B 方案，待冻结；不阻塞其他工作 |
 | 进度统计 Spec | `docs/PROGRESS-ANALYTICS-SPEC.md`、`docs/PROGRESS-ANALYTICS-TEST-SPEC.md` | 指标公式、事件口径和独立测试矩阵已建立 |
 | 站内通知 Spec | `docs/NOTIFICATION-SPEC.md`、`docs/NOTIFICATION-TEST-SPEC.md` | 收件人规则、通知事务和独立测试矩阵已建立，待冻结 | 
