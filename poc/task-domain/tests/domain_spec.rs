@@ -320,6 +320,22 @@ fn specification_derives_status_and_lifecycle_events() {
         vec![TaskEventType::StatusChanged, TaskEventType::Blocked]
     );
 
+    let mut cancelled_from_blocked = blocked.clone();
+    cancelled_from_blocked.status = TaskStatus::Cancelled;
+    let events = derive_task_events(&blocked, &cancelled_from_blocked, 2, 2_500, false, None)
+        .expect("取消阻塞任务应同时记录解除阻塞");
+    assert_eq!(
+        events
+            .iter()
+            .map(|event| event.event_type)
+            .collect::<Vec<_>>(),
+        vec![
+            TaskEventType::StatusChanged,
+            TaskEventType::Unblocked,
+            TaskEventType::Cancelled
+        ]
+    );
+
     let mut reopened = before.clone();
     reopened.status = TaskStatus::Done;
     reopened.progress = 100;
