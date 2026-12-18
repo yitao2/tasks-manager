@@ -60,9 +60,9 @@ WITH visible_tasks AS (
 )
 SELECT
     COUNT(*) AS total_task_count,
-    SUM(CASE WHEN status = 'todo' THEN 1 ELSE 0 END) AS todo_count,
-    SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress_count,
-    SUM(CASE WHEN status = 'blocked' THEN 1 ELSE 0 END) AS blocked_count,
-    SUM(CASE WHEN status = 'review' THEN 1 ELSE 0 END) AS review_count,
-    SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done_count
+    COALESCE(SUM(CASE WHEN status = 'todo' THEN 1 ELSE 0 END), 0) AS todo_count,
+    COALESCE(SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END), 0) AS in_progress_count,
+    COALESCE(SUM(CASE WHEN status = 'blocked' THEN 1 ELSE 0 END), 0) AS blocked_count,
+    COALESCE(SUM(CASE WHEN status = 'review' THEN 1 ELSE 0 END), 0) AS review_count,
+    COALESCE(SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END), 0) AS done_count
 FROM visible_tasks;

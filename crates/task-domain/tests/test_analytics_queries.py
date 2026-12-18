@@ -94,6 +94,12 @@ class AnalyticsQueryTests(unittest.TestCase):
         manager_row = self.query("personal_task_summary.sql", (2,)).fetchone()
         self.assertEqual(manager_row, (1, 1, 0, 0, 0, 0))
 
+    def test_personal_summary_returns_zero_counts_when_no_tasks_are_visible(self):
+        self.assertEqual(
+            self.query("personal_task_summary.sql", (4,)).fetchone(),
+            (0, 0, 0, 0, 0, 0),
+        )
+
     def test_team_workload_is_scope_filtered_and_includes_zero_task_members(self):
         rows = self.query("team_member_workload.sql", (2, 10)).fetchall()
         self.assertEqual(
