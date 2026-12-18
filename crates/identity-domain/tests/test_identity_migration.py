@@ -1,0 +1,131 @@
+from pathlib import Path
+import sqlite3
+import unittest
+
+
+MIGRATION = Path(__file__).parents[1] / "migrations" / "0001_identity.sql"
+
+
+class IdentityMigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
+
+    def tearDown(self):
+        self.db.close()
+
+    def insert_user(self, user_id, username, normalized, **overrides):
+        values = {
+            "id": user_id,
+            "username": username,
+            "username_normalized": normalized,
+            "display_name": username,
+            "password_hash": "test-only-hash",
+            "status": "pending",
+            "force_password_reset": 1,
+            "auth_version": 0,
+            "created_at": 100,
+            "updated_at": 100,
+        }
+        values.update(overrides)
+        columns = ", ".join(values)
+        placeholders = ", ".join("?" for _ in values)
+        self.db.execute(
+            f"INSERT INTO users ({columns}) VALUES ({placeholders})",
+            tuple(values.values()),
+        )
+
+    def test_username_normalization_is_unique(self):
+        self.insert_user(1, "Alice", "alice")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_user(2, "alice", "alice")
+
+    def test_email_is_unique_when_present_and_optional(self):
+        self.insert_user(1, "Alice", "alice", email="alice@example.test")
+        self.insert_user(2, "Bob", "bob")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_user(3, "Other Alice", "other-alice", email="alice@example.test")
+
+    def test_user_lifecycle_and_manager_constraints(self):
+        self.insert_user(1, "Alice", "alice")
+        self.insert_user(2, "Bob", "bob", manager_id=1, created_by=1)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_user(3, "Self", "self", manager_id=3)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.insert_user(4, "Invalid", "invalid", status="super_admin")
+
+    def test_session_token_hash_is_unique_and_exactly_32_bytes(self):
+        self.insert_user(1, "Alice", "alice", status="active", force_password_reset=0)
+        self.db.execute(
+            """
+            INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at)
+            VALUES (1, ?, 0, 10000, 100)
+            """,
+            (bytes([7]) * 32,),
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """
+                INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at)
+                VALUES (1, ?, 0, 10000, 101)
+                """,
+                (bytes([7]) * 32,),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """
+                INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at)
+                VALUES (1, ?, 0, 10000, 102)
+                """,
+                (b"short",),
+            )
+
+    def test_session_snapshot_query_reads_session_and_user_auth_state_together(self):
+        self.insert_user(
+            1,
+            "Alice",
+            "alice",
+            status="active",
+            force_password_reset=0,
+            auth_version=3,
+        )
+        self.db.execute(
+            """
+            INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at)
+            VALUES (1, ?, 3, 10000, 100)
+            """,
+            (bytes([9]) * 32,),
+        )
+        row = self.db.execute(
+            """
+            SELECT
+                s.id, s.user_id, s.token_hash, s.auth_version, s.expires_at,
+                s.revoked_at, s.created_at, s.last_seen_at,
+                u.status, u.auth_version, u.force_password_reset
+            FROM sessions AS s
+            INNER JOIN users AS u ON u.id = s.user_id
+            WHERE s.token_hash = ?
+            LIMIT 1
+            """,
+            (bytes([9]) * 32,),
+        ).fetchone()
+        self.assertEqual(row[0:2], (1, 1))
+        self.assertEqual(row[3:5], (3, 10000))
+        self.assertEqual(row[8:11], ("active", 3, 0))
+
+        self.db.execute("UPDATE users SET auth_version = auth_version + 1 WHERE id = 1")
+        changed = self.db.execute(
+            """
+            SELECT s.auth_version, u.auth_version
+            FROM sessions AS s
+            INNER JOIN users AS u ON u.id = s.user_id
+            WHERE s.token_hash = ?
+            """,
+            (bytes([9]) * 32,),
+        ).fetchone()
+        self.assertEqual(changed, (3, 4))
+
+
+if __name__ == "__main__":
+    unittest.main()

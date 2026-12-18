@@ -35,3 +35,6 @@ jobs:
 
       - name: Verify task creation D1 transaction semantics
         run: python3 -m unittest discover -s crates/task-domain/tests -p 'test_*.py' -v
+
+      - name: Verify identity and Session D1 schema
+        run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_*.py' -v
