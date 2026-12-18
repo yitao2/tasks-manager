@@ -298,10 +298,7 @@ pub struct TaskProgressHistoryResponse {
     pub next_before_id: Option<i64>,
 }
 
-fn detail_error(
-    status: StatusCode,
-    error: &'static str,
-) -> (StatusCode, Json<TaskDetailResponse>) {
+fn detail_error(status: StatusCode, error: &'static str) -> (StatusCode, Json<TaskDetailResponse>) {
     (
         status,
         Json(TaskDetailResponse {
@@ -375,9 +372,7 @@ async fn authenticated_user_id(
 
 /// 查询当前登录用户有权读取的任务详情。
 #[route(GET "/api/tasks/{task_id}")]
-pub async fn get_task_detail(
-    cx: &Cx,
-) -> Result<(StatusCode, Json<TaskDetailResponse>)> {
+pub async fn get_task_detail(cx: &Cx) -> Result<(StatusCode, Json<TaskDetailResponse>)> {
     let actor_id = match authenticated_user_id(cx).await? {
         Ok(user_id) => user_id,
         Err((status, error)) => return Ok(detail_error(status, error)),
@@ -480,7 +475,9 @@ pub async fn query_task_events(
     if has_more {
         events.truncate(page_size);
     }
-    let next_before_id = has_more.then(|| events.last().map(|event| event.id)).flatten();
+    let next_before_id = has_more
+        .then(|| events.last().map(|event| event.id))
+        .flatten();
     Ok((
         StatusCode::OK,
         Json(TaskEventListResponse {
@@ -557,7 +554,9 @@ pub async fn query_task_progress_updates(
     if has_more {
         updates.truncate(page_size);
     }
-    let next_before_id = has_more.then(|| updates.last().map(|update| update.id)).flatten();
+    let next_before_id = has_more
+        .then(|| updates.last().map(|update| update.id))
+        .flatten();
     Ok((
         StatusCode::OK,
         Json(TaskProgressHistoryResponse {
