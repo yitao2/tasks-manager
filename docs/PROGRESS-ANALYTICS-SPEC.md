@@ -169,3 +169,11 @@
 - `GET /api/projects/{project_id}/analytics/progress`：项目任务数量完成比例、工时覆盖率和工时加权进度。
 
 以上查询在 SQL 层执行当前用户、成员关系和 RBAC scope 过滤。当前未实现逾期统计、业务日历窗口、完成趋势、按时完成率和阻塞时长 API；这些依赖业务时区、趋势周期等尚未冻结的统计口径，不得使用服务器 UTC 日期冒充公司业务时区。
+
+
+## 12. 最新 CI 证据（2026-12-18）
+
+- Product Core Run `50259830379`：success。
+- Rustfmt Auto Fix Run `50259830455`：success。
+- Product Worker Run `50259830469`：success，包含正式 Worker Wasm、Clippy、Topcoat artifact、0001–0009 D1 migrations 与 ledger。
+- 时间敏感指标仍因业务时区和默认窗口未冻结而延后。

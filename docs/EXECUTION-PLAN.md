@@ -471,7 +471,7 @@ Commit message：
 - 新增 SQLite 回归测试：个人任务可见性、空结果计数、团队 scope 隔离、零任务成员、项目成员/RBAC scope、任务数与工时加权口径。
 - 新增正式 Worker API：`GET /api/analytics/personal`、`GET /api/teams/{team_id}/analytics/workload`、`GET /api/projects/{project_id}/analytics/progress`。
 - 尚未覆盖：逾期统计、按时完成率、阻塞时长、周期趋势；因公司业务时区与趋势默认窗口未冻结，不用 UTC 日期做近似替代。
-- CI：Product Core 在 commit `415bb5dd481ad63683a7d8bedb334e93b9d2979b` 通过；Worker Wasm 构建/Clippy/迁移验证仍在排队。
+- CI：Product Core 在 commit `38710c5b8b9cf6655b99e84d4daa44af0c204c79` 通过；Worker Wasm/Clippy、Topcoat Worker artifact、0001–0009 全量 D1 migration 和 ledger 检查均通过（Run `50259830469`）。
 
 
 ### 9.6 多层级汇报关系维护 API
@@ -488,7 +488,7 @@ Commit message：
 
 - 新增 SQLite 事务测试：直属上级更新与审计事件同事务提交。
 - 新增失败回滚测试：环检测拒绝更新时，manager_id 与审计表均不产生部分写入。
-- Product Core 最新提交 `10b68aa1c722f9efa1d25a10b3622bedb6bdbe27` 已通过；Worker 在格式化修复提交 `ce75a6aea2fb92fbef7ee41d4794203c7cc76205` 后需要重新触发完整验证。
+- Product Core 与 Clippy 通过（Run `50259830379`）；Worker Wasm/Clippy、Topcoat artifact 和全量 D1 migration/ledger 通过（Run `50259830469`）。
 
 
 ### 9.8 任务详情与历史查询闭环
@@ -498,4 +498,15 @@ Commit message：
 - 任务详情/事件/进度历史统一使用 active user、active team、team/project membership 和 RBAC scope 过滤；未授权与不存在任务统一 404。
 - 事件历史保留实际操作者与代理人来源；进度更新历史包含内容、阻塞和下一步计划。
 - SQL 回归测试覆盖团队负责人读取项目任务、项目成员 scope 隔离、跨项目拒绝、事件代理来源和游标分页。
-- Product Core 在 commit `9093543dc558a1140d3f7a720acffabbb558cd4b` 通过；Worker Wasm/Clippy 已通过，Topcoat artifact 与全量 D1 migration ledger 仍在验证。
+- Product Core SQL 回归通过（Run `50259830379`）；Worker Wasm/Clippy、Topcoat artifact 与全量 D1 migration/ledger 全部通过（Run `50259830469`）。
+
+
+### 9.9 2026-12-18 最新 PR 验证快照
+
+- 当前 PR #1 分支：`feature/task-lifecycle-api`。
+- 当前 head：`38710c5b8b9cf6655b99e84d4daa44af0c204c79`。
+- Product Core：Run `50259830379` success（Rustfmt、Rust tests、Clippy、D1 SQLite migration/query tests）。
+- Rustfmt Auto Fix：Run `50259830455` success。
+- Product Worker：Run `50259830469` success（Wasm build、Wasm Clippy、Topcoat Cloudflare Worker artifact、0001–0009 D1 migrations、migration ledger）。
+- Auth Benchmark POC：Run `50259830268` 仍在执行；前一完整 POC run `50256841536` 已成功，真实 Workers Free CPU/内存仍未测量。
+- PR #1 仍 open + Draft，未合并、未部署。

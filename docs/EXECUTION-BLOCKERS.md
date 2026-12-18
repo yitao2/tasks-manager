@@ -14,14 +14,14 @@
 
 ## 当前卡点
 
-### BLK-001：Workers Free 密码 KDF 资源可行性未验证
+### BLK-001：Workers Free 密码 KDF 真实资源验证未完成
 
 - 等级：B1（认证发布门禁）
 - 阶段：P0-B
 - 官方平台约束：Workers Free 每次 HTTP 请求 CPU 上限为 10 ms、内存上限为 128 MB；网络等待不计入 CPU。Web Crypto 的 PBKDF2 deriveBits 受支持，Cloudflare 明确建议 CPU 密集型密码运算使用 Web Crypto；Node.js crypto.argon2/argon2Sync 在 Workers 不受支持。
 - 密码存储安全基线：OWASP 当前推荐 Argon2id 至少 19 MiB、t=2、p=1；scrypt N=2^17/r=8/p=1；PBKDF2-HMAC-SHA256 600,000 次作为 FIPS 需求下的推荐基线。scrypt 该参数约需 128 MiB，已等于 Workers Free 内存上限，无法为运行时留出安全余量。
 - 影响：不能只凭本地 benchmark 冻结生产密码哈希算法；未完成目标 Workers Free 的 CPU/内存验证前，不实现/开放真实密码登录。
-- 当前结论：不降低 OWASP 参数换取 10 ms；优先测试 Web Crypto PBKDF2 与 Rust/Wasm Argon2id。若两者均无法在 10 ms 限制内达到安全基线，则评估 OIDC/Auth Provider 或改变运行环境/付费计划。
+- 当前结论：候选算法的本地/CI 正确性验证已通过一轮完整 POC（Run `50256841536`：native tests、Wasm Clippy/build、依赖审计、PBKDF2 Web Crypto reference vector）；不降低 OWASP 参数换取 10 ms。真实 Workers Free CPU/内存数据仍未取得，不能据此冻结生产算法。优先继续验证 Web Crypto PBKDF2 与 Rust/Wasm Argon2id。
 - 可继续工作：现有 poc/auth-benchmark 已包含 Argon2id/scrypt Rust-Wasm 与 PBKDF2 Web Crypto 候选、合成向量和 CI；可继续完善 Auth/RBAC Spec、账号模型、登录/会话接口设计和不依赖真实 KDF 的测试。
 - 方案 A：使用现有 poc/auth-benchmark 执行 Wrangler remote development；仅通过本地代理访问临时 Cloudflare Preview 执行环境，不创建持久化部署/公开 URL，使用合成口令测量候选算法 p50/p95、CPU 超限和内存；需要单独授权该 commit 的远程执行。
 - 方案 B：若 Free 资源不满足，评估 Workers 付费资源成本和限额（需要用户明确预算/付费决策）。
@@ -74,7 +74,7 @@
 - 推荐：逐次授权，禁止概括性授权扩大操作范围。
 - 用户决策：到达该阶段时再询问。
 
-### BLK-006：认证 benchmark Rust 格式检查失败
+### BLK-006：认证 benchmark Rust 格式检查失败（已解决）
 
 - 等级：B2（可自行修复）
 - 阶段：P0-B
@@ -85,7 +85,7 @@
 - 用户决策：无。
 - 状态：已关闭（2026-12-17），验证提交：`210fe4c5df66662e8997808e4bb9f10c0bc577f6`。
 
-### BLK-007：任务领域首轮 CI 的 rustfmt 检查失败
+### BLK-007：任务领域首轮 CI 的 rustfmt 检查失败（已解决）
 
 - 等级：B2（可自行修复）
 - 阶段：P0-F
@@ -95,18 +95,18 @@
 - 影响：仅阻塞任务领域 crate 的 CI 验收；认证 benchmark 与领域规范继续并行。
 - 用户决策：无。
 
-### BLK-008：多层级组织管理、代理授权与任务 reopen（产品决策已关闭，实施验证中）
+### BLK-008：多层级组织管理、代理授权与任务 reopen（决策已关闭，核心实现与 CI 已通过，UI/E2E 待完成）
 
 - 等级：B1（实现/验收工作项，不再需要用户决策）
 - 阶段：P0-C / P0-E / P0-F
 - 用户决策（2026-12-18）：允许多名团队负责人；支持经理→主管→组长→成员任意深度的单直属上级链；采用方案 A，允许系统管理员和具备对应 team/project scope reopen 权限的管理者重新打开终态任务；支持限时、限定 scope、不可转授的代理管理。
 - 冻结约束：汇报关系、成员关系、永久角色、代理授权相互独立；上级不会因 manager_id 自动继承权限；管理人员只能创建直属下一层角色；代理权限不能超过被代理人当前直接持有权限，不能代理 system_admin，不能跨 scope、不能二次转授；到期/撤销/成员失效/被代理人失去直接权限后立即失效。
 - 当前实现（PR #1）：新增 team_manager/team_supervisor 角色和逐级授予；新增 RoleManagementService 与 D1RoleManagementRepository；新增 permission_delegations 与 append-only permission_delegation_events；新增有效权限快照及来源标记；任务事件写入代理 delegator 身份；新增代理创建/列表/撤销 API；team/project reopen 使用不同权限键；新增 0007 migration 允许到期后重新委派，并限制同一代理人/权限/scope 的重叠授权窗口；已明确不同 delegator 的同权限重叠委派也拒绝，以确保审计来源唯一。
-- 验证状态：Product Core 与 Product Worker 在 commit `726363d8` 通过；随后新增代理来源审计、task event delegator、时间区间修复和项目任务成员范围校验。最新 head `89cae05becd3a04c5fa810a04ddbd781103ba661` 的 Product Core、Product Worker 均通过；Rustfmt Auto Fix workflow 成功；Auth Benchmark run `50252805306` 仍在执行依赖审计。
+- 验证状态：核心多层级角色、代理授权、代理审计、团队/项目 reopen scope 已实现；直属上级变更 API 已实现。最新 head `38710c5b8b9cf6655b99e84d4daa44af0c204c79` 的 Product Core、Rustfmt、Product Worker（Wasm/Clippy/Topcoat/D1 migration ledger）均通过。账号创建/登录 UI 仍受 KDF 门禁影响。
 - 未完成：账号创建 API 与组织管理 UI（受生产 KDF 门禁影响）、完整汇报链变更 API、通知中心 UI、跨团队/项目 Worker 集成测试和安全审查。
-- 状态：产品决策已关闭；代码已进入 PR #1，最新提交待 CI/代码审查；PR 仍 Draft，未合并、未部署。
+- 状态：产品决策已关闭；核心代码与最新 CI 已通过；通知/管理 UI、E2E 与安全验收仍待完成；PR #1 仍 Draft，未合并、未部署。
 
-### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名
+### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名（已解决）
 
 - 等级：B2（可自行修复）
 - 阶段：P0-B
@@ -117,7 +117,7 @@
 - 用户决策：无。
 - 状态：已关闭（2026-12-17），验证提交：`210fe4c5df66662e8997808e4bb9f10c0bc577f6`。
 
-### BLK-010：任务领域日期校验新增后 rustfmt 门禁失败
+### BLK-010：任务领域日期校验新增后 rustfmt 门禁失败（已解决）
 
 - 等级：B2（可自行修复）
 - 阶段：P0-F
@@ -142,7 +142,7 @@
 - 实施：新增 `0002_organization_rbac.sql`，创建组织成员关系、RBAC 定义/映射/授权表及 Scope 校验触发器；新增 SQLite 测试覆盖核心约束。
 - 状态：已关闭（2026-12-18）；远程 D1 应用仍受 BLK-005 单次授权门禁约束。
 
-### BLK-014：任务 D1 运行时迁移依赖账号/组织基础表（本地迁移链已建立，最新版本待验证）
+### BLK-014：任务 D1 运行时迁移依赖账号/组织基础表（本地完整迁移链已验证，远程仍未授权）
 
 - 等级：B1（数据模型依赖，不阻塞领域查询、应用服务和 Wasm 编译）
 - 阶段：P0-E
@@ -151,7 +151,7 @@
 - 暂缓：将 task migration 接入 Worker 的本地/远程 D1 migration 链；teams/projects/team_members/project_members/RBAC 已进入正式 Worker migration；代理授权 `0005_permission_delegations.sql` 和任务事件代理来源 `0006_task_event_delegator.sql` 已在 PR #1 增量添加；真实 Wrangler D1 端到端写入测试未执行。users/sessions/audit_logs migration 仅在 SQLite CI 验证，未应用到远程 D1。
 - 原因：不能在任务 migration 中重复创建 users/teams/projects，也不能提前固定与最终 RBAC/成员关系不一致的外键和资源范围。
 - 继续条件：组织与 RBAC 基础表现已冻结并由 `0002_organization_rbac.sql` 提供；下一步将 task-domain migration 接入 Worker 本地 migration runner，并验证从空 SQLite/D1 schema 按 0001→0002→task migration 顺序完整初始化。远程 D1 应用仍需用户对具体 migration 明确授权。
-- 影响：本地 SQLite migration 测试覆盖 0001–0008；最新 PR 的 Worker 空库 migration CI 尚待验证。D1 真实远程运行时和远程迁移仍未验收。
+- 影响：本地 SQLite 测试和 Worker 空库 migration CI 已覆盖 0001–0009，并通过 Topcoat Worker build 与 migration ledger 检查（Run `50259830469`）。D1 真实远程运行时和远程迁移仍未验收，远程迁移需要单独授权。
 
 ### BLK-013：真实 Workers CPU 验证的安全调用通道待确定
 
@@ -217,27 +217,27 @@
 - 用户决策：暂不需要；到实现时间敏感指标前集中提供选项。
 
 
-### BLK-017：直属上级变更 API 与 D1 审计验证（实现已提交，等待 CI）
+### BLK-017：直属上级变更 API 与 D1 审计验证（已解决）
 
 - 等级：B1（组织管理完整性）
 - 实现：`ManagerChangeService`、`D1ManagerChangeRepository`、`PATCH /api/users/{user_id}/manager`、`0009_manager_change_events.sql`。
 - 安全：仅系统管理员全局 `user:change_manager`；服务层完整汇报链环检测；D1 trigger 再次阻止自环/祖先环及非 active 经理；更新与审计同批原子提交。
 - 验证：应用层单测 + SQLite 迁移测试已加入；等待 Product Core、Worker Wasm、Clippy、全量迁移 ledger 验证。
-- 状态：Product Core/Clippy 已通过；Worker 最新 head 的 Wasm、Clippy、Topcoat artifact 与全量 D1 migration ledger 待重新触发验证。
+- 状态：已解决。Product Core Run `50259830379` 与 Worker Run `50259830469` 均通过；覆盖 Rust tests/Clippy、Wasm、Topcoat artifact、0009 migration 和 ledger。
 
 
-### BLK-018：直属上级维护 Worker 适配器验证（待最新 CI）
+### BLK-018：直属上级维护 Worker 适配器验证（已解决）
 
 - 最新修复：D1 Batch 结果元数据改为显式循环解析，避免 Rust 闭包中错误使用 `?`。
 - Rustfmt Auto Fix 已在 commit `ce75a6aea2fb92fbef7ee41d4794203c7cc76205` 成功完成。
-- 由于格式化自动提交触发 GitHub 的 workflow approval gate，最新 Worker runs 显示 `action_required`；在下一次用户提交触发新的 PR checks 后复验。
-- 不涉及用户决策；不合并、不部署。
+- 最新 Rustfmt Auto Fix Run `50259830455` success；Product Worker Run `50259830469` success。
+- 状态：已解决；不涉及用户决策。
 
 
-### BLK-019：任务详情与历史查询 Worker 验证（待最新 CI）
+### BLK-019：任务详情与历史查询 Worker 验证（已解决）
 
 - 实现：`GET /api/tasks/{task_id}`、`POST /api/tasks/events/query`、`POST /api/tasks/updates/query`。
 - SQL：任务详情、事件历史和进度历史均重复执行 scope 过滤；事件展示 actor/delegator 来源；ID 游标分页限制 1–100。
 - Product Core：commit `9093543dc558a1140d3f7a720acffabbb558cd4b` 已通过 SQL 回归。
-- Worker：Wasm/Clippy 已通过；Topcoat artifact 与完整 D1 migration ledger 待当前运行结束。
-- 状态：技术验证项，不需要用户决策。
+- Worker Run `50259830469` success：Wasm/Clippy、Topcoat artifact、全量 D1 migration/ledger 均通过。
+- 状态：已解决；后续仅剩 UI 与端到端验收。
