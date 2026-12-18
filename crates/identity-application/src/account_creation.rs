@@ -316,10 +316,16 @@ mod tests {
                 user_id: 2,
                 status: UserStatus::Active,
                 is_system_admin: false,
+                team_manager_team_ids: HashSet::new(),
+                team_supervisor_team_ids: HashSet::new(),
                 team_leader_team_ids: HashSet::from([10]),
                 active_team_member_team_ids: HashSet::from([10]),
                 permissions: HashSet::from([teamwork_identity_domain::account::PermissionGrant {
                     permission: teamwork_identity_domain::account::Permission::CreateDirectReport,
+                    team_id: Some(10),
+                },
+                teamwork_identity_domain::account::PermissionGrant {
+                    permission: teamwork_identity_domain::account::Permission::AssignTeamMember,
                     team_id: Some(10),
                 }]),
             },

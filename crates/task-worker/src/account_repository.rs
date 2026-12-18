@@ -32,6 +32,8 @@ struct AccountAuthorizationRow {
     user_id: i64,
     user_status: String,
     is_system_admin: i64,
+    team_manager_team_ids: Option<String>,
+    team_supervisor_team_ids: Option<String>,
     team_leader_team_ids: Option<String>,
     active_team_member_team_ids: Option<String>,
     permission_grants: Option<String>,
@@ -72,12 +74,19 @@ fn convert_authorization_row(
         let (key, scope_id) = entry
             .split_once('|')
             .ok_or(AccountRepositoryError::Unavailable)?;
-        if key == "user:create:direct_report" {
+        let permission = match key {
+            "user:create:direct_report" => Some(Permission::CreateDirectReport),
+            "role:assign:team_supervisor" => Some(Permission::AssignTeamSupervisor),
+            "role:assign:team_leader" => Some(Permission::AssignTeamLeader),
+            "role:assign:team_member" => Some(Permission::AssignTeamMember),
+            _ => None,
+        };
+        if let Some(permission) = permission {
             let team_id = scope_id
                 .parse()
                 .map_err(|_| AccountRepositoryError::Unavailable)?;
             permissions.insert(PermissionGrant {
-                permission: Permission::CreateDirectReport,
+                permission,
                 team_id: Some(team_id),
             });
         }
@@ -88,6 +97,8 @@ fn convert_authorization_row(
             user_id: row.user_id,
             status,
             is_system_admin: row.is_system_admin != 0,
+            team_manager_team_ids: parse_ids(row.team_manager_team_ids.as_deref())?,
+            team_supervisor_team_ids: parse_ids(row.team_supervisor_team_ids.as_deref())?,
             team_leader_team_ids: parse_ids(row.team_leader_team_ids.as_deref())?,
             active_team_member_team_ids: parse_ids(row.active_team_member_team_ids.as_deref())?,
             permissions,
@@ -111,7 +122,7 @@ impl AccountCreationRepository for D1AccountCreationRepository<'_> {
         let actor_id = D1Type::Text(actor_id_value.as_str());
         let row = db
             .prepare(
-                "SELECT u.id AS user_id, u.status AS user_status, EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin') AS is_system_admin, (SELECT group_concat(ur.scope_id) FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN teams t ON t.id = ur.scope_id AND t.status = 'active' JOIN team_members tm ON tm.team_id = ur.scope_id AND tm.user_id = ur.user_id AND tm.status = 'active' WHERE ur.user_id = u.id AND ur.scope_type = 'team' AND ur.revoked_at IS NULL AND r.role_key = 'team_leader') AS team_leader_team_ids, (SELECT group_concat(tm.team_id) FROM team_members tm JOIN teams t ON t.id = tm.team_id AND t.status = 'active' WHERE tm.user_id = u.id AND tm.status = 'active') AS active_team_member_team_ids, (SELECT group_concat(p.permission_key || '|' || COALESCE(CAST(ur.scope_id AS TEXT), '')) FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id LEFT JOIN team_members tm ON ur.scope_type = 'team' AND tm.team_id = ur.scope_id AND tm.user_id = ur.user_id AND tm.status = 'active' LEFT JOIN teams t ON ur.scope_type = 'team' AND t.id = ur.scope_id AND t.status = 'active' LEFT JOIN project_members pm ON ur.scope_type = 'project' AND pm.project_id = ur.scope_id AND pm.user_id = ur.user_id AND pm.status = 'active' LEFT JOIN projects pr ON ur.scope_type = 'project' AND pr.id = ur.scope_id AND pr.status = 'active' WHERE ur.user_id = u.id AND ur.revoked_at IS NULL AND (ur.scope_type = 'global' OR (ur.scope_type = 'team' AND tm.id IS NOT NULL AND t.id IS NOT NULL) OR (ur.scope_type = 'project' AND pm.id IS NOT NULL AND pr.id IS NOT NULL))) AS permission_grants, (SELECT group_concat(id) FROM teams WHERE status = 'active') AS active_team_ids, (SELECT group_concat(id) FROM users WHERE status = 'active') AS active_user_ids FROM users u WHERE u.id = ? LIMIT 1",
+                "SELECT u.id AS user_id, u.status AS user_status, EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin') AS is_system_admin, (SELECT group_concat(ur.scope_id) FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN teams t ON t.id = ur.scope_id AND t.status = 'active' JOIN team_members tm ON tm.team_id = ur.scope_id AND tm.user_id = ur.user_id AND tm.status = 'active' WHERE ur.user_id = u.id AND ur.scope_type = 'team' AND ur.revoked_at IS NULL AND r.role_key = 'team_manager') AS team_manager_team_ids, (SELECT group_concat(ur.scope_id) FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN teams t ON t.id = ur.scope_id AND t.status = 'active' JOIN team_members tm ON tm.team_id = ur.scope_id AND tm.user_id = ur.user_id AND tm.status = 'active' WHERE ur.user_id = u.id AND ur.scope_type = 'team' AND ur.revoked_at IS NULL AND r.role_key = 'team_supervisor') AS team_supervisor_team_ids, (SELECT group_concat(ur.scope_id) FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN teams t ON t.id = ur.scope_id AND t.status = 'active' JOIN team_members tm ON tm.team_id = ur.scope_id AND tm.user_id = ur.user_id AND tm.status = 'active' WHERE ur.user_id = u.id AND ur.scope_type = 'team' AND ur.revoked_at IS NULL AND r.role_key = 'team_leader') AS team_leader_team_ids, (SELECT group_concat(tm.team_id) FROM team_members tm JOIN teams t ON t.id = tm.team_id AND t.status = 'active' WHERE tm.user_id = u.id AND tm.status = 'active') AS active_team_member_team_ids, (SELECT group_concat(p.permission_key || '|' || COALESCE(CAST(ur.scope_id AS TEXT), '')) FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id LEFT JOIN team_members tm ON ur.scope_type = 'team' AND tm.team_id = ur.scope_id AND tm.user_id = ur.user_id AND tm.status = 'active' LEFT JOIN teams t ON ur.scope_type = 'team' AND t.id = ur.scope_id AND t.status = 'active' LEFT JOIN project_members pm ON ur.scope_type = 'project' AND pm.project_id = ur.scope_id AND pm.user_id = ur.user_id AND pm.status = 'active' LEFT JOIN projects pr ON ur.scope_type = 'project' AND pr.id = ur.scope_id AND pr.status = 'active' WHERE ur.user_id = u.id AND ur.revoked_at IS NULL AND (ur.scope_type = 'global' OR (ur.scope_type = 'team' AND tm.id IS NOT NULL AND t.id IS NOT NULL) OR (ur.scope_type = 'project' AND pm.id IS NOT NULL AND pr.id IS NOT NULL))) AS permission_grants, (SELECT group_concat(id) FROM teams WHERE status = 'active') AS active_team_ids, (SELECT group_concat(id) FROM users WHERE status = 'active') AS active_user_ids FROM users u WHERE u.id = ? LIMIT 1",
             )
             .bind_refs([&actor_id])
             .map_err(|_| AccountRepositoryError::Unavailable)?
