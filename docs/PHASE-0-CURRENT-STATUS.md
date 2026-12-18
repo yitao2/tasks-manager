@@ -88,7 +88,8 @@
 | 账号与上下级 | `docs/ACCOUNT-MANAGEMENT-DESIGN.md`；总体设计已同步团队负责人创建规则 | 设计已提交 |
 | 任务/项目领域 | `docs/TASK-PROJECT-DOMAIN-SPEC.md` | 初版待评审，存在 BLK-008 产品规则 | 
 | 任务 D1 Schema | `docs/TASK-PROJECT-D1-SCHEMA.md` 与隔离 SQL migration | SQLite CI 验证中，未应用远程 D1 |
-| 任务应用服务层 | `poc/task-application`：async TaskPolicy/TaskRepository 端口、状态变更服务、事件生成、版本冲突与失败关闭测试；D1 Adapter 尚未实现 | Run `50203272233`：async 端口改造后 fmt、测试、Clippy 全部通过；覆盖授权失败关闭、版本冲突、状态事件、取消重开和完成历史 |
+| 任务应用服务层 | `poc/task-application`：async TaskPolicy/TaskRepository 端口、状态变更服务、事件生成、版本冲突与失败关闭测试 | Run `50203272233`：fmt、测试、Clippy 全部通过；覆盖授权失败关闭、版本冲突、状态事件、取消重开和完成历史 |
+| Cloudflare D1 任务仓储 | `poc/topcoat-worker/src/task_repository.rs`：异步读取任务/完成历史，D1 Batch 状态与事件原子写入，changes() 防并发旧版本事件误写 | Run `50203953388`：Worker Wasm 构建与 Clippy 验证中；SQLite 事务语义 Run `50203953266` 已通过
 | 任务领域纯 Rust crate | `poc/task-domain`：状态机、日期、事件、通知、阻塞时长、项目进度/工时覆盖率、按时完成计算；新增项目进度/事件趋势查询、团队/项目任务游标分页和个人工作台负责人/协作者 SQL | Run `50202086972`：fmt、Rust 单测、Clippy、SQLite migration/query tests 全部通过；覆盖个人负责人/协作者去重、项目双重 scope、稳定分页；EXPLAIN 验证项目/事件/团队/个人查询使用预期索引 |
 | 密码 KDF benchmark | `poc/auth-benchmark`：Argon2id、scrypt、PBKDF2 Web Crypto 路由 | scrypt API 编译问题已修复；新 CI 排队中；Run `50035416632`：锁定 Cargo/npm 依赖、native tests、Wasm Clippy、PBKDF2 Web Crypto 参考向量、worker-build Wasm artifact 全部通过；尚无真实 Workers CPU/内存结论 |
 
