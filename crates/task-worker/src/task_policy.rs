@@ -317,8 +317,7 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         let has_project_reopen = task.project_id.is_some()
             && grants.can_reopen_project != 0
             && has_task_scope_membership(grants.is_team_member, grants.is_project_member, true);
-        let team_reopen_direct =
-            authorization.has_direct_permission("task:reopen", team_scope);
+        let team_reopen_direct = authorization.has_direct_permission("task:reopen", team_scope);
         let team_reopen_delegator = if team_reopen_direct {
             None
         } else {
