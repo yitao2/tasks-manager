@@ -319,10 +319,10 @@ mod tests {
 
     use super::{
         StatusChangeGrant, StatusChangeRequest, TaskApplicationError, TaskApplicationService,
-        TaskPolicy, TaskPolicyError, TaskRepository, TaskRepositoryError,
+        TaskPolicy, TaskPolicyError, TaskProgressRepository, TaskRepository, TaskRepositoryError,
     };
     use teamwork_task_domain::{
-        Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus, TransitionError,
+        Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus, TaskUpdateDraft, TransitionError,
     };
 
     #[derive(Clone)]
@@ -331,6 +331,14 @@ mod tests {
     }
 
     impl TaskPolicy for FakePolicy {
+        async fn authorize_progress_update(
+            &self,
+            _actor_id: i64,
+            _task: &Task,
+        ) -> Result<(), TaskPolicyError> {
+            self.grant.map(|_| ())
+        }
+
         async fn authorize_status_change(
             &self,
             _actor_id: i64,
@@ -374,6 +382,21 @@ mod tests {
                 return Err(error);
             }
             self.committed = Some((expected_version, updated_task.clone(), events));
+            Ok(updated_task)
+        }
+    }
+
+    impl TaskProgressRepository for FakeRepository {
+        async fn commit_progress_update(
+            &mut self,
+            _expected_version: i64,
+            updated_task: Task,
+            _update: TaskUpdateDraft,
+            _events: Vec<TaskEventDraft>,
+        ) -> Result<Task, TaskRepositoryError> {
+            if let Some(error) = self.commit_error {
+                return Err(error);
+            }
             Ok(updated_task)
         }
     }
@@ -449,6 +472,62 @@ mod tests {
             expected_version: 3,
             reason,
         }
+    }
+
+    #[test]
+    fn progress_update_validates_authorization_content_and_domain_invariants() {
+        let mut service = service(
+            task(TaskStatus::InProgress, 30),
+            Ok(StatusChangeGrant { can_reopen: false }),
+        );
+        let updated = block_on(service.update_progress(
+            1,
+            super::ProgressUpdateRequest {
+                task_id: 7,
+                expected_version: 3,
+                progress: 60,
+                content: " 已完成接口联调 ",
+                blocker: Some("  等待测试环境  "),
+                next_step: Some("补充回归测试"),
+            },
+            600,
+        )).expect("合法进展应提交");
+        assert_eq!(updated.progress, 60);
+        assert_eq!(updated.version, 4);
+
+        let mut empty = service(
+            task(TaskStatus::InProgress, 30),
+            Ok(StatusChangeGrant { can_reopen: false }),
+        );
+        assert_eq!(
+            block_on(empty.update_progress(
+                1,
+                super::ProgressUpdateRequest {
+                    task_id: 7, expected_version: 3, progress: 40,
+                    content: "  ", blocker: None, next_step: None,
+                },
+                600,
+            )),
+            Err(TaskApplicationError::EmptyProgressContent),
+        );
+
+        let mut todo = service(
+            task(TaskStatus::Todo, 0),
+            Ok(StatusChangeGrant { can_reopen: false }),
+        );
+        assert_eq!(
+            block_on(todo.update_progress(
+                1,
+                super::ProgressUpdateRequest {
+                    task_id: 7, expected_version: 3, progress: 10,
+                    content: "开始处理", blocker: None, next_step: None,
+                },
+                600,
+            )),
+            Err(TaskApplicationError::InvalidProgress(
+                teamwork_task_domain::ProgressError::TodoMustBeZero
+            )),
+        );
     }
 
     #[test]
