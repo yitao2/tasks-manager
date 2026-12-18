@@ -577,3 +577,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 认证/KDF 门禁未关闭前，不会伪造 Session 或开放真实员工使用；此 UI 只在存在有效 Session 时才能成功执行写操作。
 - 同步增加 `.github/workflows/auth-benchmark-remote.yml`，用于用户授权后的 Wrangler Remote Dev 合成数据验证；工作流默认不运行，需手动 dispatch 并显式确认。
 - KDF 远程执行授权已收到；远程 Worker 尚未启动，Cloudflare CPU/内存测量尚无结果。
+### 10.9 2026-12-18 Origin 防护与 UI Smoke 修正
+
+- 核对 Topcoat 0.9 官方 API/Release 说明：Router 默认全局启用 OriginPolicy，拒绝跨站状态变更请求和跨站 WebSocket 握手；没有 Origin/Fetch Metadata 的非浏览器请求会通过该层，随后仍必须由 Session/RBAC 授权。未使用危险关闭或路径豁免。
+- 通知中心已读操作使用 same-origin Cookie + JSON POST；新增本地 smoke 用例，验证恶意 Origin + `Sec-Fetch-Site: cross-site` 返回 403，同源但未登录返回 401。
+- 最新一次 Worker CI Run `50268091865` 的 Wasm、Clippy、Topcoat artifact build 均通过；UI smoke 失败，原因已确认是 Wrangler 版本不支持 `--no-open` 参数（不是应用路由或 Wasm 构建失败）。
+- 已移除不支持参数，提交 `ccee6eda286497994fd8827b5f91a09131993a5d`；随后加入 Origin/Session 防护 smoke 断言，提交 `71ded05f27fe797281422bfc1176f78c6380325a`。
+- 截至当前，修正后的 smoke 尚无 CI 复验结果，不标记通过。Product Worker 完整验收仍待复跑。
