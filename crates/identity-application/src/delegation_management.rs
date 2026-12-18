@@ -93,7 +93,6 @@ fn map_repository_error(error: DelegationRepositoryError) -> DelegationManagemen
 }
 
 #[cfg(test)]
-]
 mod tests {
     use super::*;
     use std::{future::Future, task::{Context, Poll, Waker}};

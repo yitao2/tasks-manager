@@ -209,7 +209,6 @@ pub fn resolve_effective_permissions(
 }
 
 #[cfg(test)]
-]
 mod tests {
     use super::*;
 
