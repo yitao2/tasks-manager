@@ -188,5 +188,46 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.assertNotIn("team:manage", self.permissions_for("team_leader"))
 
 
+
+    def effective_project_permissions(self, delegatee_id, project_id, now):
+        return {
+            row[0]
+            for row in self.db.execute(
+                """
+                SELECT p.permission_key
+                FROM permission_delegations d
+                JOIN permissions p ON p.id = d.permission_id
+                JOIN users delegator ON delegator.id = d.delegator_id AND delegator.status = 'active'
+                JOIN user_roles ur
+                  ON ur.user_id = d.delegator_id
+                 AND ur.scope_type = d.scope_type
+                 AND ur.scope_id = d.scope_id
+                 AND ur.revoked_at IS NULL
+                JOIN role_permissions rp
+                  ON rp.role_id = ur.role_id AND rp.permission_id = d.permission_id
+                JOIN projects pr ON pr.id = d.scope_id AND pr.status = 'active'
+                JOIN project_members dm
+                  ON dm.project_id = pr.id AND dm.user_id = d.delegator_id AND dm.status = 'active'
+                JOIN project_members em
+                  ON em.project_id = pr.id AND em.user_id = d.delegatee_id AND em.status = 'active'
+                WHERE d.delegatee_id = ?
+                  AND d.scope_type = 'project'
+                  AND d.scope_id = ?
+                  AND d.revoked_at IS NULL
+                  AND d.starts_at <= ?
+                  AND d.expires_at > ?
+                  AND p.delegable = 1
+                """,
+                (delegatee_id, project_id, now, now),
+            )
+        }
+
+    def test_project_delegation_uses_project_membership_and_time_window(self):
+        self.create_delegation(3, 4, "project", 100, 23)
+        self.assertEqual(self.effective_project_permissions(4, 100, 200), {"task:review"})
+        self.assertEqual(self.effective_project_permissions(4, 100, 500), set())
+        self.assertEqual(self.effective_project_permissions(4, 200, 300), set())
+
+
 if __name__ == "__main__":
     unittest.main()
