@@ -191,7 +191,9 @@ pub async fn personal_task_analytics(
         }
     };
     let row = db
-        .prepare(include_str!("../../task-domain/queries/personal_task_summary.sql"))
+        .prepare(include_str!(
+            "../../task-domain/queries/personal_task_summary.sql"
+        ))
         .bind_refs([&actor])
         .map_err(|_| topcoat::Error::msg("个人统计查询准备失败"))?
         .first::<PersonalTaskSummaryRow>(None)
@@ -227,9 +229,7 @@ pub async fn personal_task_analytics(
 
 /// 查询当前用户有权读取团队的成员工作量；team_id 由 SQL scope 约束。
 #[route(GET "/api/teams/{team_id}/analytics/workload")]
-pub async fn team_workload_analytics(
-    cx: &Cx,
-) -> Result<(StatusCode, Json<TeamWorkloadResponse>)> {
+pub async fn team_workload_analytics(cx: &Cx) -> Result<(StatusCode, Json<TeamWorkloadResponse>)> {
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
         Ok(Some(session)) => session,
         Ok(None) => {
@@ -284,7 +284,9 @@ pub async fn team_workload_analytics(
         }
     };
     let result = db
-        .prepare(include_str!("../../task-domain/queries/team_member_workload.sql"))
+        .prepare(include_str!(
+            "../../task-domain/queries/team_member_workload.sql"
+        ))
         .bind_refs([&actor, &team])
         .map_err(|_| topcoat::Error::msg("团队工作量查询准备失败"))?
         .all()
@@ -386,7 +388,9 @@ pub async fn project_progress_analytics(
         }
     };
     let row = db
-        .prepare(include_str!("../../task-domain/queries/project_progress.sql"))
+        .prepare(include_str!(
+            "../../task-domain/queries/project_progress.sql"
+        ))
         .bind_refs([&actor, &project])
         .map_err(|_| topcoat::Error::msg("项目进度查询准备失败"))?
         .first::<ProjectProgressRow>(None)
