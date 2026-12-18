@@ -356,7 +356,9 @@ async function postDirectoryJson(url, body) {
     throw error;
   }
   if (!response.ok || !result.ok) {
-    throw new Error(result.error || "请求失败（HTTP " + response.status + "）");
+    const error = new Error(result.error || "请求失败（HTTP " + response.status + "）");
+    error.status = response.status;
+    throw error;
   }
   return result;
 }
