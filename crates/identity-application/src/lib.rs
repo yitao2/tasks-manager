@@ -8,6 +8,8 @@ use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, val
 pub mod account_creation;
 /// RBAC 授权查询应用服务。
 pub mod authorization;
+/// 角色授予与撤销应用用例。
+pub mod role_management;
 /// Session 撤销与生命周期用例。
 pub mod session_lifecycle;
 
