@@ -33,6 +33,9 @@ class TaskCreationTransactionTests(unittest.TestCase):
         self.db.execute(
             "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, 2, 100)"
         )
+        self.db.execute(
+            "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (20, 2, 100)"
+        )
         self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
 
     def tearDown(self):
