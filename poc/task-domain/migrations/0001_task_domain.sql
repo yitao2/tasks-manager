@@ -30,7 +30,8 @@ CREATE TABLE tasks (
     CHECK (status != 'done' OR progress = 100),
     CHECK (status != 'todo' OR progress = 0),
     CHECK (source != 'self_created' OR creator_id = assignee_id),
-    CHECK (project_id IS NULL OR project_id > 0)
+    CHECK (project_id IS NULL OR project_id > 0),
+    CHECK (start_date IS NULL OR due_date IS NULL OR start_date <= due_date)
 );
 
 CREATE INDEX idx_tasks_assignee_status_due
