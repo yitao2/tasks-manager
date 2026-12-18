@@ -482,3 +482,10 @@ Commit message：
 - 新增 `PATCH /api/users/{user_id}/manager`。
 - 新增应用层测试和 SQLite 迁移测试，覆盖授权拒绝、环检测、未知经理、幂等和审计不可变。
 - 账号创建 API 仍受初始凭据 KDF 验收门禁约束；本 API 不生成账号凭据。
+
+
+### 9.7 直属上级变更原子性回归
+
+- 新增 SQLite 事务测试：直属上级更新与审计事件同事务提交。
+- 新增失败回滚测试：环检测拒绝更新时，manager_id 与审计表均不产生部分写入。
+- Product Core 最新提交 `10b68aa1c722f9efa1d25a10b3622bedb6bdbe27` 已通过；Worker 在格式化修复提交 `ce75a6aea2fb92fbef7ee41d4794203c7cc76205` 后需要重新触发完整验证。

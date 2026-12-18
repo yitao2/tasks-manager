@@ -223,4 +223,12 @@
 - 实现：`ManagerChangeService`、`D1ManagerChangeRepository`、`PATCH /api/users/{user_id}/manager`、`0009_manager_change_events.sql`。
 - 安全：仅系统管理员全局 `user:change_manager`；服务层完整汇报链环检测；D1 trigger 再次阻止自环/祖先环及非 active 经理；更新与审计同批原子提交。
 - 验证：应用层单测 + SQLite 迁移测试已加入；等待 Product Core、Worker Wasm、Clippy、全量迁移 ledger 验证。
-- 状态：待 CI，不需要用户决策。
+- 状态：Product Core/Clippy 已通过；Worker 最新 head 的 Wasm、Clippy、Topcoat artifact 与全量 D1 migration ledger 待重新触发验证。
+
+
+### BLK-018：直属上级维护 Worker 适配器验证（待最新 CI）
+
+- 最新修复：D1 Batch 结果元数据改为显式循环解析，避免 Rust 闭包中错误使用 `?`。
+- Rustfmt Auto Fix 已在 commit `ce75a6aea2fb92fbef7ee41d4794203c7cc76205` 成功完成。
+- 由于格式化自动提交触发 GitHub 的 workflow approval gate，最新 Worker runs 显示 `action_required`；在下一次用户提交触发新的 PR checks 后复验。
+- 不涉及用户决策；不合并、不部署。
