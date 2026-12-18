@@ -262,6 +262,116 @@ pub async fn revoke_role(
     change_role(cx, input, true).await
 }
 
+/// 单条代理授权记录的 API 视图。
+#[derive(Serialize)]
+pub struct DelegationView {
+    /// 代理授权记录 ID。
+    pub id: i64,
+    /// 被代理的管理者 ID。
+    pub delegator_id: i64,
+    /// 获得临时权限的代理人 ID。
+    pub delegatee_id: i64,
+    /// 被委派的权限标识。
+    pub permission_key: String,
+    /// 资源范围类型。
+    pub scope_type: &'static str,
+    /// 资源范围 ID。
+    pub scope_id: i64,
+    /// 生效时间，UTC Unix 毫秒。
+    pub starts_at: i64,
+    /// 到期时间，UTC Unix 毫秒。
+    pub expires_at: i64,
+    /// 撤销时间；未撤销时为空。
+    pub revoked_at: Option<i64>,
+    /// 创建时间，UTC Unix 毫秒。
+    pub created_at: i64,
+    /// 当前时刻是否有效。
+    pub is_active: bool,
+}
+
+/// 当前用户参与的代理授权记录列表。
+#[derive(Serialize)]
+pub struct DelegationListResponse {
+    /// 当前用户作为被代理人或代理人的记录。
+    pub delegations: Vec<DelegationView>,
+}
+
+
+/// 列出当前用户作为被代理人或代理人的授权记录。
+#[route(GET "/api/delegations")]
+pub async fn list_delegations(cx: &Cx) -> Result<(StatusCode, Json<DelegationListResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok((
+                StatusCode::UNAUTHORIZED,
+                Json(DelegationListResponse {
+                    delegations: Vec::new(),
+                }),
+            ));
+        }
+        Err(_) => {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(DelegationListResponse {
+                    delegations: Vec::new(),
+                }),
+            ));
+        }
+    };
+
+    let service = DelegationManagementService::new(
+        D1AuthorizationRepository::new(cx),
+        D1DelegationRepository::new(cx),
+    );
+    match service.list(session.user_id).await {
+        Ok(records) => {
+            let now = now_ms();
+            let delegations = records
+                .into_iter()
+                .map(|record| {
+                    let (scope_type, scope_id) = match record.scope {
+                        ResourceScope::Team(id) => ("team", id),
+                        ResourceScope::Project(id) => ("project", id),
+                        ResourceScope::Global => ("global", 0),
+                    };
+                    DelegationView {
+                        id: record.id,
+                        delegator_id: record.delegator_id,
+                        delegatee_id: record.delegatee_id,
+                        permission_key: record.permission_key,
+                        scope_type,
+                        scope_id,
+                        starts_at: record.starts_at,
+                        expires_at: record.expires_at,
+                        revoked_at: record.revoked_at,
+                        created_at: record.created_at,
+                        is_active: record.revoked_at.is_none()
+                            && record.starts_at <= now
+                            && now < record.expires_at,
+                    }
+                })
+                .collect();
+            Ok((
+                StatusCode::OK,
+                Json(DelegationListResponse { delegations }),
+            ))
+        }
+        Err(DelegationManagementError::InvalidIdentifier) => Ok((
+            StatusCode::BAD_REQUEST,
+            Json(DelegationListResponse {
+                delegations: Vec::new(),
+            }),
+        )),
+        Err(_) => Ok((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(DelegationListResponse {
+                delegations: Vec::new(),
+            }),
+        )),
+    }
+}
+
 /// 创建限时权限代理的请求体。
 #[derive(Deserialize)]
 pub struct CreateDelegationRequest {
