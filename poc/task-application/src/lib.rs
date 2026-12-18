@@ -4,8 +4,8 @@
 //! 具体运行时通过 TaskRepository 实现 D1 Batch 原子写入。
 
 use teamwork_task_domain::{
-    ProgressError, Task, TaskEventDraft, TaskStatus, TransitionError, derive_task_events,
-    TaskUpdateDraft, validate_progress, validate_transition,
+    ProgressError, Task, TaskEventDraft, TaskStatus, TaskUpdateDraft, TransitionError,
+    derive_task_events, validate_progress, validate_transition,
 };
 
 /// 状态变更授权结果。
@@ -172,8 +172,7 @@ where
             .await
             .map_err(map_repository_error)?
             .ok_or(TaskApplicationError::NotFound)?;
-        self
-            .policy
+        self.policy
             .authorize_progress_update(actor_id, &before)
             .await
             .map_err(map_policy_error)?;
