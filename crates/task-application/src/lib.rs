@@ -16,6 +16,8 @@ use teamwork_task_domain::{
 pub struct StatusChangeGrant {
     /// 是否具有重新打开已完成或已取消任务的专门权限。
     pub can_reopen: bool,
+    /// 代理执行该状态变更时对应的被代理管理者 ID。
+    pub delegator_id: Option<i64>,
 }
 
 /// 任务状态变更请求。
@@ -104,7 +106,7 @@ pub trait TaskPolicy {
         &self,
         actor_id: i64,
         task: &Task,
-    ) -> Result<(), TaskPolicyError>;
+    ) -> Result<Option<i64>, TaskPolicyError>;
 
     /// 检查操作者是否可以将任务变更为目标状态。
     async fn authorize_status_change(
@@ -192,7 +194,8 @@ where
             .await
             .map_err(map_repository_error)?
             .ok_or(TaskApplicationError::NotFound)?;
-        self.policy
+        let delegator_id = self
+            .policy
             .authorize_progress_update(actor_id, &before)
             .await
             .map_err(map_policy_error)?;
@@ -231,8 +234,11 @@ where
                 .map(str::to_owned),
             created_at: now_ms,
         };
-        let events = derive_task_events(&before, &after, actor_id, now_ms, false, None)
+        let mut events = derive_task_events(&before, &after, actor_id, now_ms, false, None)
             .map_err(|_| TaskApplicationError::InvalidIdentifier)?;
+        for event in &mut events {
+            event.delegator_id = delegator_id;
+        }
 
         self.repository
             .commit_progress_update(request.expected_version, after, update, events)
@@ -318,7 +324,7 @@ where
             false
         };
 
-        let events = derive_task_events(
+        let mut events = derive_task_events(
             &before,
             &after,
             actor_id,
@@ -327,6 +333,9 @@ where
             request.reason,
         )
         .map_err(|_| TaskApplicationError::InvalidIdentifier)?;
+        for event in &mut events {
+            event.delegator_id = grant.delegator_id;
+        }
 
         self.repository
             .commit_status_change(request.expected_version, after, events)
@@ -373,8 +382,8 @@ mod tests {
             &self,
             _actor_id: i64,
             _task: &Task,
-        ) -> Result<(), TaskPolicyError> {
-            self.grant.map(|_| ())
+        ) -> Result<Option<i64>, TaskPolicyError> {
+            self.grant.map(|grant| grant.delegator_id)
         }
 
         async fn authorize_status_change(
