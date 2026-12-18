@@ -491,6 +491,52 @@ mod tests {
     }
 
     #[test]
+    fn version_overflow_is_rejected_before_persistence() {
+        let mut task = task(TaskStatus::InProgress, 30);
+        task.version = i64::MAX;
+        let mut service = TaskApplicationService::new(
+            FakeRepository {
+                task: Some(task),
+                previous_completion: false,
+                commit_error: None,
+                committed: None,
+            },
+            FakePolicy {
+                grant: Ok(StatusChangeGrant { can_reopen: false }),
+            },
+        );
+
+        let mut request = request(TaskStatus::Blocked, None);
+        request.expected_version = i64::MAX;
+        assert_eq!(
+            service.change_status(1, request, 500),
+            Err(TaskApplicationError::VersionOverflow)
+        );
+        assert!(service.repository.committed.is_none());
+    }
+
+    #[test]
+    fn missing_task_returns_not_found_without_persistence() {
+        let mut service = TaskApplicationService::new(
+            FakeRepository {
+                task: None,
+                previous_completion: false,
+                commit_error: None,
+                committed: None,
+            },
+            FakePolicy {
+                grant: Ok(StatusChangeGrant { can_reopen: false }),
+            },
+        );
+
+        assert_eq!(
+            service.change_status(1, request(TaskStatus::Blocked, None), 500),
+            Err(TaskApplicationError::NotFound)
+        );
+        assert!(service.repository.committed.is_none());
+    }
+
+    #[test]
     fn optimistic_lock_conflict_is_returned_without_success() {
         let mut service = service(
             task(TaskStatus::InProgress, 30),
