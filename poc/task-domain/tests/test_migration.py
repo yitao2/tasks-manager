@@ -330,6 +330,16 @@ class TaskDomainMigrationTests(unittest.TestCase):
         project_details = " ".join(row[3] for row in project_plan)
         self.assertIn("idx_tasks_team_project", project_details)
 
+        project_task_list = (query_dir / "project_task_list.sql").read_text(
+            encoding="utf-8"
+        )
+        project_list_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + project_task_list,
+            (10, 20, None, None, None, None, None, None, 20),
+        ).fetchall()
+        project_list_details = " ".join(row[3] for row in project_list_plan)
+        self.assertIn("idx_tasks_team_project", project_list_details)
+
         event_plan = self.db.execute(
             "EXPLAIN QUERY PLAN " + project_events,
             (10, 20, 100, 300),
