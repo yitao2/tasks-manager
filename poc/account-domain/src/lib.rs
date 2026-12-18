@@ -108,6 +108,9 @@ pub fn authorize_account_creation(
         if command.requested_role == AccountRole::SystemAdmin {
             return Err(AccountPolicyError::SystemAdminRequiresDedicatedFlow);
         }
+        if command.requested_role == AccountRole::TeamLeader && command.team_id.is_none() {
+            return Err(AccountPolicyError::TargetTeamRequired);
+        }
         if let Some(team_id) = command.team_id {
             if !active_team_ids.contains(&team_id) {
                 return Err(AccountPolicyError::TargetTeamNotActive);
@@ -481,6 +484,25 @@ mod tests {
         assert_eq!(
             authorize_account_creation(&actor, &request, &active_teams(), &active_users()),
             Err(AccountPolicyError::SystemAdminRequiresDedicatedFlow)
+        );
+    }
+
+    #[test]
+    fn system_admin_cannot_create_team_leader_without_team_scope() {
+        let actor = AccountActor {
+            user_id: 1,
+            status: AccountStatus::Active,
+            is_system_admin: true,
+            team_leader_team_ids: HashSet::new(),
+            permissions: HashSet::new(),
+        };
+        let mut request = command();
+        request.team_id = None;
+        request.requested_role = AccountRole::TeamLeader;
+
+        assert_eq!(
+            authorize_account_creation(&actor, &request, &active_teams(), &active_users()),
+            Err(AccountPolicyError::TargetTeamRequired)
         );
     }
 
