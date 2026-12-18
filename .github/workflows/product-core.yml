@@ -29,9 +29,9 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run product core tests
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
       - name: Run product core Clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Verify task creation D1 transaction semantics
         run: python3 -m unittest discover -s crates/task-domain/tests -p 'test_*.py' -v
