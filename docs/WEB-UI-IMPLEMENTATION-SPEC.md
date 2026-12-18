@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-18
-> 状态：基础应用壳已进入 Worker；业务页面与真实认证并行实施
+> 状态：核心工作台、任务列表、团队与项目目录已接入正式 API；通知和账号页面继续实施
 > 目标：20–100 人公司内部使用；无自助注册；部署目标 Cloudflare Workers + D1
 
 ## 1. 实施原则
@@ -129,3 +129,21 @@
 - Product Worker Run `50263997096`：排队等待；同分支较早的 Worker 构建 Run `50263138012` 仍在执行 Topcoat Worker artifact build。
 - Auth Benchmark Run `50263997058`：排队等待；较早的 benchmark Run `50263138178` 仍在安装 cargo-audit，尚无真实 Workers CPU/内存结论。
 - 未执行远程 D1 migration、Worker 部署或公网开放。
+
+
+### 6.3 真实 API 数据接入
+
+- 工作台调用 `GET /api/analytics/personal`，展示任务总数、待处理、进行中、阻塞、待验收和已完成数量。
+- 我的任务调用 `POST /api/tasks/query`，支持状态过滤、每页 30 条和服务端复合游标翻页；不在浏览器自行扩大数据范围。
+- 团队页面调用 `GET /api/teams`，并按用户点击调用 `GET /api/teams/{team_id}/analytics/workload` 展示成员工作量。
+- 项目页面调用 `GET /api/projects`，并按用户点击调用 `GET /api/projects/{project_id}/analytics/progress` 展示任务完成率、工时覆盖率和工时加权进度。
+- API 返回的用户/任务/团队/项目内容使用 DOM 文本节点写入，不把远程字段拼接为 HTML。
+- 当前这些页面均为只读；任务创建/更新、通知已读、账号管理等写操作尚未接入，不能据此宣称完整 UI 已交付。
+- 未登录、无权限、服务异常、空列表均显示明确状态；不会以静态演示值替代 API 返回。
+
+### 6.4 最新验证记录
+
+- Rustfmt Auto Fix Run `50265414882`：成功，已对 Worker Rust 源码执行 `cargo fmt --all`。
+- Product Core Run `50265414915`：成功。
+- Worker Run `50265414904` 在格式检查阶段失败，失败内容仅为 `ui.rs` 的 Rustfmt 差异；自动格式化随后已提交为 `6f094bbd120b6e0c5637bba5471cccc3a3c4e21a`。
+- 格式化提交后的自动 CI 运行显示 `action_required`，尚未执行 Worker Wasm 编译。因此 Topcoat 宏展开、Wasm 编译、Clippy、资产构建和 D1 migration 验证仍待重新验证。
