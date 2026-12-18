@@ -29,6 +29,8 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 项目进度样本查询位于 `poc/task-domain/queries/project_progress.sql`；事件趋势查询位于 `poc/task-domain/queries/project_event_trends.sql`。调用方必须先从认证/RBAC 上下文取得授权 team_id，并同时传入 project_id；禁止仅按 project_id 查询后再在内存过滤。事件趋势使用 UTC 半开时间窗口 `[start, end)`，并排除已归档任务。
 
+`poc/topcoat-worker/src/task_repository.rs` 已实现 async `D1TaskRepository`：按 ID 读取任务、查询首次完成历史，并通过 D1 Batch 提交状态更新与事件。UPDATE 使用 `WHERE id=? AND version=? AND archived_at IS NULL`；每条事件使用 `INSERT ... SELECT ... WHERE changes()=1`，确保只有前一条写入实际影响一行时才追加事件，避免并发旧版本请求仅凭 version+1 条件误写事件。事件写入失败必须使 Batch 整体回滚。该适配器目前只完成编译和 SQLite 语义测试，尚未在本地 Wrangler D1/真实 Workers 运行时执行端到端验证。
+
 团队任务列表查询位于 `poc/task-domain/queries/team_task_list.sql`，固定使用 `updated_at DESC, id DESC` 游标排序；调用方只能传入已授权 team_id 和经过白名单验证的 status。不同排序方式必须选择独立静态 SQL，不得拼接用户输入作为 ORDER BY。
 
 个人工作台查询位于 `poc/task-domain/queries/personal_task_list.sql`，只接受认证上下文中的 user_id，并合并负责人/协作者任务 ID 后去重；不接受客户端指定 user_id。项目任务列表查询位于 `poc/task-domain/queries/project_task_list.sql`，强制同时传入已授权 team_id 和 project_id。查询计划测试使用 SQLite `EXPLAIN QUERY PLAN` 验证项目、事件趋势、团队列表、个人工作台和项目列表查询选择预期索引；Run `50202086972` 全部通过。这属于 SQLite 兼容性和索引选择证据，不等同于 Cloudflare D1 线上性能压测。
