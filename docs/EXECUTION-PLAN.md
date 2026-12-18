@@ -531,3 +531,11 @@ Commit message：
 - 当前 PR #1 head 为 `8e1c955aaaea5b26c205a23a0e5de295df1e6aae`。该 SHA 的 Product Core 与 Rustfmt Auto Fix 已通过；Product Worker 正在构建 Topcoat Worker artifact，后续本地 D1 migrations/ledger 尚未执行；Auth Benchmark POC 仍排队。每项结果均需按 SHA 重新核验。
 - 下一工作包：启动 Topcoat UI 基础应用壳和现有 API 页面实现；并行继续 KDF POC。不得等待 Auth Benchmark 才开始 UI。
 - Rust 代码提交前执行 `cargo fmt --all`，并对本次新 SHA 重新核验 Rustfmt、测试、Clippy、Wasm、Topcoat artifact 与 migrations。
+
+
+### 10.7 2026-12-18 对齐多层级账号创建规则
+
+- 复核账号创建领域模型、应用服务与 D1 仓储：领域层已支持经理、主管、组长按直属下级逐级创建；账号创建应用服务与 D1 原子持久化仓储已存在，但正式 Worker HTTP 创建路由仍未接入，且 KDF 凭据签发端口在 Workers 验收前不可开放。
+- 更新 `docs/ACCOUNT-MANAGEMENT-DESIGN.md`，将旧版“团队负责人只能创建普通成员”的过时表述校准为：经理→直属主管、主管→直属组长、组长→直属普通成员；禁止跳级、同级或向上创建。明确创建 API 必须复用服务端领域策略和 D1 原子写入，不得把角色授予 API 当作账号创建完成。
+- 已核对当前分支的 API 路由：组织目录、直属上级调整、任务、通知、统计 API 均存在；正式账号创建、登录、登出、首次改密路由仍未发现。不得在 UI 或交付说明中把账号管理 API 标记为已完成。
+- 本次仅更新 Markdown 设计基线，没有修改 Rust 源码；因此不产生绕过 Rustfmt 纪律的 Rust 提交。下一代码工作包仍为账号 HTTP API 与 Topcoat UI，但每个 Rust 代码提交必须先在可用的 Rust 工具链环境执行 `cargo fmt --all`，随后通过 CI。
