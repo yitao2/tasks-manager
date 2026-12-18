@@ -5,6 +5,8 @@ pub mod account_repository;
 mod app;
 /// D1 统一 RBAC 权限查询仓储。
 pub mod authorization_repository;
+/// D1 角色授予与撤销仓储。
+pub mod role_repository;
 /// D1 身份与 Session 访问适配器。
 pub mod identity_repository;
 /// D1 任务仓储适配器。
