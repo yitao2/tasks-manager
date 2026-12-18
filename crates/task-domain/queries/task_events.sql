@@ -14,6 +14,7 @@ SELECT
     delegator.display_name AS delegator_name
 FROM task_events event
 JOIN tasks task ON task.id = event.task_id AND task.archived_at IS NULL
+JOIN teams team_scope ON team_scope.id = task.team_id AND team_scope.status = 'active'
 JOIN users actor ON actor.id = event.actor_id
 LEFT JOIN users delegator ON delegator.id = event.delegator_id
 WHERE event.task_id = ?2
@@ -48,6 +49,12 @@ WHERE event.task_id = ?2
       )
       OR (
           task.project_id IS NOT NULL
+          AND EXISTS (
+              SELECT 1 FROM projects project_scope
+              WHERE project_scope.id = task.project_id
+                AND project_scope.team_id = task.team_id
+                AND project_scope.status = 'active'
+          )
           AND EXISTS (
               SELECT 1 FROM team_members tm
               WHERE tm.team_id = task.team_id AND tm.user_id = ?1 AND tm.status = 'active'

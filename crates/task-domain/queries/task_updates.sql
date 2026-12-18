@@ -12,6 +12,7 @@ SELECT
     update_row.created_at
 FROM task_updates update_row
 JOIN tasks task ON task.id = update_row.task_id AND task.archived_at IS NULL
+JOIN teams team_scope ON team_scope.id = task.team_id AND team_scope.status = 'active'
 JOIN users author ON author.id = update_row.author_id
 WHERE update_row.task_id = ?2
   AND (?3 IS NULL OR update_row.id < ?3)
@@ -45,6 +46,12 @@ WHERE update_row.task_id = ?2
       )
       OR (
           task.project_id IS NOT NULL
+          AND EXISTS (
+              SELECT 1 FROM projects project_scope
+              WHERE project_scope.id = task.project_id
+                AND project_scope.team_id = task.team_id
+                AND project_scope.status = 'active'
+          )
           AND EXISTS (
               SELECT 1 FROM team_members tm
               WHERE tm.team_id = task.team_id AND tm.user_id = ?1 AND tm.status = 'active'
