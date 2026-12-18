@@ -54,9 +54,9 @@ notifications:
 
 ## 4. API 行为草案
 
-- GET /api/notifications?cursor=...：当前用户通知列表，游标分页。
+- GET /api/notifications?cursor_created_at=...&cursor_id=...&limit=...：当前用户通知列表，使用 `created_at/id` 复合倒序游标。
 - GET /api/notifications/unread-count：当前用户未读数量。
-- POST /api/notifications/:id/read：将当前用户自己的通知标记已读。
+- POST /api/notifications/read，JSON body `{ "notification_id": 123 }`：将当前用户自己的通知标记已读；对已读或不属于当前用户的通知均返回幂等结果，不泄露通知是否存在。
 - POST /api/notifications/read-all：将当前用户所有未读通知标记已读。
 
 所有接口从认证上下文取得 user_id，SQL 查询必须带 recipient_id = current_user_id。不能信任请求体传入收件人 ID。
@@ -90,3 +90,11 @@ notifications:
 - 采用第 3–5 节的通知数据模型、事件/通知同批次原子写入、`(event_id, recipient_id)` 去重、收件人隔离和幂等已读规则。
 - `read-all` 保留为第一版 API 能力；通知保留期限暂不自动清理，后续基于实际 D1 容量和合规要求单独制定策略。
 - 本 Spec 冻结产品语义，不代表任务事件到通知的全部生产代码、Worker API 或 UI 已完成。
+
+
+## 8. 实施状态（2026-12-18）
+
+- 已实现：任务进度更新、进入阻塞、提交验收、验收退回、完成、重新打开和截止日期变更事件的通知 SQL；通知与对应 TaskEvent 在同一个 D1 Batch 中提交。
+- 已实现：通知列表复合游标分页、未读数量、单条已读、全部已读 API；查询和更新均由认证 Session 提供 recipient_id，单条已读对“已读/非本人通知”采用相同幂等响应。
+- 已新增 SQLite 回归测试覆盖通知接收人映射、creator/assignee 去重、actor 排除、disabled 用户排除、通知失败回滚、收件人隔离、游标分页和 read-all 幂等。
+- 尚未完成：通知中心 UI、浏览器端交互测试，以及最新 Worker head 的 CI/真实 D1 验收。
