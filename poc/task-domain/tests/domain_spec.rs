@@ -111,9 +111,7 @@ fn specification_rejects_invalid_task_drafts() {
 
 #[test]
 fn specification_validates_task_schedule_dates_and_order() {
-    use teamwork_task_domain::{
-        TaskSchedule, TaskScheduleError, validate_task_schedule,
-    };
+    use teamwork_task_domain::{TaskSchedule, TaskScheduleError, validate_task_schedule};
 
     assert_eq!(
         validate_task_schedule(&TaskSchedule {
