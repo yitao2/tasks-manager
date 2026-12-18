@@ -539,3 +539,14 @@ Commit message：
 - 更新 `docs/ACCOUNT-MANAGEMENT-DESIGN.md`，将旧版“团队负责人只能创建普通成员”的过时表述校准为：经理→直属主管、主管→直属组长、组长→直属普通成员；禁止跳级、同级或向上创建。明确创建 API 必须复用服务端领域策略和 D1 原子写入，不得把角色授予 API 当作账号创建完成。
 - 已核对当前分支的 API 路由：组织目录、直属上级调整、任务、通知、统计 API 均存在；正式账号创建、登录、登出、首次改密路由仍未发现。不得在 UI 或交付说明中把账号管理 API 标记为已完成。
 - 本次仅更新 Markdown 设计基线，没有修改 Rust 源码；因此不产生绕过 Rustfmt 纪律的 Rust 提交。下一代码工作包仍为账号 HTTP API 与 Topcoat UI，但每个 Rust 代码提交必须先在可用的 Rust 工具链环境执行 `cargo fmt --all`，随后通过 CI。
+
+
+### 10.8 2026-12-18 任务创建与进展更新 UI
+
+- 正式 Worker 任务 UI 已接入自主创建与负责人分配表单；团队、项目、团队成员和项目成员候选均从当前用户可访问的正式 API 动态读取。
+- 未选择负责人时提交空值，由服务端将当前 Session 用户设为负责人；选择负责人时，服务端仍重新执行任务创建授权、团队/项目成员资格和 Scope 校验。客户端不提交 creator_id/source。
+- 任务详情页增加进度更新表单，使用详情读取的 version 提交乐观锁；成功后重新读取任务、事件时间线和进度历史，版本冲突明确提示刷新重试。
+- 表单使用 DOM API，不拼接服务端 HTML；增加窄屏单列样式。UI smoke 增加任务创建、进展提交和成员目录 API 资源断言。
+- 本轮只修改 JS/CSS/shell smoke/Markdown，没有 Rust 源码改动；Rustfmt 不适用。最终 PR head 的 Product Core、Product Worker、Rustfmt Auto Fix 仍必须分别取得 CI 证据。
+- Session 过期验收修复 d46104a 只修改手动 POC workflow；该 workflow 没有 push/PR 自动触发器，Product Worker CI 不会覆盖它。需在后续可用的 GitHub Actions 手动触发能力下，以 confirm_remote_test=false、confirm_deploy=false 运行本地 POC 验收；当前不得声称该脚本修复已通过。
+- 后续执行队列：验证当前 head 的 CI；完善任务状态流转/验收/重开 UI；完成团队/项目/成员与角色管理 UI；完成通知交互浏览器 E2E；推进真实认证与账号 API（仍受 KDF 门禁）；最后进行权限矩阵、安全、负载、备份恢复验收。
