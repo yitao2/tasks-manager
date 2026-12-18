@@ -9,6 +9,8 @@ pub mod authorization_repository;
 pub mod identity_repository;
 /// D1 角色授予与撤销仓储。
 pub mod role_repository;
+/// 任务状态与进度更新 API。
+pub mod task_api;
 /// D1 任务创建资源范围授权策略。
 pub mod task_policy;
 /// D1 任务仓储适配器。
