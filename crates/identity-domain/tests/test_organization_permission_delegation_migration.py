@@ -188,5 +188,33 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
         self.assertNotIn("team:manage", self.permissions_for("team_leader"))
 
 
+
+    def test_multiple_users_can_hold_the_same_team_management_role(self):
+        self.db.execute(
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, 3, 100)"
+        )
+        self.db.executemany(
+            """
+            INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at)
+            VALUES (?, ?, 'team', 10, 1, 100)
+            """,
+            [(2, 7), (3, 7), (4, 8), (5, 3)],
+        )
+        counts = dict(
+            self.db.execute(
+                """
+                SELECT r.role_key, count(*)
+                FROM user_roles ur
+                JOIN roles r ON r.id = ur.role_id
+                WHERE ur.scope_type = 'team' AND ur.scope_id = 10 AND ur.revoked_at IS NULL
+                GROUP BY r.role_key
+                """
+            )
+        )
+        self.assertEqual(counts["team_manager"], 2)
+        self.assertEqual(counts["team_supervisor"], 1)
+        self.assertEqual(counts["team_leader"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
