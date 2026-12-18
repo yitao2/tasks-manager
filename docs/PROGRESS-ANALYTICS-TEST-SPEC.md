@@ -32,6 +32,7 @@
 2. 修改任务 updated_at 不改变历史新增时间。
 3. 首次进入 done 产生唯一 task.completed_first。
 4. 重新打开后再次进入 done 产生 task.completed_again，不覆盖首次完成事件。
+5. 状态、完成、重新打开、阻塞、负责人、进度和截止日期变更必须生成对应事件草稿；无变化不得生成事件；更新前后任务 ID 不一致必须拒绝。
 5. 首次完成量按 task.completed_first 统计；重复完成量按 task.completed_again 统计。
 6. 当前 done 数量按 tasks.status 统计，与历史完成次数区分。
 7. 取消任务不计入正常完成量。
