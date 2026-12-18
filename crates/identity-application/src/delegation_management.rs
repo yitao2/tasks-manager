@@ -1,10 +1,8 @@
 //! 限时权限代理的创建与撤销应用用例。
 
 use crate::authorization::AuthorizationRepository;
-use teamwork_identity_domain::{
-    delegation::{
-        CreateDelegationCommand, DelegationDecision, DelegationPolicyError, authorize_delegation,
-    },
+use teamwork_identity_domain::delegation::{
+    CreateDelegationCommand, DelegationDecision, DelegationPolicyError, authorize_delegation,
 };
 
 /// 权限代理仓储错误。
@@ -138,7 +136,9 @@ mod tests {
     };
 
     use crate::authorization::AuthorizationRepositoryError;
-    use teamwork_identity_domain::authorization::{AuthorizationSnapshot, ResourceScope, ScopedPermission};
+    use teamwork_identity_domain::authorization::{
+        AuthorizationSnapshot, ResourceScope, ScopedPermission,
+    };
 
     use super::*;
 
