@@ -300,6 +300,17 @@ class TaskDomainMigrationTests(unittest.TestCase):
         task_list_details = " ".join(row[3] for row in task_list_plan)
         self.assertIn("idx_tasks_team_updated_id", task_list_details)
 
+        personal_task_list = (query_dir / "personal_task_list.sql").read_text(
+            encoding="utf-8"
+        )
+        personal_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + personal_task_list,
+            (1, 1, None, None, None, None, None, None, 20),
+        ).fetchall()
+        personal_details = " ".join(row[3] for row in personal_plan)
+        self.assertIn("idx_tasks_assignee_status_due", personal_details)
+        self.assertIn("idx_task_collaborators_user", personal_details)
+
     def test_team_task_list_uses_authorized_scope_and_stable_cursor_pagination(self):
         self.db.execute("INSERT INTO teams(id) VALUES (11)")
         self.insert_task(task_no="T-001", updated_at=100)
