@@ -68,48 +68,50 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -euo pipefail
           report="$RUNNER_TEMP/auth-benchmark-report.txt"
-          log="$RUNNER_TEMP/wrangler-remote.log"
           : > "$report"
-          npx wrangler dev --remote --ip 127.0.0.1 --port 8787 --no-open >"$log" 2>&1 &
-          wrangler_pid=$!
-          cleanup() {
-            kill "$wrangler_pid" >/dev/null 2>&1 || true
-            wait "$wrangler_pid" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
-          ready=false
-          for attempt in $(seq 1 90); do
-            if curl --silent --show-error --max-time 3 http://127.0.0.1:8787/ > "$RUNNER_TEMP/benchmark-home.txt"; then
-              ready=true
-              break
-            fi
-            if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then cat "$log"; exit 1; fi
-            sleep 2
-          done
-          test "$ready" = true || { cat "$log"; echo "Remote Dev 未在 180 秒内就绪"; exit 1; }
-          grep -q "Auth benchmark POC" "$RUNNER_TEMP/benchmark-home.txt"
           for algorithm in argon2id scrypt pbkdf2-webcrypto; do
+            log="$RUNNER_TEMP/wrangler-${algorithm}.log"
+            npx wrangler dev --remote --ip 127.0.0.1 --port 8787 --no-open >"$log" 2>&1 &
+            wrangler_pid=$!
+            cleanup() {
+              kill "$wrangler_pid" >/dev/null 2>&1 || true
+              wait "$wrangler_pid" >/dev/null 2>&1 || true
+            }
+            trap cleanup EXIT
+            echo "algorithm=$algorithm cold-request" | tee -a "$report"
+            cold_response="$RUNNER_TEMP/response-${algorithm}-cold.txt"
+            ready=false
+            for attempt in $(seq 1 90); do
+              status="$(curl --silent --show-error --max-time 30 --output "$cold_response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" || true)"
+              if [[ "$status" =~ ^[1-5][0-9][0-9]$ ]]; then
+                ready=true
+                printf "cold_status=%s body=%s\\n" "$status" "$(cat "$cold_response" 2>/dev/null || true)" | tee -a "$report"
+                break
+              fi
+              if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then cat "$log"; exit 1; fi
+              sleep 2
+            done
+            test "$ready" = true || { cat "$log"; echo "Remote Dev 未在 180 秒内就绪"; exit 1; }
             for concurrency in 1 2 5 10; do
-              echo "algorithm=$algorithm concurrency=$concurrency" | tee -a "$report"
+              echo "algorithm=$algorithm warm-concurrency=$concurrency" | tee -a "$report"
               pids=()
               for index in $(seq 1 "$concurrency"); do
                 (
                   response="$RUNNER_TEMP/response-${algorithm}-${concurrency}-${index}.txt"
                   status="$(curl --silent --show-error --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" || true)"
-                  printf "%s %s\n" "${status:-000}" "$(cat "$response" 2>/dev/null || true)" >> "$report"
+                  printf "%s %s\\n" "${status:-000}" "$(cat "$response" 2>/dev/null || true)" >> "$report"
                 ) &
                 pids+=("$!")
               done
               for pid in "${pids[@]}"; do wait "$pid" || true; done
-              cat "$report" | tail -n "$concurrency"
             done
+            cleanup
+            trap - EXIT
+            echo "algorithm=$algorithm remote-session-stopped" | tee -a "$report"
+            tail -n 20 "$log" >> "$report"
           done
-          cleanup
-          trap - EXIT
-          echo "Remote Dev session stopped." | tee -a "$report"
-          echo "Remote Wrangler output (last 30 lines):" >> "$report"
-          tail -n 30 "$log" >> "$report"
 
       - name: Allow Workers Analytics ingestion
         run: sleep 60
