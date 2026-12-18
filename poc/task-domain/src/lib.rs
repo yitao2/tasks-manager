@@ -178,6 +178,27 @@ pub struct TaskUpdate {
     pub created_at: i64,
 }
 
+/// 尚未持久化的任务进展记录。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TaskUpdateDraft {
+    /// 关联任务 ID。
+    pub task_id: i64,
+    /// 提交进展的用户 ID。
+    pub author_id: i64,
+    /// 更新前进度。
+    pub progress_before: u8,
+    /// 更新后进度。
+    pub progress_after: u8,
+    /// 本次完成内容。
+    pub content: String,
+    /// 当前阻塞原因。
+    pub blocker: Option<String>,
+    /// 下一步计划。
+    pub next_step: Option<String>,
+    /// 提交时间，UTC Unix 毫秒。
+    pub created_at: i64,
+}
+
 /// 任务事件类型。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TaskEventType {
