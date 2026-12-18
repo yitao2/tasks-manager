@@ -272,3 +272,121 @@ fn specification_has_a_stable_notification_type_for_reopened_tasks() {
 
     assert_eq!(TaskNotificationType::TaskReopened.as_str(), "task_reopened");
 }
+
+fn sample_task() -> teamwork_task_domain::Task {
+    use teamwork_task_domain::{TaskPriority, TaskSource, TaskStatus};
+
+    teamwork_task_domain::Task {
+        id: 1,
+        task_no: "T-001".to_owned(),
+        title: "示例任务".to_owned(),
+        description: None,
+        team_id: 10,
+        project_id: Some(20),
+        creator_id: 1,
+        assignee_id: 2,
+        source: TaskSource::ManagerAssigned,
+        status: TaskStatus::InProgress,
+        priority: TaskPriority::Normal,
+        progress: 40,
+        start_date: Some("2026-12-18".to_owned()),
+        due_date: Some("2026-12-31".to_owned()),
+        original_due_date: Some("2026-12-31".to_owned()),
+        estimate_minutes: Some(120),
+        requires_review: true,
+        started_at: Some(1_000),
+        completed_at: None,
+        version: 1,
+        created_at: 500,
+        updated_at: 1_000,
+        archived_at: None,
+    }
+}
+
+#[test]
+fn specification_derives_status_and_lifecycle_events() {
+    use teamwork_task_domain::{TaskEventType, TaskStatus, derive_task_events};
+
+    let before = sample_task();
+    let mut blocked = before.clone();
+    blocked.status = TaskStatus::Blocked;
+    let events = derive_task_events(&before, &blocked, 2, 2_000, false, None)
+        .expect("同一任务的状态更新应能生成事件");
+    assert_eq!(
+        events.iter().map(|event| event.event_type).collect::<Vec<_>>(),
+        vec![TaskEventType::StatusChanged, TaskEventType::Blocked]
+    );
+
+    let mut reopened = before.clone();
+    reopened.status = TaskStatus::Done;
+    reopened.progress = 100;
+    let first_completion = derive_task_events(&before, &reopened, 2, 3_000, false, None)
+        .expect("首次完成应能生成事件");
+    assert_eq!(
+        first_completion
+            .iter()
+            .map(|event| event.event_type)
+            .collect::<Vec<_>>(),
+        vec![
+            TaskEventType::StatusChanged,
+            TaskEventType::CompletedFirst,
+            TaskEventType::ProgressUpdated
+        ]
+    );
+
+    let repeated_completion =
+        derive_task_events(&before, &reopened, 2, 4_000, true, None)
+            .expect("再次完成应能生成事件");
+    assert_eq!(
+        repeated_completion[1].event_type,
+        TaskEventType::CompletedAgain
+    );
+
+    let mut reopened_task = reopened.clone();
+    reopened_task.status = TaskStatus::InProgress;
+    reopened_task.progress = 80;
+    let events = derive_task_events(&reopened, &reopened_task, 2, 5_000, true, Some("  返工  "))
+        .expect("重新打开应能生成事件");
+    assert_eq!(events[1].event_type, TaskEventType::Reopened);
+    assert_eq!(events[1].reason.as_deref(), Some("返工"));
+}
+
+#[test]
+fn specification_derives_assignment_and_due_date_change_events() {
+    use teamwork_task_domain::{TaskEventType, derive_task_events};
+
+    let before = sample_task();
+    let mut after = before.clone();
+    after.assignee_id = 3;
+    after.due_date = Some("2027-01-15".to_owned());
+
+    let events = derive_task_events(&before, &after, 1, 2_000, false, None)
+        .expect("负责人和截止日期变更应能生成事件");
+    assert_eq!(
+        events.iter().map(|event| event.event_type).collect::<Vec<_>>(),
+        vec![TaskEventType::Assigned, TaskEventType::DueDateChanged]
+    );
+    assert_eq!(events[0].old_value.as_deref(), Some("2"));
+    assert_eq!(events[0].new_value.as_deref(), Some("3"));
+    assert_eq!(
+        events[1].old_value.as_deref(),
+        Some("2026-12-31")
+    );
+    assert_eq!(
+        events[1].new_value.as_deref(),
+        Some("2027-01-15")
+    );
+}
+
+#[test]
+fn specification_rejects_event_derivation_for_different_task_ids() {
+    use teamwork_task_domain::{TaskEventDerivationError, derive_task_events};
+
+    let before = sample_task();
+    let mut after = before.clone();
+    after.id = 2;
+    assert_eq!(
+        derive_task_events(&before, &after, 1, 2_000, false, None),
+        Err(TaskEventDerivationError::TaskIdMismatch)
+    );
+}
