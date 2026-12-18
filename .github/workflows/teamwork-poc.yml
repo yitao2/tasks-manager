@@ -421,10 +421,8 @@ jobs:
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-still-valid.html
           grep -q "当前会话用户：42" /tmp/teamwork-session-b-still-valid.html
 
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            --header "Cookie: $session_b" \
-            http://127.0.0.1:8788/test/session/expire > /tmp/teamwork-session-b-expire.html
+          # 直接修改本地 D1 中测试用户的过期时间，避免依赖仅用于测试的辅助 HTTP 路由。
+          npx wrangler d1 execute DB --local --command "UPDATE poc_sessions SET expires_at_ms = 0 WHERE user_id = '42'"
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_b" \
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-after-expire.html
