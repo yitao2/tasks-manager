@@ -88,13 +88,28 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
         statement = match role_key {
             "team_member" | "project_member" => statement
                 .bind_refs([
-                    &target, &role, &scope_type, &scope_id, &actor, &now, &actor, &target,
-                    &actor, &scope_id,
+                    &target,
+                    &role,
+                    &scope_type,
+                    &scope_id,
+                    &actor,
+                    &now,
+                    &actor,
+                    &target,
+                    &actor,
+                    &scope_id,
                 ])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             "team_leader" | "project_leader" => statement
                 .bind_refs([
-                    &target, &role, &scope_type, &scope_id, &actor, &now, &actor, &target,
+                    &target,
+                    &role,
+                    &scope_type,
+                    &scope_id,
+                    &actor,
+                    &now,
+                    &actor,
+                    &target,
                     &actor,
                 ])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
@@ -162,13 +177,18 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
         statement = match role_key {
             "team_member" | "project_member" => statement
                 .bind_refs([
-                    &now, &target, &role, &scope_type, &scope_id, &actor, &actor, &scope_id,
+                    &now,
+                    &target,
+                    &role,
+                    &scope_type,
+                    &scope_id,
+                    &actor,
+                    &actor,
+                    &scope_id,
                 ])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             "team_leader" | "project_leader" => statement
-                .bind_refs([
-                    &now, &target, &role, &scope_type, &scope_id, &actor, &actor,
-                ])
+                .bind_refs([&now, &target, &role, &scope_type, &scope_id, &actor, &actor])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             _ => return Err(RoleManagementRepositoryError::Conflict),
         };
