@@ -136,6 +136,8 @@ CREATE TABLE notifications (
 
 CREATE INDEX idx_notifications_recipient_read_created
     ON notifications(recipient_id, read_at, created_at DESC);
+CREATE INDEX idx_notifications_recipient_created
+    ON notifications(recipient_id, created_at DESC, id DESC);
 CREATE INDEX idx_notifications_task_created
     ON notifications(task_id, created_at);
 
