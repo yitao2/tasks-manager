@@ -15,11 +15,12 @@ use web_time::{SystemTime, UNIX_EPOCH};
 
 use crate::{
     authorization_repository::D1AuthorizationRepository,
-    identity_repository::authenticate_current_session, role_repository::D1RoleManagementRepository,
+    identity_repository::authenticate_current_session, role_repository::D1RoleManagementRepository, delegation_repository::D1DelegationRepository,
 };
 use teamwork_identity_application::{
     authorization::AuthorizationRepository,
     role_management::{RoleManagementError, RoleManagementService},
+    delegation_management::{DelegationManagementError, DelegationManagementService},
 };
 use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
 
@@ -258,6 +259,108 @@ pub async fn revoke_role(
     Json(input): Json<RoleChangeRequest>,
 ) -> Result<(StatusCode, Json<ApiResponse>)> {
     change_role(cx, input, true).await
+}
+
+
+/// 创建限时权限代理的请求体。
+#[derive(Deserialize)]
+pub struct CreateDelegationRequest {
+    /// 获得临时权限的代理人用户 ID。
+    pub delegatee_id: i64,
+    /// 被委派的权限稳定标识。
+    pub permission_key: String,
+    /// 资源范围类型：team 或 project。
+    pub scope_type: String,
+    /// 资源范围 ID。
+    pub scope_id: i64,
+    /// 权限开始生效时间，UTC Unix 毫秒。
+    pub starts_at: i64,
+    /// 权限到期时间，UTC Unix 毫秒。
+    pub expires_at: i64,
+}
+
+/// 撤销限时权限代理的请求体。
+#[derive(Deserialize)]
+pub struct RevokeDelegationRequest {
+    /// 待撤销的代理授权 ID。
+    pub delegation_id: i64,
+}
+
+/// 代理授权创建结果。
+#[derive(Serialize)]
+pub struct DelegationApiResponse {
+    /// 操作是否成功。
+    pub ok: bool,
+    /// 稳定错误标识；成功时为空。
+    pub error: Option<&'static str>,
+    /// 创建成功时返回的代理授权 ID。
+    pub delegation_id: Option<i64>,
+}
+
+fn delegation_error(status: StatusCode, error: &'static str) -> (StatusCode, Json<DelegationApiResponse>) {
+    (status, Json(DelegationApiResponse { ok: false, error: Some(error), delegation_id: None }))
+}
+
+/// 创建限时权限代理；代理人不能通过请求体改变权限范围或被代理人身份。
+#[route(POST "/api/delegations")]
+pub async fn create_delegation(
+    cx: &Cx,
+    Json(input): Json<CreateDelegationRequest>,
+) -> Result<(StatusCode, Json<DelegationApiResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return Ok(delegation_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
+        Err(_) => return Ok(delegation_error(StatusCode::SERVICE_UNAVAILABLE, "authentication_unavailable")),
+    };
+    let scope = match input.scope_type.as_str() {
+        "team" => ResourceScope::Team(input.scope_id),
+        "project" => ResourceScope::Project(input.scope_id),
+        _ => return Ok(delegation_error(StatusCode::BAD_REQUEST, "invalid_scope")),
+    };
+    let mut service = DelegationManagementService::new(
+        D1AuthorizationRepository::new(cx),
+        D1DelegationRepository::new(cx),
+    );
+    match service.create(
+        session.user_id, input.delegatee_id, &input.permission_key, scope,
+        input.starts_at, input.expires_at, now_ms(),
+    ).await {
+        Ok(id) => Ok((StatusCode::CREATED, Json(DelegationApiResponse {
+            ok: true, error: None, delegation_id: Some(id),
+        }))),
+        Err(DelegationManagementError::InvalidIdentifier | DelegationManagementError::Forbidden(_)) =>
+            Ok(delegation_error(StatusCode::FORBIDDEN, "delegation_not_allowed")),
+        Err(DelegationManagementError::Conflict) =>
+            Ok(delegation_error(StatusCode::CONFLICT, "delegation_conflict")),
+        Err(DelegationManagementError::AuthorizationUnavailable | DelegationManagementError::StorageUnavailable) =>
+            Ok(delegation_error(StatusCode::SERVICE_UNAVAILABLE, "delegation_unavailable")),
+    }
+}
+
+/// 撤销自己创建的代理授权，或由系统管理员执行撤销。
+#[route(POST "/api/delegations/revoke")]
+pub async fn revoke_delegation(
+    cx: &Cx,
+    Json(input): Json<RevokeDelegationRequest>,
+) -> Result<(StatusCode, Json<DelegationApiResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return Ok(delegation_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
+        Err(_) => return Ok(delegation_error(StatusCode::SERVICE_UNAVAILABLE, "authentication_unavailable")),
+    };
+    let mut service = DelegationManagementService::new(
+        D1AuthorizationRepository::new(cx),
+        D1DelegationRepository::new(cx),
+    );
+    match service.revoke(session.user_id, input.delegation_id, now_ms()).await {
+        Ok(()) => Ok((StatusCode::OK, Json(DelegationApiResponse { ok: true, error: None, delegation_id: Some(input.delegation_id) }))),
+        Err(DelegationManagementError::InvalidIdentifier) =>
+            Ok(delegation_error(StatusCode::BAD_REQUEST, "invalid_delegation_id")),
+        Err(DelegationManagementError::Conflict) =>
+            Ok(delegation_error(StatusCode::FORBIDDEN, "delegation_revoke_denied")),
+        Err(DelegationManagementError::AuthorizationUnavailable | DelegationManagementError::StorageUnavailable | DelegationManagementError::Forbidden(_)) =>
+            Ok(delegation_error(StatusCode::SERVICE_UNAVAILABLE, "delegation_unavailable")),
+    }
 }
 
 /// 任务创建请求体。

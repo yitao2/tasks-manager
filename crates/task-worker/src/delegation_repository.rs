@@ -1,0 +1,151 @@
+use serde::Deserialize;
+use topcoat::context::Cx;
+use worker::{
+    d1::D1Type,
+    send::{IntoSendFuture, SendWrapper},
+};
+
+use teamwork_identity_application::delegation_management::{
+    DelegationRepository, DelegationRepositoryError,
+};
+use teamwork_identity_domain::authorization::ResourceScope;
+
+/// 使用 D1 原子创建/撤销代理授权并写入不可变审计事件的仓储。
+pub struct D1DelegationRepository<'a> {
+    cx: &'a Cx,
+}
+
+impl<'a> D1DelegationRepository<'a> {
+    /// 使用当前 Worker 请求上下文创建代理授权仓储。
+    pub fn new(cx: &'a Cx) -> Self {
+        Self { cx }
+    }
+}
+
+#[derive(Deserialize)]
+struct DelegationIdRow {
+    id: i64,
+}
+
+impl DelegationRepository for D1DelegationRepository<'_> {
+    async fn create_delegation_atomic(
+        &mut self,
+        delegator_id: i64,
+        delegatee_id: i64,
+        permission_key: &str,
+        scope: ResourceScope,
+        starts_at: i64,
+        expires_at: i64,
+        now: i64,
+    ) -> Result<i64, DelegationRepositoryError> {
+        let (scope_type, scope_id_value) = match scope {
+            ResourceScope::Team(id) if id > 0 => ("team", id),
+            ResourceScope::Project(id) if id > 0 => ("project", id),
+            _ => return Err(DelegationRepositoryError::Conflict),
+        };
+        if delegator_id <= 0 || delegatee_id <= 0 || delegator_id == delegatee_id
+            || starts_at < now || expires_at <= starts_at || now < 0
+        {
+            return Err(DelegationRepositoryError::Conflict);
+        }
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| DelegationRepositoryError::Unavailable)?,
+        );
+        let delegator_value = delegator_id.to_string();
+        let delegatee_value = delegatee_id.to_string();
+        let scope_id_value = scope_id_value.to_string();
+        let starts_value = starts_at.to_string();
+        let expires_value = expires_at.to_string();
+        let now_value = now.to_string();
+        let delegator = D1Type::Text(&delegator_value);
+        let delegatee = D1Type::Text(&delegatee_value);
+        let scope_id = D1Type::Text(&scope_id_value);
+        let starts = D1Type::Text(&starts_value);
+        let expires = D1Type::Text(&expires_value);
+        let created = D1Type::Text(&now_value);
+        let scope_kind = D1Type::Text(scope_type);
+        let permission = D1Type::Text(permission_key);
+        let insert = db.prepare(
+            "INSERT INTO permission_delegations (delegator_id, delegatee_id, scope_type, scope_id, permission_id, starts_at, expires_at, created_by, created_at) SELECT ?, ?, ?, ?, p.id, ?, ?, ?, ? FROM permissions p WHERE p.permission_key = ? AND p.scope_type = ? AND p.delegable = 1 AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=? AND ur.scope_type=? AND ur.scope_id=? AND ur.revoked_at IS NULL AND rp.permission_id=p.id) AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id JOIN role_permissions rp ON rp.role_id=r.id JOIN permissions dp ON dp.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type=? AND ur.scope_id=? AND ur.revoked_at IS NULL AND dp.permission_key=CASE WHEN ?='team' THEN 'permission:delegate' ELSE 'permission:delegate:project' END)",
+        ).bind_refs([
+            &delegator, &delegatee, &scope_kind, &scope_id, &starts, &expires,
+            &delegator, &created, &permission, &scope_kind,
+            &delegator, &scope_kind, &scope_id,
+            &delegator, &scope_kind, &scope_id, &scope_kind,
+        ]).map_err(|_| DelegationRepositoryError::Unavailable)?;
+        let event = db.prepare(
+            "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) SELECT id, ?, delegator_id, delegatee_id, 'delegation.created', ?, json_object('permission_key', ?, 'scope_type', ?, 'scope_id', ?) FROM permission_delegations WHERE delegator_id=? AND delegatee_id=? AND permission_id=(SELECT id FROM permissions WHERE permission_key=?) AND scope_type=? AND scope_id=? AND starts_at=? AND expires_at=? AND created_at=? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1",
+        ).bind_refs([
+            &delegator, &created, &permission, &scope_kind, &scope_id,
+            &delegator, &delegatee, &permission, &scope_kind, &scope_id,
+            &starts, &expires, &created,
+        ]).map_err(|_| DelegationRepositoryError::Unavailable)?;
+        let results = db.batch(vec![insert, event]).into_send().await
+            .map_err(|_| DelegationRepositoryError::Unavailable)?;
+        if results.len() != 2 || results.iter().any(|result| !result.success()) {
+            return Err(DelegationRepositoryError::Unavailable);
+        }
+        for result in &results {
+            let changes = result.meta().map_err(|_| DelegationRepositoryError::Unavailable)?
+                .and_then(|meta| meta.changes).unwrap_or_default();
+            if changes != 1 {
+                return Err(DelegationRepositoryError::Conflict);
+            }
+        }
+        let row = db.prepare(
+            "SELECT id FROM permission_delegations WHERE delegator_id=? AND delegatee_id=? AND permission_id=(SELECT id FROM permissions WHERE permission_key=?) AND scope_type=? AND scope_id=? AND starts_at=? AND expires_at=? AND created_at=? ORDER BY id DESC LIMIT 1",
+        ).bind_refs([
+            &delegator, &delegatee, &permission, &scope_kind, &scope_id,
+            &starts, &expires, &created,
+        ]).map_err(|_| DelegationRepositoryError::Unavailable)?
+            .first::<DelegationIdRow>(None).into_send().await
+            .map_err(|_| DelegationRepositoryError::Unavailable)?
+            .ok_or(DelegationRepositoryError::Conflict)?;
+        Ok(row.id)
+    }
+
+    async fn revoke_delegation_atomic(
+        &mut self,
+        actor_id: i64,
+        delegation_id: i64,
+        now: i64,
+    ) -> Result<(), DelegationRepositoryError> {
+        if actor_id <= 0 || delegation_id <= 0 || now < 0 {
+            return Err(DelegationRepositoryError::Conflict);
+        }
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| DelegationRepositoryError::Unavailable)?,
+        );
+        let actor_value = actor_id.to_string();
+        let delegation_value = delegation_id.to_string();
+        let now_value = now.to_string();
+        let actor = D1Type::Text(&actor_value);
+        let delegation = D1Type::Text(&delegation_value);
+        let timestamp = D1Type::Text(&now_value);
+        let update = db.prepare(
+            "UPDATE permission_delegations SET revoked_at=?, revoked_by=? WHERE id=? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM users WHERE id=? AND status='active') AND (delegator_id=? OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.scope_type='global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key='system_admin'))",
+        ).bind_refs([&timestamp, &actor, &delegation, &actor, &actor, &actor])
+            .map_err(|_| DelegationRepositoryError::Unavailable)?;
+        let event = db.prepare(
+            "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) SELECT id, ?, delegator_id, delegatee_id, 'delegation.revoked', ?, json_object('permission_id', permission_id, 'scope_type', scope_type, 'scope_id', scope_id) FROM permission_delegations WHERE id=? AND revoked_by=? AND revoked_at=?",
+        ).bind_refs([&actor, &timestamp, &delegation, &actor, &timestamp])
+            .map_err(|_| DelegationRepositoryError::Unavailable)?;
+        let results = db.batch(vec![update, event]).into_send().await
+            .map_err(|_| DelegationRepositoryError::Unavailable)?;
+        if results.len() != 2 || results.iter().any(|result| !result.success()) {
+            return Err(DelegationRepositoryError::Unavailable);
+        }
+        for result in &results {
+            let changes = result.meta().map_err(|_| DelegationRepositoryError::Unavailable)?
+                .and_then(|meta| meta.changes).unwrap_or_default();
+            if changes != 1 {
+                return Err(DelegationRepositoryError::Conflict);
+            }
+        }
+        Ok(())
+    }
+}
