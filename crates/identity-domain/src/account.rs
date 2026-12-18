@@ -342,8 +342,7 @@ mod tests {
         let mut request = command();
         request.requested_role = AccountRole::TeamLeader;
         let decision =
-            authorize_account_creation(&actor, &request, &active_teams(), &active_users())
-                .unwrap();
+            authorize_account_creation(&actor, &request, &active_teams(), &active_users()).unwrap();
         assert_eq!(decision.role, AccountRole::TeamLeader);
 
         let mut request = command();
@@ -356,12 +355,7 @@ mod tests {
 
     #[test]
     fn manager_change_rejects_cycles_and_unknown_users() {
-        let manager_by_user = HashMap::from([
-            (1, None),
-            (2, Some(1)),
-            (3, Some(2)),
-            (4, Some(1)),
-        ]);
+        let manager_by_user = HashMap::from([(1, None), (2, Some(1)), (3, Some(2)), (4, Some(1))]);
         assert_eq!(
             validate_manager_change(1, Some(3), &manager_by_user),
             Err(ManagerRelationError::CycleDetected)

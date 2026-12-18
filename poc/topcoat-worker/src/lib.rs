@@ -2,7 +2,8 @@
 
 mod app;
 mod db;
-mod identity_repository;
+/// D1 身份与 Session 访问适配器。
+pub mod identity_repository;
 pub mod task_repository;
 
 topcoat_cloudflare::entrypoint!(app::router);
