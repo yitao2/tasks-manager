@@ -1,19 +1,6 @@
 name: TeamWork - Rust Worker and D1 POC
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/teamwork-poc.yml"
-      - "poc/topcoat-worker/Cargo.toml"
-      - "poc/topcoat-worker/Cargo.lock"
-      - "poc/topcoat-worker/package.json"
-      - "poc/topcoat-worker/package-lock.json"
-      - "poc/topcoat-worker/.node-version"
-      - "poc/topcoat-worker/wrangler.jsonc"
-      - "poc/topcoat-worker/src/**"
-      - "poc/topcoat-worker/scripts/**"
-      - "poc/topcoat-worker/migrations/**"
   workflow_dispatch:
     inputs:
       confirm_deploy:
@@ -24,7 +11,7 @@ on:
 
 concurrency:
   group: teamwork-poc
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
