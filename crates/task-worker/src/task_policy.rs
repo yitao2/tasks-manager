@@ -386,7 +386,7 @@ fn optional_text(value: Option<&str>) -> D1Type<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{can_reopen_task, has_task_scope_membership};
+    use super::has_task_scope_membership;
 
     #[test]
     fn project_task_access_requires_both_active_team_and_project_membership() {

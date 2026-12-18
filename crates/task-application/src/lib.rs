@@ -385,6 +385,7 @@ mod tests {
     use super::{
         StatusChangeGrant, StatusChangeRequest, TaskApplicationError, TaskApplicationService,
         TaskPolicy, TaskPolicyError, TaskProgressRepository, TaskRepository, TaskRepositoryError,
+        can_reopen_task_with_scoped_permissions,
     };
     use teamwork_task_domain::{
         Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus, TaskUpdateDraft,
