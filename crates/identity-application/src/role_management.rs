@@ -173,7 +173,7 @@ fn authorize_role_change(
                 || authorization
                     .has_permission("project:manage_members", ResourceScope::Project(project_id))
         }
-        ("project_leader", ResourceScope::Project(_)) => is_system_admin
+        ("project_leader", ResourceScope::Project(_)) => is_system_admin,
         _ => false,
     };
     if allowed {
