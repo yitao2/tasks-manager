@@ -80,6 +80,10 @@ pub struct PermissionView {
     pub scope_type: &'static str,
     /// 团队或项目 ID；全局权限为空。
     pub scope_id: Option<i64>,
+    /// 权限来源：direct 或 delegated。
+    pub source: &'static str,
+    /// 代理授予该权限的管理者 ID；直接权限为空。
+    pub delegator_id: Option<i64>,
 }
 
 /// 当前用户的有效权限列表。
@@ -234,10 +238,18 @@ pub async fn my_permissions(cx: &Cx) -> Result<(StatusCode, Json<PermissionList>
                 ResourceScope::Team(id) => ("team", Some(id)),
                 ResourceScope::Project(id) => ("project", Some(id)),
             };
+            let (source, delegator_id) = match permission.source {
+                EffectivePermissionSource::Direct => ("direct", None),
+                EffectivePermissionSource::Delegated { delegator_id } => {
+                    ("delegated", Some(delegator_id))
+                }
+            };
             PermissionView {
                 permission_key: permission.permission_key,
                 scope_type,
                 scope_id,
+                source,
+                delegator_id,
             }
         })
         .collect();
