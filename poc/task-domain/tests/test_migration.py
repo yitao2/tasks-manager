@@ -496,6 +496,17 @@ class TaskDomainMigrationTests(unittest.TestCase):
         self.assertIn("idx_tasks_assignee_status_due", personal_details)
         self.assertIn("idx_task_collaborators_user", personal_details)
 
+        personal_summary = (query_dir / "personal_task_summary.sql").read_text(
+            encoding="utf-8"
+        )
+        summary_plan = self.db.execute(
+            "EXPLAIN QUERY PLAN " + personal_summary,
+            (1, 1, "2026-12-18"),
+        ).fetchall()
+        summary_details = " ".join(row[3] for row in summary_plan)
+        self.assertIn("idx_tasks_assignee_status_due", summary_details)
+        self.assertIn("idx_task_collaborators_user", summary_details)
+
     def test_team_task_list_uses_authorized_scope_and_stable_cursor_pagination(self):
         self.db.execute("INSERT INTO teams(id) VALUES (11)")
         self.insert_task(task_no="T-001", updated_at=100)
