@@ -100,7 +100,7 @@
 - 冻结约束：汇报关系、成员关系、永久角色、代理授权相互独立；上级不会因 manager_id 自动继承权限；管理人员只能创建直属下一层角色；代理权限不能超过被代理人当前直接持有权限，不能代理 system_admin，不能跨 scope、不能二次转授；到期/撤销/成员失效/被代理人失去直接权限后立即失效。
 - 当前实现（PR #1）：新增 team_manager/team_supervisor 角色和逐级授予；新增 RoleManagementService 与 D1RoleManagementRepository；新增 permission_delegations 与 append-only permission_delegation_events；新增有效权限快照及来源标记；任务事件写入代理 delegator 身份；新增代理创建/列表/撤销 API；team/project reopen 使用不同权限键；新增 0007 migration 允许到期后重新委派并拒绝时间区间重叠。
 - 验证状态：Product Core 与 Product Worker 在 commit `726363d8` 通过；随后新增代理来源审计、task event delegator、时间区间修复和项目任务成员范围校验。最新 head `01c6c5ba183cd3e0e563703e8794e5783973f3b0` 尚无 CI run/status，必须重新执行 Rustfmt、workspace tests、Clippy、Wasm build 和全量空库 migration tests。
-- 未完成：代理与角色 API 的 Worker 集成测试、完整汇报链变更 API、通知事件映射、UI、跨团队/项目端到端测试和安全审查。
+- 未完成：代理与角色 API 的 Worker 集成测试、完整汇报链变更 API、通知中心 UI、跨团队/项目端到端测试和安全审查。
 - 状态：产品决策已关闭；代码已进入 PR #1，最新提交待 CI/代码审查；PR 仍 Draft，未合并、未部署。
 
 ### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名
@@ -148,7 +148,7 @@
 - 暂缓：将 task migration 接入 Worker 的本地/远程 D1 migration 链；teams/projects/team_members/project_members/RBAC 已进入正式 Worker migration；代理授权 `0005_permission_delegations.sql` 和任务事件代理来源 `0006_task_event_delegator.sql` 已在 PR #1 增量添加；真实 Wrangler D1 端到端写入测试未执行。users/sessions/audit_logs migration 仅在 SQLite CI 验证，未应用到远程 D1。
 - 原因：不能在任务 migration 中重复创建 users/teams/projects，也不能提前固定与最终 RBAC/成员关系不一致的外键和资源范围。
 - 继续条件：组织与 RBAC 基础表现已冻结并由 `0002_organization_rbac.sql` 提供；下一步将 task-domain migration 接入 Worker 本地 migration runner，并验证从空 SQLite/D1 schema 按 0001→0002→task migration 顺序完整初始化。远程 D1 应用仍需用户对具体 migration 明确授权。
-- 影响：本地 SQLite migration 测试覆盖 0001–0007；最新 PR 的 Worker 空库 migration CI 尚待验证。D1 真实远程运行时和远程迁移仍未验收。
+- 影响：本地 SQLite migration 测试覆盖 0001–0008；最新 PR 的 Worker 空库 migration CI 尚待验证。D1 真实远程运行时和远程迁移仍未验收。
 
 ### BLK-013：真实 Workers CPU 验证的安全调用通道待确定
 
@@ -169,7 +169,7 @@
 - https://developers.cloudflare.com/changelog/post/2025-09-17-update-preview-url-setting/（Preview URL 显式启用）
 
 
-### BLK-015：任务通知事件与接收人映射（产品规则已冻结，实施中）
+### BLK-015：任务通知事件与接收人映射（产品规则已冻结，事件映射/API 已实现，UI 待完成）
 
 - 等级：B1（实现工作项；不再需要用户决策）
 - 阶段：P0-F

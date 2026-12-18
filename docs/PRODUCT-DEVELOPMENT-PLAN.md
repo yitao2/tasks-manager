@@ -209,7 +209,7 @@ UI 不得直接访问 D1，也不得自行决定角色或资源权限。Domain �
 | Tasks | list/create/get/update/assign/change_status | 任务字段、版本号 | 任务 DTO；状态冲突、版本冲突 |
 | Task Updates | append/list | 进度、内容、阻塞原因 | 更新记录；内容校验、权限拒绝 |
 | Task Review | submit/approve/reject/reopen/cancel | 任务 ID、版本、原因 | 状态与事件；非法状态/权限拒绝 |
-| Notifications | list/unread_count/mark_read | 游标、通知 ID | 通知列表；收件人隔离 |
+| Notifications | list/unread_count/mark_read/read_all | 复合游标、通知 ID | 通知列表；收件人隔离；幂等已读 |
 | Analytics | personal/team/project summary/trend | 时间范围、资源 ID | 指标 DTO；无权限资源拒绝 |
 | Audit | list/export | 时间、操作者、目标过滤 | 审计 DTO；仅授权管理员 |
 
@@ -444,7 +444,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | Topcoat 产品 UI | POC 和设计路由 | 未完成完整页面与真实业务数据接入 |
 | 真实 D1 业务 Schema | 账号/组织与任务迁移 | 受 RBAC 决策及迁移顺序限制，未完成生产迁移 |
 | 统计分析 | 指标 Spec、查询 POC | 部分 SQL/公式完成；页面和端到端验收未完成 |
-| 站内通知 | Spec、领域/查询 POC | 部分规则与查询完成；真实业务流程接入未完成 |
+| 站内通知 | Worker D1 TaskEvent trigger + notification_api | 事件通知映射、通知列表/未读数/已读 API 与 SQLite 隔离/回滚测试已实现；通知中心 UI 和最新 Worker CI 待完成 |
 | 备份恢复 | 总体设计与测试要求 | 完整远程恢复演练未完成 |
 | 内部试用 | 尚未开放公网 | 未开始 |
 
@@ -513,4 +513,4 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - PR #1 已新增角色授予/撤销、代理授权列表/创建/撤销 API；正式任务创建、状态变更、进度更新和任务查询 API 已进入该分支。
 - 团队/项目 reopen 权限已分别落到 team/project scope，并通过授权来源继续记录代理审计。
 - 最新 head `01c6c5ba183cd3e0e563703e8794e5783973f3b0` 包含代理授权时间区间修复、任务事件代理身份和项目任务成员范围校验；当前没有该 head 对应的 CI run/status。旧 head 的通过结果不能替代最新验证。
-- 未完成：完整通知事件映射与通知 API/UI、账号/组织 API/UI、登录与密码流程、统计 UI、浏览器 E2E、完整安全验收、远程 KDF 资源验证和发布验收。
+- 未完成：通知中心 UI、账号/组织 API/UI、登录与密码流程、统计 UI、浏览器 E2E、完整安全验收、远程 KDF 资源验证和发布验收。

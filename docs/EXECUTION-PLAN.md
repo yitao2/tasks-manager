@@ -445,8 +445,8 @@ Commit message：
 1. BLK-015 已不再等待产品决策：第一版仅 D1 站内通知，收件人按 `docs/NOTIFICATION-SPEC.md` 的直接相关人规则确定；不自动通知汇报链，不默认通知所有团队负责人或协作者。
 2. 已更新 `docs/NOTIFICATION-SPEC.md`，冻结通知事件映射、去重、当前用户隔离和原子批次语义；文档提交 `fdcadf1756f71cd677cf6426ab71887fd677a2aa`。
 3. 已更新 `docs/EXECUTION-BLOCKERS.md`，将 BLK-015 改为产品决策关闭、实施待完成，并明确下一工作包；文档提交 `732765ed1bb7c17a0fa1996ff450f8a9c9dd46e9`。
-4. 当前优先级：先审计正式 `crates/task-worker` 任务事件和 D1 Batch 路径，补齐进展、blocked、review、完成、截止日期变化、reopen 的通知收件人映射；随后增加去重、操作者排除、重复收件人合并、禁用用户排除和失败整体回滚测试。
-5. 通知 API 继续按认证上下文限定 recipient：列表、未读数、read-one、read-all 均不得接受客户端指定 recipient_id；随后实现通知中心 UI。上述工作不得以 POC SQL 或文档替代正式 Worker 功能验收。
+4. 已完成正式 `crates/task-worker` 的通知事件映射：新增 `0008_task_event_notifications.sql` 的 AFTER INSERT trigger，覆盖分配、进展、blocked、review 提交/退回、完成、截止日期变化和 reopen；通知失败会使事件写入失败并随 D1 Batch 回滚。
+5. 已实现正式 Worker 通知 API：列表复合游标分页、未读数、read-one、read-all；recipient_id 只取认证 Session，单条已读对已读/非本人通知采用相同幂等响应。下一步实现通知中心 UI 和浏览器端交互验收。
 6. BLK-008 产品决策已关闭；代理授权表/迁移/过期撤销、管理角色显式授予，以及 project scope 的 `task:reopen:project` 权限目录和服务端校验已进入 PR #1，最新 head 待 CI 验证。
 7. 每次提交前对所有 Rust 文件执行 `cargo fmt --all`，并在 CI 复核 fmt、测试、Clippy、Wasm build 和本地空库 migration。远程 D1、远程执行和公网开放仍严格逐次授权。
 
@@ -460,6 +460,6 @@ Commit message：
 3. 新增 permission_delegations / permission_delegation_events，限制 team/project scope、可委派权限白名单、有效期、单向撤销、不可转授和 append-only 审计；代理权限解析时实时检查被代理人直接持权、双方账号/成员状态和时间窗口。
 4. 新增代理授权创建、列表、撤销 API；任务操作事件记录 delegator 身份，保持责任链。
 5. 任务 team/project reopen 分别校验 scope 权限，代理执行时保留代理来源。
-6. 新增 0007 migration，允许已过期的代理授权保留历史并重新委派，拒绝有效时间区间重叠。
+6. 新增 0007 migration，允许已过期的代理授权保留历史并重新委派，拒绝有效时间区间重叠；新增 0008 migration，以 D1 AFTER INSERT trigger 原子生成任务通知。
 7. 最新 head `01c6c5ba183cd3e0e563703e8794e5783973f3b0` 已增加项目任务成员范围校验和测试；当前尚无该 head 对应的 CI run/status，需重新验证 fmt、测试、Clippy、Wasm 和全量空库 migration。
-8. 继续工作：通知事件完整映射、通知 API、组织管理 API 完整性、账号/组织/任务 UI、真实登录和 KDF 门禁、安全测试、统计 UI。
+8. Product Core 最新 Run `50251030517` 已通过 Rustfmt、workspace tests、Clippy、D1 migration/transaction tests；Product Worker Run `50251030525` 尚在排队。继续工作：通知中心 UI、组织管理 API 完整性、账号/组织/任务 UI、真实登录和 KDF 门禁、安全测试、统计 UI。
