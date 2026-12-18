@@ -223,6 +223,7 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         })
     }
 }
+
 fn optional_text(value: Option<&str>) -> D1Type<'_> {
     match value {
         Some(value) => D1Type::Text(value),
