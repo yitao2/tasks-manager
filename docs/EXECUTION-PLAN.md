@@ -355,11 +355,11 @@ Commit message：
 2. 建立阻塞/决策台账。
 3. 已完成 Cloudflare 自动构建关闭与 GitHub Worker POC workflow 手动化；持续核查 GitHub Actions 最新状态，不再反复核对已确认的 Dashboard 配置。
 4. 已建立独立 `poc/auth-benchmark` scaffold、Cargo/npm lockfiles、正确性参考向量和 CI；继续完善测试与依赖审计。
-5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；继续补充服务层事件生成、统计聚合和查询测试。
+5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；本轮增加 TaskSchedule 领域校验（真实日期、开始/截止顺序）及 SQLite CHECK 约束，继续推进服务层事件生成、统计聚合和查询测试。
 6. 已完成账号创建授权、团队 scope、汇报环检测和 Session 生命周期纯 Rust POC；继续完善账号/Session/审计 D1 Schema 与独立测试。
 7. 已完成认证/Session、账号管理、任务/项目、进度统计、站内通知的设计与独立测试 Spec；继续校准互相引用和决策一致性。
 8. 对团队多负责人、RBAC A/B、任务 reopen scope 等待决策项保持隔离，不阻塞其他实现。
-9. 根据 CI 日志修复格式、编译、Clippy 和 Wasm 兼容问题；每次修复后检查最新运行。
+9. 根据 CI 日志修复格式、编译、Clippy 和 Wasm 兼容问题；本轮 Task Domain 新增日期规则后出现 rustfmt 失败，已按日志修复；最新迁移约束扩展 CI 正在排队，完成后继续核验。
 10. 在不触发远程部署的前提下完成本地与 CI 验收；Workers 真实 CPU/内存测试需用户对指定 commit 单次授权。
 11. 汇总真正需要用户决策的 B0/B1 卡点，给出方案和推荐。
 
