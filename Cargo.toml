@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/task-domain",
     "crates/task-application",
+    "crates/identity-domain",
 ]
 exclude = [
     "poc/account-domain",
