@@ -99,16 +99,16 @@ impl ManagerChangeRepository for D1ManagerChangeRepository<'_> {
         if results.len() != 2 || results.iter().any(|result| !result.success()) {
             return Err(ManagerChangeRepositoryError::Unavailable);
         }
-        let changed = results
-            .iter()
-            .map(|result| {
-                result
-                    .meta()
-                    .map_err(|_| ManagerChangeRepositoryError::Unavailable)?
-                    .and_then(|meta| meta.changes)
-                    .unwrap_or_default()
-            })
-            .collect::<Vec<_>>();
+        let mut changed = Vec::with_capacity(results.len());
+        for result in &results {
+            let meta = result
+                .meta()
+                .map_err(|_| ManagerChangeRepositoryError::Unavailable)?;
+            changed.push(
+                meta.and_then(|meta| meta.changes)
+                    .unwrap_or_default(),
+            );
+        }
         if changed != [1, 1] {
             return Err(ManagerChangeRepositoryError::Conflict);
         }
