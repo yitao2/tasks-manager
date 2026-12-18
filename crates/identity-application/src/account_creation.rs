@@ -415,10 +415,10 @@ mod tests {
             },
             issuer,
         );
-        assert_eq!(
+        assert!(matches!(
             block_on(service.create(2, request(), 1_000)),
             Err(CreateAccountError::CredentialUnavailable)
-        );
+        ));
         assert!(service.repository.created.is_none());
 
         let mut service = AccountCreationService::new(
@@ -432,9 +432,9 @@ mod tests {
                 error: false,
             },
         );
-        assert_eq!(
+        assert!(matches!(
             block_on(service.create(2, request(), 1_000)),
             Err(CreateAccountError::Conflict)
-        );
+        ));
     }
 }
