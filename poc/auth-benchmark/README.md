@@ -36,6 +36,14 @@ npm run build
 
 本地测试验证候选算法的正确执行、输出长度、确定性、不同密码/salt 区分性，并使用独立参考实现固定 Argon2id/scrypt/PBKDF2 输出向量。Worker 路由分别为 `/bench/argon2id`、`/bench/scrypt`、`/bench/pbkdf2-webcrypto`，每个请求只执行一种算法，避免多种 KDF 的资源成本相互污染。PBKDF2 使用 Workers 原生 Web Crypto。所有路由只执行合成向量并报告墙钟时间，不代表平台 CPU 指标。
 
+## 依赖安全审计
+
+GitHub Actions 除格式、Rust 单测、Wasm Clippy 和 Wasm 构建外，还执行：
+
+- `cargo audit --file Cargo.lock`：检查 Rust 依赖公告。
+- `npm audit --audit-level=high`：阻止高危/严重级别 npm 漏洞进入 CI。
+- npm overrides 固定 Wrangler 工具链中的 `sharp`、`undici`、`ws` 安全补丁版本；修改 overrides 后必须同步更新 `package-lock.json`，并以 `npm ci` 验证锁文件一致性。
+
 ## 后续验收
 
 真实 Cloudflare CPU、内存、冷/热 isolate、并发和 Error 1102 验证，需要后续单独部署到无公开 URL、无 D1 绑定的隔离 Worker。部署前必须取得用户对指定 commit 和资源的明确授权。
