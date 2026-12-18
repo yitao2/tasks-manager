@@ -97,6 +97,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
                     &actor,
                     &target,
                     &actor,
+                    &actor,
                     &scope_id,
                 ])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
@@ -182,6 +183,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
                     &role,
                     &scope_type,
                     &scope_id,
+                    &actor,
                     &actor,
                     &actor,
                     &scope_id,
