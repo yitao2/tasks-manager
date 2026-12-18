@@ -105,7 +105,7 @@ class TaskDomainMigrationTests(unittest.TestCase):
             "INSERT INTO task_events "
             "(task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) "
             "SELECT 1, 1, 'task.status_changed', 'status', 'in_progress', 'blocked', NULL, 2 "
-            "WHERE EXISTS (SELECT 1 FROM tasks WHERE id=1 AND version=2)"
+            "WHERE changes() = 1"
         )
         self.db.commit()
         self.assertEqual(
@@ -127,7 +127,7 @@ class TaskDomainMigrationTests(unittest.TestCase):
             "INSERT INTO task_events "
             "(task_id, actor_id, event_type, created_at) "
             "SELECT 1, 1, 'task.completed_first', 3 "
-            "WHERE EXISTS (SELECT 1 FROM tasks WHERE id=1 AND version=2)"
+            "WHERE changes() = 1"
         )
         self.db.commit()
         self.assertEqual(
@@ -150,7 +150,7 @@ class TaskDomainMigrationTests(unittest.TestCase):
                 "INSERT INTO task_events "
                 "(task_id, actor_id, event_type, created_at) "
                 "SELECT 1, 1, 'task.invalid', 4 "
-                "WHERE EXISTS (SELECT 1 FROM tasks WHERE id=1 AND version=3)"
+                "WHERE changes() = 1"
             )
         self.db.rollback()
         self.assertEqual(
