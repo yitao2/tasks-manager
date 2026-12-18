@@ -6,6 +6,7 @@ use topcoat::{
 };
 
 const APP_CSS: Asset = asset!("./assets/app.css");
+const TASKS_JS: Asset = asset!("./assets/tasks.js");
 
 fn render_page(title: &'static str, description: &'static str, active: &'static str) -> impl View {
     view! {
@@ -17,6 +18,9 @@ fn render_page(title: &'static str, description: &'static str, active: &'static 
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
+                if active == "my-tasks" {
+                    <script type="module" src=(TASKS_JS)></script>
+                }
                 topcoat::runtime::script()
             </head>
             <body>
@@ -120,16 +124,63 @@ fn render_page(title: &'static str, description: &'static str, active: &'static 
                             <h2>(title)</h2>
                             <p>(description)</p>
                         </section>
-                        <h2 class="section-heading">"当前状态"</h2>
-                        <section class="next-step">
-                            <div class="next-step-icon">"i"</div>
-                            <div>
-                                <strong>"页面路由已建立，真实数据尚未开放"</strong>
-                                <p>
-                                    "认证、Session 与资源授权验收完成前，此页面不会读取或展示业务数据。后续将直接接入正式 Worker API，不使用模拟用户或演示数据。"
-                                </p>
-                            </div>
-                        </section>
+                        if active == "my-tasks" {
+                            <section class="task-panel" aria-label="我的任务列表">
+                                <div class="task-toolbar">
+                                    <label for="task-status">"任务状态"</label>
+                                    <select id="task-status">
+                                        <option value="">"全部状态"</option>
+                                        <option value="todo">"待处理"</option>
+                                        <option value="in_progress">"进行中"</option>
+                                        <option value="blocked">"已阻塞"</option>
+                                        <option value="review">"待验收"</option>
+                                        <option value="done">"已完成"</option>
+                                        <option value="cancelled">"已取消"</option>
+                                    </select>
+                                    <span
+                                        id="task-list-message"
+                                        class="task-list-message"
+                                        role="status"
+                                        aria-live="polite"
+                                    >
+                                        "正在加载任务…"
+                                    </span>
+                                </div>
+                                <div class="task-table-wrap">
+                                    <table class="task-table">
+                                        <thead>
+                                            <tr>
+                                                <th>"任务编号"</th>
+                                                <th>"任务标题"</th>
+                                                <th>"状态"</th>
+                                                <th>"优先级"</th>
+                                                <th>"进度"</th>
+                                                <th>"截止日期"</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="task-list-body">
+                                            <tr><td colspan="6">"正在加载任务…"</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="task-pagination">
+                                    <button id="task-load-more" type="button" hidden disabled>
+                                        "加载更多"
+                                    </button>
+                                </div>
+                            </section>
+                        } else {
+                            <h2 class="section-heading">"当前状态"</h2>
+                            <section class="next-step">
+                                <div class="next-step-icon">"i"</div>
+                                <div>
+                                    <strong>"页面路由已建立，真实数据尚未开放"</strong>
+                                    <p>
+                                        "认证、Session 与资源授权验收完成前，此页面不会读取或展示业务数据。后续将直接接入正式 Worker API，不使用模拟用户或演示数据。"
+                                    </p>
+                                </div>
+                            </section>
+                        }
                     </main>
                 </div>
             </body>
