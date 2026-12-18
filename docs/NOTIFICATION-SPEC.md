@@ -22,7 +22,7 @@
 | review 退回 | assignee | actor != assignee 时通知 |
 | 任务完成 | creator | actor != creator 时通知 |
 | 截止日期变更 | creator、assignee | 排除 actor；同一人去重 |
-| 任务重新打开 | creator、assignee | 排除 actor；同一人去重 |
+| 任务重新打开 | creator、assignee | 使用 `task_reopened`；排除 actor；同一人去重 |
 | 普通描述/优先级变更 | 默认不通知 | 避免低价值通知噪音 |
 
 补充规则：
@@ -47,7 +47,7 @@ notifications:
 约束：
 - (event_id, recipient_id) 唯一，防止同一事件重复通知同一用户。
 - recipient_id、actor_id、task_id、event_id 均为外键。
-- notification_type 使用稳定白名单。
+- notification_type 使用稳定白名单，包含 `task_reopened`。
 - 用户只能查询和更新自己的通知。
 - read_at 只允许从 NULL 更新为已读时间；不允许通过请求体指定 recipient_id 或 actor_id。
 - 普通用户不能物理删除通知记录；后续如需清理，采用保留期策略。
