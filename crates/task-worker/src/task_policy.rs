@@ -251,8 +251,10 @@ impl TaskPolicy for D1TaskPolicy<'_> {
             && task.status == TaskStatus::Review
             && matches!(target_status, TaskStatus::Done | TaskStatus::InProgress);
         let can_reopen = is_admin
-            || (grants.is_team_member != 0 && grants.can_reopen_team != 0)
-            || grants.can_reopen_project != 0;
+            || match task.project_id {
+                Some(_) => grants.can_reopen_project != 0,
+                None => grants.is_team_member != 0 && grants.can_reopen_team != 0,
+            };
         let is_reopen = matches!(task.status, TaskStatus::Done | TaskStatus::Cancelled)
             && matches!(target_status, TaskStatus::Todo | TaskStatus::InProgress)
             && can_reopen;
