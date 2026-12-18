@@ -1,0 +1,167 @@
+from pathlib import Path
+import sqlite3
+import unittest
+
+
+MIGRATIONS = Path(__file__).parents[2] / "task-worker" / "migrations"
+
+
+class PermissionDelegationMigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        for migration in (
+            "0001_identity.sql",
+            "0002_organization_rbac.sql",
+            "0003_task_domain.sql",
+            "0004_task_management_permissions.sql",
+            "0005_permission_delegations.sql",
+        ):
+            self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
+        self.db.executemany(
+            """
+            INSERT INTO users (
+                id, username, username_normalized, display_name, password_hash,
+                status, force_password_reset, auth_version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'test-only-hash', 'active', 0, 0, 100, 100)
+            """,
+            [
+                (1, "admin", "admin", "管理员"),
+                (2, "team-leader", "team-leader", "团队负责人"),
+                (3, "project-leader", "project-leader", "项目负责人"),
+                (4, "delegatee", "delegatee", "代理人"),
+                (5, "unprivileged", "unprivileged", "无权限成员"),
+            ],
+        )
+        self.db.execute(
+            "INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at) "
+            "VALUES (10, 'engineering', '研发团队', 1, 100, 100)"
+        )
+        self.db.executemany(
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, ?, 100)",
+            [(2,), (4,), (5,)],
+        )
+        self.db.execute(
+            "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) "
+            "VALUES (100, 10, 'alpha', '项目 Alpha', 1, 100, 100)"
+        )
+        self.db.executemany(
+            "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (100, ?, 100)",
+            [(3,), (4,), (5,)],
+        )
+        self.db.execute(
+            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
+            "VALUES (2, 3, 'team', 10, 1, 100)"
+        )
+        self.db.execute(
+            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
+            "VALUES (3, 5, 'project', 100, 1, 100)"
+        )
+
+    def tearDown(self):
+        self.db.close()
+
+    def create_delegation(self, delegator, delegatee, scope_type, scope_id, permission_id,
+                          starts_at=200, expires_at=500, created_at=200):
+        return self.db.execute(
+            """
+            INSERT INTO permission_delegations (
+                delegator_id, delegatee_id, scope_type, scope_id, permission_id,
+                starts_at, expires_at, created_by, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (delegator, delegatee, scope_type, scope_id, permission_id,
+             starts_at, expires_at, delegator, created_at),
+        )
+
+    def test_team_leader_can_delegate_a_delegable_permission_in_exact_team_scope(self):
+        self.create_delegation(2, 4, "team", 10, 22)
+        row = self.db.execute(
+            "SELECT delegator_id, delegatee_id, scope_type, scope_id, permission_id "
+            "FROM permission_delegations"
+        ).fetchone()
+        self.assertEqual(row, (2, 4, "team", 10, 22))
+
+    def test_project_leader_can_delegate_a_delegable_permission_in_exact_project_scope(self):
+        self.create_delegation(3, 4, "project", 100, 23)
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM permission_delegations").fetchone()[0],
+            1,
+        )
+
+    def test_non_delegable_permissions_and_global_scope_are_rejected(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(2, 4, "team", 10, 25)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """
+                INSERT INTO permission_delegations (
+                    delegator_id, delegatee_id, scope_type, scope_id, permission_id,
+                    starts_at, expires_at, created_by, created_at
+                ) VALUES (1, 4, 'team', 10, 22, 200, 500, 1, 200)
+                """
+            )
+
+    def test_delegator_must_hold_permission_directly_and_in_same_scope(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(5, 4, "team", 10, 22)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(2, 4, "team", 20, 22)
+
+    def test_delegatee_must_be_an_active_member_of_exact_scope(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(2, 3, "team", 10, 22)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(3, 2, "project", 100, 23)
+
+    def test_delegation_cannot_be_transferred_or_self_delegated(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(4, 5, "team", 10, 22)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(2, 2, "team", 10, 22)
+
+    def test_delegation_window_and_active_uniqueness_are_enforced(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(2, 4, "team", 10, 22, starts_at=500, expires_at=500)
+        self.create_delegation(2, 4, "team", 10, 22)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(2, 4, "team", 10, 22)
+        self.db.execute(
+            "UPDATE permission_delegations SET revoked_at=300, revoked_by=2 WHERE id=1"
+        )
+        self.create_delegation(2, 4, "team", 10, 22, starts_at=400, expires_at=700)
+
+    def test_delegation_identity_is_immutable_and_revocation_is_one_way(self):
+        self.create_delegation(2, 4, "team", 10, 22)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE permission_delegations SET expires_at=900 WHERE id=1")
+        self.db.execute(
+            "UPDATE permission_delegations SET revoked_at=300, revoked_by=2 WHERE id=1"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE permission_delegations SET revoked_at=NULL, revoked_by=NULL WHERE id=1"
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM permission_delegations WHERE id=1")
+
+    def test_delegation_event_log_is_append_only(self):
+        self.create_delegation(2, 4, "team", 10, 22)
+        self.db.execute(
+            """
+            INSERT INTO permission_delegation_events (
+                delegation_id, actor_id, delegator_id, delegatee_id,
+                event_type, created_at, metadata_json
+            ) VALUES (1, 2, 2, 4, 'delegation.created', 200, '{}')
+            """
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE permission_delegation_events SET event_type='delegation.revoked' WHERE id=1"
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM permission_delegation_events WHERE id=1")
+
+
+if __name__ == "__main__":
+    unittest.main()

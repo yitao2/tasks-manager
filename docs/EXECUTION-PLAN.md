@@ -360,7 +360,7 @@ Commit message：
 5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；新增 TaskSchedule、TaskReopened、阻塞时长、任务快照事件、项目进度/工时覆盖率、按时完成计算、项目进度样本/事件趋势查询，以及团队任务列表固定排序游标分页 SQL；Run `50200179301` fmt、单测、Clippy、SQLite migration/query tests 全部通过。已完成 SQLite EXPLAIN QUERY PLAN 索引验收，并增加个人工作台负责人/协作者列表、状态/逾期统计、团队成员工作量和通知列表/未读/已读 SQL；通知 recipient scope、稳定游标分页、已读幂等及查询索引 Run `50205181872` 的 fmt、Rust 单测、Clippy、SQLite migration/query/EXPLAIN 全部通过。已建立 `poc/task-application` 应用服务 crate，状态变更编排已改为 async：异步授权、异步仓储、领域状态机、事件生成、乐观锁和原子 D1 Batch 端口；Run `50203272233` 已通过格式、测试和 Clippy；应用服务层 async 端口与状态变更测试已验收。已增加 `poc/topcoat-worker/src/task_repository.rs` 的异步 D1 Adapter，采用 D1 Batch 与 changes() 事件写入守卫；Run `50203953266` 的 SQLite 并发/回滚语义测试通过，Worker Wasm cargo check 与 Clippy Run `50203953388` 全部通过。Worker D1 Adapter 的任务记录领域不变量校验已通过 Wasm cargo check/Clippy Run `50205339052`。本地 Wrangler D1 集成暂受 BLK-014 账号/组织基础表迁移依赖限制；继续推进不依赖该迁移的应用服务和查询工作，并等待 RBAC/通知 Spec 冻结后接入真实 API。
 6. 已完成账号创建授权、团队 scope、汇报环检测和 Session 生命周期纯 Rust POC。2026-12-18 补强团队负责人必须绑定有效团队，并分别校验有效团队成员关系、团队负责人角色和同 scope 创建权限；新增 unit/integration 回归测试。GitHub Actions Account Domain Run #28（`50211029422`，commit `a71065a`）fmt、单测、Clippy 全部通过。继续完善账号/Session/审计 D1 Schema 与独立测试；RBAC 表结构决策仍登记为 BLK-011。
 7. 已完成认证/Session、账号管理、任务/项目、进度统计、站内通知的设计与独立测试 Spec；继续校准互相引用和决策一致性。
-8. 团队多负责人策略已采用允许多名有效负责人；RBAC A/B 已由用户选择 A 并关闭 BLK-011；任务 reopen scope 仍按 BLK-008 独立处理，不阻塞其他实现。
+8. 团队多负责人策略已冻结为允许多名有效负责人；RBAC 采用方案 A。2026-12-18 用户进一步确认支持任意深度单直属上级汇报链、限时且不可转授的代理管理，以及按 team/project scope 授权任务 reopen。后续实现代理授权实体、逐级管理角色授予与 project reopen 权限；汇报关系不自动继承权限。
 9. 根据 CI 日志修复格式、编译、Clippy 和 Wasm 兼容问题；普通格式、编译和测试失败均已按 CI 日志自动修复；任务版本守卫/事件回滚测试 Run `50203953266`、通知查询隔离测试 Run `50205181872` 均已通过；Worker D1 Adapter 领域记录校验后的 Wasm 构建与 Clippy Run `50204865736` 已通过。
 10. 在不触发远程部署的前提下完成本地与 CI 验收；Workers 真实 CPU/内存测试需用户对指定 commit 单次授权。
 11. 汇总真正需要用户决策的 B0/B1 卡点，给出方案和推荐。
@@ -398,7 +398,7 @@ Commit message：
 5. 主分支 Product Core Run `50239467389` 已通过格式、Rust 单测、Clippy、任务事务、身份/Session 与组织/RBAC migration 测试。Worker Run `50238665019` 已通过 Rustfmt、正式 Wasm 编译、Clippy、Topcoat Worker artifact build、空库全量 D1 migration 与 ledger 检查；该 run 验证了任务 D1 scope triggers 所在版本。
 6. 正式任务 API 正在独立 Draft PR #1（`feature/task-lifecycle-api`）推进，包含任务创建、状态更新、进度记录、按 RBAC scope 的任务列表查询（`POST /api/tasks/query`）及角色管理 API。查询 SQL 使用 D1 支持的编号位置参数，并通过 limit+1 实现准确的下一页游标判断。PR 当前 head `33f15d0` 的 Product Core Run `50240191379` 已通过；对应 Worker Run `50240191347` 仍在排队/执行，PR 未合并、未部署。
 7. 主分支 Product Core Run `50239962718` 已通过；主分支 Worker Run `50239962621` 正在验证最新位置参数版本。下一步：完成 PR Worker CI，复核任务查询、状态/进度授权和角色管理后合并；随后补充任务详情、账号创建 API（受 KDF 门禁限制）、UI、通知接收规则与端到端测试。远程 migration/部署仍受 BLK-005 逐次授权门禁约束。
-8. 任务通知的 D1 同批次原子性已冻结，但事件到接收人的映射尚未确认；进度、阻塞、验收、完成等事件目前不自动生成通知，等待 BLK-015 决策，不得自行扩大通知对象。
+8. BLK-015 通知接收规则已由用户选择方案 A，第一版仅 D1 站内通知；继续按 NOTIFICATION-SPEC 补齐事件收件人映射和原子写入。
 
 ## 10. 变更控制
 
@@ -438,3 +438,14 @@ Commit message：
 3. 新增 `wrangler.jsonc` 和固定版本的 `package.json`，提供 Worker build/dev 与本地 D1 migration/list 命令。
 4. Worker CI 增加 Node 工具安装、Topcoat Cloudflare artifact build、全量本地 D1 migration apply 和 migration ledger 检查。
 5. Worker 配置关闭 workers.dev 和 preview URL；未创建远程数据库、未应用远程迁移、未部署或开放公网。
+
+
+### 9.5 2026-12-18 通知规则决策落地与后续执行队列
+
+1. BLK-015 已不再等待产品决策：第一版仅 D1 站内通知，收件人按 `docs/NOTIFICATION-SPEC.md` 的直接相关人规则确定；不自动通知汇报链，不默认通知所有团队负责人或协作者。
+2. 已更新 `docs/NOTIFICATION-SPEC.md`，冻结通知事件映射、去重、当前用户隔离和原子批次语义；文档提交 `fdcadf1756f71cd677cf6426ab71887fd677a2aa`。
+3. 已更新 `docs/EXECUTION-BLOCKERS.md`，将 BLK-015 改为产品决策关闭、实施待完成，并明确下一工作包；文档提交 `732765ed1bb7c17a0fa1996ff450f8a9c9dd46e9`。
+4. 当前优先级：先审计正式 `crates/task-worker` 任务事件和 D1 Batch 路径，补齐进展、blocked、review、完成、截止日期变化、reopen 的通知收件人映射；随后增加去重、操作者排除、重复收件人合并、禁用用户排除和失败整体回滚测试。
+5. 通知 API 继续按认证上下文限定 recipient：列表、未读数、read-one、read-all 均不得接受客户端指定 recipient_id；随后实现通知中心 UI。上述工作不得以 POC SQL 或文档替代正式 Worker 功能验收。
+6. 并行继续 BLK-008：独立代理授权表/迁移/过期撤销校验、管理角色显式授予，以及 project scope 的 `task:reopen:project` 权限目录和服务端校验。
+7. 每次提交前对所有 Rust 文件执行 `cargo fmt --all`，并在 CI 复核 fmt、测试、Clippy、Wasm build 和本地空库 migration。远程 D1、远程执行和公网开放仍严格逐次授权。
