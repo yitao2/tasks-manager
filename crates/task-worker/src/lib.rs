@@ -1,8 +1,8 @@
 //! TeamWork 正式 Cloudflare Worker 运行时入口。
 
-mod app;
 /// D1 账号创建与授权上下文仓储。
 pub mod account_repository;
+mod app;
 /// D1 统一 RBAC 权限查询仓储。
 pub mod authorization_repository;
 /// D1 身份与 Session 访问适配器。
