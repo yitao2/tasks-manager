@@ -59,7 +59,7 @@
 - Worker 目前保持无公开入口；workers.dev、Preview URLs 和自定义域名不得在安全门禁前启用。
 - 当前 POC 的模拟 Session 身份路由不是生产认证，必须在公网发布前移除或严格隔离。
 - 当前尚未完成真实用户/密码/RBAC 业务实现；不能把现有 POC CRUD 或 Worker Ready 视为产品完成。
-- Cloudflare Build Watch、Push-to-deploy 和 GitHub Actions Secret 的实际状态需要重新只读核验；现有状态文档有可能过期，核验前不得宣称自动部署已关闭或手动部署已验收。
+- 2026-12-18 已核实：Cloudflare Dashboard 的 Disable builds=ON，Build Watch Include=`DEPLOY-TRIGGER.md`；`.github/workflows/teamwork-poc.yml` 已移除 push 触发器，仅保留 workflow_dispatch。普通 push 不触发 Cloudflare Build 或 Worker POC 构建。手动 dispatch 默认 build/test，只有 confirm_deploy=true 才执行远程 D1 migration/deploy；GitHub Secrets 存在性尚未确认，不能声称手动部署已验收。
 
 ## 4. 阶段总览
 
@@ -353,14 +353,14 @@ Commit message：
 按以下顺序持续执行，不要求用户逐项确认：
 1. 审核本计划与现有设计文档的冲突，校准过期状态。
 2. 建立阻塞/决策台账。
-3. 核查 Cloudflare Build Watch 与 GitHub workflow 的真实状态，记录未知项。
-4. 创建独立 `poc/auth-benchmark` scaffold 和 CI（只做本地/CI 构建，不部署）。
-5. 并行完成 benchmark 的 Rust/Wasm 候选实现和正确性测试。
-6. 并行完成认证/Session 测试 Spec、账号管理测试矩阵、任务与项目领域 Spec、进度统计 Spec、站内通知 Spec。
-7. 对任务领域 Spec 中的团队负责人多负责人策略、通知原子性、reopen 权限等问题形成决策记录，不阻塞其他 Spec。
-8. 按 Spec 推进纯 Rust Domain 状态机、字段校验、Task/TaskUpdate/TaskEvent 实体、D1-compatible migration 和独立单元/集成测试；不依赖 KDF 的工作先行。
+3. 已完成 Cloudflare 自动构建关闭与 GitHub Worker POC workflow 手动化；持续核查 GitHub Actions 最新状态，不再反复核对已确认的 Dashboard 配置。
+4. 已建立独立 `poc/auth-benchmark` scaffold、Cargo/npm lockfiles、正确性参考向量和 CI；继续完善测试与依赖审计。
+5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；继续补充服务层事件生成、统计聚合和查询测试。
+6. 已完成账号创建授权、团队 scope、汇报环检测和 Session 生命周期纯 Rust POC；继续完善账号/Session/审计 D1 Schema 与独立测试。
+7. 已完成认证/Session、账号管理、任务/项目、进度统计、站内通知的设计与独立测试 Spec；继续校准互相引用和决策一致性。
+8. 对团队多负责人、RBAC A/B、任务 reopen scope 等待决策项保持隔离，不阻塞其他实现。
 9. 根据 CI 日志修复格式、编译、Clippy 和 Wasm 兼容问题；每次修复后检查最新运行。
-10. 在不触发远程部署的前提下完成尽可能多的本地与 CI 验收。
+10. 在不触发远程部署的前提下完成本地与 CI 验收；Workers 真实 CPU/内存测试需用户对指定 commit 单次授权。
 11. 汇总真正需要用户决策的 B0/B1 卡点，给出方案和推荐。
 
 ## 10. 变更控制
