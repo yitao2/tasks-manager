@@ -92,6 +92,76 @@ class TaskDomainMigrationTests(unittest.TestCase):
             due_date="2026-12-19",
         )
 
+    def test_task_status_version_guard_controls_event_batch(self):
+        self.insert_task()
+        self.db.commit()
+
+        self.db.execute("BEGIN")
+        self.db.execute(
+            "UPDATE tasks SET status='blocked', updated_at=2, version=version+1 "
+            "WHERE id=1 AND version=1 AND archived_at IS NULL"
+        )
+        self.db.execute(
+            "INSERT INTO task_events "
+            "(task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) "
+            "SELECT 1, 1, 'task.status_changed', 'status', 'in_progress', 'blocked', NULL, 2 "
+            "WHERE EXISTS (SELECT 1 FROM tasks WHERE id=1 AND version=2)"
+        )
+        self.db.commit()
+        self.assertEqual(
+            self.db.execute("SELECT status, version FROM tasks WHERE id=1").fetchone(),
+            ("blocked", 2),
+        )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM task_events").fetchone()[0],
+            1,
+        )
+
+        # 旧版本条件不匹配时，任务更新和事件插入都必须为零行。
+        self.db.execute("BEGIN")
+        self.db.execute(
+            "UPDATE tasks SET status='done', progress=100, version=version+1 "
+            "WHERE id=1 AND version=1 AND archived_at IS NULL"
+        )
+        self.db.execute(
+            "INSERT INTO task_events "
+            "(task_id, actor_id, event_type, created_at) "
+            "SELECT 1, 1, 'task.completed_first', 3 "
+            "WHERE EXISTS (SELECT 1 FROM tasks WHERE id=1 AND version=2)"
+        )
+        self.db.commit()
+        self.assertEqual(
+            self.db.execute("SELECT status, version FROM tasks WHERE id=1").fetchone(),
+            ("blocked", 2),
+        )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM task_events").fetchone()[0],
+            1,
+        )
+
+        # 事件约束失败时，前序任务更新必须随事务一起回滚。
+        self.db.execute("BEGIN")
+        self.db.execute(
+            "UPDATE tasks SET status='in_progress', version=version+1 "
+            "WHERE id=1 AND version=2 AND archived_at IS NULL"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO task_events "
+                "(task_id, actor_id, event_type, created_at) "
+                "SELECT 1, 1, 'task.invalid', 4 "
+                "WHERE EXISTS (SELECT 1 FROM tasks WHERE id=1 AND version=3)"
+            )
+        self.db.rollback()
+        self.assertEqual(
+            self.db.execute("SELECT status, version FROM tasks WHERE id=1").fetchone(),
+            ("blocked", 2),
+        )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM task_events").fetchone()[0],
+            1,
+        )
+
     def test_task_and_history_writes_rollback_together(self):
         self.insert_task()
         self.db.commit()
