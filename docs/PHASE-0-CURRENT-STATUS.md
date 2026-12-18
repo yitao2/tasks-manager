@@ -90,7 +90,7 @@
 |---|---|---|
 | 认证与 Session 规范 | `docs/AUTHENTICATION-TEST-SPEC.md` | 已建立，待冻结 |
 | 账号管理独立测试 | `docs/ACCOUNT-MANAGEMENT-TEST-SPEC.md` | 已建立，待冻结 |
-| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、团队范围角色/权限、直属下级强制绑定、汇报环检测和 Session 生命周期校验；Run `50195826263`（最新代码提交 `59ade4a`）：fmt、单测、Clippy 全部通过。账号创建设计和独立测试 Spec 已补充用户/团队成员/角色/审计原子写入及失败回滚要求 |
+| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、团队范围角色/权限、直属下级强制绑定、汇报环检测和 Session 生命周期校验；2026-12-18 补强团队负责人必须绑定有效团队、且必须同时是目标团队有效成员/具备负责人角色/持有同 scope 创建权限；新增 unit + integration 回归测试。Run `50211029422`（#28，commit `a71065a`）：fmt、单测、Clippy 全部通过。账号 D1 Schema 仍受 RBAC 方案 BLK-011 影响，未生成远程迁移 |
 | 账号/RBAC D1 Schema | `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` | 已形成 A/B 方案，待冻结；不阻塞其他工作 |
 | 进度统计 Spec | `docs/PROGRESS-ANALYTICS-SPEC.md`、`docs/PROGRESS-ANALYTICS-TEST-SPEC.md` | 指标公式、事件口径和独立测试矩阵已建立 |
 | 站内通知 Spec | `docs/NOTIFICATION-SPEC.md`、`docs/NOTIFICATION-TEST-SPEC.md` | 收件人规则、通知事务和独立测试矩阵已建立，待冻结 | 
