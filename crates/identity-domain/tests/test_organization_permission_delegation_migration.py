@@ -17,6 +17,7 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
             "0004_task_management_permissions.sql",
             "0005_permission_delegations.sql",
             "0006_task_event_delegator.sql",
+            "0007_permission_delegation_overlap.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
@@ -131,6 +132,17 @@ class PermissionDelegationMigrationTests(unittest.TestCase):
             "UPDATE permission_delegations SET revoked_at=300, revoked_by=2 WHERE id=1"
         )
         self.create_delegation(2, 4, "team", 10, 22, starts_at=400, expires_at=700)
+
+    def test_expired_delegation_can_be_reissued_without_deleting_history(self):
+        self.create_delegation(2, 4, "team", 10, 22, starts_at=200, expires_at=500)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_delegation(2, 4, "team", 10, 22, starts_at=400, expires_at=700)
+
+        self.create_delegation(2, 4, "team", 10, 22, starts_at=500, expires_at=700)
+        rows = self.db.execute(
+            "SELECT starts_at, expires_at FROM permission_delegations ORDER BY id"
+        ).fetchall()
+        self.assertEqual(rows, [(200, 500), (500, 700)])
 
     def test_delegation_identity_is_immutable_and_revocation_is_one_way(self):
         self.create_delegation(2, 4, "team", 10, 22)
