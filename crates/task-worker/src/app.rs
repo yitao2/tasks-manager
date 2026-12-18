@@ -22,7 +22,6 @@ use teamwork_identity_application::{
     role_management::{RoleManagementError, RoleManagementService},
 };
 use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
-use teamwork_task_domain::TaskPriority;
 
 /// 构建正式 TeamWork Worker 路由器。
 pub fn router(assets: AssetConfig) -> Router {
@@ -310,6 +309,31 @@ pub struct CreatedTaskView {
     pub version: i64,
 }
 
+/// 任务创建 API 的统一响应体。
+#[derive(Serialize)]
+pub struct CreateTaskApiResponse {
+    /// 操作是否成功。
+    pub ok: bool,
+    /// 稳定错误标识；成功时为空。
+    pub error: Option<&'static str>,
+    /// 创建成功时返回的任务信息。
+    pub task: Option<CreatedTaskView>,
+}
+
+fn task_create_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<CreateTaskApiResponse>) {
+    (
+        status,
+        Json(CreateTaskApiResponse {
+            ok: false,
+            error: Some(error),
+            task: None,
+        }),
+    )
+}
+
 fn task_priority(value: &str) -> Option<teamwork_task_domain::TaskPriority> {
     match value {
         "urgent" => Some(teamwork_task_domain::TaskPriority::Urgent),
@@ -325,16 +349,19 @@ fn task_priority(value: &str) -> Option<teamwork_task_domain::TaskPriority> {
 pub async fn create_task(
     cx: &Cx,
     Json(input): Json<CreateTaskBody>,
-) -> Result<(StatusCode, Json<CreatedTaskView>)> {
+) -> Result<(StatusCode, Json<CreateTaskApiResponse>)> {
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
         Ok(Some(session)) => session,
-        Ok(None) => {
-            return Err(topcoat::Error::msg("401:unauthenticated"));
+        Ok(None) => return Ok(task_create_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
+        Err(_) => {
+            return Ok(task_create_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
         }
-        Err(_) => return Err(topcoat::Error::msg("503:authentication_unavailable")),
     };
     let Some(priority) = task_priority(&input.priority) else {
-        return Err(topcoat::Error::msg("400:invalid_priority"));
+        return Ok(task_create_error(StatusCode::BAD_REQUEST, "invalid_priority"));
     };
     let request = teamwork_task_application::creation::CreateTaskRequest {
         team_id: input.team_id,
@@ -354,16 +381,21 @@ pub async fn create_task(
     let task = match service.create(session.user_id, request, now_ms()).await {
         Ok(task) => task,
         Err(teamwork_task_application::creation::CreateTaskError::Forbidden) => {
-            return Err(topcoat::Error::msg("403:permission_denied"));
+            return Ok(task_create_error(StatusCode::FORBIDDEN, "permission_denied"));
         }
         Err(teamwork_task_application::creation::CreateTaskError::Conflict) => {
-            return Err(topcoat::Error::msg("409:task_creation_conflict"));
+            return Ok(task_create_error(StatusCode::CONFLICT, "task_creation_conflict"));
         }
         Err(
             teamwork_task_application::creation::CreateTaskError::AuthorizationUnavailable
             | teamwork_task_application::creation::CreateTaskError::StorageUnavailable,
-        ) => return Err(topcoat::Error::msg("503:task_service_unavailable")),
-        Err(_) => return Err(topcoat::Error::msg("400:invalid_task_request")),
+        ) => {
+            return Ok(task_create_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+        Err(_) => return Ok(task_create_error(StatusCode::BAD_REQUEST, "invalid_task_request")),
     };
     let source = match task.source {
         teamwork_task_domain::TaskSource::ManagerAssigned => "manager_assigned",
@@ -371,17 +403,21 @@ pub async fn create_task(
     };
     Ok((
         StatusCode::CREATED,
-        Json(CreatedTaskView {
-            id: task.id,
-            task_no: task.task_no,
-            title: task.title,
-            team_id: task.team_id,
-            project_id: task.project_id,
-            creator_id: task.creator_id,
-            assignee_id: task.assignee_id,
-            source,
-            status: task.status.as_str(),
-            version: task.version,
+        Json(CreateTaskApiResponse {
+            ok: true,
+            error: None,
+            task: Some(CreatedTaskView {
+                id: task.id,
+                task_no: task.task_no,
+                title: task.title,
+                team_id: task.team_id,
+                project_id: task.project_id,
+                creator_id: task.creator_id,
+                assignee_id: task.assignee_id,
+                source,
+                status: task.status.as_str(),
+                version: task.version,
+            }),
         }),
     ))
 }
