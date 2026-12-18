@@ -699,8 +699,8 @@ if (taskDetail) {
       const fields = document.createElement("dl");
       fields.className = "detail-summary";
       for (const [label, value] of [
-        ["状态", statusLabels[task.status] ?? task.status],
-        ["优先级", priorityLabels[task.priority] ?? task.priority],
+        ["状态", detailStatusLabels[task.status] ?? task.status],
+        ["优先级", detailPriorityLabels[task.priority] ?? task.priority],
         ["进度", `${task.progress}%`],
         ["负责人", task.assignee_name],
         ["创建人", task.creator_name],
@@ -831,14 +831,6 @@ if (taskDetail) {
       statusButton.type = "submit";
       statusButton.textContent = "提交状态变更";
       statusForm.append(statusLabel, reasonLabel, statusButton);
-      const statusLabels = {
-        todo: "待处理",
-        in_progress: "进行中",
-        blocked: "已阻塞",
-        review: "待验收",
-        done: "已完成",
-        cancelled: "已取消",
-      };
       let grants = [];
       try {
         const permissionResponse = await fetch("/api/me/permissions", {
