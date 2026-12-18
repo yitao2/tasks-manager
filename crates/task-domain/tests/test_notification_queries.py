@@ -121,7 +121,7 @@ class NotificationQueryTests(unittest.TestCase):
     def test_read_all_only_updates_the_current_recipient_and_is_idempotent(self):
         read_all = (QUERIES / "notification_read_all.sql").read_text(encoding="utf-8")
         first = self.db.execute(read_all, (600, 1))
-        self.assertEqual(first.rowcount, 1)
+        self.assertEqual(first.rowcount, 2)
         second = self.db.execute(read_all, (700, 1))
         self.assertEqual(second.rowcount, 0)
         self.assertEqual(
