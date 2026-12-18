@@ -173,6 +173,21 @@
 - https://developers.cloudflare.com/workers/configuration/routing/workers-dev/（workers.dev 是公开 URL）
 - https://developers.cloudflare.com/changelog/post/2025-09-17-update-preview-url-setting/（Preview URL 显式启用）
 
+
+### BLK-015：任务通知事件与接收人映射尚未冻结
+
+- 等级：B1（产品语义；不阻塞任务 API、事件日志和列表查询）
+- 阶段：P0-F
+- 已冻结：第一版仅 D1 站内通知；任务主体、TaskEvent 与 notifications 行必须在同一 D1 Batch 原子提交；不做外部邮件/IM 推送。
+- 未冻结：哪些事件通知哪些接收人、是否排除操作者、同一用户同时是创建者/负责人时如何去重，以及进度更新通知频率。
+- 当前实现：任务创建在 manager_assigned 场景写入 task_assigned 通知；进度更新与状态流转已写 TaskEvent，但尚未写对应 notifications 行。
+- 方案 A（推荐）：采用 NOTIFICATION-SPEC 的默认映射——进度/阻塞/验收申请通知创建者；验收退回通知负责人；首次完成/再次完成通知创建者；截止日期变化和重新打开通知创建者与负责人并排除操作者；按 event_id + recipient_id 去重。
+- 方案 B：MVP 仅保留任务分配通知，其余只写事件日志，后续再补通知。
+- 方案 C：MVP 完全关闭站内通知，仅保留事件日志。
+- 推荐理由：A 与当前通知 Spec 的默认规则一致，能支持上级跟踪下属进度；若担心通知噪声，可在后续增加聚合/频率限制，而不是丢失关键事件。
+- 影响：在决策前继续实现任务查询、事件写入、权限与 UI；不擅自给进度/状态事件增加接收人，也不把当前 API 描述为通知闭环已完成。
+- 用户决策：待确认 A/B/C；确认后补充 TaskEvent→NotificationRecipient 映射与同批次回滚测试。
+
 ## 已完成的代码审查修复
 
 ### 2026-12-18：团队负责人账号授权边界

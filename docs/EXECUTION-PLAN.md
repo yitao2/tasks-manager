@@ -396,8 +396,9 @@ Commit message：
 3. 新增 SQLite 查询测试覆盖团队隔离、项目隔离、系统管理员范围、无权限用户、禁用账号、归档资源、筛选与游标分页。
 4. 任务 reopen 权限定义保留，但在 BLK-008 决策前不授予任何普通角色；临时仅系统管理员可通过全局管理权限重新打开终态任务。该默认拒绝策略不是最终产品规则。
 5. 主分支 Product Core Run `50239467389` 已通过格式、Rust 单测、Clippy、任务事务、身份/Session 与组织/RBAC migration 测试。Worker Run `50238665019` 已通过 Rustfmt、正式 Wasm 编译、Clippy、Topcoat Worker artifact build、空库全量 D1 migration 与 ledger 检查；该 run 验证了任务 D1 scope triggers 所在版本。
-6. 正式任务状态/进度 API 正在独立 Draft PR #1（`feature/task-lifecycle-api`）推进，包含 `POST /api/tasks/status` 与 `POST /api/tasks/progress`、D1 RBAC 授权策略和错误映射。当前分支 Product Core Run `50239621312` 已通过；Worker Run `50239621380` 的 Rustfmt 已通过，Wasm 编译仍在执行。PR 未合并、未部署。
-7. 下一步：完成 PR Worker CI；审查 D1TaskPolicy 的 scope/状态转换规则和路由发现；通过后将生命周期 API 合并主分支，再接入任务列表 GET API、查询应用端口与集成测试。远程 migration/部署仍受 BLK-005 逐次授权门禁约束。
+6. 正式任务 API 正在独立 Draft PR #1（`feature/task-lifecycle-api`）推进，包含任务创建、状态更新、进度记录、按 RBAC scope 的任务列表查询（`POST /api/tasks/query`）及角色管理 API。查询 SQL 使用 D1 支持的编号位置参数，并通过 limit+1 实现准确的下一页游标判断。PR 当前 head `33f15d0` 的 Product Core Run `50240191379` 已通过；对应 Worker Run `50240191347` 仍在排队/执行，PR 未合并、未部署。
+7. 主分支 Product Core Run `50239962718` 已通过；主分支 Worker Run `50239962621` 正在验证最新位置参数版本。下一步：完成 PR Worker CI，复核任务查询、状态/进度授权和角色管理后合并；随后补充任务详情、账号创建 API（受 KDF 门禁限制）、UI、通知接收规则与端到端测试。远程 migration/部署仍受 BLK-005 逐次授权门禁约束。
+8. 任务通知的 D1 同批次原子性已冻结，但事件到接收人的映射尚未确认；进度、阻塞、验收、完成等事件目前不自动生成通知，等待 BLK-015 决策，不得自行扩大通知对象。
 
 ## 10. 变更控制
 
