@@ -549,7 +549,12 @@ mod tests {
         let mut session = session_record();
         session.expires_at = 200;
         assert_eq!(
-            validate_session(&session, active_auth_state(), 200, SessionPurpose::BusinessApi),
+            validate_session(
+                &session,
+                active_auth_state(),
+                200,
+                SessionPurpose::BusinessApi
+            ),
             Err(SessionValidationError::Expired)
         );
 
