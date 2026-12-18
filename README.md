@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**Phase 0：认证与业务领域基础建设中。** 任务领域与账号领域已有独立 Rust POC 和 CI；认证 KDF 已通过本地/CI 正确性与 Wasm 构建，但尚未完成 Workers 实际 CPU/内存验收。Cloudflare Worker 保持无公网入口；Build Watch 已改为仅匹配仓库根目录 `DEPLOY-TRIGGER.md`，普通源码提交不会触发 Cloudflare Build。详见[当前状态](docs/PHASE-0-CURRENT-STATUS.md)。
+**Phase 0：认证与业务领域基础建设中。** 任务领域与账号领域已有独立 Rust POC 和 CI；认证 KDF 已通过本地/CI 正确性与 Wasm 构建，但尚未完成 Workers 实际 CPU/内存验收。Cloudflare Worker 保持无公网入口；Cloudflare Builds 已整体禁用，Worker POC 的 GitHub Actions 也仅保留手动触发，普通 push 不会构建或部署。详见[当前状态](docs/PHASE-0-CURRENT-STATUS.md)。
 
 ## 文档
 
