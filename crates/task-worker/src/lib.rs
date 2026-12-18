@@ -20,6 +20,8 @@ pub mod organization_api;
 pub mod role_repository;
 /// 任务状态与进度更新 API。
 pub mod task_api;
+/// 任务详情、事件与进度历史查询 API。
+pub mod task_read_api;
 /// D1 任务创建资源范围授权策略。
 pub mod task_policy;
 /// D1 任务仓储适配器。
