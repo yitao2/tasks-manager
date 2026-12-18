@@ -19,7 +19,7 @@ use crate::{
     identity_repository::authenticate_current_session, role_repository::D1RoleManagementRepository,
 };
 use teamwork_identity_application::{
-    authorization::AuthorizationRepository,
+    authorization::EffectiveAuthorizationRepository,
     delegation_management::{DelegationManagementError, DelegationManagementService},
     role_management::{RoleManagementError, RoleManagementService},
 };
