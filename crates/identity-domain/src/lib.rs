@@ -4,6 +4,8 @@
 
 /// 账号创建授权与汇报关系领域规则。
 pub mod account;
+/// 基于 RBAC 资源范围的权限判定。
+pub mod authorization;
 
 /// 用户账号生命周期状态。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
