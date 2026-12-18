@@ -195,7 +195,9 @@ fn specification_calculates_multiple_and_open_blocked_intervals() {
 
 #[test]
 fn specification_rejects_invalid_blocked_event_sequences() {
-    use teamwork_task_domain::{BlockedDurationError, TaskEventType, calculate_blocked_duration_ms};
+    use teamwork_task_domain::{
+        BlockedDurationError, TaskEventType, calculate_blocked_duration_ms,
+    };
 
     let unblocked_first = [task_event(10, TaskEventType::Unblocked, 100)];
     assert_eq!(
