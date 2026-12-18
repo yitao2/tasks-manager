@@ -510,3 +510,14 @@ Commit message：
 - Product Worker：Run `50259830469` success（Wasm build、Wasm Clippy、Topcoat Cloudflare Worker artifact、0001–0009 D1 migrations、migration ledger）。
 - Auth Benchmark POC：Run `50259830268` 仍在执行；前一完整 POC run `50256841536` 已成功，真实 Workers Free CPU/内存仍未测量。
 - PR #1 仍 open + Draft，未合并、未部署。
+
+
+### 10.5 2026-12-18 执行通道调整与验证 PR 收敛
+
+- 用户明确要求停止使用 TinyFish；后续不再调用 TinyFish 或依赖其余额。
+- GitHub 仓库、分支、PR、Commit、Actions 与文件变更继续通过 GitHub 集成直接完成。
+- Cloudflare Dashboard、远程 D1 migration、远程 Worker 执行、生产部署和公网开放等必须由账号持有人完成或授权的操作，改为提供 Cloudflare 官方页面链接及逐步操作说明；用户完成后再读取结果并继续。
+- PR #2–#16 均为重复/临时验证 PR，已关闭但未删除分支；唯一正式功能交付 PR 保留为 #1（feature/task-lifecycle-api → main）。PR #1 仍为 Draft，未合并、未部署。
+- PR #1 head `95879944855a94510789dac78737eef5808e2e6b`：Product Core、Product Worker、Rustfmt Auto Fix 均 success；Auth Benchmark POC 仍在运行。Worker CI 已覆盖 Rustfmt、Wasm 构建、Wasm Clippy、Topcoat Worker artifact、0001–0009 空库 D1 migrations 和 migration ledger。
+- 下一执行顺序：认证/KDF 与账号创建闭环（不降低参数）；正式 Topcoat 页面与基础应用壳；任务列表/详情/时间线/写操作 UI；通知中心；组织与项目管理 UI；统计 UI；浏览器 E2E 与权限/安全验收；备份恢复与人工授权部署。
+- 任何 Rust 文件变更提交前必须执行 `cargo fmt --all`；每个 PR head 必须重新核验其自身 CI，不借用旧 SHA 的成功记录。
