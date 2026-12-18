@@ -214,3 +214,9 @@
 - 组织树使用 visited 集合防止异常环导致无限递归；成员名称、账号和标识通过 DOM textContent 渲染。
 - 项目页面增加项目成员表，调用 GET /api/projects/{project_id}/members；该列表与团队成员关系分开展示，不将项目成员关系视为团队授权。
 - 页面仅展示当前 Session 有权读取的成员，成员管理/角色变更操作仍需后续接入对应授权 API。
+
+
+### 6.13 任务列表与详情标签映射回归
+
+- 任务列表使用列表模块内的 statusLabels/priorityLabels；任务详情使用详情模块内的 detailStatusLabels/detailPriorityLabels，避免跨块引用导致运行时 ReferenceError。
+- UI smoke 同时检查列表和详情两组映射表达式；JS 语法检查仍由 smoke 脚本执行。
