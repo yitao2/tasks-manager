@@ -1,6 +1,6 @@
 # Phase 0：Cloudflare 远程当前状态
 
-> 核查日期：2026-12-17  
+> 核查日期：2026-12-18  
 > 状态：Worker 私有部署成功；身份认证方案已切换为应用内账号；远程功能验收未完成。
 
 ## 1. 已确认状态
@@ -12,7 +12,7 @@
 | 构建目录 | 已配置 | `poc/topcoat-worker` |
 | Build command | 已配置 | `bash scripts/cloudflare-build.sh` |
 | Deploy command | 已配置 | `npm run deploy:phase0` |
-| 自动构建/部署触发 | 待再次核实 | Dashboard 近期只读检查未发现独立 Push-to-deploy 开关；Disable builds 当前为 OFF，Build Watch Include 为 `poc/topcoat-worker/*`。不能据此宣称自动构建已关闭或部署行为已完全确认 |
+| 自动构建/部署触发 | 已按需触发 | 2026-12-18 Dashboard 已确认 Build Watch Include=`DEPLOY-TRIGGER.md`、Exclude 为空、Disable builds=ON；未触发构建或部署 |
 | D1 Binding | 已配置 | `DB` → `teamwork-phase0-poc` |
 | workers.dev | 关闭 | 当前没有公网生产 URL |
 | Preview URLs | 关闭 | 不生成预览公网 URL |
@@ -21,7 +21,7 @@
 | Zero Trust Free 激活 | 不再推进 | 应用内认证方案不依赖 Zero Trust；不提交付款资料或超额扣费授权 |
 | Workers Logs / Traces | 关闭 | 远程 CPU/请求观测尚无证据 |
 
-历史部署记录：此前提交 `767e19b` 曾成功生成 Worker 版本。不同时间点记录中的版本号存在差异；本文件不将历史版本号视为当前实时版本，后续部署前必须重新从 Dashboard 核实。Worker 保持无公网入口。
+历史部署记录：此前提交 `767e19b` 曾成功生成 Worker 版本。2026-12-18 本轮未部署，因此不声称该历史版本仍是当前线上版本。Worker 保持无公网入口。
 
 ## 2. 安全边界
 
@@ -80,7 +80,7 @@
 |---|---|---|
 | 认证与 Session 规范 | `docs/AUTHENTICATION-TEST-SPEC.md` | 已建立，待冻结 |
 | 账号管理独立测试 | `docs/ACCOUNT-MANAGEMENT-TEST-SPEC.md` | 已建立，待冻结 |
-| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、团队范围角色/权限、直属下级强制绑定、汇报环检测和 Session 生命周期校验；Run `50195703548` 发现一处 rustfmt 格式问题，已修复；Run `50195770199` 正在复验 |
+| 账号领域代码 | `poc/account-domain` | 纯 Rust 账号创建授权、团队范围角色/权限、直属下级强制绑定、汇报环检测和 Session 生命周期校验；Run `50195770199` fmt、单测、Clippy 全部通过 |
 | 账号/RBAC D1 Schema | `docs/ACCOUNT-D1-SCHEMA-DRAFT.md` | 已形成 A/B 方案，待冻结；不阻塞其他工作 |
 | 进度统计 Spec | `docs/PROGRESS-ANALYTICS-SPEC.md`、`docs/PROGRESS-ANALYTICS-TEST-SPEC.md` | 指标公式、事件口径和独立测试矩阵已建立 |
 | 站内通知 Spec | `docs/NOTIFICATION-SPEC.md`、`docs/NOTIFICATION-TEST-SPEC.md` | 收件人规则、通知事务和独立测试矩阵已建立，待冻结 | 
