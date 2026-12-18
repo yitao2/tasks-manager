@@ -32,3 +32,6 @@ jobs:
         run: cargo test --workspace
       - name: Run product core Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Verify task creation D1 transaction semantics
+        run: python3 -m unittest discover -s crates/task-domain/tests -p 'test_*.py' -v

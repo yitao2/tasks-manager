@@ -1,0 +1,152 @@
+from pathlib import Path
+import sqlite3
+import unittest
+
+
+MIGRATION = Path(__file__).parents[1] / "migrations" / "0001_task_domain.sql"
+
+
+class TaskCreationTransactionTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.executescript(
+            """
+            CREATE TABLE users (id INTEGER PRIMARY KEY);
+            CREATE TABLE teams (id INTEGER PRIMARY KEY);
+            CREATE TABLE projects (id INTEGER PRIMARY KEY);
+            INSERT INTO users(id) VALUES (1), (2);
+            INSERT INTO teams(id) VALUES (10);
+            INSERT INTO projects(id) VALUES (20);
+            """
+        )
+        self.db.executescript(MIGRATION.read_text(encoding="utf-8"))
+
+    def tearDown(self):
+        self.db.close()
+
+    def create_task(self, source, creator_id, assignee_id, notify):
+        self.db.execute("BEGIN")
+        self.db.execute(
+            """
+            INSERT INTO tasks (
+                task_no, title, description, team_id, project_id, creator_id,
+                assignee_id, source, status, priority, progress, start_date,
+                due_date, original_due_date, estimate_minutes, requires_review,
+                version, created_at, updated_at
+            ) VALUES (
+                'pending-' || lower(hex(randomblob(16))), ?, NULL, ?, ?, ?, ?,
+                ?, 'todo', 'normal', 0, NULL, NULL, NULL, NULL, ?, 1, ?, ?
+            )
+            """,
+            (
+                "集成测试任务",
+                10,
+                20,
+                creator_id,
+                assignee_id,
+                source,
+                1 if notify else 0,
+                1000,
+                1000,
+            ),
+        )
+        inserted_id = self.db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        self.db.execute(
+            """
+            UPDATE tasks SET task_no = 'TW-' || id
+            WHERE id = last_insert_rowid() AND task_no LIKE 'pending-%'
+            """
+        )
+        self.assertEqual(self.db.execute("SELECT changes()").fetchone()[0], 1)
+        self.db.execute(
+            """
+            INSERT INTO task_events (
+                task_id, actor_id, event_type, field_name, old_value,
+                new_value, reason, created_at
+            )
+            SELECT last_insert_rowid(), ?, 'task.created', NULL, NULL, NULL, NULL, ?
+            WHERE changes() = 1
+            """,
+            (creator_id, 1000),
+        )
+        self.assertEqual(self.db.execute("SELECT changes()").fetchone()[0], 1)
+        if notify:
+            self.db.execute(
+                """
+                INSERT INTO notifications (
+                    recipient_id, actor_id, task_id, event_id,
+                    notification_type, read_at, created_at
+                )
+                SELECT ?, ?, task_id, id, 'task_assigned', NULL, ?
+                FROM task_events
+                WHERE id = last_insert_rowid() AND changes() = 1
+                """,
+                (assignee_id, creator_id, 1000),
+            )
+            self.assertEqual(self.db.execute("SELECT changes()").fetchone()[0], 1)
+        self.db.commit()
+        return inserted_id
+
+    def test_manager_assignment_creates_task_event_and_notification_atomically(self):
+        task_id = self.create_task("manager_assigned", 1, 2, True)
+        task = self.db.execute(
+            "SELECT task_no, creator_id, assignee_id, requires_review FROM tasks WHERE id=?",
+            (task_id,),
+        ).fetchone()
+        self.assertEqual(task, (f"TW-{task_id}", 1, 2, 1))
+        event = self.db.execute(
+            "SELECT task_id, actor_id, event_type FROM task_events WHERE task_id=?",
+            (task_id,),
+        ).fetchone()
+        self.assertEqual(event, (task_id, 1, "task.created"))
+        notification = self.db.execute(
+            """
+            SELECT recipient_id, actor_id, task_id, event_id, notification_type
+            FROM notifications WHERE task_id=?
+            """,
+            (task_id,),
+        ).fetchone()
+        self.assertEqual(
+            notification,
+            (2, 1, task_id, 1, "task_assigned"),
+        )
+
+    def test_self_created_task_is_assigned_to_creator_without_assignment_notice(self):
+        task_id = self.create_task("self_created", 1, 1, False)
+        task = self.db.execute(
+            "SELECT creator_id, assignee_id, source, requires_review FROM tasks WHERE id=?",
+            (task_id,),
+        ).fetchone()
+        self.assertEqual(task, (1, 1, "self_created", 0))
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM task_events WHERE task_id=?", (task_id,)).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM notifications WHERE task_id=?", (task_id,)).fetchone()[0],
+            0,
+        )
+
+    def test_failed_initial_event_rolls_back_task_insert_and_task_number(self):
+        self.db.execute(
+            """
+            CREATE TRIGGER reject_task_created_event
+            BEFORE INSERT ON task_events
+            WHEN NEW.event_type = 'task.created'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced event failure');
+            END;
+            """
+        )
+        self.db.commit()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.create_task("manager_assigned", 999, 2, True)
+        self.db.rollback()
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM task_events").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM notifications").fetchone()[0], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
