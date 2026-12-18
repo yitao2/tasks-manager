@@ -435,3 +435,22 @@ a {
 .task-pagination button[hidden] {
   display: none;
 }
+
+
+.dashboard-message {
+  margin: 12px 2px 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.dashboard-message[data-state="warning"] {
+  color: #805516;
+}
+
+.dashboard-message[data-state="error"] {
+  color: #a33a3a;
+}
+
+.dashboard-message[data-state="success"] {
+  color: #28734d;
+}
