@@ -4,7 +4,7 @@
 //! 具体运行时通过 TaskRepository 实现 D1 Batch 原子写入。
 
 use teamwork_task_domain::{
-    ProgressError, Task, TaskEventDraft, TaskEventType, TaskStatus, TransitionError,
+    ProgressError, Task, TaskEventDraft, TaskStatus, TransitionError,
     derive_task_events, validate_progress, validate_transition,
 };
 
