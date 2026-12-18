@@ -841,8 +841,14 @@ if (taskDetail) {
       };
       let grants = [];
       try {
-        const permissionResult = await requestDirectoryJson("/api/me/permissions");
-        grants = permissionResult.permissions ?? [];
+        const permissionResponse = await fetch("/api/me/permissions", {
+          method: "GET",
+          credentials: "same-origin",
+          headers: { accept: "application/json" },
+        });
+        if (!permissionResponse.ok) throw new Error("权限快照不可用");
+        const permissionResult = await permissionResponse.json();
+        grants = Array.isArray(permissionResult.permissions) ? permissionResult.permissions : [];
       } catch {
         // 授权快照不可用时不展示需要额外权限的操作；普通操作仍由服务端再次校验。
       }
