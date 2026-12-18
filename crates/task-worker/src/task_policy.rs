@@ -187,8 +187,10 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         let grants = self.load_grants(actor_id, task).await?;
         let is_admin = grants.is_admin != 0;
         let is_manager = grants.is_team_member != 0 && grants.can_manage_team != 0;
-        let is_assignee =
-            grants.is_assignee != 0 && grants.is_team_member != 0 && grants.can_update_own != 0;
+        let is_assignee = task.status != TaskStatus::Review
+            && grants.is_assignee != 0
+            && grants.is_team_member != 0
+            && grants.can_update_own != 0;
         if is_admin || is_manager || is_assignee {
             Ok(())
         } else {
