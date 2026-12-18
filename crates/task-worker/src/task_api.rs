@@ -421,7 +421,7 @@ pub async fn query_tasks(
             ));
         }
     };
-    let result = db
+    let statement = db
         .prepare(include_str!("../../task-domain/queries/task_list.sql"))
         .bind_refs([
             &actor,
@@ -432,11 +432,22 @@ pub async fn query_tasks(
             &cursor_updated,
             &cursor_id,
             &limit,
-        ])
-        .map_err(|_| topcoat::Error::msg("task_query_bind_failed"))?
-        .all()
-        .into_send()
-        .await;
+        ]);
+    let statement = match statement {
+        Ok(statement) => statement,
+        Err(_) => {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(TaskListApiResponse {
+                    ok: false,
+                    error: Some("task_service_unavailable"),
+                    tasks: Vec::new(),
+                    next_cursor: None,
+                }),
+            ));
+        }
+    };
+    let result = statement.all().into_send().await;
     let result = match result {
         Ok(result) => result,
         Err(_) => {
