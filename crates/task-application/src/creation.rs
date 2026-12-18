@@ -1,8 +1,9 @@
 //! 任务创建用例及其授权、持久化端口。
 
+use crate::TaskRepositoryError;
 use teamwork_task_domain::{
     Task, TaskDraft, TaskDraftError, TaskPriority, TaskSchedule, TaskScheduleError, TaskSource,
-    TaskStatus, validate_task_draft, validate_task_schedule,
+    validate_task_draft, validate_task_schedule,
 };
 
 /// 任务创建请求。
@@ -246,6 +247,7 @@ fn map_creation_repository_error(error: TaskRepositoryError) -> CreateTaskError 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use teamwork_task_domain::TaskStatus;
     use std::{
         future::Future,
         task::{Context, Poll, Waker},
