@@ -590,7 +590,7 @@ mod tests {
         );
 
         assert_eq!(
-            service.change_status(1, request(TaskStatus::Blocked, None), 500),
+            run_change_status(&mut service, 1, request(TaskStatus::Blocked, None), 500),
             Err(TaskApplicationError::NotFound)
         );
         assert!(service.repository.committed.is_none());
@@ -605,7 +605,7 @@ mod tests {
         service.repository.commit_error = Some(TaskRepositoryError::Conflict);
 
         assert_eq!(
-            service.change_status(1, request(TaskStatus::Blocked, None), 500),
+            run_change_status(&mut service, 1, request(TaskStatus::Blocked, None), 500),
             Err(TaskApplicationError::Conflict)
         );
         assert!(service.repository.committed.is_none());
@@ -634,7 +634,7 @@ mod tests {
         let mut service = service(archived, Ok(StatusChangeGrant { can_reopen: false }));
 
         assert_eq!(
-            service.change_status(1, request(TaskStatus::Blocked, None), 500),
+            run_change_status(&mut service, 1, request(TaskStatus::Blocked, None), 500),
             Err(TaskApplicationError::Archived)
         );
         assert!(service.repository.committed.is_none());
