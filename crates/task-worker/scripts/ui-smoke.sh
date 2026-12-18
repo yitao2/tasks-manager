@@ -7,6 +7,9 @@ state_dir="$(mktemp -d)"
 log_file="$(mktemp)"
 home_file="$(mktemp)"
 
+bash -n "$0"
+node --check "$(dirname "$0")/../src/assets/tasks.js"
+
 cleanup() {
   if [[ -n "${wrangler_pid:-}" ]]; then
     kill -- "-${wrangler_pid}" >/dev/null 2>&1 || true
