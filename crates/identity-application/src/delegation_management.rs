@@ -2,7 +2,8 @@
 
 use crate::authorization::AuthorizationRepository;
 use teamwork_identity_domain::delegation::{
-    CreateDelegationCommand, DelegationDecision, DelegationPolicyError, authorize_delegation,
+    CreateDelegationCommand, DelegationDecision, DelegationPolicyError, DelegationRecord,
+    authorize_delegation,
 };
 
 /// 权限代理仓储错误。
