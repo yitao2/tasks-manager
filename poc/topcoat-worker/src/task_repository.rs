@@ -124,15 +124,12 @@ impl TaskRepository for D1TaskRepository<'_> {
 
         let status = D1Type::Text(updated_task.status.as_str());
         let progress = D1Type::Integer(i32::from(updated_task.progress));
-        let started_at = match updated_task.started_at {
-            Some(value) => D1Type::Real(value as f64),
-            None => D1Type::Null,
-        };
-        let completed_at = match updated_task.completed_at {
-            Some(value) => D1Type::Real(value as f64),
-            None => D1Type::Null,
-        };
-        let updated_at = D1Type::Real(updated_task.updated_at as f64);
+        let started_at_value = updated_task.started_at.map(|value| value.to_string());
+        let started_at = optional_text(started_at_value.as_deref());
+        let completed_at_value = updated_task.completed_at.map(|value| value.to_string());
+        let completed_at = optional_text(completed_at_value.as_deref());
+        let updated_at_value = updated_task.updated_at.to_string();
+        let updated_at = D1Type::Text(updated_at_value.as_str());
         let task_id_value = updated_task.id.to_string();
         let task_id = D1Type::Text(task_id_value.as_str());
         let expected_version_value = expected_version.to_string();
@@ -175,7 +172,8 @@ impl TaskRepository for D1TaskRepository<'_> {
             let old_value = optional_text(event.old_value.as_deref());
             let new_value = optional_text(event.new_value.as_deref());
             let reason = optional_text(event.reason.as_deref());
-            let created_at = D1Type::Real(event.created_at as f64);
+            let created_at_value = event.created_at.to_string();
+            let created_at = D1Type::Text(created_at_value.as_str());
 
             let statement = event_insert
                 .bind_refs([
