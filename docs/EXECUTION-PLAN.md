@@ -398,7 +398,7 @@ Commit message：
 5. 主分支 Product Core Run `50239467389` 已通过格式、Rust 单测、Clippy、任务事务、身份/Session 与组织/RBAC migration 测试。Worker Run `50238665019` 已通过 Rustfmt、正式 Wasm 编译、Clippy、Topcoat Worker artifact build、空库全量 D1 migration 与 ledger 检查；该 run 验证了任务 D1 scope triggers 所在版本。
 6. 正式任务 API 正在独立 Draft PR #1（`feature/task-lifecycle-api`）推进，包含任务创建、状态更新、进度记录、按 RBAC scope 的任务列表查询（`POST /api/tasks/query`）及角色管理 API。查询 SQL 使用 D1 支持的编号位置参数，并通过 limit+1 实现准确的下一页游标判断。PR 当前 head `33f15d0` 的 Product Core Run `50240191379` 已通过；对应 Worker Run `50240191347` 仍在排队/执行，PR 未合并、未部署。
 7. 主分支 Product Core Run `50239962718` 已通过；主分支 Worker Run `50239962621` 正在验证最新位置参数版本。下一步：完成 PR Worker CI，复核任务查询、状态/进度授权和角色管理后合并；随后补充任务详情、账号创建 API（受 KDF 门禁限制）、UI、通知接收规则与端到端测试。远程 migration/部署仍受 BLK-005 逐次授权门禁约束。
-8. BLK-015 已由用户于 2026-12-18 选择方案 A：按 NOTIFICATION-SPEC 的默认映射生成 D1 站内通知；第一版不做任何外部推送。任务主体、TaskEvent 与通知行同一 D1 Batch 原子提交。当前进度/阻塞/验收/完成等事件通知仍需实现并通过回滚、去重、收件人隔离测试。
+8. BLK-015 通知收件人映射仍待用户明确决策。当前只完成任务分配通知；进度/阻塞/验收/完成等事件继续写 TaskEvent，但不自行增加通知接收人。
 
 ## 10. 变更控制
 
