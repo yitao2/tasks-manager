@@ -174,3 +174,11 @@
 - 验证 `/`、`/my-tasks`、`/teams`、`/projects`、`/notifications`、`/admin/users`、`/reports` 和 `/tasks/1` 返回 HTTP 200。
 - 从 SSR HTML 提取 CSS/JS asset URL 并请求验证；确认样式和交互脚本资源可被本地 Worker 正常服务。
 - 该测试验证路由与资源装配，不替代浏览器 E2E、真实登录或权限矩阵测试。
+
+### 6.8 站内通知已读交互
+
+- 未读通知项提供单条标记已读按钮；通知工具栏提供全部标记为已读按钮。
+- 写请求仅发送通知 ID，不发送 recipient/user ID；接收人由服务端 Session 决定。
+- 请求使用 same-origin Cookie 和 JSON body；不开放跨域写入，不为通知路由配置 Origin 豁免。
+- 操作成功后刷新通知列表和未读数量；失败显示 401/403/服务错误状态，不乐观地提前修改已读状态。
+- 本地 smoke test 检查 JS 资产包含单条/批量已读 API 调用；浏览器交互 E2E 仍需覆盖已读幂等、跨用户隔离和跨站请求拒绝。
