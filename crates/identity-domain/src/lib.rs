@@ -30,7 +30,7 @@ pub enum SessionPurpose {
 /// 持久化的登录会话记录。
 ///
 /// token_hash 只能保存原始 Token 的密码学摘要，不得保存原始 Token。
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Eq, PartialEq)]
 pub struct SessionRecord {
     /// 会话主键。
     pub id: i64,

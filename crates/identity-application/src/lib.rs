@@ -5,7 +5,7 @@
 use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, validate_session};
 
 /// 从同一一致性读取中取得的会话及用户认证状态。
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Eq, PartialEq)]
 pub struct SessionSnapshot {
     /// 已持久化的会话记录。
     pub session: SessionRecord,
