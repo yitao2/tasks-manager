@@ -34,12 +34,11 @@
 
 - 等级：B1
 - 阶段：P0-A
-- 现状：2026-12-18 已在 Dashboard 确认目标 Worker 与仓库，Build Watch Include 已精确修改为 `DEPLOY-TRIGGER.md`；Exclude 为空；Disable builds=ON（Cloudflare Builds 整体禁用）。
-- 影响：Cloudflare Builds 当前完全禁用；GitHub Worker POC workflow 也已改为仅 `workflow_dispatch`，普通 push 不会触发 Worker 构建。手动 dispatch 默认只 build/test；只有用户显式勾选 confirm_deploy 才会进入远程部署 job。
-- 可继续工作：所有其他代码、文档和独立 GitHub CI 工作线。
-- 处理：将 Disable builds 保持为启用状态；Build Watch Include 收窄为 `DEPLOY-TRIGGER.md`；移除 `.github/workflows/teamwork-poc.yml` 的 push 触发器并设置 cancel-in-progress=false。现在普通 push 不会触发 Cloudflare Build 或 Worker POC GitHub build。手动 workflow_dispatch 默认只构建/测试，部署 job 需要显式 confirm_deploy=true。未触发构建、未部署、未改动 Cloudflare 其他设置。
-- 验证证据：TinyFish Dashboard run `e3855cee-1fd8-4816-ad5f-33c73b4bb472`，2026-12-18 完成；GitHub commit `228feb0` 更新 workflow。
-- 状态：已关闭。
+- 现状：2026-12-18 已确认 Cloudflare Builds 保持整体禁用，Build Watch Include 收窄为 `DEPLOY-TRIGGER.md`；Exclude 为空。GitHub POC workflow 当前保留 `workflow_dispatch`，并临时增加了仅本地 build/test 的 `pull_request` 路径触发，用于验证 Session 过期测试修复。
+- 影响：Cloudflare Builds 不会因普通 push 触发；PR POC job 仅运行本地构建、D1 和浏览器 smoke，不执行远程 KDF、远程 D1 或部署。手动 dispatch 的远程 job 仍要求显式确认输入。
+- 处理：Cloudflare Builds 保持禁用；未触发 Cloudflare 构建或部署。待 PR 本地 POC 验收通过后移除 `teamwork-poc.yml` 的 `pull_request` 触发，仅保留 `workflow_dispatch`。
+- 验证证据：Cloudflare Dashboard 配置已由用户确认；GitHub workflow commit `228feb0` 与后续 PR 本地验收 workflow 变更。
+- 状态：Cloudflare 构建边界已关闭；临时 PR 本地验收触发器待 POC 通过后清理。
 
 ### BLK-003：GitHub Actions 手动部署 Secrets 可用性未知
 
@@ -56,8 +55,8 @@
 
 - 等级：B0（公网发布门禁）
 - 阶段：P0-D / P0-H
-- 现状：模拟用户 ID Session 路由已由 `poc-session-tests` feature gate 隔离；默认 POC 构建不编译这些路由，CI 分别检查默认构建和显式测试 feature 构建。正式 `crates/task-worker` 不包含模拟 Session 路由，仅有 `/health` 和 D1 适配器；模拟路由仍不是生产认证，POC Worker 其他验证页面也不构成正式业务 API。
-- 影响：禁止将当前 POC Worker 暴露到公网供真实用户使用；真实 Session 查询适配器已建立，但登录/签发/撤销和业务路由身份中间件尚未完成。
+- 现状：模拟用户 ID Session 路由由 `poc-session-tests` feature gate 隔离；默认 POC 构建不编译这些路由。正式 `crates/task-worker` 已包含工作台 UI、任务/组织/统计/通知 API，但尚未接入真实登录、登出、凭据验证、Session 签发与完整认证路由；业务 API 在无有效 Session 时应拒绝请求。
+- 影响：当前 Worker 代码仍不能作为真实用户生产系统开放；POC 模拟 Session 绝不能用于正式认证。
 - 可继续工作：真实 Session 查询适配器、身份应用服务、登录/KDF 设计、正式业务 API 和 UI。
 - 方案：生产构建永不启用 `poc-session-tests`；完成真实认证后，将所有业务 API 统一接入 Session 身份校验，并以匿名伪造身份、撤销、禁用用户和跨用户隔离测试证明无法利用。
 - 推荐：保留编译隔离作为纵深防御，公网开关维持关闭。
@@ -102,8 +101,8 @@
 - 用户决策（2026-12-18）：允许多名团队负责人；支持经理→主管→组长→成员任意深度的单直属上级链；采用方案 A，允许系统管理员和具备对应 team/project scope reopen 权限的管理者重新打开终态任务；支持限时、限定 scope、不可转授的代理管理。
 - 冻结约束：汇报关系、成员关系、永久角色、代理授权相互独立；上级不会因 manager_id 自动继承权限；管理人员只能创建直属下一层角色；代理权限不能超过被代理人当前直接持有权限，不能代理 system_admin，不能跨 scope、不能二次转授；到期/撤销/成员失效/被代理人失去直接权限后立即失效。
 - 当前实现（PR #1）：新增 team_manager/team_supervisor 角色和逐级授予；新增 RoleManagementService 与 D1RoleManagementRepository；新增 permission_delegations 与 append-only permission_delegation_events；新增有效权限快照及来源标记；任务事件写入代理 delegator 身份；新增代理创建/列表/撤销 API；team/project reopen 使用不同权限键；新增 0007 migration 允许到期后重新委派，并限制同一代理人/权限/scope 的重叠授权窗口；已明确不同 delegator 的同权限重叠委派也拒绝，以确保审计来源唯一。
-- 验证状态：核心多层级角色、代理授权、代理审计、团队/项目 reopen scope 已实现；直属上级变更 API 已实现。最新 head `38710c5b8b9cf6655b99e84d4daa44af0c204c79` 的 Product Core、Rustfmt、Product Worker（Wasm/Clippy/Topcoat/D1 migration ledger）均通过。账号创建/登录 UI 仍受 KDF 门禁影响。
-- 未完成：账号创建 API 与组织管理 UI（受生产 KDF 门禁影响）、完整汇报链变更 API、通知中心 UI、跨团队/项目 Worker 集成测试和安全审查。
+- 验证状态：核心多层级角色、代理授权、代理审计、团队/项目 reopen scope 已实现；直属上级变更 API 已实现。团队组织关系与项目成员只读目录已接入 UI；任务创建、进度更新和状态流转交互已接入。当前 PR head 已推进至 `06c6fe7f50963ac3dfb05a68007197a7ce91fa4f`，Product Core 与 Rustfmt 已通过；最新 Worker/POC 验收仍在排队/执行。
+- 未完成：真实账号创建/登录 API 与账号管理 UI、角色授予/撤销 UI、直属上级管理 UI、代理授权 UI、跨团队/项目 Worker 集成测试、浏览器 E2E 和安全审查。
 - 状态：产品决策已关闭；核心代码与最新 CI 已通过；通知/管理 UI、E2E 与安全验收仍待完成；PR #1 仍 Draft，未合并、未部署。
 
 ### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名（已解决）
@@ -179,8 +178,8 @@
 - 用户决策（2026-12-18）：第一版只做 D1 站内通知，不接邮件、IM、短信或浏览器 Push；采用 `docs/NOTIFICATION-SPEC.md` 第 2 节的直接相关人收件人映射。
 - 已冻结规则：进展/阻塞/验收申请/完成通知创建者；验收退回通知负责人；截止日期变化和 reopen 通知创建者及负责人并排除操作者；按 `(event_id, recipient_id)` 去重；不因 manager_id 自动通知汇报链，不默认通知所有团队负责人或协作者；禁用/归档用户不接收新通知。
 - 一致性：任务主体、TaskEvent、notifications 必须同一 D1 Batch 原子写入；通知失败则任务操作整体回滚。通知读取和已读操作必须绑定认证上下文中的当前用户。
-- 当前实现边界：正式 Worker 的 D1 migration trigger 已覆盖任务分配、进展、阻塞、验收申请/退回、完成、截止日期变化和 reopen；正式 Worker 已提供当前用户隔离的通知列表、未读数、单条已读和全部已读 API。通知中心 UI、Worker 集成测试与浏览器 E2E 尚未完成。
-- 下一工作项：完成通知中心 UI、API/Worker 集成测试、D1 Batch 事务失败回滚和收件人隔离端到端验收。
+- 当前实现边界：正式 Worker 的 D1 migration trigger 已覆盖任务分配、进展、阻塞、验收申请/退回、完成、截止日期变化和 reopen；正式 Worker 已提供当前用户隔离的通知列表、未读数、单条已读和全部已读 API。通知列表、未读数、单条已读和全部已读前端交互已接入 `/notifications`；静态 smoke 已覆盖路由/API 接线，但真实 Session 下的浏览器 E2E、Worker 集成测试和 D1 Batch 失败回滚验收尚未完成。
+- 下一工作项：在真实认证可用后执行通知收件人隔离与已读状态浏览器 E2E，并补齐 Worker 集成测试和 D1 Batch 失败回滚验证。
 - 状态：产品决策关闭；代码实施未完成。
 ## 已完成的代码审查修复
 
@@ -209,9 +208,9 @@
 
 - 等级：B1（仅阻塞逾期/按时完成/周期趋势统计）
 - 阶段：P0-G
-- 现状：个人状态汇总、团队成员工作量和项目进度已接入正式 Worker API；统计 Spec 仍未冻结公司业务时区、默认趋势周期和最大查询窗口。
+- 现状：个人状态汇总、团队成员工作量和项目进度已接入正式 Worker API；工作台、团队和项目页面已有基础指标接入。`/reports` 路由仍为占位页，尚未聚合展示个人/团队/项目统计。统计 Spec 仍未冻结公司业务时区、默认趋势周期和最大查询窗口。
 - 影响：不能正确定义“今日逾期”、按时完成日末边界、周/月趋势分桶。当前 API 不返回这些指标。
-- 可继续工作：统计 UI 的非时间敏感部分、当前状态汇总、项目/团队指标卡片、图表结构与 API E2E。
+- 可继续工作：先实现不依赖业务时区的个人状态、团队工作量和项目进度聚合页面；时间趋势与逾期指标继续等待业务时区口径冻结。
 - 方案：待用户确认公司业务时区和默认统计窗口后，补齐逾期、首次完成趋势、按时完成率和阻塞时长查询。
 - 推荐：不猜测时区；先完成无时区歧义的状态/工作量/项目进度页面。
 - 用户决策：暂不需要；到实现时间敏感指标前集中提供选项。
@@ -241,3 +240,15 @@
 - Product Core：commit `9093543dc558a1140d3f7a720acffabbb558cd4b` 已通过 SQL 回归。
 - Worker Run `50259830469` success：Wasm/Clippy、Topcoat artifact、全量 D1 migration/ledger 均通过。
 - 状态：已解决；后续仅剩 UI 与端到端验收。
+
+## 2026-12-18 最新执行核查
+
+- 当前 PR：#1，Draft，未合并；分支 feature/task-lifecycle-api 最新 head：06c6fe7f50963ac3dfb05a68007197a7ce91fa4f。
+- 最新 head Product Core Run 50279487934：success；Rustfmt Auto Fix Run 50279487901：success。
+- 最新 head Product Worker Run 50279487976：pending；Rust Worker/D1 POC Run 50279487915：pending；Auth Benchmark POC Run 50279487955：pending。
+- 前一 head 91f4e267 的 Product Worker Run 50278776455、Rust Worker/D1 POC Run 50278776434 和 Auth Benchmark POC Run 50278776499 仍在执行。91f4e267 的 Product Core 与 Rustfmt 已成功。
+- Product Worker 前一提交 ecb4199 的 Run 50278389503 因 UI smoke 将任务筛选控件错误地从工作台 / 页面检查而失败；已在 91f4e267 将断言改为检查 /my-tasks SSR 页面，等待该 head 的 Worker smoke 结果。
+- Rust Worker/D1 POC Run 50277502942 在本地 D1 migrations 和 Session 并发测试后，过期 Session 检查收到 HTTP 404，原测试未接受该响应而失败。已在 06c6fe7f 增加 D1 过期行核验、Worker 存活检查和 fail-closed 响应检查；新 POC Run 50279487915 等待执行。
+- Auth Benchmark POC Run 50277502984 在前一 head 完成 native tests、Wasm Clippy/build、Rust/npm 依赖审计和 PBKDF2 Web Crypto 参考向量验证；该结果不包含 Cloudflare Workers 真实 CPU/内存数据。最新 head 对应 Run 50278776499 仍在执行。
+- 当前没有执行 Cloudflare Remote Dev KDF 测试、远程 D1 迁移或正式 Worker 部署。对新 commit 的远程 KDF 执行必须在到达门禁时单独取得用户授权。
+- 下一步：先等最新 Worker 与 POC 本地验收给出结果；POC Session 过期修复通过后，移除临时 pull_request 触发器，保留 workflow_dispatch；继续实现 /reports 聚合 UI、账号/认证 API 和管理 UI，不因 CI 排队而停止独立工作。
