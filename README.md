@@ -10,6 +10,7 @@
 
 - [完整文档索引](docs/INDEX.md)
 - [总体设计](docs/TEAMWORK-SYSTEM-DESIGN.md)
+- [完整产品开发计划](docs/PRODUCT-DEVELOPMENT-PLAN.md)
 - [Phase 0 验证计划](docs/PHASE-0-PLAN.md)
 - [Phase 0 执行记录](docs/PHASE-0-TEST-RESULTS.md)
 - [Phase 0 Cloudflare 远程验证准备](docs/PHASE-0-CLOUDFLARE-REMOTE.md)
