@@ -263,3 +263,10 @@ fn specification_returns_zero_when_no_blocked_events_exist() {
     ];
     assert_eq!(calculate_blocked_duration_ms(&events, 300), Ok(0));
 }
+
+#[test]
+fn specification_has_a_stable_notification_type_for_reopened_tasks() {
+    use teamwork_task_domain::TaskNotificationType;
+
+    assert_eq!(TaskNotificationType::TaskReopened.as_str(), "task_reopened");
+}
