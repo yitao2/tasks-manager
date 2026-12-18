@@ -305,6 +305,91 @@ pub struct TaskEvent {
     pub created_at: i64,
 }
 
+/// 阻塞时长计算失败原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BlockedDurationError {
+    /// 事件列表包含多个任务。
+    MultipleTasks,
+    /// 事件时间未按升序排列。
+    EventsOutOfOrder,
+    /// 尚未进入阻塞状态却收到离开阻塞事件。
+    UnblockedWithoutBlocked,
+    /// 任务已处于阻塞状态却再次进入阻塞。
+    RepeatedBlocked,
+    /// 统计截止时间早于事件列表中的最后一个事件。
+    CutoffBeforeLastEvent,
+    /// 阻塞时长累计发生整数溢出。
+    DurationOverflow,
+}
+
+/// 根据任务事件计算累计阻塞时长，返回毫秒数。
+///
+/// 事件必须属于同一任务，并按 created_at 升序排列。任务在统计截止时仍处于
+/// blocked 状态时，使用 cutoff_at_ms 作为当前阻塞区间的结束时间。
+pub fn calculate_blocked_duration_ms(
+    events: &[TaskEvent],
+    cutoff_at_ms: i64,
+) -> Result<i64, BlockedDurationError> {
+    let Some(first_event) = events.first() else {
+        return Ok(0);
+    };
+
+    let task_id = first_event.task_id;
+    let mut previous_event_at = first_event.created_at;
+    let mut blocked_since = None;
+    let mut total_duration_ms = 0_i64;
+
+    for (index, event) in events.iter().enumerate() {
+        if event.task_id != task_id {
+            return Err(BlockedDurationError::MultipleTasks);
+        }
+
+        if index > 0 {
+            if event.created_at < previous_event_at {
+                return Err(BlockedDurationError::EventsOutOfOrder);
+            }
+            previous_event_at = event.created_at;
+        }
+
+        match event.event_type {
+            TaskEventType::Blocked => {
+                if blocked_since.is_some() {
+                    return Err(BlockedDurationError::RepeatedBlocked);
+                }
+                blocked_since = Some(event.created_at);
+            }
+            TaskEventType::Unblocked => {
+                let start_at = blocked_since
+                    .take()
+                    .ok_or(BlockedDurationError::UnblockedWithoutBlocked)?;
+                let duration = event
+                    .created_at
+                    .checked_sub(start_at)
+                    .ok_or(BlockedDurationError::DurationOverflow)?;
+                total_duration_ms = total_duration_ms
+                    .checked_add(duration)
+                    .ok_or(BlockedDurationError::DurationOverflow)?;
+            }
+            _ => {}
+        }
+    }
+
+    if cutoff_at_ms < previous_event_at {
+        return Err(BlockedDurationError::CutoffBeforeLastEvent);
+    }
+
+    if let Some(start_at) = blocked_since {
+        let duration = cutoff_at_ms
+            .checked_sub(start_at)
+            .ok_or(BlockedDurationError::DurationOverflow)?;
+        total_duration_ms = total_duration_ms
+            .checked_add(duration)
+            .ok_or(BlockedDurationError::DurationOverflow)?;
+    }
+
+    Ok(total_duration_ms)
+}
+
 /// 任务优先级。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TaskPriority {
