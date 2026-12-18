@@ -27,14 +27,6 @@ impl<'a> D1AuthorizationRepository<'a> {
         Self { cx }
     }
 
-    async fn database(&self) -> Result<SendWrapper<worker::D1Database>, AuthorizationRepositoryError> {
-        Ok(SendWrapper::new(
-            topcoat_cloudflare::env(self.cx)
-                .d1("DB")
-                .map_err(|_| AuthorizationRepositoryError::Unavailable)?,
-        ))
-    }
-
     async fn load_direct_snapshot(
         &self,
         user_id: i64,
@@ -42,7 +34,11 @@ impl<'a> D1AuthorizationRepository<'a> {
         if user_id <= 0 {
             return Err(AuthorizationRepositoryError::Unavailable);
         }
-        let db = self.database().await?;
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| AuthorizationRepositoryError::Unavailable)?,
+        );
         let user_value = user_id.to_string();
         let user = D1Type::Text(user_value.as_str());
         let row = db
