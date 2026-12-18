@@ -35,6 +35,8 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 团队成员工作量查询位于 `poc/task-domain/queries/team_member_workload.sql`，必须传入已授权 team_id；仅统计未归档且未完成/未取消任务，按 assignee 汇总估算工时与状态分布。索引 `idx_tasks_team_assignee_status` 支持团队过滤和成员分组。
 
+任务详情查询位于 `poc/task-domain/queries/task_detail.sql`，同时限制 task_id 与 team_id；已归档任务仍允许在授权范围内查看，以保留历史可追溯性。事件历史查询位于 `poc/task-domain/queries/task_event_history.sql`，通过 tasks 关联再次应用 team_id scope，按 created_at DESC、id DESC 稳定游标分页；归档任务的历史事件不隐藏。新增 `idx_task_events_task_created_id` 支持该排序。SQLite 测试覆盖跨团队拒绝、归档历史可读、同一时间戳下的分页稳定性和 EXPLAIN 索引选择。
+
 团队任务列表查询位于 `poc/task-domain/queries/team_task_list.sql`，固定使用 `updated_at DESC, id DESC` 游标排序；调用方只能传入已授权 team_id 和经过白名单验证的 status。不同排序方式必须选择独立静态 SQL，不得拼接用户输入作为 ORDER BY。
 
 个人工作台列表查询位于 `poc/task-domain/queries/personal_task_list.sql`，状态统计查询位于 `poc/task-domain/queries/personal_task_summary.sql`。两者只接受认证上下文中的 user_id，并合并负责人/协作者任务 ID 后去重；不接受客户端指定 user_id。逾期统计由服务层传入公司业务时区的当前日期，done/cancelled 和 archived 任务不计入逾期。项目任务列表查询位于 `poc/task-domain/queries/project_task_list.sql`，强制同时传入已授权 team_id 和 project_id。查询计划测试使用 SQLite `EXPLAIN QUERY PLAN` 验证项目、事件趋势、团队列表、个人工作台和项目列表查询选择预期索引；Run `50202086972` 全部通过。这属于 SQLite 兼容性和索引选择证据，不等同于 Cloudflare D1 线上性能压测。
