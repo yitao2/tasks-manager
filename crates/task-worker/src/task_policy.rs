@@ -5,14 +5,14 @@ use worker::{
     send::{IntoSendFuture, SendWrapper},
 };
 
+use crate::authorization_repository::D1AuthorizationRepository;
+use teamwork_identity_application::authorization::AuthorizationRepository;
+use teamwork_identity_domain::authorization::ResourceScope;
 use teamwork_task_application::{
     TaskPolicy, TaskPolicyError,
     creation::{TaskCreationGrant, TaskCreationMode, TaskCreationPolicy, TaskCreationPolicyError},
 };
 use teamwork_task_domain::{Task, TaskStatus};
-use teamwork_identity_application::authorization::AuthorizationRepository;
-use teamwork_identity_domain::authorization::ResourceScope;
-use crate::authorization_repository::D1AuthorizationRepository;
 
 /// 基于有效 Session 用户、团队/项目成员关系和统一 RBAC 表执行任务创建授权。
 pub struct D1TaskCreationPolicy<'a> {
@@ -99,8 +99,11 @@ impl TaskCreationPolicy for D1TaskCreationPolicy<'_> {
             .await
             .map_err(|_| TaskCreationPolicyError::Unavailable)?;
         let mut row = row;
-        row.can_assign_team = i64::from(authorization.has_permission("task:assign", ResourceScope::Team(team_id)));
-        row.can_assign_project = i64::from(project_id.is_some_and(|id| authorization.has_permission("task:assign:project", ResourceScope::Project(id))));
+        row.can_assign_team =
+            i64::from(authorization.has_permission("task:assign", ResourceScope::Team(team_id)));
+        row.can_assign_project = i64::from(project_id.is_some_and(|id| {
+            authorization.has_permission("task:assign:project", ResourceScope::Project(id))
+        }));
 
         let is_admin = row.is_system_admin != 0;
         if (!is_admin && row.actor_is_active_member == 0)
@@ -180,23 +183,20 @@ impl<'a> D1TaskPolicy<'a> {
             .await
             .map_err(|_| TaskPolicyError::Unavailable)?;
         let mut row = row;
-        row.can_manage_team = i64::from(authorization.has_permission(
-            "task:manage",
-            ResourceScope::Team(task.team_id),
-        ));
-        row.can_reopen_team = i64::from(authorization.has_permission(
-            "task:reopen",
-            ResourceScope::Team(task.team_id),
-        ));
+        row.can_manage_team = i64::from(
+            authorization.has_permission("task:manage", ResourceScope::Team(task.team_id)),
+        );
+        row.can_reopen_team = i64::from(
+            authorization.has_permission("task:reopen", ResourceScope::Team(task.team_id)),
+        );
         if let Some(project_id) = task.project_id {
-            row.can_review_project = i64::from(authorization.has_permission(
-                "task:review",
-                ResourceScope::Project(project_id),
-            ));
-            row.can_reopen_project = i64::from(authorization.has_permission(
-                "task:reopen:project",
-                ResourceScope::Project(project_id),
-            ));
+            row.can_review_project = i64::from(
+                authorization.has_permission("task:review", ResourceScope::Project(project_id)),
+            );
+            row.can_reopen_project = i64::from(
+                authorization
+                    .has_permission("task:reopen:project", ResourceScope::Project(project_id)),
+            );
         }
         Ok(row)
     }

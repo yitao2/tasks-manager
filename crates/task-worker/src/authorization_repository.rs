@@ -1,6 +1,6 @@
 use serde::Deserialize;
-use web_time::{SystemTime, UNIX_EPOCH};
 use topcoat::context::Cx;
+use web_time::{SystemTime, UNIX_EPOCH};
 use worker::{
     d1::D1Type,
     send::{IntoSendFuture, SendWrapper},
@@ -92,7 +92,10 @@ impl AuthorizationRepository for D1AuthorizationRepository<'_> {
         );
         let user_id_value = user_id.to_string();
         let user_id = D1Type::Text(user_id_value.as_str());
-        let now_value = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+        let now_value = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
         let now_value = i64::try_from(now_value).unwrap_or(i64::MAX).to_string();
         let now = D1Type::Text(now_value.as_str());
         let row = db

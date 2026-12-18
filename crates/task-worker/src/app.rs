@@ -15,12 +15,13 @@ use web_time::{SystemTime, UNIX_EPOCH};
 
 use crate::{
     authorization_repository::D1AuthorizationRepository,
-    identity_repository::authenticate_current_session, role_repository::D1RoleManagementRepository, delegation_repository::D1DelegationRepository,
+    delegation_repository::D1DelegationRepository,
+    identity_repository::authenticate_current_session, role_repository::D1RoleManagementRepository,
 };
 use teamwork_identity_application::{
     authorization::AuthorizationRepository,
-    role_management::{RoleManagementError, RoleManagementService},
     delegation_management::{DelegationManagementError, DelegationManagementService},
+    role_management::{RoleManagementError, RoleManagementService},
 };
 use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
 
@@ -261,7 +262,6 @@ pub async fn revoke_role(
     change_role(cx, input, true).await
 }
 
-
 /// 创建限时权限代理的请求体。
 #[derive(Deserialize)]
 pub struct CreateDelegationRequest {
@@ -297,8 +297,18 @@ pub struct DelegationApiResponse {
     pub delegation_id: Option<i64>,
 }
 
-fn delegation_error(status: StatusCode, error: &'static str) -> (StatusCode, Json<DelegationApiResponse>) {
-    (status, Json(DelegationApiResponse { ok: false, error: Some(error), delegation_id: None }))
+fn delegation_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<DelegationApiResponse>) {
+    (
+        status,
+        Json(DelegationApiResponse {
+            ok: false,
+            error: Some(error),
+            delegation_id: None,
+        }),
+    )
 }
 
 /// 创建限时权限代理；代理人不能通过请求体改变权限范围或被代理人身份。
@@ -309,8 +319,18 @@ pub async fn create_delegation(
 ) -> Result<(StatusCode, Json<DelegationApiResponse>)> {
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
         Ok(Some(session)) => session,
-        Ok(None) => return Ok(delegation_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
-        Err(_) => return Ok(delegation_error(StatusCode::SERVICE_UNAVAILABLE, "authentication_unavailable")),
+        Ok(None) => {
+            return Ok(delegation_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(delegation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
     };
     let scope = match input.scope_type.as_str() {
         "team" => ResourceScope::Team(input.scope_id),
@@ -330,15 +350,31 @@ pub async fn create_delegation(
         expires_at: input.expires_at,
     };
     match service.create(command, now_ms()).await {
-        Ok(id) => Ok((StatusCode::CREATED, Json(DelegationApiResponse {
-            ok: true, error: None, delegation_id: Some(id),
-        }))),
-        Err(DelegationManagementError::InvalidIdentifier | DelegationManagementError::Forbidden(_)) =>
-            Ok(delegation_error(StatusCode::FORBIDDEN, "delegation_not_allowed")),
-        Err(DelegationManagementError::Conflict) =>
-            Ok(delegation_error(StatusCode::CONFLICT, "delegation_conflict")),
-        Err(DelegationManagementError::AuthorizationUnavailable | DelegationManagementError::StorageUnavailable) =>
-            Ok(delegation_error(StatusCode::SERVICE_UNAVAILABLE, "delegation_unavailable")),
+        Ok(id) => Ok((
+            StatusCode::CREATED,
+            Json(DelegationApiResponse {
+                ok: true,
+                error: None,
+                delegation_id: Some(id),
+            }),
+        )),
+        Err(
+            DelegationManagementError::InvalidIdentifier | DelegationManagementError::Forbidden(_),
+        ) => Ok(delegation_error(
+            StatusCode::FORBIDDEN,
+            "delegation_not_allowed",
+        )),
+        Err(DelegationManagementError::Conflict) => Ok(delegation_error(
+            StatusCode::CONFLICT,
+            "delegation_conflict",
+        )),
+        Err(
+            DelegationManagementError::AuthorizationUnavailable
+            | DelegationManagementError::StorageUnavailable,
+        ) => Ok(delegation_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "delegation_unavailable",
+        )),
     }
 }
 
@@ -357,14 +393,34 @@ pub async fn revoke_delegation(
         D1AuthorizationRepository::new(cx),
         D1DelegationRepository::new(cx),
     );
-    match service.revoke(session.user_id, input.delegation_id, now_ms()).await {
-        Ok(()) => Ok((StatusCode::OK, Json(DelegationApiResponse { ok: true, error: None, delegation_id: Some(input.delegation_id) }))),
-        Err(DelegationManagementError::InvalidIdentifier) =>
-            Ok(delegation_error(StatusCode::BAD_REQUEST, "invalid_delegation_id")),
-        Err(DelegationManagementError::Conflict) =>
-            Ok(delegation_error(StatusCode::FORBIDDEN, "delegation_revoke_denied")),
-        Err(DelegationManagementError::AuthorizationUnavailable | DelegationManagementError::StorageUnavailable | DelegationManagementError::Forbidden(_)) =>
-            Ok(delegation_error(StatusCode::SERVICE_UNAVAILABLE, "delegation_unavailable")),
+    match service
+        .revoke(session.user_id, input.delegation_id, now_ms())
+        .await
+    {
+        Ok(()) => Ok((
+            StatusCode::OK,
+            Json(DelegationApiResponse {
+                ok: true,
+                error: None,
+                delegation_id: Some(input.delegation_id),
+            }),
+        )),
+        Err(DelegationManagementError::InvalidIdentifier) => Ok(delegation_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_delegation_id",
+        )),
+        Err(DelegationManagementError::Conflict) => Ok(delegation_error(
+            StatusCode::FORBIDDEN,
+            "delegation_revoke_denied",
+        )),
+        Err(
+            DelegationManagementError::AuthorizationUnavailable
+            | DelegationManagementError::StorageUnavailable
+            | DelegationManagementError::Forbidden(_),
+        ) => Ok(delegation_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "delegation_unavailable",
+        )),
     }
 }
 

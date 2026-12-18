@@ -43,8 +43,12 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             ResourceScope::Project(id) if id > 0 => ("project", id),
             _ => return Err(DelegationRepositoryError::Conflict),
         };
-        if delegator_id <= 0 || delegatee_id <= 0 || delegator_id == delegatee_id
-            || starts_at < now || expires_at <= starts_at || now < 0
+        if delegator_id <= 0
+            || delegatee_id <= 0
+            || delegator_id == delegatee_id
+            || starts_at < now
+            || expires_at <= starts_at
+            || now < 0
         {
             return Err(DelegationRepositoryError::Conflict);
         }
@@ -82,14 +86,20 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             &delegator, &delegatee, &permission, &scope_kind, &scope_id,
             &starts, &expires, &created,
         ]).map_err(|_| DelegationRepositoryError::Unavailable)?;
-        let results = db.batch(vec![insert, event]).into_send().await
+        let results = db
+            .batch(vec![insert, event])
+            .into_send()
+            .await
             .map_err(|_| DelegationRepositoryError::Unavailable)?;
         if results.len() != 2 || results.iter().any(|result| !result.success()) {
             return Err(DelegationRepositoryError::Unavailable);
         }
         for result in &results {
-            let changes = result.meta().map_err(|_| DelegationRepositoryError::Unavailable)?
-                .and_then(|meta| meta.changes).unwrap_or_default();
+            let changes = result
+                .meta()
+                .map_err(|_| DelegationRepositoryError::Unavailable)?
+                .and_then(|meta| meta.changes)
+                .unwrap_or_default();
             if changes != 1 {
                 return Err(DelegationRepositoryError::Conflict);
             }
@@ -134,7 +144,10 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) SELECT id, ?, delegator_id, delegatee_id, 'delegation.revoked', ?, json_object('permission_id', permission_id, 'scope_type', scope_type, 'scope_id', scope_id) FROM permission_delegations WHERE id=? AND revoked_by=? AND revoked_at=?",
         ).bind_refs([&actor, &timestamp, &delegation, &actor, &timestamp])
             .map_err(|_| DelegationRepositoryError::Unavailable)?;
-        let results = db.batch(vec![update, event]).into_send().await
+        let results = db
+            .batch(vec![update, event])
+            .into_send()
+            .await
             .map_err(|_| DelegationRepositoryError::Unavailable)?;
         if results.len() != 2 || results.iter().any(|result| !result.success()) {
             return Err(DelegationRepositoryError::Unavailable);
