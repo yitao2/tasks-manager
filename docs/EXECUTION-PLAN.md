@@ -828,3 +828,13 @@ Commit message：
 - 当前分支仍无新 SHA 的 GitHub Actions 运行；旧 SHA 的 CI 不作为本批验收证据。未修改 Rust、未执行远程 KDF/D1、未部署 Cloudflare、未开放公网。
 - 持续队列仍按主计划执行：先处理 BLK-026/027/028，再推进 BLK-024/025、BLK-030/031 和认证闭环；Rust 变更须在具备 Rust 工具链的环境完成 `cargo fmt --all` 后再提交。
 
+### 10.35 2026-12-19 组织成员关系生命周期与授权复活风险审查
+
+- 围绕 BLK-028 对照 `0002_organization_rbac.sql`、`0005_permission_delegations.sql`、`authorization_repository.rs` 与任务详情/历史 Scope SQL，确认成员状态在权限读取时被过滤，但现有查询不会自动永久撤销成员的旧 `user_roles` 和 `permission_delegations`。
+- 使用独立 SQLite 最小复现按当前代理有效权限筛选条件验证：委派人/代理人均 active member 时返回 `task:manage`；将代理人设为 inactive 后无有效 grant；不撤销旧 delegation 而重新设为 active 后，旧 grant 再次出现；永久设置 `revoked_at` 后即使重新 active 也不再出现。复现通过，证明成员重新加入存在历史授权复活风险。
+- 新建 `docs/ORGANIZATION-MEMBERSHIP-MANAGEMENT-SPEC.md`：定义 Team/Project membership PUT/DELETE API、`team:manage_members` 层级权限、项目 Scope 校验、移除时角色和双向代理永久撤销、Team 移除级联下属 Project membership、重新加入不恢复旧授权、审计及并发/回滚测试。
+- 更新 `ORGANIZATION-HIERARCHY-SPEC.md` 与 BLK-028：明确代理人或被代理人失去成员资格时，相关代理记录必须永久撤销；不能仅依赖查询时过滤。新增 Spec 已加入 `docs/INDEX.md`。
+- 本批文档提交：`64e8bb10b37d9cc4e795ee403a373190ab6f964e`、`bd66c9457cec388f968f2804edbf73ec0ab185ff`、`3ecedc880729240a3c2be1a25b1015a342146ff4`、`4da99b3f2d4e181305ccaa1cf51c01cdcd5fc951`、`5a4ca2dbc1d0c77260f690b6b077b0c6d12c4240`。未修改 Rust 文件。
+- 这属于实现前规格与风险验证，不代表成员 API、D1 撤销批次或迁移已实现。BLK-028 仍未关闭；实现后必须覆盖“移除 → 再加入 → 旧角色/代理仍 revoked”的回归。
+- 当前环境缺少 `rustc`、`cargo`、`rustfmt`；继续跳过 Rust 实现并推进可独立审查项。未执行远程 D1、远程部署或公网开放。
+
