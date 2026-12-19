@@ -1652,7 +1652,25 @@ if (adminManagement) {
     const members = result.members;
     fillOptions(targetSelect, members, (member) => `${member.display_name}（#${member.id}）`);
     if (managerSelect) {
-      fillOptions(managerSelect, members, (member) => `${member.display_name}（#${member.id}）`, true);
+      managerSelect.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.disabled = true;
+      placeholder.selected = true;
+      placeholder.textContent = "请选择新的直属上级";
+      managerSelect.append(placeholder);
+
+      const clearOption = document.createElement("option");
+      clearOption.value = "__clear__";
+      clearOption.textContent = "明确清空直属上级";
+      managerSelect.append(clearOption);
+
+      for (const member of members) {
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = `${member.display_name}（#${member.id}）`;
+        managerSelect.append(option);
+      }
     }
     return members;
   }
@@ -1962,7 +1980,13 @@ if (adminManagement) {
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const targetId = Number(managerTargetUser.value);
-    const managerId = managerNewManager.value ? Number(managerNewManager.value) : null;
+    if (!managerNewManager.value) {
+      managementStatus(managerMessage, "请选择新的直属上级，或明确选择清空直属上级。", "error");
+      return;
+    }
+    const managerId = managerNewManager.value === "__clear__"
+      ? null
+      : Number(managerNewManager.value);
     try {
       await managementPatch(`/api/users/${encodeURIComponent(targetId)}/manager`, {
         manager_id: managerId,
