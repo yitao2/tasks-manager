@@ -767,3 +767,15 @@ Commit message：
 - 通知事件 SQLite 测试已新增四项边界：分配事件只通知新负责人；普通进展不隐式通知 manager_id 上级或 task_collaborators；archived 收件人不接收新通知；解除阻塞事件不产生通知。
 - 最新测试代码提交：`ada546d52e9456e6da6d5368b39534813798e79b`。当前没有可用的 Rust 工具链问题不影响该 Python/SQLite 测试执行，但当前执行容器无法访问仓库工作树，且 GitHub 集成未触发当前 SHA Actions；因此不伪称已运行测试，待 Product Core CI 验证。
 - 当前任务列表两个服务端缺口 BLK-024/BLK-025 仍需在具备 Rustfmt 的环境实施；不可通过前端分页后过滤规避。
+
+
+### 9.9 2026-12-19 任务授权与组织管理静态审查
+
+- 当前 PR #1：open + Draft；本轮核查开始时 head 为 `7e5876668921f6de11b02699ec3b8fe52c70c654`，随后仅提交卡点登记文档，当前 feature head 为 `372f2f3ce8b7d11f951522f4568dfc912a3082d6`。PR 仍未合并。
+- 当前 feature head 的 pull_request workflow runs 查询为空；最近一批 GitHub Actions 仍对应旧 SHA `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb`，其中 Product Core、Rustfmt Auto Fix、Auth Benchmark POC 成功，Product Worker 与 Rust Worker/D1 POC 失败。旧 SHA 结果不得作为当前 head 验收。
+- 代码审查新增三个需处理事项并登记在 `docs/EXECUTION-BLOCKERS.md`：BLK-026 项目任务负责人失去项目成员身份后仍可能通过状态 API 变更任务；BLK-027 直属上级变更原因只由 UI 强制、API 未服务端校验；BLK-028 团队/项目成员关系缺少独立增删 API。
+- BLK-026 属于服务端授权缺口，发布前必须修复；状态变更 assignee 检查应与进度更新一致，项目任务必须同时验证 active team/project membership。
+- BLK-027 应在服务端要求 reason trim 后非空且 UTF-8 长度不超过 500 字节，并覆盖多字节字符边界测试。
+- BLK-028 应补齐 TeamMembership / ProjectMembership 应用用例、D1 仓储、API 和成员移除后的角色/代理 Scope 失效语义；不能把 user_roles 授予误当成成员关系创建。
+- 当前执行容器无 rustc/cargo/rustfmt，且不能 clone 仓库；本轮未修改 Rust 源码，未声称 Rustfmt、workspace tests、Clippy 或 Worker build 通过。继续推进可独立审查和规格工作；所有 Rust 修改必须等到有 Rustfmt 的执行环境再提交。
+- 已将三个新增问题登记为待办，不需要用户决策；不因此暂停其他独立工作。未执行远程 KDF、远程 D1 migration、Cloudflare 部署或公网开放。
