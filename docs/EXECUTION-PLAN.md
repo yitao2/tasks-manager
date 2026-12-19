@@ -895,3 +895,10 @@ Commit message：
 - BLK-026：当前 `authorize_status_change` 与 `authorize_progress_update` 共用 assignee policy helper，并传入当前授权快照中的 team/project membership；项目负责人必须仍是有效项目成员才可更新进度或状态。单测覆盖项目成员失效拒绝、团队成员失效拒绝、team task 只检查 team scope 等。
 - BLK-027：`ManagerChangeService` 服务端执行 reason trim、非空与 <=500 UTF-8 bytes 校验；Worker 将 invalid reason 返回 HTTP 400。测试覆盖缺失、空白、恰好 500、超长和中文多字节边界。
 - 两项均从“实现缺口”转为“代码与测试已存在、等待当前 SHA CI”。本轮未编辑 Rust；当前执行容器无 cargo/rustfmt。
+
+### 10.44 2026-12-19 截止日期筛选实现规格与 UI 约定
+
+- 新建 `TASK-LIST-DUE-DATE-FILTER-SPEC.md`，明确 query DTO 的 due_date_from/to（YYYY-MM-DD）、两端独立可选、闭区间、NULL 日期排除、严格真实公历日期验证和稳定 400 错误码。
+- 规定通过 SQL 新增参数 ?11/?12，不重排现有 10 个绑定位置，避免字符串拼接；与现有 mine_only、priority、状态、团队/项目 Scope、复合游标同一 SQL 查询。
+- 更新 Web UI Spec 6.15：两个 date input、清除操作、筛选变化后重置 cursor、保留 request version/pending refresh 保护；更新文档索引。
+- BLK-032 维持待实现。后续有 Rust toolchain 后按规格完成 DTO、handler、SQLite/纯函数测试和前端交互。
