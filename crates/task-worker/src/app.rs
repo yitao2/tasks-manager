@@ -12,6 +12,10 @@ use topcoat::{
     view::{View, view},
 };
 use web_time::{SystemTime, UNIX_EPOCH};
+use worker::{
+    d1::D1Type,
+    send::{IntoSendFuture, SendWrapper},
+};
 
 /// Topcoat 产品页面与基础应用壳。
 #[path = "ui.rs"]
@@ -81,6 +85,102 @@ pub async fn health(cx: &Cx) -> Result<impl View> {
             <body><main><h1>"ok"</h1></main></body>
         </html>
     })
+}
+
+/// 当前已认证会话对应的非敏感账号信息。
+#[derive(Serialize)]
+pub struct CurrentSessionUser {
+    /// 用户 ID。
+    pub id: i64,
+    /// 登录用户名。
+    pub username: String,
+    /// 用户显示名称。
+    pub display_name: String,
+    /// 账号生命周期状态。
+    pub status: String,
+    /// 是否必须先完成密码修改。
+    pub force_password_reset: bool,
+}
+
+/// 当前会话状态响应。
+#[derive(Serialize)]
+pub struct CurrentSessionResponse {
+    /// 当前用户的非敏感资料。
+    pub user: CurrentSessionUser,
+    /// Session 到期时间，UTC Unix 毫秒。
+    pub expires_at: i64,
+    /// 前端下一步动作：continue 或 change_password。
+    pub next_action: &'static str,
+}
+
+#[derive(Deserialize)]
+struct CurrentSessionRow {
+    user_id: i64,
+    username: String,
+    display_name: String,
+    status: String,
+    force_password_reset: i64,
+    expires_at: i64,
+}
+
+/// 返回当前有效 Session 的非敏感账号状态，不暴露 Token、TokenHash 或授权明细。
+#[route(GET "/api/auth/session")]
+pub async fn current_session(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<CurrentSessionResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::ChangePassword).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return Err(topcoat::Error::msg("unauthenticated")),
+        Err(_) => return Err(topcoat::Error::msg("authentication_unavailable")),
+    };
+
+    let user_id_value = session.user_id.to_string();
+    let session_id_value = session.session_id.to_string();
+    let now_value = now_ms().to_string();
+    let user_id = D1Type::Text(user_id_value.as_str());
+    let session_id = D1Type::Text(session_id_value.as_str());
+    let now = D1Type::Text(now_value.as_str());
+    let db = SendWrapper::new(
+        topcoat_cloudflare::env(cx)
+            .d1("DB")
+            .map_err(|_| topcoat::Error::msg("身份存储不可用"))?,
+    );
+    let row = db
+        .prepare(
+            "SELECT u.id AS user_id, u.username, u.display_name, u.status, u.force_password_reset, s.expires_at FROM users u JOIN sessions s ON s.user_id = u.id WHERE u.id = ? AND s.id = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND s.auth_version = u.auth_version AND u.status IN ('active', 'pending') LIMIT 1",
+        )
+        .bind_refs([&user_id, &session_id, &now])
+        .map_err(|_| topcoat::Error::msg("身份存储不可用"))?
+        .first::<CurrentSessionRow>(None)
+        .into_send()
+        .await
+        .map_err(|_| topcoat::Error::msg("身份存储不可用"))?;
+    let Some(row) = row else {
+        return Err(topcoat::Error::msg("unauthenticated"));
+    };
+    let force_password_reset = row.force_password_reset != 0;
+    let next_action = if row.status == "pending" || force_password_reset {
+        "change_password"
+    } else if row.status == "active" {
+        "continue"
+    } else {
+        return Err(topcoat::Error::msg("unauthenticated"));
+    };
+
+    Ok((
+        StatusCode::OK,
+        Json(CurrentSessionResponse {
+            user: CurrentSessionUser {
+                id: row.user_id,
+                username: row.username,
+                display_name: row.display_name,
+                status: row.status,
+                force_password_reset,
+            },
+            expires_at: row.expires_at,
+            next_action,
+        }),
+    ))
 }
 
 /// 团队/项目角色授予或撤销请求。
