@@ -22,7 +22,7 @@ struct MembershipMutation<'a> {
     actor_id: i64,
     user_id: i64,
     now: i64,
-    require_change: bool,
+    expected_status: MembershipStatus,
 }
 
 impl<'a> D1MembershipRepository<'a> {
@@ -41,7 +41,7 @@ impl<'a> D1MembershipRepository<'a> {
             actor_id,
             user_id,
             now,
-            require_change,
+            expected_status,
         } = mutation;
         let scope_id = scope_id_value(scope);
         let db = SendWrapper::new(
@@ -70,19 +70,13 @@ impl<'a> D1MembershipRepository<'a> {
         if results.len() != 1 || results.iter().any(|result| !result.success()) {
             return Err(MembershipRepositoryError::Unavailable);
         }
-        let changes = results[0]
-            .meta()
-            .map_err(|_| MembershipRepositoryError::Unavailable)?
-            .and_then(|meta| meta.changes)
-            .unwrap_or_default();
-        if changes > 1 {
-            return Err(MembershipRepositoryError::Conflict);
-        }
-        if require_change && changes != 1 {
+        // D1 meta.changes 采用 SQLite sqlite3_total_changes()，会包含审计触发器等间接写入。
+        // 不能把它当成当前表受影响行数；通过同一授权 Scope 的快照确认最终成员状态。
+        let record = self.load_record(scope, actor_id, scope_id, user_id).await?;
+        if record.status != expected_status {
             return Err(MembershipRepositoryError::NotFound);
         }
-
-        self.load_record(scope, actor_id, scope_id, user_id).await
+        Ok(record)
     }
 
     async fn load_record(
@@ -184,7 +178,7 @@ impl MembershipRepository for D1MembershipRepository<'_> {
             actor_id,
             user_id,
             now,
-            require_change: true,
+            expected_status: MembershipStatus::Active,
         })
         .await
     }
@@ -202,7 +196,7 @@ impl MembershipRepository for D1MembershipRepository<'_> {
             actor_id,
             user_id,
             now,
-            require_change: false,
+            expected_status: MembershipStatus::Inactive,
         })
         .await
     }
@@ -220,7 +214,7 @@ impl MembershipRepository for D1MembershipRepository<'_> {
             actor_id,
             user_id,
             now,
-            require_change: true,
+            expected_status: MembershipStatus::Active,
         })
         .await
     }
@@ -238,7 +232,7 @@ impl MembershipRepository for D1MembershipRepository<'_> {
             actor_id,
             user_id,
             now,
-            require_change: false,
+            expected_status: MembershipStatus::Inactive,
         })
         .await
     }
