@@ -2015,38 +2015,60 @@ if (adminManagement) {
   }
 
   async function initializeManagement() {
-    try {
-      const [permissionsResult, teamsResult, projectsResult, delegationResult] = await Promise.all([
-        managementGet("/api/me/permissions"),
-        requestDirectoryJson("/api/teams"),
-        requestDirectoryJson("/api/projects"),
-        managementGet("/api/delegations"),
-      ]);
-      grants = Array.isArray(permissionsResult.permissions) ? permissionsResult.permissions : [];
-      teams = teamsResult.teams;
-      projects = projectsResult.projects;
-      delegations = Array.isArray(delegationResult.delegations) ? delegationResult.delegations : [];
+    const [permissionsState, teamsState, projectsState, delegationState] = await Promise.allSettled([
+      managementGet("/api/me/permissions"),
+      requestDirectoryJson("/api/teams"),
+      requestDirectoryJson("/api/projects"),
+      managementGet("/api/delegations"),
+    ]);
+    const loadErrors = [];
+    if (permissionsState.status === "fulfilled") {
+      grants = Array.isArray(permissionsState.value.permissions) ? permissionsState.value.permissions : [];
+    } else {
+      grants = [];
+      loadErrors.push("权限信息：" + (permissionsState.reason?.message || "暂时不可用"));
+    }
+    if (teamsState.status === "fulfilled") {
+      teams = Array.isArray(teamsState.value.teams) ? teamsState.value.teams : [];
+    } else {
+      teams = [];
+      loadErrors.push("团队目录：" + (teamsState.reason?.message || "暂时不可用"));
+    }
+    if (projectsState.status === "fulfilled") {
+      projects = Array.isArray(projectsState.value.projects) ? projectsState.value.projects : [];
+    } else {
+      projects = [];
+      loadErrors.push("项目目录：" + (projectsState.reason?.message || "暂时不可用"));
+    }
+    if (delegationState.status === "fulfilled") {
+      delegations = Array.isArray(delegationState.value.delegations) ? delegationState.value.delegations : [];
+    } else {
+      delegations = [];
+      loadErrors.push("代理记录：" + (delegationState.reason?.message || "暂时不可用"));
+      managementStatus(delegationMessage, "代理记录暂时不可用，其他管理功能仍可使用。", "warning");
+    }
 
-      refreshResourceOptions("team", roleScopeId);
-      refreshResourceOptions("team", delegationScopeId);
-      fillOptions(managerScopeId, teams, (team) => team.name);
-      fillOptions(adminDirectoryTeam, teams, (team) => team.name);
-      await Promise.all([refreshRoleMembers(), refreshDelegationMembers()]);
-      updateDelegationPermissions();
-      await renderDelegations();
-      await loadAdminDirectory();
+    refreshResourceOptions("team", roleScopeId);
+    refreshResourceOptions("team", delegationScopeId);
+    fillOptions(managerScopeId, teams, (team) => team.name);
+    fillOptions(adminDirectoryTeam, teams, (team) => team.name);
+    await Promise.all([refreshRoleMembers(), refreshDelegationMembers()]);
+    updateDelegationPermissions();
+    await renderDelegations();
+    await loadAdminDirectory();
 
-      const canChangeManager = grants.some((grant) =>
-        grant.source === "direct"
-        && grant.permission_key === "user:change_manager"
-        && grant.scope_type === "global"
-      );
-      managerPanel.hidden = !canChangeManager;
-      if (canChangeManager) refreshManagerTargets();
+    const canChangeManager = grants.some((grant) =>
+      grant.source === "direct"
+      && grant.permission_key === "user:change_manager"
+      && grant.scope_type === "global"
+    );
+    managerPanel.hidden = !canChangeManager;
+    if (canChangeManager) refreshManagerTargets();
 
+    if (loadErrors.length > 0) {
+      managementStatus(adminMessage, "管理页面已部分加载：" + loadErrors.join("；") + "。可用模块仍可继续操作，写操作由服务端按当前 Session 和 RBAC 重新校验。", "warning");
+    } else {
       managementStatus(adminMessage, "管理数据已加载；所有写操作仍由服务端按当前 Session 和 RBAC 重新校验。", "success");
-    } catch (error) {
-      managementStatus(adminMessage, error instanceof Error ? error.message : "管理数据暂时不可用。", error?.status === 401 ? "warning" : "error");
     }
   }
 
