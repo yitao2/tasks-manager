@@ -872,3 +872,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新增 [任务列表截止日期筛选 Spec](TASK-LIST-DUE-DATE-FILTER-SPEC.md)，定义可选 `due_date_from` / `due_date_to` 闭区间、空边界、NULL due_date、真实公历校验、from <= to、参数化 SQL、与 mine_only/priority/RBAC/复合游标组合的完整行为。
 - 更新 UI 实施规格 6.15，冻结日期控件、清除操作、筛选变化重置游标和旧响应防覆盖行为；文档已加入索引。
 - BLK-032 仍待 Rust DTO/handler/SQL/UI 实施；当前工具链无 rustc/cargo/rustfmt，不提交未经格式化的 Rust 代码。
+
+### 10.21 2026-12-19 备份 manifest 严格白名单与密钥路径回归
+
+- `verify-d1-backup.sh` 的 manifest 从“只读取需要的字段”收紧为严格 12 字段白名单；未知字段、重复字段、缺失字段、字段值额外包含 `=` 或空值均拒绝。
+- `test-backup-d1.sh` 增加未知字段拒绝，以及 backup helper 拒绝把 Age identity 放入 backup output directory；断言拒绝发生在 Wrangler export 之前，原私钥不会被覆盖/删除。
+- 本地镜像脚本执行 3 个 `bash -n` 和完整 mock 回归，输出 `D1 encrypted backup script tests: PASS`。真实 Age、远程 D1 和当前 SHA GitHub Actions 仍未验收。
