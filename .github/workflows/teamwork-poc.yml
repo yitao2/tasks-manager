@@ -427,15 +427,12 @@ jobs:
 
           # 直接修改本地 D1 中测试用户的过期时间，避免依赖仅用于测试的辅助 HTTP 路由。
           npx wrangler d1 execute DB --local --command "UPDATE poc_sessions SET expires_at_ms = 0 WHERE user_id = '42'"
-          # 使用不依赖 D1/Session 的表单路由确认 Worker 仍在服务。
-          # 根路径在该阶段曾返回 404；独立表单路由可避免混淆 Session 过期与首页路由结果。
+          # 使用不要求 Session 的 D1 列表页确认 Worker 路由与本地数据库仍可服务。
+          # 此请求不携带 Cookie；items handler 只读取 D1，不依赖认证 Session。
           curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            --header "Content-Type: application/x-www-form-urlencoded" \
-            --data-urlencode "message=Worker liveness after Session expiry" \
-            http://127.0.0.1:8788/submit > /tmp/teamwork-session-worker-alive.html
-          grep -q "服务端交互成功" /tmp/teamwork-session-worker-alive.html
-          grep -q "Worker liveness after Session expiry" /tmp/teamwork-session-worker-alive.html
+            http://127.0.0.1:8788/items > /tmp/teamwork-session-worker-alive.html
+          grep -q "TeamWork D1 验证" /tmp/teamwork-session-worker-alive.html
+          grep -q "当前记录数：" /tmp/teamwork-session-worker-alive.html
 
           expired_session_status="$(curl --silent --show-error --output /tmp/teamwork-session-b-after-expire.html --write-out "%{http_code}" --max-time 10 \
             --header "Cookie: $session_b" \
