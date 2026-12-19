@@ -102,14 +102,14 @@ grep -q '^d1_backend=production$' "$manifest_file"
 grep -q '^time_travel_bookmark=00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683$' "$manifest_file"
 grep -q '^encryption_verified=true$' "$manifest_file"
 [[ "$(stat -c '%a' "$encrypted_file")" == "600" ]]
-AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$encrypted_file" "$manifest_file" >"$test_root/verify.log"
+PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$encrypted_file" "$manifest_file" >"$test_root/verify.log"
 grep -q 'D1 encrypted backup verification: PASS' "$test_root/verify.log"
 
 # 密文被改动时，独立 verifier 必须在解密前拒绝。
 corrupt_file="$test_root/corrupt.sql.age"
 cp -- "$encrypted_file" "$corrupt_file"
 printf 'tamper' >>"$corrupt_file"
-if AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$corrupt_file" "$manifest_file" >"$test_root/corrupt.log" 2>&1; then
+if PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$corrupt_file" "$manifest_file" >"$test_root/corrupt.log" 2>&1; then
   printf 'Expected a modified ciphertext to fail verification.\n' >&2
   exit 1
 fi
