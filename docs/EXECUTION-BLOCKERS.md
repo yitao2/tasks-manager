@@ -424,7 +424,7 @@
 - 先前 71 项 UI 静态断言与 JS 语法检查仍仅代表静态验证，不替代完整 Worker smoke。
 
 
-### BLK-022 当前状态校准（2026-12-19 09:xx +0800）
+### BLK-022 当前状态校准（2026-12-19 09:57 +0800）
 
 - 通过 PR #1 实时元数据核实，当前分支 head 已推进至 `7e5876668921f6de11b02699ec3b8fe52c70c654`，base 为 `cd580d3a2ff892bcdca8a1590156bfbda3e18c9f`；PR 仍为 open + Draft，未合并。
 - 当前 head 的 `pull_request` 与 `push` workflow runs 查询均为空。分支 Actions 列表最近一批运行仍绑定旧 SHA `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb`，不能作为当前 head 验收。
@@ -432,3 +432,15 @@
 - 当前执行容器未安装 `rustc`/`cargo`/`rustfmt`，且无法解析 github.com，不能在本容器 clone 工作树或执行 Rustfmt/Workspace 测试。此限制不构成产品设计决策，不得因此提交未经 Rustfmt 的 Rust 变更；继续推进不依赖 Rust 工具链的审查、文档和测试设计。
 - 不重复创建临时 PR 或尝试伪造 CI 触发。当前 head 验收需要仓库原生 Git push 触发 PR synchronize；该触发问题不阻止其他独立工作。
 - 未执行 Cloudflare Remote Dev KDF、远程 D1 migration、Worker 部署或公网开放。
+
+
+### BLK-026：项目任务负责人在项目成员失效后仍可直接变更状态（待修复）
+
+- 等级：B1（资源 Scope 授权缺口，发布前必须关闭）
+- 发现：审查 `crates/task-worker/src/task_policy.rs` 的 `authorize_progress_update` 与 `authorize_status_change`，两者对任务负责人执行了不同的成员关系校验。
+- 证据：进度更新的 `is_assignee` 使用 `has_task_scope_membership(grants.is_team_member, grants.is_project_member, task.project_id.is_some())`；状态变更的 `is_assignee` 只检查 `grants.is_team_member != 0`，没有要求项目任务负责人仍是有效 project member。
+- 影响：用户被移出项目但仍保留团队成员关系时，任务详情/列表 SQL 会拒绝其读取项目任务，但如果用户知道任务 ID，状态变更 API 的授权策略仍可能把其识别为 assignee 并允许状态操作。这违反项目成员移除后旧授权立即失效的规则，也造成读写权限不一致。
+- 修复方向：状态变更的 assignee 分支复用与进度更新相同的 `has_task_scope_membership` 检查；确保项目任务同时要求 active team membership + active project membership。不要改变团队任务只要求团队成员的语义。
+- 测试要求：增加状态变更授权回归，覆盖团队任务负责人、有效项目成员负责人、项目成员已撤销但仍是团队成员、团队成员已撤销、非负责人；同时保留项目验收人与管理者权限路径的现有行为。
+- 当前限制：当前执行容器无 `rustc`/`cargo`/`rustfmt`，且无法 clone 仓库；不能在此环境修改 Rust 后声称已完成 Rustfmt/测试。该项先登记，继续审查不依赖该修复的工作；后续在具备 Rust 工具链时先修复并执行 `cargo fmt --all`、workspace tests、Clippy 和 Worker CI。
+- 状态：待修复；不需要用户决策。未执行远程 D1、KDF 或部署。
