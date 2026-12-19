@@ -370,6 +370,26 @@ if [[ "$member_admin_directory_status" != "403" ]]; then
   exit 1
 fi
 
+# 最后一名 active system_admin 不得被禁用，保护系统恢复入口。
+last_admin_disable_status="$(curl --silent --output "$state_dir/last-admin-disable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000001/disable")"
+if [[ "$last_admin_disable_status" != "409" ]]; then
+  echo "Expected disabling the last active system admin to return 409, received $last_admin_disable_status." >&2
+  cat "$state_dir/last-admin-disable.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/last-admin-disable.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "last_system_admin");
+NODE
+
 # 普通成员不得执行系统级账号禁用/启用；管理员操作必须原子递增 auth_version、
 # 写入不可变审计并撤销既有 Session。重新启用账号不会恢复历史 Session。
 member_disable_status="$(curl --silent --output "$state_dir/member-disable.json" --write-out "%{http_code}" \
