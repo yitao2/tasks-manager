@@ -260,14 +260,14 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 
 ## 11. 实施顺序
 
-1. 完成密码派生算法 Workers POC，不因账号层级设计绕过密码安全门禁。
-2. 冻结 users、team_members、permissions、audit_logs 的迁移 Spec。
-3. 测试 AI 在独立上下文中根据本文件编写账号层级测试。
-4. 实现身份认证和授权上下文。
-5. 实现系统管理员创建账号。
-6. 实现经理→主管、主管→组长、组长→普通成员的逐级账号创建。
-7. 实现直属下级列表、账号状态管理和审计。
-8. 完成越权、并发、循环汇报关系和双用户隔离测试。
+1. [已完成基础层] 完成账号层级领域策略与授权上下文，覆盖经理→主管、主管→组长、组长→普通成员逐级规则。
+2. [已完成基础层] 冻结并实现 users、team_members、permissions、audit_logs、RBAC 角色与组织成员关系迁移。
+3. [已完成基础层] 实现 `AccountCreationService`，固定创建者直属上级，并在签发初始凭据前执行角色/团队/直属关系授权。
+4. [已完成基础层] 实现 `D1AccountCreationRepository`，同一 D1 Batch 写入 pending user、team membership、employee 基础角色、team scoped 角色和 `account.created` audit，并在写入时再次校验授权状态。
+5. [部分完成] 管理员/直属下级只读目录 API 已接入；账号创建 HTTP API、生产初始凭据签发、登录/首次改密仍受 KDF/Session 门禁约束，不得用模拟或弱哈希开放。
+6. [待完成] 实现禁用/启用、密码重置 application ports 与 D1 adapters，并原子增加 auth_version、撤销所有旧 Session、写入审计。
+7. [待验收] 补充真实 Wrangler D1 账号创建成功、用户名冲突、成员/角色/审计失败整体回滚的集成测试。
+8. [待验收] 完成越权、并发、循环汇报关系、跨团队和双用户隔离测试。
 9. 安全验收通过前保持 Worker 公网入口关闭。
 
 ## 12. 设计决定摘要
@@ -304,3 +304,11 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 账号创建服务必须将新用户的 `manager_id` 固定为当前 Session 用户；客户端不得指定创建者、直属上级或更高角色。创建角色必须同时校验当前操作者在同一团队 scope 的有效角色/权限、目标账号 active 状态、目标用户是当前操作者的直属下级以及团队成员关系。角色授予和账号创建不能由客户端拆开调用以绕过逐级授权。
 
 注意：现有 `role_repository.rs` 的角色授予 guard 已包含 manager→supervisor、supervisor→leader、leader→member 的逐级角色授予限制；但账号创建 HTTP API 尚未接入。必须在正式创建 API 中复用同一层级规则，不能把“角色授予成功”误当作“账号创建流程已完成”。
+
+
+## 13. 当前代码交付状态校准（2026-12-19）
+
+- 已存在 `crates/identity-domain/src/account.rs` 的多层级直属下级账号创建策略、`crates/identity-application/src/account_creation.rs` 的 `AccountCreationService` 与凭据签发端口，以及 `crates/task-worker/src/account_repository.rs` 的 `D1AccountCreationRepository`。
+- D1 仓储的原子写入包含 pending user、team_members、global employee role、team scoped role、account.created audit；D1 guard 会再次校验 actor active、目标 team active、manager active、当前角色/权限及直接上级关系。团队经理/主管角色 ID 与逐级授予权限来自 migration 0005，基础 team_leader/team_member 角色来自 migration 0002。
+- 现有应用层单测使用 FakeRepository/FakeCredentialIssuer，不等于真实 D1 事务集成测试。正式 Worker 尚未把 `AccountCreationService` 注册为 `POST /api/admin/users` / `POST /api/manager/users`；生产 `InitialCredentialIssuer` 也必须等待 BLK-001/013 的 KDF/Workers CPU 证据，因此账号创建入口继续 fail-closed。
+- 只读管理员/直属下级目录 API 已连接正式 Worker；重置密码、禁用/启用 application ports 与仓储尚未实现。目录完成不等于完整账号生命周期完成。

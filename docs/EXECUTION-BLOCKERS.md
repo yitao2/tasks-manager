@@ -105,8 +105,10 @@
 - 冻结约束：汇报关系、成员关系、永久角色、代理授权相互独立；上级不会因 manager_id 自动继承权限；管理人员只能创建直属下一层角色；代理权限不能超过被代理人当前直接持有权限，不能代理 system_admin，不能跨 scope、不能二次转授；到期/撤销/成员失效/被代理人失去直接权限后立即失效。
 - 当前实现（PR #1）：新增 team_manager/team_supervisor 角色和逐级授予；新增 RoleManagementService 与 D1RoleManagementRepository；新增 permission_delegations 与 append-only permission_delegation_events；新增有效权限快照及来源标记；任务事件写入代理 delegator 身份；新增代理创建/列表/撤销 API；team/project reopen 使用不同权限键；新增 0007 migration 允许到期后重新委派，并限制同一代理人/权限/scope 的重叠授权窗口；已明确不同 delegator 的同权限重叠委派也拒绝，以确保审计来源唯一。
 - 验证状态：核心多层级角色、代理授权、代理审计、团队/项目 reopen scope 已实现；直属上级变更 API 已实现。团队组织关系与项目成员只读目录已接入 UI；任务创建、进度更新和状态流转交互已接入。当前 PR head 已推进至 `06c6fe7f50963ac3dfb05a68007197a7ce91fa4f`，Product Core 与 Rustfmt 已通过；最新 Worker/POC 验收仍在排队/执行。
-- 未完成：真实账号创建/登录 API 与账号管理 UI、角色授予/撤销 UI、直属上级管理 UI、代理授权 UI、跨团队/项目 Worker 集成测试、浏览器 E2E 和安全审查。
-- 状态：产品决策已关闭；核心代码与最新 CI 已通过；通知/管理 UI、E2E 与安全验收仍待完成；PR #1 仍 Draft，未合并、未部署。
+- 已完成：角色授予/撤销、代理列表/创建/撤销、直属上级变更与管理页面 UI 已接入；正式 Worker 有管理员/直属下级只读账号目录 API。
+- 已实现但未开放：账号创建领域策略、AccountCreationService 和 D1 原子仓储；生产初始凭据签发器与账号创建 HTTP API 未接入（等待 KDF/Session 门禁）。
+- 未完成：登录/登出/首次改密 HTTP API 与 UI、密码重置、账号禁用/启用、账号创建的 Wrangler D1 原子回滚集成测试、跨团队/项目 Worker 集成测试、真实浏览器 E2E 和完整安全审查。
+- 状态：产品决策已关闭；组织成员、角色、代理与直属上级管理 API/UI 已接入；账号创建服务与 D1 仓储已实现但未连接生产凭据/API；登录生命周期与真实浏览器 E2E、安全验收仍待完成。PR #1 仍 Draft，未合并、未部署。
 
 ### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名（已解决）
 

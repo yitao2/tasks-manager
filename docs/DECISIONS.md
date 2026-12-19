@@ -224,7 +224,7 @@
 - 审计结构：audit_logs 保存 actor_id、action、target_type、target_id、summary、metadata_json 和 created_at；action 与 target_type 使用白名单约束，metadata_json 必须是有效 JSON。
 - 安全边界：metadata_json 只允许写入明确 allowlist 的业务元数据；禁止密码、初始凭据、原始 Session Token、TokenHash、Cookie、密码哈希和密钥进入审计记录或日志。
 - 已实现：任务创建的 task.created 事件、audit_logs 和主管分配通知在同一 Batch 写入；Session 撤销与 session.revoked 审计在同一 Batch 写入。SQLite 测试验证事件/审计失败时任务或 Session 撤销整体回滚。
-- 未完成：账号创建 D1 仓储尚未实现；完成 RBAC schema 决策后，账号、团队成员关系、角色授予与 account.created audit 必须纳入同一原子批次。
+- 账号创建基础已实现：`AccountCreationService` 负责服务端角色层级授权与直属上级固定；`D1AccountCreationRepository` 在同一 D1 Batch 写入 pending 用户、初始团队成员关系、employee 基础角色、团队 scoped 角色和 `account.created` 审计，并在写入时再次验证操作者/团队/经理/授权状态。当前只具备 FakeCredentialIssuer 的应用层测试，缺少真实 KDF 的生产签发器、Worker HTTP API 接入和 Wrangler 本地 D1 端到端原子回滚验收；这些仍受 BLK-001/013 与 BLK-004 门禁约束。
 
 
 ## DEC-0020：采用统一 RBAC 关联表作为唯一授权事实来源
