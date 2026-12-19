@@ -230,3 +230,11 @@
 - 我的任务查询显式提交 `mine_only=true`；Worker 使用当前 Session 用户 ID 在 SQL 中限制为 `assignee_id = actor OR creator_id = actor`，不会信任客户端 actor_id。其他调用方省略该字段时保留通用授权范围查询语义。
 - 优先级筛选由 SSR 页面提供 urgent/high/normal/low 选项；请求 DTO 白名单校验后将 priority 作为 SQL 条件，与 mine_only、团队/项目/状态筛选和稳定复合游标在同一查询中执行，不在浏览器分页后过滤。
 - SQLite 查询测试覆盖本人负责、本人创建但由他人负责、仅团队可见的他人任务、四种优先级及 mine_only + priority 组合游标分页；Worker smoke 检查真实页面控件和服务端请求参数。真实 Session 下的浏览器交互 E2E 仍需最终验收。
+
+### 6.15 我的任务截止日期范围筛选
+
+- 增加“截止日期从/至”两个 date input，作为列表筛选控件，与任务创建表单中的 due_date 字段区分。
+- 请求提交 `due_date_from` / `due_date_to`，两端独立可选；两端生效时采用包含边界的闭区间。任何日期边界生效时，不包含 `due_date IS NULL` 的任务。
+- 日期由服务端校验真实公历有效性；from 不得晚于 to。非法格式、无效日期或反向区间在查询前返回稳定 400，不信任浏览器校验。
+- 改变日期边界要清空旧复合游标并从第一页请求；与 mine_only、优先级、状态、团队/项目和 RBAC Scope 在同一服务端 SQL 组合，不能在浏览器分页后过滤。
+- 详细 DTO、SQL 参数、错误码、NULL 语义和测试矩阵见 `TASK-LIST-DUE-DATE-FILTER-SPEC.md`（BLK-032）。
