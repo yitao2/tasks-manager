@@ -38,7 +38,7 @@ INSERT INTO backup_restore_fixture (id, marker) VALUES
     (2, '真实本地 D1 加密备份恢复验证');
 SQL
 
-(cd "$source_worker" && "$real_npx" --no-install wrangler d1 migrations apply DB --local --yes)
+(cd "$source_worker" && "$real_npx" --no-install wrangler d1 migrations apply DB --local)
 (cd "$source_worker" && "$real_npx" --no-install wrangler d1 execute DB --local --file "$fixture_sql" --yes)
 
 identity="$test_root/identity.key"
