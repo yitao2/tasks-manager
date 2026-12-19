@@ -231,10 +231,14 @@ try {
         && response.request().method() === "PUT"),
       managerPage.locator("#team-membership-add-button").click(),
     ]);
-    assert.equal(teamAddResponse.status(), 200, "直属下级加入团队必须成功");
     const teamAddBody = await teamAddResponse.json();
-    assert.equal(teamAddBody.ok, true);
-    assert.equal(teamAddBody.status, "active");
+    assert.equal(
+      teamAddResponse.status(),
+      200,
+      `直属下级加入团队必须成功；候选用户=${JSON.stringify(teamCandidateIds)}；响应=${JSON.stringify(teamAddBody)}`,
+    );
+    assert.equal(teamAddBody.ok, true, JSON.stringify(teamAddBody));
+    assert.equal(teamAddBody.status, "active", JSON.stringify(teamAddBody));
     await managerPage.waitForFunction((displayName) =>
       document.querySelector("#team-membership-list")?.textContent?.includes(displayName),
     membershipTargetName);
