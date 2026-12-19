@@ -66,6 +66,8 @@ jobs:
           sudo apt-get install --yes age
       - name: Test real Age encryption, verification and isolated local restore
         run: bash scripts/test-backup-d1-age.sh
+      - name: Test real Age and Wrangler local D1 backup/restore round-trip
+        run: bash scripts/test-backup-d1-wrangler-age.sh
       - name: Test isolated local D1 restore rehearsal with mocked Wrangler and age
         run: bash scripts/test-restore-d1-local.sh
       - name: Build Topcoat Cloudflare Worker artifact
