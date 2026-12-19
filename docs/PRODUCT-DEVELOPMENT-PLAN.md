@@ -907,3 +907,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - `4ab255e` 的正式 Product Worker CI 已通过真实 Wrangler 本地 D1 合成 SQL restore/read-back 与全量 migration/ledger；Age 仍由 mock 取代，真实 Age 密码学、生产 D1 导出、异地密文与远程恢复仍未验收。
 - `4ab255e` 的 Auth Benchmark POC 正确性/Wasm/依赖审计通过，不等于真实 Cloudflare Workers CPU、内存与并发约束通过；生产 KDF、登录/登出/改密和正式账号创建入口继续保持关闭。
 - 当前未关闭项以 `docs/EXECUTION-BLOCKERS.md` 为准：POC Session 过期 smoke 新修复尚无 CI 证据；统计时间趋势与逾期口径等待业务时区决策；生产 KDF、真实浏览器 E2E、20–100 人负载成本、远程备份恢复和发布验收仍是正式交付前置条件。
+
+
+### 10.25 2026-12-19 Worker API 安全边界静态复核
+
+- 对正式 Worker 的全部业务 API route 与共享 handler 完成静态认证/授权盘点：当前请求必须取得有效 BusinessApi Session；各模块在应用服务或 D1 查询层继续校验 RBAC、组织层级、资源 Scope、任务可见性或通知收件人。
+- 系统设置/备份状态 API 与管理设置页面要求全局 `system:admin`；普通 Topcoat 页面只输出不含业务数据的应用壳，真实业务数据仍由受保护 API 提供。
+- 当前未发现匿名业务读写入口。该结论仅限源码静态审查，不能替代最新 SHA Worker CI、真实 Session 浏览器 E2E、CSRF/Origin、并发和渗透测试；V1 安全验收清单继续保持未勾选。

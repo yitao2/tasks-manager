@@ -948,3 +948,15 @@ Commit message：
 - 后续先后试过 POST `/submit` 与无 Cookie GET `/items`，均因路由/会话上下文不适合作为独立 liveness probe 而返回 404。commit `1edcf12` 删除这条冗余探针：复用之前已用有效 Session B 成功验证身份的同一 GET `/test/session`，将本地 D1 Session 过期后重放旧 Cookie，并要求响应不再包含该用户身份。此修复尚无对应的新 SHA Actions run。
 - GitHub 内容 API 可读写代码并查询/重跑既有 Actions，但不能调用 workflow_dispatch。已尝试通过已连接的 GitHub 浏览器会话手动 dispatch；TinyFish automation 在运行启动前因钱包余额不足而未执行。重新触发仅用于本地 POC，`confirm_deploy=false`、`confirm_remote_test=false`，不得触碰远程 D1、KDF 或部署。
 - 继续推进不依赖远程授权的任务、通知、统计/审计、组织成员关系、账号生命周期和备份恢复审查；不把 `4ab255e` 的成功结果误标为当前 head 结果，也不合并 Draft PR。
+
+
+### 10.50 2026-12-19 Worker API 认证与资源 Scope 静态盘点
+
+- 以业务代码基线 `1edcf12`（后续 `4792fbcc`、`b9f8831` 为文档同步提交）为准，逐条盘点正式 Worker API route 和共享 handler；未发现匿名业务读写入口。
+- `app.rs` 的权限快照、角色授予/撤销、代理列表/创建/撤销与任务创建均从 BusinessApi Session 取得 actor；角色操作统一经 `change_role`，由应用层和 D1 仓储再次校验精确 Scope 与层级授权。
+- `task_api.rs` 的状态、进度和列表查询均先认证当前 Session；`task_read_api.rs` 的详情、事件和进度历史通过 `authenticated_user_id` 取得 actor，并先运行 `load_visible_task` 的 actor-scoped 可见性查询，再读取历史。
+- `organization_api.rs` 的团队/项目/成员读取、直属上级修改、候选用户读取和成员加入/移除都使用 `current_user_id` 或共享 helper；候选列表 SQL 限制授权资源 Scope 与直属下级，成员变更经 `MembershipManagementService` 和 D1 仓储二次授权。
+- `analytics_api.rs` 全部 JSON/CSV 路由、`audit_api.rs` 两个读取/导出路由、`notification_api.rs` 全部查询/已读路由、`user_directory_api.rs` 两个目录路由均验证 BusinessApi Session；数据层再执行 RBAC/收件人/资源 Scope 限制。
+- `settings_api.rs` 的系统状态、备份状态和 Runbook API 统一调用 `authorize_system_admin`，要求有效 BusinessApi Session 与全局 `system:admin`。管理设置 HTML 页也执行相同 Session/全局权限判断；未授权时只渲染无权提示。
+- `ui.rs` 其他页面路由只渲染不含业务数据的应用壳/路由说明；业务数据仍通过上述受保护 API 加载。任务详情页面只把正整数 task ID 交给前端，详情 API 再按 actor Scope 校验可见性。
+- 安全边界：这是源码/查询路径静态审查，不替代当前 HEAD 的 Worker HTTP、浏览器 Session、CSRF/Origin、并发或渗透验收；当前最新 PR HEAD 仍无新 Actions 结果，不关闭完整安全验收门禁。

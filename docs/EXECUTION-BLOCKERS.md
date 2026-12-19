@@ -541,3 +541,10 @@
 - commit `1edcf12` 已删除 POST `/submit` / 无 Cookie GET `/items` 这类冗余探针，改为在此前已用有效 Session B 验证成功的同一 GET `/test/session` 路由上检查过期 Cookie 不再返回身份。当前 head 尚无对应 Actions run，BLK-021 仍待完整 POC CI 验收。
 - GitHub 浏览器会话已连接；手动 workflow_dispatch 尝试在运行启动前被 TinyFish automation 钱包余额不足阻止。没有触发远程操作，也没有修改 `confirm_deploy` / `confirm_remote_test`；下一次仅在本地验证路径使用这两个输入的 `false` 值。
 - 不创建临时 PR，不通过连续无意义提交制造假验收；不执行远程 KDF、远程 D1、Cloudflare 部署或公网开放。
+
+### Worker API 认证/资源 Scope 静态盘点（2026-12-19）
+
+- 已检查 `app.rs`、`task_api.rs`、`task_read_api.rs`、`organization_api.rs`、`analytics_api.rs`、`audit_api.rs`、`notification_api.rs`、`settings_api.rs`、`user_directory_api.rs` 的全部 API route 和共享 handler。
+- 暂未发现匿名业务读写入口。任务详情/历史先按 actor ID 校验任务可见性；成员候选和成员变更先认证，再经 Scope/直属汇报关系服务与 D1 guard；设置/备份状态要求全局 system:admin；分析/导出/通知/用户目录按 RBAC、资源 Scope 或收件人隔离。
+- UI 页面路由仅渲染应用壳；`/admin/settings` 单独验证管理员身份。页面壳可被未登录用户请求，不表示业务 API 对匿名开放。
+- 状态：静态审查通过；最新 PR HEAD 未重新执行 Actions，真实浏览器 Session/CSRF/Origin 与端到端攻击面验收仍待 CI/授权测试通道。该审查不关闭 BLK-022，也不替代 V1 最终安全验收。
