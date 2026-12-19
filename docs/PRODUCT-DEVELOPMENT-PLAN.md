@@ -846,4 +846,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 扩展备份回归：仓库内 Age 私钥同时被 backup 与 verifier 拒绝；backup 必须在创建目标备份目录前拒绝该密钥路径；测试使用 `mktemp` 目录名生成唯一 repo 内临时密钥，EXIT trap 清理，不覆盖固定用户文件。
 - 本地镜像脚本再次执行 `bash -n` 和全套 mock 流程，输出 `D1 encrypted backup script tests: PASS`。这仍是 mock Wrangler/Age 控制流测试，不代表真实 D1 或 Age 生产数据备份已执行。
 - 复核旧 Worker Actions run `50279778417`：head `8328fb8` 的 Rustfmt、Wasm、Clippy 和 artifact build 已通过，失败是 Wrangler smoke 启动时 Topcoat Router module path 越出 router root。当前代码已把所有带路由宏的模块迁入 `app.rs` 子树，并从 `lib.rs` 重导出；当前 head 仍没有对应 Actions run，不能关闭 BLK-022/023。
+### 10.17 2026-12-19 备份验证器仓库路径与密钥分离防护
+
+- 扩展 `verify-d1-backup.sh`：拒绝位于 Git 仓库内的密文和 manifest；拒绝私钥位于仓库内或与密文同目录；密文与 manifest 不能指向同一文件。
+- 扩展 `test-backup-d1.sh`：覆盖私钥与密文同目录拒绝、仓库内密文/manifest 拒绝；清理函数负责删除本轮在仓库内创建的唯一测试目录。
+- 本地镜像环境重新执行三个脚本的 `bash -n` 与完整 mock 回归，输出 `D1 encrypted backup script tests: PASS`。该回归验证 fail-closed 路径，不证明真实 Age 密码学或远程 D1 执行。
 
