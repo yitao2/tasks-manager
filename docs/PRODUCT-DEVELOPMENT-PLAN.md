@@ -438,13 +438,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 任务领域 | poc/task-domain、独立 CI、SQLite migration/query/EXPLAIN | Domain/查询 POC 部分验收；不是完整任务 API/UI |
 | 任务 Application | poc/task-application | 服务端用例端口和测试已有；需整合进最终应用 |
 | Worker D1 Adapter | poc/topcoat-worker/src/task_repository.rs | Wasm 编译和部分本地语义通过；未完成最终业务端到端接入 |
-| 账号领域 | poc/account-domain，Run #28 50211029422 | 纯 Rust 授权逻辑与测试通过；D1 Schema/RBAC 未冻结 |
+| 账号领域 | identity-domain / identity-application + D1 RBAC、账号创建/成员关系/角色/代理仓储 | RBAC、层级角色、直属上级维护、团队/项目成员关系和代理授权已接入；生产账号创建与凭据签发仍等待 KDF/Session 门禁 |
 | 认证 KDF | poc/auth-benchmark | commit `4ab255e` 的正确性、Wasm、原生测试和依赖审计 CI 已通过；真实 Workers CPU/内存/并发未验收，不能选定生产算法 |
 | 真实认证流程 | Auth Spec、Session 规范和 POC | 未完成生产登录/登出闭环 |
-| Topcoat 产品 UI | POC 和设计路由 | 未完成完整页面与真实业务数据接入 |
+| Topcoat 产品 UI | 正式 Worker Topcoat UI、SSR 路由与 `assets/tasks.js` | 任务工作台、任务详情/历史、成员目录、角色/代理管理、通知中心、报表/审计导出、设置/备份入口已接入；生产认证与真实 Session 浏览器 E2E 仍未验收 |
 | 真实 D1 业务 Schema | 账号/组织与任务迁移 | 正式 Worker CI 已在全新本地 D1 应用全部 migrations 并核对 ledger；生产 D1 migration 未执行 |
-| 统计分析 | 指标 Spec、正式 Worker 统计 SQL/API | 个人/团队/项目查询与 CSV、审计列表/导出 API 和 UI 已接入；commit `4ab255e` Product Core/Worker CI 通过；时间趋势/逾期口径和真实 Session 浏览器 E2E 仍待完成 |
-| 站内通知 | Worker D1 TaskEvent trigger + notification_api + 通知中心 UI | 事件映射、通知列表/未读数/已读 API、收件人隔离、幂等 SQLite 测试和 UI 已接入；commit `4ab255e` Worker smoke 通过；真实 Session 浏览器 E2E 和失败回滚验收仍待完成 |
+| 统计分析 | 指标 Spec、正式 Worker 统计 SQL/API 与报表 UI | 个人/团队/项目查询、三类 CSV、审计列表/导出 API 与 UI 已接入；commit `4ab255e` Product Core/Worker CI 通过；时间趋势、逾期/按时完成口径仍待业务时区/统计窗口冻结，真实 Session 浏览器 E2E 待完成 |
+| 站内通知 | Worker D1 TaskEvent trigger + notification_api + 通知中心 UI | 事件映射、通知列表/未读数/已读 API、收件人隔离与通知中心 UI 已接入；SQLite 回归覆盖已读幂等及通知插入失败时任务状态/版本/事件整体回滚；commit `4ab255e` Worker smoke 通过，真实 Session 浏览器 E2E 待完成 |
 | 备份恢复 | D1 Time Travel + Wrangler SQL export + Age 加密辅助脚本 | 设置 UI/API、离线备份/核验/恢复脚本已接入；commit `4ab255e` 真实 Wrangler 本地合成 SQL restore/read-back 和全量 migration/ledger CI 通过；真实 Age、完整业务数据 export/import、异地介质和远程 Time Travel 演练待完成 |
 | 内部试用 | 尚未开放公网 | 未开始 |
 
@@ -513,7 +513,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - PR #1 已新增角色授予/撤销、代理授权列表/创建/撤销 API；正式任务创建、状态变更、进度更新和任务查询 API 已进入该分支。
 - 团队/项目 reopen 权限已分别落到 team/project scope，并通过授权来源继续记录代理审计。
 - 最新 head `38710c5b8b9cf6655b99e84d4daa44af0c204c79` 的 Product Core Run `50259830379`、Rustfmt Run `50259830455`、Product Worker Run `50259830469` 均通过；Auth Benchmark Run `50259830268` 仍在执行。
-- 未完成：通知中心 UI、账号/组织 API/UI、登录与密码流程、统计 UI、浏览器 E2E、完整安全验收、远程 KDF 资源验证和发布验收。
+- 未完成：生产登录/登出/改密与正式账号创建/重置/停用入口（等待真实 KDF 与 Session 签发门禁）；业务时区冻结后的时间趋势/逾期/按时完成指标；真实 Session 浏览器 E2E、端到端安全/并发验收、20–100 人容量与成本证据、真实 Age/异地密文/远程 D1 恢复演练、部署回滚与最终发布验收。
 
 
 ### 10.2 2026-12-18 正式统计 API 实施
@@ -896,3 +896,14 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - POC Rust Worker/D1 Run `50453635484` 在同一 commit 通过 Rustfmt、Wasm 构建、Clippy、cargo-audit 和全量本地 migration；失败仅在 Session 过期后的 POST `/submit` 存活探针返回 404，导致后续过期身份与 D1 export/restore 比较未运行。
 - 已提交 `48eef03` 将 POC 存活探针改为不携带 Cookie 的 GET `/items`，该 route 只读取本地 D1 列表；该 SHA 尚无 Actions run，因此 POC Session 过期修复仍待新 head 验收。
 - 正式登录/登出/密码修改仍未实现，受 BLK-001/013 的生产 KDF Workers 实际指标和 BLK-004 的 Session 签发/认证路由门禁约束。未执行远程 KDF、远程 D1、生产部署或公网开放。
+
+
+### 10.24 2026-12-19 当前实现状态校准
+
+- 当前 PR #1 head 为 `4792fbcc3f7e2292726df09a181da08c0401cfdb`；该提交只同步执行台账/验收说明。该 SHA 尚无新的 pull_request Actions 运行记录，不能沿用历史 CI 结果声称当前 head 已通过。
+- 现阶段已接入正式 Worker 的组织成员、角色授予/撤销、代理授权、任务管理、站内通知、统计查询/报表、审计列表/导出、设置与备份 UI/API；本文件第 10.1 节旧版“通知中心 UI、账号/组织 API/UI、统计 UI 未完成”的描述已按当前代码修正。V1 产品验收仍须等待生产认证与浏览器端到端闭环。
+- 日期范围过滤 BLK-032 已实现 DTO/服务端公历日期校验、参数化闭区间 SQL、UI 双日期筛选/游标重置和组合查询回归；`4ab255e` 的 Product Core / Product Worker CI 已通过。该功能不再是待实现项。
+- 站内通知 SQLite 测试包含通知创建失败时事务整体回滚断言；通知 UI/API 已接入，但真实 Session 浏览器 E2E 仍待完成。
+- `4ab255e` 的正式 Product Worker CI 已通过真实 Wrangler 本地 D1 合成 SQL restore/read-back 与全量 migration/ledger；Age 仍由 mock 取代，真实 Age 密码学、生产 D1 导出、异地密文与远程恢复仍未验收。
+- `4ab255e` 的 Auth Benchmark POC 正确性/Wasm/依赖审计通过，不等于真实 Cloudflare Workers CPU、内存与并发约束通过；生产 KDF、登录/登出/改密和正式账号创建入口继续保持关闭。
+- 当前未关闭项以 `docs/EXECUTION-BLOCKERS.md` 为准：POC Session 过期 smoke 新修复尚无 CI 证据；统计时间趋势与逾期口径等待业务时区决策；生产 KDF、真实浏览器 E2E、20–100 人负载成本、远程备份恢复和发布验收仍是正式交付前置条件。
