@@ -237,9 +237,11 @@ for asset_kind in css js; do
   fi
 done
 # 只有 SSR 引用的 JS 资源下载完成后，才能对实际服务资产执行静态断言。
-grep -Fq '/api/admin/users?' "$state_dir/js"
-grep -Fq '/api/manager/users?' "$state_dir/js"
+grep -Fq 'endpoint: "/api/admin/users"' "$state_dir/js"
+grep -Fq 'endpoint: "/api/manager/users"' "$state_dir/js"
 grep -Fq 'next_cursor_id' "$state_dir/js"
+grep -Fq 'params.set("cursor_id"' "$state_dir/js"
+grep -Fq 'params.set("team_id"' "$state_dir/js"
 grep -Fq '/api/admin/settings/status' "$state_dir/js"
 grep -Fq '/api/admin/backup/status' "$state_dir/js"
 grep -Fq '/api/admin/backup/runbook' "$state_dir/js"
