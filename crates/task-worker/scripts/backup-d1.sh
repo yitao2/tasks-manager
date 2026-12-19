@@ -61,13 +61,12 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 worker_dir="$(cd "$script_dir/.." && pwd -P)"
 repo_root="$(cd "$worker_dir/../.." && pwd -P)"
 backup_dir="${BACKUP_DIR:-$HOME/.local/share/tasks-manager/backups}"
-mkdir -p "$backup_dir"
-backup_dir="$(cd "$backup_dir" && pwd -P)"
-chmod 700 "$backup_dir"
-
+backup_dir="$(realpath -m "$backup_dir")"
 case "$backup_dir/" in
   "$repo_root/"*) die "备份目录不能位于 Git 仓库内。" ;;
 esac
+mkdir -p "$backup_dir"
+chmod 700 "$backup_dir"
 
 case "$AGE_IDENTITY_FILE" in
   "$repo_root/"*) die "Age 私钥不能存放在 Git 仓库内。" ;;
@@ -112,7 +111,7 @@ if [[ "${CONFIRM_D1_EXPORT_DOWNTIME:-}" != "yes" ]]; then
 fi
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-base_name="teamwork-${database_name}-${timestamp}"
+base_name="teamwork-${database_name}-${timestamp}-$"
 temporary_dir="$(mktemp -d "$backup_dir/.backup-tmp.XXXXXXXX")"
 chmod 700 "$temporary_dir"
 cleanup() {
