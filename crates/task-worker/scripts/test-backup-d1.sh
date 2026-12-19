@@ -236,6 +236,23 @@ if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$repo_path_trace" \
 fi
 [[ ! -e "$repo_backup_dir" ]]
 
+# Age 私钥不能放在备份输出目录中；必须在 Wrangler export 前拒绝。
+same_dir_backup="$test_root/same-dir-backup"
+mkdir -p "$same_dir_backup"
+same_dir_backup_identity="$same_dir_backup/identity.key"
+printf 'MOCK AGE IDENTITY\\n' >"$same_dir_backup_identity"
+chmod 600 "$same_dir_backup_identity"
+same_dir_trace="$test_root/same-dir-backup.trace"
+: >"$same_dir_trace"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$same_dir_trace" \
+  AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$same_dir_backup_identity" BACKUP_DIR="$same_dir_backup" \
+  CONFIRM_D1_EXPORT_DOWNTIME=yes bash "$backup_script" teamwork-test >"$test_root/same-dir-backup.log" 2>&1; then
+  printf 'Expected backup script to reject identity inside backup output directory.\\n' >&2
+  exit 1
+fi
+! grep -q '^d1 export ' "$same_dir_trace"
+[[ -f "$same_dir_backup_identity" ]]
+
 # Age 私钥位于 Git 仓库内时，备份与核验都必须拒绝。
 repo_identity="$repo_root/.tmp-age-key-test-$(basename "$test_root")"
 printf 'MOCK AGE IDENTITY\n' >"$repo_identity"
