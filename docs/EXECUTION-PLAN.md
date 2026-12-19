@@ -987,3 +987,16 @@ Commit message：
 - POC Run #117（`50461853349`）再次在 Session smoke 失败。日志中的 curl exit22 来自旧 Session Token / 并发轮换旧 Token / 登出后 Token 的既有断言仍使用 `curl --fail`，不是新 Node Fetch 过期 Session 探针。已将所有失效 Session 情况统一为 Node Fetch helper，允许明确的 200 未认证或 404，且禁止响应体出现当前用户身份；提交 `481b0256fb25030527712e44e6e22a0b8af75359`，POC Run #118（`50462545996`）运行中。
 - 新增真实 Age + 真实 Wrangler local D1 集成脚本 `test-backup-d1-wrangler-age.sh`：合成数据经隔离 local D1 导出、Age 加密、解密、导入另一隔离 local D1，比较恢复前后数据，并检查篡改密文/错误身份拒绝。远程 metadata adapter 受限 mock，实际 D1 export/import 命令严格映射为 Wrangler `--local`。CI 触发提交 `bc9038e24828acfc176ee9886f6554c8dce5087a`，Worker Run #289（`50462222641`）运行中。
 - 分支仍相对 main behind 0，PR #1 Open + Draft。未做生产 KDF、远程 D1、部署或公网开放。
+
+
+### 10.51 2026-12-19 账号状态管理与登出 API 接入
+
+- 账号状态领域层新增禁用/启用状态决策：操作者必须 active 且持有全局 system_admin；禁用最后一名 active system_admin 被拒绝；启用 disabled system_admin 允许执行，避免最后管理员锁死；归档账号不可恢复；重复操作幂等；每次实际状态变化递增 auth_version 并保留 force_password_reset。
+- 应用层新增 `AccountStatusManagementService` 与 `AccountStatusRepository` 原子端口；D1 adapter 在同一 Batch 中执行条件状态更新、auth_version 递增、活跃 Session 撤销和 append-only 审计，事务 SQL 再次校验操作者仍为 system_admin 和最后管理员保护。
+- Migration `0012_account_status_audit.sql` 增加 `account.enabled` 审计动作并保护两种账号状态审计的 append-only；SQLite 回归覆盖历史审计保留、两种新动作和既有成员关系触发器。
+- 正式 Worker 新增 `POST /api/admin/users/{user_id}/disable` 与 `/enable`，只使用服务端 BusinessApi Session；UI 在 `/admin/users` 的系统管理员视图中提供确认后的禁用/启用操作。响应不暴露 auth_version、Token 或 TokenHash。
+- `ui-smoke.sh` 覆盖普通成员 403、管理员禁用/启用、旧 Session 撤销且不会恢复、D1 auth_version 与 audit 顺序。首轮 smoke 曾因把启用后的快照放在启用 API 之前而失败（实际快照正确显示 disabled/auth_version=1）；已把快照断言移动到启用操作成功后，等待最新 SHA 验收。
+- 新增 `POST /api/auth/logout`：以 ChangePassword purpose 允许 pending/强制改密账号登出；通过 `SessionLifecycleService` 与 `D1SessionRepository` 撤销并审计，成功后清理 Topcoat Cookie；无 Session/重复登出幂等成功，D1/认证存储不可用 fail closed。Smoke 增加匿名登出、有效登出、重复登出、旧 Cookie 失效和审计检查。
+- POC 模拟 Session 路由及数据库辅助函数统一切换为自定义编译期 cfg：仅 CI 本地 smoke 设置 `TEAMWORK_POC_SESSION_TESTS=1`，部署流程不设置该标记。首轮构建发现 db.rs 仍残留旧 feature gate，已修正。
+- 代码提交：账号状态相关 `ceb97c8` 起，经后续 D1/API/UI 与 Rustfmt 修正推进；登出路由当前实现见 `8d19613`，D1/POC cfg 与 smoke 顺序修正见 `ab23db4`、`e404389`。以最新分支 HEAD 和 GitHub Actions 结果作为最终证据，不把中间 CI 失败误写成最终通过。
+- 生产登录、Session 签发、首次改密、密码重置、创建账号 HTTP API 仍依赖 BLK-001/013 KDF 实测与 Session signer，不因登出和账号状态管理已接入而解除 BLK-004。

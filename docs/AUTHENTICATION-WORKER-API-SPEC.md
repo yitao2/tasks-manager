@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：部分只读 Session API 已接入；认证闭环仍受 BLK-001 / BLK-013 / BLK-004 门禁
+> 状态：Session 查询、登出和管理员账号禁用/启用 API 已接入；真实登录/Session 签发/首次改密仍受 BLK-001 / BLK-013 / BLK-004 门禁
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
@@ -15,7 +15,8 @@
 - `AccountCreationService` + `D1AccountCreationRepository`：已具备账号创建领域授权、初始凭据签发端口、用户/初始团队关系/角色/审计原子写入。
 - 已接入：正式 Worker `GET /api/auth/session` 只读路由。它使用 `SessionPurpose::ChangePassword` 验证当前服务端 Cookie，允许 active 与 pending/强制改密 Session；随后从 D1 读取当前用户非敏感资料、账号状态和 Session 到期时间。返回 `ok/error/user/expires_at/next_action`，其中 `next_action` 为 `continue` 或 `change_password`；未认证返回 HTTP 401，身份存储不可用返回 HTTP 503。接口不返回 Token、TokenHash、凭据、权限明细，也不修改 Session。
 - 验收边界：该路由已加入 `crates/task-worker/scripts/ui-smoke.sh` 的未认证路由探针；当前提交 SHA 的 Product Worker CI 负责验证格式、Wasm、Clippy、Worker 构建和 Wrangler smoke。CI 尚未完成前不能标记运行时验收通过。
-- 缺失：正式 Worker 尚未注册登录、登出、改密、Session 签发和账号管理写路由；没有生产凭据 KDF/验证器，也没有登录页面；账号创建 API 尚未接入正式 Worker，账号状态管理与密码重置用例/仓储尚未接入。
+- 已接入：正式 Worker `GET /api/auth/session`、`POST /api/auth/logout`、管理员 `POST /api/admin/users/{user_id}/disable` 和 `/enable`；账号禁用/启用已在一个 D1 Batch 中更新状态、递增 auth_version、撤销活跃 Session 并追加审计，UI 已接入管理员账号目录。待本轮 Worker CI 确认。
+- 缺失：生产凭据 KDF/验证器、登录与 Session 签发、首次/强制改密、密码重置、管理员/管理者账号创建 HTTP API 与真实认证页面；真实浏览器登录旅程和完整安全验收。
 
 本 Spec 定义其余接口的接入契约；只有上述只读 Session 查询接口已经进入正式 Worker，其余 API 仍未实现。
 
@@ -109,6 +110,8 @@
 
 `POST /api/auth/logout` 使用当前 Cookie 解析 TokenHash，认证用途为 ChangePassword（因此 pending 用户也能登出），按服务端解析出的 user_id/session_id 调用现有 `SessionLifecycleService::revoke_current`。重复调用保持幂等；清除 Session Cookie。客户端不能传 user_id/session_id。
 
+正式 Worker 已接入该路由：先以 ChangePassword purpose 验证当前 Cookie，再通过 `D1SessionRepository` / `SessionLifecycleService` 原子撤销当前 Session 并追加 `session.revoked` 审计，成功后调用 Topcoat `session::stop` 清理 Cookie；无效/缺失 Session 按幂等成功处理，身份存储不可用返回 503。Wrangler 本地 smoke 已加入匿名登出、有效登出、重复登出、旧 Cookie 立即失效及审计验证，等待最新 CI 结果。
+
 ### 4.4 Session 生命周期策略
 
 - Session 过期、撤销、用户 disabled/archived、auth_version 不匹配均拒绝。
@@ -187,7 +190,7 @@
 ## 9. 当前明确未完成项
 
 - BLK-001 / BLK-013：Workers Free 生产 KDF 的 CPU/内存/并发验证和批准。
-- BLK-004：正式 Worker 现在只有只读 `GET /api/auth/session` 状态查询；登录、登出、Session 签发、首次改密 HTTP 路由仍未完成，不能作为真实员工系统开放。
+- BLK-004：正式 Worker 已接入 `GET /api/auth/session`、`POST /api/auth/logout` 和管理员账号禁用/启用路由；登录/Session 签发、首次改密、密码重置、账号创建及真实认证浏览器旅程仍未完成，不能作为真实员工系统开放。
 - BLK-008：账号创建/列表/禁用/重置与登录 UI 尚未接入。
 - 正式 Worker 已有 Session 查验与撤销适配器，但没有 Session 创建 adapter / 登录凭据验证 service；上述能力不可被描述为完成认证闭环。
 - 当前无远程 KDF、远程 D1 migration、Cloudflare 部署、公网访问验收。

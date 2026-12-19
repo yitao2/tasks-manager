@@ -55,13 +55,13 @@
 
 - 等级：B0（公网发布门禁）
 - 阶段：P0-D / P0-H
-- 现状：模拟用户 ID Session 路由由 `poc-session-tests` feature gate 隔离；默认 POC 构建不编译这些路由。正式 `crates/task-worker` 已接入 D1 Session 查询/验证与当前 Session 撤销适配器，并有账号创建应用服务与 D1 原子仓储；但实际 Worker 路由审计确认 `app.rs` 目前只注册 `/api/me/permissions`、角色、代理和任务创建 API，没有登录、Session 签发、登出、首次改密、账号创建/列表/禁用/密码重置路由；`ui.rs` 也没有登录/改密页面。
+- 现状：模拟用户 ID Session 路由由独立编译期 `poc_session_tests` cfg 隔离；只有本地 CI 的构建/Clippy/Smoke 显式设置 `TEAMWORK_POC_SESSION_TESTS=1` 才编入，Phase 0 部署步骤不设置该标记。正式 Worker 已接入 D1 Session 查询/验证、当前 Session 撤销适配器、`GET /api/auth/session`、`POST /api/auth/logout`、账号禁用/启用 D1 原子仓储和管理员 API；账号状态 UI 已接入管理员目录。上述新增路由尚需最新 Worker Wasm/Clippy/Wrangler smoke 完整通过。正式 Worker 仍没有登录、Session 签发、首次改密、密码重置与账号创建路由，也没有真实认证页面。
 - 明确能力边界：Session 查询/撤销不等于 Session 签发；账号创建应用服务 + D1 仓储不等于可对外创建账号，因初始凭据签发端口仍没有生产 KDF 实现。当前没有正式的密码凭据验证器、共享登录限流或完整账号生命周期 API。
 - 影响：当前 Worker 代码仍不能作为真实用户生产系统开放；POC 模拟 Session 绝不能用于正式认证，任何登录/管理界面不得使用假用户或测试 Session。
 - 实施规格：新增 [正式 Worker 认证与账号生命周期 API Spec](AUTHENTICATION-WORKER-API-SPEC.md)，定义 login/session/logout/change-password、管理员/管理者账号创建与目录、密码重置、禁用/启用、Origin/CSRF、限流、Session 原子签发、一次性初始密码、审计和 E2E 门禁。
 - 依赖门禁：生产密码算法与参数必须先满足 BLK-001 / BLK-013 的 Workers Free CPU/内存/并发验证；没有官方 CPU 指标不能以本地墙钟耗时代替。此门禁未关闭前，不能启用生产密码验证或开放账号创建接口。
 - 可继续工作：认证 HTTP/API 接入设计、Session 签发端口与 D1 adapter 设计、无 KDF 依赖的测试结构、账号目录/状态管理设计、真实 UI 静态骨架与安全测试规划。
-- 方案：生产构建永不启用 `poc-session-tests`；先完成 KDF 与 Session 签发，再接入 login/logout/change-password 和 account lifecycle routes，所有业务 API 统一使用服务端 Session 身份；以伪造 Token、撤销、禁用用户、auth_version 变化、pending 状态和跨用户隔离测试证明不可利用。
+- 方案：生产构建不得启用模拟 Session 测试编译开关；当前已通过 `TEAMWORK_POC_SESSION_TESTS=1` 的仅限本地 CI cfg 分离模拟身份路由，部署 job 不设置此变量。正式 Worker 已接入 logout 与管理员账号禁用/启用，但仍须先完成 KDF 与 Session 签发，再接入 login/change-password/password-reset/account-create；所有业务 API 继续统一使用服务端 Session 身份。
 - 推荐：保留编译隔离作为纵深防御，公网开关维持关闭；任何部分完成均不得标记为认证闭环。
 - 用户决策：无新增产品决策；远程 KDF、D1、部署和公网操作仍需各自单次明确授权。
 
@@ -107,8 +107,9 @@
 - 验证状态：核心多层级角色、代理授权、代理审计、团队/项目 reopen scope 已实现；直属上级变更 API 已实现。团队组织关系与项目成员只读目录已接入 UI；任务创建、进度更新和状态流转交互已接入。当前 PR head 已推进至 `06c6fe7f50963ac3dfb05a68007197a7ce91fa4f`，Product Core 与 Rustfmt 已通过；最新 Worker/POC 验收仍在排队/执行。
 - 已完成：角色授予/撤销、代理列表/创建/撤销、直属上级变更与管理页面 UI 已接入；正式 Worker 有管理员/直属下级只读账号目录 API。
 - 已实现但未开放：账号创建领域策略、AccountCreationService 和 D1 原子仓储；生产初始凭据签发器与账号创建 HTTP API 未接入（等待 KDF/Session 门禁）。
-- 未完成：登录/登出/首次改密 HTTP API 与 UI、密码重置、账号禁用/启用、账号创建的 Wrangler D1 原子回滚集成测试、跨团队/项目 Worker 集成测试、真实浏览器 E2E 和完整安全审查。
-- 状态：产品决策已关闭；组织成员、角色、代理与直属上级管理 API/UI 已接入；账号创建服务与 D1 仓储已实现但未连接生产凭据/API；登录生命周期与真实浏览器 E2E、安全验收仍待完成。PR #1 仍 Draft，未合并、未部署。
+- 已接入但待本轮 CI 验收：`POST /api/auth/logout`；系统管理员账号禁用/启用 Domain/Application/D1 atomic adapter/API 与管理员账号目录 UI。账号禁用/启用单批事务要求状态更新、auth_version 递增、全部活跃 Session 撤销、不可变审计同时成功；重复操作幂等并保护最后一名 active system_admin。
+- 未完成：登录/Session 签发/首次改密/密码重置 HTTP API 与真实认证 UI、账号创建凭据签发和 HTTP API、账号状态完整 D1 并发/回滚集成验收、跨团队/项目 Worker 集成测试、真实浏览器 E2E 和完整安全审查。
+- 状态：产品决策已关闭；组织成员、角色、代理与直属上级管理 API/UI 已接入；账号禁用/启用与登出 API 已接入但等待当前 head CI；账号创建服务与 D1 仓储仍未连接生产凭据/API；登录/Session 签发/改密、真实浏览器 E2E、安全验收仍待完成。PR #1 仍 Draft，未合并、未部署。
 
 ### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名（已解决）
 

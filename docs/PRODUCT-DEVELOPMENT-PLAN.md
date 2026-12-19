@@ -440,7 +440,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | Worker D1 Adapter | poc/topcoat-worker/src/task_repository.rs | Wasm 编译和部分本地语义通过；未完成最终业务端到端接入 |
 | 账号领域 | identity-domain / identity-application + D1 RBAC、账号创建/成员关系/角色/代理仓储 | RBAC、层级角色、直属上级维护、团队/项目成员关系和代理授权已接入；生产账号创建与凭据签发仍等待 KDF/Session 门禁 |
 | 认证 KDF | poc/auth-benchmark | commit `4ab255e` 的正确性、Wasm、原生测试和依赖审计 CI 已通过；真实 Workers CPU/内存/并发未验收，不能选定生产算法 |
-| 真实认证流程 | Auth Spec、Session 规范和 POC | 未完成生产登录/登出闭环 |
+| 真实认证流程 | Auth Spec、Session 规范和 POC | 已接入当前 Session 查询、登出和管理员账号禁用/启用 API；最新 Worker CI 待确认；生产登录/Session 签发/首次改密/密码重置/账号创建仍未完成 |
 | Topcoat 产品 UI | 正式 Worker Topcoat UI、SSR 路由与 `assets/tasks.js` | 任务工作台、任务详情/历史、成员目录、角色/代理管理、通知中心、报表/审计导出、设置/备份入口已接入；生产认证与真实 Session 浏览器 E2E 仍未验收 |
 | 真实 D1 业务 Schema | 账号/组织与任务迁移 | 正式 Worker CI 已在全新本地 D1 应用全部 migrations 并核对 ledger；生产 D1 migration 未执行 |
 | 统计分析 | 指标 Spec、正式 Worker 统计 SQL/API 与报表 UI | 个人/团队/项目查询、三类 CSV、审计列表/导出 API 与 UI 已接入；commit `4ab255e` Product Core/Worker CI 通过；时间趋势、逾期/按时完成口径仍待业务时区/统计窗口冻结，真实 Session 浏览器 E2E 待完成 |
@@ -452,7 +452,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - BLK-001：Workers Free 真实 KDF CPU/内存/并发可行性。
 - BLK-003：部署所需 GitHub Secret 名称是否存在（只检查存在性，不读取值）。
-- BLK-004：模拟身份 Session 路由从生产构建中彻底移除/隔离。
+- BLK-004：模拟身份 Session 路由已通过独立编译期 cfg 与 CI 环境变量隔离；正式 Worker 已接入 Session 查询/登出及账号禁用/启用，但缺少生产登录/Session 签发/改密/创建账号闭环。
 - BLK-005：指定 commit 的远程部署与公网开放逐次授权。
 - BLK-008：产品决策已完成；多层级账号、代理授权和 team/project reopen 实现处于 PR #1，最新提交待 CI 验证。
 - BLK-011：RBAC 角色唯一事实来源 A/B 决策。
@@ -937,3 +937,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - POC Run #117 再次暴露 curl `--fail` 对失效 Session 的 404 行为；已将轮换后旧 Token、并发轮换旧 Token、登出后 Token、过期 Session 统一替换为 Node Fetch helper，显式读取 HTTP 状态和正文并断言不返回用户身份。提交 `481b0256fb25030527712e44e6e22a0b8af75359`，POC Run #118（`50462545996`）运行中。
 - 新增真实 Age + Wrangler local D1 联合备份恢复 round-trip 测试并接入 Worker CI，提交 `bc9038e24828acfc176ee9886f6554c8dce5087a`；Run #289（`50462222641`）运行中。它使用两套隔离 local D1 store，验证合成数据经过 Age 加密和解密后恢复一致；metadata adapter mock 不调用真实 Cloudflare 远程资源。
 - 生产认证与完整交付仍有独立门槛：Workers Free KDF 实测、真实登录/Session 签发/登出/强制改密、账号创建与禁用/重置授权模型、浏览器真实用户旅程、20–100 人容量/负载、安全评估、异地备份与远程灾备、正式部署/内部试用。
+
+
+### 10.15 2026-12-19 认证/账号生命周期阶段性代码接入状态
+
+- 账号禁用/启用已从设计进入正式实现：领域策略、应用服务、原子 D1 仓储、`0012_account_status_audit.sql`、管理员 API 和 `/admin/users` UI 已进入长期功能分支；真实 Wrangler smoke 覆盖权限拒绝、last system_admin 保护、auth_version 递增、Session 撤销和审计。
+- Session 登出 API 已进入正式 Worker：`POST /api/auth/logout` 允许 ChangePassword purpose，适用于 active/pending/强制改密 Session；先撤销服务端 D1 Session 并追加审计，再清除 Topcoat Cookie；匿名/重复登出按幂等成功处理。
+- POC 模拟 Session 测试路由改为自定义编译期 cfg：只有本地 CI 设置 `TEAMWORK_POC_SESSION_TESTS=1` 才编入；部署 job 不设置该变量。测试辅助数据库函数也统一使用同一 cfg，避免默认/生产构建引用缺失的测试函数。
+- 当前 head 上 Product Core 与 Worker/POC 的最新结果须分别核验；Rustfmt、Wasm、Clippy、Migration、Wrangler smoke 任一失败均不关闭验收。不得引用旧 SHA 成功结果代替本轮结果。
+- 生产认证仍未闭环：无生产 KDF/密码验证器、登录/Session 签发、首次改密、密码重置、账号创建 API 和真实登录页面。Workers Free KDF CPU/内存真实验证仍需单次远程执行授权；不降低安全参数。
+- 远程 D1 migration、正式 Worker 部署、公网 workers.dev/Preview/自定义域名开放仍未执行，分别受 B0 授权门禁约束。
