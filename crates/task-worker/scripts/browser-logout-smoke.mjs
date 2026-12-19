@@ -263,9 +263,9 @@ try {
     const membersAfterTeamAddResponse = await managerPage.request.get(
       new URL(`/api/teams/${membershipTeamId}/members`, baseUrl).href,
     );
-    const membersAfterTeamAddBody = membersAfterTeamResponse.ok()
-      ? await membersAfterTeamResponse.json()
-      : { status: membersAfterTeamResponse.status() };
+    const membersAfterTeamAddBody = membersAfterTeamAddResponse.ok()
+      ? await membersAfterTeamAddResponse.json()
+      : { status: membersAfterTeamAddResponse.status() };
     const addDiagnosticContext = {
       managerId: managerSessionBody.user.id,
       managerPermission: teamMembershipPermission ?? null,
