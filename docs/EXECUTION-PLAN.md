@@ -908,3 +908,11 @@ Commit message：
 - 核验器以 AWK 白名单严格要求 12 个 manifest 字段且每个恰好一次，拒绝未知字段/重复字段/缺失字段/额外等号/空字段；避免忽略格式漂移。
 - 回归增加 unknown-field 与 duplicate-field 测试；备份测试增加 identity 位于 BACKUP_DIR 内的拒绝和 Wrangler 未被调用断言。
 - 当前本地镜像 `bash -n` + mock 全套测试通过；未执行真实 D1 export 或 Age crypto。
+
+### 10.46 2026-12-19 本地 D1 恢复演练失败清理修复
+
+- 复核 `restore-d1-local.sh` 后发现 `KEEP_LOCAL_RESTORE=yes` 原本可能在 SQL 导入或恢复后 schema 查询失败时保留部分数据库；修复为只有导入和恢复后查询都成功，才将 `restore_success` 置为 1 并允许保留。
+- 将 EXIT trap 注册提前到恢复目录权限设置和 persist 子目录创建之前；任一步失败都删除本轮临时 D1 store 和 SQL 明文，且不会修改调用者传入的临时父目录权限。
+- `test-restore-d1-local.sh` 增加 `KEEP_LOCAL_RESTORE=yes` + 模拟导入失败的回归，要求临时目录为空。
+- 本地此前重建的测试镜像运行过备份/恢复 mock 两组脚本并返回 PASS；镜像不是 GitHub 当前文件的自动同步副本，不能作为当前仓库精确测试证据。当前 SHA 的正式验证仍以 GitHub Actions 为准。
+- Worker Product CI 已加入 backup 和 local restore 两组测试步骤；当前 head 仍需取得新的 Actions run。未连接 Cloudflare、未执行远程 D1 export/restore、未部署或开放公网。
