@@ -13,6 +13,7 @@ use topcoat::{
 };
 use web_time::{SystemTime, UNIX_EPOCH};
 
+/// Topcoat 产品页面与基础应用壳。
 #[path = "ui.rs"]
 pub mod ui;
 

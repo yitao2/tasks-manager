@@ -1501,3 +1501,408 @@ if (reportsRoot) {
 
   void loadReports();
 }
+
+
+const adminManagement = document.querySelector("#admin-management");
+if (adminManagement) {
+  const adminMessage = document.querySelector("#admin-message");
+  const roleForm = document.querySelector("#role-management-form");
+  const roleScopeType = document.querySelector("#role-scope-type");
+  const roleScopeId = document.querySelector("#role-scope-id");
+  const roleTargetUser = document.querySelector("#role-target-user");
+  const roleKey = document.querySelector("#role-key");
+  const roleMessage = document.querySelector("#role-management-message");
+  const roleGrantButton = document.querySelector("#role-grant-button");
+  const roleRevokeButton = document.querySelector("#role-revoke-button");
+  const delegationForm = document.querySelector("#delegation-management-form");
+  const delegationScopeType = document.querySelector("#delegation-scope-type");
+  const delegationScopeId = document.querySelector("#delegation-scope-id");
+  const delegationTargetUser = document.querySelector("#delegation-target-user");
+  const delegationPermission = document.querySelector("#delegation-permission");
+  const delegationStart = document.querySelector("#delegation-start");
+  const delegationExpiry = document.querySelector("#delegation-expiry");
+  const delegationMessage = document.querySelector("#delegation-message");
+  const delegationList = document.querySelector("#delegation-list");
+  const managerPanel = document.querySelector("#manager-management");
+  const managerScopeId = document.querySelector("#manager-scope-id");
+  const managerTargetUser = document.querySelector("#manager-target-user");
+  const managerNewManager = document.querySelector("#manager-new-manager");
+  const managerReason = document.querySelector("#manager-change-reason");
+  const managerMessage = document.querySelector("#manager-change-message");
+
+  let teams = [];
+  let projects = [];
+  let grants = [];
+  let delegations = [];
+
+  async function managementGet(url) {
+    const response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) {
+      const error = new Error(response.status === 401
+        ? "当前没有有效登录会话。"
+        : response.status === 403 ? "当前账号没有访问权限。" : `请求失败（HTTP ${response.status}）`);
+      error.status = response.status;
+      throw error;
+    }
+    return response.json();
+  }
+
+  async function managementPatch(url, body) {
+    const response = await fetch(url, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    let result;
+    try { result = await response.json(); }
+    catch { throw new Error(`请求失败（HTTP ${response.status}）`); }
+    if (!response.ok || !result.ok) {
+      const error = new Error(result.error || `请求失败（HTTP ${response.status}）`);
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+
+  function managementStatus(target, message, state = "info") {
+    target.textContent = message;
+    target.dataset.state = state;
+  }
+
+  function fillOptions(select, items, label, includeEmpty = false) {
+    select.replaceChildren();
+    if (includeEmpty) {
+      const empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = "无直属上级";
+      select.append(empty);
+    }
+    for (const item of items) {
+      const option = document.createElement("option");
+      option.value = String(item.id);
+      option.textContent = label(item);
+      select.append(option);
+    }
+  }
+
+  function resourcesFor(scopeType) {
+    return scopeType === "team" ? teams : projects;
+  }
+
+  function permissionFor(key, scopeType, scopeId) {
+    return grants.some((grant) =>
+      grant.source === "direct"
+      && grant.permission_key === key
+      && grant.scope_type === scopeType
+      && Number(grant.scope_id) === Number(scopeId)
+    );
+  }
+
+  function isSystemAdmin() {
+    return grants.some((grant) =>
+      grant.source === "direct"
+      && grant.permission_key === "system:admin"
+      && grant.scope_type === "global"
+    );
+  }
+
+  function updateRoleOptions() {
+    const scopeType = roleScopeType.value;
+    const scopeId = Number(roleScopeId.value);
+    const admin = isSystemAdmin();
+    const choices = scopeType === "team"
+      ? [
+          ["team_member", "团队成员", "role:assign:team_member"],
+          ["team_leader", "组长", "role:assign:team_leader"],
+          ["team_supervisor", "主管", "role:assign:team_supervisor"],
+          ["team_manager", "经理", null],
+        ]
+      : [
+          ["project_member", "项目成员", "project:manage_members"],
+          ["project_leader", "项目负责人", null],
+        ];
+    const available = choices.filter(([, , permission]) =>
+      admin || (permission != null && permissionFor(permission, scopeType, scopeId))
+    );
+    fillOptions(roleKey, available, (item) => item[1]);
+    for (const option of roleKey.options) {
+      const choice = available.find((item) => item[0] === option.value);
+      if (choice) option.textContent = choice[1];
+    }
+    roleGrantButton.disabled = available.length === 0 || !roleTargetUser.value;
+    roleRevokeButton.disabled = available.length === 0 || !roleTargetUser.value;
+  }
+
+  async function loadScopedMembers(scopeType, scopeId, targetSelect, managerSelect = null) {
+    const url = scopeType === "team"
+      ? `/api/teams/${encodeURIComponent(scopeId)}/members`
+      : `/api/projects/${encodeURIComponent(scopeId)}/members`;
+    const result = await requestDirectoryJson(url);
+    const members = result.members;
+    fillOptions(targetSelect, members, (member) => `${member.display_name}（#${member.id}）`);
+    if (managerSelect) {
+      fillOptions(managerSelect, members, (member) => `${member.display_name}（#${member.id}）`, true);
+    }
+    return members;
+  }
+
+  async function refreshRoleMembers() {
+    if (!roleScopeId.value) {
+      fillOptions(roleTargetUser, [], () => "");
+      updateRoleOptions();
+      return;
+    }
+    try {
+      await loadScopedMembers(roleScopeType.value, roleScopeId.value, roleTargetUser);
+      updateRoleOptions();
+    } catch (error) {
+      managementStatus(roleMessage, error instanceof Error ? error.message : "成员列表加载失败。", "error");
+    }
+  }
+
+  async function refreshDelegationMembers() {
+    if (!delegationScopeId.value) {
+      fillOptions(delegationTargetUser, [], () => "");
+      return;
+    }
+    try {
+      await loadScopedMembers(delegationScopeType.value, delegationScopeId.value, delegationTargetUser);
+      updateDelegationPermissions();
+    } catch (error) {
+      managementStatus(delegationMessage, error instanceof Error ? error.message : "代理人列表加载失败。", "error");
+    }
+  }
+
+  function updateDelegationPermissions() {
+    const scopeType = delegationScopeType.value;
+    const scopeId = Number(delegationScopeId.value);
+    const delegationKey = scopeType === "team" ? "permission:delegate" : "permission:delegate:project";
+    const delegable = new Set([
+      "task:manage",
+      "task:assign",
+      "task:assign:project",
+      "task:reopen",
+      "task:review",
+      "task:reopen:project",
+    ]);
+    const available = grants.filter((grant) =>
+      grant.source === "direct"
+      && grant.scope_type === scopeType
+      && Number(grant.scope_id) === scopeId
+      && delegable.has(grant.permission_key)
+      && permissionFor(delegationKey, scopeType, scopeId)
+    );
+    fillOptions(delegationPermission, available, (grant) => grant.permission_key);
+    if (available.length === 0) {
+      managementStatus(delegationMessage, "当前资源范围没有可委派的直接权限，或缺少 permission:delegate 授权。", "warning");
+    } else {
+      managementStatus(delegationMessage, "仅显示本人直接持有且允许代理的权限。", "info");
+    }
+  }
+
+  function refreshResourceOptions(scopeType, resourceSelect) {
+    fillOptions(resourceSelect, resourcesFor(scopeType), (resource) => resource.name);
+  }
+
+  function refreshManagerTargets() {
+    if (!managerScopeId.value) return;
+    loadScopedMembers("team", managerScopeId.value, managerTargetUser, managerNewManager)
+      .then((members) => {
+        const selectedTarget = Number(managerTargetUser.value);
+        for (const option of managerNewManager.options) {
+          if (option.value && Number(option.value) === selectedTarget) option.disabled = true;
+          else option.disabled = false;
+        }
+      })
+      .catch((error) => managementStatus(
+        managerMessage,
+        error instanceof Error ? error.message : "成员列表加载失败。",
+        "error",
+      ));
+  }
+
+  async function renderDelegations() {
+    delegationList.replaceChildren();
+    for (const delegation of delegations) {
+      const item = document.createElement("li");
+      item.className = "history-item";
+      const heading = document.createElement("strong");
+      heading.textContent = `${delegation.permission_key} · ${delegation.scope_type} #${delegation.scope_id}`;
+      const detail = document.createElement("p");
+      detail.className = "history-meta";
+      detail.textContent = `被代理人 #${delegation.delegator_id} → 代理人 #${delegation.delegatee_id} · ${new Date(Number(delegation.starts_at)).toLocaleString("zh-CN")} 至 ${new Date(Number(delegation.expires_at)).toLocaleString("zh-CN")} · ${delegation.is_active ? "生效中" : delegation.revoked_at != null ? "已撤销" : "未生效/已到期"}`;
+      item.append(heading, detail);
+      if (delegation.revoked_at == null) {
+        const revokeButton = document.createElement("button");
+        revokeButton.type = "button";
+        revokeButton.className = "directory-action";
+        revokeButton.textContent = "撤销授权";
+        revokeButton.addEventListener("click", async () => {
+          revokeButton.disabled = true;
+          try {
+            await postDirectoryJson("/api/delegations/revoke", { delegation_id: Number(delegation.id) });
+            delegations = await managementGet("/api/delegations").then((result) => result.delegations || []);
+            await renderDelegations();
+            managementStatus(delegationMessage, "代理授权已撤销。", "success");
+          } catch (error) {
+            revokeButton.disabled = false;
+            managementStatus(delegationMessage, error instanceof Error ? error.message : "撤销代理授权失败。", error?.status === 401 ? "warning" : "error");
+          }
+        });
+        item.append(revokeButton);
+      }
+      delegationList.append(item);
+    }
+    if (delegations.length === 0) {
+      const empty = document.createElement("li");
+      empty.textContent = "当前没有代理授权记录。";
+      delegationList.append(empty);
+    }
+  }
+
+  async function initializeManagement() {
+    try {
+      const [permissionsResult, teamsResult, projectsResult, delegationResult] = await Promise.all([
+        managementGet("/api/me/permissions"),
+        requestDirectoryJson("/api/teams"),
+        requestDirectoryJson("/api/projects"),
+        managementGet("/api/delegations"),
+      ]);
+      grants = Array.isArray(permissionsResult.permissions) ? permissionsResult.permissions : [];
+      teams = teamsResult.teams;
+      projects = projectsResult.projects;
+      delegations = Array.isArray(delegationResult.delegations) ? delegationResult.delegations : [];
+
+      refreshResourceOptions("team", roleScopeId);
+      refreshResourceOptions("team", delegationScopeId);
+      fillOptions(managerScopeId, teams, (team) => team.name);
+      await Promise.all([refreshRoleMembers(), refreshDelegationMembers()]);
+      updateDelegationPermissions();
+      await renderDelegations();
+
+      const canChangeManager = grants.some((grant) =>
+        grant.source === "direct"
+        && grant.permission_key === "user:change_manager"
+        && grant.scope_type === "global"
+      );
+      managerPanel.hidden = !canChangeManager;
+      if (canChangeManager) refreshManagerTargets();
+
+      managementStatus(adminMessage, "管理数据已加载；所有写操作仍由服务端按当前 Session 和 RBAC 重新校验。", "success");
+    } catch (error) {
+      managementStatus(adminMessage, error instanceof Error ? error.message : "管理数据暂时不可用。", error?.status === 401 ? "warning" : "error");
+    }
+  }
+
+  roleScopeType.addEventListener("change", async () => {
+    refreshResourceOptions(roleScopeType.value, roleScopeId);
+    await refreshRoleMembers();
+  });
+  roleScopeId.addEventListener("change", refreshRoleMembers);
+  roleTargetUser.addEventListener("change", updateRoleOptions);
+  roleForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!roleForm.reportValidity()) return;
+    const body = {
+      target_user_id: Number(roleTargetUser.value),
+      role_key: roleKey.value,
+      scope_type: roleScopeType.value,
+      scope_id: Number(roleScopeId.value),
+    };
+    roleGrantButton.disabled = true;
+    roleRevokeButton.disabled = true;
+    try {
+      await postDirectoryJson("/api/roles/grant", body);
+      managementStatus(roleMessage, "角色已授予。", "success");
+      await refreshRoleMembers();
+    } catch (error) {
+      managementStatus(roleMessage, error instanceof Error ? error.message : "角色授予失败。", error?.status === 401 ? "warning" : "error");
+    } finally {
+      updateRoleOptions();
+    }
+  });
+  roleRevokeButton.addEventListener("click", async () => {
+    if (!roleForm.reportValidity()) return;
+    try {
+      await postDirectoryJson("/api/roles/revoke", {
+        target_user_id: Number(roleTargetUser.value),
+        role_key: roleKey.value,
+        scope_type: roleScopeType.value,
+        scope_id: Number(roleScopeId.value),
+      });
+      managementStatus(roleMessage, "角色已撤销。", "success");
+      await refreshRoleMembers();
+    } catch (error) {
+      managementStatus(roleMessage, error instanceof Error ? error.message : "角色撤销失败。", error?.status === 401 ? "warning" : "error");
+    } finally {
+      updateRoleOptions();
+    }
+  });
+
+  delegationScopeType.addEventListener("change", async () => {
+    refreshResourceOptions(delegationScopeType.value, delegationScopeId);
+    await refreshDelegationMembers();
+    updateDelegationPermissions();
+  });
+  delegationScopeId.addEventListener("change", async () => {
+    await refreshDelegationMembers();
+    updateDelegationPermissions();
+  });
+  delegationForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!delegationForm.reportValidity()) return;
+    const startsAt = new Date(delegationStart.value).getTime();
+    const expiresAt = new Date(delegationExpiry.value).getTime();
+    if (!Number.isFinite(startsAt) || !Number.isFinite(expiresAt) || expiresAt <= startsAt) {
+      managementStatus(delegationMessage, "请设置有效的开始时间和到期时间。", "error");
+      return;
+    }
+    const button = delegationForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await postDirectoryJson("/api/delegations", {
+        delegatee_id: Number(delegationTargetUser.value),
+        permission_key: delegationPermission.value,
+        scope_type: delegationScopeType.value,
+        scope_id: Number(delegationScopeId.value),
+        starts_at: startsAt,
+        expires_at: expiresAt,
+      });
+      delegations = await managementGet("/api/delegations").then((result) => result.delegations || []);
+      await renderDelegations();
+      managementStatus(delegationMessage, "代理授权已创建。", "success");
+    } catch (error) {
+      managementStatus(delegationMessage, error instanceof Error ? error.message : "创建代理授权失败。", error?.status === 401 ? "warning" : "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  managerScopeId.addEventListener("change", refreshManagerTargets);
+  managerTargetUser.addEventListener("change", refreshManagerTargets);
+  document.querySelector("#manager-change-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    const targetId = Number(managerTargetUser.value);
+    const managerId = managerNewManager.value ? Number(managerNewManager.value) : null;
+    try {
+      await managementPatch(`/api/users/${encodeURIComponent(targetId)}/manager`, {
+        manager_id: managerId,
+        clear_manager: managerId == null,
+        reason: managerReason.value.trim(),
+      });
+      managementStatus(managerMessage, "直属上级已调整，审计事件已由服务端写入。", "success");
+      await refreshManagerTargets();
+    } catch (error) {
+      managementStatus(managerMessage, error instanceof Error ? error.message : "直属上级调整失败。", error?.status === 401 ? "warning" : "error");
+    }
+  });
+
+  void initializeManagement();
+}

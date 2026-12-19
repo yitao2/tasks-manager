@@ -29,7 +29,7 @@ fn render_page(
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
-                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" {
+                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" || active == "admin-users" {
                     <script type="module" src=(TASKS_JS)></script>
                 }
                 topcoat::runtime::script()
@@ -281,6 +281,104 @@ fn render_page(
                                 <p class="directory-hint">
                                     "当前提供只读通知列表；已读操作将在写请求安全校验接入后开放。"
                                 </p>
+                            </section>
+                        } else if active == "admin-users" {
+                            <section id="admin-management" class="reports-panel">
+                                <p id="admin-message" class="dashboard-message" role="status" aria-live="polite">
+                                    "正在读取当前用户的管理权限…"
+                                </p>
+                                <section class="detail-card">
+                                    <h2>"团队与项目角色管理"</h2>
+                                    <p class="directory-hint">"角色授予必须遵循经理→主管→组长→成员的逐级规则；项目成员角色只管理项目成员资格，不会创建账号。服务端会重新校验授权范围。"</p>
+                                    <form id="role-management-form" class="task-create-form">
+                                        <label class="task-form-field">
+                                            <span>"资源类型"</span>
+                                            <select id="role-scope-type">
+                                                <option value="team">"团队"</option>
+                                                <option value="project">"项目"</option>
+                                            </select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"资源范围"</span>
+                                            <select id="role-scope-id" required></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"目标成员"</span>
+                                            <select id="role-target-user" required></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"角色"</span>
+                                            <select id="role-key" required></select>
+                                        </label>
+                                        <button type="submit" id="role-grant-button">"授予角色"</button>
+                                        <button type="button" id="role-revoke-button">"撤销角色"</button>
+                                    </form>
+                                    <p id="role-management-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                </section>
+                                <section class="detail-card">
+                                    <h2>"临时代理授权"</h2>
+                                    <p class="directory-hint">"只能委派本人直接持有且允许代理的权限；代理人必须属于相同团队或项目。权限范围、有效期和撤销由服务端校验。"</p>
+                                    <form id="delegation-management-form" class="task-create-form">
+                                        <label class="task-form-field">
+                                            <span>"资源类型"</span>
+                                            <select id="delegation-scope-type">
+                                                <option value="team">"团队"</option>
+                                                <option value="project">"项目"</option>
+                                            </select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"资源范围"</span>
+                                            <select id="delegation-scope-id" required></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"代理人"</span>
+                                            <select id="delegation-target-user" required></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"委派权限"</span>
+                                            <select id="delegation-permission" required></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"开始时间"</span>
+                                            <input id="delegation-start" type="datetime-local" required>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"到期时间"</span>
+                                            <input id="delegation-expiry" type="datetime-local" required>
+                                        </label>
+                                        <button type="submit" id="delegation-create-button">"创建代理授权"</button>
+                                    </form>
+                                    <p id="delegation-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                    <ol id="delegation-list" class="history-list"></ol>
+                                </section>
+                                <section id="manager-management" class="detail-card" hidden="hidden">
+                                    <h2>"直属上级维护"</h2>
+                                    <p class="directory-hint">"仅系统管理员可调整汇报链；服务端会执行环检测并将变更与审计事件原子提交。"</p>
+                                    <form id="manager-change-form" class="task-create-form">
+                                        <label class="task-form-field">
+                                            <span>"团队范围"</span>
+                                            <select id="manager-scope-id" required></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"目标成员"</span>
+                                            <select id="manager-target-user" required></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"新的直属上级（可清空）"</span>
+                                            <select id="manager-new-manager"></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"调整原因"</span>
+                                            <input id="manager-change-reason" type="text" maxlength="500" required>
+                                        </label>
+                                        <button type="submit">"保存直属上级"</button>
+                                    </form>
+                                    <p id="manager-change-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                </section>
+                                <section class="detail-card">
+                                    <h2>"账号创建"</h2>
+                                    <p class="directory-hint">"账号创建、初始凭据签发和首次改密尚未开放。必须先完成 Workers KDF 资源验证与正式认证路由，不使用模拟身份、明文密码或临时弱哈希绕过门禁。"</p>
+                                </section>
                             </section>
                         } else if active == "reports" {
                             <section id="reports" class="reports-panel">

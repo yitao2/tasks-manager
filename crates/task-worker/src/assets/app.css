@@ -902,3 +902,22 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* 账号与权限管理表单。 */
+#admin-management .detail-card {
+  display: grid;
+  gap: 12px;
+}
+
+#admin-management .detail-card h2 {
+  margin-bottom: 0;
+}
+
+#admin-management .task-create-form button {
+  justify-self: start;
+}
+
+#admin-management .history-list {
+  margin-top: 10px;
+}
