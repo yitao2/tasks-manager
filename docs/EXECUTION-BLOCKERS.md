@@ -387,3 +387,10 @@
 - 复核发现团队成员 API 返回当前团队子集，而 manager_id 表示用户级汇报关系；直属上级不在当前团队目录中可能是合法跨团队关系，不能直接计为无效引用。
 - 前端已将目录外上级与自指关系分开提示，避免管理员收到错误的“无效引用”告警；循环/孤立节点仍单独计数并展示。
 - JavaScript 与 UI smoke 已同步修改；当前 SHA 尚无完整 Worker/Wrangler smoke 结果。无 Rust 修改、无远程 KDF/D1、无 Cloudflare 部署。
+
+### BLK-022 补充：通知收件人边界测试扩展（2026-12-19）
+
+- `test_task_event_notifications.py` 新增两项 SQLite 回归：汇报链上级和 task_collaborators 不会因普通进展事件被隐式通知；archived 用户不会收到新通知。
+- 测试文件提交：`92c2d9665582ba753685a98a5aec93a791856621`。当前 Product Core CI 尚未对新 SHA 运行；不得将新增测试标记为已通过。
+- 后续文档同步提交后，PR #1 head 为 `3cd32a6afbd0c0aebeb2aaf8e5e232b0103d20b3`，对应 pull_request workflow runs 为空。继续开发不依赖 CI 的工作；不再尝试临时 PR 触发。
+- 本批没有 Rust 源码变更；没有远程 KDF、远程 D1 或 Cloudflare 部署。
