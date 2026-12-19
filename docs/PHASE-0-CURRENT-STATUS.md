@@ -229,3 +229,8 @@ CI 证据：
 
 - 已冻结 `due_date_from` / `due_date_to` 的闭区间契约、NULL 日期语义、真实公历校验、参数化 SQL 位置和 UI 分页行为，详见 `TASK-LIST-DUE-DATE-FILTER-SPEC.md` 与 Web UI Spec 6.15。
 - BLK-032 是当前未实现功能项；需要 Rust 工具链恢复后实施，期间继续推进其他可独立事项。
+
+### 2026-12-19 备份 manifest 和密钥路径复核
+
+- manifest verifier 已收紧为严格 12 个白名单字段；未知/重复/缺失/非规范值均拒绝。
+- 测试覆盖备份输出目录中的私钥在 Wrangler 调用前被拒绝，以及未知 manifest 字段拒绝；本地镜像 mock 全套回归通过。
