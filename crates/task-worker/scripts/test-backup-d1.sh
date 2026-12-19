@@ -106,6 +106,7 @@ grep -q '^encryption_verified=true$' "$manifest_file"
 
 # alpha backend 必须 fail closed，且不能调用 export。
 alpha_dir="$test_root/alpha"
+mkdir -p "$alpha_dir"
 if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" MOCK_D1_VERSION=alpha \
   AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$alpha_dir" \
   CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/alpha.log" 2>&1; then
@@ -115,8 +116,21 @@ fi
 ! grep -q '^d1 export ' "$trace"
 [[ -z "$(find "$alpha_dir" -name '*.sql.age' -print -quit)" ]]
 
+# 无 Time Travel bookmark 时必须在导出前拒绝。
+bookmark_dir="$test_root/no-bookmark"
+mkdir -p "$bookmark_dir"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" MOCK_D1_NO_BOOKMARK=1 \
+  AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$bookmark_dir" \
+  CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/bookmark.log" 2>&1; then
+  printf 'Expected a missing Time Travel bookmark to be rejected.\n' >&2
+  exit 1
+fi
+! grep -q '^d1 export ' "$trace"
+[[ -z "$(find "$bookmark_dir" -name '*.sql.age' -print -quit)" ]]
+
 # 无法解密/哈希不一致时，不得保留产物。
 tampered_dir="$test_root/tampered"
+mkdir -p "$tampered_dir"
 if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" MOCK_AGE_TAMPER=1 \
   AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$tampered_dir" \
   CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/tampered.log" 2>&1; then
