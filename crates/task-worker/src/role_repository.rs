@@ -196,7 +196,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
         let now = D1Type::Text(now_value.as_str());
 
         let mut sql = String::from(
-            "UPDATE user_roles SET revoked_at = ? WHERE user_id = ? AND role_id = ? AND scope_type = ? AND scope_id = ? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM users WHERE id = ? AND status = 'active') ",
+            "UPDATE user_roles SET revoked_at = ?, revoked_by = ? WHERE user_id = ? AND role_id = ? AND scope_type = ? AND scope_id = ? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM users WHERE id = ? AND status = 'active') ",
         );
         sql.push_str(guard);
         let mut statement = db.prepare(&sql);
@@ -204,6 +204,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
             "team_member" | "team_leader" | "team_supervisor" => statement
                 .bind_refs([
                     &now,
+                    &actor,
                     &target,
                     &role,
                     &scope_type,
@@ -219,6 +220,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
             "project_member" => statement
                 .bind_refs([
                     &now,
+                    &actor,
                     &target,
                     &role,
                     &scope_type,
@@ -230,7 +232,7 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
                 ])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             "team_manager" | "project_leader" => statement
-                .bind_refs([&now, &target, &role, &scope_type, &scope_id, &actor, &actor])
+                .bind_refs([&now, &actor, &target, &role, &scope_type, &scope_id, &actor, &actor])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             _ => return Err(RoleManagementRepositoryError::Conflict),
         };

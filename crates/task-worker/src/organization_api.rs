@@ -13,9 +13,15 @@ use crate::{
     authorization_repository::D1AuthorizationRepository,
     identity_repository::authenticate_current_session,
     manager_repository::D1ManagerChangeRepository,
+    membership_repository::D1MembershipRepository,
 };
-use teamwork_identity_application::manager_management::{ManagerChangeError, ManagerChangeService};
-use teamwork_identity_domain::SessionPurpose;
+use teamwork_identity_application::{
+    manager_management::{ManagerChangeError, ManagerChangeService},
+    membership_management::{
+        MembershipManagementError, MembershipManagementService, MembershipRecord,
+    },
+};
+use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
 use teamwork_identity_domain::account::ManagerRelationError;
 use web_time::{SystemTime, UNIX_EPOCH};
 
@@ -619,4 +625,242 @@ pub async fn change_user_manager(
             Ok(manager_change_error(status, code))
         }
     }
+}
+
+
+/// 成员关系变更响应。
+#[derive(Debug, Serialize)]
+pub struct MembershipMutationResponse {
+    /// 请求是否成功。
+    pub ok: bool,
+    /// 稳定错误标识。
+    pub error: Option<&'static str>,
+    /// 成员关系所属资源类型。
+    pub scope_type: Option<&'static str>,
+    /// 团队或项目 ID。
+    pub scope_id: Option<i64>,
+    /// 成员用户 ID。
+    pub user_id: Option<i64>,
+    /// 成员关系当前状态。
+    pub status: Option<&'static str>,
+    /// 最近一次加入时间。
+    pub joined_at: Option<i64>,
+    /// 最近一次退出时间。
+    pub left_at: Option<i64>,
+}
+
+fn membership_mutation_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<MembershipMutationResponse>) {
+    (
+        status,
+        Json(MembershipMutationResponse {
+            ok: false,
+            error: Some(error),
+            scope_type: None,
+            scope_id: None,
+            user_id: None,
+            status: None,
+            joined_at: None,
+            left_at: None,
+        }),
+    )
+}
+
+fn membership_mutation_success(
+    record: MembershipRecord,
+) -> (StatusCode, Json<MembershipMutationResponse>) {
+    let (scope_type, scope_id) = match record.scope {
+        ResourceScope::Team(id) => ("team", id),
+        ResourceScope::Project(id) => ("project", id),
+        ResourceScope::Global => unreachable!("成员关系不允许 Global Scope"),
+    };
+    (
+        StatusCode::OK,
+        Json(MembershipMutationResponse {
+            ok: true,
+            error: None,
+            scope_type: Some(scope_type),
+            scope_id: Some(scope_id),
+            user_id: Some(record.user_id),
+            status: Some(record.status.as_str()),
+            joined_at: Some(record.joined_at),
+            left_at: record.left_at,
+        }),
+    )
+}
+
+async fn mutate_membership(
+    cx: &Cx,
+    scope: ResourceScope,
+    target_user_id: i64,
+    add: bool,
+) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
+    let actor_id = match current_user_id(cx).await {
+        Ok(Some(user_id)) => user_id,
+        Ok(None) => {
+            return Ok(membership_mutation_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(membership_mutation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    let mut service = MembershipManagementService::new(
+        D1AuthorizationRepository::new(cx),
+        D1MembershipRepository::new(cx),
+    );
+    let now = now_ms();
+    let result = match (scope, add) {
+        (ResourceScope::Team(team_id), true) => {
+            service.add_team_member(actor_id, team_id, target_user_id, now).await
+        }
+        (ResourceScope::Team(team_id), false) => {
+            service.remove_team_member(actor_id, team_id, target_user_id, now).await
+        }
+        (ResourceScope::Project(project_id), true) => {
+            service.add_project_member(actor_id, project_id, target_user_id, now).await
+        }
+        (ResourceScope::Project(project_id), false) => {
+            service.remove_project_member(actor_id, project_id, target_user_id, now).await
+        }
+        (ResourceScope::Global, _) => {
+            return Ok(membership_mutation_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_membership_scope",
+            ));
+        }
+    };
+    match result {
+        Ok(record) => Ok(membership_mutation_success(record)),
+        Err(error) => {
+            let (status, code) = match error {
+                MembershipManagementError::InvalidIdentifier => {
+                    (StatusCode::BAD_REQUEST, "invalid_membership_request")
+                }
+                MembershipManagementError::Forbidden => {
+                    (StatusCode::FORBIDDEN, "permission_denied")
+                }
+                MembershipManagementError::InvalidAuthorizationContext
+                | MembershipManagementError::NotFoundOrConflict => {
+                    (StatusCode::NOT_FOUND, "membership_not_found")
+                }
+                MembershipManagementError::StorageUnavailable => (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "organization_service_unavailable",
+                ),
+            };
+            Ok(membership_mutation_error(status, code))
+        }
+    }
+}
+
+/// 将用户加入或重新加入团队；不会自动授予团队角色或恢复项目关系。
+#[route(PUT "/api/teams/{team_id}/members/{user_id}")]
+pub async fn add_team_member(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
+    let team_id = match path_param::<TeamId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_mutation_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_team_id",
+            ));
+        }
+    };
+    let user_id = match path_param::<UserId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_mutation_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_user_id",
+            ));
+        }
+    };
+    mutate_membership(cx, ResourceScope::Team(team_id), user_id, true).await
+}
+
+/// 将用户移出团队，并在同一数据库语句内级联终止其全部项目 Scope 授权。
+#[route(DELETE "/api/teams/{team_id}/members/{user_id}")]
+pub async fn remove_team_member(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
+    let team_id = match path_param::<TeamId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_mutation_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_team_id",
+            ));
+        }
+    };
+    let user_id = match path_param::<UserId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_mutation_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_user_id",
+            ));
+        }
+    };
+    mutate_membership(cx, ResourceScope::Team(team_id), user_id, false).await
+}
+
+/// 将已加入所属团队的用户加入或重新加入项目。
+#[route(PUT "/api/projects/{project_id}/members/{user_id}")]
+pub async fn add_project_member(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
+    let project_id = match path_param::<ProjectId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_mutation_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_project_id",
+            ));
+        }
+    };
+    let user_id = match path_param::<UserId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_mutation_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_user_id",
+            ));
+        }
+    };
+    mutate_membership(cx, ResourceScope::Project(project_id), user_id, true).await
+}
+
+/// 将用户移出项目并终止该项目 Scope 下的角色与代理授权。
+#[route(DELETE "/api/projects/{project_id}/members/{user_id}")]
+pub async fn remove_project_member(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
+    let project_id = match path_param::<ProjectId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_mutation_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_project_id",
+            ));
+        }
+    };
+    let user_id = match path_param::<UserId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_mutation_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_user_id",
+            ));
+        }
+    };
+    mutate_membership(cx, ResourceScope::Project(project_id), user_id, false).await
 }

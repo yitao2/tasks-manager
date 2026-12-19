@@ -805,7 +805,7 @@ Commit message：
 3. 任务授权修复：项目成员失效后的状态变更校验、直属上级变更原因服务端校验（BLK-026/027）。
 4. 任务列表查询契约：本人相关任务 `mine_only` 与 priority 服务端过滤（BLK-024/025）。
 5. 统计和运维交付：CSV 导出、系统设置、备份/恢复（BLK-030/031）。
-6. 角色授予/撤销、直属上级维护、代理授权 UI；通知与统计 UI 的真实 Worker 验收。
+6. 成员管理 UI、角色授予/撤销、直属上级维护、代理授权 UI；通知与统计 UI 的真实 Worker 验收。
 7. 补齐跨用户/团队/项目集成测试、浏览器 E2E、认证/CSRF/Origin/限流/Session 安全回归。
 8. 20–100 人负载、Cloudflare Free 配额、备份恢复演练、运维手册和最终发布验收。
 
@@ -909,10 +909,11 @@ Commit message：
 - 回归增加 unknown-field 与 duplicate-field 测试；备份测试增加 identity 位于 BACKUP_DIR 内的拒绝和 Wrangler 未被调用断言。
 - 当前本地镜像 `bash -n` + mock 全套测试通过；未执行真实 D1 export 或 Age crypto。
 
-### 10.46 2026-12-19 本地 D1 恢复演练失败清理修复
+### 10.46 2026-12-19 团队/项目成员生命周期 API 与级联授权撤销
 
-- 复核 `restore-d1-local.sh` 后发现 `KEEP_LOCAL_RESTORE=yes` 原本可能在 SQL 导入或恢复后 schema 查询失败时保留部分数据库；修复为只有导入和恢复后查询都成功，才将 `restore_success` 置为 1 并允许保留。
-- 将 EXIT trap 注册提前到恢复目录权限设置和 persist 子目录创建之前；任一步失败都删除本轮临时 D1 store 和 SQL 明文，且不会修改调用者传入的临时父目录权限。
-- `test-restore-d1-local.sh` 增加 `KEEP_LOCAL_RESTORE=yes` + 模拟导入失败的回归，要求临时目录为空。
-- 本地此前重建的测试镜像运行过备份/恢复 mock 两组脚本并返回 PASS；镜像不是 GitHub 当前文件的自动同步副本，不能作为当前仓库精确测试证据。当前 SHA 的正式验证仍以 GitHub Actions 为准。
-- Worker Product CI 已加入 backup 和 local restore 两组测试步骤；当前 head 仍需取得新的 Actions run。未连接 Cloudflare、未执行远程 D1 export/restore、未部署或开放公网。
+- 新增 `team:manage_members`（仅 team_manager/team_supervisor/team_leader），普通管理者只能管理自己的直属下级；项目成员管理沿用 `project:manage_members`，并要求操作者保有目标项目所属团队成员资格。
+- 新增 `MembershipManagementService`、D1 Repository、四个 PUT/DELETE Worker 路由，以及独立 SQL 文件；加入/重新加入只操作 membership，不自动授予角色或恢复任何旧授权。
+- Migration 0010 增加 joined_by/left_by/revoked_by 审计字段和触发器；Project 移除撤销目标 project Scope 的全部有效角色、目标用户作为 delegator/delegatee 的代理；Team 移除级联停用该用户在下属项目中的 membership，并撤销 Team + Project Scope 授权。级联事件和审计由同一语句触发，失败时随语句回滚。
+- 新增 SQLite 回归覆盖成员权限、直属汇报关系、管理员路径、幂等加入/移除、重新加入不恢复旧授权、跨项目隔离、代理双方撤销、审计 append-only 和回滚；Worker smoke 增加四条成员写 API 的未认证探针。
+- 当前仅完成代码与静态规格更新；本轮尚未在本地运行 Rustfmt、Worker Wasm、Clippy、SQLite/Python 测试或 Wrangler smoke。GitHub Actions 当前 head 验收结果仍待确认；真实 Session E2E 和成员管理 UI 未完成。
+- 本功能按一个可独立验收的小功能点合并为单个 `feat:` 提交，不把应用层、仓储、迁移、API、测试拆成多个提交。

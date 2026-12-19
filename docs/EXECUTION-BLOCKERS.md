@@ -457,7 +457,7 @@
 - 回归：应用层测试覆盖缺失、空字符串、空白字符、前后空格裁剪、恰好 500 UTF-8 字节、501 字节拒绝及多字节中文边界。
 - 状态：API、应用服务和单元测试均已实现，不再是待修复代码卡点；当前 SHA CI 未取得结果由 BLK-022 单独跟踪。
 
-### BLK-028：团队/项目成员关系缺少独立增删 API（功能缺口，待实施）
+### BLK-028：团队/项目成员关系生命周期 API 与级联授权撤销（核心实现已落地，待验收）
 
 - 等级：B1（组织管理交付缺口，不需要用户决策）
 - 对照：产品主计划 ORG-04 要求团队成员加入/移除；ORG-07 要求项目成员邀请已有用户、设置项目角色和移除。
@@ -469,8 +469,11 @@
 - 实施规格：新增 [组织成员关系管理 Spec](ORGANIZATION-MEMBERSHIP-MANAGEMENT-SPEC.md)，包含 API、管理权限矩阵、成员移除原子操作、重新加入语义、审计与并发测试要求。方案采用新增 team-scope `team:manage_members`，仅授予 manager/supervisor/leader 层级角色，并强制直属下级校验；项目成员沿用既有 `project:manage_members`。
 - 影响：当前只能通过账号创建流程建立新账号的初始团队成员关系；已有账号不能被独立加入/移出团队或项目，项目成员管理尚未形成闭环。
 - 测试要求：跨团队/跨项目越权、重复加入、重复移除、角色与成员关系分离、成员移除后角色/代理永久失效、重新加入不恢复历史授权、团队移除级联所有下属项目、任务历史保留与访问撤销、并发成员状态变化和 D1 批次失败回滚。
-- 当前限制：新增 API/应用服务需要 Rust 实现；当前执行环境无 Rust 工具链，不能提交未经 Rustfmt 的 Rust 代码。先登记并继续不依赖该工作项的审查；后续与 BLK-026/027 在有工具链时集中实施。
-- 状态：规格已形成，代码待实施；无用户决策项。
+- 当前实现：新增 `MembershipManagementService`、D1 成员关系仓储、四个 PUT/DELETE Worker 路由和独立参数化 SQL。团队管理校验 `team:manage_members` + 直属汇报关系；项目管理校验 `project:manage_members` + 操作者 team/project 成员资格；项目加入同时要求目标用户仍是所属团队成员。
+- 级联语义：成员状态触发器在同一 SQLite/D1 语句事务中，永久撤销目标 Scope 的 user_roles 和目标用户作为 delegator/delegatee 的 permission_delegations；团队移除级联关闭所属全部项目成员关系；代理撤销写入 append-only `permission_delegation_events`，成员操作写入 append-only audit_logs。重新加入不恢复旧角色、代理或项目关系。
+- 回归：新增迁移/SQL 测试覆盖四种角色层级、管理员绕过、直属下级限制、项目 team membership、重复加入/移除、inactive 账号拒绝、角色/代理双向撤销、重新加入不恢复历史授权、失败审计回滚和事件 append-only；Worker smoke 增加四个写路由的未认证 401 探针。
+- 待验收：执行 `cargo fmt --all -- --check`、Worker Wasm check、Clippy、完整 SQLite/Python 测试及 Wrangler smoke；再补真实 Session 浏览器 E2E 和成员管理 UI。当前执行容器无 Rust 工具链，不能声称 Rustfmt/Worker CI 已通过。
+- 状态：核心 API、D1 授权级联与回归代码已实现；CI/真实 Session E2E/管理 UI 尚待完成，不关闭发布门禁；无用户决策项。
 
 
 ### BLK-022 补充：当前分支 UI 静态验收复核（2026-12-19）
@@ -509,7 +512,7 @@
 - 恢复边界：Time Travel restore 是破坏性原地覆盖，会取消正在执行的查询/事务；生产恢复必须在独立 CLI 维护窗口执行，事先记录当前 bookmark，由操作者/复核者确认，恢复后核对 migration ledger、身份/组织/任务/通知/审计关系。SQL 备份优先导入独立 D1 做验证；切换生产绑定、创建远程 D1、远程 migration 和部署分别需要单独授权。
 - 实施规格：`docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
 - 剩余测试：用真实 Age identity 在受控环境执行加密/解密验证；本地 D1 从空库 migration、合成数据 export/import 到独立库并比对关键关系；真实 D1 production backend 与 Time Travel 检查尚未执行。
-- 状态：加密导出辅助脚本、独立密文核验器、仅使用 `--local` 的隔离恢复脚本已实现；仅在导入及恢复后 schema 查询成功时才保留本地 store，失败路径（包括 KEEP_LOCAL_RESTORE=yes）由 EXIT trap 清理，mock 回归已接入 CI；设置 UI、只读状态 API、manifest/runbook、密文独立存储和真实 Wrangler 本地 D1 restore drill 待完成。远程 D1 export/restore 尚未执行。
+- 状态：加密导出辅助脚本、独立密文核验器、仅使用 `--local` 的隔离恢复脚本及 mock 回归已提交并接入 CI；设置 UI、只读状态 API、manifest/runbook、密文独立存储和真实 Wrangler 本地 D1 restore drill 待完成。远程 D1 export/restore 尚未执行。
 
 ### BLK-032：我的任务列表缺少截止日期筛选（待实现）
 

@@ -110,6 +110,10 @@ POST|/api/roles/grant|{"target_user_id":1,"role_key":"team_lead","scope_type":"t
 POST|/api/roles/revoke|{"target_user_id":1,"role_key":"team_lead","scope_type":"team","scope_id":1}
 POST|/api/delegations|{"delegatee_id":2,"permission_key":"task:manage","scope_type":"team","scope_id":1,"starts_at":1,"expires_at":2}
 POST|/api/delegations/revoke|{"delegation_id":1}
+PUT|/api/teams/10/members/20|{}
+DELETE|/api/teams/10/members/20|{}
+PUT|/api/projects/100/members/20|{}
+DELETE|/api/projects/100/members/20|{}
 API_PROBES
 
 manager_api_status="$(curl --silent --output "$state_dir/api-probe.json" --write-out "%{http_code}" \

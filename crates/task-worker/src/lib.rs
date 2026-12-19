@@ -12,6 +12,7 @@ mod delegation_repository;
 /// D1 身份与 Session 访问适配器。
 pub mod identity_repository;
 /// D1 直属上级变更与审计仓储。
+mod membership_repository;
 pub mod manager_repository;
 /// D1 角色授予与撤销仓储。
 pub mod role_repository;
