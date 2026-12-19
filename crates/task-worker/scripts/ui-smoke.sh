@@ -898,6 +898,8 @@ done
 
 browser_admin_token="$(cat "$state_dir/smoke-browser-admin.token")"
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
-node "$(dirname "$0")/browser-logout-smoke.mjs" "$base_url" "$browser_admin_token"
+# Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
+browser_base_url="http://localhost:${port}"
+node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token"
 
 echo "Topcoat SSR routes, hashed CSS/JS assets and authenticated browser logout passed local Wrangler smoke tests."

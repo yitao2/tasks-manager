@@ -5,8 +5,12 @@ import { chromium } from "playwright";
 const [baseUrl, adminToken] = process.argv.slice(2);
 assert.ok(baseUrl, "必须传入本地 Wrangler Worker URL");
 assert.ok(adminToken, "必须传入仅供本地 smoke 的管理员 Session Token");
+assert.equal(new URL(baseUrl).hostname, "localhost", "浏览器 smoke 必须使用 Secure Cookie 可信的 localhost origin");
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
+});
 try {
   const context = await browser.newContext();
   await context.addCookies([
