@@ -365,15 +365,13 @@
 - 认证/KDF、真实账号创建仍是独立产品门禁；新 SHA 的 Workers 远程 KDF 测试须另行明确授权。未部署 Cloudflare、未迁移远程 D1、未开放公网入口。
 
 
-### BLK-024：我的任务列表缺少“本人相关任务”服务端过滤（待修复）
+### BLK-024：我的任务服务端本人相关过滤（已实现，待最新 CI 验收）
 
-- 等级：B1（页面语义与查询契约不一致）
-- 发现：`/my-tasks` 页面说明定义为“分配给自己和由自己创建的任务”；前端当前请求 `POST /api/tasks/query` 时将 `assignee_id` 固定传为 `null`。
-- 当前 SQL `task_list.sql` 仅在 `assignee_id` 非空时过滤负责人；为空时返回当前用户 RBAC Scope 内全部可见任务。`test_task_list_scope.py` 也明确验证了团队读取者可看到授权团队内全部任务。因此当前页面可能把团队内其他成员的任务显示在“我的任务”列表中。
-- 修复方向：为任务列表查询增加明确的服务端 `mine_only` 语义，过滤条件为 `assignee_id = 当前 Session 用户 OR creator_id = 当前 Session 用户`；团队/项目/状态/游标条件继续由 SQL 组合过滤。不得在浏览器分页后过滤，也不得信任客户端传入 actor_id。
-- 测试要求：本人负责、本人成为创建人但由他人负责、仅属于团队可见范围的他人任务、跨团队/项目隔离、组合筛选和游标分页均需覆盖；现有团队 Scope 查询测试应保留其原有通用查询语义。
-- 当前执行环境没有 cargo/rustfmt，不能安全提交 Rust DTO/SQL 适配器变更；需在具备 Rust 工具链的环境先执行 `cargo fmt --all`，再运行 workspace tests/Clippy 与 Worker CI。该项不阻塞前端独立工作。
-
+- 原缺口：`/my-tasks` 需要同时展示当前 Session 用户负责或创建的任务，不能把整个可见团队/项目任务列表直接作为“我的任务”。
+- 当前实现：`TaskListQueryBody.mine_only` 为默认 false 的服务端布尔参数；handler 将其转换为 0/1，并绑定当前 Session 的 `user_id`，SQL 使用 `t.assignee_id = actor OR t.creator_id = actor`，再与原有 team/project/assignee/status/priority、RBAC Scope 及复合游标共同执行。客户端不能传 actor_id。
+- 回归：`test_task_list_scope.py` 覆盖本人创建但他人负责、本人与他人创建但本人负责、仅属于可见团队范围的他人任务排除，以及 mine_only + priority 跨页游标保持。
+- UI smoke 检查 `mine_only: true`，确保“我的任务”页显式使用本人过滤。相关功能已实现，当前 head 的 Product Core / Worker CI 仍需触发验证。
+- 状态：代码与 SQL 测试用例已补齐；不再作为未实现功能卡点。运行时验收受 BLK-022 当前 SHA Actions 缺失约束。
 
 ### BLK-022 补充：统计页面改进待当前 SHA Worker 验收（2026-12-19）
 
@@ -414,14 +412,12 @@
 - 已改为独立加载和局部错误提示；权限加载失败时前端清空权限快照并默认不显示可授权操作，服务端仍是最终 RBAC 边界。
 - JS V8 语法解析与静态断言待本轮提交后复核；当前 SHA 尚无 Worker/Wrangler smoke。无 Rust 修改、无远程 KDF/D1、无 Cloudflare 部署。
 
-### BLK-025：我的任务页面缺少优先级服务端筛选（待实现）
+### BLK-025：我的任务服务端优先级筛选（已实现，待最新 CI 验收）
 
-- 等级：B1（页面交付与查询契约不完整）
-- 发现：产品主计划要求 `/my-tasks` 支持状态、优先级、截止日期筛选；当前页面只有状态、团队和项目筛选，`task_list.sql` 与正式 Worker 查询 DTO 也没有 priority 条件。
-- 修复方向：在任务列表请求 DTO、应用服务/仓储绑定和 SQL 查询中增加受白名单约束的 priority 过滤；保持服务端过滤，并与 `mine_only`、team/project/status、复合游标组合。不能只在当前页或浏览器分页结果中过滤。
-- 测试要求：urgent/high/normal/low 四种合法值、非法值拒绝、空值不过滤、与 mine_only/团队/项目/状态组合，以及游标分页稳定性。
-- 依赖：与 BLK-024 同属任务列表查询契约升级；Rust 实现必须在具备 Rust 工具链的环境执行 `cargo fmt --all` 后提交，并运行 workspace tests/Clippy/Worker CI。
-- 当前不阻塞其他 UI、认证设计和测试工作；不得宣称优先级筛选已交付。
+- 原缺口：页面需要按 `urgent/high/normal/low` 筛选优先级，不能只在当前浏览器分页结果内过滤。
+- 当前实现：`TaskListQueryBody.priority` 接收可选字符串；Worker handler 仅允许 `urgent`、`high`、`normal`、`low`，非法值返回 400 `invalid_task_priority`；SQL 参数化应用 `t.priority = ?`，不动态拼接 SQL。
+- 回归：`test_task_list_scope.py` 覆盖四种合法优先级，并覆盖与 mine_only 和复合游标的组合；`ui-smoke.sh` 静态断言页面控件和请求参数存在。
+- 状态：服务端 DTO、白名单、SQL、UI 请求与 SQLite 测试用例已补齐；不再作为未实现功能卡点。运行时验收受 BLK-022 当前 SHA Actions 缺失约束。
 
 ### BLK-022 补充：当前 Worker UI 静态检查复核（2026-12-19）
 
@@ -496,13 +492,9 @@
 - 当前 head 的 `pull_request` 与 `push` workflow runs 仍为空。不得将旧 SHA 的 CI 结果当作当前 head 验收。
 - 本轮没有修改 Rust 源码；没有执行远程 KDF、远程 D1 migration、Cloudflare 部署或公网开放。
 
-### BLK-024 / BLK-025 当前代码复核（2026-12-19）
+### BLK-024 / BLK-025 状态更正（2026-12-19）
 
-- 复核基准：PR #1 当前 head `d39b0e878c2764fbd08175de6a705134bc815f00`。
-- `crates/task-worker/src/task_api.rs` 当前任务列表请求 DTO 未包含 `mine_only` 或 `priority`；`crates/task-domain/queries/task_list.sql` 仅按可选 `assignee_id` 过滤负责人，没有创建者 OR 条件，也没有 priority 条件。
-- `crates/task-worker/src/assets/tasks.js` 的“我的任务”请求仍将 `assignee_id` 设为 `null`；页面可显示任务优先级，但没有将优先级作为服务端列表过滤参数。
-- 因此 BLK-024（本人负责或本人创建）与 BLK-025（优先级筛选）在当前 head 仍未解决，不能因 UI 已展示优先级字段而标记完成。
-- 两项均需要同步修改 Rust 请求 DTO、参数绑定、SQL 和回归测试；当前执行容器仍无 `rustc`/`cargo`/`rustfmt`，暂不提交未经 Rustfmt 的 Rust 变更。先保持为 B1，继续推进其他独立工作。
+前述“待修复/待实现”状态已被后续实现覆盖。当前源码核查确认 mine_only、priority DTO、验证、SQL 和 SQLite 回归均已存在。两项转为实现完成，当前 SHA CI 仍由 BLK-022 单独跟踪；不要继续把两项列为未实现工作。
 
 ### BLK-030：统计 CSV 与审计列表/导出尚未实现（待实施）
 
@@ -528,3 +520,15 @@
 - 实施规格：`docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
 - 剩余测试：用真实 Age identity 在受控环境执行加密/解密验证；本地 D1 从空库 migration、合成数据 export/import 到独立库并比对关键关系；真实 D1 production backend 与 Time Travel 检查尚未执行。
 - 状态：加密导出辅助脚本、独立密文核验器与 mock 回归已提交并接入 CI；设置 UI、只读状态 API、manifest/runbook、密文独立存储、恢复工具与恢复演练待完成。远程 D1 export/restore 尚未执行。
+
+### BLK-032：我的任务列表缺少截止日期筛选（待实现）
+
+- 等级：B1（产品计划功能缺口，不需要用户决策）
+- 对照：产品主计划 `/my-tasks` 明确要求状态、优先级、截止日期筛选与稳定分页。
+- 当前证据：任务列表 DTO 目前包含 team/project/assignee/mine_only/status/priority/cursor/limit，没有截止日期过滤字段；`task_list.sql` 没有 `due_date` 查询谓词；`tasks.js` 中的日期输入仅用于任务创建表单，不是列表筛选控件。
+- 影响：mine_only、优先级筛选已补齐，但用户无法按截止日期范围缩小任务列表，主计划筛选能力仍不完整。
+- 推荐方案：新增可选 `due_date_from` / `due_date_to`（`YYYY-MM-DD`，两端可独立省略，均为闭区间）；Worker 必须校验真实公历日期及 from <= to，SQL 使用参数化 `due_date >= ?` / `due_date <= ?` 与现有 mine_only/team/project/status/priority、RBAC 和游标组合。设置日期过滤后，NULL due_date 记录不匹配；两个边界均为空时保持当前语义。
+- UI：在 /my-tasks 工具栏提供“截止日期从/至”两个 date input；变更时清除旧游标并从第一页重新查询，保留请求版本门控和错误隔离。
+- 测试：无过滤、仅 from、仅 to、闭区间、边界日期、无截止日期、非法闰年/日期、from > to、与 mine_only/priority/Scope/复合游标组合，以及 SQL 参数化/跨团队隔离。
+- 当前工具链限制：需要 Rust DTO、handler、SQL 与测试变更；先在具备 Rust 2024 工具链的环境运行 `cargo fmt --all`、workspace tests、Clippy，再由当前 SHA Worker CI 验收。此项不阻塞其他独立工作。
+- 状态：待实施；无用户决策项。
