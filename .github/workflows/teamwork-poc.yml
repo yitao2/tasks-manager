@@ -439,7 +439,9 @@ jobs:
           npx wrangler d1 execute DB --local --command "UPDATE poc_sessions SET expires_at_ms = 0 WHERE user_id = '42'"
           # 同一路由此前已用有效 Session B 验证身份；此处直接验证该 Session 过期后不再返回身份。
 
-          expired_session_status="$(curl --silent --show-error --output /tmp/teamwork-session-b-after-expire.html --write-out "%{http_code}" --max-time 10 \
+          # --disable 必须作为 curl 的第一个参数：忽略 runner 的 ~/.curlrc，
+          # 防止默认 fail 配置让预期的 404 以 curl 22 触发 set -e。
+          expired_session_status="$(curl --disable --silent --show-error --output /tmp/teamwork-session-b-after-expire.html --write-out "%{http_code}" --max-time 10 \
             --header "Cookie: $session_b" \
             http://127.0.0.1:8788/test/session)"
           if [ "$expired_session_status" = "200" ]; then
