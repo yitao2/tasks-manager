@@ -677,3 +677,14 @@ Commit message：
 - 当前 JS 完整脚本通过 V8 语法解析；路由模块树、crate 重导出、API smoke 覆盖、代理撤销权限门控、直属上级显式清空和重复提交防护均通过静态结构检查；新增 shell probe 片段通过 `bash -n`。
 - 上述静态检查不等于 Worker Wasm 编译、Rustfmt、Wrangler SSR smoke 或真实浏览器 E2E；本地执行环境没有 Rust toolchain，等待 CI 证据。
 - 临时创建 Draft PR #17（`ci/verify-product-20261219` → `main`）尝试触发同一代码快照的 PR workflows，但 Actions 没有产生新 runs；PR #17 已关闭，未合并。正式 PR #1 仍 Draft、未合并。
+
+
+### 10.23 2026-12-19 异步查询竞态修复批次
+
+- 对照当前 UI 行为审查异步请求生命周期，修复任务筛选快速切换时旧响应覆盖新结果的问题。
+- 为任务列表查询引入版本号；筛选条件变化时使旧版本失效，并在响应解析、异常处理阶段丢弃过期结果，保留最新筛选触发的重载。
+- 为账号管理团队成员目录、角色成员、代理成员和直属上级候选列表引入独立请求版本。通用成员查询在写入下拉选项之前执行版本回调，避免旧 Scope 的结果污染当前表单。
+- UI smoke 增加对应静态断言；最新完整 tasks.js 通过 V8 语法解析。没有修改 Rust 文件。
+- 代码提交：b23d9a0、7f5aa6e、233aa2f；测试提交：01571e5、9785d95、4850387；本节文档与主计划同步。
+- 当前分支最新 head 以 GitHub 为准；该批次仍未获得新 SHA 的 GitHub Actions Product Worker / Rustfmt 运行。未部署 Cloudflare，未执行远程 KDF 或 D1。
+- 下一执行项：继续补齐账号目录查询和账号生命周期接口前置审查；认证与凭据创建继续受 KDF 真实 Workers 测量及安全参数门禁约束；同时推进不依赖认证实现的 UI/测试工作。不得把静态检查视为 Worker 运行时验收。
