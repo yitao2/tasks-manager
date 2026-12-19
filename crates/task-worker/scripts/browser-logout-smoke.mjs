@@ -218,10 +218,9 @@ try {
     page.locator("#logout-button").click(),
   ]);
   assert.equal(logoutResponse.status(), 200, "退出接口必须成功");
-  const logoutBody = await logoutResponse.json();
-  assert.equal(logoutBody.ok, true);
-  assert.equal(logoutBody.error, null);
-
+  // The authenticated HTTP smoke already validates the complete JSON contract.
+  // Do not read this response body after the browser starts navigating: Chromium
+  // may discard the fetch body as the document unloads.
   await page.waitForURL(
     (url) => url.pathname === "/" && url.search === "",
     { waitUntil: "domcontentloaded" },
