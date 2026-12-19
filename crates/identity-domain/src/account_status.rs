@@ -91,10 +91,7 @@ pub fn decide_account_status_change(
     target: AccountStatusTarget,
     action: AccountStatusAction,
 ) -> Result<Option<AccountStatusChange>, AccountStatusPolicyError> {
-    if actor.user_id <= 0
-        || target.user_id <= 0
-        || target.auth_version < 0
-    {
+    if actor.user_id <= 0 || target.user_id <= 0 || target.auth_version < 0 {
         return Err(AccountStatusPolicyError::InvalidIdentifier);
     }
     if actor.status != UserStatus::Active {
@@ -248,10 +245,9 @@ mod tests {
             active_system_admin_count: 0,
             ..member_target()
         };
-        let change =
-            decide_account_status_change(admin(), target, AccountStatusAction::Enable)
-                .unwrap()
-                .unwrap();
+        let change = decide_account_status_change(admin(), target, AccountStatusAction::Enable)
+            .unwrap()
+            .unwrap();
 
         assert_eq!(change.new_status, UserStatus::Active);
         assert_eq!(change.new_auth_version, 5);
