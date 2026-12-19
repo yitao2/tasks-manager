@@ -246,3 +246,11 @@
 - 用户点击后显示确认框，向 POST /api/auth/logout 发送 same-origin 请求。只有 API 返回成功才跳转工作台；网络/D1/服务端失败时保留当前页面并通过 role=status 提示错误。
 - 本地 Worker smoke 用隔离 D1 中独立的第二个管理员 Session 启动 Chromium：确认按钮仅在已认证页面可见，确认退出触发 POST、返回成功、跳转首页、__Host-session Cookie 清除、旧 Session 后续 API 返回 401。
 - 该 E2E 使用本地合成 Session；不代表生产登录、密码 KDF 或 Session 签发已完成。真实浏览器登出 UI 行为与 Session 撤销顺序仍须按最新 Worker CI 验收结果更新状态。
+
+
+### 6.17 管理审计 CSV 浏览器下载验收
+
+- 系统管理员进入 `/admin/users` 后，只有获得 `audit:export` 的账号才能看到“导出筛选结果 CSV”入口。
+- 浏览器 E2E 选择 `account.disabled` 过滤条件并点击导出，必须产生真实下载事件；文件名匹配 `audit-log-{timestamp}.csv`，内容以 UTF-8 BOM 开始，列顺序固定，且结果包含对应过滤事件。
+- 下载文件不得包含 password/token/token_hash 等敏感凭据字段；导出完成后服务端必须追加 `audit.exported` 记录。
+- 该测试与后续登出 E2E 共用独立的合成管理员 Session，先完成审计导出，再验证登出、Cookie 清理与旧 Session 401。仅使用本地 Wrangler D1，不连接生产数据。

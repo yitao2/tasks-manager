@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const [baseUrl, adminToken] = process.argv.slice(2);
@@ -36,6 +37,57 @@ try {
   assert.equal(
     (await page.locator("#logout-button").innerText()).trim(),
     "退出登录",
+  );
+
+  // 管理员具备 audit:export；筛选导出应下载真实 CSV 文件而不是返回 JSON 错误。
+  const auditExportButton = page.locator("#audit-export-button");
+  await auditExportButton.waitFor({ state: "visible" });
+  await page.locator("#audit-action").selectOption("account.disabled");
+  const [auditDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    auditExportButton.click(),
+  ]);
+  assert.match(
+    auditDownload.suggestedFilename(),
+    /^audit-log-\\d+\\.csv$/,
+    "审计导出文件名必须符合受控命名格式",
+  );
+  const auditFilePath = await auditDownload.path();
+  assert.ok(auditFilePath, "浏览器必须实际接收到审计 CSV 文件");
+  const auditBytes = await readFile(auditFilePath);
+  assert.deepEqual(
+    auditBytes.subarray(0, 3),
+    Buffer.from([0xef, 0xbb, 0xbf]),
+    "CSV 必须包含 UTF-8 BOM",
+  );
+  const auditCsv = auditBytes.subarray(3).toString("utf8");
+  const auditLines = auditCsv.split("\\r\\n").filter(Boolean);
+  assert.equal(
+    auditLines[0],
+    "audit_id,created_at,actor_id,actor_name,action,target_type,target_id,summary,metadata_json",
+    "审计 CSV 必须使用固定列顺序",
+  );
+  assert.ok(
+    auditLines.slice(1).some((line) =>
+      line.includes("account.disabled") && line.includes("910000002")
+    ),
+    "按 account.disabled 过滤后应包含本轮账号禁用审计行",
+  );
+  assert.doesNotMatch(
+    auditCsv,
+    /password_hash|token_hash|raw_password|session_token/i,
+    "审计 CSV 不得包含凭据、Token 或 TokenHash 字段",
+  );
+
+  const exportAuditResponse = await page.request.get(
+    new URL("/api/admin/audit?action=audit.exported&limit=100", baseUrl).href,
+  );
+  assert.equal(exportAuditResponse.status(), 200);
+  const exportAuditBody = await exportAuditResponse.json();
+  assert.equal(exportAuditBody.ok, true);
+  assert.ok(
+    exportAuditBody.events.some((event) => event.action === "audit.exported"),
+    "成功导出 CSV 后必须追加 audit.exported 审计事件",
   );
 
   const [logoutResponse] = await Promise.all([
