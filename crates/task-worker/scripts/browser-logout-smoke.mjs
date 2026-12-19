@@ -49,7 +49,7 @@ try {
   ]);
   assert.match(
     auditDownload.suggestedFilename(),
-    /^audit-log-\\d+\\.csv$/,
+    /^audit-log-\d+\.csv$/,
     "审计导出文件名必须符合受控命名格式",
   );
   const auditFilePath = await auditDownload.path();
@@ -61,7 +61,7 @@ try {
     "CSV 必须包含 UTF-8 BOM",
   );
   const auditCsv = auditBytes.subarray(3).toString("utf8");
-  const auditLines = auditCsv.split("\\r\\n").filter(Boolean);
+  const auditLines = auditCsv.split("\r\n").filter(Boolean);
   assert.equal(
     auditLines[0],
     "audit_id,created_at,actor_id,actor_name,action,target_type,target_id,summary,metadata_json",
