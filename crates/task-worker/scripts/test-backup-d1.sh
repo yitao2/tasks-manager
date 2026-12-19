@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+backup_script="$script_dir/backup-d1.sh"
+repo_root="$(cd "$script_dir/../../.." && pwd -P)"
+test_root="$(mktemp -d)"
+trap 'rm -rf -- "$test_root"' EXIT
+
+mock_bin="$test_root/bin"
+backup_dir="$test_root/backups"
+mkdir -p "$mock_bin" "$backup_dir"
+
+cat >"$mock_bin/npx" <<'MOCK_NPX'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+[[ "$1" == "--no-install" && "$2" == "wrangler" ]]
+shift 2
+printf '%s\n' "$*" >>"${MOCK_WRANGLER_TRACE:?}"
+case "$*" in
+  "d1 info teamwork-test")
+    printf 'version: %s\n' "${MOCK_D1_VERSION:-production}"
+    ;;
+  "d1 time-travel info teamwork-test")
+    if [[ "${MOCK_D1_NO_BOOKMARK:-0}" == "1" ]]; then
+      printf 'No bookmark available\n'
+    else
+      printf "The current bookmark is '00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683'\n"
+    fi
+    ;;
+  "d1 migrations list teamwork-test --remote")
+    printf '0001_identity.sql applied\n0002_organization_rbac.sql applied\n'
+    ;;
+  *)
+    if [[ "$1" == "d1" && "$2" == "export" ]]; then
+      shift 2
+      database="$1"
+      shift
+      [[ "$database" == "teamwork-test" ]]
+      output=""
+      while [[ $# -gt 0 ]]; do
+        if [[ "$1" == "--output" ]]; then
+          output="$2"
+          shift 2
+        else
+          shift
+        fi
+      done
+      [[ -n "$output" ]]
+      printf 'CREATE TABLE users(id INTEGER PRIMARY KEY);\nINSERT INTO users VALUES (7);\n' >"$output"
+    else
+      printf 'Unexpected mocked Wrangler invocation: %s\n' "$*" >&2
+      exit 9
+    fi
+    ;;
+esac
+MOCK_NPX
+
+cat >"$mock_bin/age" <<'MOCK_AGE'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "$1" == "--recipient" ]]; then
+  [[ "$2" == "age1testrecipient" && "$3" == "--output" ]]
+  cp -- "$5" "$4"
+elif [[ "$1" == "--decrypt" ]]; then
+  [[ "$2" == "--identity" && -f "$3" ]]
+  if [[ "${MOCK_AGE_TAMPER:-0}" == "1" ]]; then
+    printf 'tampered backup payload\n'
+  else
+    cat -- "$4"
+  fi
+else
+  printf 'Unexpected mocked age invocation\n' >&2
+  exit 8
+fi
+MOCK_AGE
+
+chmod 700 "$mock_bin/npx" "$mock_bin/age"
+identity="$test_root/identity.key"
+printf 'MOCK AGE IDENTITY\n' >"$identity"
+chmod 600 "$identity"
+trace="$test_root/wrangler.trace"
+: >"$trace"
+
+run_backup() {
+  PATH="$mock_bin:$PATH" \
+    MOCK_WRANGLER_TRACE="$trace" \
+    AGE_RECIPIENT=age1testrecipient \
+    AGE_IDENTITY_FILE="$identity" \
+    BACKUP_DIR="$backup_dir" \
+    CONFIRM_D1_EXPORT_DOWNTIME=yes \
+    "$backup_script" teamwork-test
+}
+
+# 正常路径：导出、加密、解密校验、manifest 和明文清理。
+run_backup >"$test_root/success.log"
+encrypted_file="$(find "$backup_dir" -maxdepth 1 -name '*.sql.age' -print -quit)"
+manifest_file="$(find "$backup_dir" -maxdepth 1 -name '*.manifest.txt' -print -quit)"
+[[ -n "$encrypted_file" && -s "$encrypted_file" && -n "$manifest_file" ]]
+grep -q '^d1_backend=production$' "$manifest_file"
+grep -q '^time_travel_bookmark=00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683$' "$manifest_file"
+grep -q '^encryption_verified=true$' "$manifest_file"
+[[ "$(stat -c '%a' "$encrypted_file")" == "600" ]]
+[[ -z "$(find "$backup_dir" -maxdepth 2 -name '*.sql' -print -quit)" ]]
+[[ -z "$(find "$backup_dir" -mindepth 1 -maxdepth 1 -name '.backup-tmp.*' -print -quit)" ]]
+
+# alpha backend 必须 fail closed，且不能调用 export。
+alpha_dir="$test_root/alpha"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" MOCK_D1_VERSION=alpha \
+  AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$alpha_dir" \
+  CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/alpha.log" 2>&1; then
+  printf 'Expected alpha backend to be rejected.\n' >&2
+  exit 1
+fi
+! grep -q '^d1 export ' "$trace"
+[[ -z "$(find "$alpha_dir" -name '*.sql.age' -print -quit)" ]]
+
+# 无法解密/哈希不一致时，不得保留产物。
+tampered_dir="$test_root/tampered"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" MOCK_AGE_TAMPER=1 \
+  AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$tampered_dir" \
+  CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/tampered.log" 2>&1; then
+  printf 'Expected tampered encryption output to be rejected.\n' >&2
+  exit 1
+fi
+[[ -z "$(find "$tampered_dir" -name '*.sql.age' -print -quit)" ]]
+[[ -z "$(find "$tampered_dir" -name '.backup-tmp.*' -print -quit)" ]]
+
+# 备份目录位于仓库内时，必须在创建目录前拒绝。
+repo_backup_dir="$repo_root/.tmp-backup-test-$$"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" \
+  AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$repo_backup_dir" \
+  CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/repo-path.log" 2>&1; then
+  printf 'Expected repository backup path to be rejected.\n' >&2
+  exit 1
+fi
+[[ ! -e "$repo_backup_dir" ]]
+
+printf 'D1 encrypted backup script tests: PASS\n'
