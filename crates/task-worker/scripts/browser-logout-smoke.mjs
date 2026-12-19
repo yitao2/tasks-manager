@@ -223,6 +223,34 @@ try {
     assert.ok(!teamCandidateIds.includes(membershipOutsiderId),
       "团队候选列表不得包含非直属下级");
 
+    const managerSessionResponse = await managerPage.request.get(
+      new URL("/api/auth/session", baseUrl).href,
+    );
+    assert.equal(managerSessionResponse.status(), 200);
+    const managerSessionBody = await managerSessionResponse.json();
+    const managerPermissionsResponse = await managerPage.request.get(
+      new URL("/api/me/permissions", baseUrl).href,
+    );
+    assert.equal(managerPermissionsResponse.status(), 200);
+    const managerPermissionsBody = await managerPermissionsResponse.json();
+    const teamMembershipPermission = managerPermissionsBody.permissions.find(
+      (permission) => permission.permission_key === "team:manage_members"
+        && permission.scope_type === "team"
+        && permission.scope_id === membershipTeamId,
+    );
+    const candidateResponse = await managerPage.request.get(
+      new URL(`/api/teams/${membershipTeamId}/membership-candidates`, baseUrl).href,
+    );
+    assert.equal(candidateResponse.status(), 200);
+    const candidateBody = await candidateResponse.json();
+    const directCandidate = candidateBody.candidates.find(
+      (candidate) => candidate.id === membershipTargetId,
+    );
+    assert.equal(managerSessionBody.user.id, 910000005, "成员经理 Cookie 必须映射到合成经理账号");
+    assert.ok(teamMembershipPermission, "经理 Session 必须持有对应团队的 team:manage_members 权限");
+    assert.equal(directCandidate?.manager_id, 910000005,
+      "候选查询必须返回真实直属上级关系");
+
     await managerPage.locator("#team-membership-candidate").selectOption(String(membershipTargetId));
     const [teamAddResponse] = await Promise.all([
       managerPage.waitForResponse((response) =>
@@ -232,10 +260,24 @@ try {
       managerPage.locator("#team-membership-add-button").click(),
     ]);
     const teamAddBody = await teamAddResponse.json();
+    const membersAfterTeamAddResponse = await managerPage.request.get(
+      new URL(`/api/teams/${membershipTeamId}/members`, baseUrl).href,
+    );
+    const membersAfterTeamAddBody = membersAfterTeamResponse.ok()
+      ? await membersAfterTeamResponse.json()
+      : { status: membersAfterTeamResponse.status() };
+    const addDiagnosticContext = {
+      managerId: managerSessionBody.user.id,
+      managerPermission: teamMembershipPermission ?? null,
+      directCandidate,
+      candidates: candidateBody.candidates.map(({ id, manager_id }) => ({ id, manager_id })),
+      membershipResponse: teamAddBody,
+      membersAfterAttempt: membersAfterTeamAddBody.members?.map(({ id, user_id, status }) => ({ id, user_id, status })) ?? [],
+    };
     assert.equal(
       teamAddResponse.status(),
       200,
-      `直属下级加入团队必须成功；候选用户=${JSON.stringify(teamCandidateIds)}；响应=${JSON.stringify(teamAddBody)}`,
+      `直属下级加入团队必须成功：${JSON.stringify(addDiagnosticContext)}`,
     );
     assert.equal(teamAddBody.ok, true, JSON.stringify(teamAddBody));
     assert.equal(teamAddBody.status, "active", JSON.stringify(teamAddBody));
