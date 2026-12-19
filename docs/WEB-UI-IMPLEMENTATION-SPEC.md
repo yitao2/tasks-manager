@@ -165,7 +165,7 @@
 - `GET /tasks/{task_id}` 页面调用 `GET /api/tasks/{task_id}`，并行读取 `POST /api/tasks/events/query` 与 `POST /api/tasks/updates/query`，展示任务字段、事件时间线和进度历史。
 - 我的任务列表标题链接到任务详情页；任务 ID 从服务端列表结果生成，详情 API 仍重新执行 Session 和资源 Scope 检查。
 - 通知中心调用 `GET /api/notifications/unread-count` 与 `GET /api/notifications`，支持服务端游标分页，通知关联任务入口再次通过任务详情 API 做权限检查。
-- 通知当前为只读。单条已读/全部已读操作等待 CSRF/Origin 校验统一接入后再开放。
+- 通知中心已接通单条/全部已读 API 和 UI；SQLite 查询测试覆盖接收人隔离与幂等。Worker 本地 smoke 已定义跨站 Origin 403、同源无 Session 401 和未认证路由检查，但当前分支 HEAD 尚无对应 Actions 运行；真实 Session 浏览器 E2E 仍未完成。
 - 任务详情和通知数据使用 DOM textContent 写入，不把服务端字段拼接成 HTML。
 
 ### 6.7 本地 Wrangler 页面冒烟测试
