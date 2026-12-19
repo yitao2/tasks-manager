@@ -341,8 +341,10 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
       createMessage.textContent = "可自主创建，也可在服务端授权范围内指定团队成员为负责人。";
       createMessage.dataset.state = "info";
     } catch (error) {
-      createMessage.textContent = error instanceof Error ? error.message : "团队成员列表暂时不可用。";
-      createMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+      if (requestVersion === taskTargetsRequestVersion) {
+        createMessage.textContent = error instanceof Error ? error.message : "团队成员列表暂时不可用。";
+        createMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+      }
     }
   }
 
