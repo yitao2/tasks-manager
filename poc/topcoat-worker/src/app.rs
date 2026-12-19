@@ -1,5 +1,5 @@
 use serde::Deserialize;
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 use topcoat::session;
 
 use topcoat::{
@@ -291,13 +291,13 @@ async fn delete_item(cx: &Cx, Form(form): Form<DeleteItemForm>) -> Result<impl V
     })
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 #[derive(Deserialize)]
 struct TestSessionStartForm {
     user_id: i64,
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 #[derive(Deserialize)]
 struct TestSessionItemForm {
     name: String,
@@ -311,7 +311,7 @@ struct TestSessionItemForm {
 ///
 /// # 返回
 /// 显示测试会话创建结果的页面。
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 #[page(POST "/test/session/start")]
 async fn start_test_session(cx: &Cx, Form(form): Form<TestSessionStartForm>) -> Result<impl View> {
     let session = session::start(cx).await?;
@@ -337,7 +337,7 @@ async fn start_test_session(cx: &Cx, Form(form): Form<TestSessionStartForm>) -> 
 ///
 /// # 返回
 /// 显示当前用户 ID；没有有效会话时显示未登录状态。
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 #[page("/test/session")]
 async fn test_session(cx: &Cx) -> Result<impl View> {
     let status = match crate::db::current_session_user(cx).await? {
@@ -362,7 +362,7 @@ async fn test_session(cx: &Cx) -> Result<impl View> {
 ///
 /// # 返回
 /// 显示创建结果；未登录请求不会写入数据。
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 #[page(POST "/test/session/items")]
 async fn create_test_user_item(
     cx: &Cx,
@@ -396,7 +396,7 @@ async fn create_test_user_item(
 ///
 /// # 返回
 /// 显示当前用户可见的记录，不返回其他用户的数据。
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 #[page("/test/session/items")]
 async fn list_test_user_items(cx: &Cx) -> Result<impl View> {
     let user_id = crate::db::current_session_user(cx).await?;
@@ -431,7 +431,7 @@ async fn list_test_user_items(cx: &Cx) -> Result<impl View> {
 ///
 /// # 返回
 /// 显示 Token 轮换结果；D1 更新失败时会尝试撤销旧 Token。
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 #[page(POST "/test/session/rotate")]
 async fn rotate_test_session(cx: &Cx) -> Result<impl View> {
     let status = if let Some(user_id) = crate::db::current_session_user(cx).await? {
@@ -468,7 +468,7 @@ async fn rotate_test_session(cx: &Cx) -> Result<impl View> {
 ///
 /// # 返回
 /// 显示会话退出完成状态。
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 #[page(POST "/test/session/stop")]
 async fn stop_test_session(cx: &Cx) -> Result<impl View> {
     if let Some(hash) = session::token_hash(cx).await? {
@@ -491,7 +491,7 @@ async fn stop_test_session(cx: &Cx) -> Result<impl View> {
 ///
 /// # 返回
 /// 显示过期测试操作完成状态。
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 #[page(POST "/test/session/expire")]
 async fn expire_test_session(cx: &Cx) -> Result<impl View> {
     if let Some(hash) = session::token_hash(cx).await? {

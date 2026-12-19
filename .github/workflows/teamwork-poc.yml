@@ -124,12 +124,16 @@ jobs:
         working-directory: poc/topcoat-worker
         run: npx playwright install --with-deps chromium
 
-      - name: Build TeamWork Rust Topcoat Worker
+      - name: Build TeamWork Rust Topcoat Worker with isolated POC Session routes
         working-directory: poc/topcoat-worker
+        env:
+          TEAMWORK_POC_SESSION_TESTS: "1"
         run: npm run build
 
-      - name: Run Rust Clippy
+      - name: Run Rust Clippy with isolated POC Session routes
         working-directory: poc/topcoat-worker
+        env:
+          TEAMWORK_POC_SESSION_TESTS: "1"
         run: cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
 
       - name: Install cargo-audit
@@ -145,6 +149,8 @@ jobs:
 
       - name: Smoke test TeamWork SSR, CRUD, Batch and optimistic locking
         working-directory: poc/topcoat-worker
+        env:
+          TEAMWORK_POC_SESSION_TESTS: "1"
         shell: bash
         run: |
           set -euo pipefail
