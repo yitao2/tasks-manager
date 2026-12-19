@@ -309,7 +309,12 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
   createButton.textContent = "创建任务";
   createForm.append(createButton);
 
+  let taskTargetsRequestVersion = 0;
+  let projectAssigneeRequestVersion = 0;
+
   async function refreshTaskTargets() {
+    const requestVersion = ++taskTargetsRequestVersion;
+    projectAssigneeRequestVersion += 1;
     const teamId = Number(teamSelect.value);
     projectSelect.replaceChildren(noProject);
     assigneeSelect.replaceChildren(selfAssignee);
@@ -319,6 +324,7 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
         requestDirectoryJson("/api/teams/" + encodeURIComponent(teamId) + "/members"),
         requestDirectoryJson("/api/projects"),
       ]);
+      if (requestVersion !== taskTargetsRequestVersion || Number(teamSelect.value) !== teamId) return;
       const availableProjects = projects.projects.filter((project) => Number(project.team_id) === teamId);
       for (const project of availableProjects) {
         const option = document.createElement("option");
@@ -341,6 +347,7 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
   }
 
   projectSelect.addEventListener("change", async () => {
+    const requestVersion = ++projectAssigneeRequestVersion;
     const projectId = Number(projectSelect.value);
     if (!projectId) {
       await refreshTaskTargets();
@@ -348,6 +355,7 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
     }
     try {
       const result = await requestDirectoryJson("/api/projects/" + encodeURIComponent(projectId) + "/members");
+      if (requestVersion !== projectAssigneeRequestVersion || Number(projectSelect.value) !== projectId) return;
       assigneeSelect.replaceChildren(selfAssignee);
       for (const member of result.members) {
         const option = document.createElement("option");
@@ -356,8 +364,10 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
         assigneeSelect.append(option);
       }
     } catch (error) {
-      createMessage.textContent = error instanceof Error ? error.message : "项目成员列表暂时不可用。";
-      createMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+      if (requestVersion === projectAssigneeRequestVersion) {
+        createMessage.textContent = error instanceof Error ? error.message : "项目成员列表暂时不可用。";
+        createMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+      }
     }
   });
   teamSelect.addEventListener("change", refreshTaskTargets);
