@@ -203,3 +203,4 @@ CI 证据：
 - `verify-d1-backup.sh` 已加入仓库，可验证备份密文 hash/size，并用 Age identity 流式解密复核明文 SHA-256；不写出明文文件。
 - `test-backup-d1.sh` 已扩展有效备份通过、密文篡改拒绝等断言；本地 mock regression 已通过，CI 当前 SHA 仍待核对。
 - 不代表已真实备份用户 Cloudflare 数据库，亦不代表独立介质或恢复演练完成。
+- 另增加 manifest 最终落位失败的模拟用例：即使密文已先移动，也会删除孤立密文并清理临时目录；mock 回归再次通过。
