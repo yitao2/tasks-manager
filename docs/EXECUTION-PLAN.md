@@ -815,3 +815,16 @@ Commit message：
 - Rust 修改恢复执行前，必须先运行 `cargo fmt --all`，再执行 workspace tests、Clippy 和 Worker/Wasm 检查。
 - 不执行远程 KDF benchmark、远程 D1 migration、Cloudflare 部署或公网开放，除非对应操作获得单独明确授权。
 - 非阻塞项先登记并跳过；安全、认证、授权、数据一致性和备份恢复门禁不得通过跳过实现来宣称验收。
+
+### 10.34 2026-12-19 Worker smoke 安全与路由覆盖补强
+
+- 对正式 Worker 的 `ui-smoke.sh` 进行路由探针复核，补入团队成员和项目成员目录 GET 路由，避免模块未注册时 404 被漏检。
+- 将写接口未认证探针扩展到任务列表、通知单条/全部已读、任务创建/进展/状态、任务事件/进度历史、角色授予/撤销、代理创建/撤销共 12 条路由；每条发送满足 DTO 必填字段的 JSON，并携带 same-origin Origin / Sec-Fetch-Site，预期由 Session 层返回 401。修复通知单条已读探针此前缺少必填 `notification_id` 的问题。
+- 保留已有跨站写请求探针：`Origin: https://attacker.invalid` + `Sec-Fetch-Site: cross-site` 请求通知已读接口，预期 OriginPolicy 返回 403；同源无 Session 请求预期 401。
+- 增加源 JS 和 Worker 实际服务 JS 资产的危险 DOM/代码执行汇点静态门禁，检查 `innerHTML`/`outerHTML` 赋值、`insertAdjacentHTML`、`document.write`、`eval` 与 `new Function`，并确认 UI 使用 `textContent` / `document.createElement`。当前 `tasks.js` 静态检查未发现上述汇点，V8 语法解析通过。
+- 已用 `bash -n` 检查新增 API 探针循环片段；这不等于完整 Wrangler smoke 已运行。完整 `ui-smoke.sh`、D1 migration 和 Worker/Wasm CI 仍须由当前 SHA 的 Actions 验收。
+- 复核通知查询均以 Session 用户 ID 限定收件人；代理权限解析会重新验证代理人和被代理人当前的团队/项目成员资格。角色授权路径亦结合资源成员关系，并由迁移触发器约束。
+- 本轮提交：`404743a34cc57d9a01ed8b858f76513ef2a0da2a`（DOM 汇点静态门禁）、`8bbbbc4402fabf3db8e3f8f8b2b5be6bc3f70975`（API 路由 smoke 扩展）、`4216892edee5baec456076889df4654a7a0d98b7`（通知 UI 规格状态同步）。均为非 Rust 变更，无需 Rustfmt。
+- 当前分支仍无新 SHA 的 GitHub Actions 运行；旧 SHA 的 CI 不作为本批验收证据。未修改 Rust、未执行远程 KDF/D1、未部署 Cloudflare、未开放公网。
+- 持续队列仍按主计划执行：先处理 BLK-026/027/028，再推进 BLK-024/025、BLK-030/031 和认证闭环；Rust 变更须在具备 Rust 工具链的环境完成 `cargo fmt --all` 后再提交。
+
