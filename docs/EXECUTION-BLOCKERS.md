@@ -224,3 +224,23 @@
 | 2026-12-17 | 团队负责人能否创建下级账号 | 允许经明确授权的团队负责人创建本团队直属普通成员 | 已纳入账号管理 Spec |
 
 - 组织管理实现下一步：新增 team_manager/team_supervisor 角色与 role:assign 权限，扩展账号创建授权上下文、D1 创建守卫和角色管理 API；验证直属汇报链与逐级授予，不能因 manager_id 自动继承权限。
+
+### BLK-016：正式 Worker Topcoat 路由发现根模块不匹配（PR #1，待修复）
+
+- 等级：B2（可自行修复；不需要用户产品决策）
+- 阶段：P0-F / P1 UI
+- 证据：Draft PR #1 head 8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb，Worker Run 50279778417 的 UI smoke 失败；日志在 Topcoat 0.9.0 启动时报告 module path must be under module router's root，随后 GET / 返回 500。
+- 初步根因：module_router!().discover() 位于 crates/task-worker/src/app.rs，而页面 handler 分布在 app 模块之外的 sibling modules（包括 ui）；发现根不包含这些模块路径。
+- 影响：PR 分支本地 Wrangler SSR/UI smoke 无法通过；不影响 main 已通过的旧版 Worker CI 结论，但 PR 功能不可验收。
+- 修复方向：将 Router 宏调用放在 crate root 的共同模块层级，或把路由模块调整到 router root 之下；必须按 Topcoat 0.9.0 API 验证，禁止仅屏蔽 smoke。
+- 验收：本地 Wrangler 能启动；/、/health、/my-tasks、/teams、/projects、/notifications、/admin/users、/reports、任务详情路由返回预期状态；CSS/JS asset 可取；fmt、Wasm、Clippy、migration 全部通过。
+- 状态：待修复；位于 PR #1，未合并 main。
+
+### BLK-017：POC Session smoke 将预期 404 视为 curl 失败
+
+- 等级：B2（可自行修复）
+- 阶段：P0-A / P0-H
+- 证据：PR #1 的 TeamWork Rust Worker and D1 POC Run 50279778355，job 155085882198。Rustfmt、Wasm build、Clippy、cargo-audit、npm audit 和本地 D1 migrations 均通过；最后 Session 过期检查请求返回 404，因 curl 使用 --fail 以 exit 22 结束。
+- 根因：测试同时要求 404 是合法的未认证/路由不可用结果，却使用 curl --fail 将 4xx 转成命令失败；测试未正确捕获状态码。
+- 修复方向：该单次请求使用 curl --silent --show-error --output ... --write-out '%{http_code}'，不带 --fail；再明确允许的状态码，并检查 body 不包含已认证用户身份。保留 Worker 存活与其他 Session 隔离断言。
+- 状态：待修复；属于 PR #1 workflow 中的 POC job，不是 main 已交付失败。
