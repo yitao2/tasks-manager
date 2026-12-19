@@ -334,3 +334,11 @@
 - 当前 head 仍没有对应的 pull_request workflow run。旧 SHA 的 CI 结果不构成本批次验收证据。
 - 继续推进不依赖 CI 的审查和实现；不再创建临时 PR 尝试触发 Actions。完整 Worker/ Wrangler smoke 仍需由仓库原生 push 事件触发的 CI 验收。
 - 不执行 Cloudflare Remote Dev KDF、远程 D1 或正式部署；这些操作分别受新 SHA 单独授权和正式部署授权约束。
+
+
+### BLK-022 补充：后续 UI 竞态修复仍待当前 SHA CI（2026-12-19）
+
+- 在无 Rust 工具链的当前执行环境中，继续完成不修改 Rust 的前端可靠性工作：任务列表筛选、任务创建团队/项目候选、账号管理目录及角色/代理/直属上级候选列表均加入请求版本门控，旧 Scope/旧筛选响应不会再覆盖当前页面状态。
+- 所有异步结果在写入 DOM 前核对版本；任务筛选在旧请求完成后继续触发最新筛选重载。对应 smoke 静态断言已加入。
+- 本批 JS 经 V8 语法解析通过；shell smoke 新增的断言尚未在 Wrangler 完整 smoke 中执行。最新分支 head 仍需仓库原生 push 触发 Product Worker CI。
+- 本批没有 Rust 修改、没有远程 KDF/D1、没有 Cloudflare 部署。该 CI 阻塞不影响继续推进其他独立功能。
