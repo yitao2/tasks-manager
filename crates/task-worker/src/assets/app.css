@@ -117,6 +117,43 @@ a {
   margin-bottom: 38px;
 }
 
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.session-logout-button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid #d8e0eb;
+  border-radius: 9px;
+  color: #315b99;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.session-logout-button:hover:not(:disabled) {
+  background: #f2f6fc;
+}
+
+.session-logout-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.session-logout-message {
+  flex-basis: 100%;
+  color: #a33a32;
+  font-size: 12px;
+  text-align: right;
+}
+
 .eyebrow {
   margin: 0 0 7px;
   color: #64748b;

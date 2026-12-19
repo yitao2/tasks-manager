@@ -135,10 +135,27 @@ fn render_page(
                                 <p class="eyebrow">"TEAMWORK / WORKSPACE"</p>
                                 <h1 class="page-title">(title)</h1>
                             </div>
-                            <span class="status-pill">
-                                <span class="status-dot"></span>
-                                "认证验收进行中"
-                            </span>
+                            <div class="topbar-actions">
+                                <span class="status-pill">
+                                    <span class="status-dot"></span>
+                                    "认证验收进行中"
+                                </span>
+                                <button
+                                    type="button"
+                                    id="logout-button"
+                                    class="session-logout-button"
+                                    hidden=""
+                                >
+                                    "退出登录"
+                                </button>
+                                <span
+                                    id="logout-message"
+                                    class="session-logout-message"
+                                    role="status"
+                                    aria-live="polite"
+                                    hidden=""
+                                ></span>
+                            </div>
                         </header>
                         <section class="welcome-panel">
                             <h2>(title)</h2>

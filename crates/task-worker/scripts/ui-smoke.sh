@@ -25,6 +25,11 @@ grep -Fq 'account.enabled' "$source_ui"
 grep -Fq '/api/admin/users/' "$source_js"
 grep -Fq '禁用账号' "$source_js"
 grep -Fq '启用账号' "$source_js"
+grep -Fq 'id="logout-button"' "$source_ui"
+grep -Fq 'id="logout-message"' "$source_ui"
+grep -Fq '/api/auth/session' "$source_js"
+grep -Fq '/api/auth/logout' "$source_js"
+grep -Fq '退出登录' "$source_ui"
 
 cleanup() {
   local exit_status=$?
@@ -132,6 +137,7 @@ fi
 grep -Fq "TeamWork" "$home_file"
 grep -Fq "工作台" "$home_file"
 grep -Fq "认证验收进行中" "$home_file"
+grep -Fq 'id="logout-button"' "$home_file"
 
 # API route discovery must register every module under app::module_router.
 # An unauthenticated request should reach the handler and fail with 401, not 404.

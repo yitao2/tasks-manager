@@ -1,3 +1,57 @@
+const logoutButton = document.querySelector("#logout-button");
+const logoutMessage = document.querySelector("#logout-message");
+
+if (logoutButton && logoutMessage) {
+  let logoutInFlight = false;
+
+  async function revealLogoutForAuthenticatedSession() {
+    try {
+      const response = await fetch("/api/auth/session", {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { accept: "application/json" },
+      });
+      if (!response.ok) return;
+
+      const result = await response.json();
+      logoutButton.hidden = result.ok !== true;
+    } catch {
+      // Session 状态查询失败时保持隐藏；不根据 Cookie 是否存在推断身份。
+      logoutButton.hidden = true;
+    }
+  }
+
+  logoutButton.addEventListener("click", async () => {
+    if (logoutInFlight || !window.confirm("确认退出当前账号？")) return;
+
+    logoutInFlight = true;
+    logoutButton.disabled = true;
+    logoutMessage.hidden = true;
+    logoutMessage.textContent = "";
+
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const result = await response.json();
+      if (!response.ok || result.ok !== true) {
+        throw new Error(result.error || `退出登录失败（HTTP ${response.status}）`);
+      }
+
+      window.location.assign("/");
+    } catch (error) {
+      logoutMessage.textContent =
+        error instanceof Error ? error.message : "退出登录失败，请重试。";
+      logoutMessage.hidden = false;
+      logoutButton.disabled = false;
+      logoutInFlight = false;
+    }
+  });
+
+  void revealLogoutForAuthenticatedSession();
+}
+
 const dashboard = document.querySelector("#dashboard-metrics");
 const dashboardMessage = document.querySelector("#dashboard-message");
 
