@@ -453,10 +453,28 @@ jobs:
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-new-token.html
           grep -q "当前会话用户：2147483648" /tmp/teamwork-session-a-new-token.html
 
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            --header "Cookie: $session_a_race_rotated" \
-            http://127.0.0.1:8788/test/session/stop > /tmp/teamwork-session-a-stop.html
+          stop_status="$(node --input-type=commonjs - "$session_a_race_rotated" /tmp/teamwork-session-a-stop.html <<'NODE'
+          const fs = require("node:fs");
+          const cookie = process.argv[2];
+          const bodyFile = process.argv[3];
+          fetch("http://127.0.0.1:8788/test/session/stop", {
+            method: "POST",
+            headers: { Cookie: cookie },
+          }).then(async (response) => {
+            fs.writeFileSync(bodyFile, await response.text());
+            process.stdout.write(String(response.status));
+          }).catch((error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          NODE
+          )"
+          if [[ "$stop_status" != "200" ]]; then
+            echo "Session stop endpoint expected HTTP 200, received $stop_status." >&2
+            cat /tmp/teamwork-session-a-stop.html >&2 || true
+            exit 1
+          fi
+          grep -q "Session 已退出" /tmp/teamwork-session-a-stop.html
           assert_session_unauthenticated "$session_a_race_rotated" /tmp/teamwork-session-a-after-stop.html "已登出 Session"
 
           curl --silent --show-error --fail --max-time 10 \
