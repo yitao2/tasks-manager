@@ -569,3 +569,12 @@
 - Product Core Run #310（`50461846556`，SHA `95abbfe38812006c94e4abc69ace89ba74580cd8`）已通过 workspace fmt、测试、Clippy、任务事务语义、身份 Session Schema、组织/RBAC/audit migration 检查。
 - 当前 PR #1 仍 Open + Draft；feature 分支相对 main behind 0。Product Worker Run #287 和 POC Run #117 尚未结束；本记录不把进行中的 CI 描述为通过。
 - 以上 Age 测试仅证明临时数据的密码学与本地恢复流程；真实生产 D1 导出、异地独立密文介质、远程 Time Travel 恢复仍未执行，需逐项授权/验收。
+
+### BLK-021 / BLK-022 / BLK-028 / BLK-031 状态补充（Run 288）
+
+- 正式 Product Worker Run #288（`50462200937`，SHA `ce21e57f4e082f72d3a49c6003ccc6b6be9133d3`）完整成功。Rustfmt、Worker Wasm、Clippy、Age 加密与解密校验、隔离恢复脚本、Topcoat artifact、真实 Wrangler 本地 D1 restore/read-back、SSR/API smoke、完整本地 migrations 与 ledger 均通过。正式 Worker 已从本地代码构建/路由阻塞转为具备可复现的 CI 验收证据。
+- BLK-028 的认证/目录最小 Session E2E 现已在 #288 smoke 通过：真实 Topcoat `__Host-session` Cookie 对应本地 D1 有效 Session；管理员 Session 获取身份与目录成功，普通成员访问全局目录被 403，过期 Session 返回 401，响应不包含密码哈希/Token/TokenHash。只关闭本地 Session/RBAC smoke 子项，不关闭生产认证、创建账号端点或完整浏览器用户旅程。
+- BLK-031 的 Age 真实密码学单测在 #288 通过，但该脚本的 Wrangler metadata/export/import adapter 仍有 mock；#288 中另有真实 Wrangler 本地 D1 恢复（Age mock）通过。为验证两者联动，已添加 `test-backup-d1-wrangler-age.sh`，将真实 Age 加密和真实 Wrangler --local D1 export/import round-trip 组合；CI wiring commit `bc9038e24828acfc176ee9886f6554c8dce5087a`，Worker Run #289（`50462222641`）正在执行。只有 #289 联合测试全通过后，才将合成数据端到端联测标记为完成；生产数据异地灾备依旧未完成。
+- POC Run #117（`50461853349`，SHA `8ea931ee`）仍失败在 Session smoke：原生 Fetch 过期 Session 探针不再是问题；日志最终的 curl exit 22 来自此前 Session 轮换后旧 Token/登出后旧 Token 仍使用 `curl --fail` 的断言请求。已统一增加 `assert_session_unauthenticated`，对旧 Token、并发轮换旧 Token、登出 Session 和过期 Session 使用 Node Fetch 读取 200/404，并验证响应不泄漏身份。修复提交 `481b0256fb25030527712e44e6e22a0b8af75359`，POC Run #118（`50462545996`）运行中；BLK-021 仍打开，直到其浏览器 smoke 与 D1 导出/恢复/数据对比成功。
+- Product Core Run #311（`50462200946`，SHA `ce21e57`）成功。当前 PR #1 仍 Open + Draft，feature 分支 behind main = 0；不将上述功能视为已合并 main。
+- 生产 KDF CPU/内存/并发、登录/登出/改密及 Session 签发、账号创建/禁用/重置 HTTP 生命周期、真实员工浏览器旅程、安全/负载与远程灾备仍未完成。没有运行远程 KDF、远程 D1 migration、Worker 部署或开放公网。
