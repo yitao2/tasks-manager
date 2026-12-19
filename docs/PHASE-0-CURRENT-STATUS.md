@@ -191,3 +191,12 @@ CI 证据：
 - main 可见的最近成功 Worker/Core runs 为 50239962621 / 50239962718，对应 SHA 10a894101057806b807d8757b7c1b678025cdd31；当前 main HEAD 与该 SHA 不同，后续必须按实际 SHA 对齐 CI，不能把旧 run 当作当前 HEAD 的验证。
 - 本次仅做 GitHub 只读核查与日志分析；没有触发 workflow_dispatch，没有部署，没有远程 D1 migration，没有开放公网，没有创建付费资源，没有读取或修改 Secrets。
 - 后续：修复 PR #1 Topcoat router discovery root 与 POC Session 404 smoke 断言，格式化所有 Rust 修改后再提交，重新验证完整 PR CI。PR 仍保持 Draft / 未合并状态。
+
+## 2026-12-19 GitHub 主线与 PR 分支状态复核
+
+- main 最新 head：`cd580d3a2ff892bcdca8a1590156bfbda3e18c9f`。
+- PR #1 `feature/task-lifecycle-api` 最新 head：`4ab255eea5700c712d566e048fe89c2d45a8d39e`；状态 Draft / Open，尚未合并 main。
+- PR head Actions：Product Core Run `50453635496` 成功；TeamWork - Rust Worker and D1 POC Run `50453635484` 运行中；TeamWork - Product Worker Run `50453635477` 运行中；Auth Benchmark Run `50453635479` 排队。
+- main head 查询未返回关联 push / pull_request workflow run，也没有 combined status 项。不能将 PR CI 状态写成 main 验证结果。
+- 本轮更新阻塞台账提交：`9f14366fdc93e9a3bae0416a8def7e6f13c80fdb`。该提交仅为审计文档，不代表任何业务功能新增或验收完成。
+- 后续：PR Worker runs 完成后继续读取 job steps/logs；重点检查正式 Worker 构建、Topcoat 本地 SSR/asset smoke、全量本地 D1 migrations、通知 API 与多层级/代理授权路径。
