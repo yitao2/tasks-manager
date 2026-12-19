@@ -439,11 +439,22 @@ jobs:
           npx wrangler d1 execute DB --local --command "UPDATE poc_sessions SET expires_at_ms = 0 WHERE user_id = '42'"
           # 同一路由此前已用有效 Session B 验证身份；此处直接验证该 Session 过期后不再返回身份。
 
-          # --disable 必须作为 curl 的第一个参数：忽略 runner 的 ~/.curlrc，
-          # 防止默认 fail 配置让预期的 404 以 curl 22 触发 set -e。
+          # 某些 runner 的 curl 环境仍可能对 HTTP 错误码返回 22。
+          # 只允许“退出码 22 + HTTP 404”作为预期过期拒绝，其余网络错误都必须失败。
+          set +e
           expired_session_status="$(curl --disable --silent --show-error --output /tmp/teamwork-session-b-after-expire.html --write-out "%{http_code}" --max-time 10 \
             --header "Cookie: $session_b" \
             http://127.0.0.1:8788/test/session)"
+          expired_session_curl_status=$?
+          set -e
+          if [ "$expired_session_curl_status" -ne 0 ] && [ "$expired_session_curl_status" -ne 22 ]; then
+            echo "Expired Session request failed at transport level (curl=$expired_session_curl_status, http=$expired_session_status)." >&2
+            exit 1
+          fi
+          if [ "$expired_session_curl_status" -eq 22 ] && [ "$expired_session_status" != "404" ]; then
+            echo "curl returned HTTP failure status 22 for unexpected status $expired_session_status." >&2
+            exit 1
+          fi
           if [ "$expired_session_status" = "200" ]; then
             grep -q "无有效会话" /tmp/teamwork-session-b-after-expire.html
           elif [ "$expired_session_status" != "404" ]; then
