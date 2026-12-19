@@ -114,7 +114,7 @@
 
 - Content-Type：`text/csv; charset=utf-8; header=present`。
 - Content-Disposition 使用服务端生成的固定安全文件名，例如 `team-workload-42-20261219.csv`；RFC 5987 filename* 与 ASCII fallback 均不得拼入未经清洗的用户输入。
-- `Cache-Control: private, no-store`；`X-Content-Type-Options: nosniff)。
+- `Cache-Control: private, no-store`；`X-Content-Type-Options: nosniff`。
 - 文件名不包含用户名、邮箱、任务标题或其他不必要个人信息。
 - 第一版同步导出上限：每次最多 5,000 条明细记录，序列化后最多 10 MiB；超过任一上限应返回稳定 `export_too_large`（HTTP 413），不返回看似完整的部分文件。
 - 个人/项目汇总记录固定为 1 行；团队导出按成员记录计数；审计导出按审计行计数。
