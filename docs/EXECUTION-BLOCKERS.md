@@ -443,29 +443,19 @@
 - 未执行 Cloudflare Remote Dev KDF、远程 D1 migration、Worker 部署或公网开放。
 
 
-### BLK-026：项目任务负责人在项目成员失效后仍可直接变更状态（待修复）
+### BLK-026：项目任务负责人状态变更必须校验完整成员 Scope（已实现，待最新 CI 验收）
 
-- 等级：B1（资源 Scope 授权缺口，发布前必须关闭）
-- 发现：审查 `crates/task-worker/src/task_policy.rs` 的 `authorize_progress_update` 与 `authorize_status_change`，两者对任务负责人执行了不同的成员关系校验。
-- 证据：进度更新的 `is_assignee` 使用 `has_task_scope_membership(grants.is_team_member, grants.is_project_member, task.project_id.is_some())`；状态变更的 `is_assignee` 只检查 `grants.is_team_member != 0`，没有要求项目任务负责人仍是有效 project member。
-- 影响：用户被移出项目但仍保留团队成员关系时，任务详情/列表 SQL 会拒绝其读取项目任务，但如果用户知道任务 ID，状态变更 API 的授权策略仍可能把其识别为 assignee 并允许状态操作。这违反项目成员移除后旧授权立即失效的规则，也造成读写权限不一致。
-- 修复方向：状态变更的 assignee 分支复用与进度更新相同的 `has_task_scope_membership` 检查；确保项目任务同时要求 active team membership + active project membership。不要改变团队任务只要求团队成员的语义。
-- 测试要求：增加状态变更授权回归，覆盖团队任务负责人、有效项目成员负责人、项目成员已撤销但仍是团队成员、团队成员已撤销、非负责人；同时保留项目验收人与管理者权限路径的现有行为。
-- 当前限制：当前执行容器无 `rustc`/`cargo`/`rustfmt`，且无法 clone 仓库；不能在此环境修改 Rust 后声称已完成 Rustfmt/测试。该项先登记，继续审查不依赖该修复的工作；后续在具备 Rust 工具链时先修复并执行 `cargo fmt --all`、workspace tests、Clippy 和 Worker CI。
-- 状态：待修复；不需要用户决策。未执行远程 D1、KDF 或部署。
+- 原缺口：状态变更策略曾只检查任务负责人是否仍为 team member，没有校验 project task 的 project membership。
+- 当前实现：`authorize_status_change` 与 `authorize_progress_update` 共用 `can_assignee_update_task`，并传入当前 Session 授权快照中的 `is_team_member`、`is_project_member` 和任务是否属于 project。project task 必须同时满足 active team membership 与 active project membership；team task 只要求 active team membership；Review 状态和 `task:update:own` 权限也统一检查。
+- 回归：`task_policy.rs` 单元测试覆盖项目成员失效、团队成员失效、team task Scope 语义、Review 状态限制和无自身更新权限等组合。
+- 状态：策略实现与单元测试已存在，不再是代码未修复卡点；当前 SHA Rust/Worker CI 未取得结果，统一由 BLK-022 跟踪。
 
+### BLK-027：直属上级变更原因服务端非空与长度验证（已实现，待最新 CI 验收）
 
-### BLK-027：直属上级变更原因仅由 UI 强制，API 未执行服务端校验（待修复）
-
-- 等级：B1（审计完整性与 API 契约不一致）
-- 发现：产品主计划第 10.3 节明确直属上级变更原因必填；当前 `ChangeManagerBody.reason` 为 `Option<String>`，API 直接将 `input.reason.as_deref()` 传给应用服务，应用服务和 D1 仓储均接受 `None`。
-- 证据：`crates/task-worker/src/organization_api.rs` 的 `PATCH /api/users/{user_id}/manager` 未检查 reason 非空、去除空白后非空或最大长度；`manager_repository.rs` 将可选原因直接写入 manager_change_events。
-- 影响：绕过浏览器表单直接调用 API 可写入没有原因的直属上级变更审计事件；UI required 属性不构成服务端约束。
-- 修复方向：API/应用服务端统一验证 reason 必须存在、trim 后非空，且不超过已声明的 500 UTF-8 字节；超限/空白返回稳定 400。数据库仍保留可空列以兼容历史数据，不要求改动 migration。
-- 测试要求：API/应用服务测试覆盖缺失、空字符串、纯空白、恰好 500 UTF-8 字节、超过 500 UTF-8 字节、多字节字符边界；合法原因仍需与 manager 更新原子写入审计。
-- 当前限制：该修复涉及 Rust API/应用服务；当前执行环境无 Rust 工具链，不能在未执行 Rustfmt 的情况下提交。与 BLK-026 一并在具备 Rust 工具链后修复；不阻塞其他独立工作。
-- 状态：待修复；不需要用户决策。
-
+- 原缺口：此前页面虽要求填写理由，但 API 可能接收空白或过长的 reason。
+- 当前实现：`ManagerChangeService::change` 对真实上级关系变化强制要求 reason；服务端先 trim，空值/纯空白拒绝，按 UTF-8 字节长度限制最大 500。理由由服务端写入不可变 manager-change audit/event。API 将 `InvalidReason` 映射为 HTTP 400 `invalid_manager_change_reason`。
+- 回归：应用层测试覆盖缺失、空字符串、空白字符、前后空格裁剪、恰好 500 UTF-8 字节、501 字节拒绝及多字节中文边界。
+- 状态：API、应用服务和单元测试均已实现，不再是待修复代码卡点；当前 SHA CI 未取得结果由 BLK-022 单独跟踪。
 
 ### BLK-028：团队/项目成员关系缺少独立增删 API（功能缺口，待实施）
 
