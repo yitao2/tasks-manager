@@ -864,3 +864,41 @@ a {
   color: var(--muted, #64748b);
   font-size: 0.82rem;
 }
+
+
+/* 统计分析页：分别呈现个人、团队和项目维度，避免跨维度重复汇总。 */
+.reports-panel {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.reports-section {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e3e8f0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.reports-section h2 {
+  margin: 0 0 14px;
+  color: #172033;
+  font-size: 15px;
+}
+
+.reports-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.reports-grid .directory-card {
+  overflow-x: auto;
+}
+
+@media (max-width: 640px) {
+  .reports-grid {
+    grid-template-columns: 1fr;
+  }
+}

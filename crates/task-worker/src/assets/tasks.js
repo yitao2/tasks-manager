@@ -1286,3 +1286,218 @@ if (notificationList && notificationMessage && notificationUnreadCount && notifi
   loadUnreadCount();
   loadNotifications();
 }
+
+
+const reportsRoot = document.querySelector("#reports");
+if (reportsRoot) {
+  const reportsMessage = document.querySelector("#reports-message");
+  const personalContainer = document.querySelector("#reports-personal-summary");
+  const teamContainer = document.querySelector("#reports-team-summary");
+  const projectContainer = document.querySelector("#reports-project-summary");
+
+  function reportMetric(label, value) {
+    const card = document.createElement("article");
+    card.className = "metric-card";
+    const caption = document.createElement("div");
+    caption.className = "metric-label";
+    caption.textContent = label;
+    const number = document.createElement("div");
+    number.className = "metric-value";
+    number.textContent = String(value ?? "—");
+    card.append(caption, number);
+    return card;
+  }
+
+  function reportCard(title, subtitle) {
+    const card = document.createElement("article");
+    card.className = "directory-card";
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    card.append(heading);
+    if (subtitle) {
+      const note = document.createElement("p");
+      note.className = "directory-key";
+      note.textContent = subtitle;
+      card.append(note);
+    }
+    return card;
+  }
+
+  function reportTable(headers, rows) {
+    const table = document.createElement("table");
+    table.className = "directory-table";
+    const thead = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    for (const label of headers) {
+      const cell = document.createElement("th");
+      cell.textContent = label;
+      headerRow.append(cell);
+    }
+    thead.append(headerRow);
+    table.append(thead);
+    const tbody = document.createElement("tbody");
+    for (const values of rows) {
+      const row = document.createElement("tr");
+      for (const value of values) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value ?? "—");
+        row.append(cell);
+      }
+      tbody.append(row);
+    }
+    table.append(tbody);
+    return table;
+  }
+
+  async function loadReports() {
+    reportsMessage.textContent = "正在读取当前用户可访问的统计数据…";
+    reportsMessage.dataset.state = "info";
+    personalContainer.replaceChildren();
+    teamContainer.replaceChildren();
+    projectContainer.replaceChildren();
+
+    try {
+      const [personalResult, teamsResult, projectsResult] = await Promise.all([
+        requestDirectoryJson("/api/analytics/personal"),
+        requestDirectoryJson("/api/teams"),
+        requestDirectoryJson("/api/projects"),
+      ]);
+
+      const personal = personalResult.summary;
+      if (!personal) throw new Error("个人统计数据暂时不可用。");
+      personalContainer.replaceChildren(
+        reportMetric("任务总数", personal.total_task_count),
+        reportMetric("待处理", personal.todo_count),
+        reportMetric("进行中", personal.in_progress_count),
+        reportMetric("已阻塞", personal.blocked_count),
+        reportMetric("待验收", personal.review_count),
+        reportMetric("已完成", personal.done_count),
+      );
+
+      const teamResults = await Promise.allSettled(teamsResult.teams.map(async (team) => ({
+        team,
+        result: await requestDirectoryJson(
+          `/api/teams/${encodeURIComponent(team.id)}/analytics/workload`,
+        ),
+      })));
+      const teamCards = [];
+      for (let index = 0; index < teamResults.length; index += 1) {
+        const outcome = teamResults[index];
+        const team = teamsResult.teams[index];
+        if (outcome.status !== "fulfilled") {
+          const card = reportCard(team.name, team.team_key);
+          const error = document.createElement("p");
+          error.className = "dashboard-message";
+          error.dataset.state = "error";
+          error.textContent = outcome.reason instanceof Error ? outcome.reason.message : "团队统计暂时不可用。";
+          card.append(error);
+          teamCards.push(card);
+          continue;
+        }
+        const members = outcome.value.result.members;
+        const totals = members.reduce((sum, member) => ({
+          active: sum.active + Number(member.active_task_count || 0),
+          blocked: sum.blocked + Number(member.blocked_count || 0),
+          estimated: sum.estimated + Number(member.estimated_minutes || 0),
+        }), { active: 0, blocked: 0, estimated: 0 });
+        const card = reportCard(team.name, team.team_key);
+        const summary = document.createElement("p");
+        summary.className = "directory-description";
+        summary.textContent = `未完成任务 ${totals.active} · 阻塞 ${totals.blocked} · 预计工时 ${totals.estimated} 分钟`;
+        card.append(summary);
+        card.append(reportTable(
+          ["成员", "待处理", "进行中", "阻塞", "待验收", "预计工时（分钟）"],
+          members.map((member) => [
+            member.display_name,
+            member.todo_count,
+            member.in_progress_count,
+            member.blocked_count,
+            member.review_count,
+            member.estimated_minutes,
+          ]),
+        ));
+        if (members.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "directory-hint";
+          empty.textContent = "当前团队没有有效成员或可统计任务。";
+          card.append(empty);
+        }
+        teamCards.push(card);
+      }
+      teamContainer.replaceChildren(...teamCards);
+      if (teamCards.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "directory-hint";
+        empty.textContent = "当前账号没有可访问的团队。";
+        teamContainer.append(empty);
+      }
+
+      const projectResults = await Promise.allSettled(projectsResult.projects.map(async (project) => ({
+        project,
+        result: await requestDirectoryJson(
+          `/api/projects/${encodeURIComponent(project.id)}/analytics/progress`,
+        ),
+      })));
+      const projectCards = [];
+      for (let index = 0; index < projectResults.length; index += 1) {
+        const outcome = projectResults[index];
+        const project = projectsResult.projects[index];
+        const card = reportCard(project.name, project.project_key);
+        if (outcome.status !== "fulfilled") {
+          const error = document.createElement("p");
+          error.className = "dashboard-message";
+          error.dataset.state = "error";
+          error.textContent = outcome.reason instanceof Error ? outcome.reason.message : "项目统计暂时不可用。";
+          card.append(error);
+          projectCards.push(card);
+          continue;
+        }
+        const summary = outcome.value.result.summary;
+        if (!summary) {
+          const empty = document.createElement("p");
+          empty.className = "directory-hint";
+          empty.textContent = "当前项目暂无可用任务统计。";
+          card.append(empty);
+          projectCards.push(card);
+          continue;
+        }
+        card.append(reportTable(
+          ["指标", "数值"],
+          [
+            ["有效任务", summary.active_task_count],
+            ["已完成", summary.completed_task_count],
+            ["已取消", summary.cancelled_task_count],
+            ["任务完成率", summary.task_completion_percent == null ? "—" : `${summary.task_completion_percent}%`],
+            ["预计工时覆盖率", summary.estimate_coverage_percent == null ? "—" : `${summary.estimate_coverage_percent}%`],
+            ["工时加权进度", summary.weighted_progress_percent == null ? "—" : `${summary.weighted_progress_percent}%`],
+          ],
+        ));
+        if (summary.is_partial_estimate) {
+          const note = document.createElement("p");
+          note.className = "directory-hint";
+          note.textContent = "部分任务未填写预计工时；工时加权进度仅代表已估算任务。";
+          card.append(note);
+        }
+        projectCards.push(card);
+      }
+      projectContainer.replaceChildren(...projectCards);
+      if (projectCards.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "directory-hint";
+        empty.textContent = "当前账号没有可访问的项目。";
+        projectContainer.append(empty);
+      }
+
+      reportsMessage.textContent = `已加载个人统计、${teamCards.length} 个团队和 ${projectCards.length} 个项目的统计结果。团队与项目分开展示，避免同一任务跨维度重复计数。`;
+      reportsMessage.dataset.state = "success";
+    } catch (error) {
+      reportsMessage.textContent = error instanceof Error ? error.message : "统计数据暂时不可用。";
+      reportsMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+      personalContainer.replaceChildren();
+      teamContainer.replaceChildren();
+      projectContainer.replaceChildren();
+    }
+  }
+
+  void loadReports();
+}

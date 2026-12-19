@@ -29,7 +29,7 @@ fn render_page(
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
-                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" {
+                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" {
                     <script type="module" src=(TASKS_JS)></script>
                 }
                 topcoat::runtime::script()
@@ -280,6 +280,27 @@ fn render_page(
                                 </div>
                                 <p class="directory-hint">
                                     "当前提供只读通知列表；已读操作将在写请求安全校验接入后开放。"
+                                </p>
+                            </section>
+                        } else if active == "reports" {
+                            <section id="reports" class="reports-panel">
+                                <p id="reports-message" class="dashboard-message" role="status" aria-live="polite">
+                                    "正在汇总个人、团队与项目统计…"
+                                </p>
+                                <section class="reports-section">
+                                    <h2>"个人任务概览"</h2>
+                                    <div id="reports-personal-summary" class="metric-grid"></div>
+                                </section>
+                                <section class="reports-section">
+                                    <h2>"团队工作量"</h2>
+                                    <div id="reports-team-summary" class="reports-grid"></div>
+                                </section>
+                                <section class="reports-section">
+                                    <h2>"项目进度"</h2>
+                                    <div id="reports-project-summary" class="reports-grid"></div>
+                                </section>
+                                <p class="directory-hint">
+                                    "当前仅汇总不依赖业务时区的状态、工作量与项目进度；逾期、按时完成率和周期趋势待业务时区口径冻结后接入。团队与项目统计分别展示，不跨范围重复累加任务。"
                                 </p>
                             </section>
                         } else {
