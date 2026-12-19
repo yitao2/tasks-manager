@@ -982,7 +982,7 @@ SELECT json_object(
     'scope_roles', json((SELECT json_group_array(json_object(
         'role_id', role_id, 'scope_type', scope_type, 'scope_id', scope_id,
         'revoked_at', revoked_at, 'revoked_by', revoked_by
-    )) FROM (SELECT * FROM user_roles WHERE user_id = 910000006 ORDER BY scope_type, role_id))),
+    )) FROM (SELECT * FROM user_roles WHERE user_id = 910000006 ORDER BY CASE scope_type WHEN 'team' THEN 0 WHEN 'project' THEN 1 ELSE 2 END, role_id))),
     'membership_audit', json((SELECT json_group_array(json_object(
         'action', action, 'target_id', target_id
     )) FROM (SELECT * FROM audit_logs
