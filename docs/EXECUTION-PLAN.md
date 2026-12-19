@@ -868,3 +868,12 @@ Commit message：
 - 新增 mock `mv` 注入点：模拟密文先成功移动到目标目录、manifest 随后移动失败；断言脚本返回失败、删除孤立 `.sql.age`、不保留 manifest 且清理 `.backup-tmp.*`。
 - 重新本地执行 `bash -n`（backup / verify / test 三个脚本）及完整模拟流程，结果通过。
 - 继续保持真实 D1 export/restore、独立密文存储和真实 Age 工具执行未完成；CI 仍待最新 SHA 的 GitHub Actions 结果。
+### 10.40 2026-12-19 备份工具路径检查修复与旧 Worker smoke 根因核查
+
+- 修复 `backup-d1.sh` 的路径安全执行顺序：先 canonicalize backup path，再同时检查备份目录和 Age identity 均位于仓库外、私钥不在备份输出目录内；所有检查通过后才创建/修改备份目录权限。避免拒绝私钥路径时仍产生副作用目录。
+- 修复备份文件名使用 `${BASHPID}` 作为唯一进程后缀，新增测试确保命名符合固定 timestamp + PID 格式。
+- 测试新增仓库内私钥路径：备份操作必须在 Wrangler 调用前失败，且不能创建输出目录；独立 verifier 同样拒绝仓库内私钥。临时密钥使用本轮 mktemp 目录名隔离，并由 EXIT trap 清理。
+- 本地镜像脚本重新运行三个 `bash -n` 检查和完整 mock 回归，输出 `D1 encrypted backup script tests: PASS`。
+- 分析旧 Worker run `50279778417` / job `155083921871`：失败根因是 `module_router!().discover()` 在 `crate::app`，而旧 `lib.rs` 把 API 路由模块声明在 crate root，触发 Topcoat Router module path root panic；不是 Rustfmt、Wasm build 或 Clippy。当前 `app.rs` 已通过 `#[path]` 将 `ui`、analytics、notification、organization、task 和 task-read 模块移入 app 子树，`lib.rs` 重导出对外模块路径。此修复尚未由当前 head Worker smoke 验证。
+- 当前 Actions 触发仍无新的 PR run；不再反复创建临时 PR。继续执行不依赖该通道的工作，等仓库原生 push 产生当前 SHA run 后再逐项验收。
+
