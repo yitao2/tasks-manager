@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 077
 
-script_dir="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd -P)"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 worker_dir="$(cd "$script_dir/.." && pwd -P)"
 restore_script="$script_dir/restore-d1-local.sh"
 
@@ -13,7 +13,7 @@ for command_name in npx node realpath mktemp sha256sum stat; do
   }
 done
 
-test_root="$(mktemp -d "\${TMPDIR:-/tmp}/teamwork-wrangler-restore.XXXXXXXX")"
+test_root="$(mktemp -d "${TMPDIR:-/tmp}/teamwork-wrangler-restore.XXXXXXXX")"
 trap 'rm -rf -- "$test_root"' EXIT
 
 mock_bin="$test_root/bin"
@@ -26,7 +26,7 @@ cat >"$mock_bin/age" <<'MOCK_AGE'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 [[ "$#" -eq 4 && "$1" == "--decrypt" && "$2" == "--identity" && -f "$3" && -f "$4" ]]
-cat -- "\${MOCK_AGE_PLAINTEXT:?}"
+cat -- "${MOCK_AGE_PLAINTEXT:?}"
 MOCK_AGE
 chmod 700 "$mock_bin/age"
 
