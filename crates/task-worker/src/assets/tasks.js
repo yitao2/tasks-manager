@@ -1552,6 +1552,9 @@ if (adminManagement) {
   let grants = [];
   let delegations = [];
   let adminDirectoryRequestVersion = 0;
+  let roleMembersRequestVersion = 0;
+  let delegationMembersRequestVersion = 0;
+  let managerMembersRequestVersion = 0;
 
   async function managementGet(url) {
     const response = await fetch(url, {
@@ -1690,29 +1693,42 @@ if (adminManagement) {
   }
 
   async function refreshRoleMembers() {
+    const requestVersion = ++roleMembersRequestVersion;
     if (!roleScopeId.value) {
       fillOptions(roleTargetUser, [], () => "");
       updateRoleOptions();
       return;
     }
+    const scopeType = roleScopeType.value;
+    const scopeId = roleScopeId.value;
     try {
-      await loadScopedMembers(roleScopeType.value, roleScopeId.value, roleTargetUser);
+      await loadScopedMembers(scopeType, scopeId, roleTargetUser);
+      if (requestVersion !== roleMembersRequestVersion) return;
       updateRoleOptions();
     } catch (error) {
-      managementStatus(roleMessage, error instanceof Error ? error.message : "成员列表加载失败。", "error");
+      if (requestVersion === roleMembersRequestVersion) {
+        managementStatus(roleMessage, error instanceof Error ? error.message : "成员列表加载失败。", "error");
+      }
     }
   }
 
   async function refreshDelegationMembers() {
+    const requestVersion = ++delegationMembersRequestVersion;
     if (!delegationScopeId.value) {
       fillOptions(delegationTargetUser, [], () => "");
+      updateDelegationPermissions();
       return;
     }
+    const scopeType = delegationScopeType.value;
+    const scopeId = delegationScopeId.value;
     try {
-      await loadScopedMembers(delegationScopeType.value, delegationScopeId.value, delegationTargetUser);
+      await loadScopedMembers(scopeType, scopeId, delegationTargetUser);
+      if (requestVersion !== delegationMembersRequestVersion) return;
       updateDelegationPermissions();
     } catch (error) {
-      managementStatus(delegationMessage, error instanceof Error ? error.message : "代理人列表加载失败。", "error");
+      if (requestVersion === delegationMembersRequestVersion) {
+        managementStatus(delegationMessage, error instanceof Error ? error.message : "代理人列表加载失败。", "error");
+      }
     }
   }
 
@@ -1761,19 +1777,28 @@ if (adminManagement) {
   }
 
   async function refreshManagerTargets() {
-    if (!managerScopeId.value) return;
+    const requestVersion = ++managerMembersRequestVersion;
+    if (!managerScopeId.value) {
+      fillOptions(managerTargetUser, [], () => "");
+      managerNewManager.replaceChildren();
+      return;
+    }
+    const scopeId = managerScopeId.value;
     try {
-      const members = await loadScopedMembers("team", managerScopeId.value, managerTargetUser, managerNewManager);
+      const members = await loadScopedMembers("team", scopeId, managerTargetUser, managerNewManager);
+      if (requestVersion !== managerMembersRequestVersion) return;
       if (members.length === 0) {
         managementStatus(managerMessage, "当前团队没有可调整的成员。", "warning");
       }
       updateManagerChoices();
     } catch (error) {
-      managementStatus(
-        managerMessage,
-        error instanceof Error ? error.message : "成员列表加载失败。",
-        "error",
-      );
+      if (requestVersion === managerMembersRequestVersion) {
+        managementStatus(
+          managerMessage,
+          error instanceof Error ? error.message : "成员列表加载失败。",
+          "error",
+        );
+      }
     }
   }
 
