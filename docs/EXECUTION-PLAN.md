@@ -451,3 +451,22 @@ Commit message：
 7. 每次提交前对所有 Rust 文件执行 `cargo fmt --all`，并在 CI 复核 fmt、测试、Clippy、Wasm build 和本地空库 migration。远程 D1、远程执行和公网开放仍严格逐次授权。
 
 - BLK-008 多层级组织已细化为 team_manager → team_supervisor → team_leader → team_member 的逐级角色链；每级只能创建直属下一层，系统管理员可创建任意非系统管理员层级。实现仍待完成。
+
+### 9.6 2026-12-19 GitHub CI 与 PR 状态复核
+
+**分支与交付边界**
+- 本次读取 main 当前 HEAD：35afbed8f9e761730af6a5d7e65a0520fc616c60（docs: 冻结经理主管组长逐级管理规则）。
+- 当前唯一 Open PR 为 Draft PR #1：feature/task-lifecycle-api → main，HEAD 8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb，235 commits、78 files，尚未合并。该分支任务 API、项目/团队 UI、通知 API、代理授权等内容一律不得计入 main 已交付功能。
+- PR #1 的 Product Core Run 50279778346 成功；Rustfmt Auto Fix Run 50279778308 成功；Auth Benchmark POC Run 50279778492 成功。PR Worker Run 50279778355 和 TeamWork Product Worker Run 50279778417 均失败，PR 未合并。
+- main 最近可见成功基线：Worker Run 50239962621 与 Product Core Run 50239962718 均成功，commit 10a894101057806b807d8757b7c1b678025cdd31。该证据不能替代对当前 main HEAD 的逐 SHA 复核；后续 Actions 检查必须按 run.head_sha 与分支 HEAD 对齐。
+
+**PR #1 失败根因（已读 job logs）**
+1. Run 50279778417：Rustfmt、Wasm、Clippy、Topcoat artifact build 全部通过；Smoke test Topcoat SSR routes and assets with local Wrangler 失败。日志显示 Topcoat 0.9.0 panic：module path must be under module router's root，随后 GET / 返回 500。当前 module_router!().discover() 位于 crates/task-worker/src/app.rs，但页面路由分散在 crate 根下的 ui 等 sibling modules；路由发现根模块与页面模块层级不一致。该问题属于 PR 分支，不是 main 已交付代码。
+2. Run 50279778355：Rustfmt、Worker build、Clippy、依赖审计及本地 D1 migrations 全部通过；POC Session smoke 最后失败，日志显示对过期 Session 的 curl 请求返回 404，但命令使用 curl --fail 导致预期的 404 被当作进程失败。应在测试中关闭该请求的 curl fail-fast，并显式断言 HTTP 状态码及响应语义；这条 POC workflow 与正式 Product Worker smoke 分开处理。
+3. 两条失败 run 均未触发远程部署；deploy job 为 skipped。没有执行远程 D1 migration 或公网变更。
+
+**后续执行**
+- PR #1 首先修复 Topcoat router discovery root：将 Router 构造放到包含 app、ui 等页面模块的共同 crate root，或将页面模块纳入 router 所属模块树；选择前核对 Topcoat 0.9.0 的实际 API/宏语义，并以本地 Wrangler SSR smoke 验证。Rust 文件修改必须先执行 cargo fmt --all，再执行 fmt check、Wasm build、Clippy、UI smoke 和本地 migration。
+- 修复 POC Session smoke 的 404 断言，不得把预期未认证响应误判为 curl 传输失败。
+- 重新运行 PR checks；只有全部门禁通过并完成 diff/权限审查后，才考虑 PR 合并。当前没有自动合并 PR 的授权。
+- 本次没有读取/修改 Secrets，没有远程部署、远程 D1 migration、开启公网或创建付费资源。
