@@ -97,6 +97,15 @@ for (const actor of actors) {
   );
   fs.writeFileSync(path.join(stateDir, actor.username + ".token"), session.token);
 }
+
+// 浏览器登出 E2E 使用独立管理员 Session，不会提前消耗 curl 测试的管理员 Cookie。
+const browserAdminSession = tokenFor(0x44);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    actors[0].id + ", X'" + browserAdminSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
+);
+fs.writeFileSync(path.join(stateDir, "smoke-browser-admin.token"), browserAdminSession.token);
+
 const expired = tokenFor(0x43);
 statements.push(
   "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
@@ -728,4 +737,8 @@ for route in /my-tasks /teams /projects /notifications /admin/users /reports /ad
   fi
 done
 
-echo "Topcoat SSR routes and hashed CSS/JS assets passed local Wrangler smoke tests."
+browser_admin_token="$(cat "$state_dir/smoke-browser-admin.token")"
+node --check "$(dirname "$0")/browser-logout-smoke.mjs"
+node "$(dirname "$0")/browser-logout-smoke.mjs" "$base_url" "$browser_admin_token"
+
+echo "Topcoat SSR routes, hashed CSS/JS assets and authenticated browser logout passed local Wrangler smoke tests."

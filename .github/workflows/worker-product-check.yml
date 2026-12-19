@@ -58,6 +58,10 @@ jobs:
           node-version: "24"
       - name: Install pinned Worker tooling
         run: npm install --no-audit --no-fund
+      - name: Install Playwright Chromium for authenticated UI smoke
+        run: |
+          npm install --no-save --package-lock=false playwright@1.66.0
+          npx playwright install --with-deps chromium
       - name: Test encrypted D1 backup guard script with mocked Wrangler and age
         run: bash scripts/test-backup-d1.sh
       - name: Install Age for real cryptographic integration test

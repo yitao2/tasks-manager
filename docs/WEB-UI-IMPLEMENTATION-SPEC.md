@@ -238,3 +238,11 @@
 - 日期由服务端校验真实公历有效性；from 不得晚于 to。非法格式、无效日期或反向区间在查询前返回稳定 400，不信任浏览器校验。
 - 改变日期边界要清空旧复合游标并从第一页请求；与 mine_only、优先级、状态、团队/项目和 RBAC Scope 在同一服务端 SQL 组合，不能在浏览器分页后过滤。
 - 详细 DTO、SQL 参数、错误码、NULL 语义和测试矩阵见 `TASK-LIST-DUE-DATE-FILTER-SPEC.md`（BLK-032）。
+
+
+### 6.16 认证 Session 登出交互
+
+- 全局顶部栏默认不显示登出按钮；页面加载后只通过 GET /api/auth/session 验证当前服务端 Session。只有响应 ok=true 时才显示按钮，不以 Cookie 存在推断身份。
+- 用户点击后显示确认框，向 POST /api/auth/logout 发送 same-origin 请求。只有 API 返回成功才跳转工作台；网络/D1/服务端失败时保留当前页面并通过 role=status 提示错误。
+- 本地 Worker smoke 用隔离 D1 中独立的第二个管理员 Session 启动 Chromium：确认按钮仅在已认证页面可见，确认退出触发 POST、返回成功、跳转首页、__Host-session Cookie 清除、旧 Session 后续 API 返回 401。
+- 该 E2E 使用本地合成 Session；不代表生产登录、密码 KDF 或 Session 签发已完成。真实浏览器登出 UI 行为与 Session 撤销顺序仍须按最新 Worker CI 验收结果更新状态。
