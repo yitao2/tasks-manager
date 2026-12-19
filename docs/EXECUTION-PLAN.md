@@ -744,3 +744,15 @@ Commit message：
 - 复核组织树异常提示的业务语义：manager_id 是用户级直属上级关系，而团队成员 API 返回的是团队成员子集；直属上级不在当前团队目录不等于引用无效。
 - 前端将目录外上级作为待核对的跨团队汇报关系提示，自指关系单独标记；不再把两者混合统计为“无效引用”。循环/孤立节点仍安全展示并告警。
 - 同步更新 UI smoke 静态断言；未修改 Rust。当前 SHA 的完整 Wrangler smoke 仍待原生 Git push 触发 CI。
+
+### 9.7 2026-12-19 持续执行状态与下一工作包
+
+1. 继续以 `docs/PRODUCT-DEVELOPMENT-PLAN.md` 的 M1–M5 交付门禁为准，不将前端静态接入等同于产品闭环。
+2. 前端可靠性已补强：统计维度部分失败隔离/手动刷新/过期响应保护，通知分页期间刷新排队与未读数版本保护，组织树异常关系可见性；对应静态 smoke 断言已加入。
+3. 通知规则回归新增汇报链上级、协作者不被隐式通知，以及 archived 用户不接收新通知的 SQLite 测试（commit `92c2d9665582ba753685a98a5aec93a791856621`）。当前执行容器可运行 Python，但没有 Rust 工具链；新增测试尚未执行，必须由当前 head 的 Product Core CI 验证。
+4. 下一优先级为修复 BLK-024：在服务端任务列表契约中加入 `mine_only`，由 Session actor 约束 `assignee_id = actor OR creator_id = actor`，并在 SQL 层组合 scope、状态、团队/项目、稳定游标；随后补充优先级服务端筛选。不得在浏览器分页后过滤。
+5. Rust 工具链恢复后，先执行 `cargo fmt --all`，再运行 workspace tests、Clippy、Wasm/Worker CI；不得提交未经 Rustfmt 的 Rust 源码。
+6. 账号创建/禁用/重置 API、真实登录/登出/Session/首次改密仍受 KDF 与认证安全门禁约束；继续推进不依赖真实 KDF 的 API 契约、管理 UI 和测试设计。
+7. PR #1 仍为 Draft，当前 SHA 的 GitHub Actions 触发仍待仓库原生 push 事件；不再创建临时 PR，不以旧 SHA CI 冒充当前验证。
+8. 不执行新 SHA 的 Workers Remote Dev KDF、远程 D1 migration 或正式 Cloudflare 部署；分别保留单次授权门禁。
+
