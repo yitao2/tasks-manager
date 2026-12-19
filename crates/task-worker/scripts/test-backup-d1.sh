@@ -212,7 +212,7 @@ fi
 [[ ! -e "$repo_backup_dir" ]]
 
 # Age 私钥位于 Git 仓库内时，备份与核验都必须拒绝。
-repo_identity="$repo_root/.tmp-age-key-test-$"
+repo_identity="$repo_root/.tmp-age-key-test"
 printf 'MOCK AGE IDENTITY\n' >"$repo_identity"
 chmod 600 "$repo_identity"
 repo_key_backup_dir="$test_root/repo-key-backup"
