@@ -39,17 +39,18 @@ database_name="$1"
 [[ "$database_name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$ ]] \
   || die "数据库名称格式无效。"
 
-: "${AGE_RECIPIENT:=$(printf '')}"
-: "${AGE_IDENTITY_FILE:=$(printf '')}"
+AGE_RECIPIENT="${AGE_RECIPIENT:-}"
+AGE_IDENTITY_FILE="${AGE_IDENTITY_FILE:-}"
 [[ -n "$AGE_RECIPIENT" ]] || die "必须设置 AGE_RECIPIENT。"
 [[ -n "$AGE_IDENTITY_FILE" && -f "$AGE_IDENTITY_FILE" ]] \
   || die "必须提供可读取的 AGE_IDENTITY_FILE。"
 
-for command_name in npx age sha256sum stat mktemp date grep sed; do
+for command_name in npx age sha256sum stat mktemp date grep tail awk realpath; do
   command -v "$command_name" >/dev/null 2>&1 \
     || die "缺少命令：$command_name"
 done
 
+AGE_IDENTITY_FILE="$(realpath -e "$AGE_IDENTITY_FILE")"
 identity_mode="$(stat -c '%a' "$AGE_IDENTITY_FILE")"
 case "$identity_mode" in
   400|600) ;;
@@ -58,17 +59,21 @@ esac
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 worker_dir="$(cd "$script_dir/.." && pwd -P)"
+repo_root="$(cd "$worker_dir/../.." && pwd -P)"
 backup_dir="${BACKUP_DIR:-$HOME/.local/share/tasks-manager/backups}"
 mkdir -p "$backup_dir"
 backup_dir="$(cd "$backup_dir" && pwd -P)"
 chmod 700 "$backup_dir"
 
 case "$backup_dir/" in
-  "$worker_dir/"*) die "备份目录不能位于仓库/Worker 目录内。" ;;
+  "$repo_root/"*) die "备份目录不能位于 Git 仓库内。" ;;
 esac
 
-case "$(cd "$(dirname "$AGE_IDENTITY_FILE")" && pwd -P)/$(basename "$AGE_IDENTITY_FILE")" in
-  "$worker_dir/"*) die "Age 私钥不能存放在仓库/Worker 目录内。" ;;
+case "$AGE_IDENTITY_FILE" in
+  "$repo_root/"*) die "Age 私钥不能存放在 Git 仓库内。" ;;
+esac
+case "$AGE_IDENTITY_FILE" in
+  "$backup_dir/"*) die "Age 私钥不能存放在备份输出目录内。" ;;
 esac
 
 wrangler() {
@@ -119,8 +124,7 @@ plain_sql="$temporary_dir/$base_name.sql"
 encrypted_sql="$temporary_dir/$base_name.sql.age"
 final_sql="$backup_dir/$base_name.sql.age"
 final_manifest="$backup_dir/$base_name.manifest.txt"
-plain_hash_file="$temporary_dir/plain.sha256"
-cipher_hash_file="$temporary_dir/cipher.sha256"
+[[ ! -e "$final_sql" && ! -e "$final_manifest" ]] || die "同名备份文件已存在，拒绝覆盖。"
 manifest_tmp="$temporary_dir/manifest.txt"
 
 printf '导出 D1 SQL……\n'
@@ -161,7 +165,7 @@ chmod 600 "$manifest_tmp"
 
 mv -- "$encrypted_sql" "$final_sql"
 mv -- "$manifest_tmp" "$final_manifest"
-rm -f -- "$plain_sql" "$plain_hash_file" "$cipher_hash_file"
+rm -f -- "$plain_sql"
 
 printf '\n备份完成：\n'
 printf '  密文文件：%s\n' "$final_sql"
