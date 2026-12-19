@@ -76,7 +76,16 @@ else
 fi
 MOCK_AGE
 
-chmod 700 "$mock_bin/npx" "$mock_bin/age"
+cat >"$mock_bin/mv" <<'MOCK_MV'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "${MOCK_FAIL_MANIFEST_MOVE:-0}" == "1" && "${2:-}" == */manifest.txt ]]; then
+  exit 1
+fi
+exec /usr/bin/mv "$@"
+MOCK_MV
+
+chmod 700 "$mock_bin/npx" "$mock_bin/age" "$mock_bin/mv"
 identity="$test_root/identity.key"
 printf 'MOCK AGE IDENTITY\n' >"$identity"
 chmod 600 "$identity"
@@ -158,6 +167,21 @@ if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$tampered_trace" MOCK_AGE_TAMPER=
 fi
 [[ -z "$(find "$tampered_dir" -name '*.sql.age' -print -quit)" ]]
 [[ -z "$(find "$tampered_dir" -name '.backup-tmp.*' -print -quit)" ]]
+
+# manifest 最终写入失败时，不得留下没有 manifest 的孤立密文。
+manifest_fail_dir="$test_root/manifest-failure"
+mkdir -p "$manifest_fail_dir"
+manifest_fail_trace="$test_root/manifest-failure.trace"
+: >"$manifest_fail_trace"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$manifest_fail_trace" MOCK_FAIL_MANIFEST_MOVE=1 \
+  AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$manifest_fail_dir" \
+  CONFIRM_D1_EXPORT_DOWNTIME=yes bash "$backup_script" teamwork-test >"$test_root/manifest-failure.log" 2>&1; then
+  printf 'Expected manifest finalization to fail.\\n' >&2
+  exit 1
+fi
+[[ -z "$(find "$manifest_fail_dir" -name '*.sql.age' -print -quit)" ]]
+[[ -z "$(find "$manifest_fail_dir" -name '*.manifest.txt' -print -quit)" ]]
+[[ -z "$(find "$manifest_fail_dir" -name '.backup-tmp.*' -print -quit)" ]]
 
 # 备份目录位于仓库内时，必须在创建目录前拒绝。
 repo_backup_dir="$repo_root/.tmp-backup-test-$$"
