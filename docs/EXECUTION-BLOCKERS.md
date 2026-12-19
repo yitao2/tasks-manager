@@ -392,7 +392,7 @@
 
 - `test_task_event_notifications.py` 新增两项 SQLite 回归：汇报链上级和 task_collaborators 不会因普通进展事件被隐式通知；archived 用户不会收到新通知。
 - 测试文件提交：`92c2d9665582ba753685a98a5aec93a791856621`。当前 Product Core CI 尚未对新 SHA 运行；不得将新增测试标记为已通过。
-- 后续文档同步提交后，PR #1 head 为 `3cd32a6afbd0c0aebeb2aaf8e5e232b0103d20b3`，对应 pull_request workflow runs 为空。继续开发不依赖 CI 的工作；不再尝试临时 PR 触发。
+- 后续文档同步提交后，PR #1 head 已继续推进；当前 head 以 PR 实时 ref 为准。2026-12-19 对 `d4c7c96be865038132e8ef9ab5e7c6f8cb2fac50` 查询 pull_request workflow runs 仍为空。继续开发不依赖 CI 的工作；不再尝试临时 PR 触发。
 - 本批没有 Rust 源码变更；没有远程 KDF、远程 D1 或 Cloudflare 部署。
 
 ### BLK-022 补充：管理页面部分失败恢复待当前 SHA 验收（2026-12-19）
