@@ -239,6 +239,23 @@ try {
       document.querySelector("#team-membership-list")?.textContent?.includes(displayName),
     membershipTargetName);
 
+    // Scope role grants are written only after the corresponding membership is active.
+    const teamRoleGrant = await page.evaluate(async (request) => {
+      const response = await fetch("/api/roles/grant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+      });
+      return { status: response.status, body: await response.json() };
+    }, {
+      target_user_id: membershipTargetId,
+      role_key: "team_member",
+      scope_type: "team",
+      scope_id: membershipTeamId,
+    });
+    assert.equal(teamRoleGrant.status, 200, "有效团队成员关系建立后才能授予 team_member");
+    assert.deepEqual(teamRoleGrant.body, { ok: true, error: null });
+
     const nonDirectResponse = await managerPage.evaluate(async ({ teamId, userId }) => {
       const response = await fetch(`/api/teams/${teamId}/members/${userId}`, {
         method: "PUT",
@@ -286,6 +303,22 @@ try {
     await managerPage.waitForFunction((displayName) =>
       document.querySelector("#project-membership-list")?.textContent?.includes(displayName),
     membershipTargetName);
+
+    const projectRoleGrant = await page.evaluate(async (request) => {
+      const response = await fetch("/api/roles/grant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+      });
+      return { status: response.status, body: await response.json() };
+    }, {
+      target_user_id: membershipTargetId,
+      role_key: "project_member",
+      scope_type: "project",
+      scope_id: membershipProjectId,
+    });
+    assert.equal(projectRoleGrant.status, 200, "有效项目成员关系建立后才能授予 project_member");
+    assert.deepEqual(projectRoleGrant.body, { ok: true, error: null });
 
     // Project removal revokes its role; rejoining the project must not restore that role.
     managerPage.on("dialog", async (dialog) => {

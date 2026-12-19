@@ -175,9 +175,7 @@ statements.push(
     membershipProjectId + ", " + membershipManager.id + ", 'active', " + now + ", " + actors[0].id + ")",
   "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES " +
     "(" + membershipManager.id + ", 7, 'team', " + membershipTeamId + ", " + actors[0].id + ", " + now + "), " +
-    "(" + membershipManager.id + ", 5, 'project', " + membershipProjectId + ", " + actors[0].id + ", " + now + "), " +
-    "(" + membershipDirectReport.id + ", 4, 'team', " + membershipTeamId + ", " + actors[0].id + ", " + now + "), " +
-    "(" + membershipDirectReport.id + ", 6, 'project', " + membershipProjectId + ", " + actors[0].id + ", " + now + ")",
+    "(" + membershipManager.id + ", 5, 'project', " + membershipProjectId + ", " + actors[0].id + ", " + now + ")",
 );
 const membershipManagerSession = tokenFor(0x48);
 statements.push(
