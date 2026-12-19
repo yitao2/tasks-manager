@@ -109,6 +109,12 @@ grep -Fq 'id="reports"' "$state_dir/reports.html"
 grep -Fq 'id="reports-personal-summary"' "$state_dir/reports.html"
 grep -Fq 'id="reports-team-summary"' "$state_dir/reports.html"
 grep -Fq 'id="reports-project-summary"' "$state_dir/reports.html"
+grep -Fq 'reportsRequestVersion' "$state_dir/js"
+grep -Fq 'Promise.allSettled' "$state_dir/js"
+grep -Fq '刷新统计' "$state_dir/js"
+grep -Fq 'reportSectionError' "$state_dir/js"
+grep -Fq '部分统计数据加载失败' "$state_dir/js"
+grep -Fq 'function reportPercent' "$state_dir/js"
 # Topcoat 0.9 全局 OriginPolicy 必须拒绝跨站状态变更请求。
 cross_site_status="$(curl --silent --output "$state_dir/cross-site.json" --write-out "%{http_code}" \
   --request POST \
