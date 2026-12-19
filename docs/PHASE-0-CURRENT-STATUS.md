@@ -256,3 +256,12 @@ CI 证据：
 - 正式 Product Core Run #307（`50459205062`）和 Product Worker Run #283（`50459205013`）已通过，均对应正式业务代码 SHA `b7925d33883f78b857f8105fff88da3b7dd5fd1a`。之后 `cfc9d144` 和 `1c55f718` 分别为文档/POC workflow 变更，没有修改正式产品 Rust 业务代码。
 - PR #1 仍 Open + Draft，GitHub 暂报 `mergeable=false`；未合并 main。正式产品仍未完成生产 KDF、真实登录/登出/改密与账号管理写 API、真实 Session 浏览器 E2E、安全/负载验收和备份灾备演练。
 - 本轮没有运行远程 KDF、远程 D1 migration、Cloudflare 部署、开放 workers.dev/Preview 或创建付费资源。
+
+## 2026-12-19 Phase 0 最新 CI 状态：Session 与备份集成回归
+
+- Product Core Run #310（`50461846556`，SHA `95abbfe38812006c94e4abc69ace89ba74580cd8`）已通过。
+- Product Worker Run #284（`50461383456`）失败根因是本地迁移命令传入 Wrangler 4.142 不支持的 `--force`；已移除参数，Run #287（`50461846621`）排队中。Run #284 在失败前 Rustfmt、Wasm、Clippy、backup/restore mock tests 和 Worker artifact build 均通过。
+- 正式 Worker smoke 已新增管理员/普通成员/过期 Session 的本地 D1 fixture 与身份/RBAC/敏感字段断言；测试自身尚待 Run #287 通过。
+- Age 真实密码学集成测试在 Worker Run #286（`50461627858`）的独立步骤已通过：实际 Age 加密/解密和 SHA-256 核验，错误密钥与密文篡改拒绝；Wrangler 只对合成 SQL/本地 D1 导入适配进行 mock。整个 Run #286 未结束，且不是当前最新 Worker smoke 文件的完整验收。
+- POC Run #116（`50460856956`）失败于 curl 处理预期 404 的退出码；已改为 Node Fetch 获取状态和响应正文，Run #117（`50461853349`）正在执行 browser smoke 与 D1 export/restore 后续步骤。
+- 此状态不构成 Workers Free 生产 KDF 的 CPU/内存/并发证据，也不涉及远程 D1、Cloudflare 部署、远程恢复或公网开放。
