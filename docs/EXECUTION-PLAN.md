@@ -883,3 +883,9 @@ Commit message：
 - 本地镜像重新运行三个 shell 脚本 `bash -n` 与完整 mock 回归通过。CI 仍需等待当前 branch head 的 Actions run。
 - 不运行真实 Age、Cloudflare D1 export/import/restore，不部署 Worker。
 
+### 10.42 2026-12-19 任务筛选卡点过期校准与截止日期缺口登记
+
+- 复核当前 `task_api.rs`、`task_list.sql`、`tasks.js` 与 `test_task_list_scope.py`，确认 mine_only 和 priority 已从旧 backlog 进入实现：handler 基于 Session user_id 绑定 actor，mine_only 以负责人或创建人 OR 条件执行，priority 白名单只允许 urgent/high/normal/low，SQL 参数化过滤；保持既有 RBAC Scope 与复合游标。
+- SQLite 回归定义 4 种优先级、本人负责/本人创建、排除仅团队可见的他人任务以及两个筛选条件跨页保持；Worker smoke 对我的任务请求的 mine_only 和 priority 参数有静态断言。对应 BLK-024/025 状态更正为实现完成、待最新 SHA CI。
+- 主计划仍要求截止日期筛选，但目前日期控件仅用于创建任务，列表查询 DTO/SQL 尚无 due_date 范围参数。新增 BLK-032，规格为可选闭区间 `due_date_from` / `due_date_to`，真实日期校验、参数化 SQL、NULL 日期语义、与现有筛选和分页组合。
+- Rust 源码无改动；当前环境无 Rust 工具链，不为该工作项提交未经 Rustfmt 的代码。继续执行无工具链依赖的工作。
