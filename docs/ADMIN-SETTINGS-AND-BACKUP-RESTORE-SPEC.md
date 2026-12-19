@@ -116,6 +116,31 @@ manifest 不存明文 SQL、不存解密私钥、不存 Cloudflare API Token、�
 
 首次演练应使用合成数据/本地 D1，不接触真实员工数据。
 
+### 5.1 仓库内手动加密导出辅助脚本
+
+Worker 目录提供 `scripts/backup-d1.sh`，它只执行受控远程 SQL 导出和本地加密；不会执行远程 migration、导入、恢复或部署。使用前需在受控终端安装现有项目的 Wrangler CLI、`age`，并在仓库外生成/保管 Age 私钥：
+
+```bash
+umask 077
+mkdir -p "$HOME/.config/age"
+age-keygen -o "$HOME/.config/age/tasks-manager-backup.key"
+chmod 600 "$HOME/.config/age/tasks-manager-backup.key"
+```
+
+从 keygen 输出中复制 public recipient，随后在 `crates/task-worker` 目录执行：
+
+```bash
+AGE_RECIPIENT="age1..." \
+AGE_IDENTITY_FILE="$HOME/.config/age/tasks-manager-backup.key" \
+BACKUP_DIR="$HOME/.local/share/tasks-manager/backups" \
+bash scripts/backup-d1.sh <remote-d1-database-name>
+```
+
+脚本会验证 D1 backend 为 production、读取 Time Travel bookmark 和 migration ledger；提示导出可能阻塞查询并要求确认；导出后先使用 Age 加密，再用私钥流式解密并比较明文 SHA-256，成功后才保留密文和 manifest。明文处于 mode 700 临时目录、文件 mode 600，并由 EXIT trap 清理。输出目录与私钥都禁止位于 Git 仓库内；脚本不自动删除历史备份，密文仍需人工复制至独立受控存储。
+
+`scripts/test-backup-d1.sh` 使用 mock Wrangler/Age 覆盖控制流和 fail-closed 分支，已接入 `worker-product-check.yml`；mock 测试不证明 Age 实际密码学正确性，真实备份执行时的解密 SHA-256 校验才会验证实际加密产物。
+
+
 ## 6. 恢复 Runbook
 
 恢复只允许有数据库管理员权限的操作者执行，生产恢复前必须经过明确的事故确认和维护窗口。步骤：
@@ -152,4 +177,4 @@ manifest 不存明文 SQL、不存解密私钥、不存 Cloudflare API Token、�
 
 ## 9. 当前验收边界
 
-BLK-031 仍为待实施。本文基于当前 Cloudflare D1 官方文档冻结 Free-first 运维策略，不代表已查询用户 Cloudflare 数据库 backend、已执行远程导出、已创建备份或已做生产恢复。项目仍保持远程 D1、部署和公网操作关闭。
+BLK-031 仍为部分待实施。仓库已提供本地加密 D1 export helper 和 mock 控制流回归，并接入 Worker CI；CI 当前 SHA 的实际结果尚待取得。尚未对用户 Cloudflare 账号执行 backend 查询或真实远程导出，尚未配置独立密文存储，也未执行导入/恢复演练；设置 UI/API 仍待实现。项目仍保持远程 D1、部署和公网操作关闭。
