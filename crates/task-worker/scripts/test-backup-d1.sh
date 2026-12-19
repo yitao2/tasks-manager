@@ -245,4 +245,15 @@ if PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$repo_identity" bash "$verify_scrip
   exit 1
 fi
 
+# 密文和 manifest 如果被放进 Git 仓库，也必须拒绝核验。
+repo_artifact_dir="$repo_root/.tmp-backup-verify-$(basename "$test_root")"
+mkdir -p "$repo_artifact_dir"
+cp -- "$encrypted_file" "$repo_artifact_dir/backup.sql.age"
+cp -- "$manifest_file" "$repo_artifact_dir/backup.manifest.txt"
+if PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$identity" bash "$verify_script" \
+  "$repo_artifact_dir/backup.sql.age" "$repo_artifact_dir/backup.manifest.txt" >"$test_root/repo-artifact.log" 2>&1; then
+  printf 'Expected verifier to reject backup artifacts inside the repository.\n' >&2
+  exit 1
+fi
+
 printf 'D1 encrypted backup script tests: PASS\n'
