@@ -852,3 +852,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 扩展 `test-backup-d1.sh`：覆盖私钥与密文同目录拒绝、仓库内密文/manifest 拒绝；清理函数负责删除本轮在仓库内创建的唯一测试目录。
 - 本地镜像环境重新执行三个脚本的 `bash -n` 与完整 mock 回归，输出 `D1 encrypted backup script tests: PASS`。该回归验证 fail-closed 路径，不证明真实 Age 密码学或远程 D1 执行。
 
+### 10.18 2026-12-19 我的任务本人过滤与优先级筛选状态校准
+
+- 对当前正式 Worker 重新核对后，发现 BLK-024 / BLK-025 的旧“未实现”登记已过期：DTO 已包含 `mine_only` 与 `priority`；handler 从当前 BusinessApi Session 取 actor ID，验证优先级白名单；SQL 在授权 Scope 内执行本人负责或创建人 OR 条件，以及参数化优先级过滤。
+- SQLite 回归已包含本人创建/本人负责语义、排除仅团队可见的他人任务、urgent/high/normal/low 四值、mine_only + priority 与稳定复合游标组合；Worker UI smoke 有前端控件和请求参数断言。
+- BLK-024/025 更正为实现完成、待最新 SHA CI 验收。该项仍受 BLK-022 Actions 触发/当前 SHA 证据约束；不能据此声称完整 Worker/Wrangler 已运行。
+- 同一复核发现 /my-tasks 主计划仍要求截止日期筛选，但当前 DTO/SQL 没有 due_date 范围过滤，tasks.js 的日期输入仅为任务创建表单。新增 BLK-032：服务端参数化 due_date_from/due_date_to 闭区间、真实公历校验、UI 双日期控件与组合分页测试。
