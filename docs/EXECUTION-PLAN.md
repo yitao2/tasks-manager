@@ -61,7 +61,7 @@
 - Worker 目前保持无公开入口；workers.dev、Preview URLs 和自定义域名不得在安全门禁前启用。
 - 当前 POC 的模拟 Session 身份路由不是生产认证，必须在公网发布前移除或严格隔离。
 - 当前尚未完成真实用户/密码/RBAC 业务实现；不能把现有 POC CRUD 或 Worker Ready 视为产品完成。
-- 2026-12-18 已核实：Cloudflare Dashboard 的 Disable builds=ON，Build Watch Include=`DEPLOY-TRIGGER.md`；`.github/workflows/teamwork-poc.yml` 已移除 push 触发器，仅保留 workflow_dispatch。普通 push 不触发 Cloudflare Build 或 Worker POC 构建。手动 dispatch 默认 build/test，只有 confirm_deploy=true 才执行远程 D1 migration/deploy；GitHub Secrets 存在性尚未确认，不能声称手动部署已验收。
+- 2026-12-19 已核实：Cloudflare Builds 仍保持禁用，Build Watch Include=`DEPLOY-TRIGGER.md`；`.github/workflows/teamwork-poc.yml` 当前保留 `workflow_dispatch`，并临时增加仅本地 build/test 的 `pull_request` 路径触发，用于修复 Session 过期验收。PR 触发不会运行远程 KDF、远程 D1 或部署 job；手动 dispatch 的远程 job 仍要求对应布尔确认。普通功能开发不触发 Cloudflare 部署。
 
 ## 4. 阶段总览
 
@@ -596,3 +596,28 @@ Commit message：
 - POC 本地验收 Run `50277502942` 已通过 Rustfmt、Worker Wasm/Clippy、依赖审计和全量本地 D1 migration；失败发生在 Session 过期后的 HTTP 检查，`curl --fail` 收到 404。
 - 将过期验收改为三段检查：D1 查询确认目标用户确有过期记录；根页面确认 Worker 仍正常响应；Session 端点只允许返回未认证页面或 404，且响应不得包含过期用户 ID。
 - 这项修改只调整本地 POC 验收，不开放远程执行、不修改 Cloudflare 资源、不改变正式认证逻辑。需等待新 Run 实际通过后才能关闭 BLK-001/相关测试项。
+
+### 10.15 2026-12-19 修复正式 Worker 路由发现与 POC smoke
+
+- 最新已完成 CI head `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb` 的 Product Worker 在 Wasm、Clippy 和 Topcoat artifact 构建后，Wrangler 本地 smoke 触发 Topcoat Router panic：页面宏模块不在 `module_router!()` 的 root 子树中。
+- 已将 `ui.rs` 通过路径模块声明挂到 `app` 模块下，使 SSR 页面路由成为 app router 的子模块；提交 `75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`。
+- 同一 head 的 POC Session 过期 smoke 在检查 Worker 存活时请求了未定义的根路径 `/`，收到 404；已改用既有 `/items` 页面探针，提交同为 `75c8b4d`。
+- 修复尚待新 PR head 的 Rustfmt、Product Core、Product Worker 和 POC workflow 复验。POC 远程 KDF、远程 D1 与部署 job 均未执行。
+
+### 10.16 2026-12-19 统计分析 UI
+
+- `/reports` 页面已接入个人任务状态统计、团队成员工作量、项目进度三类数据。
+- 个人统计调用 `/api/analytics/personal`；团队统计按可访问团队调用 `/api/teams/{team_id}/analytics/workload`；项目统计按可访问项目调用 `/api/projects/{project_id}/analytics/progress`。
+- 团队与项目维度独立展示，不把可能重复的同一任务跨维度累加；单个团队/项目 API 失败时展示局部错误，不影响其他维度。
+- 不实现逾期、按时完成率和周期趋势，等待业务时区/窗口口径冻结。
+- 新增 `crates/task-worker/scripts/ui-smoke.sh` 对 reports SSR 容器与统计 API 接线的断言；JavaScript 已通过 `new Function` 语法解析检查。最新 Worker CI 尚未执行，不能标记页面验收通过。
+
+### 10.17 2026-12-19 本轮提交与执行纪律
+
+- `75c8b4d`：修复 Router 模块树和 POC 存活探针。
+- `0d480a2`：实现统计分析页面。
+- `125ca70`：增加统计页面 smoke 断言。
+- `57f3b02`：同步产品计划和阻塞台账。
+- PR #1 继续保持 Draft；未合并、未部署。
+- 当前执行容器没有 `cargo`/`rustfmt`，本轮没有声称在本地运行 `cargo fmt --all`。Rust 文件按常规格式整理，必须以最新 head 的 Rustfmt Auto Fix / Product Core / Product Worker CI 结果复核；后续优先在具备 Rust 工具链的执行环境先运行本地格式化。
+- 下一步：核验最新 head CI；POC 通过后清除临时 PR 触发器；继续账号与权限管理 UI、认证路由（受 KDF 门禁约束）、浏览器 E2E、安全、负载和备份恢复验收。
