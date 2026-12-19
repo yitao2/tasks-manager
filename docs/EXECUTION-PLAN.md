@@ -876,4 +876,10 @@ Commit message：
 - 本地镜像脚本重新运行三个 `bash -n` 检查和完整 mock 回归，输出 `D1 encrypted backup script tests: PASS`。
 - 分析旧 Worker run `50279778417` / job `155083921871`：失败根因是 `module_router!().discover()` 在 `crate::app`，而旧 `lib.rs` 把 API 路由模块声明在 crate root，触发 Topcoat Router module path root panic；不是 Rustfmt、Wasm build 或 Clippy。当前 `app.rs` 已通过 `#[path]` 将 `ui`、analytics、notification、organization、task 和 task-read 模块移入 app 子树，`lib.rs` 重导出对外模块路径。此修复尚未由当前 head Worker smoke 验证。
 - 当前 Actions 触发仍无新的 PR run；不再反复创建临时 PR。继续执行不依赖该通道的工作，等仓库原生 push 产生当前 SHA run 后再逐项验收。
+### 10.41 2026-12-19 备份验证器文件路径隔离
+
+- `verify-d1-backup.sh` 现在拒绝仓库内密文、manifest、Age 私钥；拒绝将 Age 私钥和备份密文放在同一目录；拒绝把同一个文件同时作为密文和 manifest。
+- 新增测试：备份目录内私钥拒绝、Git 仓库内密文/manifest 拒绝；回归清理所有仓库内临时文件。既有 SHA-256、重复 manifest、篡改密文、无 bookmark、alpha backend 和 manifest 最终化失败测试保持。
+- 本地镜像重新运行三个 shell 脚本 `bash -n` 与完整 mock 回归通过。CI 仍需等待当前 branch head 的 Actions run。
+- 不运行真实 Age、Cloudflare D1 export/import/restore，不部署 Worker。
 
