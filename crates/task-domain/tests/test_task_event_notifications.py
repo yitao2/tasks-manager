@@ -78,6 +78,14 @@ class TaskEventNotificationTests(unittest.TestCase):
             """
         ).fetchall()
 
+    def test_assignment_notifies_new_assignee_only(self):
+        self.add_event("task.assigned", 1)
+        self.assertEqual(self.notifications(), [(2, 1, "task_assigned")])
+
+    def test_unblocked_event_does_not_create_a_notification(self):
+        self.add_event("task.unblocked", 2)
+        self.assertEqual(self.notifications(), [])
+
     def test_progress_blocked_and_completion_notify_creator_only(self):
         self.add_event("task.progress_updated", 2)
         self.add_event("task.blocked", 2)
