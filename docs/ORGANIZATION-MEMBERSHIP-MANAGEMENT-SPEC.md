@@ -44,7 +44,7 @@
 ### 3.2 项目成员管理
 
 - 系统管理员可管理 active project 的成员。
-- 项目负责人必须在目标 project 中拥有有效 `project:manage_members`。
+- 项目负责人必须在目标 project 中拥有有效 `project:manage_members`，且操作者自身仍是所属 team 的 active 成员；项目管理不能绕过任务 Scope 对 team membership 的要求。
 - 被加入账号必须存在且为 active，并且必须已是该项目所属 team 的 active 成员；项目成员不能绕过团队成员关系。
 - 项目成员加入仅建立 `project_members` 关系，不自动授予 `project_member` 或其他项目角色；角色授予仍走现有 RBAC 管理用例。
 
