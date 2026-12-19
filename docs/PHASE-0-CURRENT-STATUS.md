@@ -248,3 +248,11 @@ CI 证据：
 - 远程仓库盘点为 18 个分支：main、唯一长期产品分支 feature/task-lifecycle-api、已关闭 PR 的临时 validation 分支、临时 CI 分支和已被主产品分支包含的旧 organization-delegation 分支。
 - 临时分支仅在确认其 PR 已关闭且无独有产品提交后清理；main 与 feature/task-lifecycle-api 保留。
 - PR #1 暂未合入 main：当前 head 尚无 GitHub Actions 检查结果，且此前 PR head 处于 dirty 状态。先同步 main，再以当前 SHA 完成全部验收。
+
+## 2026-12-19 最新持续执行状态
+
+- 当前产品分支：`feature/task-lifecycle-api`；最新 head：`fa810ba30cc3dc0e876eaa738894b9b35b3066e5`。当前 main：`4ebb110905c09e7a47bb3a0aecd3a7b42eb0d9b9`，已作为第二父提交同步，分支相对 main behind 0。
+- POC Session smoke Run #115（`50459419690`）失败于过期 Session 404 请求的 curl exit 22；该 job 的 Rustfmt、Wasm、Clippy、依赖审计、本地 D1 migration 均已通过。已在 `1c55f718` 将该 curl 调用改为首参数 `--disable`，隔离默认 curl 配置。修复后的 Run #116（`50460856956`）正在执行，待 Session smoke、浏览器 smoke 和 D1 export/restore 完整通过后关闭 BLK-021。
+- 正式 Product Core Run #307（`50459205062`）和 Product Worker Run #283（`50459205013`）已通过，均对应正式业务代码 SHA `b7925d33883f78b857f8105fff88da3b7dd5fd1a`。之后 `cfc9d144` 和 `1c55f718` 分别为文档/POC workflow 变更，没有修改正式产品 Rust 业务代码。
+- PR #1 仍 Open + Draft，GitHub 暂报 `mergeable=false`；未合并 main。正式产品仍未完成生产 KDF、真实登录/登出/改密与账号管理写 API、真实 Session 浏览器 E2E、安全/负载验收和备份灾备演练。
+- 本轮没有运行远程 KDF、远程 D1 migration、Cloudflare 部署、开放 workers.dev/Preview 或创建付费资源。
