@@ -192,4 +192,21 @@ fi
 [[ -d "$failed_base" ]]
 [[ -z "$(find "$failed_base" -mindepth 1 -print -quit)" ]]
 
+# KEEP_LOCAL_RESTORE=yes must still clean an incomplete restore after import failure.
+failed_keep_base="$test_root/failed-keep-restores"
+: >"$trace"
+if PATH="$mock_bin:$PATH" \
+  MOCK_AGE_PLAINTEXT="$plain_sql" \
+  MOCK_WRANGLER_TRACE="$trace" \
+  MOCK_FAIL_IMPORT=1 \
+  AGE_IDENTITY_FILE="$identity" \
+  RESTORE_TMPDIR="$failed_keep_base" \
+  KEEP_LOCAL_RESTORE=yes \
+  bash "$restore_script" teamwork-test "$encrypted_file" "$backup_dir/backup.manifest.txt" >"$test_root/import-failure-keep.log" 2>&1; then
+  printf 'Expected local import with KEEP_LOCAL_RESTORE=yes to fail.\n' >&2
+  exit 1
+fi
+[[ -d "$failed_keep_base" ]]
+[[ -z "$(find "$failed_keep_base" -mindepth 1 -print -quit)" ]]
+
 printf 'D1 local restore rehearsal tests: PASS\n'
