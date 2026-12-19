@@ -51,6 +51,11 @@ grep -Fq "TeamWork" "$home_file"
 grep -Fq "工作台" "$home_file"
 grep -Fq "认证验收进行中" "$home_file"
 curl --silent --show-error --fail "$base_url/my-tasks" -o "$state_dir/my-tasks.html"
+curl --silent --show-error --fail "$base_url/reports" -o "$state_dir/reports.html"
+grep -Fq 'id="reports"' "$state_dir/reports.html"
+grep -Fq 'id="reports-personal-summary"' "$state_dir/reports.html"
+grep -Fq 'id="reports-team-summary"' "$state_dir/reports.html"
+grep -Fq 'id="reports-project-summary"' "$state_dir/reports.html"
 # Topcoat 0.9 全局 OriginPolicy 必须拒绝跨站状态变更请求。
 cross_site_status="$(curl --silent --output "$state_dir/cross-site.json" --write-out "%{http_code}" \
   --request POST \
@@ -107,6 +112,9 @@ done
 
 grep -Fq ".app-shell" "$state_dir/css"
 grep -Fq "/api/analytics/personal" "$state_dir/js"
+grep -Fq '/analytics/workload' "$state_dir/js"
+grep -Fq '/analytics/progress' "$state_dir/js"
+grep -Fq 'function loadReports()' "$state_dir/js"
 grep -Fq '/api/notifications/read"' "$state_dir/js"
 grep -Fq '/api/notifications/read-all"' "$state_dir/js"
 grep -Fq '"/api/tasks"' "$state_dir/js"
