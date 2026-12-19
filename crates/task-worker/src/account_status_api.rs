@@ -88,9 +88,7 @@ fn now_ms() -> i64 {
     i64::try_from(millis).unwrap_or(i64::MAX)
 }
 
-fn map_management_error(
-    error: AccountStatusManagementError,
-) -> (StatusCode, &'static str) {
+fn map_management_error(error: AccountStatusManagementError) -> (StatusCode, &'static str) {
     match error {
         AccountStatusManagementError::InvalidIdentifier => {
             (StatusCode::BAD_REQUEST, "invalid_user_id")
@@ -106,9 +104,7 @@ fn map_management_error(
             | AccountStatusPolicyError::SystemAdminRequired => {
                 (StatusCode::FORBIDDEN, "permission_denied")
             }
-            AccountStatusPolicyError::TargetNotFound => {
-                (StatusCode::NOT_FOUND, "user_not_found")
-            }
+            AccountStatusPolicyError::TargetNotFound => (StatusCode::NOT_FOUND, "user_not_found"),
             AccountStatusPolicyError::TargetArchived => {
                 (StatusCode::CONFLICT, "archived_account_immutable")
             }
@@ -119,12 +115,8 @@ fn map_management_error(
                 (StatusCode::CONFLICT, "account_auth_version_exhausted")
             }
         },
-        AccountStatusManagementError::TargetNotFound => {
-            (StatusCode::NOT_FOUND, "user_not_found")
-        }
-        AccountStatusManagementError::Conflict => {
-            (StatusCode::CONFLICT, "account_state_conflict")
-        }
+        AccountStatusManagementError::TargetNotFound => (StatusCode::NOT_FOUND, "user_not_found"),
+        AccountStatusManagementError::Conflict => (StatusCode::CONFLICT, "account_state_conflict"),
         AccountStatusManagementError::StorageUnavailable => (
             StatusCode::SERVICE_UNAVAILABLE,
             "account_status_unavailable",
@@ -152,16 +144,14 @@ async fn change_account_status(
         _ => return Ok(error_response(StatusCode::BAD_REQUEST, "invalid_user_id")),
     };
 
-    let mut service =
-        AccountStatusManagementService::new(D1AccountStatusRepository::new(cx));
+    let mut service = AccountStatusManagementService::new(D1AccountStatusRepository::new(cx));
     match service
         .change_status(session.user_id, user_id, action, now_ms())
         .await
     {
-        Ok(AccountStatusChangeResult::Changed(change)) => Ok(success_response(
-            change.target_user_id,
-            change.new_status,
-        )),
+        Ok(AccountStatusChangeResult::Changed(change)) => {
+            Ok(success_response(change.target_user_id, change.new_status))
+        }
         Ok(AccountStatusChangeResult::Unchanged { status }) => {
             Ok(success_response(user_id, status))
         }
@@ -220,7 +210,10 @@ mod tests {
         );
         assert_eq!(
             map_management_error(AccountStatusManagementError::StorageUnavailable),
-            (StatusCode::SERVICE_UNAVAILABLE, "account_status_unavailable")
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "account_status_unavailable"
+            )
         );
     }
 }
