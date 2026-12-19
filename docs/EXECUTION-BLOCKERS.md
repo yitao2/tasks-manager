@@ -517,7 +517,7 @@
 - 对照：产品主计划 `/my-tasks` 明确要求状态、优先级、截止日期筛选与稳定分页。
 - 当前证据：任务列表 DTO 目前包含 team/project/assignee/mine_only/status/priority/cursor/limit，没有截止日期过滤字段；`task_list.sql` 没有 `due_date` 查询谓词；`tasks.js` 中的日期输入仅用于任务创建表单，不是列表筛选控件。
 - 影响：mine_only、优先级筛选已补齐，但用户无法按截止日期范围缩小任务列表，主计划筛选能力仍不完整。
-- 推荐方案：新增可选 `due_date_from` / `due_date_to`（`YYYY-MM-DD`，两端可独立省略，均为闭区间）；Worker 必须校验真实公历日期及 from <= to，SQL 使用参数化 `due_date >= ?` / `due_date <= ?` 与现有 mine_only/team/project/status/priority、RBAC 和游标组合。设置日期过滤后，NULL due_date 记录不匹配；两个边界均为空时保持当前语义。
+- 实现规格：新增 [任务列表截止日期筛选 Spec](TASK-LIST-DUE-DATE-FILTER-SPEC.md)，定义可选 `due_date_from` / `due_date_to`（`YYYY-MM-DD`，两端可独立省略，均为闭区间）；Worker 必须校验真实公历日期及 from <= to，SQL 使用参数化 `due_date >= ?` / `due_date <= ?` 与现有 mine_only/team/project/status/priority、RBAC 和游标组合。设置日期过滤后，NULL due_date 记录不匹配；两个边界均为空时保持当前语义。
 - UI：在 /my-tasks 工具栏提供“截止日期从/至”两个 date input；变更时清除旧游标并从第一页重新查询，保留请求版本门控和错误隔离。
 - 测试：无过滤、仅 from、仅 to、闭区间、边界日期、无截止日期、非法闰年/日期、from > to、与 mine_only/priority/Scope/复合游标组合，以及 SQL 参数化/跨团队隔离。
 - 当前工具链限制：需要 Rust DTO、handler、SQL 与测试变更；先在具备 Rust 2024 工具链的环境运行 `cargo fmt --all`、workspace tests、Clippy，再由当前 SHA Worker CI 验收。此项不阻塞其他独立工作。
