@@ -550,3 +550,12 @@
 - 暂未发现匿名业务读写入口。任务详情/历史先按 actor ID 校验任务可见性；成员候选和成员变更先认证，再经 Scope/直属汇报关系服务与 D1 guard；设置/备份状态要求全局 system:admin；分析/导出/通知/用户目录按 RBAC、资源 Scope 或收件人隔离。
 - UI 页面路由仅渲染应用壳；`/admin/settings` 单独验证管理员身份。页面壳可被未登录用户请求，不表示业务 API 对匿名开放。
 - 状态：静态审查通过；最新 PR HEAD 未重新执行 Actions，真实浏览器 Session/CSRF/Origin 与端到端攻击面验收仍待 CI/授权测试通道。该审查不关闭 BLK-022，也不替代 V1 最终安全验收。
+
+### BLK-021 / BLK-022 最新状态（2026-12-19，持续执行）
+
+- POC Run #115（`50459419690`，head `71327e11`）已结束：Rustfmt、Worker Wasm build、Clippy、cargo-audit、npm audit 与本地 D1 migrations 全部通过；失败发生在过期 Session HTTP smoke。日志中的最终请求虽未显式传入 curl `--fail`，但对预期 HTTP 404 仍以 curl exit 22 结束，说明默认 curl 配置影响了该请求。
+- 已在工作流对应的单次请求上将 `--disable` 放在 curl 首参数，隔离用户级 curl 配置；HTTP 404 因此按普通状态码读取，再由脚本检查响应不含过期用户身份。修复提交：`1c55f718af8aad147dd77c5e379d28d194ddd978`（`fix: 隔离 Curl 默认配置避免误判预期 404`）。POC Run #116（`50460856956`）已自动触发，当前待完成；在完整 run 成功前不关闭 BLK-021。
+- Run #115 的 D1 导出/恢复步骤因前置 smoke 失败而跳过；Run #116 必须继续执行并验收该步骤，不能只看 Session 断言通过。
+- 已将 main HEAD `4ebb110905c09e7a47bb3a0aecd3a7b42eb0d9b9` 纳入产品分支历史，合并提交 `fa810ba30cc3dc0e876eaa738894b9b35b3066e5`；GitHub compare 结果为 ahead 479 / behind 0，merge-base 已更新为当前 main。主线三份执行台账仍以功能分支内容为准，保留其后续更完整记录。
+- PR #1 仍 open + Draft，head `fa810ba`，GitHub 当前仍报告 `mergeable=false`。虽然分支已不落后 main，但 PR 未通过完整验收且仍为 Draft；继续检查该 mergeability 状态，不擅自改为 Ready 或合并。
+- 本轮没有执行远程 KDF、远程 D1 migration、Cloudflare Worker 部署或公网开放。
