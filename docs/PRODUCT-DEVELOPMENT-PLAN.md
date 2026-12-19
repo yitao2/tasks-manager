@@ -790,3 +790,8 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 从 `crates/task-worker/scripts/ui-smoke.sh` 提取的 71 项 JS/SSR/CSS 静态断言均与当前源码匹配。
 - 以上不代表完整 Wrangler Worker smoke、HTTP/CSRF 测试或浏览器 E2E 已执行；当前 SHA 仍没有对应 GitHub Actions run。新增通知 SQLite 测试也仍待 Product Core CI 验证。
 - 我的任务 `mine_only` 与优先级服务端筛选分别登记为 BLK-024、BLK-025，未完成前不能将 `/my-tasks` 视为符合产品规格。
+
+### 10.9 2026-12-19 通知事件矩阵回归补充
+
+- 通知 SQLite 测试继续补充任务分配仅通知新负责人，以及解除阻塞事件不生成通知两项规则；与此前汇报链/协作者排除、归档用户排除两项测试合计新增四项。
+- 最新测试提交：`ada546d52e9456e6da6d5368b39534813798e79b`。测试尚未执行，等待 Product Core CI；当前分支 head 对应的 Actions run 仍需单独核查。
