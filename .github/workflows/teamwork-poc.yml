@@ -268,6 +268,44 @@ jobs:
               | cut -d' ' -f2 \
               | cut -d';' -f1
           }
+          assert_session_unauthenticated() {
+            local cookie="$1"
+            local body_file="$2"
+            local label="$3"
+            local status
+            status="$(node --input-type=commonjs - "$cookie" "$body_file" <<'NODE'
+          const fs = require("node:fs");
+          const cookie = process.argv[2];
+          const bodyFile = process.argv[3];
+          fetch("http://127.0.0.1:8788/test/session", {
+            headers: { Cookie: cookie },
+          }).then(async (response) => {
+            fs.writeFileSync(bodyFile, await response.text());
+            process.stdout.write(String(response.status));
+          }).catch((error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          NODE
+            )"
+            case "$status" in
+              200)
+                grep -q "无有效会话" "$body_file"
+                ;;
+              404)
+                ;;
+              *)
+                echo "$label: expected HTTP 200 unauthenticated or 404, received $status." >&2
+                cat "$body_file" >&2 || true
+                return 1
+                ;;
+            esac
+            if grep -q "当前会话用户：" "$body_file"; then
+              echo "$label: invalid Session unexpectedly exposed an authenticated identity." >&2
+              cat "$body_file" >&2
+              return 1
+            fi
+          }
 
           curl --silent --show-error --fail --max-time 10 \
             --dump-header /tmp/teamwork-session-a.headers \
@@ -407,14 +445,8 @@ jobs:
           test -n "$session_a_race_rotated"
           test "$session_a_race_rotated" != "$session_a_rotated"
 
-          curl --silent --show-error --fail --max-time 10 \
-            --header "Cookie: $session_a" \
-            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-old-token.html
-          grep -q "无有效会话" /tmp/teamwork-session-a-old-token.html
-          curl --silent --show-error --fail --max-time 10 \
-            --header "Cookie: $session_a_rotated" \
-            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-race-old-token.html
-          grep -q "无有效会话" /tmp/teamwork-session-a-race-old-token.html
+          assert_session_unauthenticated "$session_a" /tmp/teamwork-session-a-old-token.html "旧 Session Token"
+          assert_session_unauthenticated "$session_a_rotated" /tmp/teamwork-session-a-race-old-token.html "并发轮换后的旧 Session Token"
 
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_a_race_rotated" \
@@ -425,10 +457,7 @@ jobs:
             --request POST \
             --header "Cookie: $session_a_race_rotated" \
             http://127.0.0.1:8788/test/session/stop > /tmp/teamwork-session-a-stop.html
-          curl --silent --show-error --fail --max-time 10 \
-            --header "Cookie: $session_a_race_rotated" \
-            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-after-stop.html
-          grep -q "无有效会话" /tmp/teamwork-session-a-after-stop.html
+          assert_session_unauthenticated "$session_a_race_rotated" /tmp/teamwork-session-a-after-stop.html "已登出 Session"
 
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_b" \
@@ -439,37 +468,7 @@ jobs:
           npx wrangler d1 execute DB --local --command "UPDATE poc_sessions SET expires_at_ms = 0 WHERE user_id = '42'"
           # 同一路由此前已用有效 Session B 验证身份；此处直接验证该 Session 过期后不再返回身份。
 
-          # 过期 Session 允许返回 200 未认证页或 404；不使用 curl --fail，否则会把预期 404 当成测试命令失败。
-          expired_session_body=/tmp/teamwork-session-expired.html
-          expired_session_status="$(node --input-type=commonjs - "$session_b" "$expired_session_body" <<'NODE'
-          const fs = require("node:fs");
-          const cookie = process.argv[2];
-          const bodyFile = process.argv[3];
-          fetch("http://127.0.0.1:8788/test/session", {
-            headers: { Cookie: cookie },
-          }).then(async (response) => {
-            fs.writeFileSync(bodyFile, await response.text());
-            process.stdout.write(String(response.status));
-          }).catch((error) => {
-            console.error(error);
-            process.exitCode = 1;
-          });
-          NODE
-          )"
-          echo "Expired Session HTTP status: $expired_session_status"
-          case "$expired_session_status" in
-            200)
-              grep -q "无有效会话" "$expired_session_body"
-              ;;
-            404)
-              ;;
-            *)
-              echo "Expected expired Session to return 200 unauthenticated or 404, received $expired_session_status." >&2
-              cat "$expired_session_body" >&2 || true
-              exit 1
-              ;;
-          esac
-          ! grep -q "当前会话用户：42" "$expired_session_body"
+          assert_session_unauthenticated "$session_b" /tmp/teamwork-session-expired.html "过期 Session"
 
           TEAMWORK_BASE_URL=http://127.0.0.1:8788 node scripts/browser-smoke.mjs
 
