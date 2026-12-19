@@ -245,9 +245,7 @@ pub async fn current_session(cx: &Cx) -> Result<(StatusCode, Json<CurrentSession
 /// 认证用途采用 ChangePassword，确保 pending/首次改密账号也可以安全退出。
 /// D1 撤销与审计成功后才清理浏览器 Cookie；D1 不可用时返回 503，不仅清除本地 Cookie。
 #[route(POST "/api/auth/logout")]
-pub async fn logout_current_session(
-    cx: &Cx,
-) -> Result<(StatusCode, Json<ApiResponse>)> {
+pub async fn logout_current_session(cx: &Cx) -> Result<(StatusCode, Json<ApiResponse>)> {
     match authenticate_current_session(cx, SessionPurpose::ChangePassword).await {
         Ok(Some(session)) => {
             let service = SessionLifecycleService::new(D1SessionRepository::new(cx));
