@@ -1,8 +1,8 @@
 use serde::Deserialize;
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 use topcoat::session::{Session, TokenHash};
 use topcoat::{Result, context::Cx};
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 use web_time::{SystemTime, UNIX_EPOCH};
 use worker::{
     d1::D1Type,
@@ -169,14 +169,14 @@ fn ensure_success(result: &worker::D1Result) -> Result<()> {
     }
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 /// Session 关联的测试用户记录。
 #[derive(Deserialize)]
 struct SessionUser {
     user_id: i64,
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 /// Session 用户私有记录。
 #[derive(Debug, Deserialize)]
 pub struct PocUserItem {
@@ -186,7 +186,7 @@ pub struct PocUserItem {
     pub name: String,
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 /// 持久化 Session TokenHash、用户 ID 和过期时间。
 pub async fn store_session(cx: &Cx, user_id: i64, session: &Session) -> Result<()> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
@@ -206,7 +206,7 @@ pub async fn store_session(cx: &Cx, user_id: i64, session: &Session) -> Result<(
     ensure_success(&result)
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 /// 根据当前请求 Cookie 的 TokenHash 查询有效用户。
 pub async fn current_session_user(cx: &Cx) -> Result<Option<i64>> {
     let Some(hash) = topcoat::session::token_hash(cx).await? else {
@@ -226,7 +226,7 @@ pub async fn current_session_user(cx: &Cx) -> Result<Option<i64>> {
     Ok(user.map(|record| record.user_id))
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 /// 删除指定 TokenHash 对应的会话记录。
 pub async fn revoke_session(cx: &Cx, hash: &TokenHash) -> Result<usize> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
@@ -244,7 +244,7 @@ pub async fn revoke_session(cx: &Cx, hash: &TokenHash) -> Result<usize> {
         .unwrap_or_default())
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 /// 将指定会话设置为过期，用于本地验收。
 pub async fn expire_session(cx: &Cx, hash: &TokenHash) -> Result<usize> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
@@ -263,7 +263,7 @@ pub async fn expire_session(cx: &Cx, hash: &TokenHash) -> Result<usize> {
         .unwrap_or_default())
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 /// 使用单条条件 UPDATE 原子轮换 TokenHash，防止同一旧 Token 被并发消费多次。
 ///
 /// 只有旧 TokenHash、用户 ID 匹配且会话未过期时才允许替换；
@@ -301,7 +301,7 @@ pub async fn rotate_session(
     Ok(())
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 /// 为指定用户创建一条私有测试记录。
 pub async fn create_user_item(cx: &Cx, user_id: i64, name: &str) -> Result<()> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
@@ -318,7 +318,7 @@ pub async fn create_user_item(cx: &Cx, user_id: i64, name: &str) -> Result<()> {
     ensure_success(&result)
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 /// 只查询指定用户自己的私有测试记录。
 pub async fn list_user_items(cx: &Cx, user_id: i64) -> Result<Vec<PocUserItem>> {
     let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
@@ -334,7 +334,7 @@ pub async fn list_user_items(cx: &Cx, user_id: i64) -> Result<Vec<PocUserItem>> 
     Ok(result.results::<PocUserItem>()?)
 }
 
-#[cfg(feature = "poc-session-tests")]
+#[cfg(poc_session_tests)]
 fn epoch_millis(time: SystemTime) -> f64 {
     time.duration_since(UNIX_EPOCH)
         .unwrap_or_default()
