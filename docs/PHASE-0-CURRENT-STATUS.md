@@ -224,3 +224,8 @@ CI 证据：
 
 - BLK-026 的项目任务负责人变更策略当前已统一 team/project membership 检查；BLK-027 的上级变更原因当前已由服务端强制非空并限制 500 UTF-8 字节。相应 Rust 单元测试均已存在。
 - 两项状态已校准为实现完成、等待当前 SHA CI；远程数据、部署和公网保持关闭。
+
+### 2026-12-19 截止日期筛选规格
+
+- 已冻结 `due_date_from` / `due_date_to` 的闭区间契约、NULL 日期语义、真实公历校验、参数化 SQL 位置和 UI 分页行为，详见 `TASK-LIST-DUE-DATE-FILTER-SPEC.md` 与 Web UI Spec 6.15。
+- BLK-032 是当前未实现功能项；需要 Rust 工具链恢复后实施，期间继续推进其他可独立事项。
