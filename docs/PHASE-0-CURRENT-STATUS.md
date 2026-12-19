@@ -191,3 +191,11 @@ CI 证据：
 - 组织成员独立加入/移除 API 仍未实现（BLK-028），但已冻结成员移除的角色/代理永久撤销与重新加入不复活规格；参见 `docs/ORGANIZATION-MEMBERSHIP-MANAGEMENT-SPEC.md`。
 - 本轮没有远程 KDF、远程 D1 migration、Cloudflare 部署或公网开放。
 
+## 2026-12-19 D1 备份实施进展
+
+- 新增手动加密 D1 导出脚本 `crates/task-worker/scripts/backup-d1.sh`，及使用 mock Wrangler/Age 的离线回归 `test-backup-d1.sh`；回归已接入 `worker-product-check.yml`。
+- 已在本地运行 shell 语法检查与 mock 回归，结果通过。Mock 只验证脚本控制流；真实 Age 运行、真实 D1 backend/bookmark 查询、远程导出和独立库恢复均未执行。
+- BLK-031 当前为部分实施：管理员设置 UI/API、manifest 状态读取、密文独立保存、独立 D1 导入/恢复演练仍待完成。
+- 当前 HEAD 的 GitHub Actions 结果仍须按最新 SHA 核验；不得把 Workflow 中新增测试步骤当作 CI 通过证据。
+- 未执行远程 D1、Cloudflare 部署、公网开放或额外付费资源创建。
+
