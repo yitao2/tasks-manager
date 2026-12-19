@@ -31,8 +31,6 @@ pub struct AccountStatusMutationResponse {
     pub user_id: Option<i64>,
     /// 写入后的账号状态。
     pub status: Option<&'static str>,
-    /// 认证版本；状态未变化时为空。
-    pub auth_version: Option<i64>,
 }
 
 fn status_name(status: UserStatus) -> &'static str {
@@ -55,7 +53,6 @@ fn error_response(
             error: Some(error),
             user_id: None,
             status: None,
-            auth_version: None,
         }),
     )
 }
@@ -63,7 +60,6 @@ fn error_response(
 fn success_response(
     user_id: i64,
     status: UserStatus,
-    auth_version: Option<i64>,
 ) -> (StatusCode, Json<AccountStatusMutationResponse>) {
     (
         StatusCode::OK,
@@ -72,7 +68,6 @@ fn success_response(
             error: None,
             user_id: Some(user_id),
             status: Some(status_name(status)),
-            auth_version,
         }),
     )
 }
@@ -115,7 +110,7 @@ fn map_management_error(
                 (StatusCode::NOT_FOUND, "user_not_found")
             }
             AccountStatusPolicyError::TargetArchived => {
-                (StatusCode::CONFLICT, "archived_account_cannot_be_reactivated")
+                (StatusCode::CONFLICT, "archived_account_immutable")
             }
             AccountStatusPolicyError::LastSystemAdmin => {
                 (StatusCode::CONFLICT, "last_system_admin")
@@ -166,10 +161,9 @@ async fn change_account_status(
         Ok(AccountStatusChangeResult::Changed(change)) => Ok(success_response(
             change.target_user_id,
             change.new_status,
-            Some(change.new_auth_version),
         )),
         Ok(AccountStatusChangeResult::Unchanged { status }) => {
-            Ok(success_response(user_id, status, None))
+            Ok(success_response(user_id, status))
         }
         Err(error) => {
             let (status, code) = map_management_error(error);

@@ -377,7 +377,7 @@ const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 assert.equal(body.ok, true);
 assert.equal(body.user_id, 910000002);
 assert.equal(body.status, "disabled");
-assert.equal(body.auth_version, 1);
+assert.equal(Object.hasOwn(body, "auth_version"), false);
 assert.equal(Object.hasOwn(body, "token"), false);
 assert.equal(Object.hasOwn(body, "token_hash"), false);
 NODE
@@ -391,6 +391,42 @@ if [[ "$revoked_member_session_status" != "401" ]]; then
   exit 1
 fi
 ! grep -Fq "smoke-member" "$state_dir/revoked-member-session.json"
+
+disabled_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions FROM users WHERE id = 910000002" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$disabled_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, { status: "disabled", auth_version: 1, active_sessions: 0 });
+NODE
+
+enabled_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions FROM users WHERE id = 910000002" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$enabled_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, { status: "active", auth_version: 2, active_sessions: 0 });
+NODE
 
 admin_enable_status="$(curl --silent --output "$state_dir/admin-enable.json" --write-out "%{http_code}" \
   --request POST \
@@ -410,7 +446,7 @@ const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 assert.equal(body.ok, true);
 assert.equal(body.user_id, 910000002);
 assert.equal(body.status, "active");
-assert.equal(body.auth_version, 2);
+assert.equal(Object.hasOwn(body, "auth_version"), false);
 NODE
 
 still_revoked_session_status="$(curl --silent --output "$state_dir/still-revoked-member-session.json" --write-out "%{http_code}" \
