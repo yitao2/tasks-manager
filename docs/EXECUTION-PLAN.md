@@ -621,3 +621,22 @@ Commit message：
 - PR #1 继续保持 Draft；未合并、未部署。
 - 当前执行容器没有 `cargo`/`rustfmt`，本轮没有声称在本地运行 `cargo fmt --all`。Rust 文件按常规格式整理，必须以最新 head 的 Rustfmt Auto Fix / Product Core / Product Worker CI 结果复核；后续优先在具备 Rust 工具链的执行环境先运行本地格式化。
 - 下一步：核验最新 head CI；POC 通过后清除临时 PR 触发器；继续账号与权限管理 UI、认证路由（受 KDF 门禁约束）、浏览器 E2E、安全、负载和备份恢复验收。
+
+
+### 10.18 2026-12-19 组织与权限管理 UI
+
+- `/admin/users` 已接入当前用户可访问的团队成员目录，展示用户 ID、登录账号、显示名称和直属上级 ID。
+- 角色授予/撤销表单接入现有团队/项目 RBAC API，前端只根据直接权限生成可选项，服务端再次执行逐级授权与资源 scope 校验。
+- 临时代理授权表单接入现有代理创建/列表/撤销 API；候选权限限定为当前用户在同一 scope 直接持有且可委派的权限。代理人成员关系、时间窗口、可委派权限和撤销身份仍由服务端验证。
+- 直属上级维护仅对具备全局 `user:change_manager` 直接权限的用户显示；使用 PATCH API 并要求填写原因，服务端负责环检测与审计原子性。
+- 账号创建明确保持关闭，直到真实 KDF、认证路由、凭据签发与首次改密通过验收；没有加入模拟身份或弱哈希绕过。
+- JavaScript 语法解析检查通过；新增 UI smoke 对管理页 SSR、成员目录、角色授予/撤销、代理授权和直属上级 API 接线进行断言。真实 Session 浏览器 E2E 与 Worker CI 仍待执行。
+- 本轮提交：`f6a126ba7efdf2077297d04aba9c96e98350dd2b`（管理 UI）、`686620cd021d36ec1d97b6f886e1d5df7d642091`（修正表单 option value 绑定）、`4715feabbd4b8d5895b82e6f2a9064c80996e334`（团队成员目录）、`3cd98105e868cfa4720fb7e68209c356a0171144`（产品与阻塞文档）。
+
+### 10.19 当前批次验证状态与后续动作
+
+- 当前 PR #1 保持 Draft、未合并；本批代码包含正式 Worker 路由树修复、统计页面、管理页面、团队成员目录与 UI smoke。
+- 最近一次可确认的 CI 仍是旧 head `8328fb8`：Product Core、Rustfmt、Auth Benchmark success；Product Worker 和 POC 本地验收 failure。失败根因已在 BLK-020/021 记录并提交修复，但修复后的新 head 尚无 CI 证据。
+- 当前执行容器没有 `cargo`/`rustfmt`，没有声称已本地运行 `cargo fmt --all`；Rust 改动必须由最新 head 的 Rustfmt Auto Fix、Product Core 和 Product Worker CI 复核。后续优先切换到具备 Rust 工具链的执行环境进行本地格式化。
+- 账号创建、登录、登出、首次改密仍受 Workers KDF 远程性能门禁约束。新 SHA 的远程 KDF 运行需再次取得用户明确授权；本轮未执行远程 KDF、远程 D1 或 Cloudflare 部署。
+- 下一步：触发并跟踪当前 PR head 的完整 CI；修复后复验 Worker SSR 与 POC D1；POC 本地验收通过后移除临时 `pull_request` 触发器；随后补齐账号列表/创建闭环、真实认证 API、浏览器 E2E、权限与安全矩阵、备份恢复及 20–100 人负载验收。
