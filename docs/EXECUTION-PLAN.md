@@ -902,3 +902,9 @@ Commit message：
 - 规定通过 SQL 新增参数 ?11/?12，不重排现有 10 个绑定位置，避免字符串拼接；与现有 mine_only、priority、状态、团队/项目 Scope、复合游标同一 SQL 查询。
 - 更新 Web UI Spec 6.15：两个 date input、清除操作、筛选变化后重置 cursor、保留 request version/pending refresh 保护；更新文档索引。
 - BLK-032 维持待实现。后续有 Rust toolchain 后按规格完成 DTO、handler、SQLite/纯函数测试和前端交互。
+
+### 10.45 2026-12-19 备份 manifest 固定字段集合与私钥路径收紧
+
+- 核验器以 AWK 白名单严格要求 12 个 manifest 字段且每个恰好一次，拒绝未知字段/重复字段/缺失字段/额外等号/空字段；避免忽略格式漂移。
+- 回归增加 unknown-field 与 duplicate-field 测试；备份测试增加 identity 位于 BACKUP_DIR 内的拒绝和 Wrangler 未被调用断言。
+- 当前本地镜像 `bash -n` + mock 全套测试通过；未执行真实 D1 export 或 Age crypto。
