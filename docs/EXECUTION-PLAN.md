@@ -779,3 +779,39 @@ Commit message：
 - BLK-028 应补齐 TeamMembership / ProjectMembership 应用用例、D1 仓储、API 和成员移除后的角色/代理 Scope 失效语义；不能把 user_roles 授予误当成成员关系创建。
 - 当前执行容器无 rustc/cargo/rustfmt，且不能 clone 仓库；本轮未修改 Rust 源码，未声称 Rustfmt、workspace tests、Clippy 或 Worker build 通过。继续推进可独立审查和规格工作；所有 Rust 修改必须等到有 Rustfmt 的执行环境再提交。
 - 已将三个新增问题登记为待办，不需要用户决策；不因此暂停其他独立工作。未执行远程 KDF、远程 D1 migration、Cloudflare 部署或公网开放。
+
+---
+
+## 2026-12-19 持续执行校准
+
+本节为当前执行状态补充，不替代上方 P0/P1 阶段定义和产品主计划。
+
+### 本轮已完成的独立核查
+
+1. 重新核实 PR #1 当前 head，并以该 head 的源码进行审查；PR 仍为 Open / Draft。
+2. 对当前 `tasks.js` 执行 Node.js 22.16.0 语法解析，通过。
+3. 从 `crates/task-worker/scripts/ui-smoke.sh` 提取静态源码断言，对当前 `tasks.js`、`app.css`、`ui.rs` 逐项核对，74/74 匹配。该结果不等于 Wrangler、HTTP、D1 或浏览器 E2E 通过。
+4. 复核任务列表查询契约：当前 DTO/SQL 仍缺少 `mine_only` 与 `priority` 服务端过滤，BLK-024/025 继续保持未解决。
+5. 复核统计 API/UI：尚无 CSV 导出，新增 BLK-030。
+6. 复核 UI 路由和管理运维入口：尚无 `/admin/settings` 及备份/恢复入口，新增 BLK-031。
+7. 重新确认当前执行容器有 Node.js/Python，但没有 `rustc`、`cargo`、`rustfmt`；因此不提交未经 Rustfmt 的 Rust 变更。
+
+### 当前持续执行队列
+
+按依赖和发布风险排序；任何单项受阻都不停止其他独立工作：
+
+1. 认证闭环与真实账号生命周期：真实登录/登出、Session、账号创建/列表/禁用/重置、首次改密及其 UI；继续遵循 BLK-001/004/008 的安全门禁。
+2. 组织成员关系：团队/项目成员加入、移除 API 与角色/代理失效联动（BLK-028）。
+3. 任务授权修复：项目成员失效后的状态变更校验、直属上级变更原因服务端校验（BLK-026/027）。
+4. 任务列表查询契约：本人相关任务 `mine_only` 与 priority 服务端过滤（BLK-024/025）。
+5. 统计和运维交付：CSV 导出、系统设置、备份/恢复（BLK-030/031）。
+6. 角色授予/撤销、直属上级维护、代理授权 UI；通知与统计 UI 的真实 Worker 验收。
+7. 补齐跨用户/团队/项目集成测试、浏览器 E2E、认证/CSRF/Origin/限流/Session 安全回归。
+8. 20–100 人负载、Cloudflare Free 配额、备份恢复演练、运维手册和最终发布验收。
+
+### 当前验收边界
+
+- 当前 PR head 没有对应的 `pull_request` 或 `push` workflow run；旧 SHA 的 CI 不作为当前 head 证据。
+- Rust 修改恢复执行前，必须先运行 `cargo fmt --all`，再执行 workspace tests、Clippy 和 Worker/Wasm 检查。
+- 不执行远程 KDF benchmark、远程 D1 migration、Cloudflare 部署或公网开放，除非对应操作获得单独明确授权。
+- 非阻塞项先登记并跳过；安全、认证、授权、数据一致性和备份恢复门禁不得通过跳过实现来宣称验收。
