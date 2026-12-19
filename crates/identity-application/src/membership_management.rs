@@ -1,7 +1,9 @@
 //! 团队与项目成员关系管理应用用例。
 
 use crate::authorization::{AuthorizationRepository, AuthorizationRepositoryError};
-use teamwork_identity_domain::authorization::{AuthorizationSnapshot, ResourceScope};
+#[cfg(test)]
+use teamwork_identity_domain::authorization::AuthorizationSnapshot;
+use teamwork_identity_domain::authorization::ResourceScope;
 
 /// 成员关系当前状态。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

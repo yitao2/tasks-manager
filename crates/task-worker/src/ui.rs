@@ -318,15 +318,15 @@ fn render_page(
                                         </label>
                                         <label class="task-form-field">
                                             <span>"资源范围"</span>
-                                            <select id="role-scope-id" required></select>
+                                            <select id="role-scope-id" required="required"></select>
                                         </label>
                                         <label class="task-form-field">
                                             <span>"目标成员"</span>
-                                            <select id="role-target-user" required></select>
+                                            <select id="role-target-user" required="required"></select>
                                         </label>
                                         <label class="task-form-field">
                                             <span>"角色"</span>
-                                            <select id="role-key" required></select>
+                                            <select id="role-key" required="required"></select>
                                         </label>
                                         <button type="submit" id="role-grant-button">"授予角色"</button>
                                         <button type="button" id="role-revoke-button">"撤销角色"</button>
@@ -346,23 +346,23 @@ fn render_page(
                                         </label>
                                         <label class="task-form-field">
                                             <span>"资源范围"</span>
-                                            <select id="delegation-scope-id" required></select>
+                                            <select id="delegation-scope-id" required="required"></select>
                                         </label>
                                         <label class="task-form-field">
                                             <span>"代理人"</span>
-                                            <select id="delegation-target-user" required></select>
+                                            <select id="delegation-target-user" required="required"></select>
                                         </label>
                                         <label class="task-form-field">
                                             <span>"委派权限"</span>
-                                            <select id="delegation-permission" required></select>
+                                            <select id="delegation-permission" required="required"></select>
                                         </label>
                                         <label class="task-form-field">
                                             <span>"开始时间"</span>
-                                            <input id="delegation-start" type="datetime-local" required>
+                                            <input id="delegation-start" type="datetime-local" required="required">
                                         </label>
                                         <label class="task-form-field">
                                             <span>"到期时间"</span>
-                                            <input id="delegation-expiry" type="datetime-local" required>
+                                            <input id="delegation-expiry" type="datetime-local" required="required">
                                         </label>
                                         <button type="submit" id="delegation-create-button">"创建代理授权"</button>
                                     </form>
@@ -375,11 +375,11 @@ fn render_page(
                                     <form id="manager-change-form" class="task-create-form">
                                         <label class="task-form-field">
                                             <span>"团队范围"</span>
-                                            <select id="manager-scope-id" required></select>
+                                            <select id="manager-scope-id" required="required"></select>
                                         </label>
                                         <label class="task-form-field">
                                             <span>"目标成员"</span>
-                                            <select id="manager-target-user" required></select>
+                                            <select id="manager-target-user" required="required"></select>
                                         </label>
                                         <label class="task-form-field">
                                             <span>"新的直属上级（可清空）"</span>
@@ -387,7 +387,7 @@ fn render_page(
                                         </label>
                                         <label class="task-form-field">
                                             <span>"调整原因"</span>
-                                            <input id="manager-change-reason" type="text" maxlength="500" required>
+                                            <input id="manager-change-reason" type="text" maxlength="500" required="required">
                                         </label>
                                         <button type="submit">"保存直属上级"</button>
                                     </form>
