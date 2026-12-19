@@ -51,10 +51,11 @@ const listBody = document.querySelector("#task-list-body");
 const statusFilter = document.querySelector("#task-status");
 const teamFilter = document.querySelector("#task-team");
 const projectFilter = document.querySelector("#task-project");
+const priorityFilter = document.querySelector("#task-priority");
 const message = document.querySelector("#task-list-message");
 const loadMoreButton = document.querySelector("#task-load-more");
 
-if (listBody && statusFilter && teamFilter && projectFilter && message && loadMoreButton) {
+if (listBody && statusFilter && teamFilter && projectFilter && priorityFilter && message && loadMoreButton) {
   let nextCursor = null;
   let loading = false;
   let pendingReload = false;
@@ -135,7 +136,9 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
       team_id: teamFilter.value ? Number(teamFilter.value) : null,
       project_id: projectFilter.value ? Number(projectFilter.value) : null,
       assignee_id: null,
+      mine_only: true,
       status: statusFilter.value || null,
+      priority: priorityFilter.value || null,
       cursor_updated_at: append ? nextCursor?.updated_at ?? null : null,
       cursor_id: append ? nextCursor?.id ?? null : null,
       limit: 30,
@@ -437,6 +440,7 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
   statusFilter.addEventListener("change", reloadTasks);
   teamFilter.addEventListener("change", reloadTasks);
   projectFilter.addEventListener("change", reloadTasks);
+  priorityFilter.addEventListener("change", reloadTasks);
   loadMoreButton.addEventListener("click", () => loadTasks({ append: true }));
   void loadTaskFilters();
   loadTasks();

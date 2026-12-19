@@ -183,6 +183,14 @@ fn render_page(
                                         <option value="done">"已完成"</option>
                                         <option value="cancelled">"已取消"</option>
                                     </select>
+                                    <label for="task-priority">"优先级"</label>
+                                    <select id="task-priority">
+                                        <option value="">"全部优先级"</option>
+                                        <option value="urgent">"紧急"</option>
+                                        <option value="high">"高"</option>
+                                        <option value="normal">"普通"</option>
+                                        <option value="low">"低"</option>
+                                    </select>
                                     <label for="task-team">"所属团队"</label>
                                     <select id="task-team">
                                         <option value="">"全部团队"</option>

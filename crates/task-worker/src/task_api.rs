@@ -267,8 +267,13 @@ pub struct TaskListQueryBody {
     pub project_id: Option<i64>,
     /// 可选负责人过滤条件。
     pub assignee_id: Option<i64>,
+    /// 仅查询当前 Session 用户负责或创建的任务。
+    #[serde(default)]
+    pub mine_only: bool,
     /// 可选状态过滤条件。
     pub status: Option<String>,
+    /// 可选优先级过滤条件。
+    pub priority: Option<String>,
     /// 下一页游标的更新时间。
     pub cursor_updated_at: Option<i64>,
     /// 下一页游标的任务 ID。
@@ -397,6 +402,20 @@ pub async fn query_tasks(
         ));
     }
 
+    if input.priority.as_deref().is_some_and(|priority| {
+        !matches!(priority, "urgent" | "high" | "normal" | "low")
+    }) {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Json(TaskListApiResponse {
+                ok: false,
+                error: Some("invalid_task_priority"),
+                tasks: Vec::new(),
+                next_cursor: None,
+            }),
+        ));
+    }
+
     let actor_value = session.user_id.to_string();
     let actor = D1Type::Text(actor_value.as_str());
     let team_value = input.team_id.map(|id| id.to_string());
@@ -405,7 +424,9 @@ pub async fn query_tasks(
     let project = optional_text(project_value.as_deref());
     let assignee_value = input.assignee_id.map(|id| id.to_string());
     let assignee = optional_text(assignee_value.as_deref());
+    let mine_only = D1Type::Integer(if input.mine_only { 1 } else { 0 });
     let status = optional_text(input.status.as_deref());
+    let priority = optional_text(input.priority.as_deref());
     let cursor_updated_value = input.cursor_updated_at.map(|value| value.to_string());
     let cursor_updated = optional_text(cursor_updated_value.as_deref());
     let cursor_id_value = input.cursor_id.map(|value| value.to_string());
@@ -435,7 +456,9 @@ pub async fn query_tasks(
             &team,
             &project,
             &assignee,
+            &mine_only,
             &status,
+            &priority,
             &cursor_updated,
             &cursor_id,
             &limit,

@@ -72,13 +72,38 @@ class TaskListScopeTests(unittest.TestCase):
     def tearDown(self):
         self.db.close()
 
+    def insert_task(
+        self, task_no, creator_id, assignee_id, priority="normal", updated_at=400,
+        team_id=10, project_id=20
+    ):
+        self.db.execute(
+            """
+            INSERT INTO tasks(
+                task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'self_created', 'todo', ?, 0, 1, 100, ?)
+            """,
+            (
+                task_no,
+                f"任务 {task_no}",
+                team_id,
+                project_id,
+                creator_id,
+                assignee_id,
+                priority,
+                updated_at,
+            ),
+        )
+
     def list_tasks(self, actor_id, **overrides):
         params = {
             "actor_id": actor_id,
             "team_id": None,
             "project_id": None,
             "assignee_id": None,
+            "mine_only": 0,
             "status": None,
+            "priority": None,
             "cursor_updated_at": None,
             "cursor_id": None,
             "limit": 50,
@@ -91,12 +116,65 @@ class TaskListScopeTests(unittest.TestCase):
                 params["team_id"],
                 params["project_id"],
                 params["assignee_id"],
+                params["mine_only"],
                 params["status"],
+                params["priority"],
                 params["cursor_updated_at"],
                 params["cursor_id"],
                 params["limit"],
             ),
         ).fetchall()
+
+    def test_mine_only_includes_tasks_created_or_assigned_to_current_user(self):
+        self.insert_task("TW-4", creator_id=1, assignee_id=2, updated_at=400)
+        self.insert_task("TW-5", creator_id=2, assignee_id=2, updated_at=500)
+        self.insert_task("TW-6", creator_id=2, assignee_id=1, updated_at=350)
+
+        rows = self.list_tasks(1, mine_only=1)
+        self.assertEqual(
+            [row["task_no"] for row in rows],
+            ["TW-4", "TW-6", "TW-1", "TW-2"],
+        )
+
+    def test_priority_filter_supports_all_product_priorities(self):
+        self.insert_task("TW-4", creator_id=1, assignee_id=1, priority="urgent")
+        self.insert_task("TW-5", creator_id=1, assignee_id=1, priority="high")
+        self.insert_task("TW-6", creator_id=1, assignee_id=1, priority="low")
+
+        self.assertEqual(
+            [row["task_no"] for row in self.list_tasks(1, priority="urgent")],
+            ["TW-4"],
+        )
+        self.assertEqual(
+            [row["task_no"] for row in self.list_tasks(1, priority="high")],
+            ["TW-5"],
+        )
+        self.assertEqual(
+            [row["task_no"] for row in self.list_tasks(1, priority="normal")],
+            ["TW-1", "TW-2"],
+        )
+        self.assertEqual(
+            [row["task_no"] for row in self.list_tasks(1, priority="low")],
+            ["TW-6"],
+        )
+
+    def test_mine_only_and_priority_remain_applied_across_cursor_pages(self):
+        self.insert_task("TW-4", creator_id=1, assignee_id=2, priority="high", updated_at=400)
+        self.insert_task("TW-5", creator_id=2, assignee_id=2, priority="high", updated_at=350)
+        self.insert_task("TW-6", creator_id=1, assignee_id=2, priority="high", updated_at=300)
+        self.insert_task("TW-7", creator_id=2, assignee_id=2, priority="high", updated_at=250)
+
+        first_page = self.list_tasks(1, mine_only=1, priority="high", limit=1)
+        self.assertEqual([row["task_no"] for row in first_page], ["TW-4"])
+        second_page = self.list_tasks(
+            1,
+            mine_only=1,
+            priority="high",
+            cursor_updated_at=first_page[0]["updated_at"],
+            cursor_id=first_page[0]["id"],
+            limit=1,
+        )
+        self.assertEqual([row["task_no"] for row in second_page], ["TW-6"])
 
     def test_team_scope_reads_all_tasks_in_the_authorized_team(self):
         rows = self.list_tasks(1)
