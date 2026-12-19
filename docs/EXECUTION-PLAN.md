@@ -863,3 +863,8 @@ Commit message：
 - 修复备份最终化时 manifest move 失败留下孤立密文的边界：manifest 无法落位时删除本次密文并退出失败。
 - 本地 `bash -n` 三个脚本及完整 mock regression 通过；真实 Age 运行、真实远程 D1 导出和异地介质验证尚未执行。
 - 后续仍推进 BLK-031 设置状态 API/UI、备份 manifest 管理和本地 D1 迁移/导入/恢复验收；远程 D1 操作仍需单独授权。
+### 10.39 2026-12-19 备份 manifest 失败回滚测试
+
+- 新增 mock `mv` 注入点：模拟密文先成功移动到目标目录、manifest 随后移动失败；断言脚本返回失败、删除孤立 `.sql.age`、不保留 manifest 且清理 `.backup-tmp.*`。
+- 重新本地执行 `bash -n`（backup / verify / test 三个脚本）及完整模拟流程，结果通过。
+- 继续保持真实 D1 export/restore、独立密文存储和真实 Age 工具执行未完成；CI 仍待最新 SHA 的 GitHub Actions 结果。
