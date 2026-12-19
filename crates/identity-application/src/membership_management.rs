@@ -131,8 +131,12 @@ where
         now: i64,
     ) -> Result<MembershipRecord, MembershipManagementError> {
         self.validate_identifiers(actor_id, team_id, user_id, now)?;
-        self.authorize(actor_id, "team:manage_members", ResourceScope::Team(team_id))
-            .await?;
+        self.authorize(
+            actor_id,
+            "team:manage_members",
+            ResourceScope::Team(team_id),
+        )
+        .await?;
         self.membership_repository
             .add_team_member_atomic(actor_id, team_id, user_id, now)
             .await
@@ -148,8 +152,12 @@ where
         now: i64,
     ) -> Result<MembershipRecord, MembershipManagementError> {
         self.validate_identifiers(actor_id, team_id, user_id, now)?;
-        self.authorize(actor_id, "team:manage_members", ResourceScope::Team(team_id))
-            .await?;
+        self.authorize(
+            actor_id,
+            "team:manage_members",
+            ResourceScope::Team(team_id),
+        )
+        .await?;
         self.membership_repository
             .remove_team_member_atomic(actor_id, team_id, user_id, now)
             .await
@@ -320,7 +328,14 @@ mod tests {
             user_id: i64,
             now: i64,
         ) -> Result<MembershipRecord, MembershipRepositoryError> {
-            self.complete("add_team", actor_id, team_id, user_id, now, ResourceScope::Team(team_id))
+            self.complete(
+                "add_team",
+                actor_id,
+                team_id,
+                user_id,
+                now,
+                ResourceScope::Team(team_id),
+            )
         }
 
         async fn remove_team_member_atomic(

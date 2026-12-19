@@ -12,10 +12,10 @@ pub mod authorization;
 pub mod delegation_management;
 /// 直属上级变更应用用例。
 pub mod manager_management;
-/// 角色授予与撤销应用用例。
-pub mod role_management;
 /// 团队与项目成员关系管理用例。
 pub mod membership_management;
+/// 角色授予与撤销应用用例。
+pub mod role_management;
 /// Session 撤销与生命周期用例。
 pub mod session_lifecycle;
 

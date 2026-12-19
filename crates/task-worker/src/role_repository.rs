@@ -232,7 +232,16 @@ impl RoleManagementRepository for D1RoleManagementRepository<'_> {
                 ])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             "team_manager" | "project_leader" => statement
-                .bind_refs([&now, &actor, &target, &role, &scope_type, &scope_id, &actor, &actor])
+                .bind_refs([
+                    &now,
+                    &actor,
+                    &target,
+                    &role,
+                    &scope_type,
+                    &scope_id,
+                    &actor,
+                    &actor,
+                ])
                 .map_err(|_| RoleManagementRepositoryError::Unavailable)?,
             _ => return Err(RoleManagementRepositoryError::Conflict),
         };

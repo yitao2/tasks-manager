@@ -149,11 +149,14 @@ const TEAM_REMOVE_SQL: &str = include_str!("../../task-domain/queries/team_membe
 
 const PROJECT_ADD_SQL: &str = include_str!("../../task-domain/queries/project_member_add.sql");
 
-const PROJECT_REMOVE_SQL: &str = include_str!("../../task-domain/queries/project_member_remove.sql");
+const PROJECT_REMOVE_SQL: &str =
+    include_str!("../../task-domain/queries/project_member_remove.sql");
 
-const TEAM_MEMBERSHIP_SNAPSHOT_SQL: &str = include_str!("../../task-domain/queries/team_membership_snapshot.sql");
+const TEAM_MEMBERSHIP_SNAPSHOT_SQL: &str =
+    include_str!("../../task-domain/queries/team_membership_snapshot.sql");
 
-const PROJECT_MEMBERSHIP_SNAPSHOT_SQL: &str = include_str!("../../task-domain/queries/project_membership_snapshot.sql");
+const PROJECT_MEMBERSHIP_SNAPSHOT_SQL: &str =
+    include_str!("../../task-domain/queries/project_membership_snapshot.sql");
 
 impl MembershipRepository for D1MembershipRepository<'_> {
     async fn add_team_member_atomic(

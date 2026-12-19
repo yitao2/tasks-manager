@@ -12,8 +12,7 @@ use worker::{
 use crate::{
     authorization_repository::D1AuthorizationRepository,
     identity_repository::authenticate_current_session,
-    manager_repository::D1ManagerChangeRepository,
-    membership_repository::D1MembershipRepository,
+    manager_repository::D1ManagerChangeRepository, membership_repository::D1MembershipRepository,
 };
 use teamwork_identity_application::{
     manager_management::{ManagerChangeError, ManagerChangeService},
@@ -21,8 +20,8 @@ use teamwork_identity_application::{
         MembershipManagementError, MembershipManagementService, MembershipRecord,
     },
 };
-use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
 use teamwork_identity_domain::account::ManagerRelationError;
+use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
 use web_time::{SystemTime, UNIX_EPOCH};
 
 path_param!(team_id: i64);
@@ -627,7 +626,6 @@ pub async fn change_user_manager(
     }
 }
 
-
 /// 成员关系变更响应。
 #[derive(Debug, Serialize)]
 pub struct MembershipMutationResponse {
@@ -719,16 +717,24 @@ async fn mutate_membership(
     let now = now_ms();
     let result = match (scope, add) {
         (ResourceScope::Team(team_id), true) => {
-            service.add_team_member(actor_id, team_id, target_user_id, now).await
+            service
+                .add_team_member(actor_id, team_id, target_user_id, now)
+                .await
         }
         (ResourceScope::Team(team_id), false) => {
-            service.remove_team_member(actor_id, team_id, target_user_id, now).await
+            service
+                .remove_team_member(actor_id, team_id, target_user_id, now)
+                .await
         }
         (ResourceScope::Project(project_id), true) => {
-            service.add_project_member(actor_id, project_id, target_user_id, now).await
+            service
+                .add_project_member(actor_id, project_id, target_user_id, now)
+                .await
         }
         (ResourceScope::Project(project_id), false) => {
-            service.remove_project_member(actor_id, project_id, target_user_id, now).await
+            service
+                .remove_project_member(actor_id, project_id, target_user_id, now)
+                .await
         }
         (ResourceScope::Global, _) => {
             return Ok(membership_mutation_error(
@@ -763,9 +769,7 @@ async fn mutate_membership(
 
 /// 将用户加入或重新加入团队；不会自动授予团队角色或恢复项目关系。
 #[route(PUT "/api/teams/{team_id}/members/{user_id}")]
-pub async fn add_team_member(
-    cx: &Cx,
-) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
+pub async fn add_team_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
     let team_id = match path_param::<TeamId>(cx) {
         Ok(value) if *value > 0 => *value,
         _ => {
@@ -789,9 +793,7 @@ pub async fn add_team_member(
 
 /// 将用户移出团队，并在同一数据库语句内级联终止其全部项目 Scope 授权。
 #[route(DELETE "/api/teams/{team_id}/members/{user_id}")]
-pub async fn remove_team_member(
-    cx: &Cx,
-) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
+pub async fn remove_team_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
     let team_id = match path_param::<TeamId>(cx) {
         Ok(value) if *value > 0 => *value,
         _ => {
@@ -815,9 +817,7 @@ pub async fn remove_team_member(
 
 /// 将已加入所属团队的用户加入或重新加入项目。
 #[route(PUT "/api/projects/{project_id}/members/{user_id}")]
-pub async fn add_project_member(
-    cx: &Cx,
-) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
+pub async fn add_project_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
     let project_id = match path_param::<ProjectId>(cx) {
         Ok(value) if *value > 0 => *value,
         _ => {

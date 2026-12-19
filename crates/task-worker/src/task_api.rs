@@ -402,9 +402,11 @@ pub async fn query_tasks(
         ));
     }
 
-    if input.priority.as_deref().is_some_and(|priority| {
-        !matches!(priority, "urgent" | "high" | "normal" | "low")
-    }) {
+    if input
+        .priority
+        .as_deref()
+        .is_some_and(|priority| !matches!(priority, "urgent" | "high" | "normal" | "low"))
+    {
         return Ok((
             StatusCode::BAD_REQUEST,
             Json(TaskListApiResponse {
