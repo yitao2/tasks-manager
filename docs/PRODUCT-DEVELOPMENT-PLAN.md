@@ -840,3 +840,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 扩展 `test-backup-d1.sh` 的 mock `mv`：在密文已经移动到最终目录、manifest 移动人为失败时，要求备份脚本删除孤立密文，并由 EXIT trap 清除临时目录。
 - 本地重新执行三个脚本的 `bash -n` 和完整 mock 回归，全部通过，输出 `D1 encrypted backup script tests: PASS`。
 - 该测试证明 manifest 写入失败时不会残留可被误认为完整备份的密文；不代表真实文件系统故障、Age 密码学和远程 D1 已验收。
+### 10.16 2026-12-19 D1 备份路径与路由 CI 根因复核
+
+- 复查备份脚本时发现两个实现细节：私钥目录安全检查必须先于创建备份输出目录；文件名应使用运行进程的 `BASHPID` 形成唯一后缀，不能留下字面美元符号。已修复 `backup-d1.sh` 并补充文件名格式断言。
+- 扩展备份回归：仓库内 Age 私钥同时被 backup 与 verifier 拒绝；backup 必须在创建目标备份目录前拒绝该密钥路径；测试使用 `mktemp` 目录名生成唯一 repo 内临时密钥，EXIT trap 清理，不覆盖固定用户文件。
+- 本地镜像脚本再次执行 `bash -n` 和全套 mock 流程，输出 `D1 encrypted backup script tests: PASS`。这仍是 mock Wrangler/Age 控制流测试，不代表真实 D1 或 Age 生产数据备份已执行。
+- 复核旧 Worker Actions run `50279778417`：head `8328fb8` 的 Rustfmt、Wasm、Clippy 和 artifact build 已通过，失败是 Wrangler smoke 启动时 Topcoat Router module path 越出 router root。当前代码已把所有带路由宏的模块迁入 `app.rs` 子树，并从 `lib.rs` 重导出；当前 head 仍没有对应 Actions run，不能关闭 BLK-022/023。
+
