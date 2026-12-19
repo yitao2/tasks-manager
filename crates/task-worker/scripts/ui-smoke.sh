@@ -76,6 +76,9 @@ for api_path in \
   /api/projects/1/analytics/progress.csv \
   /api/admin/audit \
   /api/admin/audit.csv \
+  /api/admin/settings/status \
+  /api/admin/backup/status \
+  /api/admin/backup/runbook \
   /api/notifications \
   /api/notifications/unread-count \
   /api/me/permissions \
@@ -138,6 +141,7 @@ fi
 curl --silent --show-error --fail "$base_url/my-tasks" -o "$state_dir/my-tasks.html"
 curl --silent --show-error --fail "$base_url/reports" -o "$state_dir/reports.html"
 curl --silent --show-error --fail "$base_url/admin/users" -o "$state_dir/admin-users.html"
+curl --silent --show-error --fail "$base_url/admin/settings" -o "$state_dir/admin-settings.html"
 grep -Fq 'id="admin-management"' "$state_dir/admin-users.html"
 grep -Fq 'id="role-management-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="delegation-management-form"' "$state_dir/admin-users.html"
@@ -146,6 +150,11 @@ grep -Fq 'id="membership-management"' "$state_dir/admin-users.html"
 grep -Fq 'id="team-membership-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="project-membership-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="audit-management"' "$state_dir/admin-users.html"
+grep -Fq 'id="admin-settings"' "$state_dir/admin-settings.html"
+grep -Fq 'id="settings-refresh"' "$state_dir/admin-settings.html"
+grep -Fq '/api/admin/settings/status' "$state_dir/js"
+grep -Fq '/api/admin/backup/status' "$state_dir/js"
+grep -Fq '/api/admin/backup/runbook' "$state_dir/js"
 grep -Fq 'id="audit-filter-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="audit-export-button"' "$state_dir/admin-users.html"
 grep -Fq 'id="reports"' "$state_dir/reports.html"
@@ -301,7 +310,7 @@ grep -Fq 'requestVersion === taskTargetsRequestVersion' "$state_dir/js"
 grep -Fq '"/api/teams/"' "$state_dir/js"
 grep -Fq '"/api/projects"' "$state_dir/js"
 
-for route in /my-tasks /teams /projects /notifications /admin/users /reports /tasks/1; do
+for route in /my-tasks /teams /projects /notifications /admin/users /reports /admin/settings /tasks/1; do
   status="$(curl --silent --output "$state_dir/route.html" --write-out "%{http_code}" "$base_url$route")"
   if [[ "$status" != "200" ]]; then
     echo "Expected HTTP 200 for $route, received $status." >&2

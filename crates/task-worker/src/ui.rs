@@ -29,7 +29,7 @@ fn render_page(
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
-                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" || active == "admin-users" {
+                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" || active == "admin-users" || active == "admin-settings" {
                     <script type="module" src=(TASKS_JS)></script>
                 }
                 topcoat::runtime::script()
@@ -110,6 +110,15 @@ fn render_page(
                                     >
                                         <span>"▥"</span>
                                         "统计分析"
+                                    </a>
+                                </li>
+                                <li>
+                                    <a
+                                        class=(if active == "admin-settings" { "nav-item is-active" } else { "nav-item" })
+                                        href="/admin/settings"
+                                    >
+                                        <span>"▤"</span>
+                                        "系统设置与备份"
                                     </a>
                                 </li>
                             </ul>
@@ -508,6 +517,32 @@ fn render_page(
                                     <button id="audit-load-more" class="directory-action" type="button" hidden="hidden">"加载更多"</button>
                                 </section>
                             </section>
+                        } else if active == "admin-settings" {
+                            <section id="admin-settings" class="reports-panel">
+                                <div class="reports-heading-row">
+                                    <p id="settings-message" class="dashboard-message" role="status" aria-live="polite">
+                                        "正在读取系统运行与备份登记状态…"
+                                    </p>
+                                    <button id="settings-refresh" class="directory-action" type="button">"刷新状态"</button>
+                                </div>
+                                <section class="detail-card">
+                                    <h2>"系统与数据库状态"</h2>
+                                    <dl id="settings-system-info" class="directory-summary"></dl>
+                                </section>
+                                <section class="detail-card">
+                                    <h2>"备份登记状态"</h2>
+                                    <dl id="settings-backup-info" class="directory-summary"></dl>
+                                    <p class="directory-hint">"应用不会读取外部备份介质。这里的“未登记”只表示 Worker 没有备份 manifest 登记记录，请在受控运维终端核对实际密文与 manifest。"</p>
+                                </section>
+                                <section class="detail-card">
+                                    <h2>"备份与恢复 Runbook"</h2>
+                                    <div id="settings-runbook"></div>
+                                </section>
+                                <section class="detail-card">
+                                    <h2>"操作边界"</h2>
+                                    <p class="directory-hint">"此页面只读，不执行远程 D1 导出、导入、Time Travel restore、migration、资源创建或部署。远程数据操作和生产 binding 切换必须单独授权，并在受控终端执行。"</p>
+                                </section>
+                            </section>
                         } else if active == "reports" {
                             <section id="reports" class="reports-panel">
                                 <p id="reports-message" class="dashboard-message" role="status" aria-live="polite">
@@ -639,6 +674,42 @@ pub async fn admin_users(cx: &Cx) -> Result<impl View> {
         "admin-users",
         None,
     ))
+}
+
+/// 仅系统管理员可查看系统设置与备份运维说明。
+#[page("/admin/settings")]
+pub async fn admin_settings(cx: &Cx) -> Result<impl View> {
+    let authorized = match crate::identity_repository::authenticate_current_session(
+        cx,
+        teamwork_identity_domain::SessionPurpose::BusinessApi,
+    )
+    .await
+    {
+        Ok(Some(session)) => {
+            super::audit_api::has_global_audit_permission(cx, session.user_id, "system:admin")
+                .await
+                .unwrap_or(false)
+        }
+        Ok(None) | Err(_) => false,
+    };
+
+    if authorized {
+        Ok(render_page(
+            cx,
+            "系统设置与备份",
+            "只读查看应用版本、数据库 migration ledger 和备份/恢复运维说明。",
+            "admin-settings",
+            None,
+        ))
+    } else {
+        Ok(render_page(
+            cx,
+            "无权访问系统设置",
+            "此页面仅向系统管理员开放。请使用具有 system_admin 全局角色的账号登录。",
+            "admin-settings",
+            None,
+        ))
+    }
 }
 
 /// 个人、团队和项目统计分析页面。

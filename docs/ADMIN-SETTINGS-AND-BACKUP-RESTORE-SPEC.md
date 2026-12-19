@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：实现前规格；不包含远程资源创建/部署/恢复授权
+> 状态：只读设置页/API 已实现，待 Worker CI 验收；不包含远程资源创建/部署/恢复授权
 > 对照：产品主计划 /admin/settings、BLK-031、Phase 0 安全门禁
 
 ## 1. 目标与边界
@@ -198,4 +198,4 @@ bash scripts/restore-d1-local.sh <database-name> <encrypted.sql.age> <manifest.t
 
 ## 9. 当前验收边界
 
-BLK-031 仍为部分待实施。仓库已提供本地加密 D1 export helper、密文核验器和只用 `--local` 的隔离恢复演练脚本，相关 mock 控制流回归已接入 Worker CI；CI 当前 SHA 的实际结果尚待取得。尚未对用户 Cloudflare 账号执行 backend 查询或真实远程导出，尚未配置独立密文存储，也未执行真实 Wrangler 本地 D1 restore drill；设置 UI/API 仍待实现。项目仍保持远程 D1、部署和公网操作关闭。
+BLK-031 的只读 `/admin/settings` 页面、系统状态 API、外部备份登记状态 API 和版本化 Runbook API 已实现。页面不触发任何远程 D1 命令、不读取密钥，也不会伪称外部密文备份已登记；当前 Worker 返回 `not_registered`，因为 manifest/密文介质仍由受控运维环境独立管理。仓库已提供本地加密 D1 export helper、密文核验器和只用 `--local` 的隔离恢复演练脚本，相关 mock 控制流回归已接入 Worker CI。仍待最新 SHA 的 Worker Smoke/全量 migrations 验收、真实 Age 加解密和真实 Wrangler 本地 D1 restore drill。尚未对用户 Cloudflare 账号执行 backend 查询或真实远程导出，未配置独立密文存储。远程 D1、部署和公网操作保持关闭。

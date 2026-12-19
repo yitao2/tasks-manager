@@ -206,7 +206,7 @@ fn validate_query(
     ))
 }
 
-async fn has_global_audit_permission(
+pub(super) async fn has_global_audit_permission(
     cx: &Cx,
     actor_id: i64,
     permission_key: &'static str,

@@ -32,6 +32,9 @@ pub mod notification_api;
 /// 团队、项目、成员目录和直属上级 API 路由。
 #[path = "organization_api.rs"]
 pub mod organization_api;
+/// 系统设置、备份状态和运维 Runbook API。
+#[path = "settings_api.rs"]
+pub mod settings_api;
 /// 任务状态、进度和列表查询 API 路由。
 #[path = "task_api.rs"]
 pub mod task_api;

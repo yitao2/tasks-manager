@@ -500,7 +500,7 @@
 - 测试要求：个人/团队/项目 Scope、审计管理员独占、过滤边界、CSV formula injection、逗号/双引号/换行、NULL/中文/负数、BOM/CRLF/响应头、最大行数/字节限制、审计写入、错误不输出部分内容和真实浏览器下载 E2E。
 - 状态：三类统计 CSV、独立 audit:read/audit:export RBAC migration、审计列表/CSV 路由、脱敏和 CSV 编码器已实现；报表/审计管理 UI、最新 CI、本地 D1 migration 与浏览器下载验收仍待完成。无用户决策项。
 
-### BLK-031：系统设置与安全备份恢复入口尚未完整交付（部分实施）
+### BLK-031：系统设置与安全备份恢复入口（只读 UI/API 已实施，待验收）
 
 - 等级：B1（可运维性与灾备缺口，不需要用户决策）
 - 对照：产品主计划 `/admin/settings` 要求管理员系统配置、导出和备份入口；最终验收要求 D1 导出、恢复到新库、关键关系与抽样数据一致。
@@ -512,7 +512,7 @@
 - 恢复边界：Time Travel restore 是破坏性原地覆盖，会取消正在执行的查询/事务；生产恢复必须在独立 CLI 维护窗口执行，事先记录当前 bookmark，由操作者/复核者确认，恢复后核对 migration ledger、身份/组织/任务/通知/审计关系。SQL 备份优先导入独立 D1 做验证；切换生产绑定、创建远程 D1、远程 migration 和部署分别需要单独授权。
 - 实施规格：`docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
 - 剩余测试：用真实 Age identity 在受控环境执行加密/解密验证；本地 D1 从空库 migration、合成数据 export/import 到独立库并比对关键关系；真实 D1 production backend 与 Time Travel 检查尚未执行。
-- 状态：加密导出辅助脚本、独立密文核验器、仅使用 `--local` 的隔离恢复脚本及 mock 回归已提交并接入 CI；设置 UI、只读状态 API、manifest/runbook、密文独立存储和真实 Wrangler 本地 D1 restore drill 待完成。远程 D1 export/restore 尚未执行。
+- 状态：`/admin/settings` 只读 UI、系统状态 API、备份登记状态 API 和 Runbook API 已实现；API 只返回应用版本/commit、D1 migration ledger 名称及“manifest 未登记”状态，不读取密钥或文件、不触发远程操作。加密导出辅助脚本、独立密文核验器和仅使用 `--local` 的隔离恢复脚本及 mock 回归已接入 CI。仍待最新 SHA Worker Smoke/全量 migration 验收、真实 Age 加解密、本地 Wrangler D1 restore drill 和外部密文介质登记。远程 D1 export/restore、binding 切换和部署未执行。
 
 ### BLK-032：我的任务列表截止日期筛选（已实施，待 CI 验收）
 

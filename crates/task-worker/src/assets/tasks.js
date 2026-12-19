@@ -2710,3 +2710,159 @@ if (adminManagement) {
 
   void initializeManagement();
 }
+
+// 系统设置页只读取非敏感状态和备份 Runbook，不触发远程运维操作。
+const adminSettingsRoot = document.querySelector("#admin-settings");
+if (adminSettingsRoot) {
+  const settingsMessage = document.querySelector("#settings-message");
+  const settingsRefresh = document.querySelector("#settings-refresh");
+  const settingsSystemInfo = document.querySelector("#settings-system-info");
+  const settingsBackupInfo = document.querySelector("#settings-backup-info");
+  const settingsRunbook = document.querySelector("#settings-runbook");
+
+  async function requestSettingsJson(url) {
+    const response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    });
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error(`系统设置请求失败（HTTP ${response.status}）`);
+    }
+    if (!response.ok || !result.ok) {
+      const error = new Error(result.error || `系统设置请求失败（HTTP ${response.status}）`);
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+
+  function appendSettingsDefinition(list, label, value) {
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const detail = document.createElement("dd");
+    detail.textContent = value == null || value === "" ? "—" : String(value);
+    list.append(term, detail);
+  }
+
+  function renderSettingsStatus(result) {
+    settingsSystemInfo.replaceChildren();
+    appendSettingsDefinition(settingsSystemInfo, "应用版本", result.app_version);
+    appendSettingsDefinition(settingsSystemInfo, "构建 Commit", result.build_commit);
+    appendSettingsDefinition(settingsSystemInfo, "部署环境", result.deployment_environment);
+    appendSettingsDefinition(settingsSystemInfo, "Worker Compatibility Date", result.compatibility_date);
+    appendSettingsDefinition(
+      settingsSystemInfo,
+      "D1 DB Binding",
+      result.database_binding_available ? "可用" : "不可用",
+    );
+    appendSettingsDefinition(
+      settingsSystemInfo,
+      "已应用迁移数",
+      Array.isArray(result.applied_migrations) ? result.applied_migrations.length : 0,
+    );
+    appendSettingsDefinition(settingsSystemInfo, "最新迁移", result.latest_migration);
+    if (Array.isArray(result.applied_migrations)) {
+      const migrations = document.createElement("p");
+      migrations.className = "history-meta";
+      migrations.textContent = "Migration ledger：" + result.applied_migrations.join("、");
+      settingsSystemInfo.append(migrations);
+    }
+  }
+
+  function renderBackupStatus(result) {
+    settingsBackupInfo.replaceChildren();
+    appendSettingsDefinition(
+      settingsBackupInfo,
+      "Manifest 登记",
+      result.manifest_registered ? "已登记" : "未登记",
+    );
+    appendSettingsDefinition(settingsBackupInfo, "最近备份时间", result.last_backup_at);
+    appendSettingsDefinition(settingsBackupInfo, "加密制品", result.encrypted_artifact_name);
+    appendSettingsDefinition(settingsBackupInfo, "密文校验状态", result.verification_status);
+    appendSettingsDefinition(settingsBackupInfo, "最近恢复演练", result.last_restore_drill_at);
+    const notice = document.createElement("p");
+    notice.className = "directory-hint";
+    notice.textContent = result.notice || "";
+    settingsBackupInfo.append(notice);
+  }
+
+  function renderBackupRunbook(result) {
+    settingsRunbook.replaceChildren();
+    const scripts = document.createElement("dl");
+    scripts.className = "directory-summary";
+    appendSettingsDefinition(scripts, "运维文档", result.document_path);
+    appendSettingsDefinition(scripts, "备份脚本", result.backup_script);
+    appendSettingsDefinition(scripts, "密文核验脚本", result.verify_script);
+    appendSettingsDefinition(scripts, "本地恢复演练脚本", result.local_restore_script);
+    settingsRunbook.append(scripts);
+
+    const stepsHeading = document.createElement("h3");
+    stepsHeading.textContent = "手动操作步骤";
+    const steps = document.createElement("ol");
+    steps.className = "history-list";
+    for (const step of result.steps || []) {
+      const item = document.createElement("li");
+      item.className = "history-item";
+      item.textContent = step;
+      steps.append(item);
+    }
+    settingsRunbook.append(stepsHeading, steps);
+
+    const restrictionsHeading = document.createElement("h3");
+    restrictionsHeading.textContent = "禁止由浏览器触发的操作";
+    const restrictions = document.createElement("ul");
+    restrictions.className = "history-list";
+    for (const restriction of result.restricted_operations || []) {
+      const item = document.createElement("li");
+      item.className = "history-item";
+      item.textContent = restriction;
+      restrictions.append(item);
+    }
+    const notice = document.createElement("p");
+    notice.className = "directory-hint";
+    notice.textContent = result.notice || "";
+    settingsRunbook.append(restrictionsHeading, restrictions, notice);
+  }
+
+  async function loadAdminSettings() {
+    settingsRefresh.disabled = true;
+    settingsMessage.textContent = "正在读取系统设置和备份登记状态…";
+    settingsMessage.dataset.state = "info";
+    const outcomes = await Promise.allSettled([
+      requestSettingsJson("/api/admin/settings/status"),
+      requestSettingsJson("/api/admin/backup/status"),
+      requestSettingsJson("/api/admin/backup/runbook"),
+    ]);
+    const errors = [];
+    if (outcomes[0].status === "fulfilled") {
+      renderSettingsStatus(outcomes[0].value);
+    } else {
+      settingsSystemInfo.replaceChildren();
+      errors.push("系统状态：" + (outcomes[0].reason?.message || "暂时不可用"));
+    }
+    if (outcomes[1].status === "fulfilled") {
+      renderBackupStatus(outcomes[1].value);
+    } else {
+      settingsBackupInfo.replaceChildren();
+      errors.push("备份状态：" + (outcomes[1].reason?.message || "暂时不可用"));
+    }
+    if (outcomes[2].status === "fulfilled") {
+      renderBackupRunbook(outcomes[2].value);
+    } else {
+      settingsRunbook.replaceChildren();
+      errors.push("运维 Runbook：" + (outcomes[2].reason?.message || "暂时不可用"));
+    }
+    settingsMessage.textContent = errors.length > 0
+      ? "部分管理信息不可用：" + errors.join("；")
+      : "系统状态和运维说明已加载。此页面为只读，不会执行远程数据库操作。";
+    settingsMessage.dataset.state = errors.length > 0 ? "warning" : "success";
+    settingsRefresh.disabled = false;
+  }
+
+  settingsRefresh.addEventListener("click", () => void loadAdminSettings());
+  void loadAdminSettings();
+}
