@@ -761,3 +761,9 @@ Commit message：
 - /admin/users 的权限、团队、项目、代理记录查询改为独立 Promise.allSettled，单个非关键 API 失败不再阻断其他模块初始化。
 - 缺失的权限数据按默认拒绝处理；失败目录不伪造数据，页面显示局部告警；所有写操作仍由服务端执行最终授权校验。
 - 增加 UI smoke 静态断言。未修改 Rust；当前 head 尚待完整 Wrangler smoke / GitHub Actions 验收。
+
+### 9.8 2026-12-19 通知测试矩阵扩展
+
+- 通知事件 SQLite 测试已新增四项边界：分配事件只通知新负责人；普通进展不隐式通知 manager_id 上级或 task_collaborators；archived 收件人不接收新通知；解除阻塞事件不产生通知。
+- 最新测试代码提交：`ada546d52e9456e6da6d5368b39534813798e79b`。当前没有可用的 Rust 工具链问题不影响该 Python/SQLite 测试执行，但当前执行容器无法访问仓库工作树，且 GitHub 集成未触发当前 SHA Actions；因此不伪称已运行测试，待 Product Core CI 验证。
+- 当前任务列表两个服务端缺口 BLK-024/BLK-025 仍需在具备 Rustfmt 的环境实施；不可通过前端分页后过滤规避。
