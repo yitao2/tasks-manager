@@ -94,7 +94,7 @@ CI 在本地 Wrangler 环境执行：
 6. 创建两个独立 Session，验证 Cookie 隔离和用户数据隔离。
 7. 验证 Token 轮换后旧 Token 失效、新 Token 有效。
 8. 验证退出撤销与过期会话拒绝访问。
-- 过期 Session 验收前，先访问不要求 Session 的 GET `/items`（由 handler 读取本地 D1）确认 Worker 和数据库仍可服务；再单独验证过期 Cookie 被拒绝。
+- 先使用有效 Session B 访问 GET `/test/session` 并断言用户身份，再将对应本地 D1 Session 的过期时间置零；随后对同一路由重放旧 Cookie，要求响应不再包含该用户身份。这样不引入与过期 Session 验收无关的额外路由探针。
 9. 验证两个 Session 的交错并发请求不会串用用户身份。
 10. 使用同一旧 Cookie 发起 20 路并发 Token 轮换，验证最多一个请求成功。
 11. 使用 Playwright Chromium 验证真实浏览器表单交互、Cookie 属性和 Session 用户隔离。
