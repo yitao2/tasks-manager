@@ -1661,11 +1661,12 @@ if (adminManagement) {
     roleRevokeButton.disabled = available.length === 0 || !roleTargetUser.value;
   }
 
-  async function loadScopedMembers(scopeType, scopeId, targetSelect, managerSelect = null) {
+  async function loadScopedMembers(scopeType, scopeId, targetSelect, managerSelect = null, isCurrent = () => true) {
     const url = scopeType === "team"
       ? `/api/teams/${encodeURIComponent(scopeId)}/members`
       : `/api/projects/${encodeURIComponent(scopeId)}/members`;
     const result = await requestDirectoryJson(url);
+    if (!isCurrent()) return [];
     const members = result.members;
     fillOptions(targetSelect, members, (member) => `${member.display_name}（#${member.id}）`);
     if (managerSelect) {
@@ -1702,7 +1703,7 @@ if (adminManagement) {
     const scopeType = roleScopeType.value;
     const scopeId = roleScopeId.value;
     try {
-      await loadScopedMembers(scopeType, scopeId, roleTargetUser);
+      await loadScopedMembers(scopeType, scopeId, roleTargetUser, null, () => requestVersion === roleMembersRequestVersion);
       if (requestVersion !== roleMembersRequestVersion) return;
       updateRoleOptions();
     } catch (error) {
@@ -1722,7 +1723,7 @@ if (adminManagement) {
     const scopeType = delegationScopeType.value;
     const scopeId = delegationScopeId.value;
     try {
-      await loadScopedMembers(scopeType, scopeId, delegationTargetUser);
+      await loadScopedMembers(scopeType, scopeId, delegationTargetUser, null, () => requestVersion === delegationMembersRequestVersion);
       if (requestVersion !== delegationMembersRequestVersion) return;
       updateDelegationPermissions();
     } catch (error) {
@@ -1785,7 +1786,13 @@ if (adminManagement) {
     }
     const scopeId = managerScopeId.value;
     try {
-      const members = await loadScopedMembers("team", scopeId, managerTargetUser, managerNewManager);
+      const members = await loadScopedMembers(
+        "team",
+        scopeId,
+        managerTargetUser,
+        managerNewManager,
+        () => requestVersion === managerMembersRequestVersion,
+      );
       if (requestVersion !== managerMembersRequestVersion) return;
       if (members.length === 0) {
         managementStatus(managerMessage, "当前团队没有可调整的成员。", "warning");
