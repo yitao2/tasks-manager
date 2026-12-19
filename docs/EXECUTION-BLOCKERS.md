@@ -394,3 +394,9 @@
 - 测试文件提交：`92c2d9665582ba753685a98a5aec93a791856621`。当前 Product Core CI 尚未对新 SHA 运行；不得将新增测试标记为已通过。
 - 后续文档同步提交后，PR #1 head 为 `3cd32a6afbd0c0aebeb2aaf8e5e232b0103d20b3`，对应 pull_request workflow runs 为空。继续开发不依赖 CI 的工作；不再尝试临时 PR 触发。
 - 本批没有 Rust 源码变更；没有远程 KDF、远程 D1 或 Cloudflare 部署。
+
+### BLK-022 补充：管理页面部分失败恢复待当前 SHA 验收（2026-12-19）
+
+- /admin/users 初始化原先将权限、团队、项目、代理记录请求绑定在 Promise.all；任一失败会阻断所有管理模块。
+- 已改为独立加载和局部错误提示；权限加载失败时前端清空权限快照并默认不显示可授权操作，服务端仍是最终 RBAC 边界。
+- JS V8 语法解析与静态断言待本轮提交后复核；当前 SHA 尚无 Worker/Wrangler smoke。无 Rust 修改、无远程 KDF/D1、无 Cloudflare 部署。
