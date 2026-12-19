@@ -98,3 +98,10 @@ notifications:
 - 已实现：通知列表复合游标分页、未读数量、单条已读、全部已读 API；查询和更新均由认证 Session 提供 recipient_id，单条已读对“已读/非本人通知”采用相同幂等响应。
 - 已新增 SQLite 回归测试覆盖通知接收人映射、creator/assignee 去重、actor 排除、disabled 用户排除、通知失败回滚、收件人隔离、游标分页和 read-all 幂等。
 - 验收更新（2026-12-19）：通知中心 UI 与写操作交互已接入；Product Core Run `50453635496`、Product Worker Run `50453635477` 在 commit `4ab255e` 全部通过，覆盖 task-domain 事务/通知 SQLite 回归、identity/RBAC migration 和正式 Worker SSR/API Smoke。真实员工 Session 下的浏览器 E2E、权限隔离和端到端批次失败回滚仍待认证路由开放后验收。
+
+## 9. 浏览器收件人隔离与读状态验收补充（2026-12-19）
+
+- `browser-logout-smoke.mjs` 增加独立管理员与普通成员两个 BrowserContext，分别使用独立合成 BusinessApi Session；两者不共享 Cookie 或页面上下文。
+- 管理员通过真实 D1 任务事件触发的通知列表读取两条通知；成员打开 `/notifications` 后，列表必须为空且未读数必须为 0。
+- 成员尝试将管理员通知标记为已读，Worker 必须返回稳定的幂等结果 `updated=false`，不能通过响应泄露通知是否存在；之后成员未读数仍为 0，管理员未读数必须仍为 2。
+- Run #331（SHA `6c5dd0e`）已运行通知双 Session 断言并推进到登出步骤；整体 run 后续因旧登出导航响应体测试竞态失败，不将其记为全量 Worker 通过。Run #332（SHA `5ec647b`）包含登出时序修正，当前仍在执行，完整通过后再关闭此浏览器验收子项。

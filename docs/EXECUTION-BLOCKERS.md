@@ -177,16 +177,16 @@
 - https://developers.cloudflare.com/changelog/post/2025-09-17-update-preview-url-setting/（Preview URL 显式启用）
 
 
-### BLK-015：任务通知事件与接收人映射（产品规则已冻结，事件映射/API 已实现，UI 待完成）
+### BLK-015：任务通知事件、收件人隔离与已读闭环（API/UI 已实现，最新 Worker E2E 待全绿）
 
 - 等级：B1（实现工作项；不再需要用户决策）
 - 阶段：P0-F
 - 用户决策（2026-12-18）：第一版只做 D1 站内通知，不接邮件、IM、短信或浏览器 Push；采用 `docs/NOTIFICATION-SPEC.md` 第 2 节的直接相关人收件人映射。
 - 已冻结规则：进展/阻塞/验收申请/完成通知创建者；验收退回通知负责人；截止日期变化和 reopen 通知创建者及负责人并排除操作者；按 `(event_id, recipient_id)` 去重；不因 manager_id 自动通知汇报链，不默认通知所有团队负责人或协作者；禁用/归档用户不接收新通知。
 - 一致性：任务主体、TaskEvent、notifications 必须同一 D1 Batch 原子写入；通知失败则任务操作整体回滚。通知读取和已读操作必须绑定认证上下文中的当前用户。
-- 当前实现边界：正式 Worker 的 D1 migration trigger 已覆盖任务分配、进展、阻塞、验收申请/退回、完成、截止日期变化和 reopen；正式 Worker 已提供当前用户隔离的通知列表、未读数、单条已读和全部已读 API。通知列表、未读数、单条已读和全部已读前端交互已接入 `/notifications`；静态 smoke 已覆盖路由/API 接线，但真实 Session 下的浏览器 E2E、Worker 集成测试和 D1 Batch 失败回滚验收尚未完成。
-- 下一工作项：在真实认证可用后执行通知收件人隔离与已读状态浏览器 E2E，并补齐 Worker 集成测试和 D1 Batch 失败回滚验证。
-- 状态：产品决策关闭；代码实施未完成。
+- 当前实现边界：正式 Worker 的 D1 migration trigger 已覆盖任务分配、进展、阻塞、验收申请/退回、完成、截止日期变化和 reopen；当前用户隔离的通知列表、未读数、单条已读、全部已读 API 及 `/notifications` UI 均已接入。前端动态提示已与真实读写能力一致，不再显示旧的“只读”文案。
+- 浏览器验收：`browser-logout-smoke.mjs` 已新增独立管理员/成员 Session 的双 BrowserContext 测试，验证成员看不到管理员通知、跨用户 mark-read 返回幂等 `updated=false`、成员未读数为 0 且管理员未读数保持 2。Run #331（SHA `6c5dd0e`）已执行该测试并推进至登出断言后才失败；Run #332（SHA `5ec647b`）正在重跑完整 Smoke，当前处于 Playwright 安装阶段。只有最新 SHA 的 Worker 全部 21 步通过，才关闭浏览器验收子项。
+- 状态：产品规则、事件触发器、列表/未读数/单条已读/全部已读 API 与 UI 已实施；双 Session 收件人隔离浏览器用例已加入。最新 SHA 的 Worker SSR/API Smoke 与剩余 D1 Batch 失败回滚验收仍是门禁，不提前关闭。
 ## 已完成的代码审查修复
 
 ### 2026-12-18：团队负责人账号授权边界
@@ -465,19 +465,19 @@
 
 - 等级：B1（组织管理交付缺口，不需要用户决策）
 - 对照：产品主计划 ORG-04 要求团队成员加入/移除；ORG-07 要求项目成员邀请已有用户、设置项目角色和移除。
-- 证据：当前正式 Worker 路由中，`organization_api.rs` 仅提供团队/项目目录、团队/项目成员只读列表和直属上级调整；`app.rs` 的角色授予/撤销路由只管理 `user_roles`。当前没有 `team_members` 或 `project_members` 的新增/移除路由。
+- 历史发现：最初审计时 `organization_api.rs` 只有成员只读路由，角色授予/撤销也不能替代 `team_members` / `project_members` 成员关系写入。该发现已由后续实现覆盖；当前不得继续沿用“没有成员写路由”的旧结论。
 - 重要区别：`project_member` 角色授予要求目标用户已经是有效项目成员（0002 migration 的 Scope trigger），角色授权不能代替 `project_members` 成员关系写入；同理，团队角色授权也不能代替 `team_members` 成员关系。
 - 新增安全发现：`authorization_repository.rs` 在解析权限时会以成员关系 active 状态过滤永久角色和代理权限，但单纯将成员状态设为 inactive 并不会撤销旧 `user_roles` / `permission_delegations`。如果之后重新加入，旧记录可能再次变成有效授权；团队成员重新加入还可能令此前未停用的旧项目成员关系重新可用。
 - 必须采用永久撤销语义：移出项目时，原子撤销该 Project Scope 下目标用户的全部有效角色，以及目标用户作为 delegator 或 delegatee 的代理记录；移出团队时，级联停用该团队下的全部项目成员关系，并撤销 Team + 所有下属 Project Scope 的目标用户角色和代理。代理撤销需写入 `permission_delegation_events`；成员操作和所有撤销/审计必须处于同一 D1 原子批次。
 - 重新加入只恢复成员关系，不自动恢复旧角色、旧代理或旧项目成员关系。必须通过新的授权操作产生新的角色/代理记录；重新加入团队后仍需逐个重新加入项目。
 - 实施规格：新增 [组织成员关系管理 Spec](ORGANIZATION-MEMBERSHIP-MANAGEMENT-SPEC.md)，包含 API、管理权限矩阵、成员移除原子操作、重新加入语义、审计与并发测试要求。方案采用新增 team-scope `team:manage_members`，仅授予 manager/supervisor/leader 层级角色，并强制直属下级校验；项目成员沿用既有 `project:manage_members`。
-- 影响：当前只能通过账号创建流程建立新账号的初始团队成员关系；已有账号不能被独立加入/移出团队或项目，项目成员管理尚未形成闭环。
+- 当前能力：已存在账号可通过正式 PUT/DELETE 成员 API 加入/移出团队与项目；候选查询、成员管理 UI、D1 同批次级联撤权、代理撤销事件和审计均已落地。旧任务及历史记录保留，移出后历史 Scope 授权不会在重新加入时复活。
 - 测试要求：跨团队/跨项目越权、重复加入、重复移除、角色与成员关系分离、成员移除后角色/代理永久失效、重新加入不恢复历史授权、团队移除级联所有下属项目、任务历史保留与访问撤销、并发成员状态变化和 D1 批次失败回滚。
-- 当前实现：新增 `MembershipManagementService`、D1 成员关系仓储、四个 PUT/DELETE Worker 路由和独立参数化 SQL。团队管理校验 `team:manage_members` + 直属汇报关系；项目管理校验 `project:manage_members` + 操作者 team/project 成员资格；项目加入同时要求目标用户仍是所属团队成员。
+- 当前实现：`MembershipManagementService`、D1 成员关系仓储、四个 PUT/DELETE Worker 路由、候选账号查询与成员管理 UI 均已存在。团队管理校验 `team:manage_members` + 直属汇报关系；项目管理校验 `project:manage_members` + 操作者 team/project 成员资格；项目加入同时要求目标用户仍是所属团队成员。
 - 级联语义：成员状态触发器在同一 SQLite/D1 语句事务中，永久撤销目标 Scope 的 user_roles 和目标用户作为 delegator/delegatee 的 permission_delegations；团队移除级联关闭所属全部项目成员关系；代理撤销写入 append-only `permission_delegation_events`，成员操作写入 append-only audit_logs。重新加入不恢复旧角色、代理或项目关系。
 - 回归：新增迁移/SQL 测试覆盖四种角色层级、管理员绕过、直属下级限制、项目 team membership、重复加入/移除、inactive 账号拒绝、角色/代理双向撤销、重新加入不恢复历史授权、失败审计回滚和事件 append-only；Worker smoke 增加四个写路由的未认证 401 探针。
-- 待验收：执行 `cargo fmt --all -- --check`、Worker Wasm check、Clippy、完整 SQLite/Python 测试及 Wrangler smoke；再补真实 Session 浏览器 E2E 和成员管理 UI。当前执行容器无 Rust 工具链，不能声称 Rustfmt/Worker CI 已通过。
-- 状态：核心 API、候选账号查询、D1 授权级联与成员管理 UI 已实现；CI 和真实 Session E2E 尚待最新 SHA 验收，不关闭发布门禁；无用户决策项。
+- 待验收：成员 API/UI 本身已进入正式 Product Core/Worker CI；当前 Worker 双 Session 浏览器用例针对通知收件人隔离，不等于团队/项目成员写操作的真实 Session 浏览器矩阵。仍需对管理员、直属管理者、非直属下级、跨团队/跨项目成员加入移除和重新加入授权复活风险执行真实 Session E2E，并验证 D1 中间语句失败原子回滚。
+- 状态：核心 API、候选账号查询、D1 授权级联与成员管理 UI 已实现；保留真实 Session 成员管理授权矩阵与 Batch 失败原子回滚验收，不再把已存在的成员写路由/UI 列为未实现；无用户决策项。
 
 
 ### BLK-022 补充：当前分支 UI 静态验收复核（2026-12-19）
@@ -500,8 +500,8 @@
 - 当前实现：三类统计 CSV（个人、团队工作量、项目进度）复用对应 JSON 查询的 Session actor 与 RBAC Scope；审计 JSON 列表与 CSV 导出使用独立 `audit:read` / `audit:export` 权限、过滤白名单、复合游标和敏感 metadata 脱敏；导出成功会追加审计事件。
 - UI：`/reports` 提供三类 CSV 下载入口；`/admin/users` 提供受权限控制的审计查询、筛选和 CSV 导出入口。CSV 编码器含 UTF-8 BOM、CRLF、RFC 4180 转义、公式注入防护和 5,000 行 / 10 MiB 上限。
 - CI 证据：commit `4ab255e` 的 Product Core Run `50453635496` 和 Product Worker Run `50453635477` 均通过；Worker job 完成格式、Wasm、Clippy、artifact build、Topcoat SSR/API smoke、D1 全量 migration 与 ledger 检查。
-- 剩余验收：真实 BusinessApi Session 下的跨 Scope CSV 下载、审计权限隔离和浏览器文件下载 E2E；容量边界需确认由现有测试矩阵覆盖。当前 PR head 后续只调整 POC smoke 与文档，尚无 48eef 的新 run。
-- 状态：核心实现和 commit `4ab255e` 的本地 Worker CI 已通过；不再登记为“未实现 API/UI”。真实认证流程仍受 BLK-001/013/004 门禁，不得将静态/未认证 smoke 当作真实员工登录验收。
+- 最新浏览器证据：Run #330（SHA `d5a0d52`）在最终登出断言之前已通过 `/api/admin/audit.csv` 的真实本地 Worker 浏览器下载流程，Wrangler 日志显示 CSV 路由 200；Run #330 的最终失败是导航后读取登出响应体的 Playwright 时序错误，已由 `5ec647b` 移除。当前 Run #332 正在对 `5ec647b` 重跑完整 Worker Smoke。尚未据此声称跨 Scope CSV 组合及所有容量边界均完成。
+- 状态：API/UI 与本地管理员 Session 下的审计 CSV 浏览器下载路径已实现并实际运行；最新完整 Worker Smoke 仍由 #332 验收。跨 Scope CSV 测试、容量边界和生产真实员工登录继续受 BLK-001/013/004 与发布门禁约束。
 
 ### BLK-031：系统设置与安全备份恢复入口（只读 UI/API 已实施，待验收）
 
@@ -514,8 +514,8 @@
 - 推荐方案：Free-first 两层机制：D1 Time Travel 用于最近 7 天近点恢复；受控终端用 Wrangler 导出 SQL、Age 加密后保存到 Cloudflare 账号/数据库之外的独立介质。第一版不将 Cloudflare API Token 放入 Worker，不创建 R2/Workflow/付费资源，不通过浏览器触发远程导出/恢复。
 - 恢复边界：Time Travel restore 是破坏性原地覆盖，会取消正在执行的查询/事务；生产恢复必须在独立 CLI 维护窗口执行，事先记录当前 bookmark，由操作者/复核者确认，恢复后核对 migration ledger、身份/组织/任务/通知/审计关系。SQL 备份优先导入独立 D1 做验证；切换生产绑定、创建远程 D1、远程 migration 和部署分别需要单独授权。
 - 实施规格：`docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
-- 剩余测试：用真实 Age identity 执行加密/解密验证；以正式备份脚本从本地/受控 D1 导出完整合成业务数据，恢复到独立本地 D1 并比对用户、组织、任务、通知和审计关系；登记外部密文介质。真实 D1 production backend、Time Travel bookmark 和远程恢复均未执行。
-- 状态：`/admin/settings` 只读 UI、系统状态 API、备份登记状态 API 和 Runbook API 已实现。加密导出辅助脚本、独立密文核验器和隔离恢复脚本已接入 CI；Run `50453635477` 中真实 Wrangler 使用 `--local --persist-to` 完成合成 SQL 导入与读回，并确认明文 SQL 不保留；同一 job 的全量 D1 migration 与 ledger 通过。该恢复集成测试只 mock Age，不能替代真实 Age 密码学或完整业务数据备份导入；外部密文介质登记、production backend / Time Travel 检查仍待完成。远程 D1 export/restore、binding 切换和部署未执行。
+- 最新本地集成证据：Run #331（SHA `6c5dd0e`）的步骤 12/13 均成功：真实 Age identity 加密/解密与篡改/错误身份验证通过；真实 Wrangler `--local` D1 导出、Age 加密、解密并恢复到另一隔离本地 D1，比较 15 类表（fixture、users、teams、team_members、projects、project_members、user_roles、tasks、task_collaborators、task_updates、task_events、notifications、sessions、audit_logs、manager_change_events），并检查预期行数、通知收件人及 Session 哈希。Run #332 正在当前 SHA `5ec647b` 重跑全流程。生产 D1 backend、Time Travel bookmark、外部密文介质登记和远程恢复仍未执行。
+- 状态：`/admin/settings` 只读 UI、系统状态 API、备份登记状态 API 和 Runbook API 已实现。加密导出、独立核验和隔离恢复脚本已接入 CI；Run #331 已通过真实 Age + Wrangler 本地 D1 的 15 类业务数据往返恢复，但其后续 Worker SSR/browser Smoke 在登出测试时序失败，导致该 run 的全新 migration/ledger 两步跳过。最新 SHA 的 Run #332 必须完整通过，才更新当前 head 验收；生产 backend、Time Travel、外部独立介质和远程恢复仍未完成。
 
 ### BLK-032：我的任务列表截止日期筛选（已实现，Product Core / Worker CI 通过）
 

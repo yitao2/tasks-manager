@@ -1011,3 +1011,14 @@ Commit message：
 - 当前产品分支相对 main ahead 531 / behind 0；PR #1 仍 Open + Draft、mergeable=true，未合并。
 - 生产 KDF、登录与 Session 签发、首次改密、密码重置、管理员/管理者账号创建 API、真实登录旅程、统计业务时区/趋势口径、外部独立备份介质、生产 D1 Time Travel/远程恢复、20–100 人真实 Cloudflare 容量验收仍未完成。
 - 未执行远程 KDF、远程 D1 migration、Worker 部署、公网开放或额外付费资源创建。
+
+### 10.53 2026-12-19 浏览器 Session/E2E、真实 Age + Wrangler 业务数据恢复与 KDF 平台门禁复核
+
+- 浏览器 Cookie：针对 Playwright addCookies 与 `__Host-session` 的 `Storage.setCookies` 错误，先移除同时使用 `url` 和 `path` 的非法组合，再将浏览器专用 origin 切换为 `http://localhost`，最终改为 Chromium CDP `Network.setCookie` 并从 BrowserContext 反读确认；Wrangler API smoke 继续使用本地 `127.0.0.1` listener。当前实现提交 `89763ce`、`d5a0d52`。
+- 通知 UI / 浏览器：通知页面动态提示已改为真实“逐条/批量已读”能力；Playwright 通过真实任务事件触发两条合成通知，验证管理员通知列表、单条已读、全部已读、未读数量归零。另建独立成员账号/Session 与 BrowserContext，验证成员看不到管理员通知、跨用户标记返回 `updated=false`、成员未读数为 0 且管理员未读数仍为 2。相关提交 `2338bca`、`6c5dd0e`。
+- 备份恢复：将 Age + Wrangler 本地 D1 round-trip 从单张 fixture 表扩展为 15 类真实迁移表；断言合成账号上下级、团队/项目成员、Scope roles、task、collaborator、update、event、trigger notifications、session token hash、audit 与 manager-change 数据行数及接收人。相关提交 `deea32d`、`d13e915`。
+- Playwright 登出响应竞态：Run #330 的通知读写、审计 CSV 下载及 `/api/auth/logout` 200 均执行成功，但 UI 导航后再调用 Response.json() 时 Chromium 已释放原文档的 response body。提交 `5ec647b` 移除导航后读取响应体的浏览器断言；完整 JSON 契约仍由同一 Smoke 中独立 HTTP logout 检查，浏览器继续验证 200、跳转、Cookie 清除和旧 Session 401。
+- Product Core Run #354（`50474033405`，SHA `5ec647b`）11/11 success。Product Worker Run #331（`50473792038`，SHA `6c5dd0e`）通过 Rustfmt、Wasm、Clippy、Age 加密、真实 Age + Wrangler local D1 15 类业务数据往返、Worker artifact 和独立本地恢复；第 17 步 SSR/browser Smoke 失败在上述旧登出响应体竞态，因此全量 migrations/ledger 未执行。日志确认管理员通知操作、CSV 导出和双 Session 隔离断言已运行到最后的登出检查。
+- Product Worker Run #332（`50474033388`，SHA `5ec647b`）已开始执行；本记录撰写时正在安装 Playwright Chromium（步骤 9），尚未取得最终结果。只有 #332 的 SSR/API Smoke、全量 D1 migrations 和 ledger 全部通过，才作为当前 SHA 的 Worker 验收证据。
+- KDF 平台限制复核（2026-12-19）：Cloudflare Workers 官方 Limits 页面 2026-12-17 更新，Workers Free 每 HTTP 请求 CPU 限制 10 ms、内存 128 MB；Cloudflare Web Crypto 文档 2026-11-21 列出 PBKDF2 `deriveBits` 支持，Node.js Crypto 文档 2026-10-17 明确不支持 `argon2/argon2Sync`。OWASP Password Storage Cheat Sheet 推荐 Argon2id 最低参数 19 MiB/t=2/p=1；scrypt N=2^17/r=8/p=1 约需 128 MiB；FIPS 需求下 PBKDF2-HMAC-SHA256 建议 600,000 次。Free Worker 的实际 CPU/并发数据仍未知，不能因算法可用或内存可放入就推断能满足 10 ms。保留 BLK-001/013：不降低 KDF 强度，不运行远程 benchmark，待明确单次授权。
+- 当前 PR #1 仍 Open + Draft；head `5ec647b`，相对 main ahead 551 / behind 0。未执行远程 KDF、远程 D1 migration/export/restore、Cloudflare 部署、公网开放或付费资源创建。
