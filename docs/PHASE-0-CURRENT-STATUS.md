@@ -209,4 +209,9 @@ CI 证据：
 - 备份脚本已修复私钥路径校验顺序，并使用 `BASHPID` 作为输出文件唯一后缀；测试覆盖仓库内密钥拒绝、在创建备份目录前失败、文件名格式和独立 verifier 拒绝。
 - 本地镜像环境的脚本语法检查与 mock 回归通过；真实 Age / 远程 D1 export / 独立存储 / restore 演练仍未运行。
 - 旧 Worker run `50279778417` 的 smoke 失败根因为 Topcoat Router 发现树模块路径不在 `app` root 下。当前路由模块声明已迁入 `app.rs` 子树，但当前 head 无新的 Actions run；BLK-022/023 保持开放。
+### 备份核验路径隔离补充
+
+- 独立核验工具会拒绝 Git 仓库中的密文、manifest 与私钥，并拒绝把私钥和密文放在同一目录。
+- mock 回归已增加同目录私钥与仓库内备份产物用例；本地镜像 shell 语法与控制流测试通过。
+- 当前 head 的 Worker CI、真实 Age、真实 D1 export/import/restore 和恢复演练仍未验收。
 
