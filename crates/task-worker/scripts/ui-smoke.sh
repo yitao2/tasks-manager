@@ -196,6 +196,7 @@ grep -Fq 'requestVersion === adminDirectoryRequestVersion' "$state_dir/js"
 grep -Fq 'roleMembersRequestVersion' "$state_dir/js"
 grep -Fq 'delegationMembersRequestVersion' "$state_dir/js"
 grep -Fq 'managerMembersRequestVersion' "$state_dir/js"
+grep -Fq 'if (!isCurrent()) return []' "$state_dir/js"
 grep -Fq '"/api/teams/"' "$state_dir/js"
 grep -Fq '"/api/projects"' "$state_dir/js"
 
