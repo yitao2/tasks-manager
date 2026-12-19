@@ -317,3 +317,11 @@
 - 该 SHA 的 PR workflow runs 与 check-runs 均为空；旧 head `8328fb8` 的成功/失败不能证明当前代码。
 - GitHub 集成支持读取 Actions 和重跑已有失败 job，但没有 workflow_dispatch 写入动作；通过集成提交/更新分支不会在当前连接下产生 PR synchronize 运行。
 - 这不是停止实现的理由：继续完成代码审查、补齐测试与独立工作；真正的当前 SHA CI 验收仍需要一次由仓库原生 Git push 产生的 PR synchronize 事件。
+
+
+### BLK-022 更新：CI 触发替代路径验证
+
+- 在不改变正式 PR #1 的前提下，临时创建 Draft PR #17（head 与当时正式分支相同）尝试通过新的 `pull_request: opened` 事件触发 CI。
+- GitHub Actions 仍未产生任何新 run；PR #17 已关闭，未合并。此尝试说明单纯由当前 GitHub 集成创建临时 PR 也无法为新 SHA 触发 Actions。
+- 当前正式分支最新已提交的管理界面修正为 `150360567d433d6652c85e614112af36c7518851`；正式 PR #1 保持 Draft。
+- 不再重复创建临时 PR 或反复关闭/打开 PR。继续按产品计划进行不依赖 CI 触发的代码审查、静态验证和独立实现；Rustfmt/Worker CI 仍必须在原生 Git push 触发后复核。

@@ -667,3 +667,13 @@ Commit message：
 - 当前执行环境仍没有 cargo/rustfmt；本次 Rust 变更只做了模块路径与 Rustdoc 的最小调整，未声称本地 fmt/test 通过。必须通过最新 head Rustfmt、Product Core 和 Product Worker CI 复核。
 - GitHub 集成已成功推进 PR 分支，但截至 head `9c37ed068cb4cd7fe1f0f90175583a903e205bc1`，Actions API 对该 SHA 的 PR workflow runs 和 check-runs 均为空。集成可读取 Actions、重跑旧失败 job，但没有 workflow_dispatch 写入能力；旧 SHA 的运行结果不作为新代码验收证据。该触发限制不停止产品实现，继续按计划完成代码审查、测试覆盖和独立模块工作。
 - 未执行 Cloudflare Remote Dev、远程 D1、KDF 或正式部署。
+
+
+### 10.22 2026-12-19 管理界面安全与操作反馈修正
+
+- 代理记录接口增加 `can_revoke`，由服务端根据当前 Session 是否为 delegator 计算；前端只对被代理人或直接系统管理员显示撤销入口，代理人不能看到无权执行的撤销按钮。
+- 直属上级调整不再将默认空选项隐式解释为清空关系；必须明确选择新上级或“明确清空直属上级”，服务端仍校验关系环和权限。
+- 角色撤销与直属上级调整在请求期间禁用提交按钮，避免重复点击产生重复请求。
+- 当前 JS 完整脚本通过 V8 语法解析；路由模块树、crate 重导出、API smoke 覆盖、代理撤销权限门控、直属上级显式清空和重复提交防护均通过静态结构检查；新增 shell probe 片段通过 `bash -n`。
+- 上述静态检查不等于 Worker Wasm 编译、Rustfmt、Wrangler SSR smoke 或真实浏览器 E2E；本地执行环境没有 Rust toolchain，等待 CI 证据。
+- 临时创建 Draft PR #17（`ci/verify-product-20261219` → `main`）尝试触发同一代码快照的 PR workflows，但 Actions 没有产生新 runs；PR #17 已关闭，未合并。正式 PR #1 仍 Draft、未合并。
