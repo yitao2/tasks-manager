@@ -239,6 +239,23 @@ try {
       document.querySelector("#team-membership-list")?.textContent?.includes(displayName),
     membershipTargetName);
 
+    // Scope roles are granted only after the matching membership is active.
+    const grantTeamRole = await page.evaluate(async (targetUserId) => {
+      const response = await fetch("/api/roles/grant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_user_id: targetUserId,
+          role_key: "team_member",
+          scope_type: "team",
+          scope_id: 910000201,
+        }),
+      });
+      return { status: response.status, body: await response.json() };
+    }, membershipTargetId);
+    assert.deepEqual(grantTeamRole, { status: 200, body: { ok: true, error: null } },
+      "团队 Scope 角色必须在团队成员关系建立后授予");
+
     // Scope role grants are written only after the corresponding membership is active.
     const teamRoleGrant = await page.evaluate(async (request) => {
       const response = await fetch("/api/roles/grant", {
@@ -303,6 +320,22 @@ try {
     await managerPage.waitForFunction((displayName) =>
       document.querySelector("#project-membership-list")?.textContent?.includes(displayName),
     membershipTargetName);
+
+    const grantProjectRole = await page.evaluate(async (targetUserId) => {
+      const response = await fetch("/api/roles/grant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_user_id: targetUserId,
+          role_key: "project_member",
+          scope_type: "project",
+          scope_id: 910000203,
+        }),
+      });
+      return { status: response.status, body: await response.json() };
+    }, membershipTargetId);
+    assert.deepEqual(grantProjectRole, { status: 200, body: { ok: true, error: null } },
+      "项目 Scope 角色必须在项目成员关系建立后授予");
 
     const projectRoleGrant = await page.evaluate(async (request) => {
       const response = await fetch("/api/roles/grant", {
@@ -403,9 +436,15 @@ try {
     ]);
     assert.equal(teamRejoinResponse.status(), 200, "团队成员关系可重新加入");
     assert.equal((await teamRejoinResponse.json()).status, "active");
-    await managerPage.waitForFunction((displayName) =>
-      document.querySelector("#team-membership-list")?.textContent?.includes(displayName),
-    membershipTargetName);
+    await managerPage.reload({ waitUntil: "domcontentloaded" });
+    await managerPage.waitForFunction(({ teamId, projectId, targetId }) =>
+      Array.from(document.querySelector("#team-membership-scope")?.options ?? [])
+        .some((option) => option.value === String(teamId))
+      && Array.from(document.querySelector("#project-membership-scope")?.options ?? [])
+        .some((option) => option.value === String(projectId))
+      && Array.from(document.querySelector("#team-membership-list")?.querySelectorAll("li") ?? [])
+        .some((item) => item.textContent?.includes(String(targetId))),
+    { teamId: membershipTeamId, projectId: membershipProjectId, targetId: membershipTargetId });
     await managerPage.waitForFunction((targetId) =>
       Array.from(document.querySelector("#project-membership-candidate")?.options ?? [])
         .some((option) => option.value === String(targetId)),
