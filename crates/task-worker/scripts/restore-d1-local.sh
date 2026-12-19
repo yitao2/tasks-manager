@@ -79,13 +79,18 @@ expected_plain_hash="$(manifest_value plaintext_sha256)" || die "无法读取 ma
 # 独立执行完整密文、manifest 和明文摘要核验。
 AGE_IDENTITY_FILE="$AGE_IDENTITY_FILE" bash "$script_dir/verify-d1-backup.sh" "$encrypted_file" "$manifest_file"
 
+keep_restore="${KEEP_LOCAL_RESTORE:-no}"
+case "$keep_restore" in
+  yes|no) ;;
+  *) die "KEEP_LOCAL_RESTORE 只允许 yes 或 no。" ;;
+esac
+
 restore_base="${RESTORE_TMPDIR:-${TMPDIR:-/tmp}}"
 restore_base="$(realpath -m "$restore_base")"
 case "$restore_base/" in
   "$repo_root/"*) die "本地恢复目录不能位于 Git 仓库内。" ;;
 esac
-mkdir -p "$restore_base"
-chmod 700 "$restore_base"
+[[ -d "$restore_base" ]] || mkdir -p "$restore_base"
 
 restore_dir="$(mktemp -d "$restore_base/teamwork-local-restore.XXXXXXXX")"
 restore_dir="$(realpath -e "$restore_dir")"
@@ -94,12 +99,6 @@ plain_sql="$restore_dir/restore.sql"
 persist_dir="$restore_dir/d1-persist"
 mkdir -p "$persist_dir"
 chmod 700 "$persist_dir"
-
-keep_restore="${KEEP_LOCAL_RESTORE:-no}"
-case "$keep_restore" in
-  yes|no) ;;
-  *) rm -rf -- "$restore_dir"; die "KEEP_LOCAL_RESTORE 只允许 yes 或 no。" ;;
-esac
 
 cleanup() {
   rm -f -- "$plain_sql"
