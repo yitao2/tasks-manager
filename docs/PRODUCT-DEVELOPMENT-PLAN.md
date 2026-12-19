@@ -727,3 +727,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 至此，本批次覆盖任务列表筛选、任务创建团队/项目候选、成员目录、角色成员、代理成员和直属上级候选的异步版本校验；成员列表在 DOM 写入前校验版本，失败状态也只由当前请求更新。
 - 最新 tasks.js 通过 V8 语法解析；ui-smoke.sh 已加入对应静态断言。完整 Wrangler smoke / Worker CI 尚未在当前 head 执行，不标记为运行时通过。
 - 本批次无 Rust 源码变更、无远程 KDF、无远程 D1、无 Cloudflare 部署。
+
+
+### 10.28 2026-12-19 我的任务查询语义复核
+
+- 对照 UI 规格检查 `/my-tasks`：页面定义为展示分配给当前用户和由当前用户创建的任务，但当前请求将 assignee_id 设为 null。
+- 当前 task_list.sql 在 assignee_id 为空时返回当前用户 RBAC Scope 内全部可见任务；现有 SQL 测试也确认团队读取者可见授权团队内全部任务。因此该页面可能混入其他成员任务，属于页面语义与查询契约不一致。
+- 已新增 BLK-024：建议增加服务端 mine_only 查询语义，按当前 Session 用户过滤负责人或创建人；保持团队/项目/状态/游标过滤在服务端执行，禁止客户端分页后过滤。
+- 该修复涉及 Rust DTO、SQL 查询与测试；当前执行环境无 cargo/rustfmt，暂不提交未格式化的 Rust 变更。后续在具备工具链后执行 cargo fmt、测试和 Worker 验收。
