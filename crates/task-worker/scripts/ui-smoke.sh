@@ -193,6 +193,9 @@ grep -Fq 'project_id: projectFilter.value ? Number(projectFilter.value) : null' 
 grep -Fq 'requestVersion !== queryVersion' "$state_dir/js"
 grep -Fq 'adminDirectoryRequestVersion' "$state_dir/js"
 grep -Fq 'requestVersion === adminDirectoryRequestVersion' "$state_dir/js"
+grep -Fq 'roleMembersRequestVersion' "$state_dir/js"
+grep -Fq 'delegationMembersRequestVersion' "$state_dir/js"
+grep -Fq 'managerMembersRequestVersion' "$state_dir/js"
 grep -Fq '"/api/teams/"' "$state_dir/js"
 grep -Fq '"/api/projects"' "$state_dir/js"
 
