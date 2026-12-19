@@ -208,7 +208,7 @@
 - 日期：2026-12-17
 - 状态：已采用
 - 决策：第一版使用 TeamWork 自身用户名/密码认证和 D1 Session；不依赖 Cloudflare Access / Zero Trust，不开放公开注册。
-- 账号创建：系统管理员可创建全公司账号；获得 `user:create:direct_report` 权限的团队负责人，只能在自己负责的有效团队内创建直属普通成员；创建者由服务端写入 `manager_id`。项目负责人不能仅凭项目角色创建登录账号。
+- 账号创建：系统管理员可创建全公司账号并为顶层账号留空直属上级；有效团队内按 `经理 → 直属主管 → 直属组长 → 直属普通成员` 逐级创建下一层直属下级，服务端固定 `manager_id` 为创建者，不接受调用方指定其他上级。项目负责人不能仅凭项目角色创建登录账号。
 - 初始凭据：管理员/授权上级创建账号时生成一次性初始凭据；首次登录强制修改；第一版忘记密码由管理员/授权人员重置，不做邮件自助找回。
 - 安全边界：Session Token 高熵随机生成，D1 只保存 TokenHash；Cookie 使用 HttpOnly、Secure、SameSite=Lax；禁用用户和密码重置必须使旧 Session 失效；CSRF、Origin、限流、审计和资源 scope 为发布门禁。
 - 原因：目标用户 20–100 人，Access Free 50 用户限制不满足全部规模，Access 对外使用流程也增加员工使用成本；第一版优先无新增席位费用的应用内认证。
@@ -224,7 +224,7 @@
 - 审计结构：audit_logs 保存 actor_id、action、target_type、target_id、summary、metadata_json 和 created_at；action 与 target_type 使用白名单约束，metadata_json 必须是有效 JSON。
 - 安全边界：metadata_json 只允许写入明确 allowlist 的业务元数据；禁止密码、初始凭据、原始 Session Token、TokenHash、Cookie、密码哈希和密钥进入审计记录或日志。
 - 已实现：任务创建的 task.created 事件、audit_logs 和主管分配通知在同一 Batch 写入；Session 撤销与 session.revoked 审计在同一 Batch 写入。SQLite 测试验证事件/审计失败时任务或 Session 撤销整体回滚。
-- 账号创建基础已实现：`AccountCreationService` 负责服务端角色层级授权与直属上级固定；`D1AccountCreationRepository` 在同一 D1 Batch 写入 pending 用户、初始团队成员关系、employee 基础角色、团队 scoped 角色和 `account.created` 审计，并在写入时再次验证操作者/团队/经理/授权状态。当前只具备 FakeCredentialIssuer 的应用层测试，缺少真实 KDF 的生产签发器、Worker HTTP API 接入和 Wrangler 本地 D1 端到端原子回滚验收；这些仍受 BLK-001/013 与 BLK-004 门禁约束。
+- 账号创建基础已实现：`AccountCreationService` 负责服务端角色层级授权与直属上级固定；`D1AccountCreationRepository` 在同一 D1 Batch 写入 pending 用户、employee 基础角色、初始团队成员关系、团队 scoped 角色和 `account.created` 审计，并在 SQL 层再次校验操作者状态、SystemAdmin 特权、团队/成员状态、直属 manager 与父级角色/授权。新增 Python SQLite 回归直接提取并执行该仓储的真实 prepared SQL，覆盖系统管理员创建无上级顶层经理、经理→主管→组长→成员逐级创建、禁止越级/改写 manager_id，以及审计失败整体回滚。当前仍缺真实 KDF 生产凭据发行器与 Worker HTTP 创建账号 API 接入；这些继续受 BLK-001/013 与 BLK-004 门禁约束，SQLite 回归不能代替真实 Wrangler/Workers E2E。
 
 
 ## DEC-0020：采用统一 RBAC 关联表作为唯一授权事实来源
