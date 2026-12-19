@@ -144,6 +144,33 @@ class TaskEventNotificationTests(unittest.TestCase):
         self.add_event("task.progress_updated", 2)
         self.assertEqual(self.notifications(), [])
 
+    def test_manager_and_collaborators_are_not_implicit_recipients(self):
+        self.db.execute(
+            """
+            INSERT INTO users (
+                id, username, username_normalized, display_name, password_hash,
+                status, force_password_reset, auth_version, created_at, updated_at
+            ) VALUES (4, 'manager', 'manager', '上级', 'test-only-hash',
+                      'active', 0, 0, 100, 100)
+            """
+        )
+        self.db.execute("UPDATE users SET manager_id = 4 WHERE id = 1")
+        self.db.execute(
+            """
+            INSERT INTO task_collaborators (task_id, user_id, role, created_at)
+            VALUES (100, 3, 'collaborator', 100)
+            """
+        )
+
+        self.add_event("task.progress_updated", 2)
+
+        self.assertEqual(self.notifications(), [(1, 2, "task_progress_updated")])
+
+    def test_archived_recipient_does_not_receive_new_notifications(self):
+        self.db.execute("UPDATE users SET status='archived' WHERE id=1")
+        self.add_event("task.progress_updated", 2)
+        self.assertEqual(self.notifications(), [])
+
     def test_notification_failure_rolls_back_task_event_and_task_update(self):
         self.db.execute(
             """
