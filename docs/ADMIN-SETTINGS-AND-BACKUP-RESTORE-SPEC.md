@@ -138,7 +138,9 @@ bash scripts/backup-d1.sh <remote-d1-database-name>
 
 脚本会验证 D1 backend 为 production、读取 Time Travel bookmark 和 migration ledger；提示导出可能阻塞查询并要求确认；导出后先使用 Age 加密，再用私钥流式解密并比较明文 SHA-256，成功后才保留密文和 manifest。明文处于 mode 700 临时目录、文件 mode 600，并由 EXIT trap 清理。输出目录与私钥都禁止位于 Git 仓库内；脚本不自动删除历史备份，密文仍需人工复制至独立受控存储。
 
-`scripts/test-backup-d1.sh` 使用 mock Wrangler/Age 覆盖控制流和 fail-closed 分支，已接入 `worker-product-check.yml`；mock 测试不证明 Age 实际密码学正确性，真实备份执行时的解密 SHA-256 校验才会验证实际加密产物。
+`scripts/verify-d1-backup.sh <encrypted.sql.age> <manifest.txt>` 可在异地存储后重新核对密文 SHA-256/字节数，并使用 Age 私钥将解密流直接送入 SHA-256，不创建明文文件；manifest 字段按白名单读取，拒绝重复/缺失字段。调用方式为 `AGE_IDENTITY_FILE="..." bash scripts/verify-d1-backup.sh <密文> <manifest>`。
+
+`scripts/test-backup-d1.sh` 使用 mock Wrangler/Age 覆盖控制流和 fail-closed 分支，已接入 `worker-product-check.yml`；测试还覆盖独立 verifier 对有效备份通过、对被篡改密文拒绝。mock 测试不证明 Age 实际密码学正确性，真实备份执行和独立核验时的 Age 解密 SHA-256 才会验证实际加密产物。
 
 
 ## 6. 恢复 Runbook
