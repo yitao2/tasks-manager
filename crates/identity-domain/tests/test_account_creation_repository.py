@@ -223,6 +223,8 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
             "UPDATE users SET status = 'active', force_password_reset = 0 WHERE id = ?",
             (user_id,),
         )
+        # 激活步骤是独立的测试前置状态变更；提交后，下一级创建可安全开启自己的事务。
+        self.db.commit()
 
     def test_system_admin_can_create_top_level_team_manager(self):
         created_id = self._create_account(
