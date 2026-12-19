@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：成员读写 API、候选账号查询、D1 原子撤权和成员管理 UI 已落地；待 Worker CI 与真实 Session E2E 验收
+> 状态：成员读写 API、候选账号查询、D1 原子撤权和成员管理 UI 已落地；Product Core / Worker CI 在 commit `4ab255e` 通过；真实 Session E2E 待完成
 > 适用范围：正式 Worker / D1，多层级团队和项目成员管理
 
 ## 1. 目标与边界
@@ -124,4 +124,4 @@
 
 ## 10. 当前验收边界
 
-本文件是 BLK-028 的实施规格，不代表 API、权限迁移、D1 原子批次或 E2E 已完成。远程 D1 migration、Cloudflare 部署和公网开放仍受独立授权门禁约束。
+BLK-028 的成员读写 API、候选账号查询、迁移/SQL 级联撤权、审计事件和成员管理 UI 已实现。commit `4ab255e` 的 Product Core 与 Product Worker CI 通过，Worker smoke 已验证成员写路由的未认证拒绝；真实 BusinessApi Session 下的直属下级/跨团队/项目成员浏览器 E2E 仍待认证流程完成。远程 D1 migration、Cloudflare 部署和公网开放仍受独立授权门禁约束。

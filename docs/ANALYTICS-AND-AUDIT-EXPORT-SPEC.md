@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：实现已提交，待 Product Core / Worker CI 与本地 D1 验收
+> 状态：统计 CSV / 审计 API 与 UI 已实现；Product Core / Worker CI 和本地 D1 migration 已在 commit `4ab255e` 通过；真实 Session 浏览器下载 E2E 待完成
 > 对照：产品主计划 ANA-06、ORG-08、API 能力矩阵 Analytics / Audit
 
 ## 1. 当前实现基线
@@ -20,7 +20,7 @@
 - 受限 CSV 编码器：UTF-8 BOM、CRLF、RFC 4180 转义、公式注入防护、5,000 行和 10 MiB 上限。
 - UI：`/reports` 的个人/团队/项目 CSV 下载入口，以及 `/admin/users` 中的审计列表、筛选和导出入口。
 
-当前状态是“代码与自动化测试已提交，等待最新 SHA 的完整 CI 和端到端验收”，不能仅凭路由存在就视为最终交付。仍需核对 Worker/Wasm/Clippy、Topcoat SSR Smoke、完整本地 D1 migration、跨 Scope 权限测试及浏览器文件下载。
+commit `4ab255e` 的 Product Core Run `50453635496` 和 Product Worker Run `50453635477` 已通过：覆盖 workspace/CSV 单测、SQLite 与 RBAC migration、Worker/Wasm/Clippy、Topcoat SSR/API Smoke 和全量本地 D1 migration/ledger。CSV 单测包含 5,000 行与 10 MiB 上限、公式注入和 RFC 4180 转义边界。仍需真实 BusinessApi Session 下的跨 Scope 下载、审计权限隔离和浏览器文件下载 E2E；当前 PR head `48eef03` 后续仅调整 POC smoke，不更改统计/审计实现。
 
 ## 2. API 契约
 
@@ -159,9 +159,9 @@
 4. [x] 新增 3 个 Analytics CSV route，输入经过校验后执行参数化 SQL。
 5. [x] 新增 Audit list query/API 与 Audit CSV route，支持复合游标和 filter allowlist。
 6. [x] 在导出成功路径追加 `audit.exported` 事件，并扩展 `audit_logs` action CHECK migration。
-7. [ ] 自动化用例已提交；仍须用最新 SHA 验收纯 Rust CSV encoder 单测、SQLite Scope/migration 测试、Worker HTTP/SSR Smoke、真实 Session E2E 和 5,000/10 MiB 容量边界。
-8. [ ] 继续以 `cargo fmt --all`、workspace tests、Clippy、Worker Wasm build 作为 Rust 变更门禁；远程部署另行授权。
+7. [x] Rust CSV encoder 单测、SQLite Scope/migration tests、Worker HTTP/SSR Smoke 和 5,000/10 MiB 容量边界已在 commit `4ab255e` 的 Product Core / Worker CI 通过；真实 Session E2E 继续单独跟踪。
+8. [x] commit `4ab255e` 的 Rustfmt、workspace tests、Clippy 和 Worker Wasm 门禁已通过；后续 Rust 变更仍必须重复执行，远程部署另行授权。
 
 ## 9. 当前验收边界
 
-BLK-030 已从“功能待实施”转为“实现与测试代码已提交，等待最新 SHA CI、本地 D1 migration 和真实 Session 浏览器 E2E 验收”。在上述门禁完成前，不标记为交付完成。系统设置与备份恢复仍由 BLK-031 单独跟踪；真实 Age 密码学、异地密文存储及恢复演练不能由 mock 测试代替。
+BLK-030 的核心实现、自动化测试、Product Core / Worker CI 和本地 D1 migration 已在 commit `4ab255e` 通过；剩余真实 Session 权限隔离与浏览器文件下载 E2E。当前 PR head `48eef03` 尚无新 Actions run，但未修改统计/审计实现。系统设置与备份恢复由 BLK-031 单独跟踪；真实 Age 密码学、完整业务数据恢复及异地密文存储不由本地合成恢复测试替代。
