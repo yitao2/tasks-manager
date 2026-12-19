@@ -17,7 +17,9 @@ use teamwork_identity_domain::SessionPurpose;
 use teamwork_task_application::{
     ProgressUpdateRequest, StatusChangeRequest, TaskApplicationError, TaskApplicationService,
 };
-use teamwork_task_domain::TaskStatus;
+use teamwork_task_domain::{
+    TaskListDueDateFilterError, TaskStatus, validate_task_list_due_date_filter,
+};
 use web_time::{SystemTime, UNIX_EPOCH};
 
 fn now_ms() -> i64 {
@@ -274,6 +276,12 @@ pub struct TaskListQueryBody {
     pub status: Option<String>,
     /// 可选优先级过滤条件。
     pub priority: Option<String>,
+    /// 截止日期闭区间下界，格式为 YYYY-MM-DD。
+    #[serde(default)]
+    pub due_date_from: Option<String>,
+    /// 截止日期闭区间上界，格式为 YYYY-MM-DD。
+    #[serde(default)]
+    pub due_date_to: Option<String>,
     /// 下一页游标的更新时间。
     pub cursor_updated_at: Option<i64>,
     /// 下一页游标的任务 ID。
@@ -418,6 +426,35 @@ pub async fn query_tasks(
         ));
     }
 
+    let due_date_filter = match validate_task_list_due_date_filter(
+        input.due_date_from.as_deref(),
+        input.due_date_to.as_deref(),
+    ) {
+        Ok(filter) => filter,
+        Err(TaskListDueDateFilterError::InvalidDate) => {
+            return Ok((
+                StatusCode::BAD_REQUEST,
+                Json(TaskListApiResponse {
+                    ok: false,
+                    error: Some("invalid_due_date_filter"),
+                    tasks: Vec::new(),
+                    next_cursor: None,
+                }),
+            ));
+        }
+        Err(TaskListDueDateFilterError::InvalidRange) => {
+            return Ok((
+                StatusCode::BAD_REQUEST,
+                Json(TaskListApiResponse {
+                    ok: false,
+                    error: Some("invalid_due_date_range"),
+                    tasks: Vec::new(),
+                    next_cursor: None,
+                }),
+            ));
+        }
+    };
+
     let actor_value = session.user_id.to_string();
     let actor = D1Type::Text(actor_value.as_str());
     let team_value = input.team_id.map(|id| id.to_string());
@@ -436,6 +473,8 @@ pub async fn query_tasks(
     let page_size = usize::try_from(input.limit.unwrap_or(50)).unwrap_or(50);
     let query_limit_value = i32::try_from(page_size + 1).unwrap_or(51);
     let limit = D1Type::Integer(query_limit_value);
+    let due_date_from = optional_text(due_date_filter.from);
+    let due_date_to = optional_text(due_date_filter.to);
 
     let db = match topcoat_cloudflare::env(cx).d1("DB") {
         Ok(db) => SendWrapper::new(db),
@@ -464,6 +503,8 @@ pub async fn query_tasks(
             &cursor_updated,
             &cursor_id,
             &limit,
+            &due_date_from,
+            &due_date_to,
         ]);
     let statement = match statement {
         Ok(statement) => statement,

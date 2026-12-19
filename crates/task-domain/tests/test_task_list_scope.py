@@ -74,14 +74,14 @@ class TaskListScopeTests(unittest.TestCase):
 
     def insert_task(
         self, task_no, creator_id, assignee_id, priority="normal", updated_at=400,
-        team_id=10, project_id=20
+        team_id=10, project_id=20, due_date=None
     ):
         self.db.execute(
             """
             INSERT INTO tasks(
-                task_no, title, team_id, project_id, creator_id, assignee_id,
+                task_no, title, team_id, project_id, creator_id, assignee_id, due_date,
                 source, status, priority, progress, version, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'todo', ?, 0, 1, 100, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'todo', ?, 0, 1, 100, ?)
             """,
             (
                 task_no,
@@ -90,6 +90,7 @@ class TaskListScopeTests(unittest.TestCase):
                 project_id,
                 creator_id,
                 assignee_id,
+                due_date,
                 "self_created" if creator_id == assignee_id else "manager_assigned",
                 priority,
                 updated_at,
@@ -105,6 +106,8 @@ class TaskListScopeTests(unittest.TestCase):
             "mine_only": 0,
             "status": None,
             "priority": None,
+            "due_date_from": None,
+            "due_date_to": None,
             "cursor_updated_at": None,
             "cursor_id": None,
             "limit": 50,
@@ -123,6 +126,8 @@ class TaskListScopeTests(unittest.TestCase):
                 params["cursor_updated_at"],
                 params["cursor_id"],
                 params["limit"],
+                params["due_date_from"],
+                params["due_date_to"],
             ),
         ).fetchall()
 
@@ -176,6 +181,89 @@ class TaskListScopeTests(unittest.TestCase):
             limit=1,
         )
         self.assertEqual([row["task_no"] for row in second_page], ["TW-6"])
+
+    def test_due_date_filters_are_inclusive_and_exclude_null_deadlines(self):
+        self.insert_task(
+            "TW-4", creator_id=1, assignee_id=1, updated_at=500,
+            due_date="2026-12-09",
+        )
+        self.insert_task(
+            "TW-5", creator_id=1, assignee_id=1, updated_at=450,
+            due_date="2026-12-10",
+        )
+        self.insert_task(
+            "TW-6", creator_id=1, assignee_id=1, updated_at=400,
+            due_date="2026-12-11",
+        )
+        self.insert_task(
+            "TW-7", creator_id=1, assignee_id=1, updated_at=350,
+            due_date=None,
+        )
+
+        self.assertEqual(
+            [row["task_no"] for row in self.list_tasks(1, due_date_from="2026-12-10")],
+            ["TW-5", "TW-6"],
+        )
+        self.assertEqual(
+            [row["task_no"] for row in self.list_tasks(1, due_date_to="2026-12-10")],
+            ["TW-4", "TW-5"],
+        )
+        self.assertEqual(
+            [
+                row["task_no"]
+                for row in self.list_tasks(
+                    1,
+                    due_date_from="2026-12-10",
+                    due_date_to="2026-12-10",
+                )
+            ],
+            ["TW-5"],
+        )
+        self.assertIn("TW-7", [row["task_no"] for row in self.list_tasks(1)])
+        self.assertNotIn(
+            "TW-7",
+            [row["task_no"] for row in self.list_tasks(1, due_date_from="2026-12-01")],
+        )
+
+    def test_due_date_filter_is_preserved_across_mine_priority_cursor_pages(self):
+        self.insert_task(
+            "TW-4", creator_id=1, assignee_id=2, priority="high", updated_at=500,
+            due_date="2026-12-10",
+        )
+        self.insert_task(
+            "TW-5", creator_id=2, assignee_id=1, priority="high", updated_at=400,
+            due_date="2026-12-10",
+        )
+        self.insert_task(
+            "TW-6", creator_id=2, assignee_id=2, priority="high", updated_at=300,
+            due_date="2026-12-10",
+        )
+        self.insert_task(
+            "TW-7", creator_id=1, assignee_id=1, priority="high", updated_at=200,
+            due_date=None,
+        )
+
+        first_page = self.list_tasks(
+            1,
+            mine_only=1,
+            priority="high",
+            due_date_from="2026-12-10",
+            due_date_to="2026-12-10",
+            limit=1,
+        )
+        self.assertEqual([row["task_no"] for row in first_page], ["TW-4"])
+        second_page = self.list_tasks(
+            1,
+            mine_only=1,
+            priority="high",
+            due_date_from="2026-12-10",
+            due_date_to="2026-12-10",
+            cursor_updated_at=first_page[0]["updated_at"],
+            cursor_id=first_page[0]["id"],
+            limit=1,
+        )
+        self.assertEqual([row["task_no"] for row in second_page], ["TW-5"])
+        self.assertNotIn("TW-7", [row["task_no"] for row in first_page + second_page])
 
     def test_team_scope_reads_all_tasks_in_the_authorized_team(self):
         rows = self.list_tasks(1)

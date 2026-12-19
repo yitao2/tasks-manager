@@ -191,6 +191,14 @@ fn render_page(
                                         <option value="normal">"普通"</option>
                                         <option value="low">"低"</option>
                                     </select>
+                                    <label for="task-due-date-from">"截止日期从"</label>
+                                    <input id="task-due-date-from" type="date">
+                                    <label for="task-due-date-to">"截止日期至"</label>
+                                    <input id="task-due-date-to" type="date">
+                                    <button id="task-due-date-clear" class="task-filter-clear" type="button">"清除日期"</button>
+                                    <span id="task-due-date-hint" class="task-date-filter-hint" hidden="hidden">
+                                        "启用截止日期范围时，没有截止日期的任务不会显示。"
+                                    </span>
                                     <label for="task-team">"所属团队"</label>
                                     <select id="task-team">
                                         <option value="">"全部团队"</option>

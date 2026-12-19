@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：实现前规格（BLK-032）
+> 状态：实现已提交，待 Product Core / Worker CI 验收（BLK-032）
 > 对照：产品主计划 `/my-tasks` —— 状态/优先级/截止日期筛选与稳定分页
 
 ## 1. 当前缺口
@@ -114,4 +114,4 @@ AND (?12 IS NULL OR t.due_date <= ?12)
 5. 更新 `ui-smoke.sh` 静态/路由探针。
 6. Rust 文件提交前运行 `cargo fmt --all`、workspace tests、Clippy；随后以最新 SHA 运行 Product Core、Worker/Wasm 和完整 Wrangler smoke。
 
-本 Spec 不代表截止日期筛选已实现。当前执行环境没有 Rust toolchain 时，只记录规格并推进其他可独立工作，不提交未经 Rustfmt 的 Rust 改动。
+本 Spec 定义的 DTO、真实公历日期验证、参数化 SQL、截止日期 UI、防抖与游标重置、SQLite 组合筛选测试和 UI Smoke 已实现并提交。仍须由最新 SHA 的 Rustfmt、Workspace 测试、Clippy、Worker Wasm 与 Wrangler Smoke 完成验收；任何 CI 失败均按具体步骤修复，不以代码存在代替验收。

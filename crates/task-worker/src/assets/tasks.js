@@ -52,14 +52,21 @@ const statusFilter = document.querySelector("#task-status");
 const teamFilter = document.querySelector("#task-team");
 const projectFilter = document.querySelector("#task-project");
 const priorityFilter = document.querySelector("#task-priority");
+const dueDateFromFilter = document.querySelector("#task-due-date-from");
+const dueDateToFilter = document.querySelector("#task-due-date-to");
+const dueDateClearButton = document.querySelector("#task-due-date-clear");
+const dueDateFilterHint = document.querySelector("#task-due-date-hint");
 const message = document.querySelector("#task-list-message");
 const loadMoreButton = document.querySelector("#task-load-more");
 
-if (listBody && statusFilter && teamFilter && projectFilter && priorityFilter && message && loadMoreButton) {
+if (listBody && statusFilter && teamFilter && projectFilter && priorityFilter
+  && dueDateFromFilter && dueDateToFilter && dueDateClearButton && dueDateFilterHint
+  && message && loadMoreButton) {
   let nextCursor = null;
   let loading = false;
   let pendingReload = false;
   let queryVersion = 0;
+  let dueDateReloadTimer = null;
 
   const statusLabels = {
     todo: "待处理",
@@ -139,6 +146,8 @@ if (listBody && statusFilter && teamFilter && projectFilter && priorityFilter &&
       mine_only: true,
       status: statusFilter.value || null,
       priority: priorityFilter.value || null,
+      due_date_from: dueDateFromFilter.value || null,
+      due_date_to: dueDateToFilter.value || null,
       cursor_updated_at: append ? nextCursor?.updated_at ?? null : null,
       cursor_id: append ? nextCursor?.id ?? null : null,
       limit: 30,
@@ -433,9 +442,33 @@ if (listBody && statusFilter && teamFilter && projectFilter && priorityFilter &&
   })();
 
   function reloadTasks() {
+    if (dueDateReloadTimer !== null) {
+      window.clearTimeout(dueDateReloadTimer);
+      dueDateReloadTimer = null;
+    }
     queryVersion += 1;
     void loadTasks();
   }
+
+  function scheduleDueDateReload() {
+    queryVersion += 1;
+    const requestVersion = queryVersion;
+    if (dueDateReloadTimer !== null) window.clearTimeout(dueDateReloadTimer);
+    dueDateFilterHint.hidden = !dueDateFromFilter.value && !dueDateToFilter.value;
+    dueDateReloadTimer = window.setTimeout(() => {
+      dueDateReloadTimer = null;
+      if (requestVersion === queryVersion) void loadTasks();
+    }, 250);
+  }
+
+  dueDateFromFilter.addEventListener("input", scheduleDueDateReload);
+  dueDateToFilter.addEventListener("input", scheduleDueDateReload);
+  dueDateClearButton.addEventListener("click", () => {
+    dueDateFromFilter.value = "";
+    dueDateToFilter.value = "";
+    dueDateFilterHint.hidden = true;
+    reloadTasks();
+  });
 
   statusFilter.addEventListener("change", reloadTasks);
   teamFilter.addEventListener("change", reloadTasks);

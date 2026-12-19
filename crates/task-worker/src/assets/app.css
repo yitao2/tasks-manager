@@ -333,6 +333,41 @@ a {
   font-size: 13px;
 }
 
+.task-toolbar input[type="date"] {
+  min-width: 148px;
+  padding: 8px 10px;
+  border: 1px solid #d8e0eb;
+  border-radius: 8px;
+  color: #172033;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.task-filter-clear {
+  padding: 8px 11px;
+  border: 1px solid #d8e0eb;
+  border-radius: 8px;
+  color: #315b99;
+  background: #f8fbff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.task-filter-clear:hover {
+  background: #edf4ff;
+}
+
+.task-date-filter-hint {
+  color: #805516;
+  font-size: 11px;
+}
+
+.task-date-filter-hint[hidden] {
+  display: none;
+}
+
 .task-list-message {
   margin-left: auto;
   color: #64748b;

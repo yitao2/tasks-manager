@@ -514,7 +514,7 @@
 - 剩余测试：用真实 Age identity 在受控环境执行加密/解密验证；本地 D1 从空库 migration、合成数据 export/import 到独立库并比对关键关系；真实 D1 production backend 与 Time Travel 检查尚未执行。
 - 状态：加密导出辅助脚本、独立密文核验器、仅使用 `--local` 的隔离恢复脚本及 mock 回归已提交并接入 CI；设置 UI、只读状态 API、manifest/runbook、密文独立存储和真实 Wrangler 本地 D1 restore drill 待完成。远程 D1 export/restore 尚未执行。
 
-### BLK-032：我的任务列表缺少截止日期筛选（待实现）
+### BLK-032：我的任务列表截止日期筛选（已实施，待 CI 验收）
 
 - 等级：B1（产品计划功能缺口，不需要用户决策）
 - 对照：产品主计划 `/my-tasks` 明确要求状态、优先级、截止日期筛选与稳定分页。
@@ -524,7 +524,7 @@
 - UI：在 /my-tasks 工具栏提供“截止日期从/至”两个 date input；变更时清除旧游标并从第一页重新查询，保留请求版本门控和错误隔离。
 - 测试：无过滤、仅 from、仅 to、闭区间、边界日期、无截止日期、非法闰年/日期、from > to、与 mine_only/priority/Scope/复合游标组合，以及 SQL 参数化/跨团队隔离。
 - 当前工具链限制：需要 Rust DTO、handler、SQL 与测试变更；先在具备 Rust 2024 工具链的环境运行 `cargo fmt --all`、workspace tests、Clippy，再由当前 SHA Worker CI 验收。此项不阻塞其他独立工作。
-- 状态：待实施；无用户决策项。
+- 状态：DTO、日期边界验证、参数化 SQL、UI 防抖/游标重置、SQLite 组合筛选测试和 UI Smoke 已实施；当前 SHA 等待 Product Core / Worker CI 验收。无用户决策项。
 
 ### BLK-022 补充：同步 main 分支最新执行台账（2026-12-19）
 
