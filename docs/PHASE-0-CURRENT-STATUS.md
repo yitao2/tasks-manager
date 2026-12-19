@@ -182,3 +182,12 @@ CI 证据：
 - 本轮只完成产品规则与执行台账校准；没有把文档冻结描述为通知 API/UI 已完成。下一工作包应直接审计正式 `crates/task-worker` 的任务事件写入路径，补齐冻结映射对应的通知 Batch 写入及 SQLite 回滚/去重测试。
 - CI：本轮提交后的 GitHub Actions 状态尚未取得可验证结果；不得沿用旧 Run ID 宣称通过。后续应按实际 commit SHA 检查 Actions。
 - 安全边界：未读取或输出 Secret；未远程部署、未执行远程 D1 migration，未开启 workers.dev/Preview URLs，未改变账单或权限配置。
+
+## 2026-12-19 最新认证与交付门禁复核
+
+- 当前正式 Worker 已有 Session 查询/验证、当前 Session 撤销 D1 适配器和账号创建应用服务/原子仓储，但尚无 Session 创建、生产密码验证、登录限流、登录/登出/改密/账号管理 Worker HTTP 路由与登录 UI；详见 `docs/AUTHENTICATION-WORKER-API-SPEC.md`。
+- Workers Free 生产 KDF 的 CPU/内存/并发验证仍未关闭（BLK-001/013）。在取得 Cloudflare 官方 CPU 指标并通过安全验收前，不启用真实密码登录或账号创建。
+- `feature/task-lifecycle-api` PR #1 当前仍为 Draft；当前 head 的 GitHub Actions run 尚未取得。静态 JS、DOM sink 和部分 shell/SQLite 审查不能替代完整 Worker/Wrangler CI、真实认证 E2E。
+- 组织成员独立加入/移除 API 仍未实现（BLK-028），但已冻结成员移除的角色/代理永久撤销与重新加入不复活规格；参见 `docs/ORGANIZATION-MEMBERSHIP-MANAGEMENT-SPEC.md`。
+- 本轮没有远程 KDF、远程 D1 migration、Cloudflare 部署或公网开放。
+
