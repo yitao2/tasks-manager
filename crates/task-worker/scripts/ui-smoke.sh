@@ -201,12 +201,17 @@ NODE
 
 for asset_kind in css js; do
   asset_path="$(cat "$state_dir/$asset_kind-url")"
-  if [[ "$asset_path" =~ ^https?:// ]]; then
-    asset_url="$asset_path"
-  else
-    asset_url="$base_url$asset_path"
-  fi
+  asset_url="$(node -p 'new URL(process.argv[1], process.argv[2]).href' "$asset_path" "$base_url")"
   curl --silent --show-error --fail "$asset_url" -o "$state_dir/$asset_kind"
+  if [[ ! -s "$state_dir/$asset_kind" ]]; then
+    echo "Expected a non-empty $asset_kind asset from SSR." >&2
+    echo "Asset path: $asset_path" >&2
+    echo "SSR home response:" >&2
+    cat "$home_file" >&2
+    echo "Wrangler log:" >&2
+    tail -n 120 "$log_file" >&2
+    exit 1
+  fi
 done
 
 if grep -En "$unsafe_dom_sink_pattern" "$state_dir/js"; then
