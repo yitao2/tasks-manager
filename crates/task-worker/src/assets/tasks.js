@@ -539,10 +539,14 @@ if (teamDirectory && teamMessage) {
       const result = await requestDirectoryJson("/api/teams/" + encodeURIComponent(team.id) + "/members");
       const nodes = new Map(result.members.map((member) => [Number(member.id), { ...member, children: [] }]));
       const roots = [];
+      let invalidManagerReferenceCount = 0;
       for (const node of nodes.values()) {
         const parent = node.manager_id == null ? null : nodes.get(Number(node.manager_id));
         if (parent && parent.id !== node.id) parent.children.push(node);
-        else roots.push(node);
+        else {
+          roots.push(node);
+          if (node.manager_id != null) invalidManagerReferenceCount += 1;
+        }
       }
       const visited = new Set();
       function renderMember(node) {
@@ -578,13 +582,22 @@ if (teamDirectory && teamMessage) {
         if (item) tree.append(item);
       }
       // 若数据中存在异常环，仍以 visited 防止递归；剩余节点作为孤立根节点展示。
-      for (const node of nodes.values()) {
-        if (!visited.has(Number(node.id))) {
-          const item = renderMember(node);
-          if (item) tree.append(item);
-        }
+      const cyclicOrOrphanedNodes = [...nodes.values()].filter(
+        (node) => !visited.has(Number(node.id)),
+      );
+      for (const node of cyclicOrOrphanedNodes) {
+        const item = renderMember(node);
+        if (item) tree.append(item);
       }
       detail.replaceChildren(tree);
+      if (invalidManagerReferenceCount > 0 || cyclicOrOrphanedNodes.length > 0) {
+        const warning = document.createElement("p");
+        warning.className = "dashboard-message";
+        warning.dataset.state = "warning";
+        warning.textContent =
+          `组织关系数据存在异常：无效直属上级引用 ${invalidManagerReferenceCount} 条，循环或孤立关系涉及 ${cyclicOrOrphanedNodes.length} 名成员。异常成员已单独展示，请管理员核查。`;
+        detail.append(warning);
+      }
       if (result.members.length === 0) detail.textContent = "当前团队没有有效成员。";
     } catch (error) {
       detail.textContent = error instanceof Error ? error.message : "团队成员暂时不可用。";
