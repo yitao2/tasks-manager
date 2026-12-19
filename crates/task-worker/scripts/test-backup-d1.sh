@@ -89,7 +89,7 @@ run_backup() {
     AGE_IDENTITY_FILE="$identity" \
     BACKUP_DIR="$backup_dir" \
     CONFIRM_D1_EXPORT_DOWNTIME=yes \
-    "$backup_script" teamwork-test
+    bash "$backup_script" teamwork-test
 }
 
 # 正常路径：导出、加密、解密校验、manifest 和明文清理。
@@ -106,34 +106,40 @@ grep -q '^encryption_verified=true$' "$manifest_file"
 
 # alpha backend 必须 fail closed，且不能调用 export。
 alpha_dir="$test_root/alpha"
+alpha_trace="$test_root/alpha.trace"
 mkdir -p "$alpha_dir"
-if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" MOCK_D1_VERSION=alpha \
+: >"$alpha_trace"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$alpha_trace" MOCK_D1_VERSION=alpha \
   AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$alpha_dir" \
-  CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/alpha.log" 2>&1; then
+  CONFIRM_D1_EXPORT_DOWNTIME=yes bash "$backup_script" teamwork-test >"$test_root/alpha.log" 2>&1; then
   printf 'Expected alpha backend to be rejected.\n' >&2
   exit 1
 fi
-! grep -q '^d1 export ' "$trace"
+! grep -q '^d1 export ' "$alpha_trace"
 [[ -z "$(find "$alpha_dir" -name '*.sql.age' -print -quit)" ]]
 
 # 无 Time Travel bookmark 时必须在导出前拒绝。
 bookmark_dir="$test_root/no-bookmark"
+bookmark_trace="$test_root/bookmark.trace"
 mkdir -p "$bookmark_dir"
-if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" MOCK_D1_NO_BOOKMARK=1 \
+: >"$bookmark_trace"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$bookmark_trace" MOCK_D1_NO_BOOKMARK=1 \
   AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$bookmark_dir" \
-  CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/bookmark.log" 2>&1; then
+  CONFIRM_D1_EXPORT_DOWNTIME=yes bash "$backup_script" teamwork-test >"$test_root/bookmark.log" 2>&1; then
   printf 'Expected a missing Time Travel bookmark to be rejected.\n' >&2
   exit 1
 fi
-! grep -q '^d1 export ' "$trace"
+! grep -q '^d1 export ' "$bookmark_trace"
 [[ -z "$(find "$bookmark_dir" -name '*.sql.age' -print -quit)" ]]
 
 # 无法解密/哈希不一致时，不得保留产物。
 tampered_dir="$test_root/tampered"
 mkdir -p "$tampered_dir"
-if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" MOCK_AGE_TAMPER=1 \
+tampered_trace="$test_root/tampered.trace"
+: >"$tampered_trace"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$tampered_trace" MOCK_AGE_TAMPER=1 \
   AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$tampered_dir" \
-  CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/tampered.log" 2>&1; then
+  CONFIRM_D1_EXPORT_DOWNTIME=yes bash "$backup_script" teamwork-test >"$test_root/tampered.log" 2>&1; then
   printf 'Expected tampered encryption output to be rejected.\n' >&2
   exit 1
 fi
@@ -142,9 +148,11 @@ fi
 
 # 备份目录位于仓库内时，必须在创建目录前拒绝。
 repo_backup_dir="$repo_root/.tmp-backup-test-$$"
-if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$trace" \
+repo_path_trace="$test_root/repo-path.trace"
+: >"$repo_path_trace"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$repo_path_trace" \
   AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$repo_backup_dir" \
-  CONFIRM_D1_EXPORT_DOWNTIME=yes "$backup_script" teamwork-test >"$test_root/repo-path.log" 2>&1; then
+  CONFIRM_D1_EXPORT_DOWNTIME=yes bash "$backup_script" teamwork-test >"$test_root/repo-path.log" 2>&1; then
   printf 'Expected repository backup path to be rejected.\n' >&2
   exit 1
 fi
