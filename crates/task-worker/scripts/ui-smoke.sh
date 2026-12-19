@@ -44,7 +44,7 @@ trap cleanup EXIT
 
 # 在本次 smoke 的隔离本地 D1 中应用完整迁移，并注入不可用于登录的合成身份与 Session。
 # 此处只使用 --local 和独立 persist 目录；不调用生产 KDF，不连接远程 D1。
-npx wrangler d1 migrations apply DB --local --persist-to "$state_dir" --force
+npx wrangler d1 migrations apply DB --local --persist-to "$state_dir"
 node --input-type=commonjs - "$state_dir" <<'NODE'
 const crypto = require("node:crypto");
 const fs = require("node:fs");
