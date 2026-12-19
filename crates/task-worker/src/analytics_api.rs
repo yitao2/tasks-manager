@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use topcoat::{
     Result,
     context::Cx,
-    router::{StatusCode, content::Json, path_param, route},
+    router::{StatusCode, content::Json, raw_path_params, route},
 };
 use worker::{
     d1::D1Type,
@@ -12,8 +12,14 @@ use worker::{
 use crate::identity_repository::authenticate_current_session;
 use teamwork_identity_domain::SessionPurpose;
 
-path_param!(team_id: i64);
-path_param!(project_id: i64);
+/// 从当前显式路由中读取并校验正整数路径参数。
+fn path_id(cx: &Cx, name: &str) -> Option<i64> {
+    raw_path_params(cx).find_map(|(parameter, value)| {
+        (parameter == name)
+            .then(|| value.as_str().parse::<i64>().ok())
+            .flatten()
+    })
+}
 
 /// 个人工作台任务统计。
 #[derive(Debug, Serialize)]
@@ -253,8 +259,8 @@ pub async fn team_workload_analytics(cx: &Cx) -> Result<(StatusCode, Json<TeamWo
             ));
         }
     };
-    let team_id = match path_param::<TeamId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let team_id = match path_id(cx, "team_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok((
                 StatusCode::BAD_REQUEST,
@@ -347,8 +353,8 @@ pub async fn project_progress_analytics(
             ));
         }
     };
-    let project_id = match path_param::<ProjectId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let project_id = match path_id(cx, "project_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok((
                 StatusCode::BAD_REQUEST,

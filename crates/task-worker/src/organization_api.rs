@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use topcoat::{
     Result,
     context::Cx,
-    router::{StatusCode, content::Json, path_param, route},
+    router::{StatusCode, content::Json, raw_path_params, route},
 };
 use worker::{
     d1::D1Type,
@@ -24,9 +24,14 @@ use teamwork_identity_domain::account::ManagerRelationError;
 use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
 use web_time::{SystemTime, UNIX_EPOCH};
 
-path_param!(team_id: i64);
-path_param!(project_id: i64);
-path_param!(user_id: i64);
+/// 从当前显式路由中读取并校验整数路径参数。
+fn path_id(cx: &Cx, name: &str) -> Option<i64> {
+    raw_path_params(cx).find_map(|(parameter, value)| {
+        (parameter == name)
+            .then(|| value.as_str().parse::<i64>().ok())
+            .flatten()
+    })
+}
 
 /// 团队目录条目。
 #[derive(Debug, Serialize)]
@@ -362,8 +367,8 @@ pub async fn list_team_members(
             ));
         }
     };
-    let team_id = match path_param::<TeamId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let team_id = match path_id(cx, "team_id") {
+        Some(value) if value > 0 => value,
         _ => return Ok(member_error(StatusCode::BAD_REQUEST, "invalid_team_id")),
     };
     let team_value = team_id.to_string();
@@ -436,8 +441,8 @@ pub async fn list_project_members(
             ));
         }
     };
-    let project_id = match path_param::<ProjectId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let project_id = match path_id(cx, "project_id") {
+        Some(value) if value > 0 => value,
         _ => return Ok(member_error(StatusCode::BAD_REQUEST, "invalid_project_id")),
     };
     let project_value = project_id.to_string();
@@ -584,8 +589,8 @@ async fn query_membership_candidates(
 pub async fn list_team_membership_candidates(
     cx: &Cx,
 ) -> Result<(StatusCode, Json<MembershipCandidateListResponse>)> {
-    let team_id = match path_param::<TeamId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let team_id = match path_id(cx, "team_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_candidate_error(
                 StatusCode::BAD_REQUEST,
@@ -606,8 +611,8 @@ pub async fn list_team_membership_candidates(
 pub async fn list_project_membership_candidates(
     cx: &Cx,
 ) -> Result<(StatusCode, Json<MembershipCandidateListResponse>)> {
-    let project_id = match path_param::<ProjectId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let project_id = match path_id(cx, "project_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_candidate_error(
                 StatusCode::BAD_REQUEST,
@@ -692,8 +697,8 @@ pub async fn change_user_manager(
             ));
         }
     };
-    let target_user_id = match path_param::<UserId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let target_user_id = match path_id(cx, "user_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(manager_change_error(
                 StatusCode::BAD_REQUEST,
@@ -909,8 +914,8 @@ async fn mutate_membership(
 /// 将用户加入或重新加入团队；不会自动授予团队角色或恢复项目关系。
 #[route(PUT "/api/teams/{team_id}/members/{user_id}")]
 pub async fn add_team_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
-    let team_id = match path_param::<TeamId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let team_id = match path_id(cx, "team_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_mutation_error(
                 StatusCode::BAD_REQUEST,
@@ -918,8 +923,8 @@ pub async fn add_team_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipMuta
             ));
         }
     };
-    let user_id = match path_param::<UserId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let user_id = match path_id(cx, "user_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_mutation_error(
                 StatusCode::BAD_REQUEST,
@@ -933,8 +938,8 @@ pub async fn add_team_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipMuta
 /// 将用户移出团队，并在同一数据库语句内级联终止其全部项目 Scope 授权。
 #[route(DELETE "/api/teams/{team_id}/members/{user_id}")]
 pub async fn remove_team_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
-    let team_id = match path_param::<TeamId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let team_id = match path_id(cx, "team_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_mutation_error(
                 StatusCode::BAD_REQUEST,
@@ -942,8 +947,8 @@ pub async fn remove_team_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipM
             ));
         }
     };
-    let user_id = match path_param::<UserId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let user_id = match path_id(cx, "user_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_mutation_error(
                 StatusCode::BAD_REQUEST,
@@ -957,8 +962,8 @@ pub async fn remove_team_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipM
 /// 将已加入所属团队的用户加入或重新加入项目。
 #[route(PUT "/api/projects/{project_id}/members/{user_id}")]
 pub async fn add_project_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
-    let project_id = match path_param::<ProjectId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let project_id = match path_id(cx, "project_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_mutation_error(
                 StatusCode::BAD_REQUEST,
@@ -966,8 +971,8 @@ pub async fn add_project_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipM
             ));
         }
     };
-    let user_id = match path_param::<UserId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let user_id = match path_id(cx, "user_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_mutation_error(
                 StatusCode::BAD_REQUEST,
@@ -983,8 +988,8 @@ pub async fn add_project_member(cx: &Cx) -> Result<(StatusCode, Json<MembershipM
 pub async fn remove_project_member(
     cx: &Cx,
 ) -> Result<(StatusCode, Json<MembershipMutationResponse>)> {
-    let project_id = match path_param::<ProjectId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let project_id = match path_id(cx, "project_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_mutation_error(
                 StatusCode::BAD_REQUEST,
@@ -992,8 +997,8 @@ pub async fn remove_project_member(
             ));
         }
     };
-    let user_id = match path_param::<UserId>(cx) {
-        Ok(value) if *value > 0 => *value,
+    let user_id = match path_id(cx, "user_id") {
+        Some(value) if value > 0 => value,
         _ => {
             return Ok(membership_mutation_error(
                 StatusCode::BAD_REQUEST,
