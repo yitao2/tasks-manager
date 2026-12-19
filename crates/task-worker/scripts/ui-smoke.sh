@@ -185,6 +185,8 @@ POST|/api/tasks/progress|{"task_id":1,"expected_version":1,"progress":10,"conten
 POST|/api/tasks/status|{"task_id":1,"expected_version":1,"target_status":"in_progress"}
 POST|/api/tasks/events/query|{"task_id":1}
 POST|/api/tasks/updates/query|{"task_id":1}
+POST|/api/admin/users/910000002/disable|{}
+POST|/api/admin/users/910000002/enable|{}
 POST|/api/roles/grant|{"target_user_id":1,"role_key":"team_lead","scope_type":"team","scope_id":1}
 POST|/api/roles/revoke|{"target_user_id":1,"role_key":"team_lead","scope_type":"team","scope_id":1}
 POST|/api/delegations|{"delegatee_id":2,"permission_key":"task:manage","scope_type":"team","scope_id":1,"starts_at":1,"expires_at":2}
@@ -334,6 +336,100 @@ member_admin_directory_status="$(curl --silent --output "$state_dir/member-admin
 if [[ "$member_admin_directory_status" != "403" ]]; then
   echo "Expected a regular member to be denied the global user directory, received $member_admin_directory_status." >&2
   cat "$state_dir/member-admin-directory.json"
+  exit 1
+fi
+
+# 普通成员不得执行系统级账号禁用/启用；管理员操作必须原子递增 auth_version、
+# 写入不可变审计并撤销既有 Session。重新启用账号不会恢复历史 Session。
+member_disable_status="$(curl --silent --output "$state_dir/member-disable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000001/disable")"
+if [[ "$member_disable_status" != "403" ]]; then
+  echo "Expected regular member account lifecycle operation to return 403, received $member_disable_status." >&2
+  cat "$state_dir/member-disable.json"
+  exit 1
+fi
+
+admin_disable_status="$(curl --silent --output "$state_dir/admin-disable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000002/disable")"
+if [[ "$admin_disable_status" != "200" ]]; then
+  echo "Expected system admin to disable a member, received $admin_disable_status." >&2
+  cat "$state_dir/admin-disable.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/admin-disable.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user_id, 910000002);
+assert.equal(body.status, "disabled");
+assert.equal(body.auth_version, 1);
+assert.equal(Object.hasOwn(body, "token"), false);
+assert.equal(Object.hasOwn(body, "token_hash"), false);
+NODE
+
+revoked_member_session_status="$(curl --silent --output "$state_dir/revoked-member-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$member_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$revoked_member_session_status" != "401" ]]; then
+  echo "Expected account disable to revoke its existing Session, received $revoked_member_session_status." >&2
+  cat "$state_dir/revoked-member-session.json"
+  exit 1
+fi
+! grep -Fq "smoke-member" "$state_dir/revoked-member-session.json"
+
+admin_enable_status="$(curl --silent --output "$state_dir/admin-enable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000002/enable")"
+if [[ "$admin_enable_status" != "200" ]]; then
+  echo "Expected system admin to re-enable a disabled member, received $admin_enable_status." >&2
+  cat "$state_dir/admin-enable.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/admin-enable.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user_id, 910000002);
+assert.equal(body.status, "active");
+assert.equal(body.auth_version, 2);
+NODE
+
+still_revoked_session_status="$(curl --silent --output "$state_dir/still-revoked-member-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$member_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$still_revoked_session_status" != "401" ]]; then
+  echo "Expected re-enabling an account not to restore its old Session, received $still_revoked_session_status." >&2
+  cat "$state_dir/still-revoked-member-session.json"
+  exit 1
+fi
+
+status_audit_actions="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT action FROM audit_logs WHERE target_type = 'user' AND target_id = 910000002 ORDER BY id" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(rows.map((row) => row.action).join(","));
+    });
+  ')"
+if [[ "$status_audit_actions" != "account.disabled,account.enabled" ]]; then
+  echo "Expected append-only account lifecycle audit entries, received: $status_audit_actions" >&2
   exit 1
 fi
 
