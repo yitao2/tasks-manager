@@ -711,3 +711,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 账号/权限管理增加成员目录请求版本，以及角色成员、代理成员、直属上级候选列表的独立版本。loadScopedMembers 在写入 DOM 选项前执行当前版本检查，避免不同团队/项目 Scope 的响应串写。
 - UI smoke 增加上述版本门控断言；完整 JavaScript 通过 V8 语法解析。
 - 本次未修改 Rust 文件，不涉及 Rustfmt。尚未取得当前 head 的 Product Worker / Wrangler smoke CI 证据；未执行 Cloudflare 远程 KDF、远程 D1 或正式部署。
+
+
+### 10.26 2026-12-19 任务创建候选成员异步竞态防护
+
+- 继续审查任务创建表单的团队/项目联动：切换团队或项目时，旧成员查询可能晚返回并覆盖当前团队的项目或负责人候选项。
+- 为团队候选查询和项目负责人查询增加独立请求版本，并在写入 DOM 选项前核对请求版本及当前选择的 team_id/project_id；切换团队时同时使旧项目成员请求失效。
+- UI smoke 增加团队/项目候选请求版本断言；最新 JavaScript 通过 V8 语法解析。未修改 Rust 源码。
+- Worker/Wrangler smoke 尚无当前 SHA CI 证据；不将静态断言等同于运行时验收。未执行远程 KDF、远程 D1 或正式部署。
