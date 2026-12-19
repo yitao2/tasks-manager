@@ -827,4 +827,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 相关提交：`eaf8dd0fe5b0a34018a9a563fd27abe74952ebac`、`48ab4d998e06b2987922e516d77886996e8e0ba1`、`866529b44232b2527ca45f1d029554b3654bfad8`、`7a869a5161ed8a926e5427f6968addfc1360f41f`、`08df627f1ba538fb3b36e185eefc3f8eac4c8544`、`6fb1b0fa7971590bc98e40a6f63517608fd91e16`、`2d25460b3257161946a735c3ff8c7e1eb8958d30`、`513ccfd6999b72ebabb640702983b1832120e044`。
 - Cloudflare 官方 D1 文档（2026-12-19 核对）确认：Time Travel Free 保留 7 天，需 production backend；Wrangler `d1 info`、`d1 time-travel info` 可检查 backend/bookmark；D1 export 会阻塞其他数据库请求。未对用户账号执行真实远程导出，未创建独立存储，也未执行恢复演练。
 - BLK-031 仍部分未完成：管理员设置 UI/API、manifest 查询、独立密文保存和恢复演练待实施；CI 当前 SHA 尚未取得 Actions 结果。项目保持远程 D1、部署和公网操作关闭。
+### 10.14 2026-12-19 D1 加密备份异地核验补齐
 
+- 新增 `verify-d1-backup.sh`：从密文与 manifest 读取固定白名单字段，检查格式、重复字段、production/Age 标记、密文 SHA-256/字节数；随后使用 Age identity 流式解密并比对明文 SHA-256，不落地明文 SQL。
+- 扩展 `test-backup-d1.sh`：先验证正常备份能通过独立核验，再篡改密文字节并要求核验器拒绝；与之前的 alpha backend、bookmark 缺失、解密 hash 不匹配、仓库路径拒绝用例一起纳入 Worker Product CI。
+- 收紧备份 finalize：若密文文件移动成功但 manifest 移动失败，删除本次密文，避免留下缺少 manifest 的孤立备份。
+- 本地运行备份/核验/测试脚本 `bash -n` 和全套 mock 回归，输出 `D1 encrypted backup script tests: PASS`。mock 只验证脚本分支，真实 Age 加密和真实 D1 连接未执行。
+- 本批提交：`6eaf1c4eb46324946d3a0cb2a6e0afa48eaf4da3`、`c3a5bf3c6469ef0ce7ea319b9ed6f73f5849454f`、`4e6b17be25c149514c5ed2775534d82052722840`、`fb011309ac909c0290083ad8022188afeefcfbbf`、`672ec7a3d78e7ce048561696c4879e4e7bb6092b`、`93dc13f5309f98ca00b95206116b3701a36b78d5`。
+- BLK-031 仍部分未完成：设置 UI/API、manifest 管理、独立密文存储与导入/恢复演练待实施。当前 SHA 的 GitHub Actions 必须单独取得结果，不引用旧 SHA。
