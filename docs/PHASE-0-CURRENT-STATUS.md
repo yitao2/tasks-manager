@@ -265,3 +265,12 @@ CI 证据：
 - Age 真实密码学集成测试在 Worker Run #286（`50461627858`）的独立步骤已通过：实际 Age 加密/解密和 SHA-256 核验，错误密钥与密文篡改拒绝；Wrangler 只对合成 SQL/本地 D1 导入适配进行 mock。整个 Run #286 未结束，且不是当前最新 Worker smoke 文件的完整验收。
 - POC Run #116（`50460856956`）失败于 curl 处理预期 404 的退出码；已改为 Node Fetch 获取状态和响应正文，Run #117（`50461853349`）正在执行 browser smoke 与 D1 export/restore 后续步骤。
 - 此状态不构成 Workers Free 生产 KDF 的 CPU/内存/并发证据，也不涉及远程 D1、Cloudflare 部署、远程恢复或公网开放。
+
+## 2026-12-19 Phase 0 本地 Session 与全量 Worker CI 验收
+
+- Product Core Run #311（`50462200946`，SHA `ce21e57f4e082f72d3a49c6003ccc6b6be9133d3`）：success。
+- Product Worker Run #288（`50462200937`，同 SHA）：success。Rustfmt、Wasm、Clippy、真实 Age 加密/解密校验、Topcoat artifact、本地 Wrangler D1 restore/read-back、Session/RBAC smoke、全部 migrations 和 ledger 均通过。
+- 新的本地 Session E2E 包含管理员/成员/过期 Session fixture，已通过：管理员有效 Session 与用户目录正常、普通成员不能读全局目录、过期 Session 返回 401、响应不泄漏密码/Token 信息。仍未覆盖生产登录、密码验证、Session signer 或账号管理写 API。
+- POC Run #117（`50461853349`）失败定位为轮换后旧 Token 和登出后旧 Token 的 smoke 请求仍使用 curl `--fail`；当前已改为统一 Node Fetch helper。POC Run #118（`50462545996`）正在执行，尚未关闭 BLK-021。
+- Worker Run #289（`50462222641`）正在执行新加入的真实 Age + Wrangler 本地 D1 导出/恢复/数据一致性联测；#288 中 Age 和 Wrangler 分开测试已通过，但联测仍待 #289。
+- 本轮均为本地合成数据。Workers Free 真实 KDF 资源、远程 D1、真实生产数据备份与异地恢复、部署与公网入口仍未授权/未完成。
