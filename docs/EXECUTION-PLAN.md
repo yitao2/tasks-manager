@@ -847,3 +847,14 @@ Commit message：
 - 本轮文档提交：`49b5291afdda9d940ffa3e03452312629a08071f`（认证/API Spec）、`2c409b336baa6d01d19dc7537e540ad2c3a44643`（BLK-004 状态）、`bb622329160e51c0c8f73cb73aec92a92cd09f35`（文档索引）。
 - 本轮没有修改 Rust；由于没有 `rustc`/`cargo`/`rustfmt`，跳过认证/账号 Rust route 实现，继续做文档、API 安全契约和其他独立审查。未执行远程 KDF、远程 D1、Cloudflare 部署或公网开放。
 
+### 10.37 2026-12-19 D1 加密备份脚本与离线回归接入
+
+- 新增 `backup-d1.sh`，基于仓库锁定的 Wrangler 远程导出命令；先核验 D1 production backend、当前 Time Travel bookmark 和 migration ledger，再在维护窗口确认后导出。
+- 备份输出目录和 Age 私钥强制位于仓库外；目录/临时文件限制权限；先加密再流式解密比较 SHA-256，通过后才移动密文和 manifest；任何中途失败由 trap 清理明文临时目录。脚本不执行远程 schema 变更、导入、恢复或部署。
+- 新增 mock 回归测试，覆盖成功、alpha backend 拒绝、无 bookmark 拒绝、解密摘要不匹配时清理与仓库内路径拒绝；隔离 alpha/bookmark 的 Wrangler trace，避免成功用例残留日志使失败断言失真。测试通过 `bash scripts/test-backup-d1.sh` 接入 Worker Product CI。
+- 本地重新运行 `bash -n` 与 mock 回归，结果通过。实际 Age 加密/解密与用户 D1 远程连接未在此环境中执行；mock 不等于真实加密验收。
+- 修正 BLK-031：将 Wrangler 命令语法与实际脚本状态登记清楚；更新备份恢复 Spec 的受控终端调用流程、Age key 生成/保管说明和 mock/real boundary。
+- 相关提交：`eaf8dd0fe5b0a34018a9a563fd27abe74952ebac`、`48ab4d998e06b2987922e516d77886996e8e0ba1`、`866529b44232b2527ca45f1d029554b3654bfad8`、`7a869a5161ed8a926e5427f6968addfc1360f41f`、`08df627f1ba538fb3b36e185eefc3f8eac4c8544`、`6fb1b0fa7971590bc98e40a6f63517608fd91e16`、`2d25460b3257161946a735c3ff8c7e1eb8958d30`、`513ccfd6999b72ebabb640702983b1832120e044`。
+- 后续继续处理 BLK-031 的只读 admin status/runbook API 和页面骨架，并推进备份演练设计；不得擅自运行远程 D1 export/restore。Rust 相关功能仍待具备 Rust 工具链后实施。
+
+
