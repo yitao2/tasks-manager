@@ -288,6 +288,16 @@ fn render_page(
                                     "正在读取当前用户的管理权限…"
                                 </p>
                                 <section class="detail-card">
+                                    <h2>"团队账号目录"</h2>
+                                    <label class="task-form-field">
+                                        <span>"团队范围"</span>
+                                        <select id="admin-directory-team"></select>
+                                    </label>
+                                    <button id="admin-directory-refresh" class="directory-action" type="button">"刷新成员目录"</button>
+                                    <p id="admin-directory-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                    <div id="admin-directory-members" class="directory-detail"></div>
+                                </section>
+                                <section class="detail-card">
                                     <h2>"团队与项目角色管理"</h2>
                                     <p class="directory-hint">"角色授予必须遵循经理→主管→组长→成员的逐级规则；项目成员角色只管理项目成员资格，不会创建账号。服务端会重新校验授权范围。"</p>
                                     <form id="role-management-form" class="task-create-form">

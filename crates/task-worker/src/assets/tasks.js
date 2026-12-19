@@ -1529,6 +1529,10 @@ if (adminManagement) {
   const managerNewManager = document.querySelector("#manager-new-manager");
   const managerReason = document.querySelector("#manager-change-reason");
   const managerMessage = document.querySelector("#manager-change-message");
+  const adminDirectoryTeam = document.querySelector("#admin-directory-team");
+  const adminDirectoryRefresh = document.querySelector("#admin-directory-refresh");
+  const adminDirectoryMessage = document.querySelector("#admin-directory-message");
+  const adminDirectoryMembers = document.querySelector("#admin-directory-members");
 
   let teams = [];
   let projects = [];
@@ -1741,6 +1745,55 @@ if (adminManagement) {
     }
   }
 
+  async function loadAdminDirectory() {
+    if (!adminDirectoryTeam.value) {
+      adminDirectoryMembers.replaceChildren();
+      managementStatus(adminDirectoryMessage, "当前账号没有可访问的团队。", "warning");
+      return;
+    }
+    adminDirectoryRefresh.disabled = true;
+    managementStatus(adminDirectoryMessage, "正在读取团队成员…", "info");
+    try {
+      const result = await requestDirectoryJson(
+        `/api/teams/${encodeURIComponent(adminDirectoryTeam.value)}/members`,
+      );
+      const table = document.createElement("table");
+      table.className = "directory-table";
+      const headers = ["用户 ID", "登录账号", "显示名称", "直属上级 ID"];
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      for (const label of headers) {
+        const cell = document.createElement("th");
+        cell.textContent = label;
+        headerRow.append(cell);
+      }
+      thead.append(headerRow);
+      table.append(thead);
+      const tbody = document.createElement("tbody");
+      for (const member of result.members) {
+        const row = document.createElement("tr");
+        for (const value of [member.id, member.username, member.display_name, member.manager_id ?? "—"]) {
+          const cell = document.createElement("td");
+          cell.textContent = String(value);
+          row.append(cell);
+        }
+        tbody.append(row);
+      }
+      table.append(tbody);
+      adminDirectoryMembers.replaceChildren(table);
+      managementStatus(
+        adminDirectoryMessage,
+        result.members.length === 0 ? "当前团队没有有效成员。" : `已加载 ${result.members.length} 名成员。`,
+        "success",
+      );
+    } catch (error) {
+      adminDirectoryMembers.replaceChildren();
+      managementStatus(adminDirectoryMessage, error instanceof Error ? error.message : "团队成员目录暂时不可用。", error?.status === 401 ? "warning" : "error");
+    } finally {
+      adminDirectoryRefresh.disabled = false;
+    }
+  }
+
   async function renderDelegations() {
     delegationList.replaceChildren();
     for (const delegation of delegations) {
@@ -1796,9 +1849,11 @@ if (adminManagement) {
       refreshResourceOptions("team", roleScopeId);
       refreshResourceOptions("team", delegationScopeId);
       fillOptions(managerScopeId, teams, (team) => team.name);
+      fillOptions(adminDirectoryTeam, teams, (team) => team.name);
       await Promise.all([refreshRoleMembers(), refreshDelegationMembers()]);
       updateDelegationPermissions();
       await renderDelegations();
+      await loadAdminDirectory();
 
       const canChangeManager = grants.some((grant) =>
         grant.source === "direct"
@@ -1898,6 +1953,8 @@ if (adminManagement) {
     }
   });
 
+  adminDirectoryTeam.addEventListener("change", loadAdminDirectory);
+  adminDirectoryRefresh.addEventListener("click", loadAdminDirectory);
   managerScopeId.addEventListener("change", refreshManagerTargets);
   managerTargetUser.addEventListener("change", updateManagerChoices);
   document.querySelector("#manager-change-form").addEventListener("submit", async (event) => {

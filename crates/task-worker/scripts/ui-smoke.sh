@@ -56,6 +56,8 @@ curl --silent --show-error --fail "$base_url/admin/users" -o "$state_dir/admin-u
 grep -Fq 'id="admin-management"' "$state_dir/admin-users.html"
 grep -Fq 'id="role-management-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="delegation-management-form"' "$state_dir/admin-users.html"
+grep -Fq 'id="admin-directory-members"' "$state_dir/admin-users.html"
+grep -Fq '/api/teams/' "$state_dir/js"
 grep -Fq 'id="reports"' "$state_dir/reports.html"
 grep -Fq 'id="reports-personal-summary"' "$state_dir/reports.html"
 grep -Fq 'id="reports-team-summary"' "$state_dir/reports.html"
