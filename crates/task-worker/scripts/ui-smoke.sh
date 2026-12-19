@@ -497,8 +497,16 @@ if [[ "$member_disable_status" != "403" ]]; then
 fi
 
 # 强制审计写入失败，验证状态更新 / auth_version / Session 撤销在 D1 Batch 中整体回滚。
+cat > "$state_dir/smoke-abort-account-disabled-audit.sql" <<'SQL'
+CREATE TRIGGER smoke_abort_account_disabled_audit
+BEFORE INSERT ON audit_logs
+WHEN NEW.action = 'account.disabled'
+BEGIN
+  SELECT RAISE(ABORT, 'smoke forced audit failure');
+END;
+SQL
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "CREATE TRIGGER smoke_abort_account_disabled_audit BEFORE INSERT ON audit_logs WHEN NEW.action = 'account.disabled' BEGIN SELECT RAISE(ABORT, 'smoke forced audit failure'); END"
+  --file "$state_dir/smoke-abort-account-disabled-audit.sql" --yes
 
 rollback_disable_status="$(curl --silent --output "$state_dir/rollback-disable.json" --write-out "%{http_code}" \
   --request POST \
