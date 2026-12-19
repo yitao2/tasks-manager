@@ -1193,6 +1193,8 @@ const notificationLoadMore = document.querySelector("#notification-load-more");
 if (notificationList && notificationMessage && notificationUnreadCount && notificationLoadMore) {
   let cursor = null;
   let loading = false;
+  let pendingReload = false;
+  let unreadCountRequestVersion = 0;
 
   function notificationStatus(text, state = "info") {
     notificationMessage.textContent = text;
@@ -1200,10 +1202,13 @@ if (notificationList && notificationMessage && notificationUnreadCount && notifi
   }
 
   async function loadUnreadCount() {
+    const requestVersion = ++unreadCountRequestVersion;
     try {
       const result = await requestDirectoryJson("/api/notifications/unread-count");
+      if (requestVersion !== unreadCountRequestVersion) return;
       notificationUnreadCount.textContent = `未读数量：${result.unread_count}`;
     } catch (error) {
+      if (requestVersion !== unreadCountRequestVersion) return;
       notificationUnreadCount.textContent = "未读数量：—";
       if (error?.status === 401) notificationStatus("当前没有有效登录会话。", "warning");
     }
@@ -1253,7 +1258,10 @@ if (notificationList && notificationMessage && notificationUnreadCount && notifi
   }
 
   async function loadNotifications({ append = false } = {}) {
-    if (loading) return;
+    if (loading) {
+      if (!append) pendingReload = true;
+      return;
+    }
     loading = true;
     notificationLoadMore.disabled = true;
     notificationStatus(append ? "正在加载更早的通知…" : "正在加载站内通知…");
@@ -1283,7 +1291,12 @@ if (notificationList && notificationMessage && notificationUnreadCount && notifi
       );
     } finally {
       loading = false;
-      notificationLoadMore.disabled = !cursor;
+      if (pendingReload) {
+        pendingReload = false;
+        void loadNotifications();
+      } else {
+        notificationLoadMore.disabled = !cursor;
+      }
     }
   }
 
