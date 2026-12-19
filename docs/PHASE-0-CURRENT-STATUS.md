@@ -240,3 +240,11 @@ CI 证据：
 - `restore-d1-local.sh` 仅在完整导入和恢复后 schema 查询成功时保留本地 store；`KEEP_LOCAL_RESTORE=yes` 不再保留失败/部分恢复数据。
 - EXIT trap 提前注册，目录权限或 persist 目录创建失败也会清理；不修改调用者的临时父目录权限。
 - 已补保留模式下导入失败的测试并接入 Worker Product CI。当前 SHA 的 Actions 仍需核对；未执行真实远程 D1 操作。
+
+## 2026-12-19 主分支同步与远程分支治理
+
+- main 的最新 HEAD cd580d3a2ff892bcdca8a1590156bfbda3e18c9f 领先功能分支的 3 个提交仅涉及 EXECUTION-BLOCKERS.md、EXECUTION-PLAN.md、PHASE-0-CURRENT-STATUS.md。
+- 已将 main 作为第二父提交同步到 feature/task-lifecycle-api，保留当前功能分支更完整的代码与台账；不覆盖 main 历史。
+- 远程仓库盘点为 18 个分支：main、唯一长期产品分支 feature/task-lifecycle-api、已关闭 PR 的临时 validation 分支、临时 CI 分支和已被主产品分支包含的旧 organization-delegation 分支。
+- 临时分支仅在确认其 PR 已关闭且无独有产品提交后清理；main 与 feature/task-lifecycle-api 保留。
+- PR #1 暂未合入 main：当前 head 尚无 GitHub Actions 检查结果，且此前 PR head 处于 dirty 状态。先同步 main，再以当前 SHA 完成全部验收。

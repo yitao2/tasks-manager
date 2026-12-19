@@ -525,3 +525,9 @@
 - 测试：无过滤、仅 from、仅 to、闭区间、边界日期、无截止日期、非法闰年/日期、from > to、与 mine_only/priority/Scope/复合游标组合，以及 SQL 参数化/跨团队隔离。
 - 当前工具链限制：需要 Rust DTO、handler、SQL 与测试变更；先在具备 Rust 2024 工具链的环境运行 `cargo fmt --all`、workspace tests、Clippy，再由当前 SHA Worker CI 验收。此项不阻塞其他独立工作。
 - 状态：待实施；无用户决策项。
+
+### BLK-022 补充：同步 main 分支最新执行台账（2026-12-19）
+
+- main 在本功能分支分叉后仅新增三个文档提交：9ab1c74（Worker 验收失败记录）、b975fbe（Worker 路由/Session smoke 卡点）、cd580d3（GitHub 分支与 CI 状态）。本次将 main 当前 HEAD cd580d3a2ff892bcdca8a1590156bfbda3e18c9f 作为 PR 分支合并提交的第二父节点纳入历史。
+- 三份台账以本分支的后续完整记录为准；main 的旧 BLK-016/017 编号与当前分支已重新分配的编号不同，不复制过期状态覆盖最新卡点。
+- 合并后 PR 分支不再落后 main。PR #1 仍处于 Draft；当前 head 尚无对应 Actions check run，且完整 Worker / Wasm / Clippy / migration / Wrangler smoke 验收未取得结果，因此不得直接合并到 main。

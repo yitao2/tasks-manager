@@ -917,3 +917,10 @@ Commit message：
 - 新增 SQLite 回归覆盖成员权限、直属汇报关系、管理员路径、幂等加入/移除、重新加入不恢复旧授权、跨项目隔离、代理双方撤销、审计 append-only 和回滚；Worker smoke 增加四条成员写 API 的未认证探针。
 - 当前仅完成代码与静态规格更新；本轮尚未在本地运行 Rustfmt、Worker Wasm、Clippy、SQLite/Python 测试或 Wrangler smoke。GitHub Actions 当前 head 验收结果仍待确认；真实 Session E2E 和成员管理 UI 未完成。
 - 本功能按一个可独立验收的小功能点合并为单个 `feat:` 提交，不把应用层、仓储、迁移、API、测试拆成多个提交。
+
+### 10.47 2026-12-19 同步 main 最新文档提交并治理 PR 分支
+
+- 对照 main 与 feature/task-lifecycle-api 后确认：main 仅领先 3 个文档提交（执行卡点、Worker smoke 状态、GitHub 分支/CI 状态），没有新增业务代码；功能分支的执行台账已包含更完整的后续记录。
+- 以两父提交合并节点将 main HEAD cd580d3a2ff892bcdca8a1590156bfbda3e18c9f 同步进功能分支，保留功能分支更新的业务代码和更完整的执行记录；不重写 main 历史。
+- 分支治理：关闭的 validation PR 与临时 CI 分支不再用于产品开发；保留 main 和唯一长期产品分支 feature/task-lifecycle-api。其余分支在确认代码包含关系后清理。
+- 合并门禁：PR #1 仍为 Draft；当前 head 的 GitHub Actions 状态为空，PR 原先曾有 Worker smoke 失败，须以最新 SHA 的 Rustfmt、workspace tests、Clippy、Worker Wasm、D1 migration、Wrangler smoke 结果为准。通过完整验证与 diff 审查后再合并 main。
