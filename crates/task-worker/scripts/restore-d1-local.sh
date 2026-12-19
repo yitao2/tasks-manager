@@ -97,16 +97,18 @@ restore_dir="$(realpath -e "$restore_dir")"
 chmod 700 "$restore_dir"
 plain_sql="$restore_dir/restore.sql"
 persist_dir="$restore_dir/d1-persist"
-mkdir -p "$persist_dir"
-chmod 700 "$persist_dir"
+restore_success=0
 
 cleanup() {
   rm -f -- "$plain_sql"
-  if [[ "$keep_restore" == "no" ]]; then
+  if [[ "$keep_restore" == "no" || "$restore_success" -ne 1 ]]; then
     rm -rf -- "$restore_dir"
   fi
 }
 trap cleanup EXIT
+
+mkdir -p "$persist_dir"
+chmod 700 "$persist_dir"
 
 printf '解密备份到受限临时目录……\n'
 age --decrypt --identity "$AGE_IDENTITY_FILE" "$encrypted_file" >"$plain_sql"
@@ -129,6 +131,7 @@ verification_output="$(wrangler d1 execute "$database_name" --local --persist-to
   }
 printf '%s\n' "$verification_output"
 
+restore_success=1
 if [[ "$keep_restore" == "yes" ]]; then
   printf '\n本地恢复演练完成，数据目录保留：%s\n' "$restore_dir"
   printf '目录可能包含员工数据；仅保留在受控机器并在检查后安全删除。\n'
