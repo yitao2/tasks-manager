@@ -27,6 +27,7 @@
 - [任务/项目 D1 Schema](TASK-PROJECT-D1-SCHEMA.md)
 - [进度统计 Spec](PROGRESS-ANALYTICS-SPEC.md)
 - [进度统计独立测试 Spec](PROGRESS-ANALYTICS-TEST-SPEC.md)
+- [统计与审计 CSV 导出 Spec](ANALYTICS-AND-AUDIT-EXPORT-SPEC.md)
 - [站内通知 Spec](NOTIFICATION-SPEC.md)
 - [站内通知独立测试 Spec](NOTIFICATION-TEST-SPEC.md)
 
