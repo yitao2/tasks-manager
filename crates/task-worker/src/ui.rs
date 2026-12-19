@@ -443,6 +443,70 @@ fn render_page(
                                     <h2>"账号创建"</h2>
                                     <p class="directory-hint">"账号创建、初始凭据签发和首次改密尚未开放。必须先完成 Workers KDF 资源验证与正式认证路由，不使用模拟身份、明文密码或临时弱哈希绕过门禁。"</p>
                                 </section>
+                                <section id="audit-management" class="detail-card" hidden="hidden">
+                                    <h2>"管理审计"</h2>
+                                    <p class="directory-hint">"审计记录包含公司级账号、会话、角色、成员与任务管理操作。查询与导出均由独立的全局权限控制。"</p>
+                                    <form id="audit-filter-form" class="audit-filter-form">
+                                        <label class="task-form-field">
+                                            <span>"开始时间"</span>
+                                            <input id="audit-from" type="datetime-local">
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"结束时间（不包含）"</span>
+                                            <input id="audit-to" type="datetime-local">
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"操作者 ID"</span>
+                                            <input id="audit-actor-id" type="number" min="1">
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"目标类型"</span>
+                                            <select id="audit-target-type">
+                                                <option value="">"全部目标"</option>
+                                                <option value="user">"用户"</option>
+                                                <option value="session">"会话"</option>
+                                                <option value="team">"团队"</option>
+                                                <option value="project">"项目"</option>
+                                                <option value="task">"任务"</option>
+                                            </select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"目标 ID"</span>
+                                            <input id="audit-target-id" type="number" min="1">
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"操作类型"</span>
+                                            <select id="audit-action">
+                                                <option value="">"全部操作"</option>
+                                                <option value="account.created">"创建账号"</option>
+                                                <option value="account.disabled">"禁用账号"</option>
+                                                <option value="account.archived">"归档账号"</option>
+                                                <option value="password.reset">"重置密码"</option>
+                                                <option value="session.revoked">"撤销会话"</option>
+                                                <option value="role.granted">"授予角色"</option>
+                                                <option value="role.revoked">"撤销角色"</option>
+                                                <option value="team.created">"创建团队"</option>
+                                                <option value="team.member_added">"加入团队"</option>
+                                                <option value="team.member_removed">"移出团队"</option>
+                                                <option value="project.created">"创建项目"</option>
+                                                <option value="project.member_added">"加入项目"</option>
+                                                <option value="project.member_removed">"移出项目"</option>
+                                                <option value="task.created">"创建任务"</option>
+                                                <option value="task.updated">"更新任务"</option>
+                                                <option value="task.status_changed">"变更任务状态"</option>
+                                                <option value="task.progress_updated">"更新任务进度"</option>
+                                                <option value="audit.exported">"导出数据"</option>
+                                            </select>
+                                        </label>
+                                        <div class="audit-filter-actions">
+                                            <button id="audit-search-button" type="submit">"查询审计"</button>
+                                            <button id="audit-export-button" type="button" class="directory-action" hidden="hidden">"导出筛选结果 CSV"</button>
+                                        </div>
+                                    </form>
+                                    <p id="audit-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                    <ol id="audit-list" class="history-list"></ol>
+                                    <button id="audit-load-more" class="directory-action" type="button" hidden="hidden">"加载更多"</button>
+                                </section>
                             </section>
                         } else if active == "reports" {
                             <section id="reports" class="reports-panel">
@@ -450,15 +514,36 @@ fn render_page(
                                     "正在汇总个人、团队与项目统计…"
                                 </p>
                                 <section class="reports-section">
-                                    <h2>"个人任务概览"</h2>
+                                    <div class="reports-heading-row">
+                                        <h2>"个人任务概览"</h2>
+                                        <button id="reports-personal-csv" class="directory-action" type="button">"下载个人统计 CSV"</button>
+                                    </div>
                                     <div id="reports-personal-summary" class="metric-grid"></div>
                                 </section>
                                 <section class="reports-section">
-                                    <h2>"团队工作量"</h2>
+                                    <div class="reports-heading-row">
+                                        <h2>"团队工作量"</h2>
+                                        <div class="reports-export-controls">
+                                            <label for="reports-team-csv-scope">"团队范围"</label>
+                                            <select id="reports-team-csv-scope">
+                                                <option value="">"选择团队"</option>
+                                            </select>
+                                            <button id="reports-team-csv" class="directory-action" type="button" disabled="disabled">"下载 CSV"</button>
+                                        </div>
+                                    </div>
                                     <div id="reports-team-summary" class="reports-grid"></div>
                                 </section>
                                 <section class="reports-section">
-                                    <h2>"项目进度"</h2>
+                                    <div class="reports-heading-row">
+                                        <h2>"项目进度"</h2>
+                                        <div class="reports-export-controls">
+                                            <label for="reports-project-csv-scope">"项目范围"</label>
+                                            <select id="reports-project-csv-scope">
+                                                <option value="">"选择项目"</option>
+                                            </select>
+                                            <button id="reports-project-csv" class="directory-action" type="button" disabled="disabled">"下载 CSV"</button>
+                                        </div>
+                                    </div>
                                     <div id="reports-project-summary" class="reports-grid"></div>
                                 </section>
                                 <p class="directory-hint">

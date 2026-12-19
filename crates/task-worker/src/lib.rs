@@ -5,7 +5,9 @@ pub mod account_repository;
 mod app;
 
 /// 重导出 API 模块，同时使其实际定义位于 app Router 的发现树内。
-pub use app::{analytics_api, notification_api, organization_api, task_api, task_read_api};
+pub use app::{
+    analytics_api, audit_api, csv, notification_api, organization_api, task_api, task_read_api,
+};
 /// D1 统一 RBAC 权限查询仓储。
 pub mod authorization_repository;
 mod delegation_repository;

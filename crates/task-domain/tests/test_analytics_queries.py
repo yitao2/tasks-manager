@@ -102,20 +102,20 @@ class AnalyticsQueryTests(unittest.TestCase):
         )
 
     def test_team_workload_is_scope_filtered_and_includes_zero_task_members(self):
-        rows = self.query("team_member_workload.sql", (2, 10)).fetchall()
+        rows = self.query("team_member_workload.sql", (2, 10, None)).fetchall()
         self.assertEqual(
             rows,
             [
-                (1, "管理员", 0, 0, 0, 0, 0, 0, 0),
-                (2, "团队经理", 0, 0, 0, 0, 0, 0, 0),
-                (3, "团队成员", 2, 180, 2, 1, 1, 0, 0),
+                (10, "团队 A", 1, "管理员", 0, 0, 0, 0, 0, 0, 0),
+                (10, "团队 A", 2, "团队经理", 0, 0, 0, 0, 0, 0, 0),
+                (10, "团队 A", 3, "团队成员", 2, 180, 2, 1, 1, 0, 0),
             ],
         )
-        self.assertEqual(self.query("team_member_workload.sql", (4, 10)).fetchall(), [])
+        self.assertEqual(self.query("team_member_workload.sql", (4, 10, None)).fetchall(), [])
 
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
         row = self.query("project_progress.sql", (2, 100)).fetchone()
-        self.assertEqual(row, (100, 3, 1, 0, 3, 240, 12000))
+        self.assertEqual(row, (100, "项目 A", 10, "团队 A", 3, 1, 0, 3, 240, 12000))
         self.assertIsNone(self.query("project_progress.sql", (4, 100)).fetchone())
 
 

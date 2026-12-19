@@ -924,3 +924,15 @@ Commit message：
 - 以两父提交合并节点将 main HEAD cd580d3a2ff892bcdca8a1590156bfbda3e18c9f 同步进功能分支，保留功能分支更新的业务代码和更完整的执行记录；不重写 main 历史。
 - 分支治理：关闭的 validation PR 与临时 CI 分支不再用于产品开发；保留 main 和唯一长期产品分支 feature/task-lifecycle-api。其余分支在确认代码包含关系后清理。
 - 合并门禁：PR #1 仍为 Draft；当前 head 的 GitHub Actions 状态为空，PR 原先曾有 Worker smoke 失败，须以最新 SHA 的 Rustfmt、workspace tests、Clippy、Worker Wasm、D1 migration、Wrangler smoke 结果为准。通过完整验证与 diff 审查后再合并 main。
+
+
+### 10.36 2026-12-19 统计 CSV / 审计读取与导出实现推进
+
+- BLK-030 已从规格阶段进入代码实现：Worker 新增受限 CSV 编码器，统一 UTF-8 BOM、CRLF、RFC 4180 引号转义、文本公式注入防护、5,000 行与 10 MiB 上限；可信数值字段不执行文本公式前缀处理。
+- 统计导出新增 personal/team/project CSV 路由，复用现有三条统计 SQL 的 Session actor 与 RBAC Scope 谓词；团队 SQL 通过可选参数控制行数，JSON 查询保持不限行，CSV 查询只读取最多 5,001 条判断超限。
+- 审计新增 /api/admin/audit 与 /api/admin/audit.csv，采用同一参数化查询、时间闭开区间、动作/目标 allowlist、复合游标排序；元数据递归移除敏感键。全局审计读取和导出分别校验 audit:read / audit:export，仅 system_admin 显式映射。
+- 新增 0011_audit_export.sql：保留既有 audit_logs 记录与 ID，增加 audit.exported 动作和独立索引，审计导出事件保持 append-only；新增 Python migration/query 回归与 CSV 编码器单测。
+- /reports 增加个人/团队/项目 CSV 下载入口；/admin/users 增加权限控制的审计筛选、复合游标列表和 CSV 导出界面。
+- 统计/审计 Worker 代码、UI Smoke、Product Core 测试门禁与规格/Blocker 台账已按一个独立功能点集中；提交后仍须通过最新 SHA 的完整 CI、本地 D1 migration 与浏览器下载验收，未通过前不关闭 BLK-030。
+- 当前 Worker Smoke 已定位并修正此前脚本在 JS 资源下载前检查文件的顺序错误；必须以本批提交的最新 SHA 重新完成 Topcoat SSR/API Smoke 与全部 D1 migration。
+- 加权进度字段此前以 0–1 比例值返回、页面直接显示为百分数；已统一改为 0–100 百分数，并加入 Worker 单测。未进行远程 D1 migration、Cloudflare 部署或公网开放。

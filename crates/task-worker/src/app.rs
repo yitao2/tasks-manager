@@ -20,6 +20,12 @@ pub mod ui;
 /// 个人、团队和项目统计 API 路由。
 #[path = "analytics_api.rs"]
 pub mod analytics_api;
+/// 审计查询、脱敏与导出 API 路由。
+#[path = "audit_api.rs"]
+pub mod audit_api;
+/// 受限、可测试的 CSV 编码器。
+#[path = "csv.rs"]
+pub mod csv;
 /// 站内通知 API 路由。
 #[path = "notification_api.rs"]
 pub mod notification_api;

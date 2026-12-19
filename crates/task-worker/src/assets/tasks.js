@@ -1395,7 +1395,69 @@ if (reportsRoot) {
   const personalContainer = document.querySelector("#reports-personal-summary");
   const teamContainer = document.querySelector("#reports-team-summary");
   const projectContainer = document.querySelector("#reports-project-summary");
+  const personalCsvButton = document.querySelector("#reports-personal-csv");
+  const teamCsvScope = document.querySelector("#reports-team-csv-scope");
+  const teamCsvButton = document.querySelector("#reports-team-csv");
+  const projectCsvScope = document.querySelector("#reports-project-csv-scope");
+  const projectCsvButton = document.querySelector("#reports-project-csv");
   let reportsRequestVersion = 0;
+
+  function beginCsvDownload(url) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "";
+    link.rel = "noopener";
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+
+  function fillReportScopeOptions(select, resources, labelFor) {
+    if (!select) return;
+    const previous = select.value;
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "选择范围";
+    select.append(placeholder);
+    for (const resource of resources) {
+      const option = document.createElement("option");
+      option.value = String(resource.id);
+      option.textContent = labelFor(resource);
+      select.append(option);
+    }
+    if (resources.some((resource) => String(resource.id) === previous)) {
+      select.value = previous;
+    } else if (resources.length === 1) {
+      select.value = String(resources[0].id);
+    }
+  }
+
+  personalCsvButton?.addEventListener("click", () => {
+    beginCsvDownload("/api/analytics/personal.csv");
+  });
+  teamCsvScope?.addEventListener("change", () => {
+    if (teamCsvButton) teamCsvButton.disabled = !teamCsvScope.value;
+  });
+  teamCsvButton?.addEventListener("click", () => {
+    const teamId = Number(teamCsvScope?.value);
+    if (Number.isSafeInteger(teamId) && teamId > 0) {
+      beginCsvDownload(
+        `/api/teams/${encodeURIComponent(teamId)}/analytics/workload.csv`,
+      );
+    }
+  });
+  projectCsvScope?.addEventListener("change", () => {
+    if (projectCsvButton) projectCsvButton.disabled = !projectCsvScope.value;
+  });
+  projectCsvButton?.addEventListener("click", () => {
+    const projectId = Number(projectCsvScope?.value);
+    if (Number.isSafeInteger(projectId) && projectId > 0) {
+      beginCsvDownload(
+        `/api/projects/${encodeURIComponent(projectId)}/analytics/progress.csv`,
+      );
+    }
+  });
 
   const refreshReportsButton = document.createElement("button");
   refreshReportsButton.type = "button";
@@ -1510,6 +1572,8 @@ if (reportsRoot) {
 
     if (teamsOutcome.status === "fulfilled" && Array.isArray(teamsOutcome.value.teams)) {
       const teams = teamsOutcome.value.teams;
+      fillReportScopeOptions(teamCsvScope, teams, (team) => team.name);
+      if (teamCsvButton) teamCsvButton.disabled = teams.length === 0 || !teamCsvScope?.value;
       const teamResults = await Promise.allSettled(teams.map(async (team) => ({
         team,
         result: await requestDirectoryJson(
@@ -1584,6 +1648,8 @@ if (reportsRoot) {
     if (!isCurrent()) return;
     if (projectsOutcome.status === "fulfilled" && Array.isArray(projectsOutcome.value.projects)) {
       const projects = projectsOutcome.value.projects;
+      fillReportScopeOptions(projectCsvScope, projects, (project) => project.name);
+      if (projectCsvButton) projectCsvButton.disabled = projects.length === 0 || !projectCsvScope?.value;
       const projectResults = await Promise.allSettled(projects.map(async (project) => ({
         project,
         result: await requestDirectoryJson(
@@ -1708,6 +1774,19 @@ if (adminManagement) {
   const projectMembershipAddButton = document.querySelector("#project-membership-add-button");
   const projectMembershipMessage = document.querySelector("#project-membership-message");
   const projectMembershipList = document.querySelector("#project-membership-list");
+  const auditPanel = document.querySelector("#audit-management");
+  const auditFilterForm = document.querySelector("#audit-filter-form");
+  const auditFrom = document.querySelector("#audit-from");
+  const auditTo = document.querySelector("#audit-to");
+  const auditActorId = document.querySelector("#audit-actor-id");
+  const auditTargetType = document.querySelector("#audit-target-type");
+  const auditTargetId = document.querySelector("#audit-target-id");
+  const auditAction = document.querySelector("#audit-action");
+  const auditMessage = document.querySelector("#audit-message");
+  const auditList = document.querySelector("#audit-list");
+  const auditLoadMoreButton = document.querySelector("#audit-load-more");
+  const auditExportButton = document.querySelector("#audit-export-button");
+  const auditSearchButton = document.querySelector("#audit-search-button");
 
   let teams = [];
   let projects = [];
@@ -1719,6 +1798,9 @@ if (adminManagement) {
   let managerMembersRequestVersion = 0;
   let teamMembershipRequestVersion = 0;
   let projectMembershipRequestVersion = 0;
+  let auditRequestVersion = 0;
+  let auditNextCursorCreatedAt = null;
+  let auditNextCursorId = null;
 
   async function managementGet(url) {
     const response = await fetch(url, {
@@ -2268,6 +2350,153 @@ if (adminManagement) {
     }
   }
 
+  function hasDirectGlobalPermission(permissionKey) {
+    return grants.some((grant) =>
+      grant.source === "direct"
+      && grant.permission_key === permissionKey
+      && grant.scope_type === "global"
+      && grant.scope_id == null
+    );
+  }
+
+  function buildAuditQuery({ append = false, exporting = false } = {}) {
+    const params = new URLSearchParams();
+    const fromValue = auditFrom.value;
+    const toValue = auditTo.value;
+    if (Boolean(fromValue) !== Boolean(toValue)) {
+      throw new Error("开始时间和结束时间必须同时填写。");
+    }
+    if (fromValue && toValue) {
+      const from = new Date(fromValue).getTime();
+      const to = new Date(toValue).getTime();
+      if (!Number.isFinite(from) || !Number.isFinite(to)
+        || from < 0 || to <= from || to - from > 366 * 24 * 60 * 60 * 1000) {
+        throw new Error("审计时间范围无效，最大跨度为 366 天。");
+      }
+      params.set("from", String(from));
+      params.set("to", String(to));
+    }
+
+    for (const [key, input] of [
+      ["actor_id", auditActorId],
+      ["target_id", auditTargetId],
+    ]) {
+      const value = input.value.trim();
+      if (!value) continue;
+      const numeric = Number(value);
+      if (!Number.isSafeInteger(numeric) || numeric <= 0) {
+        throw new Error("操作者 ID 和目标 ID 必须是正整数。");
+      }
+      params.set(key, String(numeric));
+    }
+    if (auditTargetType.value) params.set("target_type", auditTargetType.value);
+    if (auditAction.value) params.set("action", auditAction.value);
+    params.set("limit", exporting ? "5000" : "100");
+    if (append && auditNextCursorCreatedAt != null && auditNextCursorId != null) {
+      params.set("cursor_created_at", String(auditNextCursorCreatedAt));
+      params.set("cursor_id", String(auditNextCursorId));
+    }
+    return params;
+  }
+
+  function renderAuditEvents(events, append) {
+    if (!append) auditList.replaceChildren();
+    for (const event of events) {
+      const item = document.createElement("li");
+      item.className = "history-item";
+
+      const heading = document.createElement("strong");
+      heading.textContent = event.summary || event.action;
+      const detail = document.createElement("p");
+      const createdAt = new Date(Number(event.created_at));
+      const timestamp = Number.isFinite(createdAt.getTime())
+        ? createdAt.toLocaleString("zh-CN", { hour12: false })
+        : String(event.created_at);
+      detail.textContent = `${timestamp} · ${event.action} · 操作者 ${event.actor_name || `#${event.actor_id}`} · ${event.target_type} #${event.target_id}`;
+      const metadata = document.createElement("pre");
+      metadata.className = "audit-metadata";
+      metadata.textContent = JSON.stringify(event.metadata_json ?? {}, null, 2);
+      item.append(heading, detail, metadata);
+      auditList.append(item);
+    }
+  }
+
+  async function loadAudit({ append = false } = {}) {
+    if (!hasDirectGlobalPermission("audit:read")) {
+      managementStatus(
+        auditMessage,
+        hasDirectGlobalPermission("audit:export")
+          ? "当前账号有审计导出权限，但没有审计列表读取权限。请使用导出功能。"
+          : "当前账号没有审计读取权限。",
+        "warning",
+      );
+      return;
+    }
+    let params;
+    try {
+      params = buildAuditQuery({ append });
+    } catch (error) {
+      managementStatus(
+        auditMessage,
+        error instanceof Error ? error.message : "审计过滤条件无效。",
+        "error",
+      );
+      return;
+    }
+
+    if (!append) {
+      auditNextCursorCreatedAt = null;
+      auditNextCursorId = null;
+      auditList.replaceChildren();
+    }
+    const requestVersion = ++auditRequestVersion;
+    auditSearchButton.disabled = true;
+    auditLoadMoreButton.disabled = true;
+    managementStatus(auditMessage, "正在查询审计记录…", "info");
+    try {
+      const result = await managementGet(`/api/admin/audit?${params.toString()}`);
+      if (requestVersion !== auditRequestVersion) return;
+      const events = Array.isArray(result.events) ? result.events : [];
+      renderAuditEvents(events, append);
+      auditNextCursorCreatedAt = result.next_cursor_created_at ?? null;
+      auditNextCursorId = result.next_cursor_id ?? null;
+      auditLoadMoreButton.hidden = auditNextCursorCreatedAt == null
+        || auditNextCursorId == null;
+      managementStatus(
+        auditMessage,
+        `本页加载 ${events.length} 条记录。${auditNextCursorCreatedAt == null ? " 已到记录末尾。" : ""}`,
+        "success",
+      );
+    } catch (error) {
+      if (requestVersion !== auditRequestVersion) return;
+      managementStatus(
+        auditMessage,
+        error instanceof Error ? error.message : "审计记录暂时不可用。",
+        error?.status === 401 ? "warning" : "error",
+      );
+    } finally {
+      if (requestVersion === auditRequestVersion) {
+        auditSearchButton.disabled = false;
+        auditLoadMoreButton.disabled = false;
+      }
+    }
+  }
+
+  function initializeAuditManagement() {
+    const canRead = hasDirectGlobalPermission("audit:read");
+    const canExport = hasDirectGlobalPermission("audit:export");
+    auditPanel.hidden = !canRead && !canExport;
+    auditSearchButton.hidden = !canRead;
+    auditList.hidden = !canRead;
+    auditLoadMoreButton.hidden = true;
+    auditExportButton.hidden = !canExport;
+    if (canRead) {
+      void loadAudit();
+    } else if (canExport) {
+      managementStatus(auditMessage, "当前账号可导出审计结果；列表读取权限未授予。", "info");
+    }
+  }
+
   async function initializeManagement() {
     const [permissionsState, teamsState, projectsState, delegationState] = await Promise.allSettled([
       managementGet("/api/me/permissions"),
@@ -2302,6 +2531,7 @@ if (adminManagement) {
       managementStatus(delegationMessage, "代理记录暂时不可用，其他管理功能仍可使用。", "warning");
     }
 
+    initializeAuditManagement();
     await initializeMembershipManagement();
     refreshResourceOptions("team", roleScopeId);
     refreshResourceOptions("team", delegationScopeId);
@@ -2415,6 +2645,34 @@ if (adminManagement) {
 
   adminDirectoryTeam.addEventListener("change", loadAdminDirectory);
   adminDirectoryRefresh.addEventListener("click", loadAdminDirectory);
+  auditFilterForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void loadAudit();
+  });
+  auditLoadMoreButton.addEventListener("click", () => {
+    void loadAudit({ append: true });
+  });
+  auditExportButton.addEventListener("click", () => {
+    if (!hasDirectGlobalPermission("audit:export")) return;
+    let params;
+    try {
+      params = buildAuditQuery({ exporting: true });
+    } catch (error) {
+      managementStatus(
+        auditMessage,
+        error instanceof Error ? error.message : "审计过滤条件无效。",
+        "error",
+      );
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = `/api/admin/audit.csv?${params.toString()}`;
+    link.download = "";
+    link.rel = "noopener";
+    document.body.append(link);
+    link.click();
+    link.remove();
+  });
   teamMembershipScope.addEventListener("change", () => loadMembershipScope("team"));
   projectMembershipScope.addEventListener("change", () => loadMembershipScope("project"));
   teamMembershipForm.addEventListener("submit", (event) => addMembership("team", event));

@@ -28,6 +28,7 @@ class ManagerChangeMigrationTests(unittest.TestCase):
                 (6, "disabled", "disabled", "已禁用", "disabled", None),
             ],
         )
+        self.db.commit()
 
     def tearDown(self):
         self.db.close()

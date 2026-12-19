@@ -1,6 +1,8 @@
 -- Current active workload by team member.
 -- Bind: ?1 actor_id, ?2 team_id. Empty authorized teams still include their members.
 SELECT
+    member.team_id,
+    team_scope.name AS team_name,
     member.user_id,
     u.display_name,
     COUNT(task.id) AS active_task_count,
@@ -49,5 +51,6 @@ WHERE member.team_id = ?2
           )
       )
   )
-GROUP BY member.user_id, u.display_name
-ORDER BY member.user_id;
+GROUP BY member.team_id, team_scope.name, member.user_id, u.display_name
+ORDER BY member.user_id
+LIMIT COALESCE(?3, -1);

@@ -2,6 +2,9 @@
 -- The authorization predicate is applied before task aggregation.
 SELECT
     project.id AS project_id,
+    project.name AS project_name,
+    project.team_id,
+    team_scope.name AS team_name,
     COUNT(CASE WHEN task.status != 'cancelled' THEN task.id END) AS active_task_count,
     COUNT(CASE WHEN task.status = 'done' THEN task.id END) AS completed_task_count,
     COUNT(CASE WHEN task.status = 'cancelled' THEN task.id END) AS cancelled_task_count,
@@ -61,4 +64,4 @@ WHERE project.id = ?2
           )
       )
 )
-GROUP BY project.id;
+GROUP BY project.id, project.name, project.team_id, team_scope.name;

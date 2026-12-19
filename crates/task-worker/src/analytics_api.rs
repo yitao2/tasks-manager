@@ -153,6 +153,11 @@ struct ProjectProgressRow {
     weighted_progress_numerator: i64,
 }
 
+/// 将工时加权进度分子转换成百分比；没有分母时保留空值。
+fn calculate_weighted_progress_percent(numerator: i64, denominator: i64) -> Option<f64> {
+    (denominator > 0).then(|| numerator as f64 / denominator as f64 * 100.0)
+}
+
 /// 查询当前登录用户负责或参与且有权读取的任务状态汇总。
 #[route(GET "/api/analytics/personal")]
 pub async fn personal_task_analytics(
@@ -276,6 +281,7 @@ pub async fn team_workload_analytics(cx: &Cx) -> Result<(StatusCode, Json<TeamWo
     let team_value = team_id.to_string();
     let actor = D1Type::Text(actor_value.as_str());
     let team = D1Type::Text(team_value.as_str());
+    let unlimited = D1Type::Null;
     let db = match topcoat_cloudflare::env(cx).d1("DB") {
         Ok(db) => SendWrapper::new(db),
         Err(_) => {
@@ -293,7 +299,7 @@ pub async fn team_workload_analytics(cx: &Cx) -> Result<(StatusCode, Json<TeamWo
         .prepare(include_str!(
             "../../task-domain/queries/team_member_workload.sql"
         ))
-        .bind_refs([&actor, &team])
+        .bind_refs([&actor, &team, &unlimited])
         .map_err(|_| topcoat::Error::msg("团队工作量查询准备失败"))?
         .all()
         .into_send()
@@ -407,8 +413,10 @@ pub async fn project_progress_analytics(
         .then(|| row.completed_task_count as f64 / row.active_task_count as f64 * 100.0);
     let estimate_coverage_percent = (row.active_task_count > 0)
         .then(|| row.estimated_task_count as f64 / row.active_task_count as f64 * 100.0);
-    let weighted_progress_percent = (row.estimated_minutes_total > 0)
-        .then(|| row.weighted_progress_numerator as f64 / row.estimated_minutes_total as f64);
+    let weighted_progress_percent = calculate_weighted_progress_percent(
+        row.weighted_progress_numerator,
+        row.estimated_minutes_total,
+    );
     let is_partial_estimate = row.active_task_count > row.estimated_task_count;
     Ok((
         StatusCode::OK,
@@ -429,4 +437,19 @@ pub async fn project_progress_analytics(
             }),
         }),
     ))
+}
+
+#[cfg(test)]
+mod analytics_tests {
+    use super::*;
+
+    #[test]
+    fn weighted_progress_is_reported_as_percent_not_fraction() {
+        assert_eq!(
+            calculate_weighted_progress_percent(5_000, 10_000),
+            Some(50.0)
+        );
+        assert_eq!(calculate_weighted_progress_percent(0, 0), None);
+        assert_eq!(calculate_weighted_progress_percent(1, 0), None);
+    }
 }

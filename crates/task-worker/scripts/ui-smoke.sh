@@ -71,6 +71,11 @@ for api_path in \
   /api/projects/1/members \
   /api/projects/1/membership-candidates \
   /api/analytics/personal \
+  /api/analytics/personal.csv \
+  /api/teams/1/analytics/workload.csv \
+  /api/projects/1/analytics/progress.csv \
+  /api/admin/audit \
+  /api/admin/audit.csv \
   /api/notifications \
   /api/notifications/unread-count \
   /api/me/permissions \
@@ -140,21 +145,16 @@ grep -Fq 'id="admin-directory-members"' "$state_dir/admin-users.html"
 grep -Fq 'id="membership-management"' "$state_dir/admin-users.html"
 grep -Fq 'id="team-membership-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="project-membership-form"' "$state_dir/admin-users.html"
-grep -Fq 'membership-candidates' "$state_dir/js"
-grep -Fq '/api/teams/' "$state_dir/js"
+grep -Fq 'id="audit-management"' "$state_dir/admin-users.html"
+grep -Fq 'id="audit-filter-form"' "$state_dir/admin-users.html"
+grep -Fq 'id="audit-export-button"' "$state_dir/admin-users.html"
 grep -Fq 'id="reports"' "$state_dir/reports.html"
 grep -Fq 'id="reports-personal-summary"' "$state_dir/reports.html"
 grep -Fq 'id="reports-team-summary"' "$state_dir/reports.html"
 grep -Fq 'id="reports-project-summary"' "$state_dir/reports.html"
-grep -Fq 'unreadCountRequestVersion' "$state_dir/js"
-grep -Fq 'if (pendingReload)' "$state_dir/js"
-grep -Fq 'pendingReload = true' "$state_dir/js"
-grep -Fq 'reportsRequestVersion' "$state_dir/js"
-grep -Fq 'Promise.allSettled' "$state_dir/js"
-grep -Fq '刷新统计' "$state_dir/js"
-grep -Fq 'reportSectionError' "$state_dir/js"
-grep -Fq '部分统计数据加载失败' "$state_dir/js"
-grep -Fq 'function reportPercent' "$state_dir/js"
+grep -Fq 'id="reports-personal-csv"' "$state_dir/reports.html"
+grep -Fq 'id="reports-team-csv-scope"' "$state_dir/reports.html"
+grep -Fq 'id="reports-project-csv-scope"' "$state_dir/reports.html"
 # Topcoat 0.9 全局 OriginPolicy 必须拒绝跨站状态变更请求。
 cross_site_status="$(curl --silent --output "$state_dir/cross-site.json" --write-out "%{http_code}" \
   --request POST \
@@ -213,6 +213,24 @@ for asset_kind in css js; do
     exit 1
   fi
 done
+grep -Fq 'membership-candidates' "$state_dir/js"
+grep -Fq '/api/teams/' "$state_dir/js"
+grep -Fq 'unreadCountRequestVersion' "$state_dir/js"
+grep -Fq 'if (pendingReload)' "$state_dir/js"
+grep -Fq 'pendingReload = true' "$state_dir/js"
+grep -Fq 'reportsRequestVersion' "$state_dir/js"
+grep -Fq 'Promise.allSettled' "$state_dir/js"
+grep -Fq '刷新统计' "$state_dir/js"
+grep -Fq 'reportSectionError' "$state_dir/js"
+grep -Fq '部分统计数据加载失败' "$state_dir/js"
+grep -Fq 'function reportPercent' "$state_dir/js"
+grep -Fq '/api/analytics/personal.csv' "$state_dir/js"
+grep -Fq '/analytics/workload.csv' "$state_dir/js"
+grep -Fq '/analytics/progress.csv' "$state_dir/js"
+grep -Fq '/api/admin/audit?' "$state_dir/js"
+grep -Fq '/api/admin/audit.csv?' "$state_dir/js"
+grep -Fq 'audit:read' "$state_dir/js"
+grep -Fq 'audit:export' "$state_dir/js"
 
 if grep -En "$unsafe_dom_sink_pattern" "$state_dir/js"; then
   echo "Unsafe DOM/HTML execution sink found in served JavaScript asset." >&2

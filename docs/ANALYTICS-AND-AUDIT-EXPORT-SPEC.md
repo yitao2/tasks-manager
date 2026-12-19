@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：实现前规格；统计 CSV 与审计查询/导出尚未接入正式 Worker
+> 状态：实现已提交，待 Product Core / Worker CI 与本地 D1 验收
 > 对照：产品主计划 ANA-06、ORG-08、API 能力矩阵 Analytics / Audit
 
 ## 1. 当前实现基线
@@ -15,7 +15,7 @@
 
 底层 SQL 已在查询前通过 actor_id、用户状态、团队/项目成员关系与 RBAC Scope 过滤。当前 Worker 没有 CSV 导出 API，也没有 Audit list/export 路由；`audit_logs` 表只作为写入审计记录的数据表。
 
-本 Spec 冻结导出契约与安全要求，不代表导出实现已完成。
+当前已加入受限 CSV 编码器、独立审计读写权限、审计查询/导出 Worker 路由和三类统计导出路由。仍须通过最新 SHA 的 Rustfmt、Workspace/迁移测试、Worker Wasm/Clippy、Topcoat SSR Smoke、完整本地 D1 migration 和浏览器下载验收；未通过前不视为最终交付。
 
 ## 2. API 契约
 

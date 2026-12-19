@@ -489,7 +489,7 @@
 
 前述“待修复/待实现”状态已被后续实现覆盖。当前源码核查确认 mine_only、priority DTO、验证、SQL 和 SQLite 回归均已存在。两项转为实现完成，当前 SHA CI 仍由 BLK-022 单独跟踪；不要继续把两项列为未实现工作。
 
-### BLK-030：统计 CSV 与审计列表/导出尚未实现（待实施）
+### BLK-030：统计 CSV 与审计列表/导出（已实施，待 CI 验收）
 
 - 等级：B1（产品功能缺口，不需要用户决策）
 - 对照：产品主计划 ANA-06 要求授权范围 CSV 导出；ORG-08 要求登录/账号/角色/团队/项目敏感操作审计，并可按操作者/目标/时间查询；API 清单 Audit 要求 list/export 且仅授权管理员可用。
@@ -498,7 +498,7 @@
 - 实施规格：新增 [统计与审计 CSV 导出 Spec](ANALYTICS-AND-AUDIT-EXPORT-SPEC.md)，冻结 personal/team/project CSV 字段、审计过滤器和权限键、同一 SQL Scope、UTF-8 BOM / CRLF、RFC 4180 quoting、CSV 公式注入防护、5,000 行/10 MiB 上限、敏感 metadata 脱敏、导出审计和容量测试。
 - 推荐方案：三类统计 CSV 直接复用对应 JSON API 的查询和授权 predicate；审计列表与 CSV 共用同一分页/过滤查询。第一版 `audit:read` / `audit:export` 仅显式映射给 system_admin，不从页面可见性或普通用户目录权限推导。超过同步导出上限返回明确 413，不返回部分文件；第一版不依赖 R2 或付费后台任务。
 - 测试要求：个人/团队/项目 Scope、审计管理员独占、过滤边界、CSV formula injection、逗号/双引号/换行、NULL/中文/负数、BOM/CRLF/响应头、最大行数/字节限制、审计写入、错误不输出部分内容和真实浏览器下载 E2E。
-- 状态：安全与字段规格已形成，Worker 路由、权限 migration、查询、编码器、UI 和 E2E 均待实施；不阻塞当前其他工作。
+- 状态：三类统计 CSV、独立 audit:read/audit:export RBAC migration、审计列表/CSV 路由、脱敏和 CSV 编码器已实现；报表/审计管理 UI、最新 CI、本地 D1 migration 与浏览器下载验收仍待完成。无用户决策项。
 
 ### BLK-031：系统设置与安全备份恢复入口尚未完整交付（部分实施）
 
