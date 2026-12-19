@@ -204,3 +204,9 @@ CI 证据：
 - `test-backup-d1.sh` 已扩展有效备份通过、密文篡改拒绝等断言；本地 mock regression 已通过，CI 当前 SHA 仍待核对。
 - 不代表已真实备份用户 Cloudflare 数据库，亦不代表独立介质或恢复演练完成。
 - 另增加 manifest 最终落位失败的模拟用例：即使密文已先移动，也会删除孤立密文并清理临时目录；mock 回归再次通过。
+### 2026-12-19 最新复核
+
+- 备份脚本已修复私钥路径校验顺序，并使用 `BASHPID` 作为输出文件唯一后缀；测试覆盖仓库内密钥拒绝、在创建备份目录前失败、文件名格式和独立 verifier 拒绝。
+- 本地镜像环境的脚本语法检查与 mock 回归通过；真实 Age / 远程 D1 export / 独立存储 / restore 演练仍未运行。
+- 旧 Worker run `50279778417` 的 smoke 失败根因为 Topcoat Router 发现树模块路径不在 `app` root 下。当前路由模块声明已迁入 `app.rs` 子树，但当前 head 无新的 Actions run；BLK-022/023 保持开放。
+
