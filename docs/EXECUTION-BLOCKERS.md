@@ -55,12 +55,15 @@
 
 - 等级：B0（公网发布门禁）
 - 阶段：P0-D / P0-H
-- 现状：模拟用户 ID Session 路由由 `poc-session-tests` feature gate 隔离；默认 POC 构建不编译这些路由。正式 `crates/task-worker` 已包含工作台 UI、任务/组织/统计/通知 API，但尚未接入真实登录、登出、凭据验证、Session 签发与完整认证路由；业务 API 在无有效 Session 时应拒绝请求。
-- 影响：当前 Worker 代码仍不能作为真实用户生产系统开放；POC 模拟 Session 绝不能用于正式认证。
-- 可继续工作：真实 Session 查询适配器、身份应用服务、登录/KDF 设计、正式业务 API 和 UI。
-- 方案：生产构建永不启用 `poc-session-tests`；完成真实认证后，将所有业务 API 统一接入 Session 身份校验，并以匿名伪造身份、撤销、禁用用户和跨用户隔离测试证明无法利用。
-- 推荐：保留编译隔离作为纵深防御，公网开关维持关闭。
-- 用户决策：无；属于必须执行的安全门禁。
+- 现状：模拟用户 ID Session 路由由 `poc-session-tests` feature gate 隔离；默认 POC 构建不编译这些路由。正式 `crates/task-worker` 已接入 D1 Session 查询/验证与当前 Session 撤销适配器，并有账号创建应用服务与 D1 原子仓储；但实际 Worker 路由审计确认 `app.rs` 目前只注册 `/api/me/permissions`、角色、代理和任务创建 API，没有登录、Session 签发、登出、首次改密、账号创建/列表/禁用/密码重置路由；`ui.rs` 也没有登录/改密页面。
+- 明确能力边界：Session 查询/撤销不等于 Session 签发；账号创建应用服务 + D1 仓储不等于可对外创建账号，因初始凭据签发端口仍没有生产 KDF 实现。当前没有正式的密码凭据验证器、共享登录限流或完整账号生命周期 API。
+- 影响：当前 Worker 代码仍不能作为真实用户生产系统开放；POC 模拟 Session 绝不能用于正式认证，任何登录/管理界面不得使用假用户或测试 Session。
+- 实施规格：新增 [正式 Worker 认证与账号生命周期 API Spec](AUTHENTICATION-WORKER-API-SPEC.md)，定义 login/session/logout/change-password、管理员/管理者账号创建与目录、密码重置、禁用/启用、Origin/CSRF、限流、Session 原子签发、一次性初始密码、审计和 E2E 门禁。
+- 依赖门禁：生产密码算法与参数必须先满足 BLK-001 / BLK-013 的 Workers Free CPU/内存/并发验证；没有官方 CPU 指标不能以本地墙钟耗时代替。此门禁未关闭前，不能启用生产密码验证或开放账号创建接口。
+- 可继续工作：认证 HTTP/API 接入设计、Session 签发端口与 D1 adapter 设计、无 KDF 依赖的测试结构、账号目录/状态管理设计、真实 UI 静态骨架与安全测试规划。
+- 方案：生产构建永不启用 `poc-session-tests`；先完成 KDF 与 Session 签发，再接入 login/logout/change-password 和 account lifecycle routes，所有业务 API 统一使用服务端 Session 身份；以伪造 Token、撤销、禁用用户、auth_version 变化、pending 状态和跨用户隔离测试证明不可利用。
+- 推荐：保留编译隔离作为纵深防御，公网开关维持关闭；任何部分完成均不得标记为认证闭环。
+- 用户决策：无新增产品决策；远程 KDF、D1、部署和公网操作仍需各自单次明确授权。
 
 ### BLK-005：真实远程部署/公网开放需要单独授权
 
