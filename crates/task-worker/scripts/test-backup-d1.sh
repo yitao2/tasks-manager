@@ -6,7 +6,14 @@ backup_script="$script_dir/backup-d1.sh"
 verify_script="$script_dir/verify-d1-backup.sh"
 repo_root="$(cd "$script_dir/../../.." && pwd -P)"
 test_root="$(mktemp -d)"
-trap 'rm -rf -- "$test_root"' EXIT
+repo_identity=""
+cleanup_test() {
+  rm -rf -- "$test_root"
+  if [[ -n "$repo_identity" ]]; then
+    rm -f -- "$repo_identity"
+  fi
+}
+trap cleanup_test EXIT
 
 mock_bin="$test_root/bin"
 backup_dir="$test_root/backups"
@@ -114,6 +121,15 @@ grep -q '^encryption_verified=true$' "$manifest_file"
 PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$encrypted_file" "$manifest_file" >"$test_root/verify.log"
 grep -q 'D1 encrypted backup verification: PASS' "$test_root/verify.log"
 
+# manifest 重复关键字段时必须拒绝，不能采用任意一条覆盖另一条。
+duplicate_manifest="$test_root/duplicate.manifest.txt"
+cp -- "$manifest_file" "$duplicate_manifest"
+printf 'format=unexpected\n' >>"$duplicate_manifest"
+if PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$encrypted_file" "$duplicate_manifest" >"$test_root/duplicate.log" 2>&1; then
+  printf 'Expected duplicate manifest fields to be rejected.\n' >&2
+  exit 1
+fi
+
 # 密文被改动时，独立 verifier 必须在解密前拒绝。
 corrupt_file="$test_root/corrupt.sql.age"
 cp -- "$encrypted_file" "$corrupt_file"
@@ -194,5 +210,23 @@ if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$repo_path_trace" \
   exit 1
 fi
 [[ ! -e "$repo_backup_dir" ]]
+
+# Age 私钥位于 Git 仓库内时，备份与核验都必须拒绝。
+repo_identity="$repo_root/.tmp-age-key-test-$"
+printf 'MOCK AGE IDENTITY\n' >"$repo_identity"
+chmod 600 "$repo_identity"
+repo_key_backup_dir="$test_root/repo-key-backup"
+if PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$repo_path_trace" \
+  AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$repo_identity" BACKUP_DIR="$repo_key_backup_dir" \
+  CONFIRM_D1_EXPORT_DOWNTIME=yes bash "$backup_script" teamwork-test >"$test_root/repo-key.log" 2>&1; then
+  printf 'Expected an Age identity inside the repository to be rejected.\n' >&2
+  exit 1
+fi
+[[ ! -e "$repo_key_backup_dir" ]]
+
+if PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$repo_identity" bash "$verify_script" "$encrypted_file" "$manifest_file" >"$test_root/repo-key-verify.log" 2>&1; then
+  printf 'Expected verifier to reject an Age identity inside the repository.\n' >&2
+  exit 1
+fi
 
 printf 'D1 encrypted backup script tests: PASS\n'
