@@ -21,6 +21,18 @@ grep -Fq ".textContent" "$source_js"
 grep -Fq "document.createElement" "$source_js"
 
 cleanup() {
+  local exit_status=$?
+  if [[ "$exit_status" -ne 0 ]]; then
+    echo "UI smoke failed; preserving diagnostics before cleanup." >&2
+    echo "Smoke state directory files:" >&2
+    find "$state_dir" -maxdepth 2 -type f -printf '%P (%s bytes)\\n' 2>/dev/null | sort >&2 || true
+    if [[ -f "$home_file" ]]; then
+      echo "SSR home response (first 120 lines):" >&2
+      sed -n '1,120p' "$home_file" >&2 || true
+    fi
+    echo "Wrangler log tail:" >&2
+    tail -n 200 "$log_file" >&2 || true
+  fi
   if [[ -n "${wrangler_pid:-}" ]]; then
     kill -- "-${wrangler_pid}" >/dev/null 2>&1 || true
     wait "${wrangler_pid}" >/dev/null 2>&1 || true
@@ -76,6 +88,8 @@ for api_path in \
   /api/projects/1/analytics/progress.csv \
   /api/admin/audit \
   /api/admin/audit.csv \
+  /api/admin/users \
+  /api/manager/users?team_id=1 \
   /api/admin/settings/status \
   /api/admin/backup/status \
   /api/admin/backup/runbook \
@@ -143,6 +157,11 @@ curl --silent --show-error --fail "$base_url/reports" -o "$state_dir/reports.htm
 curl --silent --show-error --fail "$base_url/admin/users" -o "$state_dir/admin-users.html"
 curl --silent --show-error --fail "$base_url/admin/settings" -o "$state_dir/admin-settings.html"
 grep -Fq 'id="admin-management"' "$state_dir/admin-users.html"
+grep -Fq 'id="global-user-directory"' "$state_dir/admin-users.html"
+grep -Fq 'id="manager-user-directory"' "$state_dir/admin-users.html"
+grep -Fq '/api/admin/users?' "$state_dir/js"
+grep -Fq '/api/manager/users?' "$state_dir/js"
+grep -Fq 'next_cursor_id' "$state_dir/js"
 grep -Fq 'id="role-management-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="delegation-management-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="admin-directory-members"' "$state_dir/admin-users.html"
@@ -211,8 +230,9 @@ NODE
 for asset_kind in css js; do
   asset_path="$(cat "$state_dir/$asset_kind-url")"
   asset_url="$(node -p 'new URL(process.argv[1], process.argv[2]).href' "$asset_path" "$base_url")"
+  echo "Fetching SSR $asset_kind asset: $asset_url" >&2
   curl --silent --show-error --fail "$asset_url" -o "$state_dir/$asset_kind"
-  if [[ ! -s "$state_dir/$asset_kind" ]]; then
+  if [[ ! -f "$state_dir/$asset_kind" || ! -s "$state_dir/$asset_kind" ]]; then
     echo "Expected a non-empty $asset_kind asset from SSR." >&2
     echo "Asset path: $asset_path" >&2
     echo "SSR home response:" >&2

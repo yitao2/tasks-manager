@@ -1759,6 +1759,21 @@ if (adminManagement) {
   const adminDirectoryRefresh = document.querySelector("#admin-directory-refresh");
   const adminDirectoryMessage = document.querySelector("#admin-directory-message");
   const adminDirectoryMembers = document.querySelector("#admin-directory-members");
+  const globalUserDirectoryPanel = document.querySelector("#global-user-directory");
+  const globalUserDirectoryForm = document.querySelector("#global-user-directory-filter");
+  const globalUserDirectoryStatus = document.querySelector("#global-user-directory-status");
+  const globalUserDirectorySearch = document.querySelector("#global-user-directory-search");
+  const globalUserDirectoryMessage = document.querySelector("#global-user-directory-message");
+  const globalUserDirectoryList = document.querySelector("#global-user-directory-list");
+  const globalUserDirectoryMore = document.querySelector("#global-user-directory-more");
+  const managerUserDirectoryPanel = document.querySelector("#manager-user-directory");
+  const managerUserDirectoryForm = document.querySelector("#manager-user-directory-filter");
+  const managerUserDirectoryTeam = document.querySelector("#manager-user-directory-team");
+  const managerUserDirectoryStatus = document.querySelector("#manager-user-directory-status");
+  const managerUserDirectorySearch = document.querySelector("#manager-user-directory-search");
+  const managerUserDirectoryMessage = document.querySelector("#manager-user-directory-message");
+  const managerUserDirectoryList = document.querySelector("#manager-user-directory-list");
+  const managerUserDirectoryMore = document.querySelector("#manager-user-directory-more");
   const membershipManagement = document.querySelector("#membership-management");
   const teamMembershipPanel = document.querySelector("#team-membership-panel");
   const teamMembershipForm = document.querySelector("#team-membership-form");
@@ -1793,6 +1808,10 @@ if (adminManagement) {
   let grants = [];
   let delegations = [];
   let adminDirectoryRequestVersion = 0;
+  let globalUserDirectoryRequestVersion = 0;
+  let managerUserDirectoryRequestVersion = 0;
+  let globalUserDirectoryNextCursor = null;
+  let managerUserDirectoryNextCursor = null;
   let roleMembersRequestVersion = 0;
   let delegationMembersRequestVersion = 0;
   let managerMembersRequestVersion = 0;
@@ -2109,6 +2128,164 @@ if (adminManagement) {
         adminDirectoryRefresh.disabled = false;
       }
     }
+  }
+
+  function userStatusLabel(status) {
+    return ({
+      pending: "待激活",
+      active: "正常",
+      disabled: "已禁用",
+      archived: "已归档",
+    })[status] || status;
+  }
+
+  function renderUserDirectoryTable(container, users, append) {
+    let table = append ? container.querySelector("table") : null;
+    if (!table) {
+      container.replaceChildren();
+      table = document.createElement("table");
+      table.className = "directory-table";
+      const header = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      for (const label of ["用户 ID", "登录账号", "显示名称", "状态", "直属上级", "创建时间"]) {
+        const cell = document.createElement("th");
+        cell.textContent = label;
+        headerRow.append(cell);
+      }
+      header.append(headerRow);
+      table.append(header, document.createElement("tbody"));
+      container.append(table);
+    }
+    const body = table.querySelector("tbody");
+    for (const user of users) {
+      const row = document.createElement("tr");
+      const createdAt = new Date(Number(user.created_at));
+      const createdLabel = Number.isFinite(createdAt.getTime())
+        ? createdAt.toLocaleString("zh-CN", { hour12: false })
+        : String(user.created_at);
+      for (const value of [
+        user.id,
+        user.username,
+        user.display_name,
+        userStatusLabel(user.status),
+        user.manager_id ?? "—",
+        createdLabel,
+      ]) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        row.append(cell);
+      }
+      body.append(row);
+    }
+    if (!append && users.length === 0) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 6;
+      cell.textContent = "当前筛选条件没有账号记录。";
+      row.append(cell);
+      body.append(row);
+    }
+  }
+
+  function accountDirectoryControls(scopeType) {
+    if (scopeType === "admin") {
+      return {
+        status: globalUserDirectoryStatus,
+        search: globalUserDirectorySearch,
+        message: globalUserDirectoryMessage,
+        list: globalUserDirectoryList,
+        more: globalUserDirectoryMore,
+        nextCursor: () => globalUserDirectoryNextCursor,
+        setNextCursor: (value) => { globalUserDirectoryNextCursor = value; },
+        version: () => ++globalUserDirectoryRequestVersion,
+        currentVersion: () => globalUserDirectoryRequestVersion,
+        endpoint: "/api/admin/users",
+      };
+    }
+    return {
+      status: managerUserDirectoryStatus,
+      search: managerUserDirectorySearch,
+      message: managerUserDirectoryMessage,
+      list: managerUserDirectoryList,
+      more: managerUserDirectoryMore,
+      nextCursor: () => managerUserDirectoryNextCursor,
+      setNextCursor: (value) => { managerUserDirectoryNextCursor = value; },
+      version: () => ++managerUserDirectoryRequestVersion,
+      currentVersion: () => managerUserDirectoryRequestVersion,
+      endpoint: "/api/manager/users",
+    };
+  }
+
+  async function loadAccountDirectory(scopeType, { append = false } = {}) {
+    const controls = accountDirectoryControls(scopeType);
+    const requestVersion = controls.version();
+    const params = new URLSearchParams();
+    const status = controls.status.value;
+    const search = controls.search.value.trim();
+    if (status) params.set("status", status);
+    if (search) params.set("q", search);
+    if (scopeType === "manager") {
+      const teamId = Number(managerUserDirectoryTeam.value);
+      if (!Number.isSafeInteger(teamId) || teamId <= 0) {
+        managementStatus(controls.message, "请先选择有账号读取权限的团队。", "warning");
+        controls.list.replaceChildren();
+        controls.more.hidden = true;
+        return;
+      }
+      params.set("team_id", String(teamId));
+    }
+    params.set("limit", "50");
+    if (append && controls.nextCursor() != null) {
+      params.set("cursor_id", String(controls.nextCursor()));
+    } else {
+      controls.list.replaceChildren();
+      controls.setNextCursor(null);
+      append = false;
+    }
+
+    controls.more.disabled = true;
+    managementStatus(controls.message, "正在从服务端读取账号目录…", "info");
+    try {
+      const result = await managementGet(`${controls.endpoint}?${params.toString()}`);
+      if (requestVersion !== controls.currentVersion()) return;
+      const users = Array.isArray(result.users) ? result.users : [];
+      renderUserDirectoryTable(controls.list, users, append);
+      const nextCursor = Number(result.next_cursor_id);
+      controls.setNextCursor(
+        result.next_cursor_id != null && Number.isSafeInteger(nextCursor) && nextCursor > 0
+          ? nextCursor
+          : null,
+      );
+      controls.more.hidden = controls.nextCursor() == null;
+      managementStatus(
+        controls.message,
+        `本页加载 ${users.length} 个账号。${controls.nextCursor() == null ? " 已到列表末尾。" : " 可继续加载下一页。"}`,
+        "success",
+      );
+    } catch (error) {
+      if (requestVersion !== controls.currentVersion()) return;
+      if (!append) controls.list.replaceChildren();
+      controls.more.hidden = true;
+      managementStatus(
+        controls.message,
+        error instanceof Error ? error.message : "账号目录暂时不可用。",
+        error?.status === 401 ? "warning" : "error",
+      );
+    } finally {
+      if (requestVersion === controls.currentVersion()) controls.more.disabled = false;
+    }
+  }
+
+  function initializeUserDirectories() {
+    const canReadAll = hasDirectGlobalPermission("user:read:all");
+    const readableTeams = teams.filter((team) =>
+      permissionFor("user:read:team", "team", team.id)
+    );
+    globalUserDirectoryPanel.hidden = !canReadAll;
+    managerUserDirectoryPanel.hidden = readableTeams.length === 0;
+    fillOptions(managerUserDirectoryTeam, readableTeams, (team) => team.name);
+    if (canReadAll) void loadAccountDirectory("admin");
+    if (readableTeams.length > 0) void loadAccountDirectory("manager");
   }
 
   async function changeMembership(url, method) {
@@ -2532,6 +2709,7 @@ if (adminManagement) {
     }
 
     initializeAuditManagement();
+    initializeUserDirectories();
     await initializeMembershipManagement();
     refreshResourceOptions("team", roleScopeId);
     refreshResourceOptions("team", delegationScopeId);
@@ -2643,6 +2821,23 @@ if (adminManagement) {
     }
   });
 
+  globalUserDirectoryForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void loadAccountDirectory("admin");
+  });
+  managerUserDirectoryForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void loadAccountDirectory("manager");
+  });
+  managerUserDirectoryTeam.addEventListener("change", () => {
+    void loadAccountDirectory("manager");
+  });
+  globalUserDirectoryMore.addEventListener("click", () => {
+    void loadAccountDirectory("admin", { append: true });
+  });
+  managerUserDirectoryMore.addEventListener("click", () => {
+    void loadAccountDirectory("manager", { append: true });
+  });
   adminDirectoryTeam.addEventListener("change", loadAdminDirectory);
   adminDirectoryRefresh.addEventListener("click", loadAdminDirectory);
   auditFilterForm.addEventListener("submit", (event) => {

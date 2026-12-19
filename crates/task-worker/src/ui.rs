@@ -312,6 +312,56 @@ fn render_page(
                                 <p id="admin-message" class="dashboard-message" role="status" aria-live="polite">
                                     "正在读取当前用户的管理权限…"
                                 </p>
+                                <section id="global-user-directory" class="detail-card" hidden="hidden">
+                                    <h2>"全公司账号目录"</h2>
+                                    <form id="global-user-directory-filter" class="task-create-form">
+                                        <label class="task-form-field">
+                                            <span>"账号状态"</span>
+                                            <select id="global-user-directory-status">
+                                                <option value="">"全部状态"</option>
+                                                <option value="pending">"待激活"</option>
+                                                <option value="active">"正常"</option>
+                                                <option value="disabled">"已禁用"</option>
+                                                <option value="archived">"已归档"</option>
+                                            </select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"账号 / 显示名称"</span>
+                                            <input id="global-user-directory-search" type="search" maxlength="100" placeholder="按账号或显示名称搜索">
+                                        </label>
+                                        <button id="global-user-directory-search-button" type="submit">"搜索"</button>
+                                    </form>
+                                    <p id="global-user-directory-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                    <div id="global-user-directory-list" class="directory-detail"></div>
+                                    <button id="global-user-directory-more" class="directory-action" type="button" hidden="hidden">"加载更多"</button>
+                                </section>
+                                <section id="manager-user-directory" class="detail-card" hidden="hidden">
+                                    <h2>"直属下级账号目录"</h2>
+                                    <form id="manager-user-directory-filter" class="task-create-form">
+                                        <label class="task-form-field">
+                                            <span>"团队范围"</span>
+                                            <select id="manager-user-directory-team" required="required"></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"账号状态"</span>
+                                            <select id="manager-user-directory-status">
+                                                <option value="">"全部状态"</option>
+                                                <option value="pending">"待激活"</option>
+                                                <option value="active">"正常"</option>
+                                                <option value="disabled">"已禁用"</option>
+                                                <option value="archived">"已归档"</option>
+                                            </select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"账号 / 显示名称"</span>
+                                            <input id="manager-user-directory-search" type="search" maxlength="100" placeholder="按账号或显示名称搜索">
+                                        </label>
+                                        <button id="manager-user-directory-search-button" type="submit">"搜索"</button>
+                                    </form>
+                                    <p id="manager-user-directory-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                    <div id="manager-user-directory-list" class="directory-detail"></div>
+                                    <button id="manager-user-directory-more" class="directory-action" type="button" hidden="hidden">"加载更多"</button>
+                                </section>
                                 <section class="detail-card">
                                     <h2>"团队账号目录"</h2>
                                     <label class="task-form-field">

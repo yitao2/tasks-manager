@@ -124,6 +124,93 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
             params,
         )
 
+    def add_user_directory_fixtures(self):
+        self.db.executemany(
+            """
+            INSERT INTO users (
+                id, username, username_normalized, display_name, password_hash,
+                status, force_password_reset, manager_id, auth_version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'test-only-hash', ?, 0, ?, 0, 100, 100)
+            """,
+            [
+                (7, "direct-report-7", "direct-report-7", "直属下级", "active", 1),
+                (8, "indirect-report", "indirect-report", "间接下级", "active", 7),
+                (9, "cross-team-report", "cross-team-report", "跨团队直属下级", "active", 1),
+                (10, "disabled-report", "disabled-report", "已禁用直属下级", "disabled", 1),
+            ],
+        )
+        self.db.executemany(
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (?, ?, 100)",
+            [(10, 7), (10, 8), (20, 9), (10, 10)],
+        )
+        self.db.commit()
+
+    def test_admin_user_directory_requires_global_read_permission_and_paginates_in_sql(self):
+        self.add_user_directory_fixtures()
+        first_page = self.query(
+            "user_directory_admin.sql",
+            (3, None, None, None, 2),
+        ).fetchall()
+        self.assertEqual([row[0] for row in first_page], [10, 9])
+
+        second_page = self.query(
+            "user_directory_admin.sql",
+            (3, None, None, first_page[-1][0], 2),
+        ).fetchall()
+        self.assertEqual([row[0] for row in second_page], [8, 7])
+
+        self.assertEqual(
+            [row[0] for row in self.query(
+                "user_directory_admin.sql",
+                (3, "disabled", None, None, 10),
+            ).fetchall()],
+            [10],
+        )
+        self.assertEqual(
+            [row[0] for row in self.query(
+                "user_directory_admin.sql",
+                (3, None, "direct-report", None, 10),
+            ).fetchall()],
+            [8, 7, 6],
+        )
+        self.assertEqual(
+            self.query("user_directory_admin.sql", (1, None, None, None, 10)).fetchall(),
+            [],
+        )
+
+    def test_manager_user_directory_is_limited_to_direct_reports_and_authorized_team(self):
+        self.add_user_directory_fixtures()
+        rows = self.query(
+            "user_directory_manager.sql",
+            (1, 10, None, None, None, 10),
+        ).fetchall()
+        self.assertEqual(
+            [(row[0], row[4]) for row in rows],
+            [(10, 1), (7, 1)],
+        )
+        self.assertEqual(
+            [row[0] for row in self.query(
+                "user_directory_manager.sql",
+                (1, 10, "disabled", None, None, 10),
+            ).fetchall()],
+            [10],
+        )
+        self.assertEqual(
+            [row[0] for row in self.query(
+                "user_directory_manager.sql",
+                (1, 10, None, "direct-report", None, 10),
+            ).fetchall()],
+            [7],
+        )
+        self.assertEqual(
+            self.query("user_directory_manager.sql", (1, 20, None, None, None, 10)).fetchall(),
+            [],
+        )
+        self.assertEqual(
+            self.query("user_directory_manager.sql", (2, 10, None, None, None, 10)).fetchall(),
+            [],
+        )
+
     def test_team_directory_is_limited_to_members_or_global_admin(self):
         self.assertEqual(
             [row[0] for row in self.query("team_list.sql", (1,)).fetchall()],

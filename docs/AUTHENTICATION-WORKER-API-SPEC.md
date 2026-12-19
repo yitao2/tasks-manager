@@ -149,10 +149,13 @@
 
 ### 6.2 账号目录
 
-- 全公司目录只由 `user:read:all` 管理员读取；管理者目录由 `user:read:team` + 目标用户直属汇报/资源 Scope 条件读取。
+- 已实现只读目录：系统管理员使用 `GET /api/admin/users` 并持有全局 `user:read:all`；团队管理者使用 `GET /api/manager/users?team_id=...` 并持有指定团队 `user:read:team`。
+- 管理者目录只返回指定有效团队中 `manager_id` 等于当前 Session 用户的直属下级；不返回间接下级、同团队非直属成员或其他团队成员。
+- 状态筛选只允许 `pending|active|disabled|archived`；关键词、状态、游标和 limit 在 D1 SQL 中应用，固定按用户 ID 倒序并使用 limit+1 生成下一页游标。
 - 分页、筛选、排序都在 SQL 中先应用授权条件，再应用 cursor/limit；禁止读取全表后在 Worker/浏览器内过滤。
-- 响应不得包含 password_hash、auth_version、Session TokenHash、原始 Token、初始密码和内部 KDF 参数。
-- 客户端用户列表不作为授权依据；任何写操作再次校验当前 Session 和目标资源 Scope。
+- 响应只包含 ID、登录账号、显示名称、生命周期状态、直属上级 ID 和创建时间；不包含 email、password_hash、auth_version、Session TokenHash、原始 Token、初始密码或内部 KDF 参数。
+- 账号目录 UI 只在当前权限快照含相应直接权限时展示；这只是交互体验，服务端和 SQL 每次仍重新校验 Session 与 Scope。
+- 账号创建、密码重置、禁用/启用仍等待 KDF/Session 签发、安全原子性及最后一个 system_admin 保护验收；列表读取完成不表示写管理闭环已开放。
 
 ### 6.3 禁用/启用
 
