@@ -55,15 +55,48 @@ case "$AGE_IDENTITY_FILE" in
 esac
 [[ "$encrypted_file" != "$manifest_file" ]] || die "密文和 manifest 必须是不同文件。"
 
+# Manifest 必须严格符合固定字段白名单；拒绝未知字段、重复字段和缺失字段。
+awk -F= '
+  BEGIN {
+    allowed["format"] = 1
+    allowed["database_name"] = 1
+    allowed["created_at_utc"] = 1
+    allowed["d1_backend"] = 1
+    allowed["time_travel_bookmark"] = 1
+    allowed["migration_ledger_sha256"] = 1
+    allowed["plaintext_sha256"] = 1
+    allowed["plaintext_bytes"] = 1
+    allowed["ciphertext_sha256"] = 1
+    allowed["ciphertext_bytes"] = 1
+    allowed["encryption"] = 1
+    allowed["encryption_verified"] = 1
+  }
+  {
+    if (NF != 2 || !($1 in allowed) || seen[$1]++) {
+      invalid = 1
+    }
+    fields++
+  }
+  END {
+    for (key in allowed) {
+      if (!seen[key]) {
+        invalid = 1
+      }
+    }
+    if (invalid || fields != 12) {
+      exit 1
+    }
+  }
+' "$manifest_file" || die "manifest 字段集合无效、重复或不完整。"
+
 manifest_value() {
   local key="$1"
   awk -F= -v key="$key" '
     $1 == key {
-      count++
       value = substr($0, length(key) + 2)
     }
     END {
-      if (count != 1) {
+      if (value == "") {
         exit 1
       }
       print value
