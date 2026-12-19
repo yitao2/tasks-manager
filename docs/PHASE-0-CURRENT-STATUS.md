@@ -215,3 +215,7 @@ CI 证据：
 - mock 回归已增加同目录私钥与仓库内备份产物用例；本地镜像 shell 语法与控制流测试通过。
 - 当前 head 的 Worker CI、真实 Age、真实 D1 export/import/restore 和恢复演练仍未验收。
 
+### 2026-12-19 我的任务筛选复核
+
+- `mine_only` 与 `priority` 当前已在 Worker DTO、参数验证、SQL 与 SQLite 测试用例中实现；BLK-024/025 已更正为实现完成、等待当前 SHA Worker CI。
+- 截止日期筛选仍缺少：现有 `due_date` 控件是创建表单字段，不是任务列表筛选；新增 BLK-032，待 Rust 工具链可用后实现服务端闭区间筛选。
