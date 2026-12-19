@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use topcoat::{
     Result,
     context::Cx,
-    router::{StatusCode, content::Json, raw_path_params, route},
+    router::{StatusCode, content::Json, raw_path_params, response::Response, route},
 };
 use worker::{
     d1::D1Type,
@@ -11,6 +12,14 @@ use worker::{
 
 use crate::identity_repository::authenticate_current_session;
 use teamwork_identity_domain::SessionPurpose;
+
+use super::{
+    audit_api::{
+        ExportAuditEvent, csv_response, error_response, format_utc_millis, now_ms,
+        record_export_event,
+    },
+    csv::{CsvError, CsvValue, MAX_EXPORT_ROWS, encode_csv},
+};
 
 /// 从当前显式路由中读取并校验正整数路径参数。
 fn path_id(cx: &Cx, name: &str) -> Option<i64> {
@@ -145,6 +154,40 @@ pub struct ProjectProgressResponse {
 #[derive(Deserialize)]
 struct ProjectProgressRow {
     project_id: i64,
+    active_task_count: i64,
+    completed_task_count: i64,
+    cancelled_task_count: i64,
+    estimated_task_count: i64,
+    estimated_minutes_total: i64,
+    weighted_progress_numerator: i64,
+}
+
+#[derive(Deserialize)]
+struct UserDisplayNameRow {
+    display_name: String,
+}
+
+#[derive(Deserialize)]
+struct TeamMemberWorkloadExportRow {
+    team_id: i64,
+    team_name: String,
+    user_id: i64,
+    display_name: String,
+    active_task_count: i64,
+    estimated_minutes: i64,
+    estimated_task_count: i64,
+    todo_count: i64,
+    in_progress_count: i64,
+    blocked_count: i64,
+    review_count: i64,
+}
+
+#[derive(Deserialize)]
+struct ProjectProgressExportRow {
+    project_id: i64,
+    project_name: String,
+    team_id: i64,
+    team_name: String,
     active_task_count: i64,
     completed_task_count: i64,
     cancelled_task_count: i64,
@@ -439,9 +482,434 @@ pub async fn project_progress_analytics(
     ))
 }
 
+fn csv_failure(status: StatusCode, error: &'static str) -> Result<Response> {
+    error_response(status, error)
+}
+
+fn percentage_csv_value(value: Option<f64>) -> CsvValue {
+    value
+        .map(|value| CsvValue::Number(format!("{value:.2}")))
+        .unwrap_or(CsvValue::Empty)
+}
+
+/// 导出当前登录用户本人可见任务的个人状态统计。
+#[route(GET "/api/analytics/personal.csv")]
+pub async fn export_personal_analytics_csv(cx: &Cx) -> Result<Response> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return csv_failure(StatusCode::UNAUTHORIZED, "unauthenticated"),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            );
+        }
+    };
+
+    let actor_value = session.user_id.to_string();
+    let actor = D1Type::Text(actor_value.as_str());
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_service_unavailable",
+            );
+        }
+    };
+    let summary = match db
+        .prepare(include_str!(
+            "../../task-domain/queries/personal_task_summary.sql"
+        ))
+        .bind_refs([&actor])
+    {
+        Ok(statement) => match statement
+            .first::<PersonalTaskSummaryRow>(None)
+            .into_send()
+            .await
+        {
+            Ok(Some(row)) => row,
+            _ => {
+                return csv_failure(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "analytics_service_unavailable",
+                );
+            }
+        },
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_service_unavailable",
+            );
+        }
+    };
+    let user = match db
+        .prepare("SELECT display_name FROM users WHERE id = ?1 AND status = 'active'")
+        .bind_refs([&actor])
+    {
+        Ok(statement) => match statement
+            .first::<UserDisplayNameRow>(None)
+            .into_send()
+            .await
+        {
+            Ok(Some(row)) => row,
+            _ => {
+                return csv_failure(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "analytics_service_unavailable",
+                );
+            }
+        },
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_service_unavailable",
+            );
+        }
+    };
+
+    let timestamp = now_ms();
+    let generated_at = format_utc_millis(timestamp);
+    let headers = [
+        "user_id",
+        "display_name",
+        "generated_at",
+        "total_task_count",
+        "todo_count",
+        "in_progress_count",
+        "blocked_count",
+        "review_count",
+        "done_count",
+    ];
+    let rows = vec![vec![
+        CsvValue::Number(session.user_id.to_string()),
+        CsvValue::Text(user.display_name),
+        CsvValue::Text(generated_at),
+        CsvValue::Number(summary.total_task_count.to_string()),
+        CsvValue::Number(summary.todo_count.to_string()),
+        CsvValue::Number(summary.in_progress_count.to_string()),
+        CsvValue::Number(summary.blocked_count.to_string()),
+        CsvValue::Number(summary.review_count.to_string()),
+        CsvValue::Number(summary.done_count.to_string()),
+    ]];
+    let bytes = match encode_csv(&headers, &rows) {
+        Ok(bytes) => bytes,
+        Err(CsvError::TooManyRows | CsvError::TooLarge) => {
+            return csv_failure(StatusCode::PAYLOAD_TOO_LARGE, "export_too_large");
+        }
+        Err(CsvError::ColumnCountMismatch) => {
+            return csv_failure(StatusCode::INTERNAL_SERVER_ERROR, "csv_encoding_failed");
+        }
+    };
+    let response = csv_response(&format!("personal-task-summary-{timestamp}.csv"), bytes)?;
+    if record_export_event(
+        cx,
+        ExportAuditEvent {
+            actor_id: session.user_id,
+            export_type: "personal_analytics",
+            scope_type: "user",
+            scope_id: session.user_id,
+            record_count: 1,
+            filters: json!({}),
+            timestamp,
+        },
+    )
+    .await
+    .is_err()
+    {
+        return csv_failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "audit_export_record_failed",
+        );
+    }
+    Ok(response)
+}
+
+/// 导出与团队工作量 JSON API 完全相同 Scope 的成员统计。
+#[route(GET "/api/teams/{team_id}/analytics/workload.csv")]
+pub async fn export_team_workload_csv(cx: &Cx) -> Result<Response> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return csv_failure(StatusCode::UNAUTHORIZED, "unauthenticated"),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            );
+        }
+    };
+    let team_id = match path_id(cx, "team_id") {
+        Some(value) if value > 0 => value,
+        _ => return csv_failure(StatusCode::BAD_REQUEST, "invalid_team_id"),
+    };
+
+    let actor_value = session.user_id.to_string();
+    let team_value = team_id.to_string();
+    let limit_value = (MAX_EXPORT_ROWS + 1).to_string();
+    let actor = D1Type::Text(actor_value.as_str());
+    let team = D1Type::Text(team_value.as_str());
+    let limit = D1Type::Text(limit_value.as_str());
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_service_unavailable",
+            );
+        }
+    };
+    let result = match db
+        .prepare(include_str!(
+            "../../task-domain/queries/team_member_workload.sql"
+        ))
+        .bind_refs([&actor, &team, &limit])
+    {
+        Ok(statement) => statement.all().into_send().await,
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_service_unavailable",
+            );
+        }
+    };
+    let rows = match result {
+        Ok(result) => match result.results::<TeamMemberWorkloadExportRow>() {
+            Ok(rows) => rows,
+            Err(_) => {
+                return csv_failure(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "analytics_service_unavailable",
+                );
+            }
+        },
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_service_unavailable",
+            );
+        }
+    };
+    if rows.len() > MAX_EXPORT_ROWS {
+        return csv_failure(StatusCode::PAYLOAD_TOO_LARGE, "export_too_large");
+    }
+
+    let timestamp = now_ms();
+    let generated_at = format_utc_millis(timestamp);
+    let headers = [
+        "team_id",
+        "team_name",
+        "user_id",
+        "display_name",
+        "generated_at",
+        "active_task_count",
+        "estimated_minutes",
+        "estimated_task_count",
+        "todo_count",
+        "in_progress_count",
+        "blocked_count",
+        "review_count",
+    ];
+    let csv_rows = rows
+        .iter()
+        .map(|row| {
+            vec![
+                CsvValue::Number(row.team_id.to_string()),
+                CsvValue::Text(row.team_name.clone()),
+                CsvValue::Number(row.user_id.to_string()),
+                CsvValue::Text(row.display_name.clone()),
+                CsvValue::Text(generated_at.clone()),
+                CsvValue::Number(row.active_task_count.to_string()),
+                CsvValue::Number(row.estimated_minutes.to_string()),
+                CsvValue::Number(row.estimated_task_count.to_string()),
+                CsvValue::Number(row.todo_count.to_string()),
+                CsvValue::Number(row.in_progress_count.to_string()),
+                CsvValue::Number(row.blocked_count.to_string()),
+                CsvValue::Number(row.review_count.to_string()),
+            ]
+        })
+        .collect::<Vec<_>>();
+    let bytes = match encode_csv(&headers, &csv_rows) {
+        Ok(bytes) => bytes,
+        Err(CsvError::TooManyRows | CsvError::TooLarge) => {
+            return csv_failure(StatusCode::PAYLOAD_TOO_LARGE, "export_too_large");
+        }
+        Err(CsvError::ColumnCountMismatch) => {
+            return csv_failure(StatusCode::INTERNAL_SERVER_ERROR, "csv_encoding_failed");
+        }
+    };
+    let response = csv_response(&format!("team-workload-{team_id}-{timestamp}.csv"), bytes)?;
+    if record_export_event(
+        cx,
+        ExportAuditEvent {
+            actor_id: session.user_id,
+            export_type: "team_workload",
+            scope_type: "team",
+            scope_id: team_id,
+            record_count: rows.len(),
+            filters: json!({"team_id": team_id}),
+            timestamp,
+        },
+    )
+    .await
+    .is_err()
+    {
+        return csv_failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "audit_export_record_failed",
+        );
+    }
+    Ok(response)
+}
+
+/// 导出与项目进度 JSON API 完全相同 Project/Team Scope 的项目统计。
+#[route(GET "/api/projects/{project_id}/analytics/progress.csv")]
+pub async fn export_project_progress_csv(cx: &Cx) -> Result<Response> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return csv_failure(StatusCode::UNAUTHORIZED, "unauthenticated"),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            );
+        }
+    };
+    let project_id = match path_id(cx, "project_id") {
+        Some(value) if value > 0 => value,
+        _ => return csv_failure(StatusCode::BAD_REQUEST, "invalid_project_id"),
+    };
+
+    let actor_value = session.user_id.to_string();
+    let project_value = project_id.to_string();
+    let actor = D1Type::Text(actor_value.as_str());
+    let project = D1Type::Text(project_value.as_str());
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_service_unavailable",
+            );
+        }
+    };
+    let row = match db
+        .prepare(include_str!(
+            "../../task-domain/queries/project_progress.sql"
+        ))
+        .bind_refs([&actor, &project])
+    {
+        Ok(statement) => match statement
+            .first::<ProjectProgressExportRow>(None)
+            .into_send()
+            .await
+        {
+            Ok(Some(row)) => row,
+            Ok(None) => return csv_failure(StatusCode::FORBIDDEN, "permission_denied"),
+            Err(_) => {
+                return csv_failure(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "analytics_service_unavailable",
+                );
+            }
+        },
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_service_unavailable",
+            );
+        }
+    };
+
+    let task_completion_percent = (row.active_task_count > 0)
+        .then(|| row.completed_task_count as f64 / row.active_task_count as f64 * 100.0);
+    let estimate_coverage_percent = (row.active_task_count > 0)
+        .then(|| row.estimated_task_count as f64 / row.active_task_count as f64 * 100.0);
+    let weighted_progress_percent = calculate_weighted_progress_percent(
+        row.weighted_progress_numerator,
+        row.estimated_minutes_total,
+    );
+    let timestamp = now_ms();
+    let generated_at = format_utc_millis(timestamp);
+    let headers = [
+        "project_id",
+        "project_name",
+        "team_id",
+        "team_name",
+        "generated_at",
+        "active_task_count",
+        "completed_task_count",
+        "cancelled_task_count",
+        "estimated_task_count",
+        "estimated_minutes_total",
+        "task_completion_percent",
+        "estimate_coverage_percent",
+        "weighted_progress_percent",
+        "is_partial_estimate",
+    ];
+    let csv_rows = vec![vec![
+        CsvValue::Number(row.project_id.to_string()),
+        CsvValue::Text(row.project_name.clone()),
+        CsvValue::Number(row.team_id.to_string()),
+        CsvValue::Text(row.team_name.clone()),
+        CsvValue::Text(generated_at),
+        CsvValue::Number(row.active_task_count.to_string()),
+        CsvValue::Number(row.completed_task_count.to_string()),
+        CsvValue::Number(row.cancelled_task_count.to_string()),
+        CsvValue::Number(row.estimated_task_count.to_string()),
+        CsvValue::Number(row.estimated_minutes_total.to_string()),
+        percentage_csv_value(task_completion_percent),
+        percentage_csv_value(estimate_coverage_percent),
+        percentage_csv_value(weighted_progress_percent),
+        CsvValue::Boolean(row.active_task_count > row.estimated_task_count),
+    ]];
+    let bytes = match encode_csv(&headers, &csv_rows) {
+        Ok(bytes) => bytes,
+        Err(CsvError::TooManyRows | CsvError::TooLarge) => {
+            return csv_failure(StatusCode::PAYLOAD_TOO_LARGE, "export_too_large");
+        }
+        Err(CsvError::ColumnCountMismatch) => {
+            return csv_failure(StatusCode::INTERNAL_SERVER_ERROR, "csv_encoding_failed");
+        }
+    };
+    let response = csv_response(
+        &format!("project-progress-{project_id}-{timestamp}.csv"),
+        bytes,
+    )?;
+    if record_export_event(
+        cx,
+        ExportAuditEvent {
+            actor_id: session.user_id,
+            export_type: "project_progress",
+            scope_type: "project",
+            scope_id: project_id,
+            record_count: 1,
+            filters: json!({"project_id": project_id}),
+            timestamp,
+        },
+    )
+    .await
+    .is_err()
+    {
+        return csv_failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "audit_export_record_failed",
+        );
+    }
+    Ok(response)
+}
+
 #[cfg(test)]
 mod analytics_tests {
     use super::*;
+
+    #[test]
+    fn optional_percentages_use_fixed_two_decimal_places() {
+        assert_eq!(
+            percentage_csv_value(Some(42.345)),
+            CsvValue::Number("42.35".to_owned())
+        );
+        assert_eq!(percentage_csv_value(None), CsvValue::Empty);
+    }
 
     #[test]
     fn weighted_progress_is_reported_as_percent_not_fraction() {

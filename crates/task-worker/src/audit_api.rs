@@ -124,7 +124,7 @@ struct AuditLogRow {
     metadata_json: String,
 }
 
-fn now_ms() -> i64 {
+pub(super) fn now_ms() -> i64 {
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -155,15 +155,14 @@ fn validate_query(
     if query.from.is_some() != query.to.is_some() {
         return Err("invalid_audit_time_range");
     }
-    if let (Some(from), Some(to)) = (query.from, query.to) {
-        if from < 0
+    if let (Some(from), Some(to)) = (query.from, query.to)
+        && (from < 0
             || to <= from
             || to
                 .checked_sub(from)
-                .is_none_or(|span| span > MAX_AUDIT_RANGE_MS)
-        {
-            return Err("invalid_audit_time_range");
-        }
+                .is_none_or(|span| span > MAX_AUDIT_RANGE_MS))
+    {
+        return Err("invalid_audit_time_range");
     }
     if query.actor_id.is_some_and(|value| value <= 0)
         || query.target_id.is_some_and(|value| value <= 0)
@@ -377,31 +376,40 @@ pub(super) fn format_utc_millis(timestamp: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
 }
 
+/// 一次成功导出的可审计摘要。
+pub(super) struct ExportAuditEvent<'a> {
+    /// 导出操作者。
+    pub(super) actor_id: i64,
+    /// 导出类型稳定标识。
+    pub(super) export_type: &'a str,
+    /// 被导出资源类型。
+    pub(super) scope_type: &'a str,
+    /// 被导出资源 ID。
+    pub(super) scope_id: i64,
+    /// 实际输出的明细记录数。
+    pub(super) record_count: usize,
+    /// 不包含敏感数据的过滤条件摘要。
+    pub(super) filters: Value,
+    /// 导出时间，UTC Unix 毫秒。
+    pub(super) timestamp: i64,
+}
+
 /// 将成功导出的审计摘要追加写入审计日志；失败时调用方不得返回文件。
-pub(super) async fn record_export_event(
-    cx: &Cx,
-    actor_id: i64,
-    export_type: &str,
-    scope_type: &str,
-    scope_id: i64,
-    record_count: usize,
-    filters: Value,
-    timestamp: i64,
-) -> Result<()> {
+pub(super) async fn record_export_event(cx: &Cx, event: ExportAuditEvent<'_>) -> Result<()> {
     let metadata = serde_json::to_string(&json!({
-        "export_type": export_type,
-        "scope_type": scope_type,
-        "scope_id": scope_id,
-        "record_count": record_count,
-        "filters": filters,
+        "export_type": event.export_type,
+        "scope_type": event.scope_type,
+        "scope_id": event.scope_id,
+        "record_count": event.record_count,
+        "filters": event.filters,
     }))
     .map_err(|_| topcoat::Error::msg("导出审计元数据序列化失败"))?;
-    let actor_value = actor_id.to_string();
+    let actor_value = event.actor_id.to_string();
     let actor = D1Type::Text(actor_value.as_str());
     let action = D1Type::Text("audit.exported");
-    let target_type = D1Type::Text(scope_type);
-    let target_id_value = scope_id.to_string();
-    let timestamp_value = timestamp.to_string();
+    let target_type = D1Type::Text(event.scope_type);
+    let target_id_value = event.scope_id.to_string();
+    let timestamp_value = event.timestamp.to_string();
     let target_id = D1Type::Text(target_id_value.as_str());
     let summary = D1Type::Text("导出数据");
     let metadata = D1Type::Text(metadata.as_str());
@@ -590,13 +598,15 @@ pub async fn export_audit_logs(cx: &Cx) -> Result<Response> {
     let response = csv_response(&filename, bytes)?;
     if record_export_event(
         cx,
-        session.user_id,
-        "audit",
-        "user",
-        session.user_id,
-        rows.len(),
-        filters_json,
-        timestamp,
+        ExportAuditEvent {
+            actor_id: session.user_id,
+            export_type: "audit",
+            scope_type: "user",
+            scope_id: session.user_id,
+            record_count: rows.len(),
+            filters: filters_json,
+            timestamp,
+        },
     )
     .await
     .is_err()
