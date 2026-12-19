@@ -960,3 +960,12 @@ Commit message：
 - `settings_api.rs` 的系统状态、备份状态和 Runbook API 统一调用 `authorize_system_admin`，要求有效 BusinessApi Session 与全局 `system:admin`。管理设置 HTML 页也执行相同 Session/全局权限判断；未授权时只渲染无权提示。
 - `ui.rs` 其他页面路由只渲染不含业务数据的应用壳/路由说明；业务数据仍通过上述受保护 API 加载。任务详情页面只把正整数 task ID 交给前端，详情 API 再按 actor Scope 校验可见性。
 - 安全边界：这是源码/查询路径静态审查，不替代当前 HEAD 的 Worker HTTP、浏览器 Session、CSRF/Origin、并发或渗透验收；当前最新 PR HEAD 仍无新 Actions 结果，不关闭完整安全验收门禁。
+
+## 2026-12-19 持续执行记录：POC Session smoke 与 main 同步
+
+- POC Run #115（`50459419690`，SHA `71327e11`）在 Rustfmt、Wasm、Clippy、npm/Rust 依赖审计和本地 D1 migration 全部通过后，失败于过期 Session HTTP smoke 的 404 请求。日志显示 curl 返回 exit 22，尽管该请求命令没有显式传 `--fail`；将该请求改为首参数 `--disable`，避免 curl 默认配置注入 fail-fast 行为。
+- 修复提交 `1c55f718af8aad147dd77c5e379d28d194ddd978` 已推送；POC Run #116（`50460856956`）自动触发并在本记录生成时仍运行。Run #116 需要覆盖完整 Session smoke、浏览器 smoke 与 D1 export/restore；全部 job 成功后才关闭 BLK-021。
+- 功能分支已通过双父提交 `fa810ba30cc3dc0e876eaa738894b9b35b3066e5` 将当前 main HEAD `4ebb110905c09e7a47bb3a0aecd3a7b42eb0d9b9` 纳入历史。对比结果 `feature/task-lifecycle-api` 相对 main 为 ahead 479 / behind 0；不覆盖功能分支较新的产品实现与执行记录。
+- PR #1 仍为 Draft；GitHub 返回 mergeable=false。同步 main 只解决分支 behind 问题，不代表自动解决 PR 内容冲突或满足发布验收。继续核查 PR 状态与完整 Actions checks。
+- 已有正式产品 CI 证据仍对应业务代码 SHA `b7925d3`：Product Core Run #307（`50459205062`）与 Product Worker Run #283（`50459205013`）通过；后续 `cfc9d144` 是认证 Spec 文档校准，`1c55f718` 是 POC workflow 修复，尚未改变正式业务 Rust/API 源码。
+- 后续顺序：先完成并审阅 Run #116；同步检查当前 PR checks/mergeability；再按认证 Spec 推进无需 KDF 的账号生命周期基础，但不得擅自推导尚未冻结的账号禁用/重置权限键；随后继续真实 Session 本地 E2E、备份/恢复与容量验收。远程 KDF、远程 D1、部署和公网开放仍单独授权。
