@@ -13,18 +13,23 @@ const browser = await chromium.launch({
 });
 try {
   const context = await browser.newContext();
-  await context.addCookies([
-    {
-      name: "__Host-session",
-      value: adminToken,
-      url: baseUrl,
-      httpOnly: true,
-      secure: true,
-      sameSite: "Lax",
-    },
-  ]);
-
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const cookieResult = await cdp.send("Network.setCookie", {
+    name: "__Host-session",
+    value: adminToken,
+    url: baseUrl,
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+  });
+  await cdp.detach();
+  assert.equal(cookieResult.success, true, "Chromium 必须接受本地 Secure __Host-session Cookie");
+  const seededCookies = await context.cookies(baseUrl);
+  assert.ok(
+    seededCookies.some((cookie) => cookie.name === "__Host-session"),
+    "Chromium 必须将测试 Session Cookie 写入当前浏览器上下文",
+  );
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("dialog", async (dialog) => {
