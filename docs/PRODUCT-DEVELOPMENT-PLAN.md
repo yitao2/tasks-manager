@@ -914,3 +914,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 对正式 Worker 的全部业务 API route 与共享 handler 完成静态认证/授权盘点：当前请求必须取得有效 BusinessApi Session；各模块在应用服务或 D1 查询层继续校验 RBAC、组织层级、资源 Scope、任务可见性或通知收件人。
 - 系统设置/备份状态 API 与管理设置页面要求全局 `system:admin`；普通 Topcoat 页面只输出不含业务数据的应用壳，真实业务数据仍由受保护 API 提供。
 - 当前未发现匿名业务读写入口。该结论仅限源码静态审查，不能替代最新 SHA Worker CI、真实 Session 浏览器 E2E、CSRF/Origin、并发和渗透测试；V1 安全验收清单继续保持未勾选。
+
+### 10.26 2026-12-19 POC Session smoke 修复与主线同步
+
+- 正式产品业务代码基线 `b7925d33883f78b857f8105fff88da3b7dd5fd1a` 的 Product Core Run #307（`50459205062`）和 Product Worker Run #283（`50459205013`）均通过。Worker Run 覆盖 Rustfmt、Wasm、Clippy、Worker artifact、备份/恢复脚本回归、真实 Wrangler 本地 D1 合成 SQL restore/read-back、Topcoat SSR/API smoke、全量本地 migration 与 ledger。它们不代表 KDF 真实资源、远程 D1 或生产部署验收。
+- POC Run #115（`50459419690`）在 Rustfmt、Wasm、Clippy、依赖审计和本地 D1 migration 通过后，失败于预期 404 的 curl exit 22。修复提交 `1c55f718af8aad147dd77c5e379d28d194ddd978` 对单次请求使用首参数 `--disable`，隔离默认 curl 配置；Run #116（`50460856956`）正在执行，尚不能关闭 POC Session smoke 验收。
+- 当前 main HEAD `4ebb110905c09e7a47bb3a0aecd3a7b42eb0d9b9` 已作为第二父提交合入产品分支，合并节点 `fa810ba30cc3dc0e876eaa738894b9b35b3066e5`；功能分支不再落后 main。PR #1 仍为 Draft，GitHub 暂报不可合并，继续等待完整验收及冲突状态复核。
+- 后续继续完成 POC Run #116、PR/CI 治理、正式账号生命周期与 Session E2E、统计业务口径冻结、备份灾备和 20–100 人容量验收。生产 KDF / 远程 D1 / 部署和公网开放继续独立受控，不因本地 CI 通过而开放。
