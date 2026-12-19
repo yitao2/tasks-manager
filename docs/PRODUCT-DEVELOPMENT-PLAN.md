@@ -445,7 +445,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 真实 D1 业务 Schema | 账号/组织与任务迁移 | 受 RBAC 决策及迁移顺序限制，未完成生产迁移 |
 | 统计分析 | 指标 Spec、正式 Worker 统计 SQL/API | 个人状态、团队工作量、项目进度 API 已接入；时间趋势/逾期口径和 UI/E2E 未完成 |
 | 站内通知 | Worker D1 TaskEvent trigger + notification_api + 通知中心 UI | 事件映射、通知列表/未读数/已读 API、收件人隔离与幂等 SQLite 测试、通知中心 UI 已接入；当前 SHA 的 Worker smoke/CI 和真实 Session 浏览器 E2E 待验收 |
-| 备份恢复 | 总体设计与测试要求 | 完整远程恢复演练未完成 |
+| 备份恢复 | D1 Time Travel + Wrangler SQL export + Age 加密辅助脚本 | 手动加密导出脚本及 mock 回归已接入 Worker CI；真实远程备份、独立存储、恢复演练和设置 UI/API 待完成 |
 | 内部试用 | 尚未开放公网 | 未开始 |
 
 ### 当前关键门禁/决策
@@ -817,4 +817,14 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 对正式 `crates/task-worker/src/app.rs` 与 `ui.rs` 做路由盘点：现有 Session 查询/验证、当前 Session 撤销适配器和账号创建 D1 仓储没有连接到登录/登出/首次改密/账号管理 HTTP 页面与路由；正式 Worker 没有 Session 签发和生产密码验证实现。
 - 新增 [正式 Worker 认证与账号生命周期 API Spec](AUTHENTICATION-WORKER-API-SPEC.md)，明确 login/session/logout/change-password、账号创建/目录/重置/禁用 API、一次性初始凭据、Session TokenHash、Cookie、CSRF/Origin、共享登录限流、pending 用户隔离与 auth_version 原子失效。
 - 该规格不代表认证 API 已实现。BLK-001/013 的 Workers Free KDF CPU/内存验证、BLK-004 的正式 Session 签发与认证路由仍是生产开放前置门禁；在门禁关闭前，禁止启用真实密码登录或账号创建入口。
+
+### 10.13 2026-12-19 D1 备份辅助脚本与 CI 回归
+
+- 新增 `crates/task-worker/scripts/backup-d1.sh`：仅允许操作者指定远程 D1 名称；先验证 backend 为 production、Time Travel bookmark 可读取、migration ledger 可读取，再要求维护窗口确认；Wrangler 导出 SQL 后在受限临时目录用 Age 加密，执行流式解密 SHA-256 比对成功后才保留密文与 manifest。
+- 脚本 fail closed：拒绝 alpha backend、bookmark 不存在、私钥/备份目录位于仓库内、输出重名和解密 hash 不一致；EXIT trap 清理明文临时目录。脚本不创建资源、不做 migration、不导入/恢复、不部署 Worker。
+- 新增 `test-backup-d1.sh`，mock Wrangler/Age，覆盖正常控制流、alpha backend、bookmark 缺失、解密校验失败清理与仓库路径拒绝；测试脚本明确用 Bash 调用非 executable 文件，alpha/bookmark 失败场景使用独立 trace 文件防止假阳性。已接入 `worker-product-check.yml`。
+- 本地运行离线回归：`bash -n` 两个脚本通过；完整 mock 测试输出 `D1 encrypted backup script tests: PASS`。Mock 只验证控制流和拒绝路径，不验证 Age 实际密码学实现；真实使用时脚本会使用配置的私钥执行实际解密和 SHA-256 校验。
+- 相关提交：`eaf8dd0fe5b0a34018a9a563fd27abe74952ebac`、`48ab4d998e06b2987922e516d77886996e8e0ba1`、`866529b44232b2527ca45f1d029554b3654bfad8`、`7a869a5161ed8a926e5427f6968addfc1360f41f`、`08df627f1ba538fb3b36e185eefc3f8eac4c8544`、`6fb1b0fa7971590bc98e40a6f63517608fd91e16`、`2d25460b3257161946a735c3ff8c7e1eb8958d30`、`513ccfd6999b72ebabb640702983b1832120e044`。
+- Cloudflare 官方 D1 文档（2026-12-19 核对）确认：Time Travel Free 保留 7 天，需 production backend；Wrangler `d1 info`、`d1 time-travel info` 可检查 backend/bookmark；D1 export 会阻塞其他数据库请求。未对用户账号执行真实远程导出，未创建独立存储，也未执行恢复演练。
+- BLK-031 仍部分未完成：管理员设置 UI/API、manifest 查询、独立密文保存和恢复演练待实施；CI 当前 SHA 尚未取得 Actions 结果。项目保持远程 D1、部署和公网操作关闭。
 
