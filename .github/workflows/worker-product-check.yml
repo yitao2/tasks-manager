@@ -63,6 +63,8 @@ jobs:
         run: bash scripts/test-restore-d1-local.sh
       - name: Build Topcoat Cloudflare Worker artifact
         run: npm run build
+      - name: Test local D1 restore using real Wrangler and mocked Age
+        run: bash scripts/test-restore-d1-wrangler-local.sh
       - name: Smoke test Topcoat SSR routes and assets with local Wrangler
         run: bash scripts/ui-smoke.sh
       - name: Apply all D1 migrations to a fresh local database
