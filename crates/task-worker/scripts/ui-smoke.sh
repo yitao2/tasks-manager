@@ -201,6 +201,7 @@ grep -Fq 'taskTargetsRequestVersion' "$state_dir/js"
 grep -Fq 'projectAssigneeRequestVersion' "$state_dir/js"
 grep -Fq 'Number(teamSelect.value) !== teamId' "$state_dir/js"
 grep -Fq 'Number(projectSelect.value) !== projectId' "$state_dir/js"
+grep -Fq 'requestVersion === taskTargetsRequestVersion' "$state_dir/js"
 grep -Fq '"/api/teams/"' "$state_dir/js"
 grep -Fq '"/api/projects"' "$state_dir/js"
 
