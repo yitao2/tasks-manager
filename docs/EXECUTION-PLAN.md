@@ -706,3 +706,11 @@ Commit message：
 - 最新 JS V8 语法解析通过；smoke 静态断言已覆盖关键版本检查。当前 head 尚无 Product Worker / Wrangler smoke CI 运行。
 - 最新修复提交：07e0265（过期团队查询错误抑制）、ef8bc09（回归断言）；产品主计划已同步。
 - 下一步继续独立审查账号目录 API 与认证依赖；Rust 修改必须在具备 Rustfmt 的环境执行 cargo fmt --all 后再提交。远程 KDF 新 SHA 授权和 CI push 验收仍按阻塞台账执行。
+
+
+### 10.26 2026-12-19 我的任务查询语义审计
+
+- 对照 UI Spec、SSR 页面说明、前端请求和 SQL/测试发现 `/my-tasks` 的业务语义不一致：页面定义为本人负责或本人创建的任务，前端却传入 assignee_id=null；当前 SQL 因此返回 RBAC Scope 内全部可见任务。
+- 新增 BLK-024，要求通过服务端 mine_only 过滤实现 `assignee_id = session.user_id OR creator_id = session.user_id`，并保留团队/项目/状态/游标 SQL 过滤与原通用 Scope 查询测试。
+- 这是实际功能正确性问题，不是单纯 UI 展示问题。修复需要 Rust DTO、SQL、仓储/适配器和测试同步修改；当前执行容器没有 cargo/rustfmt，因此先记录准确契约，不提交未经 Rustfmt 的 Rust 源码。
+- 后续优先在可用 Rust 工具链环境完成该查询契约修复；前端 JS 竞态修复仍待当前 SHA Worker smoke CI。
