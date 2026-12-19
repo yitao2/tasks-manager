@@ -856,5 +856,10 @@ Commit message：
 - 修正 BLK-031：将 Wrangler 命令语法与实际脚本状态登记清楚；更新备份恢复 Spec 的受控终端调用流程、Age key 生成/保管说明和 mock/real boundary。
 - 相关提交：`eaf8dd0fe5b0a34018a9a563fd27abe74952ebac`、`48ab4d998e06b2987922e516d77886996e8e0ba1`、`866529b44232b2527ca45f1d029554b3654bfad8`、`7a869a5161ed8a926e5427f6968addfc1360f41f`、`08df627f1ba538fb3b36e185eefc3f8eac4c8544`、`6fb1b0fa7971590bc98e40a6f63517608fd91e16`、`2d25460b3257161946a735c3ff8c7e1eb8958d30`、`513ccfd6999b72ebabb640702983b1832120e044`。
 - 后续继续处理 BLK-031 的只读 admin status/runbook API 和页面骨架，并推进备份演练设计；不得擅自运行远程 D1 export/restore。Rust 相关功能仍待具备 Rust 工具链后实施。
+### 10.38 2026-12-19 D1 备份密文的独立核验与篡改检测
 
-
+- 新增 `verify-d1-backup.sh`，严格读取 manifest 的固定字段且拒绝重复/缺失值；检查 `production` backend、`age` encryption、verified 标记、密文 SHA-256 与字节数，再流式解密验证明文 SHA-256；不生成明文文件。
+- 测试扩展为：有效密文通过 verifier；修改密文后 ciphertext SHA-256 检查拒绝；同时保留无 bookmark / alpha / tampered decrypt / repository path 等 fail-closed 测试。修正测试 `PATH` 注入，使 verifier 使用 mock age，测试仍显式通过 `bash` 调用非 executable 文件。
+- 修复备份最终化时 manifest move 失败留下孤立密文的边界：manifest 无法落位时删除本次密文并退出失败。
+- 本地 `bash -n` 三个脚本及完整 mock regression 通过；真实 Age 运行、真实远程 D1 导出和异地介质验证尚未执行。
+- 后续仍推进 BLK-031 设置状态 API/UI、备份 manifest 管理和本地 D1 迁移/导入/恢复验收；远程 D1 操作仍需单独授权。
