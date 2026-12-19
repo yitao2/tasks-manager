@@ -677,7 +677,8 @@ logout_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" 
 node --input-type=commonjs - "$logout_snapshot" <<'NODE'
 const assert = require("node:assert/strict");
 const snapshot = JSON.parse(process.argv[2]);
-assert.equal(Number(snapshot.active_sessions), 0);
+// 当前 curl Session 已撤销；独立 Playwright Session 必须继续有效，证明 logout 只撤销当前会话。
+assert.equal(Number(snapshot.active_sessions), 1);
 assert.equal(Number(snapshot.logout_audits), 1);
 NODE
 
