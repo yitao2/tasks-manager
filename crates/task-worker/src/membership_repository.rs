@@ -54,13 +54,13 @@ impl<'a> D1MembershipRepository<'a> {
         let user_value = user_id.to_string();
         let now_value = now.to_string();
         let actor = D1Type::Text(actor_value.as_str());
-        let scope_id = D1Type::Text(scope_value.as_str());
+        let scope_parameter = D1Type::Text(scope_value.as_str());
         let user = D1Type::Text(user_value.as_str());
         let now = D1Type::Text(now_value.as_str());
 
         let statement = db
             .prepare(sql)
-            .bind_refs([&actor, &scope_id, &user, &now])
+            .bind_refs([&actor, &scope_parameter, &user, &now])
             .map_err(|_| MembershipRepositoryError::Unavailable)?;
         let results = db
             .batch(vec![statement])

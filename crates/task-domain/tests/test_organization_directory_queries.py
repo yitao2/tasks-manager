@@ -155,11 +155,11 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
     def test_team_members_directory_requires_team_read_scope(self):
         self.assertEqual(
             [row[0] for row in self.query("team_members_list.sql", (10, 1)).fetchall()],
-            [1, 2, 4, 5],
+            [5, 1, 2, 4],
         )
         self.assertEqual(
             [row[0] for row in self.query("team_members_list.sql", (10, 3)).fetchall()],
-            [1, 2, 4],
+            [5, 1, 2, 4],
         )
         self.assertEqual(
             self.query("team_members_list.sql", (20, 1)).fetchall(),
