@@ -422,3 +422,13 @@
 - 在已有通知边界测试上继续补充：任务分配事件只通知新负责人；解除阻塞事件按当前冻结 Spec 不生成通知。
 - 当前新增覆盖共四项：任务分配收件人、汇报链/协作者排除、archived 用户排除、解除阻塞不通知。测试代码已提交（最新测试提交 `ada546d52e9456e6da6d5368b39534813798e79b`），尚未执行 SQLite 测试或取得 Product Core CI 结果。
 - 先前 71 项 UI 静态断言与 JS 语法检查仍仅代表静态验证，不替代完整 Worker smoke。
+
+
+### BLK-022 当前状态校准（2026-12-19 09:xx +0800）
+
+- 通过 PR #1 实时元数据核实，当前分支 head 已推进至 `7e5876668921f6de11b02699ec3b8fe52c70c654`，base 为 `cd580d3a2ff892bcdca8a1590156bfbda3e18c9f`；PR 仍为 open + Draft，未合并。
+- 当前 head 的 `pull_request` 与 `push` workflow runs 查询均为空。分支 Actions 列表最近一批运行仍绑定旧 SHA `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb`，不能作为当前 head 验收。
+- 旧 SHA 的结果：Product Core success、Rustfmt Auto Fix success、Auth Benchmark POC success；Product Worker failure、Rust Worker/D1 POC failure。后续代码已包含 UI Router 模块树和 POC 存活探针修复，但尚无当前 head CI 证明这些修复通过。
+- 当前执行容器未安装 `rustc`/`cargo`/`rustfmt`，且无法解析 github.com，不能在本容器 clone 工作树或执行 Rustfmt/Workspace 测试。此限制不构成产品设计决策，不得因此提交未经 Rustfmt 的 Rust 变更；继续推进不依赖 Rust 工具链的审查、文档和测试设计。
+- 不重复创建临时 PR 或尝试伪造 CI 触发。当前 head 验收需要仓库原生 Git push 触发 PR synchronize；该触发问题不阻止其他独立工作。
+- 未执行 Cloudflare Remote Dev KDF、远程 D1 migration、Worker 部署或公网开放。
