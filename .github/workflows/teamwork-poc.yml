@@ -439,24 +439,27 @@ jobs:
           npx wrangler d1 execute DB --local --command "UPDATE poc_sessions SET expires_at_ms = 0 WHERE user_id = '42'"
           # 同一路由此前已用有效 Session B 验证身份；此处直接验证该 Session 过期后不再返回身份。
 
-          # Node fetch 不会把 HTTP 404 当作传输异常；显式检查状态与响应内容，避免 runner curl 配置干扰。
-          SESSION_COOKIE="$session_b" node --input-type=module <<'NODE'
-          import assert from "node:assert/strict";
-
-          const response = await fetch("http://127.0.0.1:8788/test/session", {
-            headers: { Cookie: process.env.SESSION_COOKIE },
-            signal: AbortSignal.timeout(10_000),
-          });
-          const body = await response.text();
-
-          console.log(`Expired Session HTTP status: ${response.status}`);
-          if (response.status === 200) {
-            assert.match(body, /无有效会话/, "过期 Session 必须呈现未认证状态");
-          } else {
-            assert.equal(response.status, 404, "过期 Session 只允许 200 未认证或 404");
-          }
-          assert.doesNotMatch(body, /当前会话用户：42/, "过期 Session 不得保留原用户身份");
-          NODE
+          # 过期 Session 允许返回 200 未认证页或 404；不使用 curl --fail，否则会把预期 404 当成测试命令失败。
+          expired_session_body=/tmp/teamwork-session-expired.html
+          expired_session_status="$(curl --silent --show-error --max-time 10 \
+            --output "$expired_session_body" \
+            --write-out "%{http_code}" \
+            --header "Cookie: $session_b" \
+            http://127.0.0.1:8788/test/session || true)"
+          echo "Expired Session HTTP status: $expired_session_status"
+          case "$expired_session_status" in
+            200)
+              grep -q "无有效会话" "$expired_session_body"
+              ;;
+            404)
+              ;;
+            *)
+              echo "Expected expired Session to return 200 unauthenticated or 404, received $expired_session_status." >&2
+              cat "$expired_session_body" >&2 || true
+              exit 1
+              ;;
+          esac
+          ! grep -q "当前会话用户：42" "$expired_session_body"
 
           TEAMWORK_BASE_URL=http://127.0.0.1:8788 node scripts/browser-smoke.mjs
 
