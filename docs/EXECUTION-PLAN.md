@@ -838,3 +838,12 @@ Commit message：
 - 这属于实现前规格与风险验证，不代表成员 API、D1 撤销批次或迁移已实现。BLK-028 仍未关闭；实现后必须覆盖“移除 → 再加入 → 旧角色/代理仍 revoked”的回归。
 - 当前环境缺少 `rustc`、`cargo`、`rustfmt`；继续跳过 Rust 实现并推进可独立审查项。未执行远程 D1、远程部署或公网开放。
 
+### 10.36 2026-12-19 正式认证与账号生命周期 Worker 路由缺口核查
+
+- 重新核查正式 Worker 路由：`app.rs` 当前仅注册 `/api/me/permissions`、角色授予/撤销、代理列表/创建/撤销与任务创建 API；没有 login、Session 创建、logout、change-password、账号创建/目录/禁用/密码重置路由。正式 `ui.rs` 没有登录页或首次改密页。
+- 区分已有底层能力：D1 Session Repository + SessionAuthenticationService 能按 TokenHash 验证现有 Session；SessionLifecycleService + D1 Adapter 能撤销当前/全部活跃 Session；AccountCreationService + D1AccountCreationRepository 能授权并原子写入 pending account、team membership、初始 role 与 audit。但 Worker 没有 Session 签发 adapter、密码凭据验证器、生产 KDF issuer、共享登录限流和对应 HTTP controllers。不能把“查询/撤销 Session”描述为“认证闭环”，也不能把“账号创建应用服务”描述为可供用户使用的账号创建 API。
+- 新增 `docs/AUTHENTICATION-WORKER-API-SPEC.md`：定义 login/session/logout/change-password、管理员/管理者账号创建与目录、重置密码、禁用/启用 API；约束匿名错误统一、KDF 前共享限流、Token 只存 Hash、Cookie 属性、pending 专用 ChangePassword purpose、auth_version 原子失效、一次性初始凭据、账号 Scope、审计和真实浏览器 E2E。
+- 更新 BLK-004：以实际 Worker route inventory 说明缺口；生产 KDF 仍依赖 BLK-001/013，不得在没有官方 Worker CPU/内存证据时启用真实密码验证；`poc-session-tests` 保持 feature 隔离。Spec 已加入 `docs/INDEX.md`。
+- 本轮文档提交：`49b5291afdda9d940ffa3e03452312629a08071f`（认证/API Spec）、`2c409b336baa6d01d19dc7537e540ad2c3a44643`（BLK-004 状态）、`bb622329160e51c0c8f73cb73aec92a92cd09f35`（文档索引）。
+- 本轮没有修改 Rust；由于没有 `rustc`/`cargo`/`rustfmt`，跳过认证/账号 Rust route 实现，继续做文档、API 安全契约和其他独立审查。未执行远程 KDF、远程 D1、Cloudflare 部署或公网开放。
+
