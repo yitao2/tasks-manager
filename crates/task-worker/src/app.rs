@@ -13,6 +13,9 @@ use topcoat::{
 };
 use web_time::{SystemTime, UNIX_EPOCH};
 
+#[path = "ui.rs"]
+pub mod ui;
+
 use crate::{
     authorization_repository::D1AuthorizationRepository,
     delegation_repository::D1DelegationRepository,
