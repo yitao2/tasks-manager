@@ -270,3 +270,21 @@
 - 本次 Rust 变更所在执行容器没有 `cargo`/`rustfmt` 可执行文件，因此未声称已在本地运行 `cargo fmt --all`；提交前代码按 Rustfmt 常规格式整理，必须以新 head 的 Rustfmt Auto Fix / Product Core / Product Worker CI 复核。后续应优先在具备 Rust 工具链的执行环境完成本地格式化。
 - 不执行 Cloudflare Remote Dev KDF、远程 D1 migration 或正式 Worker 部署；新 SHA 的远程 KDF 测试仍需单独授权。
 - 下一步：验证新 head 全部 CI；POC 通过后移除临时 PR 触发器；继续账号/权限管理 UI、真实认证路由（KDF 门禁内）、浏览器 E2E、安全审计、备份恢复和负载验收。
+
+
+### BLK-020：正式 Worker UI 页面路由发现失败（代码已修复，等待 CI）
+
+- 等级：B1（Worker 本地运行时阻塞）
+- 现象：head `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb` 的 Product Worker Run `50279778417` 在本地 Wrangler smoke 请求根页面时触发 Topcoat Router panic：`module path must be under module router's root`。
+- 根因：`module_router!()` 位于 `crate::app`，页面宏此前位于 crate 根的 `crate::ui`，不属于路由发现模块树。
+- 修复：在 `app.rs` 中通过 `#[path = "ui.rs"] pub mod ui;` 将页面模块纳入 app router 子树，并移除 crate 根的平级 UI 模块声明；新增中文模块 Rustdoc。
+- 修复提交：`75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`；后续统计和管理 UI 也依赖该路由结构。
+- 验收：必须由最新 PR head 的 Product Worker 本地 Wrangler smoke 证明根页面及所有 SSR 路由正常。未取得新 head CI 前保持待验证。
+
+### BLK-021：POC Session 过期 smoke 使用不存在的根路径（代码已修复，等待 CI）
+
+- 等级：B1（POC 本地验收脚本阻塞）
+- 现象：head `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb` 的 POC Run `50279778355` 在 Session 过期检查前请求 `http://127.0.0.1:8788/`，POC 未定义根路径页面，返回 404 并导致 `curl --fail` 退出。
+- 修复：改用已存在的 `/items` 路由作为 Worker 存活探针，并断言其页面标记。
+- 修复提交：`75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`。
+- 验收：新 head 的本地 D1 Session 过期、CRUD/并发、导出恢复和浏览器 smoke 全部通过后关闭；远程 KDF/远程 D1/部署仍不属于 PR 本地 job。

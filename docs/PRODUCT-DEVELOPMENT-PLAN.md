@@ -674,3 +674,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 修复：将 UI 模块通过路径属性挂到 `app` 模块下，确保页面宏在 Router root 子树内被发现。代码提交 `75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`；尚待 CI 验证。
 - 同一 head 的 POC Run `50279778355` 在 Session 过期检查前失败：POC 没有定义根路径页面，旧 health check 请求 `/` 得到 404。修复为使用已存在且已通过前序 CRUD smoke 的 `/items` 路由检查 Worker 存活；同一提交 `75c8b4d`。
 - POC 远程 KDF、远程 D1 和部署 job 均被跳过；本次修复不执行 Cloudflare 远程操作。
+
+
+### 10.22 2026-12-19 组织与权限管理 UI 接入
+
+- `/admin/users` 已接入团队成员只读目录，可按当前账号可访问团队读取成员 ID、登录名、显示名称和直属上级 ID。
+- 团队/项目角色管理 UI 接入既有 `POST /api/roles/grant` 与 `POST /api/roles/revoke`；角色选项按当前用户直接权限和资源 scope 生成，服务端仍是最终授权边界。
+- 临时代理授权 UI 接入既有 `GET /api/delegations`、`POST /api/delegations` 与 `POST /api/delegations/revoke`；仅列出当前用户直接持有且允许代理的权限候选，服务端复核成员关系、授权范围、有效期和代理策略。
+- 直属上级维护 UI 仅在当前用户具有全局 `user:change_manager` 直接权限时展示，调用既有 PATCH API；变更原因必填，最终由服务端环检测与原子审计。
+- 账号创建区域明确保持关闭：正式账号创建 HTTP 路由、密码签发和首次改密尚未完成，必须等待 KDF/认证门禁，不使用模拟身份或弱哈希。
+- 新增 UI smoke 断言覆盖管理页 SSR 容器、成员目录、角色授予/撤销、代理授权和直属上级 API 接线。当前仅完成 UI/API 接线，尚待最新 head CI 与真实 Session 浏览器 E2E 验证。
