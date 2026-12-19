@@ -23,7 +23,10 @@ for (let index = 0; index < userCount; index += 1) {
   const suffix = String(index + 1).padStart(3, "0");
   const username = `capacity-user-${suffix}`;
   const rawToken = randomBytes(32);
-  const token = rawToken.toString("base64url");
+  // 与 Topcoat 0.9 Token::encode / URL_SAFE 完全一致：保留标准 Base64 padding。
+  const token = rawToken.toString("base64").replace(/\\+/g, "-").replace(/\\//g, "_");
+  const decodedToken = Buffer.from(token.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+  assert.deepEqual(decodedToken, rawToken, "Session token 必须符合 Topcoat URL_SAFE 的 32 字节解码契约");
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
 
   sql.push(
