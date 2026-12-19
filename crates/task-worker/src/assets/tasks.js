@@ -2139,7 +2139,7 @@ if (adminManagement) {
     })[status] || status;
   }
 
-  function renderUserDirectoryTable(container, users, append) {
+  function renderUserDirectoryTable(container, users, append, canManageStatus = false) {
     let table = append ? container.querySelector("table") : null;
     if (!table) {
       container.replaceChildren();
@@ -2147,7 +2147,9 @@ if (adminManagement) {
       table.className = "directory-table";
       const header = document.createElement("thead");
       const headerRow = document.createElement("tr");
-      for (const label of ["用户 ID", "登录账号", "显示名称", "状态", "直属上级", "创建时间"]) {
+      const headers = ["用户 ID", "登录账号", "显示名称", "状态", "直属上级", "创建时间"];
+      if (canManageStatus) headers.push("管理操作");
+      for (const label of headers) {
         const cell = document.createElement("th");
         cell.textContent = label;
         headerRow.append(cell);
@@ -2175,15 +2177,62 @@ if (adminManagement) {
         cell.textContent = String(value);
         row.append(cell);
       }
+      if (canManageStatus) {
+        const cell = document.createElement("td");
+        if (user.status === "active" || user.status === "pending" || user.status === "disabled") {
+          const action = user.status === "disabled" ? "enable" : "disable";
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "directory-action";
+          button.textContent = action === "enable" ? "启用账号" : "禁用账号";
+          button.addEventListener("click", () => {
+            void changeAccountStatus(user, action, button);
+          });
+          cell.append(button);
+        } else {
+          cell.textContent = "不可操作";
+        }
+        row.append(cell);
+      }
       body.append(row);
     }
     if (!append && users.length === 0) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 6;
+      cell.colSpan = canManageStatus ? 7 : 6;
       cell.textContent = "当前筛选条件没有账号记录。";
       row.append(cell);
       body.append(row);
+    }
+  }
+
+  async function changeAccountStatus(user, action, button) {
+    const operation = action === "enable" ? "启用" : "禁用";
+    const consequence = action === "enable"
+      ? "账号重新启用后，用户必须重新登录；历史 Session 不会恢复。"
+      : "禁用后，用户当前所有活跃 Session 将立即失效。";
+    if (!window.confirm(`确认${operation}账号“${user.username}”（ID：${user.id}）？${consequence}`)) {
+      return;
+    }
+
+    button.disabled = true;
+    const endpoint = `/api/admin/users/${encodeURIComponent(user.id)}/${action}`;
+    try {
+      await postDirectoryJson(endpoint, {});
+      await loadAccountDirectory("admin");
+      managementStatus(
+        globalUserDirectoryMessage,
+        `已${operation}账号“${user.username}”；所有旧 Session 均不会自动恢复。`,
+        "success",
+      );
+    } catch (error) {
+      managementStatus(
+        globalUserDirectoryMessage,
+        error instanceof Error ? error.message : `${operation}账号失败。`,
+        error?.status === 401 ? "warning" : "error",
+      );
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -2249,7 +2298,12 @@ if (adminManagement) {
       const result = await managementGet(`${controls.endpoint}?${params.toString()}`);
       if (requestVersion !== controls.currentVersion()) return;
       const users = Array.isArray(result.users) ? result.users : [];
-      renderUserDirectoryTable(controls.list, users, append);
+      renderUserDirectoryTable(
+        controls.list,
+        users,
+        append,
+        scopeType === "admin" && hasDirectGlobalPermission("system:admin"),
+      );
       const nextCursor = Number(result.next_cursor_id);
       controls.setNextCursor(
         result.next_cursor_id != null && Number.isSafeInteger(nextCursor) && nextCursor > 0

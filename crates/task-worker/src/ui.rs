@@ -539,6 +539,7 @@ fn render_page(
                                                 <option value="">"全部操作"</option>
                                                 <option value="account.created">"创建账号"</option>
                                                 <option value="account.disabled">"禁用账号"</option>
+                                                <option value="account.enabled">"启用账号"</option>
                                                 <option value="account.archived">"归档账号"</option>
                                                 <option value="password.reset">"重置密码"</option>
                                                 <option value="session.revoked">"撤销会话"</option>
