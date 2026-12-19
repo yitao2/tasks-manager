@@ -59,6 +59,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Test encrypted D1 backup guard script with mocked Wrangler and age
         run: bash scripts/test-backup-d1.sh
+      - name: Test isolated local D1 restore rehearsal with mocked Wrangler and age
+        run: bash scripts/test-restore-d1-local.sh
       - name: Build Topcoat Cloudflare Worker artifact
         run: npm run build
       - name: Smoke test Topcoat SSR routes and assets with local Wrangler
