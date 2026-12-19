@@ -470,3 +470,11 @@ Commit message：
 - 修复 POC Session smoke 的 404 断言，不得把预期未认证响应误判为 curl 传输失败。
 - 重新运行 PR checks；只有全部门禁通过并完成 diff/权限审查后，才考虑 PR 合并。当前没有自动合并 PR 的授权。
 - 本次没有读取/修改 Secrets，没有远程部署、远程 D1 migration、开启公网或创建付费资源。
+
+## 2026-12-19 PR #1 执行队列校准
+
+- main head（本轮审计基线）：`cd580d3a2ff892bcdca8a1590156bfbda3e18c9f`。
+- PR #1 `feature/task-lifecycle-api` 当前 head：`4ab255eea5700c712d566e048fe89c2d45a8d39e`，仍为 Draft，未合并；其代码和 CI 不计入 main 交付。
+- PR head 的 Product Core Run `50453635496` 成功；Worker/D1 Run `50453635484` 与 Product Worker Run `50453635477` 仍运行；Auth Benchmark Run `50453635479` 排队。main head 当前未返回关联 Actions run 或 combined status 项。
+- 下一优先级：等待并核验上述 PR Worker runs；失败时读取完整 job log、修复并重新验证。通过后继续审计账号创建/角色授予/代理权限与迁移链。不得因为 Product Core 成功就宣称 Worker API、D1 运行时或系统功能已交付。
+- 本轮仅更新审计台账；PR 仍未合并，未执行远程部署或远程 D1 migration。
