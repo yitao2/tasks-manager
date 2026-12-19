@@ -244,3 +244,12 @@
 - 根因：测试同时要求 404 是合法的未认证/路由不可用结果，却使用 curl --fail 将 4xx 转成命令失败；测试未正确捕获状态码。
 - 修复方向：该单次请求使用 curl --silent --show-error --output ... --write-out '%{http_code}'，不带 --fail；再明确允许的状态码，并检查 body 不包含已认证用户身份。保留 Worker 存活与其他 Session 隔离断言。
 - 状态：待修复；属于 PR #1 workflow 中的 POC job，不是 main 已交付失败。
+
+### 2026-12-19：PR #1 最新 head 与 Actions 状态复核
+
+- main 当前 head：`cd580d3a2ff892bcdca8a1590156bfbda3e18c9f`；PR #1（`feature/task-lifecycle-api`）仍为 Draft、未合并，head：`4ab255eea5700c712d566e048fe89c2d45a8d39e`。PR base SHA 与当前 main head 一致。
+- 本次查询 main head 的 push / pull_request workflow runs 均未返回关联运行，combined status 也没有状态项；因此不将 PR 的验证结果计入 main。
+- PR head 当前 Actions：Product Core Run `50453635496`（#300）已成功；TeamWork - Rust Worker and D1 POC Run `50453635484`（#110）运行中，已通过 Rust 格式检查并正在构建正式 Worker；TeamWork - Product Worker Run `50453635477`（#277）运行中，已通过格式、正式 Worker Wasm build 与 Clippy，正在安装锁定的 Worker tooling；Auth Benchmark Run `50453635479`（#203）排队中。
+- 本次审阅 PR #1 的迁移清单，发现 `0007_delegation_window_reuse.sql` 是仅用于 ledger 兼容的空迁移占位，实际重叠时间窗触发器位于 `0007_permission_delegation_overlap.sql`。两者文件名不同，不构成同名冲突；但后续应在 migration runner 的排序/ledger 测试中确认两个迁移均只执行一次且顺序稳定。
+- 通知实现抽查：`0008_task_event_notifications.sql` 通过 TaskEvent AFTER INSERT trigger 创建通知；唯一约束 `(event_id, recipient_id)` 与接收人映射测试覆盖 creator/assignee 去重、actor 排除、禁用/归档用户过滤和回滚。PR 的 Product Core 成功为这些 SQLite 测试提供当前 head 的 CI 证据；Worker 真实 D1/SSR 验收仍待 Run #110/#277 完成。
+- 处理结论：本次未发现需要立即阻止 PR 的已证实 SQL 缺陷；不擅自合并 Draft PR。待运行中的 Worker jobs 完成后，读取完整失败日志并修复普通失败；若通过，再继续 PR 差异与权限/迁移审计。
