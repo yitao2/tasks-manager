@@ -2,13 +2,15 @@ name: Product Core
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/task-lifecycle-api]
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/**"
       - ".github/workflows/product-core.yml"
   pull_request:
+    # 新提交由功能分支 push job 验证；PR 生命周期事件只验证首次创建/重新打开/Ready。
+    types: [opened, reopened, ready_for_review]
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
