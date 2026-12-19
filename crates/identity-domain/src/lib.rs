@@ -4,10 +4,10 @@
 
 /// 账号创建授权与汇报关系领域规则。
 pub mod account;
-/// 基于 RBAC 资源范围的权限判定。
-pub mod authorization;
 /// 账号禁用与启用的生命周期状态转换规则。
 pub mod account_status;
+/// 基于 RBAC 资源范围的权限判定。
+pub mod authorization;
 /// 限时、单层级且不可转授的权限代理规则。
 pub mod delegation;
 

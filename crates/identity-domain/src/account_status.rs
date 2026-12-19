@@ -166,13 +166,10 @@ mod tests {
 
     #[test]
     fn disabling_active_account_increments_auth_version() {
-        let change = decide_account_status_change(
-            admin(),
-            member_target(),
-            AccountStatusAction::Disable,
-        )
-        .unwrap()
-        .unwrap();
+        let change =
+            decide_account_status_change(admin(), member_target(), AccountStatusAction::Disable)
+                .unwrap()
+                .unwrap();
 
         assert_eq!(change.previous_status, UserStatus::Active);
         assert_eq!(change.new_status, UserStatus::Disabled);
@@ -188,13 +185,9 @@ mod tests {
             force_password_reset: true,
             ..member_target()
         };
-        let change = decide_account_status_change(
-            admin(),
-            target,
-            AccountStatusAction::Disable,
-        )
-        .unwrap()
-        .unwrap();
+        let change = decide_account_status_change(admin(), target, AccountStatusAction::Disable)
+            .unwrap()
+            .unwrap();
 
         assert_eq!(change.new_status, UserStatus::Disabled);
         assert!(change.force_password_reset);
@@ -207,13 +200,9 @@ mod tests {
             force_password_reset: true,
             ..member_target()
         };
-        let change = decide_account_status_change(
-            admin(),
-            target,
-            AccountStatusAction::Enable,
-        )
-        .unwrap()
-        .unwrap();
+        let change = decide_account_status_change(admin(), target, AccountStatusAction::Enable)
+            .unwrap()
+            .unwrap();
 
         assert_eq!(change.new_status, UserStatus::Active);
         assert!(change.force_password_reset);
@@ -231,11 +220,7 @@ mod tests {
             Ok(None)
         );
         assert_eq!(
-            decide_account_status_change(
-                admin(),
-                member_target(),
-                AccountStatusAction::Enable
-            ),
+            decide_account_status_change(admin(), member_target(), AccountStatusAction::Enable),
             Ok(None)
         );
     }
@@ -260,11 +245,7 @@ mod tests {
             ..admin()
         };
         assert_eq!(
-            decide_account_status_change(
-                non_admin,
-                member_target(),
-                AccountStatusAction::Disable
-            ),
+            decide_account_status_change(non_admin, member_target(), AccountStatusAction::Disable),
             Err(AccountStatusPolicyError::SystemAdminRequired)
         );
 
@@ -273,11 +254,7 @@ mod tests {
             ..admin()
         };
         assert_eq!(
-            decide_account_status_change(
-                inactive,
-                member_target(),
-                AccountStatusAction::Disable
-            ),
+            decide_account_status_change(inactive, member_target(), AccountStatusAction::Disable),
             Err(AccountStatusPolicyError::ActorNotActive)
         );
     }

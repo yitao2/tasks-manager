@@ -112,9 +112,8 @@ where
             return Err(AccountStatusManagementError::InvalidActorContext);
         }
 
-        let Some(change) =
-            decide_account_status_change(context.actor, context.target, action)
-                .map_err(AccountStatusManagementError::Forbidden)?
+        let Some(change) = decide_account_status_change(context.actor, context.target, action)
+            .map_err(AccountStatusManagementError::Forbidden)?
         else {
             return Ok(AccountStatusChangeResult::Unchanged {
                 status: context.target.status,
@@ -225,13 +224,8 @@ mod tests {
     #[test]
     fn disable_uses_atomic_repository_and_returns_change_receipt() {
         let mut service = AccountStatusManagementService::new(repository());
-        let result = block_on(service.change_status(
-            1,
-            7,
-            AccountStatusAction::Disable,
-            10_000,
-        ))
-        .unwrap();
+        let result =
+            block_on(service.change_status(1, 7, AccountStatusAction::Disable, 10_000)).unwrap();
 
         let AccountStatusChangeResult::Changed(change) = result else {
             panic!("应返回账号状态变更回执");
@@ -239,10 +233,7 @@ mod tests {
         assert_eq!(change.new_status, UserStatus::Disabled);
         assert_eq!(change.new_auth_version, 5);
         assert_eq!(service.repository.save_calls.get(), 1);
-        assert_eq!(
-            *service.repository.saved.borrow(),
-            Some(change)
-        );
+        assert_eq!(*service.repository.saved.borrow(), Some(change));
     }
 
     #[test]
