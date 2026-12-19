@@ -495,47 +495,6 @@ jobs:
           compare_query "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' ORDER BY type, name"
           echo "D1 本地导出、恢复、表结构、索引和数据比较通过"
 
-      - name: Upload TeamWork POC dependency lockfiles
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: teamwork-poc-lockfiles
-          path: |
-            poc/topcoat-worker/Cargo.lock
-            poc/topcoat-worker/package-lock.json
-          if-no-files-found: error
-
-  archive-lockfiles:
-    if: github.ref == 'refs/heads/main'
-    needs: build-and-test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout TeamWork repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Download TeamWork POC dependency lockfiles
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: teamwork-poc-lockfiles
-          path: poc/topcoat-worker
-
-      - name: Commit generated dependency lockfiles
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add poc/topcoat-worker/Cargo.lock poc/topcoat-worker/package-lock.json
-          if git diff --cached --quiet; then
-            echo "依赖锁文件没有变化"
-            exit 0
-          fi
-          git commit -m "ci: 归档 TeamWork POC 依赖锁文件"
-          git fetch origin main
-          git rebase origin/main
-          git push origin HEAD:main
-
   deploy-phase0:
     if: github.event_name == 'workflow_dispatch' && inputs.confirm_deploy == true
     needs: build-and-test
