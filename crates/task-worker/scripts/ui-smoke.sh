@@ -655,8 +655,15 @@ if [[ "$post_logout_session_status" != "401" ]]; then
   exit 1
 fi
 
+admin_session_token_hash="$(ADMIN_SESSION_TOKEN="$admin_session_token" node -e '
+  const crypto = require("node:crypto");
+  const token = process.env.ADMIN_SESSION_TOKEN.replace(/-/g, "+").replace(/_/g, "/");
+  const raw = Buffer.from(token, "base64");
+  process.stdout.write(crypto.createHash("sha256").update(raw).digest("hex"));
+')"
+
 logout_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT (SELECT COUNT(*) FROM sessions WHERE user_id = 910000001 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE actor_id = 910000001 AND action = 'session.revoked' AND target_type = 'session') AS logout_audits" --json | \
+  --command "SELECT (SELECT COUNT(*) FROM sessions WHERE user_id = 910000001 AND token_hash = X'$admin_session_token_hash' AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE actor_id = 910000001 AND action = 'session.revoked' AND target_type = 'session' AND target_id = (SELECT id FROM sessions WHERE token_hash = X'$admin_session_token_hash')) AS logout_audits" --json | \
   node -e '
     let input = "";
     process.stdin.on("data", (chunk) => input += chunk);
