@@ -656,3 +656,14 @@ Commit message：
   git push origin feature/task-lifecycle-api
   ```
 - 该 push 仅触发 PR CI；POC PR job 不执行远程 KDF、远程 D1 或正式部署。此后可继续自动读取并修复 CI 结果。
+
+
+### 10.21 2026-12-19 正式 API 路由发现树复核
+
+- 对照 Topcoat `module_router!().discover()` 的 Router root，发现统计、通知、组织、任务写入/查询五个 API 模块仍在 crate 根定义，与 `app` Router root 不在同一模块树。UI 页面之前已发生同类模块路径 panic，因此 API 路由注册不能仅靠编译通过推定正确。
+- 将上述五个路由模块移动为 `app` 的路径子模块，并从 crate 根重导出，保持原有模块 API 路径；为新增公开模块和重导出添加中文 Rustdoc。
+- `ui-smoke.sh` 新增未认证 API 探针：正式路由必须返回 401，而不是 404；覆盖 GET/POST/PATCH 三种方法和五个模块。
+- 提交：`2522a8a5722e95711093aabc24b1e50426d1b1c5`、`9c37ed068cb4cd7fe1f0f90175583a903e205bc1`。
+- 当前执行环境仍没有 cargo/rustfmt；本次 Rust 变更只做了模块路径与 Rustdoc 的最小调整，未声称本地 fmt/test 通过。必须通过最新 head Rustfmt、Product Core 和 Product Worker CI 复核。
+- GitHub 集成已成功推进 PR 分支，但截至 head `9c37ed068cb4cd7fe1f0f90175583a903e205bc1`，Actions API 对该 SHA 的 PR workflow runs 和 check-runs 均为空。集成可读取 Actions、重跑旧失败 job，但没有 workflow_dispatch 写入能力；旧 SHA 的运行结果不作为新代码验收证据。该触发限制不停止产品实现，继续按计划完成代码审查、测试覆盖和独立模块工作。
+- 未执行 Cloudflare Remote Dev、远程 D1、KDF 或正式部署。

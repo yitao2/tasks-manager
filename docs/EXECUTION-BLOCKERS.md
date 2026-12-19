@@ -299,3 +299,21 @@
 - 推荐处理：由仓库持有人从本地分支执行一次空提交并 push，触发 PR synchronize 工作流。建议 commit message：`ci: 触发当前 PR 验收`。
 - 安全边界：空提交只触发 PR CI；POC PR job 只运行本地构建、D1 与浏览器 smoke。远程 KDF、远程 D1 和正式部署仍不会由 PR 事件执行，必须另行授权和 workflow_dispatch 确认。
 - 关闭条件：当前 head 的 Product Core、Rustfmt、Product Worker 和 POC 本地验收均产生对应 run，并逐项检查结果与日志。
+
+
+### BLK-023：正式 API 模块未纳入 Topcoat Router 发现树（代码已调整，等待 smoke）
+
+- 等级：B1（正式 Worker API 路由注册风险）
+- 发现方式：按 BLK-020 的 UI 路由发现故障对全部 `#[route]` 模块进行结构审查。
+- 原结构：`module_router!().discover()` 位于 `crate::app`；统计、通知、组织、任务写入与任务读取 API 模块定义在 crate 根，与 Router root 不构成父子模块关系。
+- 修复：在 `app.rs` 中以 `#[path = "..."] pub mod ...;` 将 `analytics_api`、`notification_api`、`organization_api`、`task_api`、`task_read_api` 纳入 app 子树；在 `lib.rs` 重导出这些模块，保持 crate 级公开模块路径。
+- 回归：`ui-smoke.sh` 对团队、项目、个人统计、通知、任务查询和直属上级 API 发起未认证请求，要求由 handler 返回 401，防止路由未发现时的 404 被漏过。
+- 提交：`2522a8a5722e95711093aabc24b1e50426d1b1c5`、`9c37ed068cb4cd7fe1f0f90175583a903e205bc1`。
+- 状态：尚无新 head CI；必须等待 Rustfmt、Product Core、Product Worker 本地 Wrangler smoke 通过后关闭。无远程部署或 KDF 操作。
+
+### BLK-022 更新：新 head CI 触发
+
+- 旧记录中的 head 已过时。最新核查 head 为 `9c37ed068cb4cd7fe1f0f90175583a903e205bc1`，PR #1 仍 open + Draft。
+- 该 SHA 的 PR workflow runs 与 check-runs 均为空；旧 head `8328fb8` 的成功/失败不能证明当前代码。
+- GitHub 集成支持读取 Actions 和重跑已有失败 job，但没有 workflow_dispatch 写入动作；通过集成提交/更新分支不会在当前连接下产生 PR synchronize 运行。
+- 这不是停止实现的理由：继续完成代码审查、补齐测试与独立工作；真正的当前 SHA CI 验收仍需要一次由仓库原生 Git push 产生的 PR synchronize 事件。

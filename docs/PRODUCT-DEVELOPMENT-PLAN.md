@@ -684,3 +684,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 直属上级维护 UI 仅在当前用户具有全局 `user:change_manager` 直接权限时展示，调用既有 PATCH API；变更原因必填，最终由服务端环检测与原子审计。
 - 账号创建区域明确保持关闭：正式账号创建 HTTP 路由、密码签发和首次改密尚未完成，必须等待 KDF/认证门禁，不使用模拟身份或弱哈希。
 - 新增 UI smoke 断言覆盖管理页 SSR 容器、成员目录、角色授予/撤销、代理授权和直属上级 API 接线。当前仅完成 UI/API 接线，尚待最新 head CI 与真实 Session 浏览器 E2E 验证。
+
+
+### 10.23 2026-12-19 API 路由发现树复核与修复
+
+- 按照 Topcoat `module_router!().discover()` 的模块边界复核正式 Worker 路由。此前 `analytics_api`、`notification_api`、`organization_api`、`task_api`、`task_read_api` 定义在 crate 根，与位于 `app` 的 Router root 不构成父子模块关系；UI 曾出现同类 `module path must be under module router's root` 故障，因此这属于正式 API 路由注册的高风险结构问题。
+- 已将五个 API 模块通过路径模块声明纳入 `app` 子树，并在 crate 根重导出模块以保持现有公开访问路径；每个新增公开模块和重导出均有中文 Rustdoc。
+- 扩展 `ui-smoke.sh`：未认证 GET/POST/PATCH API 应到达对应 handler 并返回 401；若路由未注册而返回 404，smoke 必须失败。覆盖团队、项目、个人统计、通知、任务查询及直属上级 API。
+- 提交：`2522a8a5722e95711093aabc24b1e50426d1b1c5`（路由模块纳入发现树与 smoke）、`9c37ed068cb4cd7fe1f0f90175583a903e205bc1`（补充重导出 Rustdoc）。
+- 该结构修复尚无最新 head 的 Product Core / Product Worker / Rustfmt 运行证据；不能提前标记路由 smoke 通过。未执行 Cloudflare 远程测试或部署。
