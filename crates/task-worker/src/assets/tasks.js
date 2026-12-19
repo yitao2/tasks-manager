@@ -1916,6 +1916,8 @@ if (adminManagement) {
   });
   roleRevokeButton.addEventListener("click", async () => {
     if (!roleForm.reportValidity()) return;
+    roleGrantButton.disabled = true;
+    roleRevokeButton.disabled = true;
     try {
       await postDirectoryJson("/api/roles/revoke", {
         target_user_id: Number(roleTargetUser.value),
@@ -1987,6 +1989,8 @@ if (adminManagement) {
     const managerId = managerNewManager.value === "__clear__"
       ? null
       : Number(managerNewManager.value);
+    const submitButton = form.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
     try {
       await managementPatch(`/api/users/${encodeURIComponent(targetId)}/manager`, {
         manager_id: managerId,
@@ -1997,6 +2001,8 @@ if (adminManagement) {
       await refreshManagerTargets();
     } catch (error) {
       managementStatus(managerMessage, error instanceof Error ? error.message : "直属上级调整失败。", error?.status === 401 ? "warning" : "error");
+    } finally {
+      submitButton.disabled = false;
     }
   });
 
