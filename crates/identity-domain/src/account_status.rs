@@ -94,7 +94,6 @@ pub fn decide_account_status_change(
     if actor.user_id <= 0
         || target.user_id <= 0
         || target.auth_version < 0
-        || target.active_system_admin_count == 0 && target.is_system_admin
     {
         return Err(AccountStatusPolicyError::InvalidIdentifier);
     }
@@ -110,7 +109,10 @@ pub fn decide_account_status_change(
             UserStatus::Disabled => return Ok(None),
             UserStatus::Archived => return Err(AccountStatusPolicyError::TargetArchived),
             UserStatus::Pending | UserStatus::Active => {
-                if target.is_system_admin && target.active_system_admin_count <= 1 {
+                if target.status == UserStatus::Active
+                    && target.is_system_admin
+                    && target.active_system_admin_count <= 1
+                {
                     return Err(AccountStatusPolicyError::LastSystemAdmin);
                 }
                 UserStatus::Disabled
@@ -236,6 +238,23 @@ mod tests {
             decide_account_status_change(admin(), target, AccountStatusAction::Disable),
             Err(AccountStatusPolicyError::LastSystemAdmin)
         );
+    }
+
+    #[test]
+    fn enabling_disabled_last_system_admin_is_allowed() {
+        let target = AccountStatusTarget {
+            status: UserStatus::Disabled,
+            is_system_admin: true,
+            active_system_admin_count: 0,
+            ..member_target()
+        };
+        let change =
+            decide_account_status_change(admin(), target, AccountStatusAction::Enable)
+                .unwrap()
+                .unwrap();
+
+        assert_eq!(change.new_status, UserStatus::Active);
+        assert_eq!(change.new_auth_version, 5);
     }
 
     #[test]

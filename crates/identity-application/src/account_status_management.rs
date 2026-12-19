@@ -152,7 +152,8 @@ mod tests {
         saved: RefCell<Option<AccountStatusChange>>,
         load_calls: Cell<u32>,
         save_calls: Cell<u32>,
-        error: Option<AccountStatusRepositoryError>,
+        load_error: Option<AccountStatusRepositoryError>,
+        save_error: Option<AccountStatusRepositoryError>,
     }
 
     impl AccountStatusRepository for FakeRepository {
@@ -162,7 +163,7 @@ mod tests {
             _target_user_id: i64,
         ) -> Result<AccountStatusContext, AccountStatusRepositoryError> {
             self.load_calls.set(self.load_calls.get() + 1);
-            if let Some(error) = self.error {
+            if let Some(error) = self.save_error {
                 return Err(error);
             }
             Ok(self.context)
@@ -174,7 +175,7 @@ mod tests {
             _now: i64,
         ) -> Result<(), AccountStatusRepositoryError> {
             self.save_calls.set(self.save_calls.get() + 1);
-            if let Some(error) = self.error {
+            if let Some(error) = self.load_error {
                 return Err(error);
             }
             *self.saved.borrow_mut() = Some(change);
@@ -206,7 +207,8 @@ mod tests {
             saved: RefCell::new(None),
             load_calls: Cell::new(0),
             save_calls: Cell::new(0),
-            error: None,
+            load_error: None,
+            save_error: None,
         }
     }
 
@@ -279,7 +281,7 @@ mod tests {
     #[test]
     fn storage_conflict_is_reported_without_claiming_success() {
         let mut repo = repository();
-        repo.error = Some(AccountStatusRepositoryError::Conflict);
+        repo.save_error = Some(AccountStatusRepositoryError::Conflict);
         let mut service = AccountStatusManagementService::new(repo);
         assert_eq!(
             block_on(service.change_status(1, 7, AccountStatusAction::Disable, 10_000)),
