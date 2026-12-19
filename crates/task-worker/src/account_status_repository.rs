@@ -88,7 +88,9 @@ impl AccountStatusRepository for D1AccountStatusRepository<'_> {
             .map_err(|_| AccountStatusRepositoryError::Unavailable)?
             .ok_or(AccountStatusRepositoryError::Unavailable)?;
 
-        let target_id = row.target_id.ok_or(AccountStatusRepositoryError::NotFound)?;
+        let target_id = row
+            .target_id
+            .ok_or(AccountStatusRepositoryError::NotFound)?;
         let target_status = row
             .target_status
             .as_deref()
