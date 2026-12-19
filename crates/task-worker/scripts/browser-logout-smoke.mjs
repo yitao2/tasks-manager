@@ -250,6 +250,7 @@ try {
       const panel = pageToCreate.locator(".task-create-panel");
       await panel.waitFor({ state: "visible" });
       const teamSelect = panel.locator('select[name="team_id"]');
+      await teamSelect.locator('option[value="910000101"]').waitFor({ state: "attached" });
       await teamSelect.selectOption("910000101");
       const assigneeSelect = panel.locator('select[name="assignee_id"]');
       if (assigneeId == null) {
