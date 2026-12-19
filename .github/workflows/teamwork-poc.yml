@@ -148,9 +148,42 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          # Record every curl invocation so a fail-fast exit cannot hide the
+          # specific HTTP 404 probe that terminated the POC smoke sequence.
+          curl_trace_dir="$RUNNER_TEMP/teamwork-curl-trace"
+          mkdir -p "$curl_trace_dir"
+          export TEAMWORK_REAL_CURL="$(command -v curl)"
+          export CURL_TRACE_FILE="$curl_trace_dir/curl-trace.log"
+          cat > "$curl_trace_dir/curl" <<'CURL_TRACE'
+          #!/usr/bin/env bash
+          {
+            printf '[curl]'
+            printf ' %q' "$@"
+            printf '\n'
+          } >> "$CURL_TRACE_FILE"
+          set +e
+          "$TEAMWORK_REAL_CURL" "$@"
+          curl_status=$?
+          printf '[curl exit=%s]\n' "$curl_status" >> "$CURL_TRACE_FILE"
+          exit "$curl_status"
+          CURL_TRACE
+          chmod 700 "$curl_trace_dir/curl"
+          export PATH="$curl_trace_dir:$PATH"
+
           npm run dev -- --ip 127.0.0.1 --port 8788 > /tmp/teamwork-poc-wrangler.log 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          cleanup_smoke() {
+            local exit_status=$?
+            if [[ "$exit_status" -ne 0 && -f "$CURL_TRACE_FILE" ]]; then
+              echo "curl invocation trace (including HTTP statuses and exit codes):" >&2
+              cat "$CURL_TRACE_FILE" >&2 || true
+            fi
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+            return "$exit_status"
+          }
+          trap cleanup_smoke EXIT
 
           for attempt in $(seq 1 60); do
             if curl --silent --fail --max-time 5 http://127.0.0.1:8788/ > /tmp/teamwork-poc-home.html; then
