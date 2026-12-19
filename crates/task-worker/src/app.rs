@@ -319,6 +319,8 @@ pub struct DelegationView {
     pub revoked_at: Option<i64>,
     /// 创建时间，UTC Unix 毫秒。
     pub created_at: i64,
+    /// 当前 Session 用户是否为该授权的被代理人（可撤销方）。
+    pub can_revoke: bool,
     /// 当前时刻是否有效。
     pub is_active: bool,
 }
@@ -379,6 +381,7 @@ pub async fn list_delegations(cx: &Cx) -> Result<(StatusCode, Json<DelegationLis
                         expires_at: record.expires_at,
                         revoked_at: record.revoked_at,
                         created_at: record.created_at,
+                        can_revoke: session.user_id == record.delegator_id,
                         is_active: record.revoked_at.is_none()
                             && record.starts_at <= now
                             && now < record.expires_at,

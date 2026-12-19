@@ -1805,7 +1805,7 @@ if (adminManagement) {
       detail.className = "history-meta";
       detail.textContent = `被代理人 #${delegation.delegator_id} → 代理人 #${delegation.delegatee_id} · ${new Date(Number(delegation.starts_at)).toLocaleString("zh-CN")} 至 ${new Date(Number(delegation.expires_at)).toLocaleString("zh-CN")} · ${delegation.is_active ? "生效中" : delegation.revoked_at != null ? "已撤销" : "未生效/已到期"}`;
       item.append(heading, detail);
-      if (delegation.revoked_at == null) {
+      if (delegation.revoked_at == null && (delegation.can_revoke || isSystemAdmin())) {
         const revokeButton = document.createElement("button");
         revokeButton.type = "button";
         revokeButton.className = "directory-action";
