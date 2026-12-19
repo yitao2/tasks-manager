@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
-const [baseUrl, adminToken, memberToken] = process.argv.slice(2);
+const [baseUrl, adminToken, memberToken, membershipManagerToken] = process.argv.slice(2);
 assert.ok(baseUrl, "必须传入本地 Wrangler Worker URL");
 assert.ok(adminToken, "必须传入仅供本地 smoke 的管理员 Session Token");
 assert.ok(memberToken, "必须传入独立的成员通知隔离 Session Token");
+assert.ok(membershipManagerToken, "必须传入独立的团队经理成员管理 Session Token");
 assert.equal(new URL(baseUrl).hostname, "localhost", "浏览器 smoke 必须使用 Secure Cookie 可信的 localhost origin");
 
 async function seedSessionCookie(context, page, token, identity) {
@@ -124,6 +125,28 @@ try {
       status: 200,
       body: { ok: true, error: null, unread_count: 2 },
     }, "跨用户已读请求不得改变管理员未读数量");
+
+    const unauthorizedTeamMutation = await memberPage.evaluate(async () => {
+      const response = await fetch("/api/teams/910000201/members/910000006", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+      });
+      return { status: response.status, body: await response.json() };
+    });
+    assert.equal(unauthorizedTeamMutation.status, 403,
+      "普通成员不能管理团队成员关系");
+    assert.equal(unauthorizedTeamMutation.body.error, "permission_denied");
+
+    const unauthorizedProjectMutation = await memberPage.evaluate(async () => {
+      const response = await fetch("/api/projects/910000203/members/910000006", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+      });
+      return { status: response.status, body: await response.json() };
+    });
+    assert.equal(unauthorizedProjectMutation.status, 403,
+      "普通成员不能管理项目成员关系");
+    assert.equal(unauthorizedProjectMutation.body.error, "permission_denied");
     assert.deepEqual(memberPageErrors, []);
   } finally {
     await memberContext.close();
@@ -157,6 +180,211 @@ try {
     { waitUntil: "domcontentloaded" },
   );
   assert.equal(adminPageResponse?.status(), 200, "返回管理员页面后仍必须保持有效 Session");
+
+  // 使用真实 TeamManager/ProjectLeader Scope Session 验证团队与项目成员管理 UI/API。
+  const membershipTeamId = 910000201;
+  const foreignTeamId = 910000202;
+  const membershipProjectId = 910000203;
+  const membershipTargetId = 910000006;
+  const membershipOutsiderId = 910000007;
+  const membershipTargetName = "成员管理验收直属下级";
+  const managerContext = await browser.newContext();
+  try {
+    const managerPage = await managerContext.newPage();
+    const managerPageErrors = [];
+    managerPage.on("pageerror", (error) => managerPageErrors.push(error.message));
+    await seedSessionCookie(managerContext, managerPage, membershipManagerToken, "团队经理");
+
+    const managementPageResponse = await managerPage.goto(
+      new URL("/admin/users", baseUrl).href,
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.equal(managementPageResponse?.status(), 200,
+      "团队经理必须能够打开组织成员管理页面");
+    await managerPage.waitForFunction(({ teamId, projectId }) => {
+      const teamScope = document.querySelector("#team-membership-scope");
+      const projectScope = document.querySelector("#project-membership-scope");
+      return teamScope && projectScope
+        && Array.from(teamScope.options).some((option) => option.value === String(teamId))
+        && Array.from(projectScope.options).some((option) => option.value === String(projectId))
+        && !document.querySelector("#team-membership-panel")?.hidden
+        && !document.querySelector("#project-membership-panel")?.hidden;
+    }, { teamId: membershipTeamId, projectId: membershipProjectId });
+
+    await managerPage.locator("#team-membership-scope").selectOption(String(membershipTeamId));
+    await managerPage.waitForFunction((targetId) =>
+      Array.from(document.querySelector("#team-membership-candidate")?.options ?? [])
+        .some((option) => option.value === String(targetId)),
+    membershipTargetId);
+    const teamCandidateIds = await managerPage.locator("#team-membership-candidate").locator("option")
+      .evaluateAll((options) => options.map((option) => Number(option.value)).filter(Number.isFinite));
+    assert.ok(teamCandidateIds.includes(membershipTargetId),
+      "团队候选列表必须包含当前经理的直属下级");
+    assert.ok(!teamCandidateIds.includes(membershipOutsiderId),
+      "团队候选列表不得包含非直属下级");
+
+    await managerPage.locator("#team-membership-candidate").selectOption(String(membershipTargetId));
+    const [teamAddResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname ===
+          `/api/teams/${membershipTeamId}/members/${membershipTargetId}`
+        && response.request().method() === "PUT"),
+      managerPage.locator("#team-membership-add-button").click(),
+    ]);
+    assert.equal(teamAddResponse.status(), 200, "直属下级加入团队必须成功");
+    const teamAddBody = await teamAddResponse.json();
+    assert.equal(teamAddBody.ok, true);
+    assert.equal(teamAddBody.status, "active");
+    await managerPage.waitForFunction((displayName) =>
+      document.querySelector("#team-membership-list")?.textContent?.includes(displayName),
+    membershipTargetName);
+
+    const nonDirectResponse = await managerPage.evaluate(async ({ teamId, userId }) => {
+      const response = await fetch(`/api/teams/${teamId}/members/${userId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+      });
+      return { status: response.status, body: await response.json() };
+    }, { teamId: membershipTeamId, userId: membershipOutsiderId });
+    assert.equal(nonDirectResponse.status, 404,
+      "经理不得将非直属下级加入授权团队");
+    assert.equal(nonDirectResponse.body.error, "membership_not_found");
+
+    const foreignTeamResponse = await managerPage.evaluate(async ({ teamId, userId }) => {
+      const response = await fetch(`/api/teams/${teamId}/members/${userId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+      });
+      return { status: response.status, body: await response.json() };
+    }, { teamId: foreignTeamId, userId: membershipOutsiderId });
+    assert.equal(foreignTeamResponse.status, 403,
+      "团队经理不得管理未授权的其他团队");
+    assert.equal(foreignTeamResponse.body.error, "permission_denied");
+
+    await managerPage.reload({ waitUntil: "domcontentloaded" });
+    await managerPage.waitForFunction(({ teamId, projectId }) => {
+      const teamScope = document.querySelector("#team-membership-scope");
+      const projectScope = document.querySelector("#project-membership-scope");
+      return Array.from(teamScope?.options ?? []).some((option) => option.value === String(teamId))
+        && Array.from(projectScope?.options ?? []).some((option) => option.value === String(projectId));
+    }, { teamId: membershipTeamId, projectId: membershipProjectId });
+    await managerPage.locator("#project-membership-scope").selectOption(String(membershipProjectId));
+    await managerPage.waitForFunction((targetId) =>
+      Array.from(document.querySelector("#project-membership-candidate")?.options ?? [])
+        .some((option) => option.value === String(targetId)),
+    membershipTargetId);
+    await managerPage.locator("#project-membership-candidate").selectOption(String(membershipTargetId));
+    const [projectAddResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname ===
+          `/api/projects/${membershipProjectId}/members/${membershipTargetId}`
+        && response.request().method() === "PUT"),
+      managerPage.locator("#project-membership-add-button").click(),
+    ]);
+    assert.equal(projectAddResponse.status(), 200, "项目负责人加入团队内成员必须成功");
+    assert.equal((await projectAddResponse.json()).status, "active");
+    await managerPage.waitForFunction((displayName) =>
+      document.querySelector("#project-membership-list")?.textContent?.includes(displayName),
+    membershipTargetName);
+
+    // Project removal revokes its role; rejoining the project must not restore that role.
+    managerPage.on("dialog", async (dialog) => {
+      if (dialog.type() === "confirm") await dialog.accept();
+      else await dialog.dismiss();
+    });
+    const projectTargetRow = managerPage.locator("#project-membership-list li")
+      .filter({ hasText: membershipTargetName });
+    const [projectRemoveResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname ===
+          `/api/projects/${membershipProjectId}/members/${membershipTargetId}`
+        && response.request().method() === "DELETE"),
+      projectTargetRow.locator("button").click(),
+    ]);
+    assert.equal(projectRemoveResponse.status(), 200, "项目成员移除必须成功");
+    assert.equal((await projectRemoveResponse.json()).status, "inactive");
+    await managerPage.waitForFunction((targetId) =>
+      Array.from(document.querySelector("#project-membership-list")?.querySelectorAll("li") ?? [])
+        .every((item) => !item.textContent?.includes(String(targetId))),
+    membershipTargetId);
+    await managerPage.waitForFunction((targetId) =>
+      Array.from(document.querySelector("#project-membership-candidate")?.options ?? [])
+        .some((option) => option.value === String(targetId)),
+    membershipTargetId);
+
+    await managerPage.locator("#project-membership-candidate").selectOption(String(membershipTargetId));
+    const [projectRejoinResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname ===
+          `/api/projects/${membershipProjectId}/members/${membershipTargetId}`
+        && response.request().method() === "PUT"),
+      managerPage.locator("#project-membership-add-button").click(),
+    ]);
+    assert.equal(projectRejoinResponse.status(), 200, "项目成员关系可重新加入");
+    assert.equal((await projectRejoinResponse.json()).status, "active");
+    await managerPage.waitForFunction((displayName) =>
+      document.querySelector("#project-membership-list")?.textContent?.includes(displayName),
+    membershipTargetName);
+
+    // Team removal must cascade into child project membership and revoke both Scope roles.
+    const teamTargetRow = managerPage.locator("#team-membership-list li")
+      .filter({ hasText: membershipTargetName });
+    const [teamRemoveResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname ===
+          `/api/teams/${membershipTeamId}/members/${membershipTargetId}`
+        && response.request().method() === "DELETE"),
+      teamTargetRow.locator("button").click(),
+    ]);
+    assert.equal(teamRemoveResponse.status(), 200, "团队成员移除必须成功");
+    assert.equal((await teamRemoveResponse.json()).status, "inactive");
+    await managerPage.waitForFunction((targetId) =>
+      Array.from(document.querySelector("#team-membership-list")?.querySelectorAll("li") ?? [])
+        .every((item) => !item.textContent?.includes(String(targetId))),
+    membershipTargetId);
+
+    await managerPage.reload({ waitUntil: "domcontentloaded" });
+    await managerPage.waitForFunction(({ teamId, projectId }) =>
+      Array.from(document.querySelector("#team-membership-scope")?.options ?? [])
+        .some((option) => option.value === String(teamId))
+      && Array.from(document.querySelector("#project-membership-scope")?.options ?? [])
+        .some((option) => option.value === String(projectId)),
+    { teamId: membershipTeamId, projectId: membershipProjectId });
+    assert.ok(
+      !(await managerPage.locator("#project-membership-list").innerText()).includes(membershipTargetName),
+      "移出团队后，目标用户不得继续出现在项目成员列表",
+    );
+
+    await managerPage.locator("#team-membership-scope").selectOption(String(membershipTeamId));
+    await managerPage.waitForFunction((targetId) =>
+      Array.from(document.querySelector("#team-membership-candidate")?.options ?? [])
+        .some((option) => option.value === String(targetId)),
+    membershipTargetId);
+    await managerPage.locator("#team-membership-candidate").selectOption(String(membershipTargetId));
+    const [teamRejoinResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname ===
+          `/api/teams/${membershipTeamId}/members/${membershipTargetId}`
+        && response.request().method() === "PUT"),
+      managerPage.locator("#team-membership-add-button").click(),
+    ]);
+    assert.equal(teamRejoinResponse.status(), 200, "团队成员关系可重新加入");
+    assert.equal((await teamRejoinResponse.json()).status, "active");
+    await managerPage.waitForFunction((displayName) =>
+      document.querySelector("#team-membership-list")?.textContent?.includes(displayName),
+    membershipTargetName);
+    await managerPage.waitForFunction((targetId) =>
+      Array.from(document.querySelector("#project-membership-candidate")?.options ?? [])
+        .some((option) => option.value === String(targetId)),
+    membershipTargetId);
+    assert.ok(
+      !(await managerPage.locator("#project-membership-list").innerText()).includes(membershipTargetName),
+      "重新加入团队不得自动恢复历史项目成员关系",
+    );
+    assert.deepEqual(managerPageErrors, []);
+  } finally {
+    await managerContext.close();
+  }
 
   // 管理员具备 audit:export；筛选导出应下载真实 CSV 文件而不是返回 JSON 错误。
   const auditExportButton = page.locator("#audit-export-button");

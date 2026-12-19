@@ -142,6 +142,50 @@ statements.push(
 );
 fs.writeFileSync(path.join(stateDir, "smoke-browser-member.token"), browserMemberSession.token);
 
+// Team/project membership E2E uses synthetic BusinessApi identities, never a password KDF.
+const membershipTeamId = 910000201;
+const foreignTeamId = 910000202;
+const membershipProjectId = 910000203;
+const membershipManager = { id: 910000005, username: "smoke-membership-manager", displayName: "成员管理验收经理" };
+const membershipDirectReport = { id: 910000006, username: "smoke-membership-direct", displayName: "成员管理验收直属下级" };
+const membershipNonDirectReport = { id: 910000007, username: "smoke-membership-outsider", displayName: "成员管理验收非直属用户" };
+for (const user of [membershipManager, membershipDirectReport, membershipNonDirectReport]) {
+  const managerId = user.id === membershipManager.id
+    ? actors[0].id
+    : user.id === membershipDirectReport.id
+      ? membershipManager.id
+      : actors[0].id;
+  statements.push(
+    "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, manager_id, auth_version, created_at, updated_at) VALUES (" +
+      user.id + ", " + quote(user.username) + ", " + quote(user.username) + ", " +
+      quote(user.displayName) + ", 'local-smoke-only-not-a-password-hash', 'active', 0, " +
+      managerId + ", 0, " + now + ", " + now + ")",
+  );
+}
+statements.push(
+  "INSERT INTO teams (id, team_key, name, status, created_by, created_at, updated_at) VALUES " +
+    "(" + membershipTeamId + ", 'membership-smoke-team', '成员管理验收团队', 'active', " + actors[0].id + ", " + now + ", " + now + "), " +
+    "(" + foreignTeamId + ", 'membership-smoke-foreign-team', '成员管理验收无权团队', 'active', " + actors[0].id + ", " + now + ", " + now + ")",
+  "INSERT INTO projects (id, team_id, project_key, name, status, created_by, created_at, updated_at) VALUES (" +
+    membershipProjectId + ", " + membershipTeamId + ", 'membership-smoke-project', '成员管理验收项目', 'active', " +
+    actors[0].id + ", " + now + ", " + now + ")",
+  "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (" +
+    membershipTeamId + ", " + membershipManager.id + ", 'active', " + now + ", " + actors[0].id + ")",
+  "INSERT INTO project_members (project_id, user_id, status, joined_at, joined_by) VALUES (" +
+    membershipProjectId + ", " + membershipManager.id + ", 'active', " + now + ", " + actors[0].id + ")",
+  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES " +
+    "(" + membershipManager.id + ", 7, 'team', " + membershipTeamId + ", " + actors[0].id + ", " + now + "), " +
+    "(" + membershipManager.id + ", 5, 'project', " + membershipProjectId + ", " + actors[0].id + ", " + now + "), " +
+    "(" + membershipDirectReport.id + ", 4, 'team', " + membershipTeamId + ", " + actors[0].id + ", " + now + "), " +
+    "(" + membershipDirectReport.id + ", 6, 'project', " + membershipProjectId + ", " + actors[0].id + ", " + now + ")",
+);
+const membershipManagerSession = tokenFor(0x48);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    membershipManager.id + ", X'" + membershipManagerSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")",
+);
+fs.writeFileSync(path.join(stateDir, "smoke-membership-manager.token"), membershipManagerSession.token);
+
 const expired = tokenFor(0x43);
 statements.push(
   "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
@@ -923,9 +967,73 @@ done
 
 browser_admin_token="$(cat "$state_dir/smoke-browser-admin.token")"
 browser_member_token="$(cat "$state_dir/smoke-browser-member.token")"
+browser_membership_manager_token="$(cat "$state_dir/smoke-membership-manager.token")"
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 browser_base_url="http://localhost:${port}"
-node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token"
+node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token"
 
-echo "Topcoat SSR routes, hashed CSS/JS assets and authenticated browser logout passed local Wrangler smoke tests."
+membership_snapshot_sql="$(cat <<'SQL'
+SELECT json_object(
+    'team_membership', json((SELECT json_object(
+        'status', status, 'joined_by', joined_by, 'left_at', left_at, 'left_by', left_by
+    ) FROM team_members WHERE team_id = 910000201 AND user_id = 910000006)),
+    'project_membership', json((SELECT json_object(
+        'status', status, 'joined_by', joined_by, 'left_at', left_at, 'left_by', left_by
+    ) FROM project_members WHERE project_id = 910000203 AND user_id = 910000006)),
+    'scope_roles', json((SELECT json_group_array(json_object(
+        'role_id', role_id, 'scope_type', scope_type, 'scope_id', scope_id,
+        'revoked_at', revoked_at, 'revoked_by', revoked_by
+    )) FROM (SELECT * FROM user_roles WHERE user_id = 910000006 ORDER BY scope_type, role_id))),
+    'membership_audit', json((SELECT json_group_array(json_object(
+        'action', action, 'target_id', target_id
+    )) FROM (SELECT * FROM audit_logs
+        WHERE json_extract(metadata_json, '$.user_id') = 910000006
+          AND action IN ('team.member_added', 'team.member_removed',
+                         'project.member_added', 'project.member_removed')
+        ORDER BY id)))
+) AS snapshot;
+SQL
+)"
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --command "$membership_snapshot_sql" --json > "$state_dir/membership-lifecycle.json"
+node - "$state_dir/membership-lifecycle.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const parsed = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const batches = Array.isArray(parsed) ? parsed : [parsed];
+const rows = batches.flatMap((batch) => batch.results ?? []);
+const raw = rows[0]?.snapshot;
+assert.equal(typeof raw, "string", "Membership lifecycle snapshot must return JSON text.");
+const snapshot = JSON.parse(raw);
+
+assert.equal(snapshot.team_membership.status, "active", "Direct report must be rejoined to the team.");
+assert.equal(snapshot.team_membership.joined_by, 910000005);
+assert.equal(snapshot.team_membership.left_at, null);
+assert.equal(snapshot.team_membership.left_by, null);
+assert.equal(snapshot.project_membership.status, "inactive",
+  "Rejoining a team must not restore the removed project membership.");
+assert.ok(snapshot.project_membership.left_at != null);
+assert.equal(snapshot.project_membership.left_by, 910000005);
+assert.deepEqual(
+  snapshot.scope_roles.map(({ role_id, scope_type, scope_id, revoked_by }) =>
+    ({ role_id, scope_type, scope_id, revoked_by })),
+  [
+    { role_id: 4, scope_type: "team", scope_id: 910000201, revoked_by: 910000005 },
+    { role_id: 6, scope_type: "project", scope_id: 910000203, revoked_by: 910000005 },
+  ],
+  "Old team/project role grants must remain revoked after membership is restored.",
+);
+assert.ok(snapshot.scope_roles.every((role) => role.revoked_at != null));
+const auditCounts = snapshot.membership_audit.reduce((counts, item) => {
+  counts[item.action] = (counts[item.action] ?? 0) + 1;
+  return counts;
+}, {});
+assert.deepEqual(auditCounts, {
+  "team.member_added": 2,
+  "project.member_added": 2,
+  "project.member_removed": 2,
+  "team.member_removed": 1,
+}, "Join, leave, project cascade, and rejoin must each be audited exactly once.");
+NODE
+
+echo "Topcoat SSR routes, browser Session E2E and team/project membership lifecycle passed local Wrangler smoke tests."
