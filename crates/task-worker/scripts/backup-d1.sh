@@ -163,7 +163,10 @@ MANIFEST
 chmod 600 "$manifest_tmp"
 
 mv -- "$encrypted_sql" "$final_sql"
-mv -- "$manifest_tmp" "$final_manifest"
+if ! mv -- "$manifest_tmp" "$final_manifest"; then
+  rm -f -- "$final_sql"
+  die "无法写入备份 manifest；已删除本次密文产物。"
+fi
 rm -f -- "$plain_sql"
 
 printf '\n备份完成：\n'
