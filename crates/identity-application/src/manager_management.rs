@@ -33,7 +33,7 @@ pub trait ManagerChangeRepository {
         user_id: i64,
         expected_manager_id: Option<i64>,
         new_manager_id: Option<i64>,
-        reason: Option<&str>,
+        reason: &str,
         now: i64,
     ) -> Result<(), ManagerChangeRepositoryError>;
 }
@@ -45,6 +45,8 @@ pub enum ManagerChangeError {
     InvalidIdentifier,
     /// 操作者没有全局直属上级管理权限。
     Forbidden,
+    /// 直属上级发生实际变更时缺少有效原因或原因超过 500 个 UTF-8 字节。
+    InvalidReason,
     /// 授权仓储返回的用户身份与当前操作者不一致。
     InvalidAuthorizationContext,
     /// 目标用户、直属上级或现有汇报关系无效。
@@ -114,6 +116,15 @@ where
                 ))?;
         if expected_manager_id == new_manager_id {
             return Ok(());
+        }
+
+        // 实际变更必须提供经过去空白处理且不超过 500 字节的审计原因。
+        let reason = reason
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or(ManagerChangeError::InvalidReason)?;
+        if reason.len() > 500 {
+            return Err(ManagerChangeError::InvalidReason);
         }
 
         self.manager_repository
@@ -189,7 +200,7 @@ mod tests {
             user_id: i64,
             expected_manager_id: Option<i64>,
             new_manager_id: Option<i64>,
-            reason: Option<&str>,
+            reason: &str,
             now: i64,
         ) -> Result<(), ManagerChangeRepositoryError> {
             if let Some(error) = self.error {
@@ -200,7 +211,7 @@ mod tests {
                 user_id,
                 expected_manager_id,
                 new_manager_id,
-                reason.map(str::to_owned),
+                Some(reason.to_owned()),
                 now,
             ));
             Ok(())
@@ -237,6 +248,20 @@ mod tests {
         ])
     }
 
+    type AdminService = ManagerChangeService<FakeAuthorizationRepository, FakeManagerRepository>;
+
+    fn admin_service() -> AdminService {
+        ManagerChangeService::new(
+            FakeAuthorizationRepository {
+                snapshot: admin_authorization(),
+            },
+            FakeManagerRepository {
+                graph: graph(),
+                ..Default::default()
+            },
+        )
+    }
+
     fn block_on<F: Future>(future: F) -> F::Output {
         let mut context = Context::from_waker(Waker::noop());
         let mut future = std::pin::pin!(future);
@@ -246,6 +271,59 @@ mod tests {
                 Poll::Pending => std::thread::yield_now(),
             }
         }
+    }
+
+    #[test]
+    fn actual_manager_change_requires_a_non_blank_audit_reason() {
+        for reason in [None, Some(""), Some(" \t\n ")] {
+            let mut service = admin_service();
+            assert_eq!(
+                block_on(service.change(1, 5, Some(2), reason, 500)),
+                Err(ManagerChangeError::InvalidReason)
+            );
+            assert!(service.manager_repository.change.is_none());
+        }
+    }
+
+    #[test]
+    fn manager_change_trims_reason_and_accepts_exactly_500_utf8_bytes() {
+        let mut service = admin_service();
+        let reason = format!("  {}  ", "a".repeat(500));
+        block_on(service.change(1, 5, Some(2), Some(&reason), 500))
+            .expect("500 字节的有效原因应被接受");
+        assert_eq!(
+            service.manager_repository.change.as_ref().unwrap().4,
+            Some("a".repeat(500))
+        );
+    }
+
+    #[test]
+    fn manager_change_rejects_reason_over_500_utf8_bytes() {
+        let mut service = admin_service();
+        let reason = "a".repeat(501);
+        assert_eq!(
+            block_on(service.change(1, 5, Some(2), Some(&reason), 500)),
+            Err(ManagerChangeError::InvalidReason)
+        );
+        assert!(service.manager_repository.change.is_none());
+    }
+
+    #[test]
+    fn manager_change_counts_multibyte_reason_by_utf8_bytes() {
+        let mut accepted = admin_service();
+        let exactly_500_bytes = format!("{}ab", "中".repeat(166));
+        assert_eq!(exactly_500_bytes.len(), 500);
+        block_on(accepted.change(1, 5, Some(2), Some(&exactly_500_bytes), 500))
+            .expect("多字节原因恰好 500 字节应被接受");
+
+        let mut rejected = admin_service();
+        let over_500_bytes = "中".repeat(167);
+        assert_eq!(over_500_bytes.len(), 501);
+        assert_eq!(
+            block_on(rejected.change(1, 5, Some(2), Some(&over_500_bytes), 500)),
+            Err(ManagerChangeError::InvalidReason)
+        );
+        assert!(rejected.manager_repository.change.is_none());
     }
 
     #[test]

@@ -263,14 +263,14 @@ impl TaskPolicy for D1TaskPolicy<'_> {
             authorization.delegated_by("task:manage", team_scope)
         };
         let is_manager = grants.is_team_member != 0 && grants.can_manage_team != 0;
-        let is_assignee = task.status != TaskStatus::Review
-            && grants.is_assignee != 0
-            && has_task_scope_membership(
-                grants.is_team_member,
-                grants.is_project_member,
-                task.project_id.is_some(),
-            )
-            && grants.can_update_own != 0;
+        let is_assignee = can_assignee_update_task(
+            task.status,
+            grants.is_assignee,
+            grants.is_team_member,
+            grants.is_project_member,
+            grants.can_update_own,
+            task.project_id.is_some(),
+        );
         if is_admin || is_assignee {
             Ok(None)
         } else if is_manager {
@@ -297,10 +297,14 @@ impl TaskPolicy for D1TaskPolicy<'_> {
             authorization.delegated_by("task:manage", team_scope)
         };
         let is_manager = grants.is_team_member != 0 && grants.can_manage_team != 0;
-        let is_assignee = task.status != TaskStatus::Review
-            && grants.is_assignee != 0
-            && grants.is_team_member != 0
-            && grants.can_update_own != 0;
+        let is_assignee = can_assignee_update_task(
+            task.status,
+            grants.is_assignee,
+            grants.is_team_member,
+            grants.is_project_member,
+            grants.can_update_own,
+            task.project_id.is_some(),
+        );
         let project_scope = task.project_id.map(ResourceScope::Project);
         let reviewer_delegator = project_scope.and_then(|scope| {
             if authorization.has_direct_permission("task:review", scope) {
@@ -369,6 +373,21 @@ impl TaskPolicy for D1TaskPolicy<'_> {
     }
 }
 
+/// 判断负责人能否更新任务，统一校验团队/项目成员资格与自身更新权限。
+fn can_assignee_update_task(
+    status: TaskStatus,
+    is_assignee: i64,
+    is_team_member: i64,
+    is_project_member: i64,
+    can_update_own: i64,
+    is_project_task: bool,
+) -> bool {
+    status != TaskStatus::Review
+        && is_assignee != 0
+        && has_task_scope_membership(is_team_member, is_project_member, is_project_task)
+        && can_update_own != 0
+}
+
 fn has_task_scope_membership(
     is_team_member: i64,
     is_project_member: i64,
@@ -386,7 +405,60 @@ fn optional_text(value: Option<&str>) -> D1Type<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::has_task_scope_membership;
+    use super::{can_assignee_update_task, has_task_scope_membership};
+    use teamwork_task_domain::TaskStatus;
+
+    #[test]
+    fn assignee_mutations_require_active_team_and_project_membership() {
+        assert!(can_assignee_update_task(
+            TaskStatus::InProgress,
+            1,
+            1,
+            1,
+            1,
+            true,
+        ));
+        assert!(!can_assignee_update_task(
+            TaskStatus::InProgress,
+            1,
+            1,
+            0,
+            1,
+            true,
+        ));
+        assert!(!can_assignee_update_task(
+            TaskStatus::InProgress,
+            1,
+            0,
+            1,
+            1,
+            true,
+        ));
+        assert!(can_assignee_update_task(
+            TaskStatus::InProgress,
+            1,
+            1,
+            0,
+            1,
+            false,
+        ));
+        assert!(!can_assignee_update_task(
+            TaskStatus::Review,
+            1,
+            1,
+            1,
+            1,
+            true,
+        ));
+        assert!(!can_assignee_update_task(
+            TaskStatus::InProgress,
+            1,
+            1,
+            1,
+            0,
+            true,
+        ));
+    }
 
     #[test]
     fn project_task_access_requires_both_active_team_and_project_membership() {

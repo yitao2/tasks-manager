@@ -59,7 +59,7 @@ impl ManagerChangeRepository for D1ManagerChangeRepository<'_> {
         user_id: i64,
         expected_manager_id: Option<i64>,
         new_manager_id: Option<i64>,
-        reason: Option<&str>,
+        reason: &str,
         now: i64,
     ) -> Result<(), ManagerChangeRepositoryError> {
         let db = SendWrapper::new(
@@ -76,7 +76,7 @@ impl ManagerChangeRepository for D1ManagerChangeRepository<'_> {
         let user = D1Type::Text(user_value.as_str());
         let old_manager = optional_text(old_manager_value.as_deref());
         let new_manager = optional_text(new_manager_value.as_deref());
-        let reason = optional_text(reason);
+        let reason = D1Type::Text(reason);
         let now = D1Type::Text(now_value.as_str());
 
         let update = db

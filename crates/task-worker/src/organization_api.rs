@@ -596,6 +596,9 @@ pub async fn change_user_manager(
                 ManagerChangeError::InvalidIdentifier => {
                     (StatusCode::BAD_REQUEST, "invalid_manager_change")
                 }
+                ManagerChangeError::InvalidReason => {
+                    (StatusCode::BAD_REQUEST, "invalid_manager_change_reason")
+                }
                 ManagerChangeError::Forbidden => (StatusCode::FORBIDDEN, "permission_denied"),
                 ManagerChangeError::InvalidAuthorizationContext
                 | ManagerChangeError::InvalidRelation(ManagerRelationError::UnknownUser)
