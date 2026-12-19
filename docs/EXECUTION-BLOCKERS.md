@@ -506,15 +506,16 @@
 - 状态：安全与字段规格已形成，Worker 路由、权限 migration、查询、编码器、UI 和 E2E 均待实施；不阻塞当前其他工作。
 
 
-### BLK-031：系统设置与安全备份恢复入口尚未交付（待实施）
+### BLK-031：系统设置与安全备份恢复入口尚未完整交付（部分实施）
 
 - 等级：B1（可运维性与灾备缺口，不需要用户决策）
 - 对照：产品主计划 `/admin/settings` 要求管理员系统配置、导出和备份入口；最终验收要求 D1 导出、恢复到新库、关键关系与抽样数据一致。
-- 当前证据：正式 Worker UI 未注册 `/admin/settings`，Worker API 没有系统状态/备份 manifest/runbook 页面所需的接口，也没有备份、恢复演练登记和恢复验证工具。
-- 官方能力核查（2026-12-19）：Cloudflare D1 Time Travel 在 Workers Free 保留最近 7 天、可恢复到任意分钟；自动启用，不额外收费，但要求 D1 使用 production storage backend。旧 alpha backend 仍走 legacy snapshot backup。官方说明见 [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)。D1 逻辑导出可使用现有 Wrangler `wrangler d1 export --remote)；Cloudflare REST Export 需要 D1 Write API Token，导出任务可能暂时阻断 D1 查询，且必须持续 polling；见 [D1 Import/Export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) 与 [D1 Export API](https://developers.cloudflare.com/api/d1/methods/export/)。
-- 推荐方案：Free-first 的两层机制：D1 Time Travel 用于最近 7 天近点恢复；受控终端通过现有 Wrangler 定期导出 SQL，经本地加密后保存至 Cloudflare 账号/数据库之外的独立介质，覆盖 7 天以外恢复需求。第一版不将 Cloudflare API Token 放入 Worker，不创建 R2/Workflow/付费资源，也不通过浏览器触发远程导出/恢复。
+- 当前证据：正式 Worker UI 未注册 `/admin/settings)，Worker API 没有系统状态/备份 manifest/runbook 页面所需接口，也没有导入/恢复演练登记和恢复验证工具。
+- 官方能力核查（2026-12-19）：Cloudflare D1 Time Travel 在 Workers Free 保留最近 7 天、可恢复到任意分钟；自动启用，不额外收费，但要求 D1 使用 production storage backend。旧 alpha backend 仍走 legacy snapshot backup。见 [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)。本仓库沿用 Wrangler，官方命令为 `wrangler d1 info <DB>`、`wrangler d1 time-travel info <DB>) 和 `wrangler d1 export <DB> --remote --output <FILE>)；导出期间会阻塞其他数据库请求。REST Export 需要 D1 Write 权限并需持续 polling；见 [D1 Import/Export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) 与 [D1 Export API](https://developers.cloudflare.com/api/d1/methods/export/)。
+- 已完成：新增 `crates/task-worker/scripts/backup-d1.sh`，拒绝 alpha backend/缺少 bookmark，先导出到受限临时目录，再加密并解密 SHA-256 校验，只有验证成功才保留密文与 manifest；拒绝把私钥或备份输出放入 Git 仓库。新增 `test-backup-d1.sh)，覆盖 production 成功控制流、alpha 和无 bookmark fail-closed、解密校验失败清理、仓库路径拒绝；已接入 Worker Product CI。CI 当前 SHA 尚无结果，不得把脚本接入 CI 等同于 CI 通过。
+- 推荐方案：Free-first 两层机制：D1 Time Travel 用于最近 7 天近点恢复；受控终端用 Wrangler 导出 SQL、Age 加密后保存到 Cloudflare 账号/数据库之外的独立介质。第一版不将 Cloudflare API Token 放入 Worker，不创建 R2/Workflow/付费资源，不通过浏览器触发远程导出/恢复。
 - 恢复边界：Time Travel restore 是破坏性原地覆盖，会取消正在执行的查询/事务；生产恢复必须在独立 CLI 维护窗口执行，事先记录当前 bookmark，由操作者/复核者确认，恢复后核对 migration ledger、身份/组织/任务/通知/审计关系。SQL 备份优先导入独立 D1 做验证；切换生产绑定、创建远程 D1、远程 migration 和部署分别需要单独授权。
-- 实施规格：新增 [系统设置与 D1 备份恢复 Spec](ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md)，定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
-- 测试要求：空库完整 migration、导出/加密/checksum、独立库导入、关键表行数/约束/索引/迁移账本核对、恢复后登录与资源 Scope、备份失败显式告警、密钥分离和无密钥不可解密。
-- 状态：规格已形成；设置 UI、只读状态 API、manifest、runbook 和恢复演练工具待实施。远程 D1 export/restore 尚未执行。
+- 实施规格：`docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
+- 剩余测试：用真实 Age identity 在受控环境执行加密/解密验证；本地 D1 从空库 migration、合成数据 export/import 到独立库并比对关键关系；真实 D1 production backend 与 Time Travel 检查尚未执行。
+- 状态：加密导出辅助脚本与 mock 回归已提交并接入 CI；设置 UI、只读状态 API、manifest/runbook、密文独立存储、恢复工具与恢复演练待完成。远程 D1 export/restore 尚未执行。
 
