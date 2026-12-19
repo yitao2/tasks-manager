@@ -38,6 +38,46 @@ try {
     "退出登录",
   );
 
+  // 验证真实 TaskEvent 生成的站内通知可见、可逐条标记和批量标记已读。
+  const notificationPageResponse = await page.goto(
+    new URL("/notifications", baseUrl).href,
+    { waitUntil: "domcontentloaded" },
+  );
+  assert.equal(notificationPageResponse?.status(), 200, "站内通知页面必须正常打开");
+  await page.locator("#notification-list .notification-item").first().waitFor({ state: "visible" });
+  await page.waitForFunction(() =>
+    document.querySelector("#notification-unread-count")?.textContent?.trim() === "未读数量：2"
+  );
+  assert.equal(await page.locator("#notification-list .notification-item").count(), 2);
+  assert.equal(
+    (await page.locator(".notification-panel .directory-hint").innerText()).trim(),
+    "站内通知由任务事件自动生成，可逐条或批量标记为已读。",
+    "通知页面不得继续显示已过期的只读提示",
+  );
+
+  await page.locator(".notification-read-button").first().click();
+  await page.waitForFunction(() =>
+    document.querySelector("#notification-unread-count")?.textContent?.trim() === "未读数量：1"
+  );
+  assert.equal(await page.locator(".notification-read-button").count(), 1);
+
+  await page.locator(".notification-read-all-button").click();
+  await page.waitForFunction(() =>
+    document.querySelector("#notification-unread-count")?.textContent?.trim() === "未读数量：0"
+  );
+  assert.equal(await page.locator(".notification-read-button").count(), 0);
+  assert.deepEqual(
+    (await page.locator(".notification-status").allTextContents()).map((value) => value.trim()),
+    ["已读", "已读"],
+    "单条和批量已读操作后，两条通知都必须显示为已读",
+  );
+
+  const adminPageResponse = await page.goto(
+    new URL("/admin/users", baseUrl).href,
+    { waitUntil: "domcontentloaded" },
+  );
+  assert.equal(adminPageResponse?.status(), 200, "返回管理员页面后仍必须保持有效 Session");
+
   // 管理员具备 audit:export；筛选导出应下载真实 CSV 文件而不是返回 JSON 错误。
   const auditExportButton = page.locator("#audit-export-button");
   await auditExportButton.waitFor({ state: "visible" });

@@ -129,6 +129,24 @@ statements.push(
     actors[1].id + ", X'" + expired.tokenHash + "', 0, 0, " + now + ")"
 );
 fs.writeFileSync(path.join(stateDir, "smoke-expired.token"), expired.token);
+// Seed two real TaskEvent-triggered notifications for the authenticated browser UI.
+const notificationFixtureId = 910000101;
+const notificationFixtureAt = now + 100;
+statements.push(
+  "INSERT INTO teams (id, team_key, name, status, created_by, created_at, updated_at) VALUES (" +
+    notificationFixtureId + ", 'notification-smoke-team', '通知浏览器测试团队', 'active', " +
+    actors[0].id + ", " + notificationFixtureAt + ", " + notificationFixtureAt + ")",
+  "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES " +
+    "(" + notificationFixtureId + ", " + actors[0].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
+    "(" + notificationFixtureId + ", " + actors[1].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
+  "INSERT INTO tasks (id, task_no, title, description, team_id, creator_id, assignee_id, source, status, priority, progress, version, created_at, updated_at) VALUES (" +
+    notificationFixtureId + ", 'NOTIFICATION-SMOKE-001', '通知浏览器验收任务', '仅用于本地站内通知 E2E。', " +
+    notificationFixtureId + ", " + actors[0].id + ", " + actors[1].id + ", 'manager_assigned', 'blocked', 'normal', 25, 1, " +
+    notificationFixtureAt + ", " + notificationFixtureAt + ")",
+  "INSERT INTO task_events (id, task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) VALUES " +
+    "(" + notificationFixtureId + ", " + notificationFixtureId + ", " + actors[1].id + ", 'task.progress_updated', 'progress', '0', '25', '通知浏览器测试进度', " + (notificationFixtureAt + 1) + "), " +
+    "(" + (notificationFixtureId + 1) + ", " + notificationFixtureId + ", " + actors[1].id + ", 'task.blocked', 'status', 'in_progress', 'blocked', '通知浏览器测试阻塞', " + (notificationFixtureAt + 2) + ")",
+);
 fs.writeFileSync(path.join(stateDir, "session-fixtures.sql"), statements.join(";\n") + ";\n");
 NODE
 npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/session-fixtures.sql" --yes

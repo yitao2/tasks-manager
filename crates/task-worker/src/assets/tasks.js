@@ -1308,6 +1308,11 @@ const notificationUnreadCount = document.querySelector("#notification-unread-cou
 const notificationLoadMore = document.querySelector("#notification-load-more");
 
 if (notificationList && notificationMessage && notificationUnreadCount && notificationLoadMore) {
+  const notificationHint = notificationList.parentElement?.querySelector(".directory-hint");
+  if (notificationHint) {
+    notificationHint.textContent = "站内通知由任务事件自动生成，可逐条或批量标记为已读。";
+  }
+
   let cursor = null;
   let loading = false;
   let pendingReload = false;
