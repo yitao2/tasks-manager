@@ -878,3 +878,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - `verify-d1-backup.sh` 的 manifest 从“只读取需要的字段”收紧为严格 12 字段白名单；未知字段、重复字段、缺失字段、字段值额外包含 `=` 或空值均拒绝。
 - `test-backup-d1.sh` 增加未知字段拒绝，以及 backup helper 拒绝把 Age identity 放入 backup output directory；断言拒绝发生在 Wrangler export 之前，原私钥不会被覆盖/删除。
 - 本地镜像脚本执行 3 个 `bash -n` 和完整 mock 回归，输出 `D1 encrypted backup script tests: PASS`。真实 Age、远程 D1 和当前 SHA GitHub Actions 仍未验收。
+
+### 10.22 2026-12-19 本地 D1 恢复演练失败清理修复
+
+- 强化 `restore-d1-local.sh`：只有本地 SQL 导入和恢复后 schema 查询全部成功，才允许 `KEEP_LOCAL_RESTORE=yes` 保留隔离 D1 store；任一失败都由 EXIT trap 删除临时数据库和明文 SQL。
+- EXIT trap 现在先于目录权限设置和 persist 目录创建注册，避免创建临时目录后的早期失败留下敏感残留；不修改用户指定的临时父目录权限。
+- `test-restore-d1-local.sh` 增加保留模式下导入失败必须清理的测试，并已纳入 Worker Product CI。此前手工重建镜像的 mock 测试返回 PASS，但不代表 GitHub 当前文件的精确 CI 结果。
+- BLK-031 仍部分未完成：管理员设置 UI/API、真实 Wrangler 本地 D1 导入/关系核对、异地密文存储和恢复演练仍待完成；当前 SHA Actions 结果待取得。
