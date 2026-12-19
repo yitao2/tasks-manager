@@ -19,8 +19,9 @@ if grep -En "$unsafe_dom_sink_pattern" "$source_js"; then
 fi
 grep -Fq ".textContent" "$source_js"
 grep -Fq "document.createElement" "$source_js"
-grep -Fq 'account.disabled' "$source_js"
-grep -Fq 'account.enabled' "$source_js"
+source_ui="$(dirname "$0")/../src/ui.rs"
+grep -Fq 'account.disabled' "$source_ui"
+grep -Fq 'account.enabled' "$source_ui"
 grep -Fq '/api/admin/users/' "$source_js"
 grep -Fq '禁用账号' "$source_js"
 grep -Fq '启用账号' "$source_js"
