@@ -268,6 +268,25 @@ if [[ "$same_origin_status" != "401" ]]; then
   exit 1
 fi
 
+# 登出是幂等操作：没有有效 Session 时仍清理浏览器 Cookie 并返回成功。
+anonymous_logout_status="$(curl --silent --output "$state_dir/anonymous-logout.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/auth/logout")"
+if [[ "$anonymous_logout_status" != "200" ]]; then
+  echo "Expected anonymous logout to be idempotent and return 200, received $anonymous_logout_status." >&2
+  cat "$state_dir/anonymous-logout.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/anonymous-logout.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.error, null);
+NODE
+
 # 使用正式 Topcoat 0.9 Cookie（__Host-session）验证本地 D1 Session、身份解析和 RBAC。
 admin_session_token="$(cat "$state_dir/smoke-admin.token")"
 member_session_token="$(cat "$state_dir/smoke-member.token")"
@@ -474,6 +493,68 @@ if [[ "$status_audit_actions" != "account.disabled,account.enabled" ]]; then
   echo "Expected append-only account lifecycle audit entries, received: $status_audit_actions" >&2
   exit 1
 fi
+
+# 有效 Session 登出必须先完成 D1 撤销与审计，再清理 Cookie；重复登出保持幂等。
+admin_logout_status="$(curl --silent --output "$state_dir/admin-logout.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/auth/logout")"
+if [[ "$admin_logout_status" != "200" ]]; then
+  echo "Expected a valid admin Session logout to return 200, received $admin_logout_status." >&2
+  cat "$state_dir/admin-logout.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/admin-logout.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.error, null);
+assert.equal(Object.hasOwn(body, "user_id"), false);
+assert.equal(Object.hasOwn(body, "session_id"), false);
+NODE
+
+admin_logout_replay_status="$(curl --silent --output "$state_dir/admin-logout-replay.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/auth/logout")"
+if [[ "$admin_logout_replay_status" != "200" ]]; then
+  echo "Expected replayed logout to remain idempotent, received $admin_logout_replay_status." >&2
+  cat "$state_dir/admin-logout-replay.json"
+  exit 1
+fi
+
+post_logout_session_status="$(curl --silent --output "$state_dir/admin-after-logout.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$post_logout_session_status" != "401" ]]; then
+  echo "Expected logged-out Session to be rejected immediately, received $post_logout_session_status." >&2
+  cat "$state_dir/admin-after-logout.json"
+  exit 1
+fi
+
+logout_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT (SELECT COUNT(*) FROM sessions WHERE user_id = 910000001 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE actor_id = 910000001 AND action = 'session.revoked' AND target_type = 'session') AS logout_audits" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$logout_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.equal(Number(snapshot.active_sessions), 0);
+assert.equal(Number(snapshot.logout_audits), 1);
+NODE
 
 expired_session_status="$(curl --silent --output "$state_dir/expired-session.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$expired_session_token" \
