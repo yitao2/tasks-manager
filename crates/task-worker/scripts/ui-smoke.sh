@@ -65,7 +65,9 @@ grep -Fq "认证验收进行中" "$home_file"
 # An unauthenticated request should reach the handler and fail with 401, not 404.
 for api_path in \
   /api/teams \
+  /api/teams/1/members \
   /api/projects \
+  /api/projects/1/members \
   /api/analytics/personal \
   /api/notifications \
   /api/notifications/unread-count \
@@ -80,20 +82,35 @@ for api_path in \
   fi
 done
 
-for api_path in /api/tasks/query /api/notifications/read; do
+# Exercise valid JSON contracts so authentication, rather than body extraction,
+# is the first expected rejection for every protected write route.
+while IFS='|' read -r api_method api_path api_body; do
   api_status="$(curl --silent --output "$state_dir/api-probe.json" --write-out "%{http_code}" \
-    --request POST \
+    --request "$api_method" \
     --header "Origin: $base_url" \
     --header "Sec-Fetch-Site: same-origin" \
     --header "Content-Type: application/json" \
-    --data '{}' \
+    --data "$api_body" \
     "$base_url$api_path")"
   if [[ "$api_status" != "401" ]]; then
-    echo "Expected unauthenticated API $api_path to return 401, received $api_status." >&2
+    echo "Expected unauthenticated API $api_method $api_path to return 401, received $api_status." >&2
     cat "$state_dir/api-probe.json"
     exit 1
   fi
-done
+done <<'API_PROBES'
+POST|/api/tasks/query|{}
+POST|/api/notifications/read|{"notification_id":1}
+POST|/api/notifications/read-all|{}
+POST|/api/tasks|{"team_id":1,"title":"smoke","priority":"normal"}
+POST|/api/tasks/progress|{"task_id":1,"expected_version":1,"progress":10,"content":"smoke"}
+POST|/api/tasks/status|{"task_id":1,"expected_version":1,"target_status":"in_progress"}
+POST|/api/tasks/events/query|{"task_id":1}
+POST|/api/tasks/updates/query|{"task_id":1}
+POST|/api/roles/grant|{"target_user_id":1,"role_key":"team_lead","scope_type":"team","scope_id":1}
+POST|/api/roles/revoke|{"target_user_id":1,"role_key":"team_lead","scope_type":"team","scope_id":1}
+POST|/api/delegations|{"delegatee_id":2,"permission_key":"task:manage","scope_type":"team","scope_id":1,"starts_at":1,"expires_at":2}
+POST|/api/delegations/revoke|{"delegation_id":1}
+API_PROBES
 
 manager_api_status="$(curl --silent --output "$state_dir/api-probe.json" --write-out "%{http_code}" \
   --request PATCH \
