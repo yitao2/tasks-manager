@@ -1,0 +1,155 @@
+# TeamWork 系统设置、D1 备份与恢复 Spec
+
+> 版本：0.1.0
+> 日期：2026-12-19
+> 状态：实现前规格；不包含远程资源创建/部署/恢复授权
+> 对照：产品主计划 /admin/settings、BLK-031、Phase 0 安全门禁
+
+## 1. 目标与边界
+
+为系统管理员提供只读运行状态、系统运维说明和可审计的备份/恢复入口。第一版坚持 Free-first，不在 Worker 中保存 Cloudflare API Token，不允许浏览器直接触发远程 D1 导出、导入、Time Travel restore 或修改 Cloudflare 资源。
+
+设置页只提供：
+- 已部署版本/commit、Worker compatibility date、应用环境和非敏感功能开关（均为只读）。
+- D1 绑定状态和当前 migration ledger 摘要（只返回版本名称和状态，不显示数据库凭据）。
+- Cloudflare D1 Time Travel 状态说明与保留窗口提示。
+- 手动逻辑备份 Runbook、恢复 Runbook 和最近一次已登记的演练记录。
+- 危险操作前的维护步骤、审批/二次确认记录模板与恢复后检查清单。
+
+不提供：
+- 浏览器直接执行远程 D1 migration、SQL、导出、导入或 Time Travel restore。
+- 上传任意 SQL 并在正式库执行。
+- 读取/展示环境变量、API Token、Secret、Cookie、连接串、原始数据库备份下载 URL。
+- 通过应用页面改写 Cloudflare 账单、部署、公网/Preview 配置、API Token 权限。
+- 自动创建 R2 / Workflows 等额外付费或未授权资源。
+
+## 2. D1 当前备份能力核查（2026-12-19）
+
+### 2.1 Time Travel：第一层恢复能力
+
+Cloudflare 当前 D1 文档说明：Time Travel 在 Workers Free 计划可恢复过去 7 天内的任意分钟，在 Workers Paid 计划为 30 天；无需启用、自动生成 bookmarks，恢复历史和执行恢复不额外收费。该能力只适用于 D1 production storage backend；必须先通过 `wrangler d1 info <DATABASE>` 检查 `version: production`。旧的 `version: alpha` 仍使用 legacy snapshot backup。详见官方文档：
+
+- https://developers.cloudflare.com/d1/reference/time-travel/
+- https://developers.cloudflare.com/d1/reference/backups/
+
+Time Travel 是近周期误操作/错误迁移恢复机制，不等于跨账户/跨平台长期独立备份。Free 保留窗口只有 7 天，不能满足长期留存或账号/账户不可用情况下的全部灾备需要。
+
+### 2.2 Portable SQL export：第二层备份能力
+
+现有项目使用 Wrangler，因此手动逻辑导出采用：
+
+```bash
+npx wrangler d1 export <DATABASE_NAME> --remote --output ./backup.sql
+```
+
+完整 schema/data 导出与导入方法见：
+https://developers.cloudflare.com/d1/best-practices/import-export-data/
+
+D1 REST export API 可用，但需要具有 D1 Write 权限的 Cloudflare API Token；导出任务可能耗时，执行期间数据库可能无法服务查询，必须持续 polling，否则任务会取消；完成后返回有效期 1 小时的 signed URL。详见：
+https://developers.cloudflare.com/api/d1/methods/export/
+
+因此第一版不把 REST export token 放进 Worker Secret，也不通过前端点击直接启动 REST export；采用操作者在受控机器执行 Wrangler export。导出文件应在离开受控机器前完成加密，明文临时文件只存在于权限受限目录并在加密成功后删除。密文备份保存于与生产 Cloudflare 账号/数据库分离的受控存储；不得提交到 Git 仓库、GitHub Actions 日志、公开 Release 或项目普通 Issue。
+
+### 2.3 Restore：破坏性数据库操作
+
+Time Travel restore 会原地覆盖目标 D1 当前数据，并取消进行中的 queries/transactions；它不是无损回滚按钮。恢复前必须读取并记录当前 bookmark，以保留恢复操作本身的撤销路径；恢复必须从独立运维终端执行，不由普通浏览器请求触发。恢复文档：
+https://developers.cloudflare.com/d1/reference/time-travel/
+
+## 3. 推荐 Free-first 运维策略
+
+| 机制 | 用途 | 保留/频率 | 成本与限制 |
+|---|---|---|---|
+| D1 Time Travel | 近期误删除、错误更新、迁移故障的分钟级恢复 | Free 计划最近 7 天；自动维护 | 当前计划内免费；只适用于 production storage backend |
+| Wrangler 逻辑 SQL 导出 | 独立于 D1 Time Travel 的长期可移植备份 | 初期每周人工执行，关键发布/迁移前额外执行 | 使用现有 Wrangler；导出操作可能影响数据库可用性 |
+| 加密离线/独立存储 | 防范 Cloudflare 账户/数据库丢失及超过 7 天恢复需求 | 建议至少 4 周滚动保留；每季度做一次恢复演练 | 仅存密文；存储介质/服务需确认免费额度，不自动创建付费资源 |
+
+自动化备份是否采用 R2、Workflows 或 GitHub Actions 不在第一版自动启用。任何自动化路径都必须先核对 Free plan 费用/配额、密钥权限、备份加密、保留策略、删除策略和失败告警；没有确认前保持人工 Wrangler 导出，不将含员工数据的 SQL 上传到公开或普通 CI artifact。
+
+## 4. 管理页面与 API
+
+### 4.1 页面
+
+`GET /admin/settings`：仅 `system_admin` 可访问。页面划分为：
+1. 系统信息：应用版本/commit、环境标识、Worker 配置摘要、当前部署信息（仅非敏感字段）。
+2. 数据库状态：DB binding 是否可用、migration ledger 当前已应用迁移名；不执行 migration。
+3. 备份状态：当前 D1 backend 类型（production/alpha/unknown）、Time Travel 说明、最近一次运维登记的逻辑备份时间/文件摘要/恢复演练状态。
+4. 运维 Runbook：生成命令、离线加密、备份保留、恢复流程与核对表。
+5. 操作边界：明确列出页面不直接触发的远程操作，以及需单独授权的发布/数据操作。
+
+页面信息状态包括 loading、success、unavailable、permission denied；错误不展示内部环境变量、D1 ID 全量或 Secret。
+
+### 4.2 API
+
+- `GET /api/admin/settings/status`：读取非敏感应用版本与数据库 migration ledger 摘要；只读。
+- `GET /api/admin/backup/status`：读取已登记备份 manifest 的元信息；只读，不返回文件或 signed URL。
+- `GET /api/admin/backup/runbook`：返回版本化运维说明或指向仓库文档的安全引用。
+
+第一版不实现 `POST /api/admin/backup`、`POST /api/admin/restore`、任意 SQL 执行或通用上传 API。远程 D1 操作必须由独立运维 CLI 执行并遵循单次授权流程。设置页不应暴露 Cloudflare API Token。
+
+### 4.3 备份 manifest
+
+如需记录备份演练，可在应用 DB 外保存 manifest，或在未来经单独 migration 扩展只读记录表。最小字段：
+- backup_id（随机 ID）
+- created_at（UTC）
+- source_environment（固定枚举）
+- source_schema_version（已应用 migration 名列表摘要）
+- database_bookmark（允许的 D1 bookmark；不含 token）
+- encrypted_artifact_name（不含任何 signed URL）
+- ciphertext_sha256、ciphertext_size_bytes
+- retention_until
+- initiated_by（操作者 ID；若离线 CLI 执行则通过人工登记映射）
+- verification_status（created / checksum_verified / restore_tested / failed）
+- last_verified_at
+
+manifest 不存明文 SQL、不存解密私钥、不存 Cloudflare API Token、不存下载签名 URL。
+
+## 5. 手动备份 Runbook
+
+1. 在受控终端确认当前分支/生产环境配置，确认数据库名称/ID 与目标环境匹配；不要从 UI 猜测 DB。
+2. 使用最小权限 Cloudflare API Token 登录 Wrangler；Token 仅保存在用户本地密钥管理，不写入仓库、shell history 或日志。
+3. 确认数据库为 D1 `version: production`，读取当前 Time Travel bookmark 和 migration ledger。
+4. 在维护窗口执行 Wrangler remote SQL export；确认导出已完整结束，记录命令返回状态、生成时间、当前 bookmark、migration ledger 和导出文件大小。
+5. 在本地受控临时目录加密 SQL dump；加密失败则立即删除明文并把本次备份标为 failed。
+6. 校验密文 SHA-256 与大小；确认密文可读取/可解密（不将解密内容输出到终端日志）。
+7. 将密文放入 Cloudflare 账号/数据库之外的受控存储，按保留策略清理旧备份；核对最终存储对象和 manifest。
+8. 删除本地明文和临时文件；确保权限、备份介质和解密密钥分别受控。
+
+首次演练应使用合成数据/本地 D1，不接触真实员工数据。
+
+## 6. 恢复 Runbook
+
+恢复只允许有数据库管理员权限的操作者执行，生产恢复前必须经过明确的事故确认和维护窗口。步骤：
+
+1. 识别事故影响时间和目标恢复点；优先使用 Time Travel bookmark，若超出 Free 7 天窗口则选择独立加密 SQL 备份。
+2. 记录当前 bookmark、当前 migration ledger、必要的关键行数/业务完整性查询结果，作为恢复前基线。
+3. 停止/隔离应用写入并通知用户维护窗口；确保没有批处理和迁移并发。
+4. 在独立终端进行两人复核（操作者 + 复核者），核对目标数据库 ID、目标 timestamp/bookmark、目标环境。
+5. Time Travel restore 是原地覆盖；执行前明确确认恢复点和目标，执行后记录新 bookmark。不得在 Worker 或浏览器端执行。
+6. 对 SQL backup 恢复，优先导入新的独立 D1 database 做验证；校验通过前不切换生产 Worker 绑定。切换生产绑定、创建目标 D1、应用远程 migration 或部署均需单独明确授权。
+7. 恢复后执行下列核查：migration ledger 连续性、关键表行数、用户/团队/项目/角色关系、任务/事件/进度/通知/审计关系、外键与 CHECK 约束、最近事件排序、登录/Session 失效策略、抽样用户隔离。
+8. 恢复核验通过后恢复写入；保留事故前备份、恢复前 bookmark、恢复后 bookmark 和审批/审计记录。
+
+恢复是破坏性操作，不能把“命令执行成功”视为“业务恢复成功”。
+
+## 7. 恢复演练与验收
+
+- 在本地 D1 从空数据库完整应用 migrations，插入合成用户/团队/任务/事件/通知/审计数据，导出 SQL 并导入到独立空 D1。
+- 对比关键表 row count、主键集合、外键关系、唯一约束、CHECK 约束、migration ledger 和关键统计查询。
+- 验证加密密文 checksum；验证无密钥时不能解密；验证恢复管理员密钥流程与密钥分离。
+- 模拟错误迁移/误更新并在本地做 point-in-time 类恢复演练；验证恢复后业务行数与查询结果。
+- 测量实际备份时间、文件大小、恢复时间、停机时长和人工步骤；据此给出 RPO/RTO，不预先承诺未经实测的数据。
+- 至少季度执行一次恢复演练；每次生产迁移前做独立导出或确认 Time Travel bookmark 可用。
+- 任何备份失败、checksum 错误、manifest 缺失或 restore test 失败必须显式显示 failed，不允许报告“备份完成”。
+
+## 8. 安全与授权门禁
+
+- Settings 与 backup metadata API 必须使用 BusinessApi Session + system_admin Scope。
+- 任何更改配置/执行运维的 POST API 必须额外校验 CSRF/Origin；第一版不实现远程数据库操作 POST。
+- 不返回 signed_url、API Token、Secret、原始 SQL 或敏感个人数据。
+- 备份密文属于敏感数据，需独立加密密钥、最小访问权限、存储访问审计和期限删除。
+- Remote D1 export/import/restore、创建新 D1、修改 Worker binding、部署和打开公网均为独立用户授权卡点。
+- 不因 Time Travel 的自动性而省略独立 SQL 备份和恢复演练；也不因存在 SQL 文件而省略 point-in-time restore 可用性核验。
+
+## 9. 当前验收边界
+
+BLK-031 仍为待实施。本文基于当前 Cloudflare D1 官方文档冻结 Free-first 运维策略，不代表已查询用户 Cloudflare 数据库 backend、已执行远程导出、已创建备份或已做生产恢复。项目仍保持远程 D1、部署和公网操作关闭。
