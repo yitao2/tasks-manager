@@ -889,3 +889,9 @@ Commit message：
 - SQLite 回归定义 4 种优先级、本人负责/本人创建、排除仅团队可见的他人任务以及两个筛选条件跨页保持；Worker smoke 对我的任务请求的 mine_only 和 priority 参数有静态断言。对应 BLK-024/025 状态更正为实现完成、待最新 SHA CI。
 - 主计划仍要求截止日期筛选，但目前日期控件仅用于创建任务，列表查询 DTO/SQL 尚无 due_date 范围参数。新增 BLK-032，规格为可选闭区间 `due_date_from` / `due_date_to`，真实日期校验、参数化 SQL、NULL 日期语义、与现有筛选和分页组合。
 - Rust 源码无改动；当前环境无 Rust 工具链，不为该工作项提交未经 Rustfmt 的代码。继续执行无工具链依赖的工作。
+
+### 10.43 2026-12-19 BLK-026 / BLK-027 代码实现状态复核
+
+- BLK-026：当前 `authorize_status_change` 与 `authorize_progress_update` 共用 assignee policy helper，并传入当前授权快照中的 team/project membership；项目负责人必须仍是有效项目成员才可更新进度或状态。单测覆盖项目成员失效拒绝、团队成员失效拒绝、team task 只检查 team scope 等。
+- BLK-027：`ManagerChangeService` 服务端执行 reason trim、非空与 <=500 UTF-8 bytes 校验；Worker 将 invalid reason 返回 HTTP 400。测试覆盖缺失、空白、恰好 500、超长和中文多字节边界。
+- 两项均从“实现缺口”转为“代码与测试已存在、等待当前 SHA CI”。本轮未编辑 Rust；当前执行容器无 cargo/rustfmt。
