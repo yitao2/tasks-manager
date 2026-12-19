@@ -267,7 +267,7 @@ SELECT json_object(
     'project_members', json((SELECT json_group_array(json_object(
         'id', id, 'project_id', project_id, 'user_id', user_id, 'status', status, 'joined_by', joined_by
     )) FROM (SELECT * FROM project_members WHERE project_id = 301 ORDER BY id))),
-    'roles', json((SELECT json_group_array(json_object(
+    'user_roles', json((SELECT json_group_array(json_object(
         'id', id, 'role_id', role_id, 'scope_type', scope_type, 'scope_id', scope_id, 'granted_by', granted_by
     )) FROM (SELECT * FROM user_roles WHERE user_id IN (101, 102) ORDER BY id))),
     'tasks', json((SELECT json_group_array(json_object(
@@ -329,6 +329,58 @@ SQL
 }
 
 source_snapshot="$(snapshot "$source_worker")"
+node --input-type=commonjs - "$source_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+const expectedCounts = {
+  fixture: 2,
+  users: 2,
+  teams: 1,
+  team_members: 2,
+  projects: 1,
+  project_members: 2,
+  user_roles: 5,
+  tasks: 1,
+  task_collaborators: 1,
+  task_updates: 1,
+  task_events: 3,
+  notifications: 2,
+  sessions: 1,
+  audit_logs: 5,
+  manager_change_events: 1,
+};
+
+for (const [table, expected] of Object.entries(expectedCounts)) {
+  assert.equal(
+    snapshot[table]?.length,
+    expected,
+    `Expected ${expected} backup fixture rows in ${table}.`,
+  );
+}
+
+assert.deepEqual(
+  snapshot.notifications.map(({ recipient_id, notification_type }) => ({
+    recipient_id,
+    notification_type,
+  })),
+  [
+    { recipient_id: 102, notification_type: "task_assigned" },
+    { recipient_id: 101, notification_type: "task_progress_updated" },
+  ],
+  "Task events must preserve the correct in-app notification recipients.",
+);
+assert.match(
+  snapshot.sessions[0].token_hash,
+  /^[A-F0-9]{64}$/,
+  "The synthetic Session token hash must survive the snapshot as a 32-byte digest.",
+);
+assert.ok(
+  snapshot.audit_logs.some((event) =>
+    event.action === "task.created" && event.target_id === 401
+  ),
+  "The synthetic task audit event must exist before backup.",
+);
+NODE
 restored_snapshot="$(snapshot "$restore_worker")"
 [[ "$source_snapshot" == "$restored_snapshot" ]] || {
   printf 'Local D1 business-data backup round-trip mismatch.\nSource: %s\nRestored: %s\n' "$source_snapshot" "$restored_snapshot" >&2
