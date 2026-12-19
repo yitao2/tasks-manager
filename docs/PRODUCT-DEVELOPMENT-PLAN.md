@@ -865,3 +865,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - `task_policy.rs` 单测覆盖 project member inactive、team member inactive、team task scope、Review 限制和无自身更新权限等组合。
 - 复核 `ManagerChangeService` 与 Worker API 后确认 BLK-027 已实现：实际汇报关系变化要求非空 reason，服务端 trim 后按 UTF-8 bytes 限制 500；HTTP 映射稳定错误码；应用层单测覆盖 None/空/空白、正好 500、501 与多字节边界。
 - BLK-026/027 更正为实现完成、待最新 SHA Rust/Worker CI；不再将二者列为代码待修复。Rust 本轮未修改，未运行未经验证的 Rust 工具链。
+
+### 10.20 2026-12-19 截止日期筛选契约冻结
+
+- 明确当前 /my-tasks 的任务列表 DTO 和 SQL 尚未包含 due_date 筛选；已有 due_date 输入仅属于任务创建表单，不能视作列表筛选已实现。
+- 新增 [任务列表截止日期筛选 Spec](TASK-LIST-DUE-DATE-FILTER-SPEC.md)，定义可选 `due_date_from` / `due_date_to` 闭区间、空边界、NULL due_date、真实公历校验、from <= to、参数化 SQL、与 mine_only/priority/RBAC/复合游标组合的完整行为。
+- 更新 UI 实施规格 6.15，冻结日期控件、清除操作、筛选变化重置游标和旧响应防覆盖行为；文档已加入索引。
+- BLK-032 仍待 Rust DTO/handler/SQL/UI 实施；当前工具链无 rustc/cargo/rustfmt，不提交未经格式化的 Rust 代码。
