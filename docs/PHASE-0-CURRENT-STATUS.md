@@ -198,4 +198,8 @@ CI 证据：
 - BLK-031 当前为部分实施：管理员设置 UI/API、manifest 状态读取、密文独立保存、独立 D1 导入/恢复演练仍待完成。
 - 当前 HEAD 的 GitHub Actions 结果仍须按最新 SHA 核验；不得把 Workflow 中新增测试步骤当作 CI 通过证据。
 - 未执行远程 D1、Cloudflare 部署、公网开放或额外付费资源创建。
+### 备份密文独立核验补充
 
+- `verify-d1-backup.sh` 已加入仓库，可验证备份密文 hash/size，并用 Age identity 流式解密复核明文 SHA-256；不写出明文文件。
+- `test-backup-d1.sh` 已扩展有效备份通过、密文篡改拒绝等断言；本地 mock regression 已通过，CI 当前 SHA 仍待核对。
+- 不代表已真实备份用户 Cloudflare 数据库，亦不代表独立介质或恢复演练完成。
