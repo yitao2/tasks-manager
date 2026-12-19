@@ -783,3 +783,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 复核 /admin/users 初始化流程，发现权限、团队、项目、代理记录四类请求使用单个 Promise.all；任一接口失败会中断整个初始化，导致其他可用管理模块也无法使用。
 - 改为 Promise.allSettled 独立加载四类数据；权限、团队、项目和代理记录分别设置安全的空状态及错误提示。可用模块继续初始化，失败模块显示局部告警；权限写操作仍由服务端按 Session/RBAC 复核。
 - UI smoke 增加四类请求独立处理和部分加载提示断言。当前仅完成代码及静态断言，尚待最新 SHA 的 Wrangler Worker smoke 与真实 Session 浏览器 E2E。
+
+### 10.8 2026-12-19 当前 UI 静态回归结果
+
+- 当前分支 `tasks.js` 已通过 Node V8 语法解析。
+- 从 `crates/task-worker/scripts/ui-smoke.sh` 提取的 71 项 JS/SSR/CSS 静态断言均与当前源码匹配。
+- 以上不代表完整 Wrangler Worker smoke、HTTP/CSRF 测试或浏览器 E2E 已执行；当前 SHA 仍没有对应 GitHub Actions run。新增通知 SQLite 测试也仍待 Product Core CI 验证。
+- 我的任务 `mine_only` 与优先级服务端筛选分别登记为 BLK-024、BLK-025，未完成前不能将 `/my-tasks` 视为符合产品规格。
