@@ -444,7 +444,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | Topcoat 产品 UI | POC 和设计路由 | 未完成完整页面与真实业务数据接入 |
 | 真实 D1 业务 Schema | 账号/组织与任务迁移 | 受 RBAC 决策及迁移顺序限制，未完成生产迁移 |
 | 统计分析 | 指标 Spec、正式 Worker 统计 SQL/API | 个人状态、团队工作量、项目进度 API 已接入；时间趋势/逾期口径和 UI/E2E 未完成 |
-| 站内通知 | Worker D1 TaskEvent trigger + notification_api | 事件通知映射、通知列表/未读数/已读 API 与 SQLite 隔离/回滚测试已实现；通知中心 UI 和最新 Worker CI 待完成 |
+| 站内通知 | Worker D1 TaskEvent trigger + notification_api + 通知中心 UI | 事件映射、通知列表/未读数/已读 API、收件人隔离与幂等 SQLite 测试、通知中心 UI 已接入；当前 SHA 的 Worker smoke/CI 和真实 Session 浏览器 E2E 待验收 |
 | 备份恢复 | 总体设计与测试要求 | 完整远程恢复演练未完成 |
 | 内部试用 | 尚未开放公网 | 未开始 |
 
@@ -795,3 +795,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - 通知 SQLite 测试继续补充任务分配仅通知新负责人，以及解除阻塞事件不生成通知两项规则；与此前汇报链/协作者排除、归档用户排除两项测试合计新增四项。
 - 最新测试提交：`ada546d52e9456e6da6d5368b39534813798e79b`。测试尚未执行，等待 Product Core CI；当前分支 head 对应的 Actions run 仍需单独核查。
+
+### 10.10 2026-12-19 Worker smoke 安全与路由覆盖补强
+
+- 正式 Worker smoke 增加团队成员和项目成员目录路由探针；写接口未认证探针扩展到任务查询、通知单条/全部已读、任务创建/进展/状态、任务事件/进度历史、角色授予/撤销、代理创建/撤销共 12 条，均使用 DTO 必填字段完整的 JSON 并要求同源无 Session 请求返回 401。
+- 修复通知单条已读探针此前缺少必填 `notification_id` 的问题。保留并复核跨站写入拒绝测试：恶意 Origin + `Sec-Fetch-Site: cross-site` 访问通知写接口，预期 403；同源无 Session 预期 401。
+- `ui-smoke.sh` 增加源 JS 和构建后服务 JS 资产的危险 DOM/代码执行汇点静态门禁。当前 `tasks.js` V8 语法解析通过，未发现 `innerHTML`/`outerHTML` 赋值、`insertAdjacentHTML`、`document.write`、`eval` 或 `new Function` 汇点；动态文本使用 `textContent` 和 DOM 节点构建。
+- 通知查询使用当前 Session 用户 ID 限定 recipient；有效代理权限解析会再次验证双方当前团队/项目成员资格。该静态审查不替代授权集成测试。
+- 相关提交：`404743a34cc57d9a01ed8b858f76513ef2a0da2a`、`8bbbbc4402fabf3db8e3f8f8b2b5be6bc3f70975`、`4216892edee5baec456076889df4654a7a0d98b7`、`ca4a983e10403e783de588ec26fab2a50aacc9a8`。当前仍无这些新 SHA 对应的 GitHub Actions run；仅新增 API 探针循环片段通过 `bash -n`，完整 Wrangler smoke/Worker CI 仍待执行。
+- 本轮不涉及 Rust、远程 KDF、远程 D1、Cloudflare 部署或公网开放。BLK-022、BLK-024 至 BLK-031 继续保持未解决；不得将 smoke 脚本新增断言标记为运行时通过。
+
