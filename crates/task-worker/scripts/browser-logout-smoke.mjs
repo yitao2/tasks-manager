@@ -14,7 +14,6 @@ try {
       name: "__Host-session",
       value: adminToken,
       url: baseUrl,
-      path: "/",
       httpOnly: true,
       secure: true,
       sameSite: "Lax",
