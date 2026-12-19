@@ -144,9 +144,7 @@ struct CurrentSessionRow {
 
 /// 返回当前有效 Session 的非敏感账号状态，不暴露 Token、TokenHash 或授权明细。
 #[route(GET "/api/auth/session")]
-pub async fn current_session(
-    cx: &Cx,
-) -> Result<(StatusCode, Json<CurrentSessionResponse>)> {
+pub async fn current_session(cx: &Cx) -> Result<(StatusCode, Json<CurrentSessionResponse>)> {
     let session = match authenticate_current_session(cx, SessionPurpose::ChangePassword).await {
         Ok(Some(session)) => session,
         Ok(None) => return Ok(current_session_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
