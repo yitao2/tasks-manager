@@ -509,7 +509,7 @@
 - 恢复边界：Time Travel restore 是破坏性原地覆盖，会取消正在执行的查询/事务；生产恢复必须在独立 CLI 维护窗口执行，事先记录当前 bookmark，由操作者/复核者确认，恢复后核对 migration ledger、身份/组织/任务/通知/审计关系。SQL 备份优先导入独立 D1 做验证；切换生产绑定、创建远程 D1、远程 migration 和部署分别需要单独授权。
 - 实施规格：`docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
 - 剩余测试：用真实 Age identity 在受控环境执行加密/解密验证；本地 D1 从空库 migration、合成数据 export/import 到独立库并比对关键关系；真实 D1 production backend 与 Time Travel 检查尚未执行。
-- 状态：加密导出辅助脚本、独立密文核验器与 mock 回归已提交并接入 CI；设置 UI、只读状态 API、manifest/runbook、密文独立存储、恢复工具与恢复演练待完成。远程 D1 export/restore 尚未执行。
+- 状态：加密导出辅助脚本、独立密文核验器、仅使用 `--local` 的隔离恢复脚本及 mock 回归已提交并接入 CI；设置 UI、只读状态 API、manifest/runbook、密文独立存储和真实 Wrangler 本地 D1 restore drill 待完成。远程 D1 export/restore 尚未执行。
 
 ### BLK-032：我的任务列表缺少截止日期筛选（待实现）
 
