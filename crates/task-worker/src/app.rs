@@ -55,12 +55,14 @@ pub mod user_directory_api;
 use crate::{
     authorization_repository::D1AuthorizationRepository,
     delegation_repository::D1DelegationRepository,
-    identity_repository::authenticate_current_session, role_repository::D1RoleManagementRepository,
+    identity_repository::{D1SessionRepository, authenticate_current_session},
+    role_repository::D1RoleManagementRepository,
 };
 use teamwork_identity_application::{
     authorization::EffectiveAuthorizationRepository,
     delegation_management::{DelegationManagementError, DelegationManagementService},
     role_management::{RoleManagementError, RoleManagementService},
+    session_lifecycle::SessionLifecycleService,
 };
 use teamwork_identity_domain::{
     SessionPurpose, authorization::ResourceScope, delegation::EffectivePermissionSource,
@@ -236,6 +238,41 @@ pub async fn current_session(cx: &Cx) -> Result<(StatusCode, Json<CurrentSession
             next_action: Some(next_action),
         }),
     ))
+}
+
+/// 登出当前 Session；无效或缺失的 Session 也按幂等成功处理。
+///
+/// 认证用途采用 ChangePassword，确保 pending/首次改密账号也可以安全退出。
+/// D1 撤销与审计成功后才清理浏览器 Cookie；D1 不可用时返回 503，不仅清除本地 Cookie。
+#[route(POST "/api/auth/logout")]
+pub async fn logout_current_session(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<ApiResponse>)> {
+    match authenticate_current_session(cx, SessionPurpose::ChangePassword).await {
+        Ok(Some(session)) => {
+            let service = SessionLifecycleService::new(D1SessionRepository::new(cx));
+            if service
+                .revoke_current(session.user_id, session.session_id, now_ms())
+                .await
+                .is_err()
+            {
+                return Ok(api_error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "session_revocation_unavailable",
+                ));
+            }
+        }
+        Ok(None) => {}
+        Err(_) => {
+            return Ok(api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    }
+
+    topcoat::session::stop(cx).await?;
+    Ok(api_success())
 }
 
 /// 团队/项目角色授予或撤销请求。
