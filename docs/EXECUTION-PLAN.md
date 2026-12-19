@@ -723,3 +723,11 @@ Commit message：
 - UI smoke 增加 reports 请求版本、Promise.allSettled、刷新按钮、局部错误和百分比断言；JS V8 语法解析通过。
 - 本批提交：6dd4d31（统计页面可靠性）、98016ae（统计回归断言）。没有 Rust 变更，当前 head 仍待原生 Git push 触发 Worker/Wrangler smoke。
 - 下一步继续审查统计数据口径与页面可访问范围，随后处理 BLK-024 的 Rust 查询契约，必须在 Rustfmt 可用环境执行格式化和编译测试。
+
+
+### 10.28 2026-12-19 站内通知并发刷新修复
+
+- 通知分页查询进行中收到“标记已读/全部已读”触发的刷新请求时，不再静默丢弃；通过 pendingReload 在当前分页结束后执行一次完整刷新。
+- 未读数量请求使用独立版本号，忽略旧响应，避免计数回退。
+- UI smoke 增加对应静态断言；JS V8 语法解析通过。
+- 本批提交：0604985（通知刷新行为）、b8f687d（回归断言）。无 Rust 改动；当前 head 仍待 Worker/Wrangler smoke 验收。
