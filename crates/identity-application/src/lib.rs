@@ -18,6 +18,8 @@ pub mod membership_management;
 pub mod role_management;
 /// Session 撤销与生命周期用例。
 pub mod session_lifecycle;
+/// 账号禁用与启用的应用服务。
+pub mod account_status_management;
 
 /// 从同一一致性读取中取得的会话及用户认证状态。
 #[derive(Clone, Eq, PartialEq)]
