@@ -58,6 +58,7 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
   let nextCursor = null;
   let loading = false;
   let pendingReload = false;
+  let queryVersion = 0;
 
   const statusLabels = {
     todo: "待处理",
@@ -124,6 +125,7 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
       if (!append) pendingReload = true;
       return;
     }
+    const requestVersion = queryVersion;
     loading = true;
     if (!append) nextCursor = null;
     loadMoreButton.disabled = true;
@@ -147,6 +149,9 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
         body: JSON.stringify(body),
       });
 
+      // 筛选条件已变化时，丢弃旧请求响应，避免旧结果短暂覆盖新筛选结果。
+      if (requestVersion !== queryVersion) return;
+
       if (response.status === 401) {
         if (!append) listBody.replaceChildren();
         nextCursor = null;
@@ -168,6 +173,7 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
       }
 
       const result = await response.json();
+      if (requestVersion !== queryVersion) return;
       if (!result.ok) {
         throw new Error(result.error || "任务查询失败");
       }
@@ -183,10 +189,12 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
       loadMoreButton.hidden = !nextCursor;
       setMessage(rows.length === 0 && !append ? "当前筛选条件下没有任务。" : `已加载 ${listBody.children.length} 条任务。`);
     } catch (error) {
-      if (!append) listBody.replaceChildren();
-      nextCursor = null;
-      loadMoreButton.hidden = true;
-      setMessage(error instanceof Error ? error.message : "任务查询暂时不可用。", "error");
+      if (requestVersion === queryVersion) {
+        if (!append) listBody.replaceChildren();
+        nextCursor = null;
+        loadMoreButton.hidden = true;
+        setMessage(error instanceof Error ? error.message : "任务查询暂时不可用。", "error");
+      }
     } finally {
       loading = false;
       if (pendingReload) {
@@ -409,9 +417,14 @@ if (listBody && statusFilter && teamFilter && projectFilter && message && loadMo
     }
   })();
 
-  statusFilter.addEventListener("change", () => loadTasks());
-  teamFilter.addEventListener("change", () => loadTasks());
-  projectFilter.addEventListener("change", () => loadTasks());
+  function reloadTasks() {
+    queryVersion += 1;
+    void loadTasks();
+  }
+
+  statusFilter.addEventListener("change", reloadTasks);
+  teamFilter.addEventListener("change", reloadTasks);
+  projectFilter.addEventListener("change", reloadTasks);
   loadMoreButton.addEventListener("click", () => loadTasks({ append: true }));
   void loadTaskFilters();
   loadTasks();
@@ -1538,6 +1551,7 @@ if (adminManagement) {
   let projects = [];
   let grants = [];
   let delegations = [];
+  let adminDirectoryRequestVersion = 0;
 
   async function managementGet(url) {
     const response = await fetch(url, {
@@ -1764,9 +1778,11 @@ if (adminManagement) {
   }
 
   async function loadAdminDirectory() {
+    const requestVersion = ++adminDirectoryRequestVersion;
     if (!adminDirectoryTeam.value) {
       adminDirectoryMembers.replaceChildren();
       managementStatus(adminDirectoryMessage, "当前账号没有可访问的团队。", "warning");
+      adminDirectoryRefresh.disabled = false;
       return;
     }
     adminDirectoryRefresh.disabled = true;
@@ -1775,6 +1791,7 @@ if (adminManagement) {
       const result = await requestDirectoryJson(
         `/api/teams/${encodeURIComponent(adminDirectoryTeam.value)}/members`,
       );
+      if (requestVersion !== adminDirectoryRequestVersion) return;
       const table = document.createElement("table");
       table.className = "directory-table";
       const headers = ["用户 ID", "登录账号", "显示名称", "直属上级 ID"];
@@ -1805,10 +1822,14 @@ if (adminManagement) {
         "success",
       );
     } catch (error) {
-      adminDirectoryMembers.replaceChildren();
-      managementStatus(adminDirectoryMessage, error instanceof Error ? error.message : "团队成员目录暂时不可用。", error?.status === 401 ? "warning" : "error");
+      if (requestVersion === adminDirectoryRequestVersion) {
+        adminDirectoryMembers.replaceChildren();
+        managementStatus(adminDirectoryMessage, error instanceof Error ? error.message : "团队成员目录暂时不可用。", error?.status === 401 ? "warning" : "error");
+      }
     } finally {
-      adminDirectoryRefresh.disabled = false;
+      if (requestVersion === adminDirectoryRequestVersion) {
+        adminDirectoryRefresh.disabled = false;
+      }
     }
   }
 
