@@ -469,3 +469,12 @@
 - 测试要求：跨团队/跨项目越权、重复加入、重复移除、角色与成员关系分离、移除后旧授权即时失效、成员移除与任务负责人/协作者关系的边界、并发成员状态变化。
 - 当前限制：新增 API/应用服务需要 Rust 实现；当前执行环境无 Rust 工具链，不能提交未经 Rustfmt 的 Rust 代码。先登记并继续不依赖该工作项的审查；后续与 BLK-026/027 在有工具链时集中实施。
 - 状态：待实施；无用户决策项。
+
+### BLK-022 补充：当前分支 UI 静态验收复核（2026-12-19）
+
+- 核对基准：PR #1 当前 head `8a228e6392ae32a93a583711e0b32a978dd0f81d`。
+- 使用 Node.js 22.16.0 对当前 `crates/task-worker/src/assets/tasks.js` 执行语法解析，`new Function(source)` 通过。
+- 从 `crates/task-worker/scripts/ui-smoke.sh` 提取静态 `grep -Fq` 断言，并分别对当前 `tasks.js`、`app.css`、`ui.rs` 源码核对，共 74 项，74/74 匹配。
+- 这只证明当前 smoke 脚本中的静态源码断言均能匹配；不代表已执行 Wrangler Worker、SSR HTTP 路由、Origin/CSRF、D1 或浏览器 E2E。
+- 当前 head 的 `pull_request` 与 `push` workflow runs 仍为空。不得将旧 SHA 的 CI 结果当作当前 head 验收。
+- 本轮没有修改 Rust 源码；没有执行远程 KDF、远程 D1 migration、Cloudflare 部署或公网开放。
