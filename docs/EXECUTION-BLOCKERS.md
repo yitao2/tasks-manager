@@ -416,3 +416,9 @@
 - 从 `ui-smoke.sh` 提取并逐项匹配当前 JS、SSR 页面和 CSS 静态断言，共 71 项；全部匹配。该结果只证明静态断言与源码一致，不等于执行了完整 Wrangler Worker smoke、HTTP/CSRF 请求或浏览器 E2E。
 - 当前代码 SHA：`tasks.js` `12a7c2f4848327559fe16c055836b4227610afd7`；`ui-smoke.sh` `ab93b1bfe594d294f91abb28b624402f9d4882d9`；`ui.rs` 由当前分支文件读取验证。Product Core 新增通知 SQLite 测试仍未执行。
 - 本轮没有 Rust 源码变更；不涉及远程 KDF、远程 D1 或 Cloudflare 部署。
+
+### BLK-022 补充：通知事件矩阵测试继续扩展（2026-12-19）
+
+- 在已有通知边界测试上继续补充：任务分配事件只通知新负责人；解除阻塞事件按当前冻结 Spec 不生成通知。
+- 当前新增覆盖共四项：任务分配收件人、汇报链/协作者排除、archived 用户排除、解除阻塞不通知。测试代码已提交（最新测试提交 `ada546d52e9456e6da6d5368b39534813798e79b`），尚未执行 SQLite 测试或取得 Product Core CI 结果。
+- 先前 71 项 UI 静态断言与 JS 语法检查仍仅代表静态验证，不替代完整 Worker smoke。
