@@ -473,7 +473,7 @@
 - 级联语义：成员状态触发器在同一 SQLite/D1 语句事务中，永久撤销目标 Scope 的 user_roles 和目标用户作为 delegator/delegatee 的 permission_delegations；团队移除级联关闭所属全部项目成员关系；代理撤销写入 append-only `permission_delegation_events`，成员操作写入 append-only audit_logs。重新加入不恢复旧角色、代理或项目关系。
 - 回归：新增迁移/SQL 测试覆盖四种角色层级、管理员绕过、直属下级限制、项目 team membership、重复加入/移除、inactive 账号拒绝、角色/代理双向撤销、重新加入不恢复历史授权、失败审计回滚和事件 append-only；Worker smoke 增加四个写路由的未认证 401 探针。
 - 待验收：执行 `cargo fmt --all -- --check`、Worker Wasm check、Clippy、完整 SQLite/Python 测试及 Wrangler smoke；再补真实 Session 浏览器 E2E 和成员管理 UI。当前执行容器无 Rust 工具链，不能声称 Rustfmt/Worker CI 已通过。
-- 状态：核心 API、D1 授权级联与回归代码已实现；CI/真实 Session E2E/管理 UI 尚待完成，不关闭发布门禁；无用户决策项。
+- 状态：核心 API、候选账号查询、D1 授权级联与成员管理 UI 已实现；CI 和真实 Session E2E 尚待最新 SHA 验收，不关闭发布门禁；无用户决策项。
 
 
 ### BLK-022 补充：当前分支 UI 静态验收复核（2026-12-19）

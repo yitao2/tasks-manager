@@ -305,6 +305,44 @@ fn render_page(
                                     <p id="admin-directory-message" class="dashboard-message" role="status" aria-live="polite"></p>
                                     <div id="admin-directory-members" class="directory-detail"></div>
                                 </section>
+                                <section id="membership-management" class="detail-card">
+                                    <h2>"团队与项目成员管理"</h2>
+                                    <p class="directory-hint">"成员资格与角色授权相互独立。移出团队会级联终止该团队下所有项目成员关系，并永久撤销相关角色和代理；重新加入不会恢复历史授权。"</p>
+                                    <div class="detail-columns">
+                                        <section id="team-membership-panel" class="detail-card">
+                                            <h3>"团队成员"</h3>
+                                            <form id="team-membership-form" class="task-create-form">
+                                                <label class="task-form-field">
+                                                    <span>"团队范围"</span>
+                                                    <select id="team-membership-scope" required="required"></select>
+                                                </label>
+                                                <label class="task-form-field">
+                                                    <span>"可加入直属下级"</span>
+                                                    <select id="team-membership-candidate" required="required"></select>
+                                                </label>
+                                                <button id="team-membership-add-button" type="submit">"加入/重新加入团队"</button>
+                                            </form>
+                                            <p id="team-membership-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                            <ol id="team-membership-list" class="history-list"></ol>
+                                        </section>
+                                        <section id="project-membership-panel" class="detail-card">
+                                            <h3>"项目成员"</h3>
+                                            <form id="project-membership-form" class="task-create-form">
+                                                <label class="task-form-field">
+                                                    <span>"项目范围"</span>
+                                                    <select id="project-membership-scope" required="required"></select>
+                                                </label>
+                                                <label class="task-form-field">
+                                                    <span>"可加入项目的团队成员"</span>
+                                                    <select id="project-membership-candidate" required="required"></select>
+                                                </label>
+                                                <button id="project-membership-add-button" type="submit">"加入/重新加入项目"</button>
+                                            </form>
+                                            <p id="project-membership-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                            <ol id="project-membership-list" class="history-list"></ol>
+                                        </section>
+                                    </div>
+                                </section>
                                 <section class="detail-card">
                                     <h2>"团队与项目角色管理"</h2>
                                     <p class="directory-hint">"角色授予必须遵循经理→主管→组长→成员的逐级规则；项目成员角色只管理项目成员资格，不会创建账号。服务端会重新校验授权范围。"</p>

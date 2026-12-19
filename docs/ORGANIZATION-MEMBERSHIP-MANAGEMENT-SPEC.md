@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：核心 API、D1 原子撤权和 SQLite 回归已落地；待 Worker CI 与真实 Session E2E 验收
+> 状态：成员读写 API、候选账号查询、D1 原子撤权和成员管理 UI 已落地；待 Worker CI 与真实 Session E2E 验收
 > 适用范围：正式 Worker / D1，多层级团队和项目成员管理
 
 ## 1. 目标与边界
@@ -26,6 +26,8 @@
 | DELETE | `/api/teams/{team_id}/members/{user_id}` | 移出团队 |
 | PUT | `/api/projects/{project_id}/members/{user_id}` | 加入或重新加入项目 |
 | DELETE | `/api/projects/{project_id}/members/{user_id}` | 移出项目 |
+| GET | `/api/teams/{team_id}/membership-candidates` | 查询可加入团队的账号；普通管理者仅返回直属下级 |
+| GET | `/api/projects/{project_id}/membership-candidates` | 查询可加入项目的账号；仅返回该项目所属团队的有效成员 |
 
 响应至少包含 `ok`、稳定错误码和成员关系快照（`scope_type`、`scope_id`、`user_id`、`status`、`joined_at`、`left_at`）。重复加入/移除采用幂等语义，不产生重复审计记录；资源不存在或不属于当前授权范围时按统一的防枚举策略返回 404/403。
 

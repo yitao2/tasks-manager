@@ -155,7 +155,7 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
     def test_team_members_directory_requires_team_read_scope(self):
         self.assertEqual(
             [row[0] for row in self.query("team_members_list.sql", (10, 1)).fetchall()],
-            [1, 2, 4],
+            [1, 2, 4, 5],
         )
         self.assertEqual(
             [row[0] for row in self.query("team_members_list.sql", (10, 3)).fetchall()],
@@ -180,7 +180,7 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
             [1, 2, 4],
         )
         self.db.execute(
-            "UPDATE team_members SET status='inactive', left_at=200 "
+            "UPDATE team_members SET status='inactive', left_at=200, left_by=3 "
             "WHERE team_id=10 AND user_id=4"
         )
         self.assertEqual(
@@ -233,7 +233,10 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
             ).fetchall()],
             [5],
         )
-        self.db.execute("UPDATE team_members SET status='inactive' WHERE team_id=10 AND user_id=5")
+        self.db.execute(
+            "UPDATE team_members SET status='inactive', left_at=300, left_by=1 "
+            "WHERE team_id=10 AND user_id=5"
+        )
         self.assertEqual(
             self.query("project_membership_candidates.sql", (4, 100)).fetchall(),
             [],

@@ -1660,6 +1660,21 @@ if (adminManagement) {
   const adminDirectoryRefresh = document.querySelector("#admin-directory-refresh");
   const adminDirectoryMessage = document.querySelector("#admin-directory-message");
   const adminDirectoryMembers = document.querySelector("#admin-directory-members");
+  const membershipManagement = document.querySelector("#membership-management");
+  const teamMembershipPanel = document.querySelector("#team-membership-panel");
+  const teamMembershipForm = document.querySelector("#team-membership-form");
+  const teamMembershipScope = document.querySelector("#team-membership-scope");
+  const teamMembershipCandidate = document.querySelector("#team-membership-candidate");
+  const teamMembershipAddButton = document.querySelector("#team-membership-add-button");
+  const teamMembershipMessage = document.querySelector("#team-membership-message");
+  const teamMembershipList = document.querySelector("#team-membership-list");
+  const projectMembershipPanel = document.querySelector("#project-membership-panel");
+  const projectMembershipForm = document.querySelector("#project-membership-form");
+  const projectMembershipScope = document.querySelector("#project-membership-scope");
+  const projectMembershipCandidate = document.querySelector("#project-membership-candidate");
+  const projectMembershipAddButton = document.querySelector("#project-membership-add-button");
+  const projectMembershipMessage = document.querySelector("#project-membership-message");
+  const projectMembershipList = document.querySelector("#project-membership-list");
 
   let teams = [];
   let projects = [];
@@ -1669,6 +1684,8 @@ if (adminManagement) {
   let roleMembersRequestVersion = 0;
   let delegationMembersRequestVersion = 0;
   let managerMembersRequestVersion = 0;
+  let teamMembershipRequestVersion = 0;
+  let projectMembershipRequestVersion = 0;
 
   async function managementGet(url) {
     const response = await fetch(url, {
@@ -1979,6 +1996,206 @@ if (adminManagement) {
     }
   }
 
+  async function changeMembership(url, method) {
+    const response = await fetch(url, {
+      method,
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    });
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error(`成员关系操作失败（HTTP ${response.status}）`);
+    }
+    if (!response.ok || !result.ok) {
+      const error = new Error(result.error === "permission_denied"
+        ? "当前账号没有管理此资源成员的权限。"
+        : result.error || `成员关系操作失败（HTTP ${response.status}）`);
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+
+  function membershipScopeControls(scopeType) {
+    if (scopeType === "team") {
+      return {
+        scopeSelect: teamMembershipScope,
+        candidateSelect: teamMembershipCandidate,
+        message: teamMembershipMessage,
+        list: teamMembershipList,
+        form: teamMembershipForm,
+        button: teamMembershipAddButton,
+        version: () => ++teamMembershipRequestVersion,
+        currentVersion: () => teamMembershipRequestVersion,
+        resources: teams,
+        permission: "team:manage_members",
+      };
+    }
+    return {
+      scopeSelect: projectMembershipScope,
+      candidateSelect: projectMembershipCandidate,
+      message: projectMembershipMessage,
+      list: projectMembershipList,
+      form: projectMembershipForm,
+      button: projectMembershipAddButton,
+      version: () => ++projectMembershipRequestVersion,
+      currentVersion: () => projectMembershipRequestVersion,
+      resources: projects,
+      permission: "project:manage_members",
+    };
+  }
+
+  async function loadMembershipScope(scopeType) {
+    const controls = membershipScopeControls(scopeType);
+    const requestVersion = controls.version();
+    const scopeId = Number(controls.scopeSelect.value);
+    controls.list.replaceChildren();
+    fillOptions(controls.candidateSelect, [], () => "");
+    if (!Number.isSafeInteger(scopeId) || scopeId <= 0) {
+      managementStatus(controls.message, "当前账号没有可管理的资源范围。", "warning");
+      return;
+    }
+
+    const basePath = scopeType === "team"
+      ? `/api/teams/${encodeURIComponent(scopeId)}`
+      : `/api/projects/${encodeURIComponent(scopeId)}`;
+    managementStatus(controls.message, "正在读取成员关系与可加入账号…", "info");
+    try {
+      const [membersResult, candidatesResult] = await Promise.all([
+        requestDirectoryJson(basePath + "/members"),
+        requestDirectoryJson(basePath + "/membership-candidates"),
+      ]);
+      if (requestVersion !== controls.currentVersion()
+        || Number(controls.scopeSelect.value) !== scopeId) return;
+
+      const members = Array.isArray(membersResult.members) ? membersResult.members : [];
+      const candidates = Array.isArray(candidatesResult.candidates) ? candidatesResult.candidates : [];
+      fillOptions(
+        controls.candidateSelect,
+        candidates,
+        (member) => `${member.display_name}（${member.username}，#${member.id}）`,
+      );
+
+      if (members.length === 0) {
+        const empty = document.createElement("li");
+        empty.textContent = "当前资源范围没有有效成员。";
+        controls.list.append(empty);
+      }
+      for (const member of members) {
+        const item = document.createElement("li");
+        item.className = "history-item";
+        const label = document.createElement("strong");
+        label.textContent = `${member.display_name}（${member.username}，#${member.id}）`;
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "directory-action";
+        removeButton.textContent = scopeType === "team" ? "移出团队" : "移出项目";
+        removeButton.addEventListener("click", async () => {
+          const warning = scopeType === "team"
+            ? "移出团队会同时结束该用户在此团队下全部项目的成员关系，并永久撤销相关角色和代理权限。确认移出？"
+            : "移出项目会永久撤销该用户在此项目下的角色和代理权限。确认移出？";
+          if (!window.confirm(warning)) return;
+          removeButton.disabled = true;
+          try {
+            await changeMembership(
+              `${basePath}/members/${encodeURIComponent(member.id)}`,
+              "DELETE",
+            );
+            await loadMembershipScope(scopeType);
+            managementStatus(
+              controls.message,
+              `已将 ${member.display_name} 移出${scopeType === "team" ? "团队" : "项目"}。`,
+              "success",
+            );
+          } catch (error) {
+            removeButton.disabled = false;
+            managementStatus(
+              controls.message,
+              error instanceof Error ? error.message : "移除成员失败。",
+              error?.status === 401 ? "warning" : "error",
+            );
+          }
+        });
+        item.append(label, removeButton);
+        controls.list.append(item);
+      }
+      managementStatus(
+        controls.message,
+        `有效成员 ${members.length} 人，可加入账号 ${candidates.length} 人。`,
+        "success",
+      );
+      controls.button.disabled = candidates.length === 0;
+    } catch (error) {
+      if (requestVersion !== controls.currentVersion()) return;
+      controls.list.replaceChildren();
+      fillOptions(controls.candidateSelect, [], () => "");
+      managementStatus(
+        controls.message,
+        error instanceof Error ? error.message : "成员目录加载失败。",
+        error?.status === 401 ? "warning" : "error",
+      );
+      controls.button.disabled = true;
+    }
+  }
+
+  async function addMembership(scopeType, event) {
+    event.preventDefault();
+    const controls = membershipScopeControls(scopeType);
+    if (!controls.form.reportValidity()) return;
+    const scopeId = Number(controls.scopeSelect.value);
+    const userId = Number(controls.candidateSelect.value);
+    if (!Number.isSafeInteger(scopeId) || scopeId <= 0
+      || !Number.isSafeInteger(userId) || userId <= 0) return;
+
+    const candidate = controls.candidateSelect.selectedOptions[0]?.textContent || `用户 #${userId}`;
+    controls.button.disabled = true;
+    managementStatus(controls.message, "正在提交成员关系变更…", "info");
+    const basePath = scopeType === "team"
+      ? `/api/teams/${encodeURIComponent(scopeId)}`
+      : `/api/projects/${encodeURIComponent(scopeId)}`;
+    try {
+      await changeMembership(
+        `${basePath}/members/${encodeURIComponent(userId)}`,
+        "PUT",
+      );
+      await loadMembershipScope(scopeType);
+      managementStatus(
+        controls.message,
+        `已将 ${candidate} 加入${scopeType === "team" ? "团队" : "项目"}。角色和代理权限需独立授予。`,
+        "success",
+      );
+    } catch (error) {
+      managementStatus(
+        controls.message,
+        error instanceof Error ? error.message : "加入成员失败。",
+        error?.status === 401 ? "warning" : "error",
+      );
+    } finally {
+      controls.button.disabled = false;
+    }
+  }
+
+  async function initializeMembershipManagement() {
+    const manageableTeams = teams.filter((team) =>
+      isSystemAdmin() || permissionFor("team:manage_members", "team", team.id)
+    );
+    const manageableProjects = projects.filter((project) =>
+      isSystemAdmin() || permissionFor("project:manage_members", "project", project.id)
+    );
+    fillOptions(teamMembershipScope, manageableTeams, (team) => team.name);
+    fillOptions(projectMembershipScope, manageableProjects, (project) => project.name);
+    teamMembershipPanel.hidden = manageableTeams.length === 0;
+    projectMembershipPanel.hidden = manageableProjects.length === 0;
+    membershipManagement.hidden = manageableTeams.length === 0 && manageableProjects.length === 0;
+
+    await Promise.all([
+      manageableTeams.length > 0 ? loadMembershipScope("team") : Promise.resolve(),
+      manageableProjects.length > 0 ? loadMembershipScope("project") : Promise.resolve(),
+    ]);
+  }
+
   async function renderDelegations() {
     delegationList.replaceChildren();
     for (const delegation of delegations) {
@@ -2052,6 +2269,7 @@ if (adminManagement) {
       managementStatus(delegationMessage, "代理记录暂时不可用，其他管理功能仍可使用。", "warning");
     }
 
+    await initializeMembershipManagement();
     refreshResourceOptions("team", roleScopeId);
     refreshResourceOptions("team", delegationScopeId);
     fillOptions(managerScopeId, teams, (team) => team.name);
@@ -2164,6 +2382,10 @@ if (adminManagement) {
 
   adminDirectoryTeam.addEventListener("change", loadAdminDirectory);
   adminDirectoryRefresh.addEventListener("click", loadAdminDirectory);
+  teamMembershipScope.addEventListener("change", () => loadMembershipScope("team"));
+  projectMembershipScope.addEventListener("change", () => loadMembershipScope("project"));
+  teamMembershipForm.addEventListener("submit", (event) => addMembership("team", event));
+  projectMembershipForm.addEventListener("submit", (event) => addMembership("project", event));
   managerScopeId.addEventListener("change", refreshManagerTargets);
   managerTargetUser.addEventListener("change", updateManagerChoices);
   document.querySelector("#manager-change-form").addEventListener("submit", async (event) => {

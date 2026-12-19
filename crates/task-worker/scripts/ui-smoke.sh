@@ -66,8 +66,10 @@ grep -Fq "认证验收进行中" "$home_file"
 for api_path in \
   /api/teams \
   /api/teams/1/members \
+  /api/teams/1/membership-candidates \
   /api/projects \
   /api/projects/1/members \
+  /api/projects/1/membership-candidates \
   /api/analytics/personal \
   /api/notifications \
   /api/notifications/unread-count \
@@ -135,6 +137,10 @@ grep -Fq 'id="admin-management"' "$state_dir/admin-users.html"
 grep -Fq 'id="role-management-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="delegation-management-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="admin-directory-members"' "$state_dir/admin-users.html"
+grep -Fq 'id="membership-management"' "$state_dir/admin-users.html"
+grep -Fq 'id="team-membership-form"' "$state_dir/admin-users.html"
+grep -Fq 'id="project-membership-form"' "$state_dir/admin-users.html"
+grep -Fq 'membership-candidates' "$state_dir/js"
 grep -Fq '/api/teams/' "$state_dir/js"
 grep -Fq 'id="reports"' "$state_dir/reports.html"
 grep -Fq 'id="reports-personal-summary"' "$state_dir/reports.html"
