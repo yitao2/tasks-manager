@@ -805,3 +805,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 相关提交：`404743a34cc57d9a01ed8b858f76513ef2a0da2a`、`8bbbbc4402fabf3db8e3f8f8b2b5be6bc3f70975`、`4216892edee5baec456076889df4654a7a0d98b7`、`ca4a983e10403e783de588ec26fab2a50aacc9a8`。当前仍无这些新 SHA 对应的 GitHub Actions run；仅新增 API 探针循环片段通过 `bash -n`，完整 Wrangler smoke/Worker CI 仍待执行。
 - 本轮不涉及 Rust、远程 KDF、远程 D1、Cloudflare 部署或公网开放。BLK-022、BLK-024 至 BLK-031 继续保持未解决；不得将 smoke 脚本新增断言标记为运行时通过。
 
+### 10.11 2026-12-19 团队/项目成员关系安全规格补充
+
+- 对照 D1 schema 与 `authorization_repository.rs` 复核成员移除语义，发现仅将 membership 设置为 inactive 会在查询时暂时隐藏旧永久角色/代理授权；如果之后重新加入，未撤销记录可能重新生效。项目成员关系也必须随团队移除级联失效，否则重新加入团队可能重新暴露旧项目 Scope。
+- 已形成 [组织成员关系管理 Spec](ORGANIZATION-MEMBERSHIP-MANAGEMENT-SPEC.md)，明确成员 PUT/DELETE API、团队管理权限层级、项目成员必须属于项目所属团队、成员移除时的角色/代理永久撤销、团队移除级联项目成员关系、重新加入不恢复历史授权、审计与并发测试。
+- SQLite 最小复现验证了代理授权“成员 active → inactive 时消失 → 重新 active 时旧授权复现；永久撤销后不再复现”的行为。此结果用于冻结实现规格，不表示当前已存在成员移除 API 或系统存在可利用的已开放路由。
+- BLK-028 仍为待实施；Rust 工具链缺失，未提交 Rust 代码。远程 D1、Cloudflare 部署和公网开放均未执行。
+
