@@ -234,3 +234,9 @@ CI 证据：
 
 - manifest verifier 已收紧为严格 12 个白名单字段；未知/重复/缺失/非规范值均拒绝。
 - 测试覆盖备份输出目录中的私钥在 Wrangler 调用前被拒绝，以及未知 manifest 字段拒绝；本地镜像 mock 全套回归通过。
+
+### 2026-12-19 本地 D1 恢复失败清理修复
+
+- `restore-d1-local.sh` 仅在完整导入和恢复后 schema 查询成功时保留本地 store；`KEEP_LOCAL_RESTORE=yes` 不再保留失败/部分恢复数据。
+- EXIT trap 提前注册，目录权限或 persist 目录创建失败也会清理；不修改调用者的临时父目录权限。
+- 已补保留模式下导入失败的测试并接入 Worker Product CI。当前 SHA 的 Actions 仍需核对；未执行真实远程 D1 操作。
