@@ -159,9 +159,6 @@ curl --silent --show-error --fail "$base_url/admin/settings" -o "$state_dir/admi
 grep -Fq 'id="admin-management"' "$state_dir/admin-users.html"
 grep -Fq 'id="global-user-directory"' "$state_dir/admin-users.html"
 grep -Fq 'id="manager-user-directory"' "$state_dir/admin-users.html"
-grep -Fq '/api/admin/users?' "$state_dir/js"
-grep -Fq '/api/manager/users?' "$state_dir/js"
-grep -Fq 'next_cursor_id' "$state_dir/js"
 grep -Fq 'id="role-management-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="delegation-management-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="admin-directory-members"' "$state_dir/admin-users.html"
@@ -171,9 +168,6 @@ grep -Fq 'id="project-membership-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="audit-management"' "$state_dir/admin-users.html"
 grep -Fq 'id="admin-settings"' "$state_dir/admin-settings.html"
 grep -Fq 'id="settings-refresh"' "$state_dir/admin-settings.html"
-grep -Fq '/api/admin/settings/status' "$state_dir/js"
-grep -Fq '/api/admin/backup/status' "$state_dir/js"
-grep -Fq '/api/admin/backup/runbook' "$state_dir/js"
 grep -Fq 'id="audit-filter-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="audit-export-button"' "$state_dir/admin-users.html"
 grep -Fq 'id="reports"' "$state_dir/reports.html"
@@ -242,6 +236,13 @@ for asset_kind in css js; do
     exit 1
   fi
 done
+# 只有 SSR 引用的 JS 资源下载完成后，才能对实际服务资产执行静态断言。
+grep -Fq '/api/admin/users?' "$state_dir/js"
+grep -Fq '/api/manager/users?' "$state_dir/js"
+grep -Fq 'next_cursor_id' "$state_dir/js"
+grep -Fq '/api/admin/settings/status' "$state_dir/js"
+grep -Fq '/api/admin/backup/status' "$state_dir/js"
+grep -Fq '/api/admin/backup/runbook' "$state_dir/js"
 grep -Fq 'membership-candidates' "$state_dir/js"
 grep -Fq '/api/teams/' "$state_dir/js"
 grep -Fq 'unreadCountRequestVersion' "$state_dir/js"
