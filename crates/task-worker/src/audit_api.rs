@@ -19,6 +19,7 @@ use super::csv::{CsvError, CsvValue, MAX_EXPORT_ROWS, encode_csv};
 const AUDIT_ACTIONS: &[&str] = &[
     "account.created",
     "account.disabled",
+    "account.enabled",
     "account.archived",
     "password.reset",
     "session.revoked",

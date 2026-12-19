@@ -45,7 +45,10 @@ pub mod task_api;
 /// 任务详情、事件与进度历史 API 路由。
 #[path = "task_read_api.rs"]
 pub mod task_read_api;
-/// 公司账号和直属下级账号只读目录 API。
+/// 系统管理员账号禁用与启用 API。
+#[path = "account_status_api.rs"]
+pub mod account_status_api;
+/// 公司账号和直属下级账号目录 API。
 #[path = "user_directory_api.rs"]
 pub mod user_directory_api;
 
