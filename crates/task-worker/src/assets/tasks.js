@@ -1319,6 +1319,14 @@ if (reportsRoot) {
   const personalContainer = document.querySelector("#reports-personal-summary");
   const teamContainer = document.querySelector("#reports-team-summary");
   const projectContainer = document.querySelector("#reports-project-summary");
+  let reportsRequestVersion = 0;
+
+  const refreshReportsButton = document.createElement("button");
+  refreshReportsButton.type = "button";
+  refreshReportsButton.className = "directory-action";
+  refreshReportsButton.textContent = "刷新统计";
+  refreshReportsButton.addEventListener("click", () => void loadReports());
+  reportsMessage.insertAdjacentElement("afterend", refreshReportsButton);
 
   function reportMetric(label, value) {
     const card = document.createElement("article");
@@ -1374,22 +1382,37 @@ if (reportsRoot) {
     return table;
   }
 
+  function reportSectionError(container, message) {
+    const error = document.createElement("p");
+    error.className = "dashboard-message";
+    error.dataset.state = "error";
+    error.textContent = message;
+    container.replaceChildren(error);
+  }
+
+  function reportPercent(value) {
+    return value == null ? "—" : `${Number(value).toFixed(1)}%`;
+  }
+
   async function loadReports() {
+    const requestVersion = ++reportsRequestVersion;
+    const isCurrent = () => requestVersion === reportsRequestVersion;
     reportsMessage.textContent = "正在读取当前用户可访问的统计数据…";
     reportsMessage.dataset.state = "info";
     personalContainer.replaceChildren();
     teamContainer.replaceChildren();
     projectContainer.replaceChildren();
 
-    try {
-      const [personalResult, teamsResult, projectsResult] = await Promise.all([
-        requestDirectoryJson("/api/analytics/personal"),
-        requestDirectoryJson("/api/teams"),
-        requestDirectoryJson("/api/projects"),
-      ]);
+    const [personalOutcome, teamsOutcome, projectsOutcome] = await Promise.allSettled([
+      requestDirectoryJson("/api/analytics/personal"),
+      requestDirectoryJson("/api/teams"),
+      requestDirectoryJson("/api/projects"),
+    ]);
+    if (!isCurrent()) return;
 
-      const personal = personalResult.summary;
-      if (!personal) throw new Error("个人统计数据暂时不可用。");
+    let hasErrors = false;
+    if (personalOutcome.status === "fulfilled" && personalOutcome.value.summary) {
+      const personal = personalOutcome.value.summary;
       personalContainer.replaceChildren(
         reportMetric("任务总数", personal.total_task_count),
         reportMetric("待处理", personal.todo_count),
@@ -1398,18 +1421,33 @@ if (reportsRoot) {
         reportMetric("待验收", personal.review_count),
         reportMetric("已完成", personal.done_count),
       );
+    } else {
+      hasErrors = true;
+      const reason = personalOutcome.status === "rejected"
+        ? personalOutcome.reason
+        : new Error("个人统计数据暂时不可用。");
+      reportSectionError(
+        personalContainer,
+        reason instanceof Error ? reason.message : "个人统计数据暂时不可用。",
+      );
+    }
 
-      const teamResults = await Promise.allSettled(teamsResult.teams.map(async (team) => ({
+    if (teamsOutcome.status === "fulfilled" && Array.isArray(teamsOutcome.value.teams)) {
+      const teams = teamsOutcome.value.teams;
+      const teamResults = await Promise.allSettled(teams.map(async (team) => ({
         team,
         result: await requestDirectoryJson(
           `/api/teams/${encodeURIComponent(team.id)}/analytics/workload`,
         ),
       })));
+      if (!isCurrent()) return;
+
       const teamCards = [];
       for (let index = 0; index < teamResults.length; index += 1) {
         const outcome = teamResults[index];
-        const team = teamsResult.teams[index];
+        const team = teams[index];
         if (outcome.status !== "fulfilled") {
+          hasErrors = true;
           const card = reportCard(team.name, team.team_key);
           const error = document.createElement("p");
           error.className = "dashboard-message";
@@ -1419,7 +1457,7 @@ if (reportsRoot) {
           teamCards.push(card);
           continue;
         }
-        const members = outcome.value.result.members;
+        const members = Array.isArray(outcome.value.result.members) ? outcome.value.result.members : [];
         const totals = members.reduce((sum, member) => ({
           active: sum.active + Number(member.active_task_count || 0),
           blocked: sum.blocked + Number(member.blocked_count || 0),
@@ -1456,19 +1494,35 @@ if (reportsRoot) {
         empty.textContent = "当前账号没有可访问的团队。";
         teamContainer.append(empty);
       }
+    } else {
+      hasErrors = true;
+      const reason = teamsOutcome.status === "rejected"
+        ? teamsOutcome.reason
+        : new Error("团队列表响应格式无效。");
+      reportSectionError(
+        teamContainer,
+        reason instanceof Error ? reason.message : "团队统计暂时不可用。",
+      );
+    }
 
-      const projectResults = await Promise.allSettled(projectsResult.projects.map(async (project) => ({
+    if (!isCurrent()) return;
+    if (projectsOutcome.status === "fulfilled" && Array.isArray(projectsOutcome.value.projects)) {
+      const projects = projectsOutcome.value.projects;
+      const projectResults = await Promise.allSettled(projects.map(async (project) => ({
         project,
         result: await requestDirectoryJson(
           `/api/projects/${encodeURIComponent(project.id)}/analytics/progress`,
         ),
       })));
+      if (!isCurrent()) return;
+
       const projectCards = [];
       for (let index = 0; index < projectResults.length; index += 1) {
         const outcome = projectResults[index];
-        const project = projectsResult.projects[index];
+        const project = projects[index];
         const card = reportCard(project.name, project.project_key);
         if (outcome.status !== "fulfilled") {
+          hasErrors = true;
           const error = document.createElement("p");
           error.className = "dashboard-message";
           error.dataset.state = "error";
@@ -1492,9 +1546,9 @@ if (reportsRoot) {
             ["有效任务", summary.active_task_count],
             ["已完成", summary.completed_task_count],
             ["已取消", summary.cancelled_task_count],
-            ["任务完成率", summary.task_completion_percent == null ? "—" : `${summary.task_completion_percent}%`],
-            ["预计工时覆盖率", summary.estimate_coverage_percent == null ? "—" : `${summary.estimate_coverage_percent}%`],
-            ["工时加权进度", summary.weighted_progress_percent == null ? "—" : `${summary.weighted_progress_percent}%`],
+            ["任务完成率", reportPercent(summary.task_completion_percent)],
+            ["预计工时覆盖率", reportPercent(summary.estimate_coverage_percent)],
+            ["工时加权进度", reportPercent(summary.weighted_progress_percent)],
           ],
         ));
         if (summary.is_partial_estimate) {
@@ -1512,21 +1566,26 @@ if (reportsRoot) {
         empty.textContent = "当前账号没有可访问的项目。";
         projectContainer.append(empty);
       }
-
-      reportsMessage.textContent = `已加载个人统计、${teamCards.length} 个团队和 ${projectCards.length} 个项目的统计结果。团队与项目分开展示，避免同一任务跨维度重复计数。`;
-      reportsMessage.dataset.state = "success";
-    } catch (error) {
-      reportsMessage.textContent = error instanceof Error ? error.message : "统计数据暂时不可用。";
-      reportsMessage.dataset.state = error?.status === 401 ? "warning" : "error";
-      personalContainer.replaceChildren();
-      teamContainer.replaceChildren();
-      projectContainer.replaceChildren();
+    } else {
+      hasErrors = true;
+      const reason = projectsOutcome.status === "rejected"
+        ? projectsOutcome.reason
+        : new Error("项目列表响应格式无效。");
+      reportSectionError(
+        projectContainer,
+        reason instanceof Error ? reason.message : "项目统计暂时不可用。",
+      );
     }
+
+    if (!isCurrent()) return;
+    reportsMessage.textContent = hasErrors
+      ? "部分统计数据加载失败；已保留成功加载的统计维度，可刷新重试。"
+      : "个人、团队与项目统计已更新。团队与项目分开展示，避免同一任务跨维度重复计数。";
+    reportsMessage.dataset.state = hasErrors ? "warning" : "success";
   }
 
   void loadReports();
 }
-
 
 const adminManagement = document.querySelector("#admin-management");
 if (adminManagement) {
