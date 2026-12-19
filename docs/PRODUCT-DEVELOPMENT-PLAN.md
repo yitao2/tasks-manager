@@ -835,3 +835,8 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 本地运行备份/核验/测试脚本 `bash -n` 和全套 mock 回归，输出 `D1 encrypted backup script tests: PASS`。mock 只验证脚本分支，真实 Age 加密和真实 D1 连接未执行。
 - 本批提交：`6eaf1c4eb46324946d3a0cb2a6e0afa48eaf4da3`、`c3a5bf3c6469ef0ce7ea319b9ed6f73f5849454f`、`4e6b17be25c149514c5ed2775534d82052722840`、`fb011309ac909c0290083ad8022188afeefcfbbf`、`672ec7a3d78e7ce048561696c4879e4e7bb6092b`、`93dc13f5309f98ca00b95206116b3701a36b78d5`。
 - BLK-031 仍部分未完成：设置 UI/API、manifest 管理、独立密文存储与导入/恢复演练待实施。当前 SHA 的 GitHub Actions 必须单独取得结果，不引用旧 SHA。
+### 10.15 2026-12-19 备份 manifest 最终化失败回滚测试
+
+- 扩展 `test-backup-d1.sh` 的 mock `mv`：在密文已经移动到最终目录、manifest 移动人为失败时，要求备份脚本删除孤立密文，并由 EXIT trap 清除临时目录。
+- 本地重新执行三个脚本的 `bash -n` 和完整 mock 回归，全部通过，输出 `D1 encrypted backup script tests: PASS`。
+- 该测试证明 manifest 写入失败时不会残留可被误认为完整备份的密文；不代表真实文件系统故障、Age 密码学和远程 D1 已验收。
