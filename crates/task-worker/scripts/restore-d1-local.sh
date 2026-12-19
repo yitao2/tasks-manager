@@ -93,8 +93,6 @@ esac
 [[ -d "$restore_base" ]] || mkdir -p "$restore_base"
 
 restore_dir="$(mktemp -d "$restore_base/teamwork-local-restore.XXXXXXXX")"
-restore_dir="$(realpath -e "$restore_dir")"
-chmod 700 "$restore_dir"
 plain_sql="$restore_dir/restore.sql"
 persist_dir="$restore_dir/d1-persist"
 restore_success=0
@@ -107,6 +105,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
+chmod 700 "$restore_dir"
 mkdir -p "$persist_dir"
 chmod 700 "$persist_dir"
 
