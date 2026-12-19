@@ -65,15 +65,16 @@ backup_dir="$(realpath -m "$backup_dir")"
 case "$backup_dir/" in
   "$repo_root/"*) die "备份目录不能位于 Git 仓库内。" ;;
 esac
-mkdir -p "$backup_dir"
-chmod 700 "$backup_dir"
-
 case "$AGE_IDENTITY_FILE" in
   "$repo_root/"*) die "Age 私钥不能存放在 Git 仓库内。" ;;
 esac
 case "$AGE_IDENTITY_FILE" in
   "$backup_dir/"*) die "Age 私钥不能存放在备份输出目录内。" ;;
 esac
+
+# 在创建任何输出目录之前完成全部路径安全检查。
+mkdir -p "$backup_dir"
+chmod 700 "$backup_dir"
 
 wrangler() {
   (cd "$worker_dir" && npx --no-install wrangler "$@")
@@ -111,7 +112,7 @@ if [[ "${CONFIRM_D1_EXPORT_DOWNTIME:-}" != "yes" ]]; then
 fi
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-base_name="teamwork-${database_name}-${timestamp}-$"
+base_name="teamwork-${database_name}-${timestamp}-${BASHPID}"
 temporary_dir="$(mktemp -d "$backup_dir/.backup-tmp.XXXXXXXX")"
 chmod 700 "$temporary_dir"
 cleanup() {
