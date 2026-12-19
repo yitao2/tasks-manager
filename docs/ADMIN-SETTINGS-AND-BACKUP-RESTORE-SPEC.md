@@ -158,6 +158,25 @@ bash scripts/backup-d1.sh <remote-d1-database-name>
 
 恢复是破坏性操作，不能把“命令执行成功”视为“业务恢复成功”。
 
+### 6.1 隔离的本地 D1 恢复演练脚本
+
+Worker 目录提供 `scripts/restore-d1-local.sh`，用于把已加密备份恢复到本地新建的 Wrangler D1 store，不连接远程 D1：
+
+```bash
+AGE_IDENTITY_FILE="$HOME/.config/age/tasks-manager-backup.key" \
+RESTORE_TMPDIR="/tmp" \
+KEEP_LOCAL_RESTORE=yes \
+bash scripts/restore-d1-local.sh <database-name> <encrypted.sql.age> <manifest.txt>
+```
+
+- 脚本先运行 `verify-d1-backup.sh`，检查密文/manifest/明文摘要，并校验 manifest 中的 database_name 与操作者指定名称一致。
+- 导入命令固定为 `wrangler d1 execute <DB> --local --persist-to <isolated-dir> --file <decrypted.sql>`，恢复后再用同一 local store 查询 `sqlite_schema)；脚本不接受用户自定义 Wrangler 参数。
+- 每次演练使用 `mktemp` 建立新的权限受限 persist store，避免覆盖已存在的本地 D1 数据；不修改操作者提供的父临时目录权限。
+- 默认完成后删除明文 SQL 和整份临时本地数据库。只有明确设置 `KEEP_LOCAL_RESTORE=yes` 且导入与校验全部成功时才保留本地 store；任何失败，即使要求保留，也必须清理不完整数据。
+- 本地数据库可能含真实员工数据。若选择保留，只能放在受控机器，核查后应安全删除。该脚本不执行远程恢复、创建 D1、切换 Worker binding 或部署。
+
+新增 `scripts/test-restore-d1-local.sh` 使用 mock Wrangler/Age 验证只传 `--local)、成功默认清理、成功保留不含明文 SQL、父目录权限不变、database name / plaintext hash 不匹配时不调用 Wrangler，以及导入失败时（包括 KEEP=yes）清理。Mock 仅覆盖脚本控制流，不代表真实 Wrangler 本地数据库导入已完成。
+
 ## 7. 恢复演练与验收
 
 - 在本地 D1 从空数据库完整应用 migrations，插入合成用户/团队/任务/事件/通知/审计数据，导出 SQL 并导入到独立空 D1。
@@ -179,4 +198,4 @@ bash scripts/backup-d1.sh <remote-d1-database-name>
 
 ## 9. 当前验收边界
 
-BLK-031 仍为部分待实施。仓库已提供本地加密 D1 export helper 和 mock 控制流回归，并接入 Worker CI；CI 当前 SHA 的实际结果尚待取得。尚未对用户 Cloudflare 账号执行 backend 查询或真实远程导出，尚未配置独立密文存储，也未执行导入/恢复演练；设置 UI/API 仍待实现。项目仍保持远程 D1、部署和公网操作关闭。
+BLK-031 仍为部分待实施。仓库已提供本地加密 D1 export helper、密文核验器和只用 `--local` 的隔离恢复演练脚本，相关 mock 控制流回归已接入 Worker CI；CI 当前 SHA 的实际结果尚待取得。尚未对用户 Cloudflare 账号执行 backend 查询或真实远程导出，尚未配置独立密文存储，也未执行真实 Wrangler 本地 D1 restore drill；设置 UI/API 仍待实现。项目仍保持远程 D1、部署和公网操作关闭。
