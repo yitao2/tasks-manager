@@ -463,6 +463,32 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 ---
 
+### 10.1 2026-12-19 持续执行进度补充
+
+#### 已完成的产品实现
+
+- 正式 Worker 已接入 `GET /api/auth/session`、`POST /api/auth/logout`、系统管理员账号禁用/启用 API；禁用/启用在同一个 D1 Batch 中提交用户状态、`auth_version`、活跃 Session 撤销与 append-only 审计。
+- 管理员账号目录 UI 已接入禁用/启用操作；登出 UI 仅在服务端 Session 查询确认有效后显示，成功登出后清理 Cookie 并跳回首页。
+- 已新增正式 Worker 本地浏览器登出 E2E、100 用户并发 Session 身份隔离 smoke，以及 pending/首次改密账号“仅能进入改密用途但仍可登出”的回归。
+- 独立 POC Session / D1 工作流 Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）完整成功，覆盖 POC 专用编译开关、本地 Session/浏览器验证、D1 migrations 和导出恢复；BLK-021 已关闭。该 POC 结果不替代正式 Worker 验收，也不包含远程 KDF 或部署。
+
+#### 最新正式产品 CI 基线
+
+- Product Core Run `50469878467`（SHA `c001e3ae535937ccfb41e54de06891f1b8965f2c`）已成功；更早的 Product Core Run `50469432061`（SHA `5df19ea`）亦成功。
+- Product Worker Run #311（`50469362062`，SHA `5a5457268ff4d682a1bae843db0fb5df03795268`）已通过 Rustfmt、Wasm、Clippy、备份 mock 回归、真实 Age 密码学验证和真实 Wrangler local D1/Age 导出恢复联测前序步骤；在 SSR smoke 失败。根因不是账号状态 API，而是 smoke 在保留独立 Playwright 管理员 Session 的前提下，错误地断言登出 curl Session 后管理员全部活跃 Session 数应为 0。已修正为目标 Session 失效、另一条独立浏览器 Session 保持有效，并保留登出审计数量断言。
+- Product Worker Run #313（`50469432030`，SHA `5df19ea`）在本次记录时仍处于执行中；新修正提交 `23a7b257` 已触发 Product Core Run `50470070389` 与 Product Worker Run `50470070399`，均尚未取得最终结果。必须以最新 SHA 的完整 smoke、浏览器登出、100 用户 Session、全量 migrations/ledger 结果为准。
+- 当前分支相对 main ahead 535 / behind 0；PR #1 仍 Open + Draft，尚未合并。
+
+#### 尚未解除的 V1 发布门禁
+
+- 真实 Workers Free KDF CPU/内存/并发测量与算法安全选型（BLK-001/013），以及真实登录、Session 签发、首次改密、密码重置和账号创建 HTTP API。
+- 统计业务时区、趋势周期、逾期/按时完成窗口与临近截止默认范围（BLK-016）；不得把 UTC 服务器日期冒充公司业务时区。
+- 真实登录旅程、权限矩阵和安全回归；管理员禁用/启用已有实现，经理/主管/组长范围内禁用权限仍不得从账号创建权限自动推导。
+- 完整业务数据异地备份介质、远程 D1 production backend / Time Travel 核验及恢复演练。
+- Cloudflare 真实 20–100 人负载/CPU/D1 使用量测量、正式部署、回滚和内部试用。
+
+本轮只修改本地合成 smoke、规格与执行台账；没有运行远程 KDF、远程 D1 migration、Worker 部署、公网开放或额外付费资源。
+
 ## 11. 产品级完成定义（V1）
 
 以下项目全部通过，才可宣布第一版正式交付：
