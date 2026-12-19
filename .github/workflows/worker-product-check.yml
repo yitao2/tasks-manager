@@ -2,7 +2,7 @@ name: TeamWork - Product Worker
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/task-lifecycle-api]
     paths:
       - "crates/task-worker/**"
       - "crates/task-application/**"
@@ -14,6 +14,7 @@ on:
       - "crates/task-worker/migrations/**"
       - ".github/workflows/worker-product-check.yml"
   pull_request:
+    types: [opened, reopened, ready_for_review]
     paths:
       - "crates/task-worker/**"
       - "crates/task-application/**"
