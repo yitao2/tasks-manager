@@ -81,7 +81,7 @@ class TaskListScopeTests(unittest.TestCase):
             INSERT INTO tasks(
                 task_no, title, team_id, project_id, creator_id, assignee_id,
                 source, status, priority, progress, version, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 'self_created', 'todo', ?, 0, 1, 100, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'todo', ?, 0, 1, 100, ?)
             """,
             (
                 task_no,
@@ -90,6 +90,7 @@ class TaskListScopeTests(unittest.TestCase):
                 project_id,
                 creator_id,
                 assignee_id,
+                "self_created" if creator_id == assignee_id else "manager_assigned",
                 priority,
                 updated_at,
             ),

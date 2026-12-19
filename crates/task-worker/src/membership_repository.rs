@@ -15,6 +15,16 @@ pub struct D1MembershipRepository<'a> {
     cx: &'a Cx,
 }
 
+/// D1 成员关系变更命令。
+struct MembershipMutation<'a> {
+    sql: &'a str,
+    scope: ResourceScope,
+    actor_id: i64,
+    user_id: i64,
+    now: i64,
+    require_change: bool,
+}
+
 impl<'a> D1MembershipRepository<'a> {
     /// 使用当前 Worker 请求上下文构造成员关系仓储。
     pub fn new(cx: &'a Cx) -> Self {
@@ -23,14 +33,17 @@ impl<'a> D1MembershipRepository<'a> {
 
     async fn mutate(
         &self,
-        sql: &str,
-        scope: ResourceScope,
-        actor_id: i64,
-        scope_id: i64,
-        user_id: i64,
-        now: i64,
-        require_change: bool,
+        mutation: MembershipMutation<'_>,
     ) -> Result<MembershipRecord, MembershipRepositoryError> {
+        let MembershipMutation {
+            sql,
+            scope,
+            actor_id,
+            user_id,
+            now,
+            require_change,
+        } = mutation;
+        let scope_id = scope_id_value(scope);
         let db = SendWrapper::new(
             topcoat_cloudflare::env(self.cx)
                 .d1("DB")
@@ -69,8 +82,7 @@ impl<'a> D1MembershipRepository<'a> {
             return Err(MembershipRepositoryError::NotFound);
         }
 
-        self.load_record(scope, actor_id, scope_id_value(scope), user_id)
-            .await
+        self.load_record(scope, actor_id, scope_id, user_id).await
     }
 
     async fn load_record(
@@ -166,15 +178,14 @@ impl MembershipRepository for D1MembershipRepository<'_> {
         user_id: i64,
         now: i64,
     ) -> Result<MembershipRecord, MembershipRepositoryError> {
-        self.mutate(
-            TEAM_ADD_SQL,
-            ResourceScope::Team(team_id),
+        self.mutate(MembershipMutation {
+            sql: TEAM_ADD_SQL,
+            scope: ResourceScope::Team(team_id),
             actor_id,
-            team_id,
             user_id,
             now,
-            true,
-        )
+            require_change: true,
+        })
         .await
     }
 
@@ -185,15 +196,14 @@ impl MembershipRepository for D1MembershipRepository<'_> {
         user_id: i64,
         now: i64,
     ) -> Result<MembershipRecord, MembershipRepositoryError> {
-        self.mutate(
-            TEAM_REMOVE_SQL,
-            ResourceScope::Team(team_id),
+        self.mutate(MembershipMutation {
+            sql: TEAM_REMOVE_SQL,
+            scope: ResourceScope::Team(team_id),
             actor_id,
-            team_id,
             user_id,
             now,
-            false,
-        )
+            require_change: false,
+        })
         .await
     }
 
@@ -204,15 +214,14 @@ impl MembershipRepository for D1MembershipRepository<'_> {
         user_id: i64,
         now: i64,
     ) -> Result<MembershipRecord, MembershipRepositoryError> {
-        self.mutate(
-            PROJECT_ADD_SQL,
-            ResourceScope::Project(project_id),
+        self.mutate(MembershipMutation {
+            sql: PROJECT_ADD_SQL,
+            scope: ResourceScope::Project(project_id),
             actor_id,
-            project_id,
             user_id,
             now,
-            true,
-        )
+            require_change: true,
+        })
         .await
     }
 
@@ -223,15 +232,14 @@ impl MembershipRepository for D1MembershipRepository<'_> {
         user_id: i64,
         now: i64,
     ) -> Result<MembershipRecord, MembershipRepositoryError> {
-        self.mutate(
-            PROJECT_REMOVE_SQL,
-            ResourceScope::Project(project_id),
+        self.mutate(MembershipMutation {
+            sql: PROJECT_REMOVE_SQL,
+            scope: ResourceScope::Project(project_id),
             actor_id,
-            project_id,
             user_id,
             now,
-            false,
-        )
+            require_change: false,
+        })
         .await
     }
 }

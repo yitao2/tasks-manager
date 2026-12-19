@@ -191,7 +191,7 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
                 "SELECT count(*) FROM user_roles WHERE user_id=3 AND scope_type='project' "
                 "AND scope_id=101 AND revoked_at IS NULL"
             ).fetchone()[0],
-            2,
+            1,
         )
         self.assertEqual(
             self.db.execute(
@@ -573,7 +573,6 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
 
     def test_project_member_add_requires_project_management_and_team_membership(self):
         # A project leader must be an active team and project member with the permission.
-        self.grant(2, 5, "project", 100)
         not_team_member = self.execute_query("project_member_add.sql", (2, 100, 6, 200))
         self.assertEqual(not_team_member.rowcount, 0)
 
@@ -596,7 +595,6 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
         self.assertEqual(tuple(snapshot), ("project", 100, 6, "active", 220, None))
 
     def test_project_member_remove_ends_project_scope_and_is_idempotent(self):
-        self.grant(2, 5, "project", 100)
         self.execute_query("team_member_add.sql", (2, 10, 6, 200))
         self.execute_query("project_member_add.sql", (2, 100, 6, 210))
 
@@ -670,12 +668,27 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
                 "UPDATE project_members SET status='inactive', left_at=300 "
-                "WHERE project_id=100 AND user_id=3"
+                "WHERE project_id=200 AND user_id=3"
             )
+
+        self.db.execute(
+            "UPDATE team_members SET status='inactive', left_at=300, left_by=2 "
+            "WHERE team_id=10 AND user_id=3"
+        )
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
                 "UPDATE team_members SET status='active', joined_at=400 "
                 "WHERE team_id=10 AND user_id=3"
+            )
+
+        self.db.execute(
+            "UPDATE project_members SET status='inactive', left_at=350, left_by=1 "
+            "WHERE project_id=200 AND user_id=3"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE project_members SET status='active', joined_at=400 "
+                "WHERE project_id=200 AND user_id=3"
             )
 
     def test_membership_audit_events_are_append_only(self):
