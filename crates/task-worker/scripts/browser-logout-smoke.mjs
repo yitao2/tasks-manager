@@ -209,6 +209,185 @@ try {
     "成功导出 CSV 后必须追加 audit.exported 审计事件",
   );
 
+  // 任务生命周期浏览器 E2E：管理员分配、成员进展/验收、管理员通过验收。
+  const taskMemberContext = await browser.newContext();
+  try {
+    const taskMemberPage = await taskMemberContext.newPage();
+    const taskMemberPageErrors = [];
+    taskMemberPage.on("pageerror", (error) => taskMemberPageErrors.push(error.message));
+    await seedSessionCookie(taskMemberContext, taskMemberPage, memberToken, "任务负责人");
+
+    async function waitForTaskDetail(pageToCheck) {
+      await pageToCheck.locator("#task-detail-message").waitFor({ state: "visible" });
+      await pageToCheck.waitForFunction(() =>
+        document.querySelector("#task-detail-message")?.textContent?.includes(
+          "任务详情和历史记录已按当前用户权限加载。",
+        ),
+      );
+    }
+
+    async function changeTaskStatus(pageToChange, targetStatus) {
+      const select = pageToChange.locator("#task-status-form select[name=target_status]");
+      await select.locator(`option[value="${targetStatus}"]`).waitFor({ state: "attached" });
+      await select.selectOption(targetStatus);
+      const [response] = await Promise.all([
+        pageToChange.waitForResponse((item) =>
+          new URL(item.url()).pathname === "/api/tasks/status"
+          && item.request().method() === "POST"
+        ),
+        pageToChange.locator("#task-status-form button[type=submit]").click(),
+      ]);
+      assert.equal(response.status(), 200, `任务状态变更为 ${targetStatus} 必须成功`);
+      const body = await response.json();
+      assert.equal(body.ok, true);
+      assert.equal(body.error, null);
+      assert.equal(body.task.status, targetStatus);
+      await waitForTaskDetail(pageToChange);
+      return body.task;
+    }
+
+    async function createTaskFromUi(pageToCreate, assigneeId, title) {
+      const panel = pageToCreate.locator(".task-create-panel");
+      await panel.waitFor({ state: "visible" });
+      const teamSelect = panel.locator('select[name="team_id"]');
+      await teamSelect.selectOption("910000101");
+      const assigneeSelect = panel.locator('select[name="assignee_id"]');
+      if (assigneeId == null) {
+        await assigneeSelect.locator('option[value=""]').waitFor({ state: "attached" });
+        await assigneeSelect.selectOption("");
+      } else {
+        await assigneeSelect.locator(`option[value="${assigneeId}"]`).waitFor({ state: "attached" });
+        await assigneeSelect.selectOption(String(assigneeId));
+      }
+      await panel.locator('input[name="title"]').fill(title);
+      await panel.locator('textarea[name="description"]').fill("仅用于本地 Worker 任务生命周期浏览器验收。");
+      const [response] = await Promise.all([
+        pageToCreate.waitForResponse((item) =>
+          new URL(item.url()).pathname === "/api/tasks"
+          && item.request().method() === "POST"
+        ),
+        panel.locator('button[type=submit]').click(),
+      ]);
+      assert.equal(response.status(), 201, "任务创建必须返回 HTTP 201");
+      const body = await response.json();
+      assert.equal(body.ok, true);
+      assert.equal(body.error, null);
+      assert.ok(body.task?.id > 0);
+      assert.equal(body.task.status, "todo");
+      return body.task;
+    }
+
+    await page.goto(new URL("/my-tasks", baseUrl).href, { waitUntil: "domcontentloaded" });
+    const managerTask = await createTaskFromUi(
+      page,
+      910000002,
+      "Browser Smoke 主管分配任务",
+    );
+    assert.equal(managerTask.creator_id, 910000001);
+    assert.equal(managerTask.assignee_id, 910000002);
+    assert.equal(managerTask.source, "manager_assigned");
+
+    await taskMemberPage.goto(
+      new URL(`/tasks/${managerTask.id}`, baseUrl).href,
+      { waitUntil: "domcontentloaded" },
+    );
+    await waitForTaskDetail(taskMemberPage);
+    const startedTask = await changeTaskStatus(taskMemberPage, "in_progress");
+    assert.equal(startedTask.status, "in_progress");
+
+    const taskProgressPanel = taskMemberPage.locator("#task-progress-form");
+    await taskProgressPanel.locator('input[name="progress"]').fill("100");
+    await taskProgressPanel.locator('textarea[name="content"]').fill("Browser Smoke 已完成主要实现与自测。");
+    await taskProgressPanel.locator('textarea[name="next_step"]').fill("提交验收并由管理员确认。");
+    const [progressResponse] = await Promise.all([
+      taskMemberPage.waitForResponse((item) =>
+        new URL(item.url()).pathname === "/api/tasks/progress"
+        && item.request().method() === "POST"
+      ),
+      taskProgressPanel.locator('button[type=submit]').click(),
+    ]);
+    assert.equal(progressResponse.status(), 200, "成员进度更新必须成功");
+    const progressBody = await progressResponse.json();
+    assert.equal(progressBody.ok, true);
+    assert.equal(progressBody.task.progress, 100);
+    assert.equal(progressBody.task.status, "in_progress");
+    await waitForTaskDetail(taskMemberPage);
+    await taskMemberPage.locator("#task-updates .history-item").filter({
+      hasText: "Browser Smoke 已完成主要实现与自测。",
+    }).waitFor({ state: "visible" });
+
+    const reviewTask = await changeTaskStatus(taskMemberPage, "review");
+    assert.equal(reviewTask.status, "review");
+
+    await page.goto(new URL(`/tasks/${managerTask.id}`, baseUrl).href, {
+      waitUntil: "domcontentloaded",
+    });
+    await waitForTaskDetail(page);
+    const completedTask = await changeTaskStatus(page, "done");
+    assert.equal(completedTask.status, "done");
+    await page.locator("#task-events .history-item strong").filter({
+      hasText: "task.completed_first",
+    }).waitFor({ state: "visible" });
+    await page.locator("#task-updates .history-item").filter({
+      hasText: "Browser Smoke 已完成主要实现与自测。",
+    }).waitFor({ state: "visible" });
+
+    const memberTaskNotificationsResponse = await taskMemberPage.request.get(
+      new URL("/api/notifications?limit=50", baseUrl).href,
+    );
+    assert.equal(memberTaskNotificationsResponse.status(), 200);
+    const memberTaskNotificationBody = await memberTaskNotificationsResponse.json();
+    assert.deepEqual(
+      memberTaskNotificationBody.notifications
+        .filter((notification) => notification.task_id === managerTask.id)
+        .map((notification) => notification.notification_type),
+      ["task_assigned"],
+      "被分配成员只能收到该任务的分配通知",
+    );
+
+    const creatorTaskNotificationsResponse = await page.request.get(
+      new URL("/api/notifications?limit=50", baseUrl).href,
+    );
+    assert.equal(creatorTaskNotificationsResponse.status(), 200);
+    const creatorTaskNotificationBody = await creatorTaskNotificationsResponse.json();
+    assert.deepEqual(
+      creatorTaskNotificationBody.notifications
+        .filter((notification) => notification.task_id === managerTask.id)
+        .map((notification) => notification.notification_type)
+        .sort(),
+      ["task_progress_updated", "task_review_requested"].sort(),
+      "任务创建者应收到进度与验收申请通知，不应收到自己的分配通知",
+    );
+
+    await taskMemberPage.goto(new URL("/my-tasks", baseUrl).href, {
+      waitUntil: "domcontentloaded",
+    });
+    const selfTask = await createTaskFromUi(
+      taskMemberPage,
+      null,
+      "Browser Smoke 成员自主创建任务",
+    );
+    assert.equal(selfTask.creator_id, 910000002);
+    assert.equal(selfTask.assignee_id, 910000002);
+    assert.equal(selfTask.source, "self_created");
+    const memberNotificationsAfterSelfCreate = await taskMemberPage.request.get(
+      new URL("/api/notifications?limit=50", baseUrl).href,
+    );
+    assert.equal(memberNotificationsAfterSelfCreate.status(), 200);
+    const afterSelfCreateBody = await memberNotificationsAfterSelfCreate.json();
+    assert.equal(
+      afterSelfCreateBody.notifications.filter((notification) => notification.task_id === selfTask.id).length,
+      0,
+      "员工自主创建任务不能给自己发送任务分配通知",
+    );
+    assert.deepEqual(taskMemberPageErrors, []);
+  } finally {
+    await taskMemberContext.close();
+  }
+
+  await page.goto(new URL("/admin/users", baseUrl).href, { waitUntil: "domcontentloaded" });
+  await page.locator("#logout-button").waitFor({ state: "visible" });
+
   const [logoutResponse] = await Promise.all([
     page.waitForResponse(
       (item) =>

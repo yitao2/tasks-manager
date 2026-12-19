@@ -166,6 +166,11 @@ statements.push(
     "(" + notificationFixtureId + ", " + notificationFixtureId + ", " + actors[1].id + ", 'task.progress_updated', 'progress', '0', '25', '通知浏览器测试进度', " + (notificationFixtureAt + 1) + "), " +
     "(" + (notificationFixtureId + 1) + ", " + notificationFixtureId + ", " + actors[1].id + ", 'task.blocked', 'status', 'in_progress', 'blocked', '通知浏览器测试阻塞', " + (notificationFixtureAt + 2) + ")",
 );
+// 任务生命周期浏览器 E2E：成员具备 team-scope 的读取、自主创建和本人进度更新权限。
+statements.push(
+  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
+    actors[1].id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + (notificationFixtureAt + 3) + ")",
+);
 fs.writeFileSync(path.join(stateDir, "session-fixtures.sql"), statements.join(";\n") + ";\n");
 NODE
 npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/session-fixtures.sql" --yes
