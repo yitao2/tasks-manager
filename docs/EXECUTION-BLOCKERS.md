@@ -409,3 +409,10 @@
 - 测试要求：urgent/high/normal/low 四种合法值、非法值拒绝、空值不过滤、与 mine_only/团队/项目/状态组合，以及游标分页稳定性。
 - 依赖：与 BLK-024 同属任务列表查询契约升级；Rust 实现必须在具备 Rust 工具链的环境执行 `cargo fmt --all` 后提交，并运行 workspace tests/Clippy/Worker CI。
 - 当前不阻塞其他 UI、认证设计和测试工作；不得宣称优先级筛选已交付。
+
+### BLK-022 补充：当前 Worker UI 静态检查复核（2026-12-19）
+
+- 对当前分支文件执行 Node V8 `new Function(tasks.js)` 语法解析，结果通过。
+- 从 `ui-smoke.sh` 提取并逐项匹配当前 JS、SSR 页面和 CSS 静态断言，共 71 项；全部匹配。该结果只证明静态断言与源码一致，不等于执行了完整 Wrangler Worker smoke、HTTP/CSRF 请求或浏览器 E2E。
+- 当前代码 SHA：`tasks.js` `12a7c2f4848327559fe16c055836b4227610afd7`；`ui-smoke.sh` `ab93b1bfe594d294f91abb28b624402f9d4882d9`；`ui.rs` 由当前分支文件读取验证。Product Core 新增通知 SQLite 测试仍未执行。
+- 本轮没有 Rust 源码变更；不涉及远程 KDF、远程 D1 或 Cloudflare 部署。
