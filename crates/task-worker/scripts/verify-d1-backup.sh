@@ -20,6 +20,10 @@ USAGE
 
 [[ $# -eq 2 ]] || { usage; exit 2; }
 
+for command_name in age sha256sum stat awk realpath; do
+  command -v "$command_name" >/dev/null 2>&1 || die "缺少命令：$command_name"
+done
+
 encrypted_file="$(realpath -e "$1")"
 manifest_file="$(realpath -e "$2")"
 [[ -f "$encrypted_file" && -f "$manifest_file" ]] || die "备份密文或 manifest 不是普通文件。"
@@ -39,10 +43,6 @@ repo_root="$(cd "$worker_dir/../.." && pwd -P)"
 case "$AGE_IDENTITY_FILE" in
   "$repo_root/"*) die "Age 私钥不能存放在 Git 仓库内。" ;;
 esac
-
-for command_name in age sha256sum stat awk realpath; do
-  command -v "$command_name" >/dev/null 2>&1 || die "缺少命令：$command_name"
-done
 
 manifest_value() {
   local key="$1"
