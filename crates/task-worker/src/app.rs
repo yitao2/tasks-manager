@@ -147,7 +147,12 @@ struct CurrentSessionRow {
 pub async fn current_session(cx: &Cx) -> Result<(StatusCode, Json<CurrentSessionResponse>)> {
     let session = match authenticate_current_session(cx, SessionPurpose::ChangePassword).await {
         Ok(Some(session)) => session,
-        Ok(None) => return Ok(current_session_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
+        Ok(None) => {
+            return Ok(current_session_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
         Err(_) => {
             return Ok(current_session_error(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -195,7 +200,10 @@ pub async fn current_session(cx: &Cx) -> Result<(StatusCode, Json<CurrentSession
         }
     };
     let Some(row) = row else {
-        return Ok(current_session_error(StatusCode::UNAUTHORIZED, "unauthenticated"));
+        return Ok(current_session_error(
+            StatusCode::UNAUTHORIZED,
+            "unauthenticated",
+        ));
     };
     let force_password_reset = row.force_password_reset != 0;
     let next_action = if row.status == "pending" || force_password_reset {
@@ -203,7 +211,10 @@ pub async fn current_session(cx: &Cx) -> Result<(StatusCode, Json<CurrentSession
     } else if row.status == "active" {
         "continue"
     } else {
-        return Ok(current_session_error(StatusCode::UNAUTHORIZED, "unauthenticated"));
+        return Ok(current_session_error(
+            StatusCode::UNAUTHORIZED,
+            "unauthenticated",
+        ));
     };
 
     Ok((
