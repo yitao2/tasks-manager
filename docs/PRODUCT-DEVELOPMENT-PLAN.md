@@ -812,3 +812,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - SQLite 最小复现验证了代理授权“成员 active → inactive 时消失 → 重新 active 时旧授权复现；永久撤销后不再复现”的行为。此结果用于冻结实现规格，不表示当前已存在成员移除 API 或系统存在可利用的已开放路由。
 - BLK-028 仍为待实施；Rust 工具链缺失，未提交 Rust 代码。远程 D1、Cloudflare 部署和公网开放均未执行。
 
+### 10.12 2026-12-19 正式认证与账号生命周期接入规格
+
+- 对正式 `crates/task-worker/src/app.rs` 与 `ui.rs` 做路由盘点：现有 Session 查询/验证、当前 Session 撤销适配器和账号创建 D1 仓储没有连接到登录/登出/首次改密/账号管理 HTTP 页面与路由；正式 Worker 没有 Session 签发和生产密码验证实现。
+- 新增 [正式 Worker 认证与账号生命周期 API Spec](AUTHENTICATION-WORKER-API-SPEC.md)，明确 login/session/logout/change-password、账号创建/目录/重置/禁用 API、一次性初始凭据、Session TokenHash、Cookie、CSRF/Origin、共享登录限流、pending 用户隔离与 auth_version 原子失效。
+- 该规格不代表认证 API 已实现。BLK-001/013 的 Workers Free KDF CPU/内存验证、BLK-004 的正式 Session 签发与认证路由仍是生产开放前置门禁；在门禁关闭前，禁止启用真实密码登录或账号创建入口。
+
