@@ -342,3 +342,11 @@
 - 所有异步结果在写入 DOM 前核对版本；任务筛选在旧请求完成后继续触发最新筛选重载。对应 smoke 静态断言已加入。
 - 本批 JS 经 V8 语法解析通过；shell smoke 新增的断言尚未在 Wrangler 完整 smoke 中执行。最新分支 head 仍需仓库原生 push 触发 Product Worker CI。
 - 本批没有 Rust 修改、没有远程 KDF/D1、没有 Cloudflare 部署。该 CI 阻塞不影响继续推进其他独立功能。
+
+
+### BLK-022 最终核查补充（2026-12-19）
+
+- 当前执行批次已进一步覆盖任务创建团队候选查询的过期错误状态：旧请求失败不会再覆盖新团队选择的页面提示。
+- 当前批次所有 JS 变更通过 V8 语法解析；smoke 文件包含任务列表、任务创建、管理目录及成员候选版本门控断言。尚未执行完整 Wrangler smoke。
+- GitHub Actions 对当前分支提交仍未产生 pull_request workflow run；旧 head 运行结果不能作为本批次验收。不要重复创建临时 PR；需要仓库原生 Git push 事件才能获得当前 SHA 的 CI 证据。
+- 认证/KDF、真实账号创建仍是独立产品门禁；新 SHA 的 Workers 远程 KDF 测试须另行明确授权。未部署 Cloudflare、未迁移远程 D1、未开放公网入口。
