@@ -539,13 +539,17 @@ if (teamDirectory && teamMessage) {
       const result = await requestDirectoryJson("/api/teams/" + encodeURIComponent(team.id) + "/members");
       const nodes = new Map(result.members.map((member) => [Number(member.id), { ...member, children: [] }]));
       const roots = [];
-      let invalidManagerReferenceCount = 0;
+      let managerReferenceOutsideTeamCount = 0;
+      let selfManagerReferenceCount = 0;
       for (const node of nodes.values()) {
         const parent = node.manager_id == null ? null : nodes.get(Number(node.manager_id));
-        if (parent && parent.id !== node.id) parent.children.push(node);
+        if (parent && Number(parent.id) !== Number(node.id)) parent.children.push(node);
         else {
           roots.push(node);
-          if (node.manager_id != null) invalidManagerReferenceCount += 1;
+          if (node.manager_id != null) {
+            if (Number(node.manager_id) === Number(node.id)) selfManagerReferenceCount += 1;
+            else managerReferenceOutsideTeamCount += 1;
+          }
         }
       }
       const visited = new Set();
@@ -559,10 +563,15 @@ if (teamDirectory && teamMessage) {
         meta.className = "member-meta";
         meta.textContent = node.username + " · #" + node.id;
         item.append(name, meta);
-        if (node.manager_id != null && !nodes.has(Number(node.manager_id))) {
+        if (node.manager_id != null && Number(node.manager_id) === Number(node.id)) {
           const parentNote = document.createElement("span");
           parentNote.className = "member-meta";
-          parentNote.textContent = "直属上级 ID：" + node.manager_id;
+          parentNote.textContent = "异常：直属上级指向本人";
+          item.append(parentNote);
+        } else if (node.manager_id != null && !nodes.has(Number(node.manager_id))) {
+          const parentNote = document.createElement("span");
+          parentNote.className = "member-meta";
+          parentNote.textContent = "直属上级不在当前团队成员目录：#" + node.manager_id;
           item.append(parentNote);
         }
         if (node.children.length > 0) {
@@ -590,12 +599,16 @@ if (teamDirectory && teamMessage) {
         if (item) tree.append(item);
       }
       detail.replaceChildren(tree);
-      if (invalidManagerReferenceCount > 0 || cyclicOrOrphanedNodes.length > 0) {
+      if (
+        managerReferenceOutsideTeamCount > 0
+        || selfManagerReferenceCount > 0
+        || cyclicOrOrphanedNodes.length > 0
+      ) {
         const warning = document.createElement("p");
         warning.className = "dashboard-message";
         warning.dataset.state = "warning";
         warning.textContent =
-          `组织关系数据存在异常：无效直属上级引用 ${invalidManagerReferenceCount} 条，循环或孤立关系涉及 ${cyclicOrOrphanedNodes.length} 名成员。异常成员已单独展示，请管理员核查。`;
+          `组织关系提示：直属上级不在当前团队成员目录中的引用 ${managerReferenceOutsideTeamCount} 条，自指关系 ${selfManagerReferenceCount} 条，循环或孤立关系涉及 ${cyclicOrOrphanedNodes.length} 名成员。请管理员核对跨团队汇报关系及异常数据。`;
         detail.append(warning);
       }
       if (result.members.length === 0) detail.textContent = "当前团队没有有效成员。";
