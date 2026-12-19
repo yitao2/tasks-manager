@@ -58,7 +58,10 @@ for api_path in \
   /api/projects \
   /api/analytics/personal \
   /api/notifications \
-  /api/notifications/unread-count; do
+  /api/notifications/unread-count \
+  /api/me/permissions \
+  /api/delegations \
+  /api/tasks/1; do
   api_status="$(curl --silent --output "$state_dir/api-probe.json" --write-out "%{http_code}" "$base_url$api_path")"
   if [[ "$api_status" != "401" ]]; then
     echo "Expected unauthenticated API $api_path to return 401, received $api_status." >&2
