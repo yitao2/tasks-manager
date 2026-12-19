@@ -182,3 +182,12 @@ CI 证据：
 - 本轮只完成产品规则与执行台账校准；没有把文档冻结描述为通知 API/UI 已完成。下一工作包应直接审计正式 `crates/task-worker` 的任务事件写入路径，补齐冻结映射对应的通知 Batch 写入及 SQLite 回滚/去重测试。
 - CI：本轮提交后的 GitHub Actions 状态尚未取得可验证结果；不得沿用旧 Run ID 宣称通过。后续应按实际 commit SHA 检查 Actions。
 - 安全边界：未读取或输出 Secret；未远程部署、未执行远程 D1 migration，未开启 workers.dev/Preview URLs，未改变账单或权限配置。
+
+## 2026-12-19 GitHub 分支与 CI 复核（只读）
+
+- main HEAD：35afbed8f9e761730af6a5d7e65a0520fc616c60。
+- 唯一 Open PR：#1 feature/task-lifecycle-api，Draft，head 8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb，尚未合并。PR 上的任务生命周期 API、通知/分析/组织 UI 等不能标记为 main 已交付。
+- PR #1 Product Core 与 Rustfmt Auto Fix 通过；PR Worker 和 POC Worker 两个 smoke job 失败，具体原因见 docs/EXECUTION-BLOCKERS.md 的 BLK-016 / BLK-017。
+- main 可见的最近成功 Worker/Core runs 为 50239962621 / 50239962718，对应 SHA 10a894101057806b807d8757b7c1b678025cdd31；当前 main HEAD 与该 SHA 不同，后续必须按实际 SHA 对齐 CI，不能把旧 run 当作当前 HEAD 的验证。
+- 本次仅做 GitHub 只读核查与日志分析；没有触发 workflow_dispatch，没有部署，没有远程 D1 migration，没有开放公网，没有创建付费资源，没有读取或修改 Secrets。
+- 后续：修复 PR #1 Topcoat router discovery root 与 POC Session 404 smoke 断言，格式化所有 Rust 修改后再提交，重新验证完整 PR CI。PR 仍保持 Draft / 未合并状态。
