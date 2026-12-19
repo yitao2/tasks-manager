@@ -2,6 +2,8 @@
 
 /// D1 账号创建与授权上下文仓储。
 pub mod account_repository;
+/// D1 账号禁用/启用与 Session 撤销原子仓储。
+mod account_status_repository;
 mod app;
 
 /// 重导出 API 模块，同时使其实际定义位于 app Router 的发现树内。
