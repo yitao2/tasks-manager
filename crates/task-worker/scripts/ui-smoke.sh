@@ -157,7 +157,8 @@ statements.push(
     actors[0].id + ", " + notificationFixtureAt + ", " + notificationFixtureAt + ")",
   "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES " +
     "(" + notificationFixtureId + ", " + actors[0].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
-    "(" + notificationFixtureId + ", " + actors[1].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
+    "(" + notificationFixtureId + ", " + actors[1].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
+    "(" + notificationFixtureId + ", " + browserMemberActor.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
   "INSERT INTO tasks (id, task_no, title, description, team_id, creator_id, assignee_id, source, status, priority, progress, version, created_at, updated_at) VALUES (" +
     notificationFixtureId + ", 'NOTIFICATION-SMOKE-001', '通知浏览器验收任务', '仅用于本地站内通知 E2E。', " +
     notificationFixtureId + ", " + actors[0].id + ", " + actors[1].id + ", 'manager_assigned', 'blocked', 'normal', 25, 1, " +
@@ -169,7 +170,7 @@ statements.push(
 // 任务生命周期浏览器 E2E：成员具备 team-scope 的读取、自主创建和本人进度更新权限。
 statements.push(
   "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
-    actors[1].id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + (notificationFixtureAt + 3) + ")",
+    browserMemberActor.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + (notificationFixtureAt + 3) + ")",
 );
 fs.writeFileSync(path.join(stateDir, "session-fixtures.sql"), statements.join(";\n") + ";\n");
 NODE

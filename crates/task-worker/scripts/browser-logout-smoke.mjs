@@ -281,11 +281,11 @@ try {
     await page.goto(new URL("/my-tasks", baseUrl).href, { waitUntil: "domcontentloaded" });
     const managerTask = await createTaskFromUi(
       page,
-      910000002,
+      910000004,
       "Browser Smoke 主管分配任务",
     );
     assert.equal(managerTask.creator_id, 910000001);
-    assert.equal(managerTask.assignee_id, 910000002);
+    assert.equal(managerTask.assignee_id, 910000004);
     assert.equal(managerTask.source, "manager_assigned");
 
     await taskMemberPage.goto(
@@ -368,8 +368,8 @@ try {
       null,
       "Browser Smoke 成员自主创建任务",
     );
-    assert.equal(selfTask.creator_id, 910000002);
-    assert.equal(selfTask.assignee_id, 910000002);
+    assert.equal(selfTask.creator_id, 910000004);
+    assert.equal(selfTask.assignee_id, 910000004);
     assert.equal(selfTask.source, "self_created");
     const memberNotificationsAfterSelfCreate = await taskMemberPage.request.get(
       new URL("/api/notifications?limit=50", baseUrl).href,
