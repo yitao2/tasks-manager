@@ -478,3 +478,11 @@
 - 这只证明当前 smoke 脚本中的静态源码断言均能匹配；不代表已执行 Wrangler Worker、SSR HTTP 路由、Origin/CSRF、D1 或浏览器 E2E。
 - 当前 head 的 `pull_request` 与 `push` workflow runs 仍为空。不得将旧 SHA 的 CI 结果当作当前 head 验收。
 - 本轮没有修改 Rust 源码；没有执行远程 KDF、远程 D1 migration、Cloudflare 部署或公网开放。
+
+### BLK-024 / BLK-025 当前代码复核（2026-12-19）
+
+- 复核基准：PR #1 当前 head `d39b0e878c2764fbd08175de6a705134bc815f00`。
+- `crates/task-worker/src/task_api.rs` 当前任务列表请求 DTO 未包含 `mine_only` 或 `priority`；`crates/task-domain/queries/task_list.sql` 仅按可选 `assignee_id` 过滤负责人，没有创建者 OR 条件，也没有 priority 条件。
+- `crates/task-worker/src/assets/tasks.js` 的“我的任务”请求仍将 `assignee_id` 设为 `null`；页面可显示任务优先级，但没有将优先级作为服务端列表过滤参数。
+- 因此 BLK-024（本人负责或本人创建）与 BLK-025（优先级筛选）在当前 head 仍未解决，不能因 UI 已展示优先级字段而标记完成。
+- 两项均需要同步修改 Rust 请求 DTO、参数绑定、SQL 和回归测试；当前执行容器仍无 `rustc`/`cargo`/`rustfmt`，暂不提交未经 Rustfmt 的 Rust 变更。先保持为 B1，继续推进其他独立工作。
