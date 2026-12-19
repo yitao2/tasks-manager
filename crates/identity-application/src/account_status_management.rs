@@ -13,6 +13,8 @@ use teamwork_identity_domain::{
 pub enum AccountStatusRepositoryError {
     /// 操作者或目标账号状态已并发变化，条件更新未命中。
     Conflict,
+    /// 目标账号不存在。
+    NotFound,
     /// 账号、Session 或审计存储不可用。
     Unavailable,
 }
@@ -132,6 +134,7 @@ where
 fn map_repository_error(error: AccountStatusRepositoryError) -> AccountStatusManagementError {
     match error {
         AccountStatusRepositoryError::Conflict => AccountStatusManagementError::Conflict,
+        AccountStatusRepositoryError::NotFound => AccountStatusManagementError::TargetNotFound,
         AccountStatusRepositoryError::Unavailable => {
             AccountStatusManagementError::StorageUnavailable
         }
@@ -163,7 +166,7 @@ mod tests {
             _target_user_id: i64,
         ) -> Result<AccountStatusContext, AccountStatusRepositoryError> {
             self.load_calls.set(self.load_calls.get() + 1);
-            if let Some(error) = self.save_error {
+            if let Some(error) = self.load_error {
                 return Err(error);
             }
             Ok(self.context)
@@ -175,7 +178,7 @@ mod tests {
             _now: i64,
         ) -> Result<(), AccountStatusRepositoryError> {
             self.save_calls.set(self.save_calls.get() + 1);
-            if let Some(error) = self.load_error {
+            if let Some(error) = self.save_error {
                 return Err(error);
             }
             *self.saved.borrow_mut() = Some(change);
