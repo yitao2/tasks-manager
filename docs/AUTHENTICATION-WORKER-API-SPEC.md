@@ -1,0 +1,189 @@
+# TeamWork 正式 Worker 认证与账号生命周期 API Spec
+
+> 版本：0.1.0
+> 日期：2026-12-19
+> 状态：实现前规格；认证 KDF 与 Session 签发仍受 BLK-001 / BLK-013 / BLK-004 门禁
+> 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
+
+## 1. 当前实现基线
+
+当前正式 Worker 已具备部分认证基础设施，但尚未形成可供真实员工使用的认证闭环：
+
+- `identity_repository.rs`：D1 Session 按唯一 `token_hash` 查询，并在同一 JOIN 读取 Session、账号状态、`auth_version` 与 `force_password_reset`；`authenticate_current_session` 使用 Topcoat Session TokenHash 解析当前请求身份并调用 `SessionAuthenticationService`。
+- `SessionAuthenticationService`：校验 TokenHash、Session 撤销/过期、用户状态、认证版本和接口目的；pending 或 `force_password_reset=true` 的账号只能使用 `SessionPurpose::ChangePassword`。
+- `SessionLifecycleService` + D1 Adapter：已实现当前 Session 和用户全部活跃 Session 撤销，并在同一 D1 Batch 写入 `session.revoked` 审计。
+- `AccountCreationService` + `D1AccountCreationRepository`：已具备账号创建领域授权、初始凭据签发端口、用户/初始团队关系/角色/审计原子写入。
+- 缺失：正式 Worker 未注册登录、登出、改密、Session 签发、账号管理 HTTP 路由；没有生产凭据 KDF/验证器，也没有登录页面；账号查询、禁用、密码重置用例/仓储尚未接入正式 Worker。
+
+本 Spec 明确下一步接入契约，不表示这些 API 已经实现。
+
+## 2. 路由与用途
+
+所有写接口均受全局 Topcoat OriginPolicy / CSRF 保护；必须使用 same-origin JSON，不提供跨域豁免。除登录外，身份均来自服务端验证的 Session；任何请求体中的 `user_id`、`actor_id`、`role`、`manager_id` 或 `auth_version` 都不能改变当前用户身份/授权结果。
+
+| 方法 | 路径 | Session Purpose | 用途 |
+|---|---|---|---|
+| POST | `/api/auth/login` | 匿名入口 | 校验账号凭据并签发 Session |
+| GET | `/api/auth/session` | BusinessApi 或 ChangePassword | 返回当前 Session 对应的非敏感账号状态 |
+| POST | `/api/auth/logout` | ChangePassword | 撤销当前 Session，允许 pending 用户退出 |
+| POST | `/api/auth/change-password` | ChangePassword | 首次登录/重置后改密 |
+| POST | `/api/admin/users` | BusinessApi + user:create | 系统管理员创建账号 |
+| GET | `/api/admin/users` | BusinessApi + user:read:all | 全公司账号分页 |
+| POST | `/api/manager/users` | BusinessApi + user:create:direct_report | 在授权团队创建直属下一层级账号 |
+| GET | `/api/manager/users` | BusinessApi + user:read:team | 当前管理范围内的账号分页 |
+| POST | `/api/admin/users/{id}/reset-password` | BusinessApi + 管理员授权 | 管理员重置密码 |
+| POST | `/api/manager/users/{id}/reset-password` | BusinessApi + user:reset_password:team | 在授权范围内重置直属下级密码 |
+| POST | `/api/admin/users/{id}/disable` | BusinessApi + 管理员授权 | 禁用/启用账号 |
+| POST | `/api/manager/users/{id}/disable` | BusinessApi + user:disable:team | 在授权范围内禁用账号 |
+| POST | `/api/admin/users/{id}/change-manager` | BusinessApi + user:change_manager | 系统管理员调整直属上级 |
+
+管理类 API 复用现有领域/应用服务，不允许通过不同 URL 绕过 Scope 权限。具体的 admin lifecycle permissions（禁用、重置、读取）须作为明确的 permission keys 冻结并写入 RBAC migration；不能把 `user:create` 或 `user:read:all` 自动推导为禁用/重置权限。
+
+## 3. 登录与 Session 签发
+
+### 3.1 请求契约
+
+`POST /api/auth/login`：
+
+```json
+{
+  "username": "normalized-at-server",
+  "password": "provided-by-user"
+}
+```
+
+服务端必须：
+
+1. 规范化用户名（trim + 明确的大小写策略），按 `username_normalized` 唯一索引查询；不得在错误信息中区分“账号不存在”和“密码错误”。
+2. 在执行昂贵 KDF 验证前执行共享、可并发正确的账号/来源限流。不能只使用 Worker isolate 内存计数。
+3. 对 active / pending 用户按存储哈希中的算法标识和参数验证密码；disabled / archived 账号直接拒绝，但对外返回与错误密码相同的认证失败响应。
+4. 校验 KDF 编码格式、参数上限和密码字节长度；损坏或超限的哈希按安全错误拒绝，不能按数据库参数执行无限资源消耗。
+5. 使用平台 CSPRNG 生成高熵随机 Session Token；原始 Token 仅写入 HttpOnly Cookie，不写入 D1、日志、审计或响应 JSON。
+6. 将 TokenHash、user_id、当前 auth_version、expires_at、created_at 插入 `sessions`。Session 持久化和审计事件应处于同一个 D1 原子批次；失败时不签发 Cookie。
+7. active 且无需改密的账号获得 BusinessApi Session；pending 或强制改密账号获得仅允许 ChangePassword 的 Session。前端导航由服务端返回的 `next_action` 控制，不能让 pending 用户短暂调用普通业务 API。
+8. Cookie 至少设置 `HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/` 和有限有效期；实际 Topcoat cookie/session adapter 的 API 和响应头须在实现时按锁定依赖版本核验。
+
+成功响应仅返回非敏感字段，例如：
+
+```json
+{
+  "ok": true,
+  "user": {
+    "id": 7,
+    "username": "worker-07",
+    "display_name": "成员"
+  },
+  "next_action": "change_password"
+}
+```
+
+对于已激活且无需改密的账号，`next_action` 为 `continue`。初始密码/当前密码、密码哈希、TokenHash、Session Token 均不得出现在 JSON、日志、错误和审计字段中。
+
+### 3.2 登录错误与限流
+
+- 所有未知用户名、错误密码、disabled、archived 账号统一为同一外部认证失败语义。
+- 限流应在 KDF 前执行，使用 D1 原子写入或后续经评估的全局共享限流设施；必须覆盖账号规范化键和来源键，避免单 isolate 内存造成不同 Worker 实例之间限流失效。
+- D1 / KDF 不可用返回一般服务不可用，不泄露账号是否存在。
+- 不记录密码、请求体原文、Cookie、Token、派生哈希或 KDF 中间值。
+- Workers Free CPU 验收前不允许启用生产密码验证路径。
+
+## 4. Session 读写生命周期
+
+### 4.1 Session 创建
+
+当前仓库只有 Session 查询与撤销端口；实现时需新增 Session 签发 application port/repository method 和 D1 adapter。签发步骤必须：
+
+- Token 使用密码学安全随机源，至少 256 bit 熵；TokenHash 格式与当前 `topcoat::session::token_hash` 一致，须通过依赖 API/集成测试确认。
+- D1 只存固定 32 字节 TokenHash；不能把原始 Token 保存在数据库或审计。
+- Session.auth_version 与创建时 users.auth_version 一致；后续 auth_version 改变立即使 Session 失效。
+- Session insert 和相应审计原子提交；Batch 任一语句失败不设置 Cookie。
+- Session 生命周期必须有限，并由单一配置定义绝对过期/可选空闲过期；不得创建永不过期会话。具体时间值在实现阶段以统一配置冻结，不能散落在 handler 中。
+
+### 4.2 当前会话查询
+
+`GET /api/auth/session` 返回当前用户非敏感信息：user id、username、display name、status、force_password_reset、session expires_at、next_action。禁止返回 permission grant 全量明细、credential fields、token/hash 或内部认证异常。
+
+### 4.3 登出
+
+`POST /api/auth/logout` 使用当前 Cookie 解析 TokenHash，认证用途为 ChangePassword（因此 pending 用户也能登出），按服务端解析出的 user_id/session_id 调用现有 `SessionLifecycleService::revoke_current`。重复调用保持幂等；清除 Session Cookie。客户端不能传 user_id/session_id。
+
+### 4.4 Session 生命周期策略
+
+- Session 过期、撤销、用户 disabled/archived、auth_version 不匹配均拒绝。
+- 登出后请求立即拒绝；撤销并发时须通过 D1 集成测试定义线性化行为。
+- 密码重置和账号禁用必须原子增加 auth_version 并撤销旧 Session；不能只调用独立 revoke helper 后再更新用户状态。
+- 重新启用账号不恢复历史 Session。
+- pending/force_password_reset 用户只允许 ChangePassword purpose；其他 API 一律 BusinessApi。
+
+## 5. 首次改密与密码重置
+
+### 5.1 首次改密
+
+`POST /api/auth/change-password` 必须使用 ChangePassword Session；请求至少包含 `current_password` 与 `new_password`。服务端重新验证当前密码，并校验新密码长度/输入上限和密码策略，然后：
+
+1. 使用当前批准 KDF 和新随机 salt 派生新哈希。
+2. 以用户当前 auth_version/status/force_password_reset 为条件执行更新，防止并发重置覆盖。
+3. 将用户状态设为 active、`force_password_reset=0`，更新 password_hash 并递增 auth_version。
+4. 撤销该用户全部旧 Session；若实现选择保留当前 Session，必须基于新 auth_version 原子创建新 Session 并轮换 Cookie，否则安全且简单的默认方案是撤销全部 Session 并要求用户重新登录。
+5. 写入密码变更审计。当前 audit_logs action CHECK 允许 `password.reset`，没有专门的 `password.changed`；应通过新 migration 扩展允许动作，不得把不同事件静默混用或绕过约束。
+6. 所有状态、Session 撤销/重建、审计必须在一个 D1 Batch 事务内完成。
+
+### 5.2 管理员密码重置
+
+- 操作者由 BusinessApi Session 确定；目标用户必须在允许的授权 Scope 内。
+- 生成一次性高熵初始密码，按批准 KDF 生成哈希。
+- 在事务内更新 password_hash、设置 force_password_reset=true、递增 auth_version、撤销全部旧 Session、追加审计。
+- 仅在持久化和审计成功后，将初始密码一次性返回给有权操作者；不得在后续列表或详情中再次展示。
+- 必须保护最后一个 active system_admin；普通管理者不能因具有账号创建权限就自动获得重置权限。
+
+## 6. 账号创建、目录和状态管理
+
+### 6.1 账号创建
+
+沿用现有 `AccountCreationService` 和 `D1AccountCreationRepository`：
+- `POST /api/admin/users` 的请求不接收可信 actor_id/manager_id/created_by/密码哈希。
+- `POST /api/manager/users` 只创建操作者的直属下一层级账号，team_id 必须落在操作者当前有效的授权范围。
+- 初始密码签发端口必须接入唯一通过 Workers Free KDF 门槛的生产实现；未关闭 BLK-001/013 时接口不得开放。
+- 用户、team_members、初始 user_roles 与 account.created audit 在同一 D1 Batch；审计失败回滚。
+- 初始密码仅在创建响应显示一次；日志中不得输出。
+
+### 6.2 账号目录
+
+- 全公司目录只由 `user:read:all` 管理员读取；管理者目录由 `user:read:team` + 目标用户直属汇报/资源 Scope 条件读取。
+- 分页、筛选、排序都在 SQL 中先应用授权条件，再应用 cursor/limit；禁止读取全表后在 Worker/浏览器内过滤。
+- 响应不得包含 password_hash、auth_version、Session TokenHash、原始 Token、初始密码和内部 KDF 参数。
+- 客户端用户列表不作为授权依据；任何写操作再次校验当前 Session 和目标资源 Scope。
+
+### 6.3 禁用/启用
+
+- 禁用必须验证目标管理 Scope 和最后一个系统管理员保护。
+- 禁用、归档、重置密码均须递增 auth_version 并撤销所有旧 Session；更新 users 和 audit_logs 同一 Batch 原子提交。
+- 启用不恢复旧 Session；是否自动清除 `force_password_reset` 必须由明确管理操作决定，不能默认跳过首次改密。
+
+## 7. 路由中间件与 UI 行为
+
+- 所有业务页面和业务 API 必须用 BusinessApi Session；不能通过 Cookie 存在与否推导身份。
+- 登录、登出、改密页面/路由与业务页面隔离；pending/强制改密状态只能进入改密流程。
+- POC 模拟 Session 路由只能由显式测试 feature 控制，正式默认构建不得编译。
+- 登录成功的导航应根据 `next_action` 决定跳转；BusinessApi API 的 401/403 不得由前端伪造身份重试。
+- 管理页面按真实 Session 和 API 响应控制模块展示，但按钮隐藏不是授权机制。
+- 站内所有写请求都需 OriginPolicy/CSRF，登录也需抵抗跨站登录 CSRF。
+
+## 8. 实施拆分与验收门禁
+
+1. **KDF 先决门禁（BLK-001/013）**：完成 Argon2id/scrypt/PBKDF2 候选安全评估、真实 Workers CPU/内存指标与并发/失败率；确定算法、参数和版本化 hash 格式。没有可用的官方 CPU 观测值时明确登记，不能用本地耗时替代。
+2. **Session 签发基础**：新增认证凭据查询/验证 port、Session issue port、D1 Session create adapter、TokenHash/Topcoat Cookie 对接测试和登录限流；确保签发和 audit 原子性。
+3. **认证 HTTP API**：接入 login/session/logout/change-password 路由，完成匿名、错误凭据、pending、disabled、expired/revoked、auth_version、Origin/CSRF、Cookie 属性和并发撤销测试。
+4. **账号管理 API**：接入现有 AccountCreationService；补充目录读取、密码重置、禁用/启用 application ports 和 D1 adapters；完成授权 Scope、直属下级、最后一个管理员、审计回滚和分页隔离测试。
+5. **认证 UI**：登录页、首次改密/重置改密页、管理员账号列表/创建/一次性凭据展示/禁用/重置交互；无模拟用户和静态凭据。
+6. **真实浏览器 E2E**：至少两名用户 + 管理员，验证跨用户隔离、会话撤销、改密、重置、禁用、OriginPolicy 和 20–100 用户目标下的并发登录限流。
+7. **发布门禁**：当前 PR head 的 Worker/Wasm CI、完整 Wrangler 本地 D1 migration/smoke、真实 KDF 证据、浏览器 E2E、安全审计、备份恢复验证全部通过；远程部署、公网开放和远程 D1 migration 仍需单独授权。
+
+## 9. 当前明确未完成项
+
+- BLK-001 / BLK-013：Workers Free 生产 KDF 的 CPU/内存/并发验证和批准。
+- BLK-004：正式 Worker 尚无登录、登出、Session 签发、首次改密 HTTP 路由，不能作为真实员工系统开放。
+- BLK-008：账号创建/列表/禁用/重置与登录 UI 尚未接入。
+- 正式 Worker 已有 Session 查验与撤销适配器，但没有 Session 创建 adapter / 登录凭据验证 service；上述能力不可被描述为完成认证闭环。
+- 当前无远程 KDF、远程 D1 migration、Cloudflare 部署、公网访问验收。
+
