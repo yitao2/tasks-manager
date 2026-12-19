@@ -756,3 +756,8 @@ Commit message：
 7. PR #1 仍为 Draft，当前 SHA 的 GitHub Actions 触发仍待仓库原生 push 事件；不再创建临时 PR，不以旧 SHA CI 冒充当前验证。
 8. 不执行新 SHA 的 Workers Remote Dev KDF、远程 D1 migration 或正式 Cloudflare 部署；分别保留单次授权门禁。
 
+### 10.31 2026-12-19 管理页面独立加载与部分失败恢复
+
+- /admin/users 的权限、团队、项目、代理记录查询改为独立 Promise.allSettled，单个非关键 API 失败不再阻断其他模块初始化。
+- 缺失的权限数据按默认拒绝处理；失败目录不伪造数据，页面显示局部告警；所有写操作仍由服务端执行最终授权校验。
+- 增加 UI smoke 静态断言。未修改 Rust；当前 head 尚待完整 Wrangler smoke / GitHub Actions 验收。
