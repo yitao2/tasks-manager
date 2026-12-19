@@ -287,14 +287,14 @@
 - 修复提交：`75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`；后续统计和管理 UI 也依赖该路由结构。
 - 验收：必须由最新 PR head 的 Product Worker 本地 Wrangler smoke 证明根页面及所有 SSR 路由正常。未取得新 head CI 前保持待验证。
 
-### BLK-021：POC Session 过期 smoke 的冗余存活探针（已移除，待新 CI 验收）
+### BLK-021：POC Session 本地验收失败（已关闭，Run #123 全部通过）
 
-- 等级：B1（POC 本地验收脚本阻塞）
-- 历史现象：旧 head `8328fb8` 请求根路径 `/` 返回 404；随后增加的 POST `/submit` 与无 Cookie GET `/items` 探针也在 CI 场景返回 404。两者都是额外 liveness 探针，不应替代实际 Session 认证/过期断言。
-- 根因校准：POC 前置步骤已经用有效 Session B 请求 GET `/test/session` 并成功读到用户身份；设置该 Session 的本地 D1 `expires_at_ms=0` 后，最可靠的验收是对同一路由重放旧 Cookie，直接检查身份不再有效。
-- 当前修复：commit `1edcf12` 删除无 Cookie liveness probe，保留同一 `/test/session` 路由的过期拒绝检查。该请求不使用 curl `--fail`，以 HTTP 状态和响应正文判断：允许框架返回未认证页面或 404，但绝不允许返回过期用户身份。
-- 最新可用失败证据：`4ab255e` 的 POC Run `50453635484` 已通过 Rustfmt/Wasm/Clippy/cargo-audit、本地 D1 migration 和前置 CRUD/Batch/并发 Session 检查；在额外探针处失败，后续过期身份断言与 D1 export/restore 比较没有执行。
-- 验收：必须在 `1edcf12` 或其后续 SHA 的完整 POC 本地 D1、CRUD/并发、Session 过期/撤销、导出恢复和浏览器 smoke 全通过后关闭；远程 KDF/远程 D1/部署仍不属于 PR 本地 job。
+- 等级：B1（POC 本地验收脚本问题）
+- 历史根因：POC 模拟 Session 路由曾使用 Cargo feature gate，但 Topcoat Cloudflare Adapter build 不会向 `cargo worker-build` 转发 feature，导致 `POST /test/session/start` 没有编入 Worker、返回 404。早期额外 liveness probe 与 curl `--fail` 的误判掩盖了真实的前置路由问题。
+- 修复：将模拟 Session 路由和 D1 helper 改为自定义编译期 cfg `poc_session_tests`；仅本地 POC CI 的 Clippy/build/smoke 步骤显式设置 `TEAMWORK_POC_SESSION_TESTS=1`。Phase 0 deploy job 不设置该变量，默认及部署构建不会编译模拟身份路由。
+- 验收证据：POC Run #123，GitHub Actions Run ID `50468268318`，commit `ab23db48fb4863664d1df3fd3a67732dfe61722f`，完整 job success（22/22 steps）。Rustfmt、Wasm build、Clippy、cargo-audit、npm audit、本地 D1 migrations、SSR/CRUD/Batch/乐观锁、Session/浏览器隔离、过期与撤销断言、D1 导出/恢复及数据比对全部通过。
+- 远程 benchmark 与 Phase 0 deploy jobs 均按安全边界 skipped；该结果不包含远程 KDF、远程 D1、部署或生产认证验收。
+- 状态：POC 本地验收阻塞已关闭。后续 POC 源码/Workflow 发生变更时由新 SHA CI 再验证，不复用 Run #123 作为未来改动的验收证据。
 
 
 ### BLK-022：当前 PR head 缺少对应 GitHub Actions 运行（CI 证据阻塞）
@@ -579,3 +579,9 @@
 - POC Run #117（`50461853349`，SHA `8ea931ee`）仍失败在 Session smoke：原生 Fetch 过期 Session 探针不再是问题；日志最终的 curl exit 22 来自此前 Session 轮换后旧 Token/登出后旧 Token 仍使用 `curl --fail` 的断言请求。已统一增加 `assert_session_unauthenticated`，对旧 Token、并发轮换旧 Token、登出 Session 和过期 Session 使用 Node Fetch 读取 200/404，并验证响应不泄漏身份。修复提交 `481b0256fb25030527712e44e6e22a0b8af75359`，POC Run #118（`50462545996`）运行中；BLK-021 仍打开，直到其浏览器 smoke 与 D1 导出/恢复/数据对比成功。
 - Product Core Run #311（`50462200946`，SHA `ce21e57`）成功。当前 PR #1 仍 Open + Draft，feature 分支 behind main = 0；不将上述功能视为已合并 main。
 - 生产 KDF CPU/内存/并发、登录/登出/改密及 Session 签发、账号创建/禁用/重置 HTTP 生命周期、真实员工浏览器旅程、安全/负载与远程灾备仍未完成。没有运行远程 KDF、远程 D1 migration、Worker 部署或开放公网。
+
+
+### BLK-021 最终关闭记录（2026-12-19）
+
+POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）已完整成功，前述路由编译门控修复和 Session 过期/撤销测试均已通过。此前文档中“等待 Run #116/#117/#118”的记录为历史过程，均由 Run #123 的完整成功结果覆盖。该关闭仅针对独立 POC 本地技术验证，不等于正式 Worker 的认证闭环、生产 KDF 或远程环境验收完成。
+

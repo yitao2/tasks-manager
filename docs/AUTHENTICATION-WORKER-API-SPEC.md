@@ -13,12 +13,13 @@
 - `SessionAuthenticationService`：校验 TokenHash、Session 撤销/过期、用户状态、认证版本和接口目的；pending 或 `force_password_reset=true` 的账号只能使用 `SessionPurpose::ChangePassword`。
 - `SessionLifecycleService` + D1 Adapter：已实现当前 Session 和用户全部活跃 Session 撤销，并在同一 D1 Batch 写入 `session.revoked` 审计。
 - `AccountCreationService` + `D1AccountCreationRepository`：已具备账号创建领域授权、初始凭据签发端口、用户/初始团队关系/角色/审计原子写入。
-- 已接入：正式 Worker `GET /api/auth/session` 只读路由。它使用 `SessionPurpose::ChangePassword` 验证当前服务端 Cookie，允许 active 与 pending/强制改密 Session；随后从 D1 读取当前用户非敏感资料、账号状态和 Session 到期时间。返回 `ok/error/user/expires_at/next_action`，其中 `next_action` 为 `continue` 或 `change_password`；未认证返回 HTTP 401，身份存储不可用返回 HTTP 503。接口不返回 Token、TokenHash、凭据、权限明细，也不修改 Session。
-- 验收边界：该路由已加入 `crates/task-worker/scripts/ui-smoke.sh` 的未认证路由探针；当前提交 SHA 的 Product Worker CI 负责验证格式、Wasm、Clippy、Worker 构建和 Wrangler smoke。CI 尚未完成前不能标记运行时验收通过。
-- 已接入：正式 Worker `GET /api/auth/session`、`POST /api/auth/logout`、管理员 `POST /api/admin/users/{user_id}/disable` 和 `/enable`；账号禁用/启用已在一个 D1 Batch 中更新状态、递增 auth_version、撤销活跃 Session 并追加审计，UI 已接入管理员账号目录。待本轮 Worker CI 确认。
-- 缺失：生产凭据 KDF/验证器、登录与 Session 签发、首次/强制改密、密码重置、管理员/管理者账号创建 HTTP API 与真实认证页面；真实浏览器登录旅程和完整安全验收。
+- 已接入：正式 Worker `GET /api/auth/session`。它使用 `SessionPurpose::ChangePassword` 验证当前服务端 Cookie，允许 active 与 pending/强制改密 Session；随后从 D1 读取当前用户非敏感资料、账号状态和 Session 到期时间。返回 `ok/error/user/expires_at/next_action`，其中 `next_action` 为 `continue` 或 `change_password`；未认证返回 HTTP 401，身份存储不可用返回 HTTP 503。接口不返回 Token、TokenHash、凭据、权限明细，也不修改 Session。
+- 已接入：正式 Worker `POST /api/auth/logout`。使用 ChangePassword purpose 验证当前服务端 Session，通过 D1 Session 撤销与 `session.revoked` 审计的同一 Batch 完成登出，之后清理 Topcoat Cookie；无效/缺失 Session 幂等成功，认证或存储不可用时 fail closed。UI 顶部栏仅在 `GET /api/auth/session` 返回有效身份后显示登出入口。
+- 已接入：正式 Worker 管理员 `POST /api/admin/users/{user_id}/disable` 与 `/enable`。应用层和 D1 Batch 双重校验全局 `system:admin` 与最后 active system_admin 保护；状态更新、auth_version 递增、活跃 Session 撤销和 append-only 审计原子提交。管理员目录 UI 已提供确认后的操作；API 不暴露内部 auth_version 或 Token 数据。
+- 验收边界：正式 Worker `ui-smoke.sh` 覆盖匿名/有效/重复登出、Cookie/旧 Session 失效、管理员/成员权限差异、账号禁用/启用与最后管理员保护。Playwright Chromium 浏览器登出 E2E 和 100 用户并发 Session smoke 已加入当前分支；必须以最新 SHA Product Worker CI 的完整 Wrangler smoke 结果为准。
+- 缺失：生产凭据 KDF/验证器、登录与 Session 签发、首次/强制改密、密码重置、管理员/管理者账号创建 HTTP API、真实登录/首次改密 UI 与真实员工登录旅程；完整安全验收仍未完成。
 
-本 Spec 定义其余接口的接入契约；只有上述只读 Session 查询接口已经进入正式 Worker，其余 API 仍未实现。
+本 Spec 同时记录已接入 API 和其余待实现契约；登录/凭据验证/Session 签发/首次改密/密码重置/账号创建仍未接入正式 Worker，不得将现有 Session 查询、登出和账号状态管理描述为完整认证。
 
 ## 2. 路由与用途
 

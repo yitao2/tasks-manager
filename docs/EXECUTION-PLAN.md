@@ -1000,3 +1000,14 @@ Commit message：
 - POC 模拟 Session 路由及数据库辅助函数统一切换为自定义编译期 cfg：仅 CI 本地 smoke 设置 `TEAMWORK_POC_SESSION_TESTS=1`，部署流程不设置该标记。首轮构建发现 db.rs 仍残留旧 feature gate，已修正。
 - 代码提交：账号状态相关 `ceb97c8` 起，经后续 D1/API/UI 与 Rustfmt 修正推进；登出路由当前实现见 `8d19613`，D1/POC cfg 与 smoke 顺序修正见 `ab23db4`、`e404389`。以最新分支 HEAD 和 GitHub Actions 结果作为最终证据，不把中间 CI 失败误写成最终通过。
 - 生产登录、Session 签发、首次改密、密码重置、创建账号 HTTP API 仍依赖 BLK-001/013 KDF 实测与 Session signer，不因登出和账号状态管理已接入而解除 BLK-004。
+
+### 10.52 2026-12-19 POC 关闭、账号生命周期进展与 100 用户本地 Session 验收
+
+- 独立 Rust/Topcoat POC 已完成完整本地验收：Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）22/22 steps success，覆盖 Rustfmt、Wasm、Clippy、cargo/npm audit、本地 D1 migrations、CRUD/Batch/乐观锁、Session 创建/隔离/轮换/登出/过期、真实 Chromium 与完整本地 D1 export/restore 数据比对。远程 KDF 与 Phase 0 部署 job skipped；BLK-021 已关闭。
+- 正式 Worker 已接入 Session 查询、登出、管理员账号禁用/启用；账号状态变更在单一 D1 Batch 中更新 status/auth_version、撤销活跃 Session、写 append-only audit；保护最后一名 active system_admin。管理员页面已有对应操作入口。
+- 新增 Playwright Chromium 本地浏览器登出 E2E：验证有效 Session 页面显示按钮、确认登出、POST 返回成功、跳转首页、清除 `__Host-session` Cookie、旧 Session 随后返回 401；使用单独合成管理员 Session，不消耗 HTTP smoke 的其它 fixture。
+- 新增 100 个合成用户并发 Session smoke：在隔离 Wrangler local D1 建立 100 个用户及随机 TokenHash，并同时发起 100 个 `GET /api/auth/session` 请求，逐一核对用户身份隔离和敏感字段不回传。此测试只给本地 D1/Worker 并发行为建立回归基线，不代表 Cloudflare 真实负载、CPU/内存或生产 KDF 性能。
+- 最新 Product Core Run #?（SHA `5df19ea6b0d25f587947ce613511d16b836b2733`）已成功；正式 Worker Run #311（SHA `5a5457268ff4d682a1bae843db0fb5df03795268`）截至本记录时仍在执行，已通过 Rustfmt、Worker Wasm、Clippy、备份脚本回归、真实 Age 加密/解密、Age + Wrangler local D1 联测前序步骤；后续仍需完成 Topcoat artifact、Playwright 浏览器登出、100 用户并发 Session、全部 migrations 与 ledger。最新 SHA `5df19ea` 的 Product Worker Run #313（`50469432030`）尚处 pending，因此本轮新加入的浏览器与 100 用户测试均不能提前标记通过。
+- 当前产品分支相对 main ahead 531 / behind 0；PR #1 仍 Open + Draft、mergeable=true，未合并。
+- 生产 KDF、登录与 Session 签发、首次改密、密码重置、管理员/管理者账号创建 API、真实登录旅程、统计业务时区/趋势口径、外部独立备份介质、生产 D1 Time Travel/远程恢复、20–100 人真实 Cloudflare 容量验收仍未完成。
+- 未执行远程 KDF、远程 D1 migration、Worker 部署、公网开放或额外付费资源创建。
