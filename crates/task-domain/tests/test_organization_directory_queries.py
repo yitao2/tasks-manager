@@ -18,8 +18,11 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
             "0004_task_management_permissions.sql",
             "0005_permission_delegations.sql",
             "0006_task_event_delegator.sql",
+            "0007_delegation_window_reuse.sql",
             "0007_permission_delegation_overlap.sql",
             "0008_task_event_notifications.sql",
+            "0009_manager_change_events.sql",
+            "0010_organization_membership_management.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
@@ -38,6 +41,18 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
         )
         self.db.executemany(
             """
+            INSERT INTO users (
+                id, username, username_normalized, display_name, password_hash,
+                status, force_password_reset, manager_id, auth_version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'test-only-hash', 'active', 0, ?, 0, 100, 100)
+            """,
+            [
+                (5, "team-only", "team-only", "仅团队成员", None),
+                (6, "direct-report", "direct-report", "直属下级候选", 1),
+            ],
+        )
+        self.db.executemany(
+            """
             INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at)
             VALUES (?, ?, ?, 3, 100, 100)
             """,
@@ -45,7 +60,7 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
         )
         self.db.executemany(
             "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (?, ?, 100)",
-            [(10, 1), (10, 2), (10, 4), (20, 3)],
+            [(10, 1), (10, 2), (10, 4), (10, 5), (20, 3)],
         )
         self.db.executemany(
             """
@@ -64,6 +79,20 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
         self.grant_role(1, "team_leader", "team", 10)
         self.grant_role(3, "system_admin", "global", None)
         self.grant_role(4, "project_leader", "project", 100)
+        self.db.execute(
+            """
+            INSERT INTO team_members (
+                team_id, user_id, status, joined_at, left_at, joined_by, left_by
+            ) VALUES (10, 6, 'inactive', 100, 200, 1, 1)
+            """
+        )
+        self.db.execute(
+            """
+            INSERT INTO project_members (
+                project_id, user_id, status, joined_at, left_at, joined_by, left_by
+            ) VALUES (100, 5, 'inactive', 100, 200, 1, 1)
+            """
+        )
         self.db.commit()
 
     def tearDown(self):
@@ -159,6 +188,56 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
             [],
         )
 
+
+    def test_team_membership_candidates_require_management_scope_and_direct_report(self):
+        self.assertEqual(
+            [row[0] for row in self.query(
+                "team_membership_candidates.sql", (1, 10)
+            ).fetchall()],
+            [6],
+        )
+        self.assertEqual(
+            self.query("team_membership_candidates.sql", (2, 10)).fetchall(),
+            [],
+        )
+        self.assertEqual(
+            self.query("team_membership_candidates.sql", (1, 20)).fetchall(),
+            [],
+        )
+        self.assertEqual(
+            [row[0] for row in self.query(
+                "team_membership_candidates.sql", (3, 10)
+            ).fetchall()],
+            [6],
+        )
+        self.db.execute("UPDATE users SET status='disabled' WHERE id=6")
+        self.assertEqual(
+            self.query("team_membership_candidates.sql", (1, 10)).fetchall(),
+            [],
+        )
+
+    def test_project_membership_candidates_require_project_management_and_team_membership(self):
+        self.assertEqual(
+            [row[0] for row in self.query(
+                "project_membership_candidates.sql", (4, 100)
+            ).fetchall()],
+            [5],
+        )
+        self.assertEqual(
+            self.query("project_membership_candidates.sql", (2, 100)).fetchall(),
+            [],
+        )
+        self.assertEqual(
+            [row[0] for row in self.query(
+                "project_membership_candidates.sql", (3, 100)
+            ).fetchall()],
+            [5],
+        )
+        self.db.execute("UPDATE team_members SET status='inactive' WHERE team_id=10 AND user_id=5")
+        self.assertEqual(
+            self.query("project_membership_candidates.sql", (4, 100)).fetchall(),
+            [],
+        )
 
 if __name__ == "__main__":
     unittest.main()

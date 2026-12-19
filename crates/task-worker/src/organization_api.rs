@@ -102,6 +102,17 @@ pub struct OrganizationMemberListResponse {
     pub members: Vec<OrganizationMemberView>,
 }
 
+/// 可加入或重新加入当前资源范围的成员候选列表响应。
+#[derive(Debug, Serialize)]
+pub struct MembershipCandidateListResponse {
+    /// 请求是否成功。
+    pub ok: bool,
+    /// 稳定错误标识。
+    pub error: Option<&'static str>,
+    /// 当前操作者在目标资源范围内可管理的候选账号。
+    pub candidates: Vec<OrganizationMemberView>,
+}
+
 #[derive(Deserialize)]
 struct TeamRow {
     id: i64,
@@ -482,6 +493,134 @@ pub async fn list_project_members(
             members,
         }),
     ))
+}
+
+fn membership_candidate_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<MembershipCandidateListResponse>) {
+    (
+        status,
+        Json(MembershipCandidateListResponse {
+            ok: false,
+            error: Some(error),
+            candidates: Vec::new(),
+        }),
+    )
+}
+
+async fn query_membership_candidates(
+    cx: &Cx,
+    scope_id: i64,
+    query: &'static str,
+) -> Result<(StatusCode, Json<MembershipCandidateListResponse>)> {
+    let actor_id = match current_user_id(cx).await {
+        Ok(Some(user_id)) => user_id,
+        Ok(None) => {
+            return Ok(membership_candidate_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(membership_candidate_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    let actor_value = actor_id.to_string();
+    let scope_value = scope_id.to_string();
+    let actor = D1Type::Text(actor_value.as_str());
+    let scope = D1Type::Text(scope_value.as_str());
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok(membership_candidate_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "organization_service_unavailable",
+            ));
+        }
+    };
+    let statement = match db.prepare(query).bind_refs([&actor, &scope]) {
+        Ok(statement) => statement,
+        Err(_) => {
+            return Ok(membership_candidate_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "organization_service_unavailable",
+            ));
+        }
+    };
+    let result = match statement.all().into_send().await {
+        Ok(result) => result,
+        Err(_) => {
+            return Ok(membership_candidate_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "organization_service_unavailable",
+            ));
+        }
+    };
+    let candidates = match result.results::<OrganizationMemberRow>() {
+        Ok(rows) => rows.into_iter().map(OrganizationMemberView::from).collect(),
+        Err(_) => {
+            return Ok(membership_candidate_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "organization_service_unavailable",
+            ));
+        }
+    };
+    Ok((
+        StatusCode::OK,
+        Json(MembershipCandidateListResponse {
+            ok: true,
+            error: None,
+            candidates,
+        }),
+    ))
+}
+
+/// 查询可加入团队的候选账号；团队管理者仅能看到自己的直属下级。
+#[route(GET "/api/teams/{team_id}/membership-candidates")]
+pub async fn list_team_membership_candidates(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<MembershipCandidateListResponse>)> {
+    let team_id = match path_param::<TeamId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_candidate_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_team_id",
+            ));
+        }
+    };
+    query_membership_candidates(
+        cx,
+        team_id,
+        include_str!("../../task-domain/queries/team_membership_candidates.sql"),
+    )
+    .await
+}
+
+/// 查询可加入项目的候选账号；候选人必须是项目所属团队的有效成员。
+#[route(GET "/api/projects/{project_id}/membership-candidates")]
+pub async fn list_project_membership_candidates(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<MembershipCandidateListResponse>)> {
+    let project_id = match path_param::<ProjectId>(cx) {
+        Ok(value) if *value > 0 => *value,
+        _ => {
+            return Ok(membership_candidate_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_project_id",
+            ));
+        }
+    };
+    query_membership_candidates(
+        cx,
+        project_id,
+        include_str!("../../task-domain/queries/project_membership_candidates.sql"),
+    )
+    .await
 }
 
 /// 修改直属上级 API 请求体。
