@@ -714,3 +714,12 @@ Commit message：
 - 新增 BLK-024，要求通过服务端 mine_only 过滤实现 `assignee_id = session.user_id OR creator_id = session.user_id`，并保留团队/项目/状态/游标 SQL 过滤与原通用 Scope 查询测试。
 - 这是实际功能正确性问题，不是单纯 UI 展示问题。修复需要 Rust DTO、SQL、仓储/适配器和测试同步修改；当前执行容器没有 cargo/rustfmt，因此先记录准确契约，不提交未经 Rustfmt 的 Rust 源码。
 - 后续优先在可用 Rust 工具链环境完成该查询契约修复；前端 JS 竞态修复仍待当前 SHA Worker smoke CI。
+
+
+### 10.27 2026-12-19 统计页面部分失败恢复
+
+- `/reports` 不再因个人/团队/项目任一基础 API 失败而清空全部统计；三类基础请求独立处理，团队和项目下属资源继续逐项隔离错误。
+- 增加手动刷新入口和 reportsRequestVersion，旧请求无法覆盖新一轮刷新结果；对团队/项目响应集合增加 Array 校验，百分比统一一位小数。
+- UI smoke 增加 reports 请求版本、Promise.allSettled、刷新按钮、局部错误和百分比断言；JS V8 语法解析通过。
+- 本批提交：6dd4d31（统计页面可靠性）、98016ae（统计回归断言）。没有 Rust 变更，当前 head 仍待原生 Git push 触发 Worker/Wrangler smoke。
+- 下一步继续审查统计数据口径与页面可访问范围，随后处理 BLK-024 的 Rust 查询契约，必须在 Rustfmt 可用环境执行格式化和编译测试。
