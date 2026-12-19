@@ -444,3 +444,15 @@
 - 测试要求：增加状态变更授权回归，覆盖团队任务负责人、有效项目成员负责人、项目成员已撤销但仍是团队成员、团队成员已撤销、非负责人；同时保留项目验收人与管理者权限路径的现有行为。
 - 当前限制：当前执行容器无 `rustc`/`cargo`/`rustfmt`，且无法 clone 仓库；不能在此环境修改 Rust 后声称已完成 Rustfmt/测试。该项先登记，继续审查不依赖该修复的工作；后续在具备 Rust 工具链时先修复并执行 `cargo fmt --all`、workspace tests、Clippy 和 Worker CI。
 - 状态：待修复；不需要用户决策。未执行远程 D1、KDF 或部署。
+
+
+### BLK-027：直属上级变更原因仅由 UI 强制，API 未执行服务端校验（待修复）
+
+- 等级：B1（审计完整性与 API 契约不一致）
+- 发现：产品主计划第 10.3 节明确直属上级变更原因必填；当前 `ChangeManagerBody.reason` 为 `Option<String>`，API 直接将 `input.reason.as_deref()` 传给应用服务，应用服务和 D1 仓储均接受 `None`。
+- 证据：`crates/task-worker/src/organization_api.rs` 的 `PATCH /api/users/{user_id}/manager` 未检查 reason 非空、去除空白后非空或最大长度；`manager_repository.rs` 将可选原因直接写入 manager_change_events。
+- 影响：绕过浏览器表单直接调用 API 可写入没有原因的直属上级变更审计事件；UI required 属性不构成服务端约束。
+- 修复方向：API/应用服务端统一验证 reason 必须存在、trim 后非空，且不超过已声明的 500 UTF-8 字节；超限/空白返回稳定 400。数据库仍保留可空列以兼容历史数据，不要求改动 migration。
+- 测试要求：API/应用服务测试覆盖缺失、空字符串、纯空白、恰好 500 UTF-8 字节、超过 500 UTF-8 字节、多字节字符边界；合法原因仍需与 manager 更新原子写入审计。
+- 当前限制：该修复涉及 Rust API/应用服务；当前执行环境无 Rust 工具链，不能在未执行 Rustfmt 的情况下提交。与 BLK-026 一并在具备 Rust 工具链后修复；不阻塞其他独立工作。
+- 状态：待修复；不需要用户决策。
