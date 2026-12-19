@@ -929,3 +929,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新增真实 Age 集成脚本 `test-backup-d1-age.sh` 并纳入 Worker workflow：创建临时身份，实际执行 Age 加密、解密流式摘要比对、错误身份拒绝、篡改密文拒绝，并将合成 SQL 经受控本地 restore adapter 流程恢复。Run #286（`50461627858`）该测试步骤已成功；Wrangler 导出/导入由 mock 限制，不连接 Cloudflare，因此这不是生产 D1 或异地灾备演练。
 - POC Run #116（`50460856956`）在 Session 过期 smoke 因 curl 对 404 返回 exit 22 而失败，导致后续 browser smoke 与 D1 导出/恢复未执行。提交 `8ea931ee6a160473c93be5b61913f431868edfd3` 将过期 Session 请求改为 Node Fetch 读取 status/body；Run #117（`50461853349`）正在执行，须完整通过 browser smoke 和 D1 数据 roundtrip 后关闭 BLK-021。
 - Product Core Run #310（`50461846556`，SHA `95abbfe38812006c94e4abc69ace89ba74580cd8`）通过 workspace fmt/tests/Clippy 与迁移专项验证。远程 KDF、远程 D1、生产部署、公网入口仍未执行。
+
+### 10.28 2026-12-19 Product Worker Run 288 与本地 Session E2E
+
+- Product Core Run #311（`50462200946`）与 Product Worker Run #288（`50462200937`）在 SHA `ce21e57f4e082f72d3a49c6003ccc6b6be9133d3` 完整通过。Worker 覆盖 Rustfmt、Wasm、Clippy、Age crypto integration、Topcoat build、真实 Wrangler local D1 restore/read-back、SSR/API smoke、全部 migrations 与 migration ledger。
+- 正式 Worker UI smoke 新增的本地 Session/RBAC E2E 已通过：有效系统管理员和普通成员 Session、过期 Session、受保护用户目录访问权限与敏感字段过滤。测试使用独立 Wrangler local D1 与一次性合成 Token，不涉及生产密码 KDF 或远程数据。
+- POC Run #117 再次暴露 curl `--fail` 对失效 Session 的 404 行为；已将轮换后旧 Token、并发轮换旧 Token、登出后 Token、过期 Session 统一替换为 Node Fetch helper，显式读取 HTTP 状态和正文并断言不返回用户身份。提交 `481b0256fb25030527712e44e6e22a0b8af75359`，POC Run #118（`50462545996`）运行中。
+- 新增真实 Age + Wrangler local D1 联合备份恢复 round-trip 测试并接入 Worker CI，提交 `bc9038e24828acfc176ee9886f6554c8dce5087a`；Run #289（`50462222641`）运行中。它使用两套隔离 local D1 store，验证合成数据经过 Age 加密和解密后恢复一致；metadata adapter mock 不调用真实 Cloudflare 远程资源。
+- 生产认证与完整交付仍有独立门槛：Workers Free KDF 实测、真实登录/Session 签发/登出/强制改密、账号创建与禁用/重置授权模型、浏览器真实用户旅程、20–100 人容量/负载、安全评估、异地备份与远程灾备、正式部署/内部试用。
