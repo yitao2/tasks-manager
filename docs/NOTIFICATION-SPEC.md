@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：产品规则已冻结（2026-12-18）；事件映射与原子通知实现待完成
+> 状态：任务事件触发器、通知 API 与通知中心 UI 已实现；Product Core / Worker CI 在 commit `4ab255e` 通过；真实 Session 浏览器 E2E 待完成
 > 依据：`docs/TASK-PROJECT-DOMAIN-SPEC.md`
 
 ## 1. 目标与边界
@@ -54,16 +54,16 @@ notifications:
 
 ## 4. API 行为草案
 
-- GET /api/notifications?cursor=...：当前用户通知列表，游标分页。
+- GET /api/notifications?cursor_created_at=...&cursor_id=...&limit=...：当前用户通知列表，使用 `created_at/id` 复合倒序游标。
 - GET /api/notifications/unread-count：当前用户未读数量。
-- POST /api/notifications/:id/read：将当前用户自己的通知标记已读。
+- POST /api/notifications/read，JSON body `{ "notification_id": 123 }`：将当前用户自己的通知标记已读；对已读或不属于当前用户的通知均返回幂等结果，不泄露通知是否存在。
 - POST /api/notifications/read-all：将当前用户所有未读通知标记已读。
 
 所有接口从认证上下文取得 user_id，SQL 查询必须带 recipient_id = current_user_id。不能信任请求体传入收件人 ID。
 
 ## 5. 并发与一致性
 
-- 通知生成与对应任务事件同一 D1 Batch。
+- 通知由 task_events AFTER INSERT 触发器生成；触发器执行失败会使事件插入失败，并由外层 D1 Batch 原子回滚任务主体、TaskEvent 与通知。
 - (event_id, recipient_id) 唯一约束兜底重复请求。
 - 标记已读使用条件更新：WHERE id=? AND recipient_id=? AND read_at IS NULL。
 - 并发标记已读保持幂等；受影响行数为 0 时返回“已读或不存在”，不泄露其他用户通知是否存在。
@@ -90,3 +90,18 @@ notifications:
 - 采用第 3–5 节的通知数据模型、事件/通知同批次原子写入、`(event_id, recipient_id)` 去重、收件人隔离和幂等已读规则。
 - `read-all` 保留为第一版 API 能力；通知保留期限暂不自动清理，后续基于实际 D1 容量和合规要求单独制定策略。
 - 本 Spec 冻结产品语义，不代表任务事件到通知的全部生产代码、Worker API 或 UI 已完成。
+
+
+## 8. 实施状态（2026-12-18）
+
+- 已实现：通过 `0008_task_event_notifications.sql` 的 `AFTER INSERT` 触发器映射任务分配、进度、阻塞、验收提交/退回、完成、截止日期变更和 reopen 通知；触发器与 TaskEvent 同事务执行。
+- 已实现：通知列表复合游标分页、未读数量、单条已读、全部已读 API；查询和更新均由认证 Session 提供 recipient_id，单条已读对“已读/非本人通知”采用相同幂等响应。
+- 已新增 SQLite 回归测试覆盖通知接收人映射、creator/assignee 去重、actor 排除、disabled 用户排除、通知失败回滚、收件人隔离、游标分页和 read-all 幂等。
+- 验收更新（2026-12-19）：通知中心 UI 与写操作交互已接入；Product Core Run `50453635496`、Product Worker Run `50453635477` 在 commit `4ab255e` 全部通过，覆盖 task-domain 事务/通知 SQLite 回归、identity/RBAC migration 和正式 Worker SSR/API Smoke。真实员工 Session 下的浏览器 E2E、权限隔离和端到端批次失败回滚仍待认证路由开放后验收。
+
+## 9. 浏览器收件人隔离与读状态验收补充（2026-12-19）
+
+- `browser-logout-smoke.mjs` 增加独立管理员与普通成员两个 BrowserContext，分别使用独立合成 BusinessApi Session；两者不共享 Cookie 或页面上下文。
+- 管理员通过真实 D1 任务事件触发的通知列表读取两条通知；成员打开 `/notifications` 后，列表必须为空且未读数必须为 0。
+- 成员尝试将管理员通知标记为已读，Worker 必须返回稳定的幂等结果 `updated=false`，不能通过响应泄露通知是否存在；之后成员未读数仍为 0，管理员未读数必须仍为 2。
+- Run #331（SHA `6c5dd0e`）已运行通知双 Session 断言并推进到登出步骤；整体 run 后续因旧登出导航响应体测试竞态失败，不将其记为全量 Worker 通过。Run #332（SHA `5ec647b`）包含登出时序修正，当前仍在执行，完整通过后再关闭此浏览器验收子项。

@@ -46,6 +46,8 @@ pub enum TaskCreationMode {
 pub struct TaskCreationGrant {
     /// 服务端确认的创建模式。
     pub mode: TaskCreationMode,
+    /// 代理创建或分配任务时对应的被代理管理者 ID。
+    pub delegator_id: Option<i64>,
 }
 
 /// 待持久化的新任务数据。
@@ -60,6 +62,8 @@ pub struct NewTask {
     pub project_id: Option<i64>,
     /// 创建者用户 ID。
     pub creator_id: i64,
+    /// 代理创建或分配任务时对应的被代理管理者 ID。
+    pub delegator_id: Option<i64>,
     /// 主要负责人用户 ID。
     pub assignee_id: i64,
     /// 任务来源。
@@ -207,6 +211,7 @@ where
             team_id: request.team_id,
             project_id: request.project_id,
             creator_id: actor_id,
+            delegator_id: grant.delegator_id,
             assignee_id,
             source,
             title: title.to_owned(),
@@ -341,6 +346,7 @@ mod tests {
             FakePolicy {
                 grant: Ok(TaskCreationGrant {
                     mode: TaskCreationMode::SelfCreated,
+                    delegator_id: None,
                 }),
             },
         );
@@ -360,6 +366,7 @@ mod tests {
             FakePolicy {
                 grant: Ok(TaskCreationGrant {
                     mode: TaskCreationMode::ManagerAssigned,
+                    delegator_id: None,
                 }),
             },
         );
@@ -371,12 +378,31 @@ mod tests {
     }
 
     #[test]
+    fn delegated_assignment_keeps_the_delegator_on_the_new_task() {
+        let mut service = TaskCreationService::new(
+            FakeRepository::default(),
+            FakePolicy {
+                grant: Ok(TaskCreationGrant {
+                    mode: TaskCreationMode::ManagerAssigned,
+                    delegator_id: Some(2),
+                }),
+            },
+        );
+        block_on(service.create(7, request(Some(8)), 1_000)).unwrap();
+        assert_eq!(
+            service.repository.created.as_ref().unwrap().delegator_id,
+            Some(2)
+        );
+    }
+
+    #[test]
     fn manager_assignment_without_assignee_is_rejected_before_write() {
         let mut service = TaskCreationService::new(
             FakeRepository::default(),
             FakePolicy {
                 grant: Ok(TaskCreationGrant {
                     mode: TaskCreationMode::ManagerAssigned,
+                    delegator_id: None,
                 }),
             },
         );
@@ -394,6 +420,7 @@ mod tests {
             FakePolicy {
                 grant: Ok(TaskCreationGrant {
                     mode: TaskCreationMode::SelfCreated,
+                    delegator_id: None,
                 }),
             },
         );

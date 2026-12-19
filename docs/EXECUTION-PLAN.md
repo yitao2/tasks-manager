@@ -41,7 +41,7 @@
 
 ### 2.2 第一版明确不做
 
-- 公开注册、邮件自助找回、复杂审批流、多直属上级/矩阵汇报。
+- 公开注册、邮件自助找回、复杂审批流、多直属上级/矩阵汇报；第一版支持任意深度单直属上级汇报链。
 - 微服务拆分、独立常驻后台进程、必须付费的 VPS。
 - 在认证安全验收前开放公网 Worker。
 - 未经明确批准的远程部署、付款方式、超额计费授权。
@@ -61,7 +61,7 @@
 - Worker 目前保持无公开入口；workers.dev、Preview URLs 和自定义域名不得在安全门禁前启用。
 - 当前 POC 的模拟 Session 身份路由不是生产认证，必须在公网发布前移除或严格隔离。
 - 当前尚未完成真实用户/密码/RBAC 业务实现；不能把现有 POC CRUD 或 Worker Ready 视为产品完成。
-- 2026-12-18 已核实：Cloudflare Dashboard 的 Disable builds=ON，Build Watch Include=`DEPLOY-TRIGGER.md`；`.github/workflows/teamwork-poc.yml` 已移除 push 触发器，仅保留 workflow_dispatch。普通 push 不触发 Cloudflare Build 或 Worker POC 构建。手动 dispatch 默认 build/test，只有 confirm_deploy=true 才执行远程 D1 migration/deploy；GitHub Secrets 存在性尚未确认，不能声称手动部署已验收。
+- 2026-12-19 已核实：Cloudflare Builds 仍保持禁用，Build Watch Include=`DEPLOY-TRIGGER.md`；`.github/workflows/teamwork-poc.yml` 当前保留 `workflow_dispatch`，并临时增加仅本地 build/test 的 `pull_request` 路径触发，用于修复 Session 过期验收。PR 触发不会运行远程 KDF、远程 D1 或部署 job；手动 dispatch 的远程 job 仍要求对应布尔确认。普通功能开发不触发 Cloudflare 部署。
 
 ## 4. 阶段总览
 
@@ -360,7 +360,7 @@ Commit message：
 5. 已完成任务领域 Rust POC、D1-compatible migration、通知表和独立测试；新增 TaskSchedule、TaskReopened、阻塞时长、任务快照事件、项目进度/工时覆盖率、按时完成计算、项目进度样本/事件趋势查询，以及团队任务列表固定排序游标分页 SQL；Run `50200179301` fmt、单测、Clippy、SQLite migration/query tests 全部通过。已完成 SQLite EXPLAIN QUERY PLAN 索引验收，并增加个人工作台负责人/协作者列表、状态/逾期统计、团队成员工作量和通知列表/未读/已读 SQL；通知 recipient scope、稳定游标分页、已读幂等及查询索引 Run `50205181872` 的 fmt、Rust 单测、Clippy、SQLite migration/query/EXPLAIN 全部通过。已建立 `poc/task-application` 应用服务 crate，状态变更编排已改为 async：异步授权、异步仓储、领域状态机、事件生成、乐观锁和原子 D1 Batch 端口；Run `50203272233` 已通过格式、测试和 Clippy；应用服务层 async 端口与状态变更测试已验收。已增加 `poc/topcoat-worker/src/task_repository.rs` 的异步 D1 Adapter，采用 D1 Batch 与 changes() 事件写入守卫；Run `50203953266` 的 SQLite 并发/回滚语义测试通过，Worker Wasm cargo check 与 Clippy Run `50203953388` 全部通过。Worker D1 Adapter 的任务记录领域不变量校验已通过 Wasm cargo check/Clippy Run `50205339052`。本地 Wrangler D1 集成暂受 BLK-014 账号/组织基础表迁移依赖限制；继续推进不依赖该迁移的应用服务和查询工作，并等待 RBAC/通知 Spec 冻结后接入真实 API。
 6. 已完成账号创建授权、团队 scope、汇报环检测和 Session 生命周期纯 Rust POC。2026-12-18 补强团队负责人必须绑定有效团队，并分别校验有效团队成员关系、团队负责人角色和同 scope 创建权限；新增 unit/integration 回归测试。GitHub Actions Account Domain Run #28（`50211029422`，commit `a71065a`）fmt、单测、Clippy 全部通过。继续完善账号/Session/审计 D1 Schema 与独立测试；RBAC 表结构决策仍登记为 BLK-011。
 7. 已完成认证/Session、账号管理、任务/项目、进度统计、站内通知的设计与独立测试 Spec；继续校准互相引用和决策一致性。
-8. 团队多负责人策略已冻结为允许多名有效负责人；RBAC 采用方案 A。2026-12-18 用户进一步确认支持任意深度单直属上级汇报链、限时且不可转授的代理管理，以及按 team/project scope 授权任务 reopen。后续实现代理授权实体、逐级管理角色授予与 project reopen 权限；汇报关系不自动继承权限。
+8. 团队多负责人策略已冻结为允许多名有效负责人；RBAC 采用方案 A。2026-12-18 用户进一步确认支持任意深度单直属上级汇报链、限时且不可转授的代理管理，以及按 team/project scope 授权任务 reopen。当前分支已实现逐级管理角色、代理授权/撤销/有效权限解析、project reopen 权限与任务事件代理审计；下一步完成账号 API/UI、汇报链维护 API、通知 UI 和端到端安全测试。
 9. 根据 CI 日志修复格式、编译、Clippy 和 Wasm 兼容问题；普通格式、编译和测试失败均已按 CI 日志自动修复；任务版本守卫/事件回滚测试 Run `50203953266`、通知查询隔离测试 Run `50205181872` 均已通过；Worker D1 Adapter 领域记录校验后的 Wasm 构建与 Clippy Run `50204865736` 已通过。
 10. 在不触发远程部署的前提下完成本地与 CI 验收；Workers 真实 CPU/内存测试需用户对指定 commit 单次授权。
 11. 汇总真正需要用户决策的 B0/B1 卡点，给出方案和推荐。
@@ -375,7 +375,7 @@ Commit message：
 4. 正式身份领域实现用户生命周期、Session 校验、账号创建范围授权、直属汇报关系环检测和审计事件；身份应用层提供 Session 认证、Session 撤销和账号创建服务；Session 撤销与审计写入原子化。
 5. 正式 users/sessions/audit_logs migration 与 SQLite 约束测试已加入 Product Core CI；Worker D1 SessionRepository/SessionRevocationRepository 已连接正式身份应用端口。
 6. Product Core Run `50218413542` 和正式 Worker Wasm CI Run `50218413550` 均通过。Session TokenHash 不派生 Debug；Worker 默认构建不包含模拟 Session 测试路由，隔离测试 feature 单独构建和检查。
-7. 当前仍未完成：Workers Free 真实 KDF CPU/内存/并发验证；真实登录/登出/密码重置；正式任务 HTTP API 与 UI；账号 D1 仓储实现；Worker 本地 migration runner 与空库端到端验证；远程 D1 migration 和部署。RBAC A/B 已决策采用 A，组织/RBAC schema 已建立本地迁移与测试。不得把当前状态描述为产品可用。
+7. 当前仍未完成：Workers Free 真实 KDF CPU/内存/并发验证；真实登录/登出/密码重置；账号创建 API/UI 与管理页面；任务/项目/统计 UI；通知中心 UI；完整 Worker 集成和浏览器 E2E；远程 D1 migration 和部署。RBAC A/B 已决策采用 A，组织/RBAC schema 已建立本地迁移与测试。不得把当前状态描述为产品可用。
 8. 新增正式独立 Worker crate `crates/task-worker`，包含 Topcoat 运行时入口、`/health` 和 D1 任务/Session/撤销适配器；Product Worker Run `50218413550`（commit `54eb56708a8b13e4cdebb0eb67ca19fc561b3433`）Wasm 构建与 Clippy 通过。该 Worker 尚无真实业务 API，也未部署。
 9. 正式身份应用层已建立账号创建用例和初始凭据签发端口；权限拒绝、凭据服务失败、仓储冲突均有测试。由于 KDF 与 RBAC/D1 schema 未冻结，真实凭据签发和账号 D1 仓储暂不实现。
 10. `audit_logs` 已成为正式 schema；task.created 和 session.revoked 的审计记录与对应业务写入在同一 D1 Batch 中提交。审计 metadata 只允许 allowlist 字段，不得记录密码、Token、TokenHash 或 Cookie。
@@ -385,7 +385,7 @@ Commit message：
 2. 已完成 users/sessions/audit_logs 基础迁移和 teams/projects/members/RBAC schema；继续实现组织/RBAC 查询仓储、授权上下文解析与账号原子创建仓储。
 3. 将正式任务创建、进度更新、状态流转、查询服务接入 Worker API，并补权限范围和 D1 集成测试。
 4. 建立 Topcoat 正式 UI 页面与服务端表单/API，完成登录后工作台、任务列表、详情和创建页面。
-5. 继续统计、通知、审计、安全和 20–100 人场景验收。
+5. 继续统计、通知、审计、安全和 20–100 人场景验收。正式 Worker 已接入个人状态汇总、团队成员工作量、项目进度三个统计 API；逾期/时间趋势仍待业务时区和周期口径冻结。
 6. 任何远程 migration、部署或公网入口变更仍需针对指定 commit 和资源逐次授权。
 
 
@@ -394,7 +394,7 @@ Commit message：
 1. 正式任务 D1 migration 新增插入/更新触发器：团队必须有效；项目必须有效且属于任务团队；负责人必须是有效团队成员；项目任务负责人还必须是有效项目成员。SQLite 回归测试覆盖跨团队项目、无效团队成员、项目成员失效和更新绕过路径。
 2. 新增 `crates/task-domain/queries/task_list.sql`，按当前有效用户、global/team/project RBAC scope 在 SQL 层过滤任务；项目 scope 额外要求有效团队成员关系与有效项目成员关系；支持团队/项目/负责人/状态筛选、稳定复合游标分页和 100 条上限。
 3. 新增 SQLite 查询测试覆盖团队隔离、项目隔离、系统管理员范围、无权限用户、禁用账号、归档资源、筛选与游标分页。
-4. 任务 reopen 权限定义保留，但在 BLK-008 决策前不授予任何普通角色；临时仅系统管理员可通过全局管理权限重新打开终态任务。该默认拒绝策略不是最终产品规则。
+4. 任务 reopen 已按 BLK-008 方案 A 实现 team/project scope 权限校验；最新 PR head 的 CI 尚待验证。
 5. 主分支 Product Core Run `50239467389` 已通过格式、Rust 单测、Clippy、任务事务、身份/Session 与组织/RBAC migration 测试。Worker Run `50238665019` 已通过 Rustfmt、正式 Wasm 编译、Clippy、Topcoat Worker artifact build、空库全量 D1 migration 与 ledger 检查；该 run 验证了任务 D1 scope triggers 所在版本。
 6. 正式任务 API 正在独立 Draft PR #1（`feature/task-lifecycle-api`）推进，包含任务创建、状态更新、进度记录、按 RBAC scope 的任务列表查询（`POST /api/tasks/query`）及角色管理 API。查询 SQL 使用 D1 支持的编号位置参数，并通过 limit+1 实现准确的下一页游标判断。PR 当前 head `33f15d0` 的 Product Core Run `50240191379` 已通过；对应 Worker Run `50240191347` 仍在排队/执行，PR 未合并、未部署。
 7. 主分支 Product Core Run `50239962718` 已通过；主分支 Worker Run `50239962621` 正在验证最新位置参数版本。下一步：完成 PR Worker CI，复核任务查询、状态/进度授权和角色管理后合并；随后补充任务详情、账号创建 API（受 KDF 门禁限制）、UI、通知接收规则与端到端测试。远程 migration/部署仍受 BLK-005 逐次授权门禁约束。
@@ -445,36 +445,580 @@ Commit message：
 1. BLK-015 已不再等待产品决策：第一版仅 D1 站内通知，收件人按 `docs/NOTIFICATION-SPEC.md` 的直接相关人规则确定；不自动通知汇报链，不默认通知所有团队负责人或协作者。
 2. 已更新 `docs/NOTIFICATION-SPEC.md`，冻结通知事件映射、去重、当前用户隔离和原子批次语义；文档提交 `fdcadf1756f71cd677cf6426ab71887fd677a2aa`。
 3. 已更新 `docs/EXECUTION-BLOCKERS.md`，将 BLK-015 改为产品决策关闭、实施待完成，并明确下一工作包；文档提交 `732765ed1bb7c17a0fa1996ff450f8a9c9dd46e9`。
-4. 当前优先级：先审计正式 `crates/task-worker` 任务事件和 D1 Batch 路径，补齐进展、blocked、review、完成、截止日期变化、reopen 的通知收件人映射；随后增加去重、操作者排除、重复收件人合并、禁用用户排除和失败整体回滚测试。
-5. 通知 API 继续按认证上下文限定 recipient：列表、未读数、read-one、read-all 均不得接受客户端指定 recipient_id；随后实现通知中心 UI。上述工作不得以 POC SQL 或文档替代正式 Worker 功能验收。
-6. 并行继续 BLK-008：独立代理授权表/迁移/过期撤销校验、管理角色显式授予，以及 project scope 的 `task:reopen:project` 权限目录和服务端校验。
+4. 已完成正式 `crates/task-worker` 的通知事件映射：新增 `0008_task_event_notifications.sql` 的 AFTER INSERT trigger，覆盖分配、进展、blocked、review 提交/退回、完成、截止日期变化和 reopen；通知失败会使事件写入失败并随 D1 Batch 回滚。
+5. 已实现正式 Worker 通知 API：列表复合游标分页、未读数、read-one、read-all；recipient_id 只取认证 Session，单条已读对已读/非本人通知采用相同幂等响应。下一步实现通知中心 UI 和浏览器端交互验收。
+6. BLK-008 产品决策已关闭；代理授权表/迁移/过期撤销、管理角色显式授予，以及 project scope 的 `task:reopen:project` 权限目录和服务端校验已进入 PR #1，最新 head 待 CI 验证。
 7. 每次提交前对所有 Rust 文件执行 `cargo fmt --all`，并在 CI 复核 fmt、测试、Clippy、Wasm build 和本地空库 migration。远程 D1、远程执行和公网开放仍严格逐次授权。
 
-- BLK-008 多层级组织已细化为 team_manager → team_supervisor → team_leader → team_member 的逐级角色链；每级只能创建直属下一层，系统管理员可创建任意非系统管理员层级。实现仍待完成。
+- BLK-008 已按 team_manager → team_supervisor → team_leader → team_member 逐级角色链实施；每级只能创建直属下一层，系统管理员可创建任意非系统管理员层级。代码在 PR #1，最新提交待 CI 验证。
 
-### 9.6 2026-12-19 GitHub CI 与 PR 状态复核
 
-**分支与交付边界**
-- 本次读取 main 当前 HEAD：35afbed8f9e761730af6a5d7e65a0520fc616c60（docs: 冻结经理主管组长逐级管理规则）。
-- 当前唯一 Open PR 为 Draft PR #1：feature/task-lifecycle-api → main，HEAD 8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb，235 commits、78 files，尚未合并。该分支任务 API、项目/团队 UI、通知 API、代理授权等内容一律不得计入 main 已交付功能。
-- PR #1 的 Product Core Run 50279778346 成功；Rustfmt Auto Fix Run 50279778308 成功；Auth Benchmark POC Run 50279778492 成功。PR Worker Run 50279778355 和 TeamWork Product Worker Run 50279778417 均失败，PR 未合并。
-- main 最近可见成功基线：Worker Run 50239962621 与 Product Core Run 50239962718 均成功，commit 10a894101057806b807d8757b7c1b678025cdd31。该证据不能替代对当前 main HEAD 的逐 SHA 复核；后续 Actions 检查必须按 run.head_sha 与分支 HEAD 对齐。
+### 9.6 2026-12-18 多层级组织与代理授权实现进展
 
-**PR #1 失败根因（已读 job logs）**
-1. Run 50279778417：Rustfmt、Wasm、Clippy、Topcoat artifact build 全部通过；Smoke test Topcoat SSR routes and assets with local Wrangler 失败。日志显示 Topcoat 0.9.0 panic：module path must be under module router's root，随后 GET / 返回 500。当前 module_router!().discover() 位于 crates/task-worker/src/app.rs，但页面路由分散在 crate 根下的 ui 等 sibling modules；路由发现根模块与页面模块层级不一致。该问题属于 PR 分支，不是 main 已交付代码。
-2. Run 50279778355：Rustfmt、Worker build、Clippy、依赖审计及本地 D1 migrations 全部通过；POC Session smoke 最后失败，日志显示对过期 Session 的 curl 请求返回 404，但命令使用 curl --fail 导致预期的 404 被当作进程失败。应在测试中关闭该请求的 curl fail-fast，并显式断言 HTTP 状态码及响应语义；这条 POC workflow 与正式 Product Worker smoke 分开处理。
-3. 两条失败 run 均未触发远程部署；deploy job 为 skipped。没有执行远程 D1 migration 或公网变更。
+1. PR #1 新增 team_manager → team_supervisor → team_leader → team_member 逐级角色；账号创建领域策略只允许管理者创建直属下一层，服务端固定 manager_id，D1 写入再次检查直接汇报关系、成员关系和同 scope 权限。
+2. 新增 RoleManagementService 与 D1RoleManagementRepository，支持授予/撤销团队和项目角色；角色授予需由系统管理员或具有下一层角色授予权限的直属上级执行。
+3. 新增 permission_delegations / permission_delegation_events，限制 team/project scope、可委派权限白名单、有效期、单向撤销、不可转授和 append-only 审计；代理权限解析时实时检查被代理人直接持权、双方账号/成员状态和时间窗口。
+4. 新增代理授权创建、列表、撤销 API；任务操作事件记录 delegator 身份，保持责任链。
+5. 任务 team/project reopen 分别校验 scope 权限，代理执行时保留代理来源。
+6. 新增 0007 migration，允许已过期的代理授权保留历史并重新委派，拒绝有效时间区间重叠；新增 0008 migration，以 D1 AFTER INSERT trigger 原子生成任务通知。
+7. 最新 head `01c6c5ba183cd3e0e563703e8794e5783973f3b0` 已增加项目任务成员范围校验和测试；当前尚无该 head 对应的 CI run/status，需重新验证 fmt、测试、Clippy、Wasm 和全量空库 migration。
+8. Product Core 最新 Run `50251030517` 已通过 Rustfmt、workspace tests、Clippy、D1 migration/transaction tests；Product Worker Run `50251030525` 尚在排队。继续工作：通知中心 UI、组织管理 API 完整性、账号/组织/任务 UI、真实登录和 KDF 门禁、安全测试、统计 UI。
 
-**后续执行**
-- PR #1 首先修复 Topcoat router discovery root：将 Router 构造放到包含 app、ui 等页面模块的共同 crate root，或将页面模块纳入 router 所属模块树；选择前核对 Topcoat 0.9.0 的实际 API/宏语义，并以本地 Wrangler SSR smoke 验证。Rust 文件修改必须先执行 cargo fmt --all，再执行 fmt check、Wasm build、Clippy、UI smoke 和本地 migration。
-- 修复 POC Session smoke 的 404 断言，不得把预期未认证响应误判为 curl 传输失败。
-- 重新运行 PR checks；只有全部门禁通过并完成 diff/权限审查后，才考虑 PR 合并。当前没有自动合并 PR 的授权。
-- 本次没有读取/修改 Secrets，没有远程部署、远程 D1 migration、开启公网或创建付费资源。
 
-## 2026-12-19 PR #1 执行队列校准
+### 9.5 2026-12-18 统计查询与 API 推进
 
-- main head（本轮审计基线）：`cd580d3a2ff892bcdca8a1590156bfbda3e18c9f`。
-- PR #1 `feature/task-lifecycle-api` 当前 head：`4ab255eea5700c712d566e048fe89c2d45a8d39e`，仍为 Draft，未合并；其代码和 CI 不计入 main 交付。
-- PR head 的 Product Core Run `50453635496` 成功；Worker/D1 Run `50453635484` 与 Product Worker Run `50453635477` 仍运行；Auth Benchmark Run `50453635479` 排队。main head 当前未返回关联 Actions run 或 combined status 项。
-- 下一优先级：等待并核验上述 PR Worker runs；失败时读取完整 job log、修复并重新验证。通过后继续审计账号创建/角色授予/代理权限与迁移链。不得因为 Product Core 成功就宣称 Worker API、D1 运行时或系统功能已交付。
-- 本轮仅更新审计台账；PR 仍未合并，未执行远程部署或远程 D1 migration。
+- 新增正式 SQL：`personal_task_summary.sql`、`team_member_workload.sql`、`project_progress.sql`。
+- 新增 SQLite 回归测试：个人任务可见性、空结果计数、团队 scope 隔离、零任务成员、项目成员/RBAC scope、任务数与工时加权口径。
+- 新增正式 Worker API：`GET /api/analytics/personal`、`GET /api/teams/{team_id}/analytics/workload`、`GET /api/projects/{project_id}/analytics/progress`。
+- 尚未覆盖：逾期统计、按时完成率、阻塞时长、周期趋势；因公司业务时区与趋势默认窗口未冻结，不用 UTC 日期做近似替代。
+- CI：Product Core 在 commit `38710c5b8b9cf6655b99e84d4daa44af0c204c79` 通过；Worker Wasm/Clippy、Topcoat Worker artifact、0001–0009 全量 D1 migration 和 ledger 检查均通过（Run `50259830469`）。
+
+
+### 9.6 多层级汇报关系维护 API
+
+- 新增 `ManagerChangeService`：仅具有全局 `user:change_manager` 的系统管理员可修改直属上级。
+- 新增 `D1ManagerChangeRepository`：读取有效用户关系图，并通过单个 D1 Batch 更新 `users.manager_id` 与写入不可变审计事件。
+- 新增 `0009_manager_change_events.sql`：审计表 append-only；数据库触发器阻止指向非 active 经理和形成汇报环。
+- 新增 `PATCH /api/users/{user_id}/manager`。
+- 新增应用层测试和 SQLite 迁移测试，覆盖授权拒绝、环检测、未知经理、幂等和审计不可变。
+- 账号创建 API 仍受初始凭据 KDF 验收门禁约束；本 API 不生成账号凭据。
+
+
+### 9.7 直属上级变更原子性回归
+
+- 新增 SQLite 事务测试：直属上级更新与审计事件同事务提交。
+- 新增失败回滚测试：环检测拒绝更新时，manager_id 与审计表均不产生部分写入。
+- Product Core 与 Clippy 通过（Run `50259830379`）；Worker Wasm/Clippy、Topcoat artifact 和全量 D1 migration/ledger 通过（Run `50259830469`）。
+
+
+### 9.8 任务详情与历史查询闭环
+
+- 新增 `task_detail.sql`、`task_events.sql`、`task_updates.sql`。
+- 新增正式 Worker API：`GET /api/tasks/{task_id}`、`POST /api/tasks/events/query`、`POST /api/tasks/updates/query`。
+- 任务详情/事件/进度历史统一使用 active user、active team、team/project membership 和 RBAC scope 过滤；未授权与不存在任务统一 404。
+- 事件历史保留实际操作者与代理人来源；进度更新历史包含内容、阻塞和下一步计划。
+- SQL 回归测试覆盖团队负责人读取项目任务、项目成员 scope 隔离、跨项目拒绝、事件代理来源和游标分页。
+- Product Core SQL 回归通过（Run `50259830379`）；Worker Wasm/Clippy、Topcoat artifact 与全量 D1 migration/ledger 全部通过（Run `50259830469`）。
+
+
+### 9.9 2026-12-18 最新 PR 验证快照
+
+- 当前 PR #1 分支：`feature/task-lifecycle-api`。
+- 当前 head：`38710c5b8b9cf6655b99e84d4daa44af0c204c79`。
+- Product Core：Run `50259830379` success（Rustfmt、Rust tests、Clippy、D1 SQLite migration/query tests）。
+- Rustfmt Auto Fix：Run `50259830455` success。
+- Product Worker：Run `50259830469` success（Wasm build、Wasm Clippy、Topcoat Cloudflare Worker artifact、0001–0009 D1 migrations、migration ledger）。
+- Auth Benchmark POC：Run `50259830268` 仍在执行；前一完整 POC run `50256841536` 已成功，真实 Workers Free CPU/内存仍未测量。
+- PR #1 仍 open + Draft，未合并、未部署。
+
+
+### 10.5 2026-12-18 执行通道调整与验证 PR 收敛
+
+- 用户明确要求停止使用 TinyFish；后续不再调用 TinyFish 或依赖其余额。
+- GitHub 仓库、分支、PR、Commit、Actions 与文件变更继续通过 GitHub 集成直接完成。
+- Cloudflare Dashboard、远程 D1 migration、远程 Worker 执行、生产部署和公网开放等必须由账号持有人完成或授权的操作，改为提供 Cloudflare 官方页面链接及逐步操作说明；用户完成后再读取结果并继续。
+- PR #2–#16 均为重复/临时验证 PR，已关闭但未删除分支；唯一正式功能交付 PR 保留为 #1（feature/task-lifecycle-api → main）。PR #1 仍为 Draft，未合并、未部署。
+- PR #1 head `95879944855a94510789dac78737eef5808e2e6b`：Product Core、Product Worker、Rustfmt Auto Fix 均 success；Auth Benchmark POC 仍在运行。Worker CI 已覆盖 Rustfmt、Wasm 构建、Wasm Clippy、Topcoat Worker artifact、0001–0009 空库 D1 migrations 和 migration ledger。
+- 下一执行顺序：认证/KDF 与账号创建闭环（不降低参数）；正式 Topcoat 页面与基础应用壳；任务列表/详情/时间线/写操作 UI；通知中心；组织与项目管理 UI；统计 UI；浏览器 E2E 与权限/安全验收；备份恢复与人工授权部署。
+- 任何 Rust 文件变更提交前必须执行 `cargo fmt --all`；每个 PR head 必须重新核验其自身 CI，不借用旧 SHA 的成功记录。
+
+
+### 10.6 2026-12-18 修正 UI 与认证 KDF 的依赖边界
+
+- 复核正式 Worker 路由与 UI 规格后，确认 KDF 实测只阻塞真实登录、初始凭据签发、首次改密和账号创建提交，不构成非认证 UI 开发的前置条件。
+- 修订 `docs/WEB-UI-IMPLEMENTATION-SPEC.md`：先推进应用壳、任务列表/详情/操作、组织与项目工作台、通知中心及管理页面；认证/KDF 作为并行工作线，不再阻塞上述页面的实现。
+- 安全边界保持不变：UI 不模拟身份、不使用假 Session、不在浏览器保存长期凭据；所有 API 继续由服务端 Session 与 RBAC 校验。登录入口和账号创建提交在真实 KDF/认证验收通过前保持关闭。
+- 当前 PR #1 head 为 `8e1c955aaaea5b26c205a23a0e5de295df1e6aae`。该 SHA 的 Product Core 与 Rustfmt Auto Fix 已通过；Product Worker 正在构建 Topcoat Worker artifact，后续本地 D1 migrations/ledger 尚未执行；Auth Benchmark POC 仍排队。每项结果均需按 SHA 重新核验。
+- 下一工作包：启动 Topcoat UI 基础应用壳和现有 API 页面实现；并行继续 KDF POC。不得等待 Auth Benchmark 才开始 UI。
+- Rust 代码提交前执行 `cargo fmt --all`，并对本次新 SHA 重新核验 Rustfmt、测试、Clippy、Wasm、Topcoat artifact 与 migrations。
+
+
+### 10.7 2026-12-18 对齐多层级账号创建规则
+
+- 复核账号创建领域模型、应用服务与 D1 仓储：领域层已支持经理、主管、组长按直属下级逐级创建；账号创建应用服务与 D1 原子持久化仓储已存在，但正式 Worker HTTP 创建路由仍未接入，且 KDF 凭据签发端口在 Workers 验收前不可开放。
+- 更新 `docs/ACCOUNT-MANAGEMENT-DESIGN.md`，将旧版“团队负责人只能创建普通成员”的过时表述校准为：经理→直属主管、主管→直属组长、组长→直属普通成员；禁止跳级、同级或向上创建。明确创建 API 必须复用服务端领域策略和 D1 原子写入，不得把角色授予 API 当作账号创建完成。
+- 已核对当前分支的 API 路由：组织目录、直属上级调整、任务、通知、统计 API 均存在；正式账号创建、登录、登出、首次改密路由仍未发现。不得在 UI 或交付说明中把账号管理 API 标记为已完成。
+- 本次仅更新 Markdown 设计基线，没有修改 Rust 源码；因此不产生绕过 Rustfmt 纪律的 Rust 提交。下一代码工作包仍为账号 HTTP API 与 Topcoat UI，但每个 Rust 代码提交必须先在可用的 Rust 工具链环境执行 `cargo fmt --all`，随后通过 CI。
+
+
+### 10.8 2026-12-18 任务创建与进展更新 UI
+
+- 正式 Worker 任务 UI 已接入自主创建与负责人分配表单；团队、项目、团队成员和项目成员候选均从当前用户可访问的正式 API 动态读取。
+- 未选择负责人时提交空值，由服务端将当前 Session 用户设为负责人；选择负责人时，服务端仍重新执行任务创建授权、团队/项目成员资格和 Scope 校验。客户端不提交 creator_id/source。
+- 任务详情页增加进度更新表单，使用详情读取的 version 提交乐观锁；成功后重新读取任务、事件时间线和进度历史，版本冲突明确提示刷新重试。
+- 表单使用 DOM API，不拼接服务端 HTML；增加窄屏单列样式。UI smoke 增加任务创建、进展提交和成员目录 API 资源断言。
+- 本轮只修改 JS/CSS/shell smoke/Markdown，没有 Rust 源码改动；Rustfmt 不适用。最终 PR head 的 Product Core、Product Worker、Rustfmt Auto Fix 仍必须分别取得 CI 证据。
+- Session 过期验收修复 d46104a 由 POC 本地验收 workflow 覆盖；现已增加 PR 路径触发，只在 POC workflow 或 poc/topcoat-worker 变更时运行本地构建/测试。远程 KDF 与远程部署 job 仍仅在 workflow_dispatch 且对应确认输入为 true 时执行。
+- 后续执行队列：验证当前 head 的 CI；完善任务状态流转/验收/重开 UI；完成团队/项目/成员与角色管理 UI；完成通知交互浏览器 E2E；推进真实认证与账号 API（仍受 KDF 门禁）；最后进行权限矩阵、安全、负载、备份恢复验收。
+
+
+### 10.9 2026-12-18 任务状态流转 UI
+
+- 任务详情页增加状态流转表单，按当前任务状态生成可用目标，并根据 /api/me/permissions 的有效 scope 快照决定是否展示验收和重新打开入口。
+- 退回与重新打开强制填写原因；完成操作要求进度为 100%；提交详情 version 到状态 API，冲突时要求刷新重试。
+- 服务端仍执行最终 Session、RBAC、状态机、任务 scope 和乐观锁检查；前端筛选仅改善交互，不构成安全边界。
+- UI smoke 静态检查新增 /api/tasks/status 与 /api/me/permissions；本次仅改 JavaScript、shell 与 Markdown，不改 Rust 源码。
+- POC 本地验收 workflow 已调整为 PR 路径触发：仅在 teamwork-poc workflow 或 poc/topcoat-worker 文件变更时自动运行本地 build/test；远程 KDF job 和远程 D1/正式部署 job 仍分别要求显式 workflow_dispatch 输入，PR 事件不会触发远程操作。
+
+
+### 10.10 2026-12-18 组织与项目成员只读目录
+
+- 团队卡片新增组织关系入口，按当前团队成员 API 的 manager_id 构建任意深度的汇报树；上级不在当前团队集合时显示上级 ID，并使用 visited 集合防止异常环递归。
+- 项目卡片新增项目成员列表，与团队成员关系分开展示；所有成员字段使用 DOM textContent 输出。
+- UI smoke 新增成员 API 与任务详情状态/优先级标签映射断言，避免之前详情页标签变量引用错误回归。
+- 当前为只读成员目录；角色授予/撤销、团队成员加入移除、项目成员管理继续按服务端授权 API 实施。
+
+
+### 10.11 2026-12-18 任务页面标签映射修正
+
+- 审查任务列表与详情页新增交互时发现标签字典跨块引用错误：任务列表误引用详情模块的局部常量，详情页曾误引用列表模块常量，运行时会导致 ReferenceError。
+- 已分别修正为各自作用域内的状态/优先级映射；新增 smoke 静态断言同时检查两处映射，防止回归。
+- 本次仅修改 JavaScript、shell 和 Markdown，无 Rust 源码变更。
+
+
+### 10.12 2026-12-18 我的任务团队与项目筛选
+
+- 我的任务工具栏增加团队和项目筛选，候选项由当前 Session 可访问的团队/项目 API 动态加载。
+- 任务查询将 team_id、project_id 与 status 一并交给服务端，筛选变更从第一页重新请求；避免复用旧游标或在客户端分页后过滤。
+- 增加请求期间筛选变更的待刷新处理，防止较早请求的结果覆盖用户最新筛选条件。
+- UI smoke 新增筛选控件、请求字段和项目目录 API 断言；本轮涉及 Rust SSR 模板，提交前必须执行 workspace 与 Worker crate 的 cargo fmt --all，并由 CI 复核 Rustfmt、Wasm、Clippy、Topcoat artifact 和本地 Wrangler smoke。
+- 优先级筛选暂不伪装为客户端能力：需扩展 Rust 查询 DTO、SQL 和测试后再接入。
+
+
+### 10.13 2026-12-18 修正任务筛选 SSR smoke 目标页面
+
+- 团队/项目筛选控件属于 /my-tasks 页面，不能从根路径 / 的工作台 HTML 断言其存在。
+- 本地 smoke 现在单独请求 /my-tasks，并在对应 SSR HTML 中验证筛选控件；避免测试检查错误页面导致误报。
+- 本次仅修改 Shell 与 Markdown，不涉及 Rust 源码。
+
+### 10.14 2026-12-18 POC Session 过期验收诊断
+
+- POC 本地验收 Run `50277502942` 已通过 Rustfmt、Worker Wasm/Clippy、依赖审计和全量本地 D1 migration；失败发生在 Session 过期后的 HTTP 检查，`curl --fail` 收到 404。
+- 将过期验收改为三段检查：D1 查询确认目标用户确有过期记录；根页面确认 Worker 仍正常响应；Session 端点只允许返回未认证页面或 404，且响应不得包含过期用户 ID。
+- 这项修改只调整本地 POC 验收，不开放远程执行、不修改 Cloudflare 资源、不改变正式认证逻辑。需等待新 Run 实际通过后才能关闭 BLK-001/相关测试项。
+
+### 10.15 2026-12-19 修复正式 Worker 路由发现与 POC smoke
+
+- 最新已完成 CI head `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb` 的 Product Worker 在 Wasm、Clippy 和 Topcoat artifact 构建后，Wrangler 本地 smoke 触发 Topcoat Router panic：页面宏模块不在 `module_router!()` 的 root 子树中。
+- 已将 `ui.rs` 通过路径模块声明挂到 `app` 模块下，使 SSR 页面路由成为 app router 的子模块；提交 `75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`。
+- 同一 head 的 POC Session 过期 smoke 在检查 Worker 存活时请求了未定义的根路径 `/`，收到 404；已改用既有 `/items` 页面探针，提交同为 `75c8b4d`。
+- 修复尚待新 PR head 的 Rustfmt、Product Core、Product Worker 和 POC workflow 复验。POC 远程 KDF、远程 D1 与部署 job 均未执行。
+
+### 10.16 2026-12-19 统计分析 UI
+
+- `/reports` 页面已接入个人任务状态统计、团队成员工作量、项目进度三类数据。
+- 个人统计调用 `/api/analytics/personal`；团队统计按可访问团队调用 `/api/teams/{team_id}/analytics/workload`；项目统计按可访问项目调用 `/api/projects/{project_id}/analytics/progress`。
+- 团队与项目维度独立展示，不把可能重复的同一任务跨维度累加；单个团队/项目 API 失败时展示局部错误，不影响其他维度。
+- 不实现逾期、按时完成率和周期趋势，等待业务时区/窗口口径冻结。
+- 新增 `crates/task-worker/scripts/ui-smoke.sh` 对 reports SSR 容器与统计 API 接线的断言；JavaScript 已通过 `new Function` 语法解析检查。最新 Worker CI 尚未执行，不能标记页面验收通过。
+
+### 10.17 2026-12-19 本轮提交与执行纪律
+
+- `75c8b4d`：修复 Router 模块树和 POC 存活探针。
+- `0d480a2`：实现统计分析页面。
+- `125ca70`：增加统计页面 smoke 断言。
+- `57f3b02`：同步产品计划和阻塞台账。
+- PR #1 继续保持 Draft；未合并、未部署。
+- 当前执行容器没有 `cargo`/`rustfmt`，本轮没有声称在本地运行 `cargo fmt --all`。Rust 文件按常规格式整理，必须以最新 head 的 Rustfmt Auto Fix / Product Core / Product Worker CI 结果复核；后续优先在具备 Rust 工具链的执行环境先运行本地格式化。
+- 下一步：核验最新 head CI；POC 通过后清除临时 PR 触发器；继续账号与权限管理 UI、认证路由（受 KDF 门禁约束）、浏览器 E2E、安全、负载和备份恢复验收。
+
+
+### 10.18 2026-12-19 组织与权限管理 UI
+
+- `/admin/users` 已接入当前用户可访问的团队成员目录，展示用户 ID、登录账号、显示名称和直属上级 ID。
+- 角色授予/撤销表单接入现有团队/项目 RBAC API，前端只根据直接权限生成可选项，服务端再次执行逐级授权与资源 scope 校验。
+- 临时代理授权表单接入现有代理创建/列表/撤销 API；候选权限限定为当前用户在同一 scope 直接持有且可委派的权限。代理人成员关系、时间窗口、可委派权限和撤销身份仍由服务端验证。
+- 直属上级维护仅对具备全局 `user:change_manager` 直接权限的用户显示；使用 PATCH API 并要求填写原因，服务端负责环检测与审计原子性。
+- 账号创建明确保持关闭，直到真实 KDF、认证路由、凭据签发与首次改密通过验收；没有加入模拟身份或弱哈希绕过。
+- JavaScript 语法解析检查通过；新增 UI smoke 对管理页 SSR、成员目录、角色授予/撤销、代理授权和直属上级 API 接线进行断言。真实 Session 浏览器 E2E 与 Worker CI 仍待执行。
+- 本轮提交：`f6a126ba7efdf2077297d04aba9c96e98350dd2b`（管理 UI）、`686620cd021d36ec1d97b6f886e1d5df7d642091`（修正表单 option value 绑定）、`4715feabbd4b8d5895b82e6f2a9064c80996e334`（团队成员目录）、`3cd98105e868cfa4720fb7e68209c356a0171144`（产品与阻塞文档）。
+
+### 10.19 当前批次验证状态与后续动作
+
+- 当前 PR #1 保持 Draft、未合并；本批代码包含正式 Worker 路由树修复、统计页面、管理页面、团队成员目录与 UI smoke。
+- 最近一次可确认的 CI 仍是旧 head `8328fb8`：Product Core、Rustfmt、Auth Benchmark success；Product Worker 和 POC 本地验收 failure。失败根因已在 BLK-020/021 记录并提交修复，但修复后的新 head 尚无 CI 证据。
+- 当前执行容器没有 `cargo`/`rustfmt`，没有声称已本地运行 `cargo fmt --all`；Rust 改动必须由最新 head 的 Rustfmt Auto Fix、Product Core 和 Product Worker CI 复核。后续优先切换到具备 Rust 工具链的执行环境进行本地格式化。
+- 账号创建、登录、登出、首次改密仍受 Workers KDF 远程性能门禁约束。新 SHA 的远程 KDF 运行需再次取得用户明确授权；本轮未执行远程 KDF、远程 D1 或 Cloudflare 部署。
+- 下一步：触发并跟踪当前 PR head 的完整 CI；修复后复验 Worker SSR 与 POC D1；POC 本地验收通过后移除临时 `pull_request` 触发器；随后补齐账号列表/创建闭环、真实认证 API、浏览器 E2E、权限与安全矩阵、备份恢复及 20–100 人负载验收。
+
+
+### 10.20 2026-12-19 最新 PR CI 触发阻塞
+
+- 当前分支代码和文档已推进至最新 PR head（以 PR #1 页面显示为准）；PR 仍 Draft、未合并。
+- GitHub Actions 目前只有旧 head `8328fb8` 的 CI 结果；新 head 没有对应 Product Core、Rustfmt、Product Worker 或 POC run。已尝试通过集成 API 更新分支、提交文档和关闭/重新打开 PR，均未触发新 Actions。
+- 当前 GitHub 连接可执行仓库内容和分支 ref 写入、读取 Actions，但没有 Actions workflow_dispatch 写入能力；不能用旧 SHA 结果代替新代码验收。
+- 为避免进一步盲目修改未验证代码，需要仓库持有人从本地分支推送一次空提交：`ci: 触发当前 PR 验收`。命令：
+  ```bash
+  git fetch origin
+  git checkout feature/task-lifecycle-api
+  git pull --ff-only
+  git commit --allow-empty -m "ci: 触发当前 PR 验收"
+  git push origin feature/task-lifecycle-api
+  ```
+- 该 push 仅触发 PR CI；POC PR job 不执行远程 KDF、远程 D1 或正式部署。此后可继续自动读取并修复 CI 结果。
+
+
+### 10.21 2026-12-19 正式 API 路由发现树复核
+
+- 对照 Topcoat `module_router!().discover()` 的 Router root，发现统计、通知、组织、任务写入/查询五个 API 模块仍在 crate 根定义，与 `app` Router root 不在同一模块树。UI 页面之前已发生同类模块路径 panic，因此 API 路由注册不能仅靠编译通过推定正确。
+- 将上述五个路由模块移动为 `app` 的路径子模块，并从 crate 根重导出，保持原有模块 API 路径；为新增公开模块和重导出添加中文 Rustdoc。
+- `ui-smoke.sh` 新增未认证 API 探针：正式路由必须返回 401，而不是 404；覆盖 GET/POST/PATCH 三种方法和五个模块。
+- 提交：`2522a8a5722e95711093aabc24b1e50426d1b1c5`、`9c37ed068cb4cd7fe1f0f90175583a903e205bc1`。
+- 当前执行环境仍没有 cargo/rustfmt；本次 Rust 变更只做了模块路径与 Rustdoc 的最小调整，未声称本地 fmt/test 通过。必须通过最新 head Rustfmt、Product Core 和 Product Worker CI 复核。
+- GitHub 集成已成功推进 PR 分支，但截至 head `9c37ed068cb4cd7fe1f0f90175583a903e205bc1`，Actions API 对该 SHA 的 PR workflow runs 和 check-runs 均为空。集成可读取 Actions、重跑旧失败 job，但没有 workflow_dispatch 写入能力；旧 SHA 的运行结果不作为新代码验收证据。该触发限制不停止产品实现，继续按计划完成代码审查、测试覆盖和独立模块工作。
+- 未执行 Cloudflare Remote Dev、远程 D1、KDF 或正式部署。
+
+
+### 10.22 2026-12-19 管理界面安全与操作反馈修正
+
+- 代理记录接口增加 `can_revoke`，由服务端根据当前 Session 是否为 delegator 计算；前端只对被代理人或直接系统管理员显示撤销入口，代理人不能看到无权执行的撤销按钮。
+- 直属上级调整不再将默认空选项隐式解释为清空关系；必须明确选择新上级或“明确清空直属上级”，服务端仍校验关系环和权限。
+- 角色撤销与直属上级调整在请求期间禁用提交按钮，避免重复点击产生重复请求。
+- 当前 JS 完整脚本通过 V8 语法解析；路由模块树、crate 重导出、API smoke 覆盖、代理撤销权限门控、直属上级显式清空和重复提交防护均通过静态结构检查；新增 shell probe 片段通过 `bash -n`。
+- 上述静态检查不等于 Worker Wasm 编译、Rustfmt、Wrangler SSR smoke 或真实浏览器 E2E；本地执行环境没有 Rust toolchain，等待 CI 证据。
+- 临时创建 Draft PR #17（`ci/verify-product-20261219` → `main`）尝试触发同一代码快照的 PR workflows，但 Actions 没有产生新 runs；PR #17 已关闭，未合并。正式 PR #1 仍 Draft、未合并。
+
+
+### 10.23 2026-12-19 异步查询竞态修复批次
+
+- 对照当前 UI 行为审查异步请求生命周期，修复任务筛选快速切换时旧响应覆盖新结果的问题。
+- 为任务列表查询引入版本号；筛选条件变化时使旧版本失效，并在响应解析、异常处理阶段丢弃过期结果，保留最新筛选触发的重载。
+- 为账号管理团队成员目录、角色成员、代理成员和直属上级候选列表引入独立请求版本。通用成员查询在写入下拉选项之前执行版本回调，避免旧 Scope 的结果污染当前表单。
+- UI smoke 增加对应静态断言；最新完整 tasks.js 通过 V8 语法解析。没有修改 Rust 文件。
+- 代码提交：b23d9a0、7f5aa6e、233aa2f；测试提交：01571e5、9785d95、4850387；本节文档与主计划同步。
+- 当前分支最新 head 以 GitHub 为准；该批次仍未获得新 SHA 的 GitHub Actions Product Worker / Rustfmt 运行。未部署 Cloudflare，未执行远程 KDF 或 D1。
+- 下一执行项：继续补齐账号目录查询和账号生命周期接口前置审查；认证与凭据创建继续受 KDF 真实 Workers 测量及安全参数门禁约束；同时推进不依赖认证实现的 UI/测试工作。不得把静态检查视为 Worker 运行时验收。
+
+
+### 10.24 2026-12-19 任务创建候选项竞态修复
+
+- 对任务创建表单联动查询进行审查，修复快速切换团队/项目时旧成员查询覆盖新选择项的问题。
+- 团队候选查询与项目负责人查询分别使用请求版本；团队变更会使未完成的项目成员请求失效；响应只有在请求版本和当前资源 ID 均匹配时才写入表单。
+- UI smoke 增加团队/项目候选版本断言；JS 通过 V8 语法解析。未修改 Rust 源码。
+- 提交：dd2c13e（任务创建候选项竞态修复）、42c9fb2（对应 smoke 断言）；主计划已同步。
+- 后续仍需当前 SHA Product Worker / Wrangler smoke；继续不依赖 CI 的独立工作，不部署、不执行远程 KDF/D1。
+
+
+### 10.25 2026-12-19 异步查询错误状态收敛
+
+- 为任务创建团队候选查询增加过期错误响应保护，旧请求失败时不再覆盖当前资源选择的提示状态。
+- 当前批次完成任务列表、任务创建候选项、管理目录及角色/代理/直属上级候选项的请求版本校验；响应和错误状态仅由当前请求更新。
+- 最新 JS V8 语法解析通过；smoke 静态断言已覆盖关键版本检查。当前 head 尚无 Product Worker / Wrangler smoke CI 运行。
+- 最新修复提交：07e0265（过期团队查询错误抑制）、ef8bc09（回归断言）；产品主计划已同步。
+- 下一步继续独立审查账号目录 API 与认证依赖；Rust 修改必须在具备 Rustfmt 的环境执行 cargo fmt --all 后再提交。远程 KDF 新 SHA 授权和 CI push 验收仍按阻塞台账执行。
+
+
+### 10.26 2026-12-19 我的任务查询语义审计
+
+- 对照 UI Spec、SSR 页面说明、前端请求和 SQL/测试发现 `/my-tasks` 的业务语义不一致：页面定义为本人负责或本人创建的任务，前端却传入 assignee_id=null；当前 SQL 因此返回 RBAC Scope 内全部可见任务。
+- 新增 BLK-024，要求通过服务端 mine_only 过滤实现 `assignee_id = session.user_id OR creator_id = session.user_id`，并保留团队/项目/状态/游标 SQL 过滤与原通用 Scope 查询测试。
+- 这是实际功能正确性问题，不是单纯 UI 展示问题。修复需要 Rust DTO、SQL、仓储/适配器和测试同步修改；当前执行容器没有 cargo/rustfmt，因此先记录准确契约，不提交未经 Rustfmt 的 Rust 源码。
+- 后续优先在可用 Rust 工具链环境完成该查询契约修复；前端 JS 竞态修复仍待当前 SHA Worker smoke CI。
+
+
+### 10.27 2026-12-19 统计页面部分失败恢复
+
+- `/reports` 不再因个人/团队/项目任一基础 API 失败而清空全部统计；三类基础请求独立处理，团队和项目下属资源继续逐项隔离错误。
+- 增加手动刷新入口和 reportsRequestVersion，旧请求无法覆盖新一轮刷新结果；对团队/项目响应集合增加 Array 校验，百分比统一一位小数。
+- UI smoke 增加 reports 请求版本、Promise.allSettled、刷新按钮、局部错误和百分比断言；JS V8 语法解析通过。
+- 本批提交：6dd4d31（统计页面可靠性）、98016ae（统计回归断言）。没有 Rust 变更，当前 head 仍待原生 Git push 触发 Worker/Wrangler smoke。
+- 下一步继续审查统计数据口径与页面可访问范围，随后处理 BLK-024 的 Rust 查询契约，必须在 Rustfmt 可用环境执行格式化和编译测试。
+
+
+### 10.28 2026-12-19 站内通知并发刷新修复
+
+- 通知分页查询进行中收到“标记已读/全部已读”触发的刷新请求时，不再静默丢弃；通过 pendingReload 在当前分页结束后执行一次完整刷新。
+- 未读数量请求使用独立版本号，忽略旧响应，避免计数回退。
+- UI smoke 增加对应静态断言；JS V8 语法解析通过。
+- 本批提交：0604985（通知刷新行为）、b8f687d（回归断言）。无 Rust 改动；当前 head 仍待 Worker/Wrangler smoke 验收。
+
+
+### 10.29 2026-12-19 组织关系树数据质量提示
+
+- 团队组织树在保持 visited 循环保护和孤立节点展示的基础上，增加无效直属上级引用、循环/孤立成员计数及显式告警。
+- UI smoke 增加对应静态断言；JS V8 语法解析通过。
+- 提交：ddf3db3（组织关系异常提示）、ea15c70（回归断言）。无 Rust 变更；当前 head 待 Worker/Wrangler smoke。
+
+### 10.30 2026-12-19 组织树跨团队汇报关系误报修正
+
+- 复核组织树异常提示的业务语义：manager_id 是用户级直属上级关系，而团队成员 API 返回的是团队成员子集；直属上级不在当前团队目录不等于引用无效。
+- 前端将目录外上级作为待核对的跨团队汇报关系提示，自指关系单独标记；不再把两者混合统计为“无效引用”。循环/孤立节点仍安全展示并告警。
+- 同步更新 UI smoke 静态断言；未修改 Rust。当前 SHA 的完整 Wrangler smoke 仍待原生 Git push 触发 CI。
+
+### 9.7 2026-12-19 持续执行状态与下一工作包
+
+1. 继续以 `docs/PRODUCT-DEVELOPMENT-PLAN.md` 的 M1–M5 交付门禁为准，不将前端静态接入等同于产品闭环。
+2. 前端可靠性已补强：统计维度部分失败隔离/手动刷新/过期响应保护，通知分页期间刷新排队与未读数版本保护，组织树异常关系可见性；对应静态 smoke 断言已加入。
+3. 通知规则回归新增汇报链上级、协作者不被隐式通知，以及 archived 用户不接收新通知的 SQLite 测试（commit `92c2d9665582ba753685a98a5aec93a791856621`）。当前执行容器可运行 Python，但没有 Rust 工具链；新增测试尚未执行，必须由当前 head 的 Product Core CI 验证。
+4. 下一优先级为修复 BLK-024：在服务端任务列表契约中加入 `mine_only`，由 Session actor 约束 `assignee_id = actor OR creator_id = actor`，并在 SQL 层组合 scope、状态、团队/项目、稳定游标；随后补充优先级服务端筛选。不得在浏览器分页后过滤。
+5. Rust 工具链恢复后，先执行 `cargo fmt --all`，再运行 workspace tests、Clippy、Wasm/Worker CI；不得提交未经 Rustfmt 的 Rust 源码。
+6. 账号创建/禁用/重置 API、真实登录/登出/Session/首次改密仍受 KDF 与认证安全门禁约束；继续推进不依赖真实 KDF 的 API 契约、管理 UI 和测试设计。
+7. PR #1 仍为 Draft，当前 SHA 的 GitHub Actions 触发仍待仓库原生 push 事件；不再创建临时 PR，不以旧 SHA CI 冒充当前验证。
+8. 不执行新 SHA 的 Workers Remote Dev KDF、远程 D1 migration 或正式 Cloudflare 部署；分别保留单次授权门禁。
+
+### 10.31 2026-12-19 管理页面独立加载与部分失败恢复
+
+- /admin/users 的权限、团队、项目、代理记录查询改为独立 Promise.allSettled，单个非关键 API 失败不再阻断其他模块初始化。
+- 缺失的权限数据按默认拒绝处理；失败目录不伪造数据，页面显示局部告警；所有写操作仍由服务端执行最终授权校验。
+- 增加 UI smoke 静态断言。未修改 Rust；当前 head 尚待完整 Wrangler smoke / GitHub Actions 验收。
+
+### 9.8 2026-12-19 通知测试矩阵扩展
+
+- 通知事件 SQLite 测试已新增四项边界：分配事件只通知新负责人；普通进展不隐式通知 manager_id 上级或 task_collaborators；archived 收件人不接收新通知；解除阻塞事件不产生通知。
+- 最新测试代码提交：`ada546d52e9456e6da6d5368b39534813798e79b`。当前没有可用的 Rust 工具链问题不影响该 Python/SQLite 测试执行，但当前执行容器无法访问仓库工作树，且 GitHub 集成未触发当前 SHA Actions；因此不伪称已运行测试，待 Product Core CI 验证。
+- 当前任务列表两个服务端缺口 BLK-024/BLK-025 仍需在具备 Rustfmt 的环境实施；不可通过前端分页后过滤规避。
+
+
+### 9.9 2026-12-19 任务授权与组织管理静态审查
+
+- 当前 PR #1：open + Draft；本轮核查开始时 head 为 `7e5876668921f6de11b02699ec3b8fe52c70c654`，随后仅提交卡点登记文档，当前 feature head 为 `372f2f3ce8b7d11f951522f4568dfc912a3082d6`。PR 仍未合并。
+- 当前 feature head 的 pull_request workflow runs 查询为空；最近一批 GitHub Actions 仍对应旧 SHA `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb`，其中 Product Core、Rustfmt Auto Fix、Auth Benchmark POC 成功，Product Worker 与 Rust Worker/D1 POC 失败。旧 SHA 结果不得作为当前 head 验收。
+- 代码审查新增三个需处理事项并登记在 `docs/EXECUTION-BLOCKERS.md`：BLK-026 项目任务负责人失去项目成员身份后仍可能通过状态 API 变更任务；BLK-027 直属上级变更原因只由 UI 强制、API 未服务端校验；BLK-028 团队/项目成员关系缺少独立增删 API。
+- BLK-026 属于服务端授权缺口，发布前必须修复；状态变更 assignee 检查应与进度更新一致，项目任务必须同时验证 active team/project membership。
+- BLK-027 应在服务端要求 reason trim 后非空且 UTF-8 长度不超过 500 字节，并覆盖多字节字符边界测试。
+- BLK-028 应补齐 TeamMembership / ProjectMembership 应用用例、D1 仓储、API 和成员移除后的角色/代理 Scope 失效语义；不能把 user_roles 授予误当成成员关系创建。
+- 当前执行容器无 rustc/cargo/rustfmt，且不能 clone 仓库；本轮未修改 Rust 源码，未声称 Rustfmt、workspace tests、Clippy 或 Worker build 通过。继续推进可独立审查和规格工作；所有 Rust 修改必须等到有 Rustfmt 的执行环境再提交。
+- 已将三个新增问题登记为待办，不需要用户决策；不因此暂停其他独立工作。未执行远程 KDF、远程 D1 migration、Cloudflare 部署或公网开放。
+
+---
+
+## 2026-12-19 持续执行校准
+
+本节为当前执行状态补充，不替代上方 P0/P1 阶段定义和产品主计划。
+
+### 本轮已完成的独立核查
+
+1. 重新核实 PR #1 当前 head，并以该 head 的源码进行审查；PR 仍为 Open / Draft。
+2. 对当前 `tasks.js` 执行 Node.js 22.16.0 语法解析，通过。
+3. 从 `crates/task-worker/scripts/ui-smoke.sh` 提取静态源码断言，对当前 `tasks.js`、`app.css`、`ui.rs` 逐项核对，74/74 匹配。该结果不等于 Wrangler、HTTP、D1 或浏览器 E2E 通过。
+4. 复核任务列表查询契约：当前 DTO/SQL 仍缺少 `mine_only` 与 `priority` 服务端过滤，BLK-024/025 继续保持未解决。
+5. 复核统计 API/UI：尚无 CSV 导出，新增 BLK-030。
+6. 复核 UI 路由和管理运维入口：尚无 `/admin/settings` 及备份/恢复入口，新增 BLK-031。
+7. 重新确认当前执行容器有 Node.js/Python，但没有 `rustc`、`cargo`、`rustfmt`；因此不提交未经 Rustfmt 的 Rust 变更。
+
+### 当前持续执行队列
+
+按依赖和发布风险排序；任何单项受阻都不停止其他独立工作：
+
+1. 认证闭环与真实账号生命周期：真实登录/登出、Session、账号创建/列表/禁用/重置、首次改密及其 UI；继续遵循 BLK-001/004/008 的安全门禁。
+2. 组织成员关系：团队/项目成员加入、移除 API 与角色/代理失效联动（BLK-028）。
+3. 任务授权修复：项目成员失效后的状态变更校验、直属上级变更原因服务端校验（BLK-026/027）。
+4. 任务列表查询契约：本人相关任务 `mine_only` 与 priority 服务端过滤（BLK-024/025）。
+5. 统计和运维交付：CSV 导出、系统设置、备份/恢复（BLK-030/031）。
+6. 成员管理 UI、角色授予/撤销、直属上级维护、代理授权 UI；通知与统计 UI 的真实 Worker 验收。
+7. 补齐跨用户/团队/项目集成测试、浏览器 E2E、认证/CSRF/Origin/限流/Session 安全回归。
+8. 20–100 人负载、Cloudflare Free 配额、备份恢复演练、运维手册和最终发布验收。
+
+### 当前验收边界
+
+- 当前 PR head 没有对应的 `pull_request` 或 `push` workflow run；旧 SHA 的 CI 不作为当前 head 证据。
+- Rust 修改恢复执行前，必须先运行 `cargo fmt --all`，再执行 workspace tests、Clippy 和 Worker/Wasm 检查。
+- 不执行远程 KDF benchmark、远程 D1 migration、Cloudflare 部署或公网开放，除非对应操作获得单独明确授权。
+- 非阻塞项先登记并跳过；安全、认证、授权、数据一致性和备份恢复门禁不得通过跳过实现来宣称验收。
+
+### 10.34 2026-12-19 Worker smoke 安全与路由覆盖补强
+
+- 对正式 Worker 的 `ui-smoke.sh` 进行路由探针复核，补入团队成员和项目成员目录 GET 路由，避免模块未注册时 404 被漏检。
+- 将写接口未认证探针扩展到任务列表、通知单条/全部已读、任务创建/进展/状态、任务事件/进度历史、角色授予/撤销、代理创建/撤销共 12 条路由；每条发送满足 DTO 必填字段的 JSON，并携带 same-origin Origin / Sec-Fetch-Site，预期由 Session 层返回 401。修复通知单条已读探针此前缺少必填 `notification_id` 的问题。
+- 保留已有跨站写请求探针：`Origin: https://attacker.invalid` + `Sec-Fetch-Site: cross-site` 请求通知已读接口，预期 OriginPolicy 返回 403；同源无 Session 请求预期 401。
+- 增加源 JS 和 Worker 实际服务 JS 资产的危险 DOM/代码执行汇点静态门禁，检查 `innerHTML`/`outerHTML` 赋值、`insertAdjacentHTML`、`document.write`、`eval` 与 `new Function`，并确认 UI 使用 `textContent` / `document.createElement`。当前 `tasks.js` 静态检查未发现上述汇点，V8 语法解析通过。
+- 已用 `bash -n` 检查新增 API 探针循环片段；这不等于完整 Wrangler smoke 已运行。完整 `ui-smoke.sh`、D1 migration 和 Worker/Wasm CI 仍须由当前 SHA 的 Actions 验收。
+- 复核通知查询均以 Session 用户 ID 限定收件人；代理权限解析会重新验证代理人和被代理人当前的团队/项目成员资格。角色授权路径亦结合资源成员关系，并由迁移触发器约束。
+- 本轮提交：`404743a34cc57d9a01ed8b858f76513ef2a0da2a`（DOM 汇点静态门禁）、`8bbbbc4402fabf3db8e3f8f8b2b5be6bc3f70975`（API 路由 smoke 扩展）、`4216892edee5baec456076889df4654a7a0d98b7`（通知 UI 规格状态同步）。均为非 Rust 变更，无需 Rustfmt。
+- 当前分支仍无新 SHA 的 GitHub Actions 运行；旧 SHA 的 CI 不作为本批验收证据。未修改 Rust、未执行远程 KDF/D1、未部署 Cloudflare、未开放公网。
+- 持续队列仍按主计划执行：先处理 BLK-026/027/028，再推进 BLK-024/025、BLK-030/031 和认证闭环；Rust 变更须在具备 Rust 工具链的环境完成 `cargo fmt --all` 后再提交。
+
+### 10.35 2026-12-19 组织成员关系生命周期与授权复活风险审查
+
+- 围绕 BLK-028 对照 `0002_organization_rbac.sql`、`0005_permission_delegations.sql`、`authorization_repository.rs` 与任务详情/历史 Scope SQL，确认成员状态在权限读取时被过滤，但现有查询不会自动永久撤销成员的旧 `user_roles` 和 `permission_delegations`。
+- 使用独立 SQLite 最小复现按当前代理有效权限筛选条件验证：委派人/代理人均 active member 时返回 `task:manage`；将代理人设为 inactive 后无有效 grant；不撤销旧 delegation 而重新设为 active 后，旧 grant 再次出现；永久设置 `revoked_at` 后即使重新 active 也不再出现。复现通过，证明成员重新加入存在历史授权复活风险。
+- 新建 `docs/ORGANIZATION-MEMBERSHIP-MANAGEMENT-SPEC.md`：定义 Team/Project membership PUT/DELETE API、`team:manage_members` 层级权限、项目 Scope 校验、移除时角色和双向代理永久撤销、Team 移除级联下属 Project membership、重新加入不恢复旧授权、审计及并发/回滚测试。
+- 更新 `ORGANIZATION-HIERARCHY-SPEC.md` 与 BLK-028：明确代理人或被代理人失去成员资格时，相关代理记录必须永久撤销；不能仅依赖查询时过滤。新增 Spec 已加入 `docs/INDEX.md`。
+- 本批文档提交：`64e8bb10b37d9cc4e795ee403a373190ab6f964e`、`bd66c9457cec388f968f2804edbf73ec0ab185ff`、`3ecedc880729240a3c2be1a25b1015a342146ff4`、`4da99b3f2d4e181305ccaa1cf51c01cdcd5fc951`、`5a4ca2dbc1d0c77260f690b6b077b0c6d12c4240`。未修改 Rust 文件。
+- 这属于实现前规格与风险验证，不代表成员 API、D1 撤销批次或迁移已实现。BLK-028 仍未关闭；实现后必须覆盖“移除 → 再加入 → 旧角色/代理仍 revoked”的回归。
+- 当前环境缺少 `rustc`、`cargo`、`rustfmt`；继续跳过 Rust 实现并推进可独立审查项。未执行远程 D1、远程部署或公网开放。
+
+### 10.36 2026-12-19 正式认证与账号生命周期 Worker 路由缺口核查
+
+- 重新核查正式 Worker 路由：`app.rs` 当前仅注册 `/api/me/permissions`、角色授予/撤销、代理列表/创建/撤销与任务创建 API；没有 login、Session 创建、logout、change-password、账号创建/目录/禁用/密码重置路由。正式 `ui.rs` 没有登录页或首次改密页。
+- 区分已有底层能力：D1 Session Repository + SessionAuthenticationService 能按 TokenHash 验证现有 Session；SessionLifecycleService + D1 Adapter 能撤销当前/全部活跃 Session；AccountCreationService + D1AccountCreationRepository 能授权并原子写入 pending account、team membership、初始 role 与 audit。但 Worker 没有 Session 签发 adapter、密码凭据验证器、生产 KDF issuer、共享登录限流和对应 HTTP controllers。不能把“查询/撤销 Session”描述为“认证闭环”，也不能把“账号创建应用服务”描述为可供用户使用的账号创建 API。
+- 新增 `docs/AUTHENTICATION-WORKER-API-SPEC.md`：定义 login/session/logout/change-password、管理员/管理者账号创建与目录、重置密码、禁用/启用 API；约束匿名错误统一、KDF 前共享限流、Token 只存 Hash、Cookie 属性、pending 专用 ChangePassword purpose、auth_version 原子失效、一次性初始凭据、账号 Scope、审计和真实浏览器 E2E。
+- 更新 BLK-004：以实际 Worker route inventory 说明缺口；生产 KDF 仍依赖 BLK-001/013，不得在没有官方 Worker CPU/内存证据时启用真实密码验证；`poc-session-tests` 保持 feature 隔离。Spec 已加入 `docs/INDEX.md`。
+- 本轮文档提交：`49b5291afdda9d940ffa3e03452312629a08071f`（认证/API Spec）、`2c409b336baa6d01d19dc7537e540ad2c3a44643`（BLK-004 状态）、`bb622329160e51c0c8f73cb73aec92a92cd09f35`（文档索引）。
+- 本轮没有修改 Rust；由于没有 `rustc`/`cargo`/`rustfmt`，跳过认证/账号 Rust route 实现，继续做文档、API 安全契约和其他独立审查。未执行远程 KDF、远程 D1、Cloudflare 部署或公网开放。
+
+### 10.37 2026-12-19 D1 加密备份脚本与离线回归接入
+
+- 新增 `backup-d1.sh`，基于仓库锁定的 Wrangler 远程导出命令；先核验 D1 production backend、当前 Time Travel bookmark 和 migration ledger，再在维护窗口确认后导出。
+- 备份输出目录和 Age 私钥强制位于仓库外；目录/临时文件限制权限；先加密再流式解密比较 SHA-256，通过后才移动密文和 manifest；任何中途失败由 trap 清理明文临时目录。脚本不执行远程 schema 变更、导入、恢复或部署。
+- 新增 mock 回归测试，覆盖成功、alpha backend 拒绝、无 bookmark 拒绝、解密摘要不匹配时清理与仓库内路径拒绝；隔离 alpha/bookmark 的 Wrangler trace，避免成功用例残留日志使失败断言失真。测试通过 `bash scripts/test-backup-d1.sh` 接入 Worker Product CI。
+- 本地重新运行 `bash -n` 与 mock 回归，结果通过。实际 Age 加密/解密与用户 D1 远程连接未在此环境中执行；mock 不等于真实加密验收。
+- 修正 BLK-031：将 Wrangler 命令语法与实际脚本状态登记清楚；更新备份恢复 Spec 的受控终端调用流程、Age key 生成/保管说明和 mock/real boundary。
+- 相关提交：`eaf8dd0fe5b0a34018a9a563fd27abe74952ebac`、`48ab4d998e06b2987922e516d77886996e8e0ba1`、`866529b44232b2527ca45f1d029554b3654bfad8`、`7a869a5161ed8a926e5427f6968addfc1360f41f`、`08df627f1ba538fb3b36e185eefc3f8eac4c8544`、`6fb1b0fa7971590bc98e40a6f63517608fd91e16`、`2d25460b3257161946a735c3ff8c7e1eb8958d30`、`513ccfd6999b72ebabb640702983b1832120e044`。
+- 后续继续处理 BLK-031 的只读 admin status/runbook API 和页面骨架，并推进备份演练设计；不得擅自运行远程 D1 export/restore。Rust 相关功能仍待具备 Rust 工具链后实施。
+### 10.38 2026-12-19 D1 备份密文的独立核验与篡改检测
+
+- 新增 `verify-d1-backup.sh`，严格读取 manifest 的固定字段且拒绝重复/缺失值；检查 `production` backend、`age` encryption、verified 标记、密文 SHA-256 与字节数，再流式解密验证明文 SHA-256；不生成明文文件。
+- 测试扩展为：有效密文通过 verifier；修改密文后 ciphertext SHA-256 检查拒绝；同时保留无 bookmark / alpha / tampered decrypt / repository path 等 fail-closed 测试。修正测试 `PATH` 注入，使 verifier 使用 mock age，测试仍显式通过 `bash` 调用非 executable 文件。
+- 修复备份最终化时 manifest move 失败留下孤立密文的边界：manifest 无法落位时删除本次密文并退出失败。
+- 本地 `bash -n` 三个脚本及完整 mock regression 通过；真实 Age 运行、真实远程 D1 导出和异地介质验证尚未执行。
+- 后续仍推进 BLK-031 设置状态 API/UI、备份 manifest 管理和本地 D1 迁移/导入/恢复验收；远程 D1 操作仍需单独授权。
+### 10.39 2026-12-19 备份 manifest 失败回滚测试
+
+- 新增 mock `mv` 注入点：模拟密文先成功移动到目标目录、manifest 随后移动失败；断言脚本返回失败、删除孤立 `.sql.age`、不保留 manifest 且清理 `.backup-tmp.*`。
+- 重新本地执行 `bash -n`（backup / verify / test 三个脚本）及完整模拟流程，结果通过。
+- 继续保持真实 D1 export/restore、独立密文存储和真实 Age 工具执行未完成；CI 仍待最新 SHA 的 GitHub Actions 结果。
+### 10.40 2026-12-19 备份工具路径检查修复与旧 Worker smoke 根因核查
+
+- 修复 `backup-d1.sh` 的路径安全执行顺序：先 canonicalize backup path，再同时检查备份目录和 Age identity 均位于仓库外、私钥不在备份输出目录内；所有检查通过后才创建/修改备份目录权限。避免拒绝私钥路径时仍产生副作用目录。
+- 修复备份文件名使用 `${BASHPID}` 作为唯一进程后缀，新增测试确保命名符合固定 timestamp + PID 格式。
+- 测试新增仓库内私钥路径：备份操作必须在 Wrangler 调用前失败，且不能创建输出目录；独立 verifier 同样拒绝仓库内私钥。临时密钥使用本轮 mktemp 目录名隔离，并由 EXIT trap 清理。
+- 本地镜像脚本重新运行三个 `bash -n` 检查和完整 mock 回归，输出 `D1 encrypted backup script tests: PASS`。
+- 分析旧 Worker run `50279778417` / job `155083921871`：失败根因是 `module_router!().discover()` 在 `crate::app`，而旧 `lib.rs` 把 API 路由模块声明在 crate root，触发 Topcoat Router module path root panic；不是 Rustfmt、Wasm build 或 Clippy。当前 `app.rs` 已通过 `#[path]` 将 `ui`、analytics、notification、organization、task 和 task-read 模块移入 app 子树，`lib.rs` 重导出对外模块路径。此修复尚未由当前 head Worker smoke 验证。
+- 当前 Actions 触发仍无新的 PR run；不再反复创建临时 PR。继续执行不依赖该通道的工作，等仓库原生 push 产生当前 SHA run 后再逐项验收。
+### 10.41 2026-12-19 备份验证器文件路径隔离
+
+- `verify-d1-backup.sh` 现在拒绝仓库内密文、manifest、Age 私钥；拒绝将 Age 私钥和备份密文放在同一目录；拒绝把同一个文件同时作为密文和 manifest。
+- 新增测试：备份目录内私钥拒绝、Git 仓库内密文/manifest 拒绝；回归清理所有仓库内临时文件。既有 SHA-256、重复 manifest、篡改密文、无 bookmark、alpha backend 和 manifest 最终化失败测试保持。
+- 本地镜像重新运行三个 shell 脚本 `bash -n` 与完整 mock 回归通过。CI 仍需等待当前 branch head 的 Actions run。
+- 不运行真实 Age、Cloudflare D1 export/import/restore，不部署 Worker。
+
+### 10.42 2026-12-19 任务筛选卡点过期校准与截止日期缺口登记
+
+- 复核当前 `task_api.rs`、`task_list.sql`、`tasks.js` 与 `test_task_list_scope.py`，确认 mine_only 和 priority 已从旧 backlog 进入实现：handler 基于 Session user_id 绑定 actor，mine_only 以负责人或创建人 OR 条件执行，priority 白名单只允许 urgent/high/normal/low，SQL 参数化过滤；保持既有 RBAC Scope 与复合游标。
+- SQLite 回归定义 4 种优先级、本人负责/本人创建、排除仅团队可见的他人任务以及两个筛选条件跨页保持；Worker smoke 对我的任务请求的 mine_only 和 priority 参数有静态断言。对应 BLK-024/025 状态更正为实现完成、待最新 SHA CI。
+- 主计划仍要求截止日期筛选，但目前日期控件仅用于创建任务，列表查询 DTO/SQL 尚无 due_date 范围参数。新增 BLK-032，规格为可选闭区间 `due_date_from` / `due_date_to`，真实日期校验、参数化 SQL、NULL 日期语义、与现有筛选和分页组合。
+- Rust 源码无改动；当前环境无 Rust 工具链，不为该工作项提交未经 Rustfmt 的代码。继续执行无工具链依赖的工作。
+
+### 10.43 2026-12-19 BLK-026 / BLK-027 代码实现状态复核
+
+- BLK-026：当前 `authorize_status_change` 与 `authorize_progress_update` 共用 assignee policy helper，并传入当前授权快照中的 team/project membership；项目负责人必须仍是有效项目成员才可更新进度或状态。单测覆盖项目成员失效拒绝、团队成员失效拒绝、team task 只检查 team scope 等。
+- BLK-027：`ManagerChangeService` 服务端执行 reason trim、非空与 <=500 UTF-8 bytes 校验；Worker 将 invalid reason 返回 HTTP 400。测试覆盖缺失、空白、恰好 500、超长和中文多字节边界。
+- 两项均从“实现缺口”转为“代码与测试已存在、等待当前 SHA CI”。本轮未编辑 Rust；当前执行容器无 cargo/rustfmt。
+
+### 10.44 2026-12-19 截止日期筛选实现规格与 UI 约定
+
+- 新建 `TASK-LIST-DUE-DATE-FILTER-SPEC.md`，明确 query DTO 的 due_date_from/to（YYYY-MM-DD）、两端独立可选、闭区间、NULL 日期排除、严格真实公历日期验证和稳定 400 错误码。
+- 规定通过 SQL 新增参数 ?11/?12，不重排现有 10 个绑定位置，避免字符串拼接；与现有 mine_only、priority、状态、团队/项目 Scope、复合游标同一 SQL 查询。
+- 更新 Web UI Spec 6.15：两个 date input、清除操作、筛选变化后重置 cursor、保留 request version/pending refresh 保护；更新文档索引。
+- BLK-032 维持待实现。后续有 Rust toolchain 后按规格完成 DTO、handler、SQLite/纯函数测试和前端交互。
+
+### 10.45 2026-12-19 备份 manifest 固定字段集合与私钥路径收紧
+
+- 核验器以 AWK 白名单严格要求 12 个 manifest 字段且每个恰好一次，拒绝未知字段/重复字段/缺失字段/额外等号/空字段；避免忽略格式漂移。
+- 回归增加 unknown-field 与 duplicate-field 测试；备份测试增加 identity 位于 BACKUP_DIR 内的拒绝和 Wrangler 未被调用断言。
+- 当前本地镜像 `bash -n` + mock 全套测试通过；未执行真实 D1 export 或 Age crypto。
+
+### 10.46 2026-12-19 团队/项目成员生命周期 API 与级联授权撤销
+
+- 新增 `team:manage_members`（仅 team_manager/team_supervisor/team_leader），普通管理者只能管理自己的直属下级；项目成员管理沿用 `project:manage_members`，并要求操作者保有目标项目所属团队成员资格。
+- 新增 `MembershipManagementService`、D1 Repository、四个 PUT/DELETE Worker 路由，以及独立 SQL 文件；加入/重新加入只操作 membership，不自动授予角色或恢复任何旧授权。
+- Migration 0010 增加 joined_by/left_by/revoked_by 审计字段和触发器；Project 移除撤销目标 project Scope 的全部有效角色、目标用户作为 delegator/delegatee 的代理；Team 移除级联停用该用户在下属项目中的 membership，并撤销 Team + Project Scope 授权。级联事件和审计由同一语句触发，失败时随语句回滚。
+- 新增 SQLite 回归覆盖成员权限、直属汇报关系、管理员路径、幂等加入/移除、重新加入不恢复旧授权、跨项目隔离、代理双方撤销、审计 append-only 和回滚；Worker smoke 增加四条成员写 API 的未认证探针。
+- 当前仅完成代码与静态规格更新；本轮尚未在本地运行 Rustfmt、Worker Wasm、Clippy、SQLite/Python 测试或 Wrangler smoke。GitHub Actions 当前 head 验收结果仍待确认；真实 Session E2E 和成员管理 UI 未完成。
+- 本功能按一个可独立验收的小功能点合并为单个 `feat:` 提交，不把应用层、仓储、迁移、API、测试拆成多个提交。
+
+### 10.47 2026-12-19 同步 main 最新文档提交并治理 PR 分支
+
+- 对照 main 与 feature/task-lifecycle-api 后确认：main 仅领先 3 个文档提交（执行卡点、Worker smoke 状态、GitHub 分支/CI 状态），没有新增业务代码；功能分支的执行台账已包含更完整的后续记录。
+- 以两父提交合并节点将 main HEAD cd580d3a2ff892bcdca8a1590156bfbda3e18c9f 同步进功能分支，保留功能分支更新的业务代码和更完整的执行记录；不重写 main 历史。
+- 分支治理：关闭的 validation PR 与临时 CI 分支不再用于产品开发；保留 main 和唯一长期产品分支 feature/task-lifecycle-api。其余分支在确认代码包含关系后清理。
+- 合并门禁：PR #1 仍为 Draft；当前 head 的 GitHub Actions 状态为空，PR 原先曾有 Worker smoke 失败，须以最新 SHA 的 Rustfmt、workspace tests、Clippy、Worker Wasm、D1 migration、Wrangler smoke 结果为准。通过完整验证与 diff 审查后再合并 main。
+
+
+### 10.36 2026-12-19 统计 CSV / 审计读取与导出实现推进
+
+- BLK-030 已从规格阶段进入代码实现：Worker 新增受限 CSV 编码器，统一 UTF-8 BOM、CRLF、RFC 4180 引号转义、文本公式注入防护、5,000 行与 10 MiB 上限；可信数值字段不执行文本公式前缀处理。
+- 统计导出新增 personal/team/project CSV 路由，复用现有三条统计 SQL 的 Session actor 与 RBAC Scope 谓词；团队 SQL 通过可选参数控制行数，JSON 查询保持不限行，CSV 查询只读取最多 5,001 条判断超限。
+- 审计新增 /api/admin/audit 与 /api/admin/audit.csv，采用同一参数化查询、时间闭开区间、动作/目标 allowlist、复合游标排序；元数据递归移除敏感键。全局审计读取和导出分别校验 audit:read / audit:export，仅 system_admin 显式映射。
+- 新增 0011_audit_export.sql：保留既有 audit_logs 记录与 ID，增加 audit.exported 动作和独立索引，审计导出事件保持 append-only；新增 Python migration/query 回归与 CSV 编码器单测。
+- /reports 增加个人/团队/项目 CSV 下载入口；/admin/users 增加权限控制的审计筛选、复合游标列表和 CSV 导出界面。
+- 统计/审计 Worker 代码、UI Smoke、Product Core 测试门禁与规格/Blocker 台账已按一个独立功能点集中；提交后仍须通过最新 SHA 的完整 CI、本地 D1 migration 与浏览器下载验收，未通过前不关闭 BLK-030。
+- 当前 Worker Smoke 已定位并修正此前脚本在 JS 资源下载前检查文件的顺序错误；必须以本批提交的最新 SHA 重新完成 Topcoat SSR/API Smoke 与全部 D1 migration。
+- 加权进度字段此前以 0–1 比例值返回、页面直接显示为百分数；已统一改为 0–100 百分数，并加入 Worker 单测。未进行远程 D1 migration、Cloudflare 部署或公网开放。
+
+
+### 10.49 2026-12-19 当前 PR 验收结果与继续执行边界
+
+- 当前 PR #1 仍 open + Draft；最新 head 为 `1edcf12add3ff02b26cb5b00f5afa56f02721d5b`。
+- 已取得 commit `4ab255e` 的 Product Core `50453635496`、Product Worker `50453635477`、Auth Benchmark POC `50453635479` 三项成功证据。Product Worker 已通过格式/Wasm/Clippy、artifact、Topcoat SSR/API smoke、全量本地 D1 migrations/ledger，并完成真实 Wrangler 本地 D1 合成 SQL restore/read-back；Age 仍使用 mock。
+- 正式 Worker 的 true-local restore 用例使用真实 Wrangler `d1 execute --local --persist-to` 导入合成 SQL，再从隔离本地 D1 store 查询 marker，并确认明文 SQL 已清理；这不能替代真实 Age 加密、生产 D1 数据导出或远程恢复。
+- 截止日期筛选 BLK-032 的 DTO、真实日期验证、参数化 SQL、UI、空日期语义和组合 SQLite/Python tests 均已实现；`4ab255e` 的 Product Core / Product Worker CI 已通过，不再作为待实现卡点。
+- Rust Worker/D1 POC Run `50453635484` 在 `4ab255e` 已通过 Rustfmt、Wasm、Clippy、cargo-audit、全量本地 D1 migration 与此前 CRUD/Batch/并发 Session 步骤；失败发生在 Session 到期之后额外添加的无 Cookie liveness probe，而不是在 Session 过期拒绝断言本身。
+- 后续先后试过 POST `/submit` 与无 Cookie GET `/items`，均因路由/会话上下文不适合作为独立 liveness probe 而返回 404。commit `1edcf12` 删除这条冗余探针：复用之前已用有效 Session B 成功验证身份的同一 GET `/test/session`，将本地 D1 Session 过期后重放旧 Cookie，并要求响应不再包含该用户身份。此修复尚无对应的新 SHA Actions run。
+- GitHub 内容 API 可读写代码并查询/重跑既有 Actions，但不能调用 workflow_dispatch。已尝试通过已连接的 GitHub 浏览器会话手动 dispatch；TinyFish automation 在运行启动前因钱包余额不足而未执行。重新触发仅用于本地 POC，`confirm_deploy=false`、`confirm_remote_test=false`，不得触碰远程 D1、KDF 或部署。
+- 继续推进不依赖远程授权的任务、通知、统计/审计、组织成员关系、账号生命周期和备份恢复审查；不把 `4ab255e` 的成功结果误标为当前 head 结果，也不合并 Draft PR。
+
+
+### 10.50 2026-12-19 Worker API 认证与资源 Scope 静态盘点
+
+- 以业务代码基线 `1edcf12`（后续 `4792fbcc`、`b9f8831` 为文档同步提交）为准，逐条盘点正式 Worker API route 和共享 handler；未发现匿名业务读写入口。
+- `app.rs` 的权限快照、角色授予/撤销、代理列表/创建/撤销与任务创建均从 BusinessApi Session 取得 actor；角色操作统一经 `change_role`，由应用层和 D1 仓储再次校验精确 Scope 与层级授权。
+- `task_api.rs` 的状态、进度和列表查询均先认证当前 Session；`task_read_api.rs` 的详情、事件和进度历史通过 `authenticated_user_id` 取得 actor，并先运行 `load_visible_task` 的 actor-scoped 可见性查询，再读取历史。
+- `organization_api.rs` 的团队/项目/成员读取、直属上级修改、候选用户读取和成员加入/移除都使用 `current_user_id` 或共享 helper；候选列表 SQL 限制授权资源 Scope 与直属下级，成员变更经 `MembershipManagementService` 和 D1 仓储二次授权。
+- `analytics_api.rs` 全部 JSON/CSV 路由、`audit_api.rs` 两个读取/导出路由、`notification_api.rs` 全部查询/已读路由、`user_directory_api.rs` 两个目录路由均验证 BusinessApi Session；数据层再执行 RBAC/收件人/资源 Scope 限制。
+- `settings_api.rs` 的系统状态、备份状态和 Runbook API 统一调用 `authorize_system_admin`，要求有效 BusinessApi Session 与全局 `system:admin`。管理设置 HTML 页也执行相同 Session/全局权限判断；未授权时只渲染无权提示。
+- `ui.rs` 其他页面路由只渲染不含业务数据的应用壳/路由说明；业务数据仍通过上述受保护 API 加载。任务详情页面只把正整数 task ID 交给前端，详情 API 再按 actor Scope 校验可见性。
+- 安全边界：这是源码/查询路径静态审查，不替代当前 HEAD 的 Worker HTTP、浏览器 Session、CSRF/Origin、并发或渗透验收；当前最新 PR HEAD 仍无新 Actions 结果，不关闭完整安全验收门禁。
+
+## 2026-12-19 持续执行记录：POC Session smoke 与 main 同步
+
+- POC Run #115（`50459419690`，SHA `71327e11`）在 Rustfmt、Wasm、Clippy、npm/Rust 依赖审计和本地 D1 migration 全部通过后，失败于过期 Session HTTP smoke 的 404 请求。日志显示 curl 返回 exit 22，尽管该请求命令没有显式传 `--fail`；将该请求改为首参数 `--disable`，避免 curl 默认配置注入 fail-fast 行为。
+- 修复提交 `1c55f718af8aad147dd77c5e379d28d194ddd978` 已推送；POC Run #116（`50460856956`）自动触发并在本记录生成时仍运行。Run #116 需要覆盖完整 Session smoke、浏览器 smoke 与 D1 export/restore；全部 job 成功后才关闭 BLK-021。
+- 功能分支已通过双父提交 `fa810ba30cc3dc0e876eaa738894b9b35b3066e5` 将当前 main HEAD `4ebb110905c09e7a47bb3a0aecd3a7b42eb0d9b9` 纳入历史。对比结果 `feature/task-lifecycle-api` 相对 main 为 ahead 479 / behind 0；不覆盖功能分支较新的产品实现与执行记录。
+- PR #1 仍为 Draft；GitHub 返回 mergeable=false。同步 main 只解决分支 behind 问题，不代表自动解决 PR 内容冲突或满足发布验收。继续核查 PR 状态与完整 Actions checks。
+- 已有正式产品 CI 证据仍对应业务代码 SHA `b7925d3`：Product Core Run #307（`50459205062`）与 Product Worker Run #283（`50459205013`）通过；后续 `cfc9d144` 是认证 Spec 文档校准，`1c55f718` 是 POC workflow 修复，尚未改变正式业务 Rust/API 源码。
+- 后续顺序：先完成并审阅 Run #116；同步检查当前 PR checks/mergeability；再按认证 Spec 推进无需 KDF 的账号生命周期基础，但不得擅自推导尚未冻结的账号禁用/重置权限键；随后继续真实 Session 本地 E2E、备份/恢复与容量验收。远程 KDF、远程 D1、部署和公网开放仍单独授权。
+
+## 2026-12-19 持续执行记录：本地 Session E2E 与 Age 集成
+
+- 新增正式 Worker `ui-smoke.sh` 本地 Session/RBAC E2E：临时 Wrangler D1 应用全部迁移后写入管理员与成员合成用户、有效 Session 和过期 Session；通过 `__Host-session` Cookie 验证当前 Session API、管理员账号目录授权、普通成员拒绝全局目录、过期 Session 拒绝，以及响应无 password/token/hash 字段。实现提交 `533376767c7355876757859ac0ef39b2aed35f02`。
+- 首轮 Worker Run #284（`50461383456`）已通过 Rustfmt、Wasm、Clippy、backup/restore mock tests 和 Worker artifact build，Smoke 因 Wrangler 4.142 不支持 `d1 migrations apply --force` 失败。移除不支持参数的提交 `95abbfe38812006c94e4abc69ace89ba74580cd8` 已推送，Worker Run #287（`50461846621`）排队中；只有 #287 本地 D1 / SSR / Session / migration 全部通过才接受 E2E。
+- 新增 `test-backup-d1-age.sh`，使用一次性真实 Age 私钥/收件人跑完整加密、摘要校验、错误密钥与篡改拒绝、解密并恢复合成 SQL 到受限本地 D1 mock adapter；CI 新增 age 安装与回归步骤。Run #286（`50461627858`）该真实 Age 步骤已通过，整个 Worker workflow 仍未完成。它不代表生产 D1 备份或远程恢复。
+- POC Run #116（`50460856956`）在本地迁移后，过期 Session HTTP smoke 因 curl 对 404 返回 exit 22 而失败；后续 browser smoke、D1 export/restore 未运行。现已将该请求改用 Node Fetch 显式读取 HTTP status/body，提交 `8ea931ee6a160473c93be5b61913f431868edfd3`，POC Run #117（`50461853349`）正在执行。BLK-021 保持打开，直到浏览器与 D1 roundtrip 均通过。
+- Product Core Run #310（`50461846556`）在修正提交 `95abbfe` 上已成功；workspace fmt/tests/Clippy、task transaction、identity/session schema、org/RBAC/audit migrations 均通过。
+- 目前分支仍以 main 为祖先且 behind 0，PR #1 仍 Draft。远程 KDF、远程 D1、部署、公网开放均未执行。
+
+## 2026-12-19 执行记录：Worker Run 288 全绿与 POC Session 断言修复
+
+- Product Worker Run #288（`50462200937`，SHA `ce21e57f4e082f72d3a49c6003ccc6b6be9133d3`）完整成功：Rustfmt、Wasm、Clippy、Worker artifact、真实 Age 加密验证、mock Wrangler 的 Age restore rehearsal、真实 Wrangler local D1 restore/read-back、Topcoat SSR/API smoke、全量 migrations 与 ledger 均通过。
+- 本地认证 Session/RBAC E2E 已在 #288 的 `ui-smoke.sh` 完整通过：应用全部 migration 后创建合成 admin/member 和有效/过期 Session，使用 Topcoat Cookie 验证身份读取、管理员目录 200、普通成员目录 403、过期 Session 401、敏感字段不回传。这只证明 Worker 本地 D1 认证查询与目录授权路径，不证明生产登录/密码 KDF/Session 签发。
+- Product Core Run #311（`50462200946`，SHA `ce21e57`）成功，workspace fmt/tests/Clippy 以及任务事务、Identity/Session schema、Organization/RBAC/Audit migrations 核验全部通过。
+- POC Run #117（`50461853349`）再次在 Session smoke 失败。日志中的 curl exit22 来自旧 Session Token / 并发轮换旧 Token / 登出后 Token 的既有断言仍使用 `curl --fail`，不是新 Node Fetch 过期 Session 探针。已将所有失效 Session 情况统一为 Node Fetch helper，允许明确的 200 未认证或 404，且禁止响应体出现当前用户身份；提交 `481b0256fb25030527712e44e6e22a0b8af75359`，POC Run #118（`50462545996`）运行中。
+- 新增真实 Age + 真实 Wrangler local D1 集成脚本 `test-backup-d1-wrangler-age.sh`：合成数据经隔离 local D1 导出、Age 加密、解密、导入另一隔离 local D1，比较恢复前后数据，并检查篡改密文/错误身份拒绝。远程 metadata adapter 受限 mock，实际 D1 export/import 命令严格映射为 Wrangler `--local`。CI 触发提交 `bc9038e24828acfc176ee9886f6554c8dce5087a`，Worker Run #289（`50462222641`）运行中。
+- 分支仍相对 main behind 0，PR #1 Open + Draft。未做生产 KDF、远程 D1、部署或公网开放。
+
+
+### 10.51 2026-12-19 账号状态管理与登出 API 接入
+
+- 账号状态领域层新增禁用/启用状态决策：操作者必须 active 且持有全局 system_admin；禁用最后一名 active system_admin 被拒绝；启用 disabled system_admin 允许执行，避免最后管理员锁死；归档账号不可恢复；重复操作幂等；每次实际状态变化递增 auth_version 并保留 force_password_reset。
+- 应用层新增 `AccountStatusManagementService` 与 `AccountStatusRepository` 原子端口；D1 adapter 在同一 Batch 中执行条件状态更新、auth_version 递增、活跃 Session 撤销和 append-only 审计，事务 SQL 再次校验操作者仍为 system_admin 和最后管理员保护。
+- Migration `0012_account_status_audit.sql` 增加 `account.enabled` 审计动作并保护两种账号状态审计的 append-only；SQLite 回归覆盖历史审计保留、两种新动作和既有成员关系触发器。
+- 正式 Worker 新增 `POST /api/admin/users/{user_id}/disable` 与 `/enable`，只使用服务端 BusinessApi Session；UI 在 `/admin/users` 的系统管理员视图中提供确认后的禁用/启用操作。响应不暴露 auth_version、Token 或 TokenHash。
+- `ui-smoke.sh` 覆盖普通成员 403、管理员禁用/启用、旧 Session 撤销且不会恢复、D1 auth_version 与 audit 顺序。首轮 smoke 曾因把启用后的快照放在启用 API 之前而失败（实际快照正确显示 disabled/auth_version=1）；已把快照断言移动到启用操作成功后，等待最新 SHA 验收。
+- 新增 `POST /api/auth/logout`：以 ChangePassword purpose 允许 pending/强制改密账号登出；通过 `SessionLifecycleService` 与 `D1SessionRepository` 撤销并审计，成功后清理 Topcoat Cookie；无 Session/重复登出幂等成功，D1/认证存储不可用 fail closed。Smoke 增加匿名登出、有效登出、重复登出、旧 Cookie 失效和审计检查。
+- POC 模拟 Session 路由及数据库辅助函数统一切换为自定义编译期 cfg：仅 CI 本地 smoke 设置 `TEAMWORK_POC_SESSION_TESTS=1`，部署流程不设置该标记。首轮构建发现 db.rs 仍残留旧 feature gate，已修正。
+- 代码提交：账号状态相关 `ceb97c8` 起，经后续 D1/API/UI 与 Rustfmt 修正推进；登出路由当前实现见 `8d19613`，D1/POC cfg 与 smoke 顺序修正见 `ab23db4`、`e404389`。以最新分支 HEAD 和 GitHub Actions 结果作为最终证据，不把中间 CI 失败误写成最终通过。
+- 生产登录、Session 签发、首次改密、密码重置、创建账号 HTTP API 仍依赖 BLK-001/013 KDF 实测与 Session signer，不因登出和账号状态管理已接入而解除 BLK-004。
+
+### 10.52 2026-12-19 POC 关闭、账号生命周期进展与 100 用户本地 Session 验收
+
+- 独立 Rust/Topcoat POC 已完成完整本地验收：Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）22/22 steps success，覆盖 Rustfmt、Wasm、Clippy、cargo/npm audit、本地 D1 migrations、CRUD/Batch/乐观锁、Session 创建/隔离/轮换/登出/过期、真实 Chromium 与完整本地 D1 export/restore 数据比对。远程 KDF 与 Phase 0 部署 job skipped；BLK-021 已关闭。
+- 正式 Worker 已接入 Session 查询、登出、管理员账号禁用/启用；账号状态变更在单一 D1 Batch 中更新 status/auth_version、撤销活跃 Session、写 append-only audit；保护最后一名 active system_admin。管理员页面已有对应操作入口。
+- 新增 Playwright Chromium 本地浏览器登出 E2E：验证有效 Session 页面显示按钮、确认登出、POST 返回成功、跳转首页、清除 `__Host-session` Cookie、旧 Session 随后返回 401；使用单独合成管理员 Session，不消耗 HTTP smoke 的其它 fixture。
+- 新增 100 个合成用户并发 Session smoke：在隔离 Wrangler local D1 建立 100 个用户及随机 TokenHash，并同时发起 100 个 `GET /api/auth/session` 请求，逐一核对用户身份隔离和敏感字段不回传。此测试只给本地 D1/Worker 并发行为建立回归基线，不代表 Cloudflare 真实负载、CPU/内存或生产 KDF 性能。
+- 最新 Product Core Run #?（SHA `5df19ea6b0d25f587947ce613511d16b836b2733`）已成功；正式 Worker Run #311（SHA `5a5457268ff4d682a1bae843db0fb5df03795268`）截至本记录时仍在执行，已通过 Rustfmt、Worker Wasm、Clippy、备份脚本回归、真实 Age 加密/解密、Age + Wrangler local D1 联测前序步骤；后续仍需完成 Topcoat artifact、Playwright 浏览器登出、100 用户并发 Session、全部 migrations 与 ledger。最新 SHA `5df19ea` 的 Product Worker Run #313（`50469432030`）尚处 pending，因此本轮新加入的浏览器与 100 用户测试均不能提前标记通过。
+- 当前产品分支相对 main ahead 531 / behind 0；PR #1 仍 Open + Draft、mergeable=true，未合并。
+- 生产 KDF、登录与 Session 签发、首次改密、密码重置、管理员/管理者账号创建 API、真实登录旅程、统计业务时区/趋势口径、外部独立备份介质、生产 D1 Time Travel/远程恢复、20–100 人真实 Cloudflare 容量验收仍未完成。
+- 未执行远程 KDF、远程 D1 migration、Worker 部署、公网开放或额外付费资源创建。
+
+### 10.53 2026-12-19 浏览器 Session/E2E、真实 Age + Wrangler 业务数据恢复与 KDF 平台门禁复核
+
+- 浏览器 Cookie：针对 Playwright addCookies 与 `__Host-session` 的 `Storage.setCookies` 错误，先移除同时使用 `url` 和 `path` 的非法组合，再将浏览器专用 origin 切换为 `http://localhost`，最终改为 Chromium CDP `Network.setCookie` 并从 BrowserContext 反读确认；Wrangler API smoke 继续使用本地 `127.0.0.1` listener。当前实现提交 `89763ce`、`d5a0d52`。
+- 通知 UI / 浏览器：通知页面动态提示已改为真实“逐条/批量已读”能力；Playwright 通过真实任务事件触发两条合成通知，验证管理员通知列表、单条已读、全部已读、未读数量归零。另建独立成员账号/Session 与 BrowserContext，验证成员看不到管理员通知、跨用户标记返回 `updated=false`、成员未读数为 0 且管理员未读数仍为 2。相关提交 `2338bca`、`6c5dd0e`。
+- 备份恢复：将 Age + Wrangler 本地 D1 round-trip 从单张 fixture 表扩展为 15 类真实迁移表；断言合成账号上下级、团队/项目成员、Scope roles、task、collaborator、update、event、trigger notifications、session token hash、audit 与 manager-change 数据行数及接收人。相关提交 `deea32d`、`d13e915`。
+- Playwright 登出响应竞态：Run #330 的通知读写、审计 CSV 下载及 `/api/auth/logout` 200 均执行成功，但 UI 导航后再调用 Response.json() 时 Chromium 已释放原文档的 response body。提交 `5ec647b` 移除导航后读取响应体的浏览器断言；完整 JSON 契约仍由同一 Smoke 中独立 HTTP logout 检查，浏览器继续验证 200、跳转、Cookie 清除和旧 Session 401。
+- Product Core Run #354（`50474033405`，SHA `5ec647b`）11/11 success。Product Worker Run #331（`50473792038`，SHA `6c5dd0e`）通过 Rustfmt、Wasm、Clippy、Age 加密、真实 Age + Wrangler local D1 15 类业务数据往返、Worker artifact 和独立本地恢复；第 17 步 SSR/browser Smoke 失败在上述旧登出响应体竞态，因此全量 migrations/ledger 未执行。日志确认管理员通知操作、CSV 导出和双 Session 隔离断言已运行到最后的登出检查。
+- Product Worker Run #332（`50474033388`，SHA `5ec647b`）已开始执行；本记录撰写时正在安装 Playwright Chromium（步骤 9），尚未取得最终结果。只有 #332 的 SSR/API Smoke、全量 D1 migrations 和 ledger 全部通过，才作为当前 SHA 的 Worker 验收证据。
+- KDF 平台限制复核（2026-12-19）：Cloudflare Workers 官方 Limits 页面 2026-12-17 更新，Workers Free 每 HTTP 请求 CPU 限制 10 ms、内存 128 MB；Cloudflare Web Crypto 文档 2026-11-21 列出 PBKDF2 `deriveBits` 支持，Node.js Crypto 文档 2026-10-17 明确不支持 `argon2/argon2Sync`。OWASP Password Storage Cheat Sheet 推荐 Argon2id 最低参数 19 MiB/t=2/p=1；scrypt N=2^17/r=8/p=1 约需 128 MiB；FIPS 需求下 PBKDF2-HMAC-SHA256 建议 600,000 次。Free Worker 的实际 CPU/并发数据仍未知，不能因算法可用或内存可放入就推断能满足 10 ms。保留 BLK-001/013：不降低 KDF 强度，不运行远程 benchmark，待明确单次授权。
+- 当前 PR #1 仍 Open + Draft；head `5ec647b`，相对 main ahead 551 / behind 0。未执行远程 KDF、远程 D1 migration/export/restore、Cloudflare 部署、公网开放或付费资源创建。

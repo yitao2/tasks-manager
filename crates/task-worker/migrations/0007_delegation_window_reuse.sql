@@ -1,0 +1,2 @@
+-- Migration placeholder retained for ledger compatibility.
+-- The consolidated overlap guard is created by 0007_permission_delegation_overlap.sql.

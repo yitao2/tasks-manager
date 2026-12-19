@@ -2,13 +2,15 @@ name: Product Core
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/task-lifecycle-api]
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/**"
       - ".github/workflows/product-core.yml"
   pull_request:
+    # 新提交由功能分支 push job 验证；PR 生命周期事件只验证首次创建/重新打开/Ready。
+    types: [opened, reopened, ready_for_review]
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
@@ -39,5 +41,5 @@ jobs:
       - name: Verify identity and Session D1 schema
         run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_identity_migration.py' -v
 
-      - name: Verify organization and normalized RBAC D1 schema
-        run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_organization_*.py' -v
+      - name: Verify organization, RBAC and audit D1 migrations
+        run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_*.py' -v

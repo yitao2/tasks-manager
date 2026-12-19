@@ -2,11 +2,12 @@ name: TeamWork - Auth Benchmark POC
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/task-lifecycle-api]
     paths:
       - ".github/workflows/auth-benchmark.yml"
       - "poc/auth-benchmark/**"
   pull_request:
+    types: [opened, reopened, ready_for_review]
     paths:
       - ".github/workflows/auth-benchmark.yml"
       - "poc/auth-benchmark/**"

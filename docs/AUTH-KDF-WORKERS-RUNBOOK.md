@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：执行前方案；未运行远程命令
+> 状态：用户已于 2026-12-18 授权一次性远程验证；执行工作流已准备，远程命令尚未运行
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
@@ -96,3 +96,13 @@ Workers Logs 的时间字段会向下取整到整数毫秒；低于 1 ms 的 CPU
 - Workers Logs CPU and wall time fields: https://developers.cloudflare.com/workers/observability/logs/workers-logs/
 - Wrangler remote development: https://developers.cloudflare.com/workers/local-development/
 - workers.dev public URL behavior: https://developers.cloudflare.com/workers/configuration/routing/workers-dev/
+## 8. 本次授权执行准备（2026-12-18）
+
+- 用户已明确授权对当前 `feature/task-lifecycle-api` 分支上的认证 Benchmark POC 执行一次 Wrangler Remote Dev 验证。
+- 已将远程验证任务并入现有手动工作流 `.github/workflows/teamwork-poc.yml`。远程任务已并入现有 `.github/workflows/teamwork-poc.yml` 的手动工作流；只有显式设置 `confirm_remote_test=true` 才会运行，且必须保持 `confirm_deploy=false`。
+- 工作流先检查 `workers_dev=false`、`preview_urls=false`，并拒绝任何 D1/KV/R2/Durable Objects 绑定；只构建 `poc/auth-benchmark`，只使用源码内合成密码与 salt。
+- 工作流启动 `wrangler dev --remote`，分别为 Argon2id、scrypt、PBKDF2-WebCrypto 启动独立临时 Remote Dev 会话，以首个 KDF 请求作为冷启动样本，再执行并发度 1/2/5/10 的请求采样，停止 Wrangler 进程后再查询 Cloudflare Analytics。
+- Cloudflare Analytics 查询包含 CPU P50/P95/P99、Wall P50/P95/P99、最大 CPU、V8 isolate memory 和 Wasm memory。若未返回匹配的临时 Worker 记录，必须将对应指标标记为未测量。
+- Wrangler 所需 Secret：`CLOUDFLARE_REMOTE_TEST_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。必须单独创建 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` Secret，Token 只授予 `Workers Scripts:Edit` 与 `Account Analytics:Read`，分别供 Wrangler Remote Dev 和 GraphQL Analytics 查询使用。不要复用已有生产/Phase 0 部署 Token；不得授予 D1/KV/R2 权限。
+- 远程执行前仍需在 GitHub Actions 手动启动本工作流并勾选 `confirm_remote_test`。此步骤仅启动已获授权的一次性测试，不代表生产部署授权。
+- 当前状态：工作流已提交；尚未启动远程会话、尚未产生 Cloudflare CPU/内存测量结果。

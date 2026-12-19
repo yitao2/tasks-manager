@@ -20,10 +20,5 @@ teamwork-identity-application = { path = "../../crates/identity-application" }
 teamwork-identity-domain = { path = "../../crates/identity-domain" }
 web-time = "1"
 
-[features]
-default = []
-# 仅供隔离测试使用；生产构建不得启用此功能。
-poc-session-tests = []
-
 [workspace]
 resolver = "2"
