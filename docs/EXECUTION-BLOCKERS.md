@@ -559,3 +559,13 @@
 - 已将 main HEAD `4ebb110905c09e7a47bb3a0aecd3a7b42eb0d9b9` 纳入产品分支历史，合并提交 `fa810ba30cc3dc0e876eaa738894b9b35b3066e5`；GitHub compare 结果为 ahead 479 / behind 0，merge-base 已更新为当前 main。主线三份执行台账仍以功能分支内容为准，保留其后续更完整记录。
 - PR #1 仍 open + Draft，head `fa810ba`，GitHub 当前仍报告 `mergeable=false`。虽然分支已不落后 main，但 PR 未通过完整验收且仍为 Draft；继续检查该 mergeability 状态，不擅自改为 Ready 或合并。
 - 本轮没有执行远程 KDF、远程 D1 migration、Cloudflare Worker 部署或公网开放。
+
+### BLK-021 / BLK-022 / BLK-028 / BLK-031 最新状态（2026-12-19）
+
+- POC Run #116（`50460856956`，SHA `1c55f718`）完整失败在 Session 过期后的 HTTP smoke；Rustfmt、Wasm、Clippy、npm/cargo audit 和本地 D1 migration 均通过。旧命令的 404 被 curl 以 exit 22 结束，虽原意允许 404，实际测试流程未能继续到 browser smoke 与 D1 export/restore，因此 BLK-021 仍打开。
+- 已移除过期 Session 探针的 curl 命令，改用 Node 24 原生 Fetch 读取 status/body；对 200 未认证页或 404 fail-closed 响应进行明确分支断言，并继续检查正文不泄露用户身份。修复提交 `8ea931ee6a160473c93be5b61913f431868edfd3`，POC Run #117（`50461853349`）正在运行；只有完整 browser smoke 与后续 D1 导出/恢复/数据对比通过后才关闭 BLK-021。
+- 正式 Worker 本地认证 E2E 已加入 `ui-smoke.sh`：隔离 Wrangler D1 全量迁移后注入两个合成账号与有效/过期 Session，验证管理员 `GET /api/auth/session`、普通成员 Session、管理员目录访问、成员目录 403、过期 Session 401，以及密码/Token/TokenHash 不回传。测试提交 `533376767c7355876757859ac0ef39b2aed35f02`。首次 Worker Run #284（`50461383456`）在执行测试前因 Wrangler 4.142 不支持 `d1 migrations apply --force` 而失败；已移除该参数，非交互 CI 会自动跳过确认。修复提交 `95abbfe38812006c94e4abc69ace89ba74580cd8`，对应 Worker Run #287（`50461846621`）排队中。认证 E2E 在最新 head smoke 成功前不标记通过。
+- 真实 Age 加密集成回归新增于 `crates/task-worker/scripts/test-backup-d1-age.sh`，由临时 Age 身份进行实际加密、解密摘要验证、错误密钥拒绝、密文篡改拒绝；Wrangler 只 mock 导出/本地导入适配，不访问 Cloudflare D1。CI 接入提交 `9473d16ae0746ea20cfd0d49a18604dec5978afc`。在该 SHA 的 Worker Run #286（`50461627858`）中，真实 Age 集成步骤已通过；Worker 全部流程仍运行中，且该 run 使用修复 `--force` 前的旧 smoke 文件，不能取代 Run #287。
+- Product Core Run #310（`50461846556`，SHA `95abbfe38812006c94e4abc69ace89ba74580cd8`）已通过 workspace fmt、测试、Clippy、任务事务语义、身份 Session Schema、组织/RBAC/audit migration 检查。
+- 当前 PR #1 仍 Open + Draft；feature 分支相对 main behind 0。Product Worker Run #287 和 POC Run #117 尚未结束；本记录不把进行中的 CI 描述为通过。
+- 以上 Age 测试仅证明临时数据的密码学与本地恢复流程；真实生产 D1 导出、异地独立密文介质、远程 Time Travel 恢复仍未执行，需逐项授权/验收。
