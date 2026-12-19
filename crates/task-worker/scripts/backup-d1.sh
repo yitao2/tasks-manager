@@ -16,7 +16,7 @@ Usage:
   AGE_RECIPIENT="age1..." \
   AGE_IDENTITY_FILE="$HOME/.config/age/tasks-manager-backup.key" \
   BACKUP_DIR="/path/to/encrypted-backups" \
-  ./scripts/backup-d1.sh <remote-d1-database-name>
+  bash scripts/backup-d1.sh <remote-d1-database-name>
 
 Required:
   AGE_RECIPIENT       Age public recipient used to encrypt the SQL export.
