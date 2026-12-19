@@ -7,10 +7,14 @@ verify_script="$script_dir/verify-d1-backup.sh"
 repo_root="$(cd "$script_dir/../../.." && pwd -P)"
 test_root="$(mktemp -d)"
 repo_identity=""
+repo_artifact_dir=""
 cleanup_test() {
   rm -rf -- "$test_root"
   if [[ -n "$repo_identity" ]]; then
     rm -f -- "$repo_identity"
+  fi
+  if [[ -n "$repo_artifact_dir" ]]; then
+    rm -rf -- "$repo_artifact_dir"
   fi
 }
 trap cleanup_test EXIT
@@ -122,6 +126,16 @@ backup_basename="$(basename "$encrypted_file")"
 [[ "$backup_basename" =~ ^teamwork-teamwork-test-[0-9]{8}T[0-9]{6}Z-[0-9]+\.sql\.age$ ]]
 PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$encrypted_file" "$manifest_file" >"$test_root/verify.log"
 grep -q 'D1 encrypted backup verification: PASS' "$test_root/verify.log"
+
+# 私钥必须与备份文件分开存放。
+same_dir_identity="$backup_dir/.age-identity-test"
+printf 'MOCK AGE IDENTITY\n' >"$same_dir_identity"
+chmod 600 "$same_dir_identity"
+if PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$same_dir_identity" bash "$verify_script" "$encrypted_file" "$manifest_file" >"$test_root/same-dir-key.log" 2>&1; then
+  printf 'Expected verifier to reject an identity stored beside the backup.\n' >&2
+  exit 1
+fi
+rm -f -- "$same_dir_identity"
 
 # manifest 重复关键字段时必须拒绝，不能采用任意一条覆盖另一条。
 duplicate_manifest="$test_root/duplicate.manifest.txt"
