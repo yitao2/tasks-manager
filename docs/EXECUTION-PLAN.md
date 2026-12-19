@@ -938,11 +938,13 @@ Commit message：
 - 加权进度字段此前以 0–1 比例值返回、页面直接显示为百分数；已统一改为 0–100 百分数，并加入 Worker 单测。未进行远程 D1 migration、Cloudflare 部署或公网开放。
 
 
-### 10.48 2026-12-19 当前 PR 验收结果与继续执行边界
+### 10.49 2026-12-19 当前 PR 验收结果与继续执行边界
 
-- 当前 PR #1 仍 open + Draft；最新 head 为 `48eef03c31c3554560ab610b2b14d314e108ce46`。
+- 当前 PR #1 仍 open + Draft；最新 head 为 `1edcf12add3ff02b26cb5b00f5afa56f02721d5b`。
 - 已取得 commit `4ab255e` 的 Product Core `50453635496`、Product Worker `50453635477`、Auth Benchmark POC `50453635479` 三项成功证据。Product Worker 已通过格式/Wasm/Clippy、artifact、Topcoat SSR/API smoke、全量本地 D1 migrations/ledger，并完成真实 Wrangler 本地 D1 合成 SQL restore/read-back；Age 仍使用 mock。
-- 截止日期筛选 BLK-032 的 DTO、真实日期验证、参数化 SQL、UI 和组合 SQLite/Python tests 均已实现，Product Core / Worker CI 已通过，不再作为待实现卡点。
-- Rust Worker/D1 POC `50453635484` 在 `4ab255e` 失败于 Session 过期后的 POST `/submit` 404 存活探针；此前 Rustfmt/Wasm/Clippy/cargo-audit 与全量本地 D1 migration 已通过。更新 commit `48eef03` 将探针换为无 Cookie GET `/items`，等待该 SHA 的新 POC run。
-- 当前 GitHub repository API 集成可读写内容和读取/重跑现有 Actions，但不提供 workflow_dispatch 写入；浏览器手动 dispatch 需要先连接 GitHub 登录会话。连接后仅使用 `confirm_deploy=false` 与 `confirm_remote_test=false` 执行本地 POC，不进行远程操作。
-- 继续审查统计/审计、组织成员关系、任务流、通知、账号生命周期和备份恢复；不把 4ab 的成功结果误标为 48eef 的当前 head 结果，也不合并 Draft PR。
+- 正式 Worker 的 true-local restore 用例使用真实 Wrangler `d1 execute --local --persist-to` 导入合成 SQL，再从隔离本地 D1 store 查询 marker，并确认明文 SQL 已清理；这不能替代真实 Age 加密、生产 D1 数据导出或远程恢复。
+- 截止日期筛选 BLK-032 的 DTO、真实日期验证、参数化 SQL、UI、空日期语义和组合 SQLite/Python tests 均已实现；`4ab255e` 的 Product Core / Product Worker CI 已通过，不再作为待实现卡点。
+- Rust Worker/D1 POC Run `50453635484` 在 `4ab255e` 已通过 Rustfmt、Wasm、Clippy、cargo-audit、全量本地 D1 migration 与此前 CRUD/Batch/并发 Session 步骤；失败发生在 Session 到期之后额外添加的无 Cookie liveness probe，而不是在 Session 过期拒绝断言本身。
+- 后续先后试过 POST `/submit` 与无 Cookie GET `/items`，均因路由/会话上下文不适合作为独立 liveness probe 而返回 404。commit `1edcf12` 删除这条冗余探针：复用之前已用有效 Session B 成功验证身份的同一 GET `/test/session`，将本地 D1 Session 过期后重放旧 Cookie，并要求响应不再包含该用户身份。此修复尚无对应的新 SHA Actions run。
+- GitHub 内容 API 可读写代码并查询/重跑既有 Actions，但不能调用 workflow_dispatch。已尝试通过已连接的 GitHub 浏览器会话手动 dispatch；TinyFish automation 在运行启动前因钱包余额不足而未执行。重新触发仅用于本地 POC，`confirm_deploy=false`、`confirm_remote_test=false`，不得触碰远程 D1、KDF 或部署。
+- 继续推进不依赖远程授权的任务、通知、统计/审计、组织成员关系、账号生命周期和备份恢复审查；不把 `4ab255e` 的成功结果误标为当前 head 结果，也不合并 Draft PR。

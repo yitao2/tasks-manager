@@ -15,7 +15,7 @@
 - 列表工具栏有两个 date input、清除操作及 NULL 截止日期提示；日期变更清除游标并由现有 request-version/pending-refresh 机制保护。
 - Rust 单元测试、SQLite/Python 组合查询测试和 UI Smoke 断言已提交；Product Core 完整工作区与迁移测试以及 Product Worker Smoke 已在 commit `4ab255e` 通过。
 
-当前 PR head `48eef03` 后续只修改 POC Session smoke 探针与 README，没有修改本功能代码。真实员工 Session 下的全流程浏览器验收仍属于认证 E2E 发布门禁，不再作为 BLK-032 的未实现事项。
+当前 PR head `1edcf12` 后续只修改 POC Session smoke 探针与 README，没有修改本功能代码。真实员工 Session 下的全流程浏览器验收仍属于认证 E2E 发布门禁，不再作为 BLK-032 的未实现事项。
 
 ## 2. API 契约
 
@@ -122,4 +122,4 @@ AND (?12 IS NULL OR t.due_date <= ?12)
 5. [x] Worker UI Smoke 静态断言覆盖日期控件和请求参数。
 6. [x] commit `4ab255e` 的 Product Core Run `50453635496` 与 Product Worker Run `50453635477` 全部通过。
 
-本功能实现和相应 CI 门禁已通过，BLK-032 关闭。当前 PR head `48eef03` 尚未获得新的 POC Actions run，但该 head 未更改本功能代码。真实业务用户登录后的浏览器全流程验证仍由认证与发布级 E2E 门禁跟踪。
+本功能实现和相应 CI 门禁已通过，BLK-032 关闭。当前 PR head `1edcf12` 尚未获得新的 POC Actions run，但该 head 未更改本功能代码。真实业务用户登录后的浏览器全流程验证仍由认证与发布级 E2E 门禁跟踪。

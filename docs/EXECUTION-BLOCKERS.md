@@ -284,13 +284,14 @@
 - 修复提交：`75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`；后续统计和管理 UI 也依赖该路由结构。
 - 验收：必须由最新 PR head 的 Product Worker 本地 Wrangler smoke 证明根页面及所有 SSR 路由正常。未取得新 head CI 前保持待验证。
 
-### BLK-021：POC Session 过期 smoke 存活探针（最新 GET /items 修复待验收）
+### BLK-021：POC Session 过期 smoke 的冗余存活探针（已移除，待新 CI 验收）
 
 - 等级：B1（POC 本地验收脚本阻塞）
-- 历史现象：旧 head `8328fb8` 请求未注册的根路径 `/` 返回 404；随后先后试过 POST `/submit`，在 CI 的直接 curl 场景中也返回 404，不能把它当作可靠的 Session 无关存活探针。
-- 当前修复：使用不携带 Cookie 的 GET `/items`。该处理函数读取本地 D1 列表，不读取 Session；检查页面标题和“当前记录数”标记，之后再单独验证已过期 Cookie 不再代表有效身份。
-- 最新修复提交：`48eef03c31c3554560ab610b2b14d314e108ce46`。此前 `4ab255e` 的 POC Run `50453635484` 在 POST `/submit` 探针处失败，尚未执行后续 Session 过期断言。
-- 验收：必须在包含 GET `/items` 的新 SHA 上通过完整 POC 本地 D1、CRUD/并发、Session 过期/撤销、导出恢复和浏览器 smoke 后关闭；远程 KDF/远程 D1/部署仍不属于 PR 本地 job。
+- 历史现象：旧 head `8328fb8` 请求根路径 `/` 返回 404；随后增加的 POST `/submit` 与无 Cookie GET `/items` 探针也在 CI 场景返回 404。两者都是额外 liveness 探针，不应替代实际 Session 认证/过期断言。
+- 根因校准：POC 前置步骤已经用有效 Session B 请求 GET `/test/session` 并成功读到用户身份；设置该 Session 的本地 D1 `expires_at_ms=0` 后，最可靠的验收是对同一路由重放旧 Cookie，直接检查身份不再有效。
+- 当前修复：commit `1edcf12` 删除无 Cookie liveness probe，保留同一 `/test/session` 路由的过期拒绝检查。该请求不使用 curl `--fail`，以 HTTP 状态和响应正文判断：允许框架返回未认证页面或 404，但绝不允许返回过期用户身份。
+- 最新可用失败证据：`4ab255e` 的 POC Run `50453635484` 已通过 Rustfmt/Wasm/Clippy/cargo-audit、本地 D1 migration 和前置 CRUD/Batch/并发 Session 检查；在额外探针处失败，后续过期身份断言与 D1 export/restore 比较没有执行。
+- 验收：必须在 `1edcf12` 或其后续 SHA 的完整 POC 本地 D1、CRUD/并发、Session 过期/撤销、导出恢复和浏览器 smoke 全通过后关闭；远程 KDF/远程 D1/部署仍不属于 PR 本地 job。
 
 
 ### BLK-022：当前 PR head 缺少对应 GitHub Actions 运行（CI 证据阻塞）
@@ -533,10 +534,10 @@
 
 ### BLK-022 / BLK-021 / BLK-023 当前状态更新（2026-12-19）
 
-- 当前 PR #1 仍为 open + Draft；当前 head 为 `48eef03c31c3554560ab610b2b14d314e108ce46`。
+- 当前 PR #1 仍为 open + Draft；当前 head 为 `1edcf12add3ff02b26cb5b00f5afa56f02721d5b`。
 - commit `4ab255e` 的 Product Core Run `50453635496`、Product Worker Run `50453635477` 和 Auth Benchmark POC Run `50453635479` 均通过。
-- Product Worker Run `50453635477` 通过正式 Worker Wasm、Clippy、Topcoat SSR/API 路由 smoke 和全部本地 D1 migration/ledger；Router 模块发现树风险 BLK-023 在该提交已获得实际 smoke 通过证据。当前 head 后续未更改正式 Worker 路由模块。
-- Rust Worker/D1 POC Run `50453635484` 在 `4ab255e` 通过 Rustfmt、Wasm 构建、Clippy、cargo-audit 和全量本地 D1 migration；失败发生在 Session 过期测试后新增的 POST `/submit` 存活探针返回 404，尚未运行后续过期身份断言和 D1 导出/恢复比较。
-- commit `48eef03` 已将存活探针改为无 Cookie 的 GET `/items`，该 route 只读取本地 D1 列表而不读取 Session；本次尚无该 SHA 对应的 pull_request/push Actions run，因此 BLK-021 仍待完整 POC CI 验收。
-- 当前代码集成具备 Actions 查询/重跑能力，但没有可用的 workflow_dispatch 写入通道；浏览器 GitHub 登录连接尚未完成。连接后对 `teamwork-poc.yml` 执行手动 Workflow Dispatch 时，`confirm_deploy=false`、`confirm_remote_test=false`，只运行本地验证。
-- 不创建临时 PR，不重复制造无意义提交；不执行远程 KDF、远程 D1、Cloudflare 部署或公网开放。
+- Product Worker Run `50453635477` 通过正式 Worker Wasm、Clippy、Topcoat SSR/API 路由 smoke、真实 Wrangler 本地 D1 合成 SQL restore/read-back 和全部本地 D1 migration/ledger；Router 模块发现树风险 BLK-023 在该提交已获得实际 smoke 通过证据。后续提交仅改 POC smoke/README 与文档，未修改正式 Worker 路由实现。
+- Rust Worker/D1 POC Run `50453635484` 在 `4ab255e` 通过 Rustfmt、Wasm 构建、Clippy、cargo-audit 和全量本地 D1 migration；前置 CRUD/Batch/并发 Session 已执行，失败发生在 Session 到期后额外添加的 liveness probe 返回 404，导致后续过期身份与 D1 export/restore 未执行。
+- commit `1edcf12` 已删除 POST `/submit` / 无 Cookie GET `/items` 这类冗余探针，改为在此前已用有效 Session B 验证成功的同一 GET `/test/session` 路由上检查过期 Cookie 不再返回身份。当前 head 尚无对应 Actions run，BLK-021 仍待完整 POC CI 验收。
+- GitHub 浏览器会话已连接；手动 workflow_dispatch 尝试在运行启动前被 TinyFish automation 钱包余额不足阻止。没有触发远程操作，也没有修改 `confirm_deploy` / `confirm_remote_test`；下一次仅在本地验证路径使用这两个输入的 `false` 值。
+- 不创建临时 PR，不通过连续无意义提交制造假验收；不执行远程 KDF、远程 D1、Cloudflare 部署或公网开放。
