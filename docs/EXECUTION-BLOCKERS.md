@@ -293,16 +293,26 @@
 - 验收：新 head 的本地 D1 Session 过期、CRUD/并发、导出恢复和浏览器 smoke 全部通过后关闭；远程 KDF/远程 D1/部署仍不属于 PR 本地 job。
 
 
-### BLK-022：最新 PR head 未获得 GitHub Actions 新运行（等待一次用户侧 push）
+### BLK-022：当前 PR head 缺少对应 GitHub Actions 运行（CI 证据阻塞）
 
-- 等级：B1（CI 验收通道阻塞，不是代码失败）
-- 当前 PR head：`fd26b2e22c043771afe3470cb594a985a7901685`；PR #1 仍 open + Draft。
-- 证据：最新 head 的 `fetch_commit_workflow_runs` 与 Actions runs 列表没有对应新运行；当前可见的 Product Core、Rustfmt、Product Worker、POC 结果仍全部绑定旧 head `8328fb8`。已尝试更新 PR 分支 ref、提交文档和关闭/重新打开 PR，均未产生新 Actions run。
-- 根因边界：当前 GitHub 集成可读取 Actions 运行、创建文件/commit/tree 和更新分支 ref，但没有 workflow_dispatch 写入接口；通过集成 API 更新 ref 未产生 GitHub PR synchronize 事件。不能把旧 SHA 的结果冒充当前 SHA 的验证。
-- 推荐处理：由仓库持有人从本地分支执行一次空提交并 push，触发 PR synchronize 工作流。建议 commit message：`ci: 触发当前 PR 验收`。
-- 安全边界：空提交只触发 PR CI；POC PR job 只运行本地构建、D1 与浏览器 smoke。远程 KDF、远程 D1 和正式部署仍不会由 PR 事件执行，必须另行授权和 workflow_dispatch 确认。
-- 关闭条件：当前 head 的 Product Core、Rustfmt、Product Worker 和 POC 本地验收均产生对应 run，并逐项检查结果与日志。
+- 等级：B1（CI 验收通道阻塞，不是当前代码已失败）
+- 当前 PR head：`2aeabf1bf975d33dd44429d44406b0ef285a653f`；PR #1 仍 open + Draft，base 为 `main`。
+- 当前 head 的 `fetch_commit_workflow_runs` 返回空数组；不得将旧提交的成功/失败结果作为当前 head 的验收证据。
+- 最近一次可见的旧 Worker 运行：run `50279778417`，job `155083921871`，head `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb`。Rustfmt、Wasm build、Clippy 与 Worker artifact build 步骤通过；失败发生在 Wrangler local smoke 启动阶段。日志明确报错 Topcoat Router `module path must be under module router's root`，Worker 随后 panic，smoke 60 秒未就绪。
+- 根因已经定位到 BLK-023：旧提交将带路由宏的 UI/Analytics/Notification/Organization/Task 模块放在 crate 根，而 `module_router!().discover()` 位于 `crate::app`。当前代码已将这些路由模块声明为 `app.rs` 的子模块，并在 `lib.rs` 重导出；从模块树结构上修复了旧运行的发现树越界问题。
+- CI 触发边界：当前 GitHub 集成的文件/commit/ref 写入没有产生 PR synchronize workflow run，且没有 workflow_dispatch 写入动作。不能通过反复提交/关闭 PR 的方式制造假验收；已尝试的集成触发路径均未产生新运行。
+- 当前处理：继续推进独立代码审查和非 Rust 工作；待仓库原生 push 触发后，必须核对当前 SHA 的 Product Core、Rustfmt、Product Worker 与 POC job，并查看失败日志。用户侧触发 CI 是验证通道约束，不是产品开发停止条件。
+- 远程 KDF、远程 D1、Cloudflare 部署和公网开放仍受单独授权门禁约束。
 
+### BLK-023：正式 API 模块未纳入 Topcoat Router 发现树（代码已调整，等待 smoke）
+
+- 等级：B1（正式 Worker API 路由注册风险）
+- 旧运行证据：Worker run `50279778417` / job `155083921871` 在 head `8328fb8` 报告 Topcoat Router 模块路径不在 router root 下。
+- 旧结构：`module_router!().discover()` 位于 `crate::app`；统计、通知、组织、任务写入与任务读取 API 模块定义在 crate 根，与 Router root 不构成父子模块关系。
+- 当前修复：`app.rs` 通过 `#[path = "..."] pub mod ...;` 将 `ui`、`analytics_api`、`notification_api`、`organization_api`、`task_api`、`task_read_api` 纳入 app 子树；`lib.rs` 再通过 `pub use app::{...}` 重导出外部 API 模块，保持 crate 级公开模块路径。
+- 当前 smoke 对团队/项目成员目录、个人/团队/项目统计、通知、权限、代理、任务详情及写路由执行未认证探针；期望合法 DTO 请求先到达 handler 并返回 401，另有恶意 Origin 预期 403，用于区分路由缺失、body extraction、Session 和 OriginPolicy。
+- 当前 head 尚无新 Worker run；本项未关闭。只有新 head 的 Wrangler smoke 实际通过，才可关闭。
+- 不执行远程部署、远程 D1 或 KDF。
 
 ### BLK-023：正式 API 模块未纳入 Topcoat Router 发现树（代码已调整，等待 smoke）
 
