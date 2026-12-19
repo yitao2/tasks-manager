@@ -10,6 +10,16 @@ home_file="$(mktemp)"
 bash -n "$0"
 node --check "$(dirname "$0")/../src/assets/tasks.js"
 
+# Dynamic API data must use safe DOM text nodes, not HTML or code execution sinks.
+source_js="$(dirname "$0")/../src/assets/tasks.js"
+unsafe_dom_sink_pattern='(\.innerHTML|\.outerHTML)[[:space:]]*=|insertAdjacentHTML[[:space:]]*\(|document\.write[[:space:]]*\(|(^|[^[:alnum:]_$])eval[[:space:]]*\(|new[[:space:]]+Function[[:space:]]*\('
+if grep -En "$unsafe_dom_sink_pattern" "$source_js"; then
+  echo "Unsafe DOM/HTML execution sink found in tasks.js." >&2
+  exit 1
+fi
+grep -Fq ".textContent" "$source_js"
+grep -Fq "document.createElement" "$source_js"
+
 cleanup() {
   if [[ -n "${wrangler_pid:-}" ]]; then
     kill -- "-${wrangler_pid}" >/dev/null 2>&1 || true
@@ -171,6 +181,11 @@ for asset_kind in css js; do
   fi
   curl --silent --show-error --fail "$asset_url" -o "$state_dir/$asset_kind"
 done
+
+if grep -En "$unsafe_dom_sink_pattern" "$state_dir/js"; then
+  echo "Unsafe DOM/HTML execution sink found in served JavaScript asset." >&2
+  exit 1
+fi
 
 grep -Fq ".app-shell" "$state_dir/css"
 grep -Fq "/api/analytics/personal" "$state_dir/js"
