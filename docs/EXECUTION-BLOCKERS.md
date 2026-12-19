@@ -350,3 +350,13 @@
 - 当前批次所有 JS 变更通过 V8 语法解析；smoke 文件包含任务列表、任务创建、管理目录及成员候选版本门控断言。尚未执行完整 Wrangler smoke。
 - GitHub Actions 对当前分支提交仍未产生 pull_request workflow run；旧 head 运行结果不能作为本批次验收。不要重复创建临时 PR；需要仓库原生 Git push 事件才能获得当前 SHA 的 CI 证据。
 - 认证/KDF、真实账号创建仍是独立产品门禁；新 SHA 的 Workers 远程 KDF 测试须另行明确授权。未部署 Cloudflare、未迁移远程 D1、未开放公网入口。
+
+
+### BLK-024：我的任务列表缺少“本人相关任务”服务端过滤（待修复）
+
+- 等级：B1（页面语义与查询契约不一致）
+- 发现：`/my-tasks` 页面说明定义为“分配给自己和由自己创建的任务”；前端当前请求 `POST /api/tasks/query` 时将 `assignee_id` 固定传为 `null`。
+- 当前 SQL `task_list.sql` 仅在 `assignee_id` 非空时过滤负责人；为空时返回当前用户 RBAC Scope 内全部可见任务。`test_task_list_scope.py` 也明确验证了团队读取者可看到授权团队内全部任务。因此当前页面可能把团队内其他成员的任务显示在“我的任务”列表中。
+- 修复方向：为任务列表查询增加明确的服务端 `mine_only` 语义，过滤条件为 `assignee_id = 当前 Session 用户 OR creator_id = 当前 Session 用户`；团队/项目/状态/游标条件继续由 SQL 组合过滤。不得在浏览器分页后过滤，也不得信任客户端传入 actor_id。
+- 测试要求：本人负责、本人成为创建人但由他人负责、仅属于团队可见范围的他人任务、跨团队/项目隔离、组合筛选和游标分页均需覆盖；现有团队 Scope 查询测试应保留其原有通用查询语义。
+- 当前执行环境没有 cargo/rustfmt，不能安全提交 Rust DTO/SQL 适配器变更；需在具备 Rust 工具链的环境先执行 `cargo fmt --all`，再运行 workspace tests/Clippy 与 Worker CI。该项不阻塞前端独立工作。
