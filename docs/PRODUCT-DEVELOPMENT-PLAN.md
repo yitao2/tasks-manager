@@ -921,3 +921,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - POC Run #115（`50459419690`）在 Rustfmt、Wasm、Clippy、依赖审计和本地 D1 migration 通过后，失败于预期 404 的 curl exit 22。修复提交 `1c55f718af8aad147dd77c5e379d28d194ddd978` 对单次请求使用首参数 `--disable`，隔离默认 curl 配置；Run #116（`50460856956`）正在执行，尚不能关闭 POC Session smoke 验收。
 - 当前 main HEAD `4ebb110905c09e7a47bb3a0aecd3a7b42eb0d9b9` 已作为第二父提交合入产品分支，合并节点 `fa810ba30cc3dc0e876eaa738894b9b35b3066e5`；功能分支不再落后 main。PR #1 仍为 Draft，GitHub 暂报不可合并，继续等待完整验收及冲突状态复核。
 - 后续继续完成 POC Run #116、PR/CI 治理、正式账号生命周期与 Session E2E、统计业务口径冻结、备份灾备和 20–100 人容量验收。生产 KDF / 远程 D1 / 部署和公网开放继续独立受控，不因本地 CI 通过而开放。
+
+### 10.27 2026-12-19 本地 Session E2E 与 Age 密码学回归
+
+- 正式 Worker `ui-smoke.sh` 新增本地真实 D1 Session fixture：在独立 Wrangler persist store 应用所有 migrations，写入合成管理员/成员账号、有效 Session 和过期 Session，使用正式 `__Host-session` Cookie 验证 Session 解析、管理员用户目录权限、普通成员 403、过期 Session 401，以及响应中没有 password/token/token_hash。实现提交 `533376767c7355876757859ac0ef39b2aed35f02`。
+- 首轮 Worker Run #284（`50461383456`）在 smoke 初始化本地迁移时发现 Wrangler 4.142 不接受 `--force` 参数；已删除该参数，修复提交 `95abbfe38812006c94e4abc69ace89ba74580cd8`，Worker Run #287（`50461846621`）等待执行。认证 Session E2E 不在代码提交后自动视为通过，须以 #287 全部 smoke 结果为准。
+- 新增真实 Age 集成脚本 `test-backup-d1-age.sh` 并纳入 Worker workflow：创建临时身份，实际执行 Age 加密、解密流式摘要比对、错误身份拒绝、篡改密文拒绝，并将合成 SQL 经受控本地 restore adapter 流程恢复。Run #286（`50461627858`）该测试步骤已成功；Wrangler 导出/导入由 mock 限制，不连接 Cloudflare，因此这不是生产 D1 或异地灾备演练。
+- POC Run #116（`50460856956`）在 Session 过期 smoke 因 curl 对 404 返回 exit 22 而失败，导致后续 browser smoke 与 D1 导出/恢复未执行。提交 `8ea931ee6a160473c93be5b61913f431868edfd3` 将过期 Session 请求改为 Node Fetch 读取 status/body；Run #117（`50461853349`）正在执行，须完整通过 browser smoke 和 D1 数据 roundtrip 后关闭 BLK-021。
+- Product Core Run #310（`50461846556`，SHA `95abbfe38812006c94e4abc69ace89ba74580cd8`）通过 workspace fmt/tests/Clippy 与迁移专项验证。远程 KDF、远程 D1、生产部署、公网入口仍未执行。
