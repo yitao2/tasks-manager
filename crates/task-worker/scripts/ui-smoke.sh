@@ -42,6 +42,60 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# 在本次 smoke 的隔离本地 D1 中应用完整迁移，并注入不可用于登录的合成身份与 Session。
+# 此处只使用 --local 和独立 persist 目录；不调用生产 KDF，不连接远程 D1。
+npx wrangler d1 migrations apply DB --local --persist-to "$state_dir" --force
+node --input-type=commonjs - "$state_dir" <<'NODE'
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const stateDir = process.argv[2];
+const now = Date.now();
+const actors = [
+  { id: 910000001, username: "smoke-admin", roleId: 1, tokenByte: 0x41 },
+  { id: 910000002, username: "smoke-member", roleId: 2, tokenByte: 0x42 },
+];
+const quote = (value) => "'" + String(value).replaceAll("'", "''") + "'";
+const tokenFor = (byte) => {
+  const raw = Buffer.alloc(32, byte);
+  const token = raw.toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
+  const tokenHash = crypto.createHash("sha256").update(raw).digest("hex");
+  return { token, tokenHash };
+};
+
+const statements = [];
+for (const actor of actors) {
+  statements.push(
+    "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
+      actor.id + ", " + quote(actor.username) + ", " + quote(actor.username) + ", " + quote(actor.username) + ", " +
+      "'local-smoke-only-not-a-password-hash', 'active', 0, 0, " + now + ", " + now + ")"
+  );
+}
+for (const actor of actors) {
+  statements.push(
+    "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
+      actor.id + ", " + actor.roleId + ", 'global', NULL, " + actors[0].id + ", " + now + ")"
+  );
+}
+for (const actor of actors) {
+  const session = tokenFor(actor.tokenByte);
+  statements.push(
+    "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+      actor.id + ", X'" + session.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
+  );
+  fs.writeFileSync(path.join(stateDir, actor.username + ".token"), session.token);
+}
+const expired = tokenFor(0x43);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    actors[1].id + ", X'" + expired.tokenHash + "', 0, 0, " + now + ")"
+);
+fs.writeFileSync(path.join(stateDir, "smoke-expired.token"), expired.token);
+fs.writeFileSync(path.join(stateDir, "session-fixtures.sql"), statements.join(";\n") + ";\n");
+NODE
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/session-fixtures.sql" --yes
+
 setsid npx wrangler dev \
   --local \
   --ip 127.0.0.1 \
@@ -206,6 +260,92 @@ if [[ "$same_origin_status" != "401" ]]; then
   exit 1
 fi
 
+# 使用正式 Topcoat 0.9 Cookie（__Host-session）验证本地 D1 Session、身份解析和 RBAC。
+admin_session_token="$(cat "$state_dir/smoke-admin.token")"
+member_session_token="$(cat "$state_dir/smoke-member.token")"
+expired_session_token="$(cat "$state_dir/smoke-expired.token")"
+
+admin_session_status="$(curl --silent --output "$state_dir/admin-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$admin_session_status" != "200" ]]; then
+  echo "Expected a valid local admin Session to return 200, received $admin_session_status." >&2
+  cat "$state_dir/admin-session.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/admin-session.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user.id, 910000001);
+assert.equal(body.user.username, "smoke-admin");
+assert.equal(body.user.status, "active");
+assert.equal(body.next_action, "continue");
+assert.equal(body.user.force_password_reset, false);
+assert.equal(Object.hasOwn(body.user, "password_hash"), false);
+assert.equal(Object.hasOwn(body, "token"), false);
+assert.equal(Object.hasOwn(body, "token_hash"), false);
+NODE
+
+admin_directory_status="$(curl --silent --output "$state_dir/admin-directory.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  "$base_url/api/admin/users?limit=10")"
+if [[ "$admin_directory_status" != "200" ]]; then
+  echo "Expected an authorized admin directory request to return 200, received $admin_directory_status." >&2
+  cat "$state_dir/admin-directory.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/admin-directory.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.ok(body.users.some((user) => user.username === "smoke-admin"));
+assert.ok(body.users.some((user) => user.username === "smoke-member"));
+for (const user of body.users) {
+  assert.deepEqual(
+    Object.keys(user).sort(),
+    ["created_at", "display_name", "id", "manager_id", "status", "username"].sort(),
+  );
+}
+NODE
+
+member_session_status="$(curl --silent --output "$state_dir/member-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$member_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$member_session_status" != "200" ]]; then
+  echo "Expected a valid local member Session to return 200, received $member_session_status." >&2
+  cat "$state_dir/member-session.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/member-session.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user.id, 910000002);
+assert.equal(body.user.username, "smoke-member");
+NODE
+
+member_admin_directory_status="$(curl --silent --output "$state_dir/member-admin-directory.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$member_session_token" \
+  "$base_url/api/admin/users?limit=10")"
+if [[ "$member_admin_directory_status" != "403" ]]; then
+  echo "Expected a regular member to be denied the global user directory, received $member_admin_directory_status." >&2
+  cat "$state_dir/member-admin-directory.json"
+  exit 1
+fi
+
+expired_session_status="$(curl --silent --output "$state_dir/expired-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$expired_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$expired_session_status" != "401" ]]; then
+  echo "Expected an expired local Session to return 401, received $expired_session_status." >&2
+  cat "$state_dir/expired-session.json"
+  exit 1
+fi
+! grep -Fq "smoke-member" "$state_dir/expired-session.json"
 
 node --input-type=commonjs - "$home_file" "$state_dir" <<'NODE'
 const fs = require("node:fs");
