@@ -43,6 +43,8 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
         )
         self.audit_sql = self._sql("INSERT INTO audit_logs (actor_id, action, target_type")
         self._seed_users_and_team()
+        # 每个用例从已提交的基线状态开始，避免隐式事务与 _create_account 的 BEGIN 嵌套。
+        self.db.commit()
 
     def tearDown(self):
         self.db.close()
