@@ -40,9 +40,20 @@ esac
 script_dir="$(cd "$(dirname "$0")" && pwd -P)"
 worker_dir="$(cd "$script_dir/.." && pwd -P)"
 repo_root="$(cd "$worker_dir/../.." && pwd -P)"
+case "$encrypted_file" in
+  "$repo_root/"*) die "加密备份不能存放在 Git 仓库内。" ;;
+esac
+case "$manifest_file" in
+  "$repo_root/"*) die "备份 manifest 不能存放在 Git 仓库内。" ;;
+esac
 case "$AGE_IDENTITY_FILE" in
   "$repo_root/"*) die "Age 私钥不能存放在 Git 仓库内。" ;;
 esac
+encrypted_dir="$(dirname "$encrypted_file")"
+case "$AGE_IDENTITY_FILE" in
+  "$encrypted_dir/"*) die "Age 私钥必须与备份密文分开存储。" ;;
+esac
+[[ "$encrypted_file" != "$manifest_file" ]] || die "密文和 manifest 必须是不同文件。"
 
 manifest_value() {
   local key="$1"
