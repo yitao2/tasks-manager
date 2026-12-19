@@ -325,3 +325,12 @@
 - GitHub Actions 仍未产生任何新 run；PR #17 已关闭，未合并。此尝试说明单纯由当前 GitHub 集成创建临时 PR 也无法为新 SHA 触发 Actions。
 - 当前正式分支最新已提交的管理界面修正为 `150360567d433d6652c85e614112af36c7518851`；正式 PR #1 保持 Draft。
 - 不再重复创建临时 PR 或反复关闭/打开 PR。继续按产品计划进行不依赖 CI 触发的代码审查、静态验证和独立实现；Rustfmt/Worker CI 仍必须在原生 Git push 触发后复核。
+
+
+### BLK-022 最新状态更新（2026-12-19）
+
+- 当前正式分支已推进至本批次异步请求竞态修复；具体 head 以 feature/task-lifecycle-api 当前 GitHub ref 为准。
+- 本批次只修改 JavaScript 与 smoke shell，不涉及 Rust 源码；JS 语法解析通过，新增 smoke 静态断言覆盖任务列表版本门控、管理目录版本门控及成员选项 DOM 写入前的有效性检查。
+- 当前 head 仍没有对应的 pull_request workflow run。旧 SHA 的 CI 结果不构成本批次验收证据。
+- 继续推进不依赖 CI 的审查和实现；不再创建临时 PR 尝试触发 Actions。完整 Worker/ Wrangler smoke 仍需由仓库原生 push 事件触发的 CI 验收。
+- 不执行 Cloudflare Remote Dev KDF、远程 D1 或正式部署；这些操作分别受新 SHA 单独授权和正式部署授权约束。
