@@ -658,3 +658,19 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - POC Session 过期后的 HTTP 请求实际返回 404，原 smoke 只接受 200 页面，导致本地验收失败。
 - 更新验收以确认 D1 过期记录存在、Worker 根路由仍可用，并接受端点以 200 未认证页面或 404 fail-closed 拒绝过期 Session；响应不得泄露过期用户身份。
 - 本次仅调整 POC workflow 和文档，不触发 Cloudflare 远程执行或部署。
+
+### 10.20 2026-12-19 统计分析页面接入
+
+- `/reports` 已从占位页升级为统计分析页面，分别展示个人任务状态、团队成员工作量和项目进度。
+- 数据全部来自现有正式 API：`GET /api/analytics/personal`、`GET /api/teams`、`GET /api/teams/{team_id}/analytics/workload`、`GET /api/projects`、`GET /api/projects/{project_id}/analytics/progress`。
+- 团队与项目分开聚合展示，避免同一任务在团队维度和项目维度重复计数；单个团队/项目查询失败时保留其他成功结果并显示局部错误。
+- 页面通过 DOM API 和 `textContent` 输出数据，不拼接服务端 HTML。UI smoke 新增 reports SSR 容器、API 路径与聚合入口断言。
+- 本次实现尚待最新 PR head 的 Rustfmt、Product Core、Product Worker/本地 Wrangler smoke CI 验证；真实 Session 浏览器 E2E 未完成。
+- 逾期、按时完成率、阻塞时长和周期趋势继续等待业务时区及统计窗口口径冻结，不使用 UTC 猜测。
+
+### 10.21 2026-12-19 Worker 路由发现与 POC Session smoke 修正
+
+- 最新已完成 CI head `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb` 的 Product Worker Run `50279778417` 在本地 Wrangler smoke 请求根路径时触发 Topcoat Router panic：`module path must be under module router's root`。原因是 UI 页面宏位于 `crate::ui`，不属于 `module_router!()` 所在的 `crate::app` 路由模块树。
+- 修复：将 UI 模块通过路径属性挂到 `app` 模块下，确保页面宏在 Router root 子树内被发现。代码提交 `75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`；尚待 CI 验证。
+- 同一 head 的 POC Run `50279778355` 在 Session 过期检查前失败：POC 没有定义根路径页面，旧 health check 请求 `/` 得到 404。修复为使用已存在且已通过前序 CRUD smoke 的 `/items` 路由检查 Worker 存活；同一提交 `75c8b4d`。
+- POC 远程 KDF、远程 D1 和部署 job 均被跳过；本次修复不执行 Cloudflare 远程操作。

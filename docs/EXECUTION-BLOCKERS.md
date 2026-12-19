@@ -208,7 +208,7 @@
 
 - 等级：B1（仅阻塞逾期/按时完成/周期趋势统计）
 - 阶段：P0-G
-- 现状：个人状态汇总、团队成员工作量和项目进度已接入正式 Worker API；工作台、团队和项目页面已有基础指标接入。`/reports` 路由仍为占位页，尚未聚合展示个人/团队/项目统计。统计 Spec 仍未冻结公司业务时区、默认趋势周期和最大查询窗口。
+- 现状：个人状态汇总、团队成员工作量和项目进度已接入正式 Worker API；工作台、团队和项目页面已有基础指标接入。`/reports` 已接入个人/团队/项目基础统计页面，当前实现等待最新 PR head 的 CI 验证。统计 Spec 仍未冻结公司业务时区、默认趋势周期和最大查询窗口。
 - 影响：不能正确定义“今日逾期”、按时完成日末边界、周/月趋势分桶。当前 API 不返回这些指标。
 - 可继续工作：先实现不依赖业务时区的个人状态、团队工作量和项目进度聚合页面；时间趋势与逾期指标继续等待业务时区口径冻结。
 - 方案：待用户确认公司业务时区和默认统计窗口后，补齐逾期、首次完成趋势、按时完成率和阻塞时长查询。
@@ -252,3 +252,21 @@
 - Auth Benchmark POC Run 50277502984 在前一 head 完成 native tests、Wasm Clippy/build、Rust/npm 依赖审计和 PBKDF2 Web Crypto 参考向量验证；该结果不包含 Cloudflare Workers 真实 CPU/内存数据。最新 head 对应 Run 50278776499 仍在执行。
 - 当前没有执行 Cloudflare Remote Dev KDF 测试、远程 D1 迁移或正式 Worker 部署。对新 commit 的远程 KDF 执行必须在到达门禁时单独取得用户授权。
 - 下一步：先等最新 Worker 与 POC 本地验收给出结果；POC Session 过期修复通过后，移除临时 pull_request 触发器，保留 workflow_dispatch；继续实现 /reports 聚合 UI、账号/认证 API 和管理 UI，不因 CI 排队而停止独立工作。
+
+## 2026-12-19 最新执行核查（覆盖此前旧快照）
+
+- 当前正式交付 PR：#1，Draft，未合并、未部署；分支：`feature/task-lifecycle-api`。
+- 最近一次已完成 CI 的 head：`8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb`。
+  - Product Core Run `50279778346`：success。
+  - Rustfmt Auto Fix Run `50279778308`：success。
+  - Auth Benchmark POC Run `50279778492`：success（仅本地/Was m/依赖与参考向量验证，不含 Cloudflare Workers 真实 CPU/内存测量）。
+  - Product Worker Run `50279778417`：failure，Wasm、Clippy、Topcoat artifact build 通过；本地 Wrangler smoke 请求根路径时触发 Topcoat Router panic，根因是 UI 页面模块不在 `module_router!()` 的模块树下。
+  - Rust Worker/D1 POC Run `50279778355`：failure，Rustfmt、Wasm、Clippy、依赖审计和本地 D1 migrations 通过；Session 过期检查前的 Worker 存活探针请求了不存在的 `/` 路由，返回 404。远程 KDF、远程 D1 和部署 job 均 skipped。
+- 已提交修复：
+  - `75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`：将 UI 路由模块放入 app router root；将 POC 存活探针改为 `/items`。
+  - `0d480a213c8179241be00b53b09145fa95ee41db`：实现个人/团队/项目统计分析 UI。
+  - `125ca7043291d241bd3f2301d1d4b6e2c8c01f53`：增加 reports SSR 与统计 API 的 UI smoke 断言。
+- 上述修复提交尚未取得新 head 的 CI 结果；不得提前标记 Worker、POC 或统计页面验收通过。
+- 本次 Rust 变更所在执行容器没有 `cargo`/`rustfmt` 可执行文件，因此未声称已在本地运行 `cargo fmt --all`；提交前代码按 Rustfmt 常规格式整理，必须以新 head 的 Rustfmt Auto Fix / Product Core / Product Worker CI 复核。后续应优先在具备 Rust 工具链的执行环境完成本地格式化。
+- 不执行 Cloudflare Remote Dev KDF、远程 D1 migration 或正式 Worker 部署；新 SHA 的远程 KDF 测试仍需单独授权。
+- 下一步：验证新 head 全部 CI；POC 通过后移除临时 PR 触发器；继续账号/权限管理 UI、真实认证路由（KDF 门禁内）、浏览器 E2E、安全审计、备份恢复和负载验收。
