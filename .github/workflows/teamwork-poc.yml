@@ -439,33 +439,24 @@ jobs:
           npx wrangler d1 execute DB --local --command "UPDATE poc_sessions SET expires_at_ms = 0 WHERE user_id = '42'"
           # 同一路由此前已用有效 Session B 验证身份；此处直接验证该 Session 过期后不再返回身份。
 
-          # 某些 runner 的 curl 环境仍可能对 HTTP 错误码返回 22。
-          # 只允许“退出码 22 + HTTP 404”作为预期过期拒绝，其余网络错误都必须失败。
-          set +e
-          expired_session_status="$(curl --disable --silent --show-error --output /tmp/teamwork-session-b-after-expire.html --write-out "%{http_code}" --max-time 10 \
-            --header "Cookie: $session_b" \
-            http://127.0.0.1:8788/test/session)"
-          expired_session_curl_status=$?
-          set -e
-          if [ "$expired_session_curl_status" -ne 0 ] && [ "$expired_session_curl_status" -ne 22 ]; then
-            echo "Expired Session request failed at transport level (curl=$expired_session_curl_status, http=$expired_session_status)." >&2
-            exit 1
-          fi
-          if [ "$expired_session_curl_status" -eq 22 ] && [ "$expired_session_status" != "404" ]; then
-            echo "curl returned HTTP failure status 22 for unexpected status $expired_session_status." >&2
-            exit 1
-          fi
-          if [ "$expired_session_status" = "200" ]; then
-            grep -q "无有效会话" /tmp/teamwork-session-b-after-expire.html
-          elif [ "$expired_session_status" != "404" ]; then
-            echo "Expected an expired Session to be rejected with 200/unauthenticated or 404, received $expired_session_status." >&2
-            cat /tmp/teamwork-session-b-after-expire.html
-            exit 1
-          fi
-          if grep -q "当前会话用户：42" /tmp/teamwork-session-b-after-expire.html; then
-            echo "Expired Session unexpectedly retained the authenticated user identity." >&2
-            exit 1
-          fi
+          # Node fetch 不会把 HTTP 404 当作传输异常；显式检查状态与响应内容，避免 runner curl 配置干扰。
+          SESSION_COOKIE="$session_b" node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+
+          const response = await fetch("http://127.0.0.1:8788/test/session", {
+            headers: { Cookie: process.env.SESSION_COOKIE },
+            signal: AbortSignal.timeout(10_000),
+          });
+          const body = await response.text();
+
+          console.log(`Expired Session HTTP status: ${response.status}`);
+          if (response.status === 200) {
+            assert.match(body, /无有效会话/, "过期 Session 必须呈现未认证状态");
+          } else {
+            assert.equal(response.status, 404, "过期 Session 只允许 200 未认证或 404");
+          }
+          assert.doesNotMatch(body, /当前会话用户：42/, "过期 Session 不得保留原用户身份");
+          NODE
 
           TEAMWORK_BASE_URL=http://127.0.0.1:8788 node scripts/browser-smoke.mjs
 
