@@ -288,3 +288,14 @@
 - 修复：改用已存在的 `/items` 路由作为 Worker 存活探针，并断言其页面标记。
 - 修复提交：`75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`。
 - 验收：新 head 的本地 D1 Session 过期、CRUD/并发、导出恢复和浏览器 smoke 全部通过后关闭；远程 KDF/远程 D1/部署仍不属于 PR 本地 job。
+
+
+### BLK-022：最新 PR head 未获得 GitHub Actions 新运行（等待一次用户侧 push）
+
+- 等级：B1（CI 验收通道阻塞，不是代码失败）
+- 当前 PR head：`fd26b2e22c043771afe3470cb594a985a7901685`；PR #1 仍 open + Draft。
+- 证据：最新 head 的 `fetch_commit_workflow_runs` 与 Actions runs 列表没有对应新运行；当前可见的 Product Core、Rustfmt、Product Worker、POC 结果仍全部绑定旧 head `8328fb8`。已尝试更新 PR 分支 ref、提交文档和关闭/重新打开 PR，均未产生新 Actions run。
+- 根因边界：当前 GitHub 集成可读取 Actions 运行、创建文件/commit/tree 和更新分支 ref，但没有 workflow_dispatch 写入接口；通过集成 API 更新 ref 未产生 GitHub PR synchronize 事件。不能把旧 SHA 的结果冒充当前 SHA 的验证。
+- 推荐处理：由仓库持有人从本地分支执行一次空提交并 push，触发 PR synchronize 工作流。建议 commit message：`ci: 触发当前 PR 验收`。
+- 安全边界：空提交只触发 PR CI；POC PR job 只运行本地构建、D1 与浏览器 smoke。远程 KDF、远程 D1 和正式部署仍不会由 PR 事件执行，必须另行授权和 workflow_dispatch 确认。
+- 关闭条件：当前 head 的 Product Core、Rustfmt、Product Worker 和 POC 本地验收均产生对应 run，并逐项检查结果与日志。
