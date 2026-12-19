@@ -284,13 +284,13 @@
 - 修复提交：`75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`；后续统计和管理 UI 也依赖该路由结构。
 - 验收：必须由最新 PR head 的 Product Worker 本地 Wrangler smoke 证明根页面及所有 SSR 路由正常。未取得新 head CI 前保持待验证。
 
-### BLK-021：POC Session 过期 smoke 使用不存在的根路径（代码已修复，等待 CI）
+### BLK-021：POC Session 过期 smoke 存活探针（最新 GET /items 修复待验收）
 
 - 等级：B1（POC 本地验收脚本阻塞）
-- 现象：head `8328fb8a263b3f7cc16f6d23c2cab2cdba27d4bb` 的 POC Run `50279778355` 在 Session 过期检查前请求 `http://127.0.0.1:8788/`，POC 未定义根路径页面，返回 404 并导致 `curl --fail` 退出。
-- 修复：改用已存在的 `/items` 路由作为 Worker 存活探针，并断言其页面标记。
-- 修复提交：`75c8b4db2caf6dbb2c408bea4ddb35afd01153bf`。
-- 验收：新 head 的本地 D1 Session 过期、CRUD/并发、导出恢复和浏览器 smoke 全部通过后关闭；远程 KDF/远程 D1/部署仍不属于 PR 本地 job。
+- 历史现象：旧 head `8328fb8` 请求未注册的根路径 `/` 返回 404；随后先后试过 POST `/submit`，在 CI 的直接 curl 场景中也返回 404，不能把它当作可靠的 Session 无关存活探针。
+- 当前修复：使用不携带 Cookie 的 GET `/items`。该处理函数读取本地 D1 列表，不读取 Session；检查页面标题和“当前记录数”标记，之后再单独验证已过期 Cookie 不再代表有效身份。
+- 最新修复提交：`48eef03c31c3554560ab610b2b14d314e108ce46`。此前 `4ab255e` 的 POC Run `50453635484` 在 POST `/submit` 探针处失败，尚未执行后续 Session 过期断言。
+- 验收：必须在包含 GET `/items` 的新 SHA 上通过完整 POC 本地 D1、CRUD/并发、Session 过期/撤销、导出恢复和浏览器 smoke 后关闭；远程 KDF/远程 D1/部署仍不属于 PR 本地 job。
 
 
 ### BLK-022：当前 PR head 缺少对应 GitHub Actions 运行（CI 证据阻塞）
@@ -489,16 +489,15 @@
 
 前述“待修复/待实现”状态已被后续实现覆盖。当前源码核查确认 mine_only、priority DTO、验证、SQL 和 SQLite 回归均已存在。两项转为实现完成，当前 SHA CI 仍由 BLK-022 单独跟踪；不要继续把两项列为未实现工作。
 
-### BLK-030：统计 CSV 与审计列表/导出（已实施，待 CI 验收）
+### BLK-030：统计 CSV 与审计列表/导出（核心实现及本地 Worker CI 已通过，浏览器 E2E 待完成）
 
 - 等级：B1（产品功能缺口，不需要用户决策）
 - 对照：产品主计划 ANA-06 要求授权范围 CSV 导出；ORG-08 要求登录/账号/角色/团队/项目敏感操作审计，并可按操作者/目标/时间查询；API 清单 Audit 要求 list/export 且仅授权管理员可用。
-- 当前证据：`analytics_api.rs` 仅暴露个人统计、团队工作量和项目进度三个 JSON 查询；没有 CSV 导出路由。当前正式 Worker 没有 `/api/admin/audit` 列表或 `/api/admin/audit.csv` 导出 API。虽有 `audit_logs` schema 和多个业务写入审计路径，但没有面向管理员的查询/导出能力。
-- 影响：统计页面可查看部分聚合指标，但授权用户不能下载同范围报告；系统管理员不能检索/导出组织敏感操作记录，ANA-06 / ORG-08 与 Audit API 清单未完成。
-- 实施规格：新增 [统计与审计 CSV 导出 Spec](ANALYTICS-AND-AUDIT-EXPORT-SPEC.md)，冻结 personal/team/project CSV 字段、审计过滤器和权限键、同一 SQL Scope、UTF-8 BOM / CRLF、RFC 4180 quoting、CSV 公式注入防护、5,000 行/10 MiB 上限、敏感 metadata 脱敏、导出审计和容量测试。
-- 推荐方案：三类统计 CSV 直接复用对应 JSON API 的查询和授权 predicate；审计列表与 CSV 共用同一分页/过滤查询。第一版 `audit:read` / `audit:export` 仅显式映射给 system_admin，不从页面可见性或普通用户目录权限推导。超过同步导出上限返回明确 413，不返回部分文件；第一版不依赖 R2 或付费后台任务。
-- 测试要求：个人/团队/项目 Scope、审计管理员独占、过滤边界、CSV formula injection、逗号/双引号/换行、NULL/中文/负数、BOM/CRLF/响应头、最大行数/字节限制、审计写入、错误不输出部分内容和真实浏览器下载 E2E。
-- 状态：三类统计 CSV、独立 audit:read/audit:export RBAC migration、审计列表/CSV 路由、脱敏和 CSV 编码器已实现；报表/审计管理 UI、最新 CI、本地 D1 migration 与浏览器下载验收仍待完成。无用户决策项。
+- 当前实现：三类统计 CSV（个人、团队工作量、项目进度）复用对应 JSON 查询的 Session actor 与 RBAC Scope；审计 JSON 列表与 CSV 导出使用独立 `audit:read` / `audit:export` 权限、过滤白名单、复合游标和敏感 metadata 脱敏；导出成功会追加审计事件。
+- UI：`/reports` 提供三类 CSV 下载入口；`/admin/users` 提供受权限控制的审计查询、筛选和 CSV 导出入口。CSV 编码器含 UTF-8 BOM、CRLF、RFC 4180 转义、公式注入防护和 5,000 行 / 10 MiB 上限。
+- CI 证据：commit `4ab255e` 的 Product Core Run `50453635496` 和 Product Worker Run `50453635477` 均通过；Worker job 完成格式、Wasm、Clippy、artifact build、Topcoat SSR/API smoke、D1 全量 migration 与 ledger 检查。
+- 剩余验收：真实 BusinessApi Session 下的跨 Scope CSV 下载、审计权限隔离和浏览器文件下载 E2E；容量边界需确认由现有测试矩阵覆盖。当前 PR head 后续只调整 POC smoke 与文档，尚无 48eef 的新 run。
+- 状态：核心实现和 commit `4ab255e` 的本地 Worker CI 已通过；不再登记为“未实现 API/UI”。真实认证流程仍受 BLK-001/013/004 门禁，不得将静态/未认证 smoke 当作真实员工登录验收。
 
 ### BLK-031：系统设置与安全备份恢复入口（只读 UI/API 已实施，待验收）
 
@@ -507,27 +506,37 @@
 - 当前证据：正式 Worker UI 未注册 `/admin/settings`，Worker API 没有系统状态/备份 manifest/runbook 页面所需接口，也没有导入/恢复演练登记和恢复验证工具。
 - 官方能力核查（2026-12-19）：Cloudflare D1 Time Travel 在 Workers Free 保留最近 7 天、可恢复到任意分钟；自动启用，不额外收费，但要求 D1 使用 production storage backend。旧 alpha backend 仍走 legacy snapshot backup。见 [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)。本仓库沿用 Wrangler，官方命令为 `wrangler d1 info <DB>`、`wrangler d1 time-travel info <DB>` 和 `wrangler d1 export <DB> --remote --output <FILE>`；导出期间会阻塞其他数据库请求。REST Export 需要 D1 Write 权限并需持续 polling；见 [D1 Import/Export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) 与 [D1 Export API](https://developers.cloudflare.com/api/d1/methods/export/)。
 - 已完成：新增 `crates/task-worker/scripts/backup-d1.sh`，拒绝 alpha backend/缺少 bookmark，先导出到受限临时目录，再加密并解密 SHA-256 校验，只有验证成功才保留密文与 manifest；拒绝把私钥或备份输出放入 Git 仓库，且在创建备份目录前拒绝把私钥放入备份输出目录。新增 `verify-d1-backup.sh`，可核对密文 SHA-256/字节数并流式解密核验明文 SHA-256，不落地明文；拒绝仓库内密文/manifest/私钥，并要求私钥与密文分离存储；manifest 必须严格匹配 12 个字段白名单，拒绝未知、重复、缺失或非规范字段。新增 `test-backup-d1.sh`，覆盖 production 成功控制流、alpha 和无 bookmark fail-closed、加密校验失败清理、独立核验器篡改检测、未知/重复 manifest 字段、manifest 落位失败时删除孤立密文、备份目录与私钥路径拒绝及文件名格式；已接入 Worker Product CI。
-- CI 边界：CI 当前 SHA 尚无结果，不得把 Workflow 中新增测试步骤等同于 CI 通过；mock Wrangler/Age 测试只证明脚本控制流，不替代真实 Age 和真实 D1 执行。
+- CI 证据：commit `4ab255e` 的 Product Worker Run `50453635477` 已通过正式 Worker Rustfmt、Wasm、Clippy、artifact build、mock 备份/恢复回归、真实 Wrangler 本地 D1 restore read-back、Topcoat SSR/API smoke、全量本地 migration 和 migration ledger。该 run 不属于当前 POC liveness 修复的 `48eef03` SHA。
 - 推荐方案：Free-first 两层机制：D1 Time Travel 用于最近 7 天近点恢复；受控终端用 Wrangler 导出 SQL、Age 加密后保存到 Cloudflare 账号/数据库之外的独立介质。第一版不将 Cloudflare API Token 放入 Worker，不创建 R2/Workflow/付费资源，不通过浏览器触发远程导出/恢复。
 - 恢复边界：Time Travel restore 是破坏性原地覆盖，会取消正在执行的查询/事务；生产恢复必须在独立 CLI 维护窗口执行，事先记录当前 bookmark，由操作者/复核者确认，恢复后核对 migration ledger、身份/组织/任务/通知/审计关系。SQL 备份优先导入独立 D1 做验证；切换生产绑定、创建远程 D1、远程 migration 和部署分别需要单独授权。
 - 实施规格：`docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
-- 剩余测试：用真实 Age identity 在受控环境执行加密/解密验证；本地 D1 从空库 migration、合成数据 export/import 到独立库并比对关键关系；真实 D1 production backend 与 Time Travel 检查尚未执行。
-- 状态：`/admin/settings` 只读 UI、系统状态 API、备份登记状态 API 和 Runbook API 已实现；API 只返回应用版本/commit、D1 migration ledger 名称及“manifest 未登记”状态，不读取密钥或文件、不触发远程操作。加密导出辅助脚本、独立密文核验器和仅使用 `--local` 的隔离恢复脚本及 mock 回归已接入 CI。仍待最新 SHA Worker Smoke/全量 migration 验收、真实 Age 加解密、本地 Wrangler D1 restore drill 和外部密文介质登记。远程 D1 export/restore、binding 切换和部署未执行。
+- 剩余测试：用真实 Age identity 执行加密/解密验证；以正式备份脚本从本地/受控 D1 导出完整合成业务数据，恢复到独立本地 D1 并比对用户、组织、任务、通知和审计关系；登记外部密文介质。真实 D1 production backend、Time Travel bookmark 和远程恢复均未执行。
+- 状态：`/admin/settings` 只读 UI、系统状态 API、备份登记状态 API 和 Runbook API 已实现。加密导出辅助脚本、独立密文核验器和隔离恢复脚本已接入 CI；Run `50453635477` 中真实 Wrangler 使用 `--local --persist-to` 完成合成 SQL 导入与读回，并确认明文 SQL 不保留；同一 job 的全量 D1 migration 与 ledger 通过。该恢复集成测试只 mock Age，不能替代真实 Age 密码学或完整业务数据备份导入；外部密文介质登记、production backend / Time Travel 检查仍待完成。远程 D1 export/restore、binding 切换和部署未执行。
 
-### BLK-032：我的任务列表截止日期筛选（已实施，待 CI 验收）
+### BLK-032：我的任务列表截止日期筛选（已实现，Product Core / Worker CI 通过）
 
-- 等级：B1（产品计划功能缺口，不需要用户决策）
+- 等级：B1（产品计划功能缺口；实现和 CI 验收已完成）
 - 对照：产品主计划 `/my-tasks` 明确要求状态、优先级、截止日期筛选与稳定分页。
-- 当前证据：任务列表 DTO 目前包含 team/project/assignee/mine_only/status/priority/cursor/limit，没有截止日期过滤字段；`task_list.sql` 没有 `due_date` 查询谓词；`tasks.js` 中的日期输入仅用于任务创建表单，不是列表筛选控件。
-- 影响：mine_only、优先级筛选已补齐，但用户无法按截止日期范围缩小任务列表，主计划筛选能力仍不完整。
-- 实现规格：新增 [任务列表截止日期筛选 Spec](TASK-LIST-DUE-DATE-FILTER-SPEC.md)，定义可选 `due_date_from` / `due_date_to`（`YYYY-MM-DD`，两端可独立省略，均为闭区间）；Worker 必须校验真实公历日期及 from <= to，SQL 使用参数化 `due_date >= ?` / `due_date <= ?` 与现有 mine_only/team/project/status/priority、RBAC 和游标组合。设置日期过滤后，NULL due_date 记录不匹配；两个边界均为空时保持当前语义。
-- UI：在 /my-tasks 工具栏提供“截止日期从/至”两个 date input；变更时清除旧游标并从第一页重新查询，保留请求版本门控和错误隔离。
-- 测试：无过滤、仅 from、仅 to、闭区间、边界日期、无截止日期、非法闰年/日期、from > to、与 mine_only/priority/Scope/复合游标组合，以及 SQL 参数化/跨团队隔离。
-- 当前工具链限制：需要 Rust DTO、handler、SQL 与测试变更；先在具备 Rust 2024 工具链的环境运行 `cargo fmt --all`、workspace tests、Clippy，再由当前 SHA Worker CI 验收。此项不阻塞其他独立工作。
-- 状态：DTO、日期边界验证、参数化 SQL、UI 防抖/游标重置、SQLite 组合筛选测试和 UI Smoke 已实施；当前 SHA 等待 Product Core / Worker CI 验收。无用户决策项。
+- 实现证据：`TaskListQueryBody` 已包含 `due_date_from` / `due_date_to`；handler 调用 `validate_task_list_due_date_filter`，严格校验真实公历日期、空值规范化和 from <= to，使用稳定错误码拒绝非法输入。
+- SQL：`task_list.sql` 使用参数 `?11` / `?12` 执行 `due_date >= ?11` / `due_date <= ?12`，与 mine_only、priority、status、team/project/assignee Scope 和稳定复合游标组合；启用任一边界时 NULL due_date 不匹配。
+- UI：`/my-tasks` 工具栏已有“截止日期从/至”两个 date input、清除操作和无截止日期提示；筛选变化会重置游标，并保留防抖、pending refresh 和请求版本门控。
+- 测试：纯 Rust 日期校验覆盖闰年、非法日期、空格/时间后缀和反向区间；SQLite/Python 回归覆盖仅下界、仅上界、闭区间、NULL 日期、mine_only/priority 与跨页组合；Worker smoke 断言请求参数和 UI 资产。
+- CI 证据：commit `4ab255e` 的 Product Core Run `50453635496`（Rustfmt、workspace tests、Clippy、全量 task-domain Python/SQLite tests 和 identity/RBAC migration tests）与 Product Worker Run `50453635477` 均通过。
+- 状态：BLK-032 关闭。当前 PR head `48eef03` 仅变更 POC smoke 与 README；未修改日期筛选代码。
 
 ### BLK-022 补充：同步 main 分支最新执行台账（2026-12-19）
 
 - main 在本功能分支分叉后仅新增三个文档提交：9ab1c74（Worker 验收失败记录）、b975fbe（Worker 路由/Session smoke 卡点）、cd580d3（GitHub 分支与 CI 状态）。本次将 main 当前 HEAD cd580d3a2ff892bcdca8a1590156bfbda3e18c9f 作为 PR 分支合并提交的第二父节点纳入历史。
 - 三份台账以本分支的后续完整记录为准；main 的旧 BLK-016/017 编号与当前分支已重新分配的编号不同，不复制过期状态覆盖最新卡点。
 - 合并后 PR 分支不再落后 main。PR #1 仍处于 Draft；当前 head 尚无对应 Actions check run，且完整 Worker / Wasm / Clippy / migration / Wrangler smoke 验收未取得结果，因此不得直接合并到 main。
+
+
+### BLK-022 / BLK-021 / BLK-023 当前状态更新（2026-12-19）
+
+- 当前 PR #1 仍为 open + Draft；当前 head 为 `48eef03c31c3554560ab610b2b14d314e108ce46`。
+- commit `4ab255e` 的 Product Core Run `50453635496`、Product Worker Run `50453635477` 和 Auth Benchmark POC Run `50453635479` 均通过。
+- Product Worker Run `50453635477` 通过正式 Worker Wasm、Clippy、Topcoat SSR/API 路由 smoke 和全部本地 D1 migration/ledger；Router 模块发现树风险 BLK-023 在该提交已获得实际 smoke 通过证据。当前 head 后续未更改正式 Worker 路由模块。
+- Rust Worker/D1 POC Run `50453635484` 在 `4ab255e` 通过 Rustfmt、Wasm 构建、Clippy、cargo-audit 和全量本地 D1 migration；失败发生在 Session 过期测试后新增的 POST `/submit` 存活探针返回 404，尚未运行后续过期身份断言和 D1 导出/恢复比较。
+- commit `48eef03` 已将存活探针改为无 Cookie 的 GET `/items`，该 route 只读取本地 D1 列表而不读取 Session；本次尚无该 SHA 对应的 pull_request/push Actions run，因此 BLK-021 仍待完整 POC CI 验收。
+- 当前代码集成具备 Actions 查询/重跑能力，但没有可用的 workflow_dispatch 写入通道；浏览器 GitHub 登录连接尚未完成。连接后对 `teamwork-poc.yml` 执行手动 Workflow Dispatch 时，`confirm_deploy=false`、`confirm_remote_test=false`，只运行本地验证。
+- 不创建临时 PR，不重复制造无意义提交；不执行远程 KDF、远程 D1、Cloudflare 部署或公网开放。

@@ -2,12 +2,20 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：实现已提交，待 Product Core / Worker CI 验收（BLK-032）
+> 状态：实现完成，Product Core / Worker CI 已在 commit `4ab255e` 验收通过；BLK-032 已关闭
 > 对照：产品主计划 `/my-tasks` —— 状态/优先级/截止日期筛选与稳定分页
 
-## 1. 当前缺口
+## 1. 实现状态与当前行为
 
-当前 `TaskListQueryBody` 有 team_id、project_id、assignee_id、mine_only、status、priority 和稳定复合游标字段；没有 due_date 范围参数。当前 `task_list.sql` 返回 `due_date` 供展示，但没有依据它过滤。现有 `tasks.js` 的 `due_date` input 是任务创建表单字段，不是列表筛选控件。因此列表不能按截止日期筛选。
+本 Spec 定义的截止日期筛选已实现并通过产品核心与正式 Worker CI（commit `4ab255e`；Product Core Run `50453635496`、Product Worker Run `50453635477`）。
+
+- `TaskListQueryBody` 接收 `due_date_from` / `due_date_to` 两个独立可选字段。
+- Handler 在查询前校验真实公历日期、空字符串规范化和 from <= to；非法输入返回稳定 400，不执行 D1 查询。
+- `task_list.sql` 使用固定参数位 `?11` / `?12` 作闭区间过滤，并保留现有 RBAC Scope、mine_only、priority、状态和复合游标条件。
+- 列表工具栏有两个 date input、清除操作及 NULL 截止日期提示；日期变更清除游标并由现有 request-version/pending-refresh 机制保护。
+- Rust 单元测试、SQLite/Python 组合查询测试和 UI Smoke 断言已提交；Product Core 完整工作区与迁移测试以及 Product Worker Smoke 已在 commit `4ab255e` 通过。
+
+当前 PR head `48eef03` 后续只修改 POC Session smoke 探针与 README，没有修改本功能代码。真实员工 Session 下的全流程浏览器验收仍属于认证 E2E 发布门禁，不再作为 BLK-032 的未实现事项。
 
 ## 2. API 契约
 
@@ -105,13 +113,13 @@ AND (?12 IS NULL OR t.due_date <= ?12)
 - 无截止日期结果说明可见。
 - 同源无 Session 仍返回 401；恶意 Origin 写入拒绝仍保持 403。
 
-## 6. 实施门禁
+## 6. 实施与验收证据
 
-1. 修改 DTO、handler 验证与 SQL 参数绑定。
-2. 增加纯函数真实公历日期校验单测。
-3. 增加 SQLite 查询测试并保留现有 mine_only/priority/Scope/游标矩阵。
-4. 更新 `tasks.js` date range controls 与请求状态管理。
-5. 更新 `ui-smoke.sh` 静态/路由探针。
-6. Rust 文件提交前运行 `cargo fmt --all`、workspace tests、Clippy；随后以最新 SHA 运行 Product Core、Worker/Wasm 和完整 Wrangler smoke。
+1. [x] DTO 与 handler 验证真实公历日期、空值规范化和 from <= to。
+2. [x] SQL 参数位 `?11` / `?12` 使用参数绑定，不拼接用户输入。
+3. [x] SQLite/Python 查询回归覆盖日期边界、NULL、mine_only、priority、Scope 与复合游标。
+4. [x] UI 双日期控件、清除按钮、筛选变化重置 cursor 与旧响应防覆盖。
+5. [x] Worker UI Smoke 静态断言覆盖日期控件和请求参数。
+6. [x] commit `4ab255e` 的 Product Core Run `50453635496` 与 Product Worker Run `50453635477` 全部通过。
 
-本 Spec 定义的 DTO、真实公历日期验证、参数化 SQL、截止日期 UI、防抖与游标重置、SQLite 组合筛选测试和 UI Smoke 已实现并提交。仍须由最新 SHA 的 Rustfmt、Workspace 测试、Clippy、Worker Wasm 与 Wrangler Smoke 完成验收；任何 CI 失败均按具体步骤修复，不以代码存在代替验收。
+本功能实现和相应 CI 门禁已通过，BLK-032 关闭。当前 PR head `48eef03` 尚未获得新的 POC Actions run，但该 head 未更改本功能代码。真实业务用户登录后的浏览器全流程验证仍由认证与发布级 E2E 门禁跟踪。
