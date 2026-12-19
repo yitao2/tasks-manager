@@ -50,6 +50,50 @@ fi
 grep -Fq "TeamWork" "$home_file"
 grep -Fq "工作台" "$home_file"
 grep -Fq "认证验收进行中" "$home_file"
+
+# API route discovery must register every module under app::module_router.
+# An unauthenticated request should reach the handler and fail with 401, not 404.
+for api_path in \
+  /api/teams \
+  /api/projects \
+  /api/analytics/personal \
+  /api/notifications \
+  /api/notifications/unread-count; do
+  api_status="$(curl --silent --output "$state_dir/api-probe.json" --write-out "%{http_code}" "$base_url$api_path")"
+  if [[ "$api_status" != "401" ]]; then
+    echo "Expected unauthenticated API $api_path to return 401, received $api_status." >&2
+    cat "$state_dir/api-probe.json"
+    exit 1
+  fi
+done
+
+for api_path in /api/tasks/query /api/notifications/read; do
+  api_status="$(curl --silent --output "$state_dir/api-probe.json" --write-out "%{http_code}" \
+    --request POST \
+    --header "Origin: $base_url" \
+    --header "Sec-Fetch-Site: same-origin" \
+    --header "Content-Type: application/json" \
+    --data '{}' \
+    "$base_url$api_path")"
+  if [[ "$api_status" != "401" ]]; then
+    echo "Expected unauthenticated API $api_path to return 401, received $api_status." >&2
+    cat "$state_dir/api-probe.json"
+    exit 1
+  fi
+done
+
+manager_api_status="$(curl --silent --output "$state_dir/api-probe.json" --write-out "%{http_code}" \
+  --request PATCH \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"manager_id":null,"clear_manager":true,"reason":"smoke"}' \
+  "$base_url/api/users/1/manager")"
+if [[ "$manager_api_status" != "401" ]]; then
+  echo "Expected unauthenticated manager API to return 401, received $manager_api_status." >&2
+  cat "$state_dir/api-probe.json"
+  exit 1
+fi
 curl --silent --show-error --fail "$base_url/my-tasks" -o "$state_dir/my-tasks.html"
 curl --silent --show-error --fail "$base_url/reports" -o "$state_dir/reports.html"
 curl --silent --show-error --fail "$base_url/admin/users" -o "$state_dir/admin-users.html"

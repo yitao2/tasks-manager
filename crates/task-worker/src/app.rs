@@ -17,6 +17,22 @@ use web_time::{SystemTime, UNIX_EPOCH};
 #[path = "ui.rs"]
 pub mod ui;
 
+/// 个人、团队和项目统计 API 路由。
+#[path = "analytics_api.rs"]
+pub mod analytics_api;
+/// 站内通知 API 路由。
+#[path = "notification_api.rs"]
+pub mod notification_api;
+/// 团队、项目、成员目录和直属上级 API 路由。
+#[path = "organization_api.rs"]
+pub mod organization_api;
+/// 任务状态、进度和列表查询 API 路由。
+#[path = "task_api.rs"]
+pub mod task_api;
+/// 任务详情、事件与进度历史 API 路由。
+#[path = "task_read_api.rs"]
+pub mod task_read_api;
+
 use crate::{
     authorization_repository::D1AuthorizationRepository,
     delegation_repository::D1DelegationRepository,
