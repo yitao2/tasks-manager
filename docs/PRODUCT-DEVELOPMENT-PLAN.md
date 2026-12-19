@@ -858,3 +858,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - SQLite 回归已包含本人创建/本人负责语义、排除仅团队可见的他人任务、urgent/high/normal/low 四值、mine_only + priority 与稳定复合游标组合；Worker UI smoke 有前端控件和请求参数断言。
 - BLK-024/025 更正为实现完成、待最新 SHA CI 验收。该项仍受 BLK-022 Actions 触发/当前 SHA 证据约束；不能据此声称完整 Worker/Wrangler 已运行。
 - 同一复核发现 /my-tasks 主计划仍要求截止日期筛选，但当前 DTO/SQL 没有 due_date 范围过滤，tasks.js 的日期输入仅为任务创建表单。新增 BLK-032：服务端参数化 due_date_from/due_date_to 闭区间、真实公历校验、UI 双日期控件与组合分页测试。
+
+### 10.19 2026-12-19 任务负责人 Scope 与直属上级变更原因卡点校准
+
+- 复核当前 `task_policy.rs` 后确认 BLK-026 已在代码层修复：进度更新与状态变更统一调用 `can_assignee_update_task`，project task 必须同时满足 active team/project membership，team task 只要求 active team membership，并继续校验 Review 状态与 `task:update:own`。
+- `task_policy.rs` 单测覆盖 project member inactive、team member inactive、team task scope、Review 限制和无自身更新权限等组合。
+- 复核 `ManagerChangeService` 与 Worker API 后确认 BLK-027 已实现：实际汇报关系变化要求非空 reason，服务端 trim 后按 UTF-8 bytes 限制 500；HTTP 映射稳定错误码；应用层单测覆盖 None/空/空白、正好 500、501 与多字节边界。
+- BLK-026/027 更正为实现完成、待最新 SHA Rust/Worker CI；不再将二者列为代码待修复。Rust 本轮未修改，未运行未经验证的 Rust 工具链。
