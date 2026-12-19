@@ -640,3 +640,19 @@ Commit message：
 - 当前执行容器没有 `cargo`/`rustfmt`，没有声称已本地运行 `cargo fmt --all`；Rust 改动必须由最新 head 的 Rustfmt Auto Fix、Product Core 和 Product Worker CI 复核。后续优先切换到具备 Rust 工具链的执行环境进行本地格式化。
 - 账号创建、登录、登出、首次改密仍受 Workers KDF 远程性能门禁约束。新 SHA 的远程 KDF 运行需再次取得用户明确授权；本轮未执行远程 KDF、远程 D1 或 Cloudflare 部署。
 - 下一步：触发并跟踪当前 PR head 的完整 CI；修复后复验 Worker SSR 与 POC D1；POC 本地验收通过后移除临时 `pull_request` 触发器；随后补齐账号列表/创建闭环、真实认证 API、浏览器 E2E、权限与安全矩阵、备份恢复及 20–100 人负载验收。
+
+
+### 10.20 2026-12-19 最新 PR CI 触发阻塞
+
+- 当前分支代码和文档已推进至最新 PR head（以 PR #1 页面显示为准）；PR 仍 Draft、未合并。
+- GitHub Actions 目前只有旧 head `8328fb8` 的 CI 结果；新 head 没有对应 Product Core、Rustfmt、Product Worker 或 POC run。已尝试通过集成 API 更新分支、提交文档和关闭/重新打开 PR，均未触发新 Actions。
+- 当前 GitHub 连接可执行仓库内容和分支 ref 写入、读取 Actions，但没有 Actions workflow_dispatch 写入能力；不能用旧 SHA 结果代替新代码验收。
+- 为避免进一步盲目修改未验证代码，需要仓库持有人从本地分支推送一次空提交：`ci: 触发当前 PR 验收`。命令：
+  ```bash
+  git fetch origin
+  git checkout feature/task-lifecycle-api
+  git pull --ff-only
+  git commit --allow-empty -m "ci: 触发当前 PR 验收"
+  git push origin feature/task-lifecycle-api
+  ```
+- 该 push 仅触发 PR CI；POC PR job 不执行远程 KDF、远程 D1 或正式部署。此后可继续自动读取并修复 CI 结果。
