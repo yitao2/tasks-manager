@@ -11,14 +11,22 @@ trap 'rm -rf -- "$test_root"' EXIT
 
 real_npx="$(command -v npx)"
 [[ -x "$real_npx" ]]
-source_persist="$test_root/source-persist"
+source_worker="$test_root/source-worker"
+restore_worker="$test_root/restore-worker"
 backup_dir="$test_root/backups"
 restore_tmp="$test_root/restores"
 mock_bin="$test_root/mock-bin"
-mkdir -p "$source_persist" "$backup_dir" "$restore_tmp" "$mock_bin"
+mkdir -p "$source_worker" "$restore_worker" "$backup_dir" "$restore_tmp" "$mock_bin"
 
-# 所有数据操作都使用 Wrangler --local；mock 只模拟备份脚本的远程元数据接口。
-# 备份导出则映射到源本地 D1，恢复导入则映射到另一个独立本地 persist store。
+# 每个临时工作目录拥有独立 .wrangler 状态，避免复用正式项目的本地 D1。
+# Wrangler D1 export 不支持 --persist-to；隔离方式因此采用独立 cwd。
+for isolated_worker in "$source_worker" "$restore_worker"; do
+  cp -- "$worker_dir/wrangler.jsonc" "$isolated_worker/wrangler.jsonc"
+  cp -- "$worker_dir/package.json" "$isolated_worker/package.json"
+  ln -s "$worker_dir/node_modules" "$isolated_worker/node_modules"
+done
+cp -a "$worker_dir/migrations" "$source_worker/migrations"
+
 fixture_sql="$test_root/fixture.sql"
 cat >"$fixture_sql" <<'SQL'
 CREATE TABLE backup_restore_fixture (
@@ -30,8 +38,8 @@ INSERT INTO backup_restore_fixture (id, marker) VALUES
     (2, '真实本地 D1 加密备份恢复验证');
 SQL
 
-"$real_npx" --no-install wrangler d1 migrations apply DB --local --persist-to "$source_persist"
-"$real_npx" --no-install wrangler d1 execute DB --local --persist-to "$source_persist" --file "$fixture_sql" --yes
+(cd "$source_worker" && "$real_npx" --no-install wrangler d1 migrations apply DB --local --yes)
+(cd "$source_worker" && "$real_npx" --no-install wrangler d1 execute DB --local --file "$fixture_sql" --yes)
 
 identity="$test_root/identity.key"
 age-keygen -o "$identity" >/dev/null 2>&1
@@ -74,7 +82,7 @@ case "$2" in
       esac
     done
     [[ "$remote" -eq 1 && -n "$output" ]]
-    "$REAL_NPX" --no-install wrangler d1 export DB --local --persist-to "$SOURCE_PERSIST" --output "$output" --skip-confirmation
+    (cd "$SOURCE_WORKER" && "$REAL_NPX" --no-install wrangler d1 export DB --local --output "$output" --skip-confirmation)
     ;;
   execute)
     [[ "$3" == "$TEST_DATABASE" ]]
@@ -94,11 +102,11 @@ case "$2" in
         *) printf 'Unexpected execute argument: %s\n' "$1" >&2; exit 23 ;;
       esac
     done
-    [[ "$local_count" -eq 1 && -n "$persist_dir" ]]
+    [[ "$local_count" -eq 1 && -n "$persist_dir" && -d "$persist_dir" ]]
     if [[ -n "$sql_file" ]]; then
-      "$REAL_NPX" --no-install wrangler d1 execute DB --local --persist-to "$persist_dir" --file "$sql_file" --yes
+      (cd "$RESTORE_WORKER" && "$REAL_NPX" --no-install wrangler d1 execute DB --local --file "$sql_file" --yes)
     elif [[ -n "$sql_command" ]]; then
-      "$REAL_NPX" --no-install wrangler d1 execute DB --local --persist-to "$persist_dir" --command "$sql_command" --json
+      (cd "$RESTORE_WORKER" && "$REAL_NPX" --no-install wrangler d1 execute DB --local --command "$sql_command" --json)
     else
       printf 'Expected local file import or query.\n' >&2
       exit 24
@@ -113,14 +121,16 @@ MOCK_NPX
 chmod 700 "$mock_bin/npx"
 
 export REAL_NPX="$real_npx"
-export SOURCE_PERSIST="$source_persist"
+export SOURCE_WORKER="$source_worker"
+export RESTORE_WORKER="$restore_worker"
 export TEST_DATABASE="teamwork-local-test"
 backup_log="$test_root/backup.log"
 restore_log="$test_root/restore.log"
 
 PATH="$mock_bin:$PATH" \
   REAL_NPX="$real_npx" \
-  SOURCE_PERSIST="$source_persist" \
+  SOURCE_WORKER="$source_worker" \
+  RESTORE_WORKER="$restore_worker" \
   TEST_DATABASE="teamwork-local-test" \
   AGE_RECIPIENT="$recipient" \
   AGE_IDENTITY_FILE="$identity" \
@@ -139,7 +149,8 @@ grep -q '^d1_backend=production$' "$manifest_file"
 
 PATH="$mock_bin:$PATH" \
   REAL_NPX="$real_npx" \
-  SOURCE_PERSIST="$source_persist" \
+  SOURCE_WORKER="$source_worker" \
+  RESTORE_WORKER="$restore_worker" \
   TEST_DATABASE="teamwork-local-test" \
   AGE_IDENTITY_FILE="$identity" \
   RESTORE_TMPDIR="$restore_tmp" \
@@ -151,9 +162,9 @@ restored_dir="$(sed -n 's/^本地恢复演练完成，数据目录保留：//p' 
 [[ ! -e "$restored_dir/restore.sql" ]]
 
 snapshot() {
-  local persist_dir="$1"
-  "$real_npx" --no-install wrangler d1 execute DB --local --persist-to "$persist_dir" \
-    --command 'SELECT id, marker FROM backup_restore_fixture ORDER BY id' --json |
+  local cwd="$1"
+  (cd "$cwd" && "$real_npx" --no-install wrangler d1 execute DB --local \
+    --command 'SELECT id, marker FROM backup_restore_fixture ORDER BY id' --json) |
     node -e '
       let input = "";
       process.stdin.on("data", (chunk) => input += chunk);
@@ -166,8 +177,8 @@ snapshot() {
     '
 }
 
-source_snapshot="$(snapshot "$source_persist")"
-restored_snapshot="$(snapshot "$restored_dir/d1-persist")"
+source_snapshot="$(snapshot "$source_worker")"
+restored_snapshot="$(snapshot "$restore_worker")"
 [[ "$source_snapshot" == "$restored_snapshot" ]] || {
   printf 'Local D1 backup round-trip mismatch.\nSource: %s\nRestored: %s\n' "$source_snapshot" "$restored_snapshot" >&2
   exit 30
@@ -190,4 +201,4 @@ if AGE_IDENTITY_FILE="$wrong_identity" bash "$script_dir/verify-d1-backup.sh" "$
 fi
 
 printf 'Real Age + real Wrangler local D1 encrypted backup/restore round-trip: PASS\n'
-printf 'Both D1 export/import paths are mapped to isolated --local stores; no remote Cloudflare command is executed.\n'
+printf 'Source and restore use separate temporary Worker cwd stores; no remote Cloudflare command is executed.\n'
