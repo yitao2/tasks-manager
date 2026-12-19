@@ -441,7 +441,7 @@ jobs:
 
           # 过期 Session 允许返回 200 未认证页或 404；不使用 curl --fail，否则会把预期 404 当成测试命令失败。
           expired_session_body=/tmp/teamwork-session-expired.html
-          expired_session_status="$(curl --silent --show-error --max-time 10 \
+          expired_session_status="$(curl --disable --silent --show-error --max-time 10 \
             --output "$expired_session_body" \
             --write-out "%{http_code}" \
             --header "Cookie: $session_b" \
