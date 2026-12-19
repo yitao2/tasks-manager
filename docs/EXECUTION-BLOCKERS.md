@@ -400,3 +400,12 @@
 - /admin/users 初始化原先将权限、团队、项目、代理记录请求绑定在 Promise.all；任一失败会阻断所有管理模块。
 - 已改为独立加载和局部错误提示；权限加载失败时前端清空权限快照并默认不显示可授权操作，服务端仍是最终 RBAC 边界。
 - JS V8 语法解析与静态断言待本轮提交后复核；当前 SHA 尚无 Worker/Wrangler smoke。无 Rust 修改、无远程 KDF/D1、无 Cloudflare 部署。
+
+### BLK-025：我的任务页面缺少优先级服务端筛选（待实现）
+
+- 等级：B1（页面交付与查询契约不完整）
+- 发现：产品主计划要求 `/my-tasks` 支持状态、优先级、截止日期筛选；当前页面只有状态、团队和项目筛选，`task_list.sql` 与正式 Worker 查询 DTO 也没有 priority 条件。
+- 修复方向：在任务列表请求 DTO、应用服务/仓储绑定和 SQL 查询中增加受白名单约束的 priority 过滤；保持服务端过滤，并与 `mine_only`、team/project/status、复合游标组合。不能只在当前页或浏览器分页结果中过滤。
+- 测试要求：urgent/high/normal/low 四种合法值、非法值拒绝、空值不过滤、与 mine_only/团队/项目/状态组合，以及游标分页稳定性。
+- 依赖：与 BLK-024 同属任务列表查询契约升级；Rust 实现必须在具备 Rust 工具链的环境执行 `cargo fmt --all` 后提交，并运行 workspace tests/Clippy/Worker CI。
+- 当前不阻塞其他 UI、认证设计和测试工作；不得宣称优先级筛选已交付。
