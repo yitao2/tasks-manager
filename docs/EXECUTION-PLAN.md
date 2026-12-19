@@ -969,3 +969,12 @@ Commit message：
 - PR #1 仍为 Draft；GitHub 返回 mergeable=false。同步 main 只解决分支 behind 问题，不代表自动解决 PR 内容冲突或满足发布验收。继续核查 PR 状态与完整 Actions checks。
 - 已有正式产品 CI 证据仍对应业务代码 SHA `b7925d3`：Product Core Run #307（`50459205062`）与 Product Worker Run #283（`50459205013`）通过；后续 `cfc9d144` 是认证 Spec 文档校准，`1c55f718` 是 POC workflow 修复，尚未改变正式业务 Rust/API 源码。
 - 后续顺序：先完成并审阅 Run #116；同步检查当前 PR checks/mergeability；再按认证 Spec 推进无需 KDF 的账号生命周期基础，但不得擅自推导尚未冻结的账号禁用/重置权限键；随后继续真实 Session 本地 E2E、备份/恢复与容量验收。远程 KDF、远程 D1、部署和公网开放仍单独授权。
+
+## 2026-12-19 持续执行记录：本地 Session E2E 与 Age 集成
+
+- 新增正式 Worker `ui-smoke.sh` 本地 Session/RBAC E2E：临时 Wrangler D1 应用全部迁移后写入管理员与成员合成用户、有效 Session 和过期 Session；通过 `__Host-session` Cookie 验证当前 Session API、管理员账号目录授权、普通成员拒绝全局目录、过期 Session 拒绝，以及响应无 password/token/hash 字段。实现提交 `533376767c7355876757859ac0ef39b2aed35f02`。
+- 首轮 Worker Run #284（`50461383456`）已通过 Rustfmt、Wasm、Clippy、backup/restore mock tests 和 Worker artifact build，Smoke 因 Wrangler 4.142 不支持 `d1 migrations apply --force` 失败。移除不支持参数的提交 `95abbfe38812006c94e4abc69ace89ba74580cd8` 已推送，Worker Run #287（`50461846621`）排队中；只有 #287 本地 D1 / SSR / Session / migration 全部通过才接受 E2E。
+- 新增 `test-backup-d1-age.sh`，使用一次性真实 Age 私钥/收件人跑完整加密、摘要校验、错误密钥与篡改拒绝、解密并恢复合成 SQL 到受限本地 D1 mock adapter；CI 新增 age 安装与回归步骤。Run #286（`50461627858`）该真实 Age 步骤已通过，整个 Worker workflow 仍未完成。它不代表生产 D1 备份或远程恢复。
+- POC Run #116（`50460856956`）在本地迁移后，过期 Session HTTP smoke 因 curl 对 404 返回 exit 22 而失败；后续 browser smoke、D1 export/restore 未运行。现已将该请求改用 Node Fetch 显式读取 HTTP status/body，提交 `8ea931ee6a160473c93be5b61913f431868edfd3`，POC Run #117（`50461853349`）正在执行。BLK-021 保持打开，直到浏览器与 D1 roundtrip 均通过。
+- Product Core Run #310（`50461846556`）在修正提交 `95abbfe` 上已成功；workspace fmt/tests/Clippy、task transaction、identity/session schema、org/RBAC/audit migrations 均通过。
+- 目前分支仍以 main 为祖先且 behind 0，PR #1 仍 Draft。远程 KDF、远程 D1、部署、公网开放均未执行。
