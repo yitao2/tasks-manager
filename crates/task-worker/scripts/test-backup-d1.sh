@@ -146,7 +146,16 @@ if PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$
   exit 1
 fi
 
-# 密文被改动时，独立 verifier 必须在解密前拒绝。
+# 未知 manifest 字段也必须被拒绝。
+unknown_manifest="$test_root/unknown.manifest.txt"
+cp -- "$manifest_file" "$unknown_manifest"
+printf 'unexpected_field=value\n' >>"$unknown_manifest"
+if PATH="$mock_bin:$PATH" AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$encrypted_file" "$unknown_manifest" >"$test_root/unknown.log" 2>&1; then
+  printf 'Expected unknown manifest fields to be rejected.\n' >&2
+  exit 1
+fi
+
+# 密文被改动时，独立 verifier 必须在解密前拒绝.
 corrupt_file="$test_root/corrupt.sql.age"
 cp -- "$encrypted_file" "$corrupt_file"
 printf 'tamper' >>"$corrupt_file"
