@@ -978,3 +978,12 @@ Commit message：
 - POC Run #116（`50460856956`）在本地迁移后，过期 Session HTTP smoke 因 curl 对 404 返回 exit 22 而失败；后续 browser smoke、D1 export/restore 未运行。现已将该请求改用 Node Fetch 显式读取 HTTP status/body，提交 `8ea931ee6a160473c93be5b61913f431868edfd3`，POC Run #117（`50461853349`）正在执行。BLK-021 保持打开，直到浏览器与 D1 roundtrip 均通过。
 - Product Core Run #310（`50461846556`）在修正提交 `95abbfe` 上已成功；workspace fmt/tests/Clippy、task transaction、identity/session schema、org/RBAC/audit migrations 均通过。
 - 目前分支仍以 main 为祖先且 behind 0，PR #1 仍 Draft。远程 KDF、远程 D1、部署、公网开放均未执行。
+
+## 2026-12-19 执行记录：Worker Run 288 全绿与 POC Session 断言修复
+
+- Product Worker Run #288（`50462200937`，SHA `ce21e57f4e082f72d3a49c6003ccc6b6be9133d3`）完整成功：Rustfmt、Wasm、Clippy、Worker artifact、真实 Age 加密验证、mock Wrangler 的 Age restore rehearsal、真实 Wrangler local D1 restore/read-back、Topcoat SSR/API smoke、全量 migrations 与 ledger 均通过。
+- 本地认证 Session/RBAC E2E 已在 #288 的 `ui-smoke.sh` 完整通过：应用全部 migration 后创建合成 admin/member 和有效/过期 Session，使用 Topcoat Cookie 验证身份读取、管理员目录 200、普通成员目录 403、过期 Session 401、敏感字段不回传。这只证明 Worker 本地 D1 认证查询与目录授权路径，不证明生产登录/密码 KDF/Session 签发。
+- Product Core Run #311（`50462200946`，SHA `ce21e57`）成功，workspace fmt/tests/Clippy 以及任务事务、Identity/Session schema、Organization/RBAC/Audit migrations 核验全部通过。
+- POC Run #117（`50461853349`）再次在 Session smoke 失败。日志中的 curl exit22 来自旧 Session Token / 并发轮换旧 Token / 登出后 Token 的既有断言仍使用 `curl --fail`，不是新 Node Fetch 过期 Session 探针。已将所有失效 Session 情况统一为 Node Fetch helper，允许明确的 200 未认证或 404，且禁止响应体出现当前用户身份；提交 `481b0256fb25030527712e44e6e22a0b8af75359`，POC Run #118（`50462545996`）运行中。
+- 新增真实 Age + 真实 Wrangler local D1 集成脚本 `test-backup-d1-wrangler-age.sh`：合成数据经隔离 local D1 导出、Age 加密、解密、导入另一隔离 local D1，比较恢复前后数据，并检查篡改密文/错误身份拒绝。远程 metadata adapter 受限 mock，实际 D1 export/import 命令严格映射为 Wrangler `--local`。CI 触发提交 `bc9038e24828acfc176ee9886f6554c8dce5087a`，Worker Run #289（`50462222641`）运行中。
+- 分支仍相对 main behind 0，PR #1 Open + Draft。未做生产 KDF、远程 D1、部署或公网开放。
