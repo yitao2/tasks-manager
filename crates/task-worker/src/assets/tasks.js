@@ -1629,10 +1629,12 @@ if (adminManagement) {
     const available = choices.filter(([, , permission]) =>
       admin || (permission != null && permissionFor(permission, scopeType, scopeId))
     );
-    fillOptions(roleKey, available, (item) => item[1]);
-    for (const option of roleKey.options) {
-      const choice = available.find((item) => item[0] === option.value);
-      if (choice) option.textContent = choice[1];
+    roleKey.replaceChildren();
+    for (const [value, label] of available) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      roleKey.append(option);
     }
     roleGrantButton.disabled = available.length === 0 || !roleTargetUser.value;
     roleRevokeButton.disabled = available.length === 0 || !roleTargetUser.value;
@@ -1697,7 +1699,13 @@ if (adminManagement) {
       && delegable.has(grant.permission_key)
       && permissionFor(delegationKey, scopeType, scopeId)
     );
-    fillOptions(delegationPermission, available, (grant) => grant.permission_key);
+    delegationPermission.replaceChildren();
+    for (const grant of available) {
+      const option = document.createElement("option");
+      option.value = grant.permission_key;
+      option.textContent = grant.permission_key;
+      delegationPermission.append(option);
+    }
     if (available.length === 0) {
       managementStatus(delegationMessage, "当前资源范围没有可委派的直接权限，或缺少 permission:delegate 授权。", "warning");
     } else {
@@ -1709,21 +1717,28 @@ if (adminManagement) {
     fillOptions(resourceSelect, resourcesFor(scopeType), (resource) => resource.name);
   }
 
-  function refreshManagerTargets() {
+  function updateManagerChoices() {
+    const selectedTarget = Number(managerTargetUser.value);
+    for (const option of managerNewManager.options) {
+      option.disabled = Boolean(option.value) && Number(option.value) === selectedTarget;
+    }
+  }
+
+  async function refreshManagerTargets() {
     if (!managerScopeId.value) return;
-    loadScopedMembers("team", managerScopeId.value, managerTargetUser, managerNewManager)
-      .then((members) => {
-        const selectedTarget = Number(managerTargetUser.value);
-        for (const option of managerNewManager.options) {
-          if (option.value && Number(option.value) === selectedTarget) option.disabled = true;
-          else option.disabled = false;
-        }
-      })
-      .catch((error) => managementStatus(
+    try {
+      const members = await loadScopedMembers("team", managerScopeId.value, managerTargetUser, managerNewManager);
+      if (members.length === 0) {
+        managementStatus(managerMessage, "当前团队没有可调整的成员。", "warning");
+      }
+      updateManagerChoices();
+    } catch (error) {
+      managementStatus(
         managerMessage,
         error instanceof Error ? error.message : "成员列表加载失败。",
         "error",
-      ));
+      );
+    }
   }
 
   async function renderDelegations() {
@@ -1884,7 +1899,7 @@ if (adminManagement) {
   });
 
   managerScopeId.addEventListener("change", refreshManagerTargets);
-  managerTargetUser.addEventListener("change", refreshManagerTargets);
+  managerTargetUser.addEventListener("change", updateManagerChoices);
   document.querySelector("#manager-change-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
