@@ -778,3 +778,8 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 当前关键未完成项仍包括：BLK-024 我的任务服务端 mine_only 过滤、服务端优先级筛选、正式认证与账号生命周期 API、最新 Worker/POC CI、浏览器 E2E、安全审计、备份恢复和负载验收。
 - 当前分支仍为 Draft PR #1；没有合并、Cloudflare 部署、远程 D1 迁移或新 SHA 远程 KDF 执行。
 
+### 10.33 2026-12-19 管理页面部分失败恢复
+
+- 复核 /admin/users 初始化流程，发现权限、团队、项目、代理记录四类请求使用单个 Promise.all；任一接口失败会中断整个初始化，导致其他可用管理模块也无法使用。
+- 改为 Promise.allSettled 独立加载四类数据；权限、团队、项目和代理记录分别设置安全的空状态及错误提示。可用模块继续初始化，失败模块显示局部告警；权限写操作仍由服务端按 Session/RBAC 复核。
+- UI smoke 增加四类请求独立处理和部分加载提示断言。当前仅完成代码及静态断言，尚待最新 SHA 的 Wrangler Worker smoke 与真实 Session 浏览器 E2E。
