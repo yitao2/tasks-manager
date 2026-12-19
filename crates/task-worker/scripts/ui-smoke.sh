@@ -123,6 +123,25 @@ statements.push(
 );
 fs.writeFileSync(path.join(stateDir, "smoke-browser-admin.token"), browserAdminSession.token);
 
+// 独立成员浏览器 Session 不参与后续 admin-disable/enable 测试，专门验证通知收件人隔离。
+const browserMemberActor = {
+  id: 910000004,
+  username: "smoke-browser-member",
+};
+statements.push(
+  "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
+    browserMemberActor.id + ", '" + browserMemberActor.username + "', '" + browserMemberActor.username +
+    "', '通知隔离测试成员', 'local-smoke-only-not-a-password-hash', 'active', 0, 0, " + now + ", " + now + ")",
+  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
+    browserMemberActor.id + ", 2, 'global', NULL, " + actors[0].id + ", " + now + ")",
+);
+const browserMemberSession = tokenFor(0x47);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    browserMemberActor.id + ", X'" + browserMemberSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
+);
+fs.writeFileSync(path.join(stateDir, "smoke-browser-member.token"), browserMemberSession.token);
+
 const expired = tokenFor(0x43);
 statements.push(
   "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
@@ -897,9 +916,10 @@ for route in /my-tasks /teams /projects /notifications /admin/users /reports /ad
 done
 
 browser_admin_token="$(cat "$state_dir/smoke-browser-admin.token")"
+browser_member_token="$(cat "$state_dir/smoke-browser-member.token")"
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 browser_base_url="http://localhost:${port}"
-node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token"
+node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token"
 
 echo "Topcoat SSR routes, hashed CSS/JS assets and authenticated browser logout passed local Wrangler smoke tests."

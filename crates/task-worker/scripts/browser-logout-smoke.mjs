@@ -2,10 +2,29 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
-const [baseUrl, adminToken] = process.argv.slice(2);
+const [baseUrl, adminToken, memberToken] = process.argv.slice(2);
 assert.ok(baseUrl, "必须传入本地 Wrangler Worker URL");
 assert.ok(adminToken, "必须传入仅供本地 smoke 的管理员 Session Token");
+assert.ok(memberToken, "必须传入独立的成员通知隔离 Session Token");
 assert.equal(new URL(baseUrl).hostname, "localhost", "浏览器 smoke 必须使用 Secure Cookie 可信的 localhost origin");
+
+async function seedSessionCookie(context, page, token, identity) {
+  const cdp = await context.newCDPSession(page);
+  const result = await cdp.send("Network.setCookie", {
+    name: "__Host-session",
+    value: token,
+    url: baseUrl,
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+  });
+  await cdp.detach();
+  assert.equal(result.success, true, `Chromium 必须接受${identity}的 Secure __Host-session Cookie`);
+  assert.ok(
+    (await context.cookies(baseUrl)).some((cookie) => cookie.name === "__Host-session"),
+    `Chromium 必须将${identity}的 Session Cookie 写入独立上下文`,
+  );
+}
 
 const browser = await chromium.launch({
   headless: true,
@@ -14,22 +33,7 @@ const browser = await chromium.launch({
 try {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const cdp = await context.newCDPSession(page);
-  const cookieResult = await cdp.send("Network.setCookie", {
-    name: "__Host-session",
-    value: adminToken,
-    url: baseUrl,
-    httpOnly: true,
-    secure: true,
-    sameSite: "Lax",
-  });
-  await cdp.detach();
-  assert.equal(cookieResult.success, true, "Chromium 必须接受本地 Secure __Host-session Cookie");
-  const seededCookies = await context.cookies(baseUrl);
-  assert.ok(
-    seededCookies.some((cookie) => cookie.name === "__Host-session"),
-    "Chromium 必须将测试 Session Cookie 写入当前浏览器上下文",
-  );
+  await seedSessionCookie(context, page, adminToken, "管理员");
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("dialog", async (dialog) => {
@@ -58,6 +62,73 @@ try {
     document.querySelector("#notification-unread-count")?.textContent?.trim() === "未读数量：2"
   );
   assert.equal(await page.locator("#notification-list .notification-item").count(), 2);
+
+  // 先读取管理员通知 ID，再用完全独立的成员 Session 验证收件人隔离。
+  const adminNotificationResponse = await page.request.get(
+    new URL("/api/notifications?limit=20", baseUrl).href,
+  );
+  assert.equal(adminNotificationResponse.status(), 200);
+  const adminNotificationBody = await adminNotificationResponse.json();
+  assert.equal(adminNotificationBody.ok, true);
+  assert.equal(adminNotificationBody.notifications.length, 2);
+  const foreignNotificationId = adminNotificationBody.notifications[0].id;
+
+  const memberContext = await browser.newContext();
+  try {
+    const memberPage = await memberContext.newPage();
+    const memberPageErrors = [];
+    memberPage.on("pageerror", (error) => memberPageErrors.push(error.message));
+    await seedSessionCookie(memberContext, memberPage, memberToken, "成员");
+
+    const memberPageResponse = await memberPage.goto(
+      new URL("/notifications", baseUrl).href,
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.equal(memberPageResponse?.status(), 200, "成员通知页面必须正常打开");
+    await memberPage.waitForFunction(() =>
+      document.querySelector("#notification-unread-count")?.textContent?.trim() === "未读数量：0"
+    );
+    assert.equal(
+      await memberPage.locator("#notification-list .notification-item").count(),
+      0,
+      "成员不能看到仅发送给管理员的通知",
+    );
+
+    const foreignRead = await memberPage.evaluate(async (notificationId) => {
+      const response = await fetch("/api/notifications/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notification_id: notificationId }),
+      });
+      return { status: response.status, body: await response.json() };
+    }, foreignNotificationId);
+    assert.deepEqual(
+      foreignRead,
+      { status: 200, body: { ok: true, error: null, updated: false } },
+      "成员尝试读取管理员通知必须返回不泄露存在性的幂等结果",
+    );
+
+    const memberUnreadCount = await memberPage.evaluate(async () => {
+      const response = await fetch("/api/notifications/unread-count");
+      return { status: response.status, body: await response.json() };
+    });
+    const adminUnreadCount = await page.evaluate(async () => {
+      const response = await fetch("/api/notifications/unread-count");
+      return { status: response.status, body: await response.json() };
+    });
+    assert.deepEqual(memberUnreadCount, {
+      status: 200,
+      body: { ok: true, error: null, unread_count: 0 },
+    });
+    assert.deepEqual(adminUnreadCount, {
+      status: 200,
+      body: { ok: true, error: null, unread_count: 2 },
+    }, "跨用户已读请求不得改变管理员未读数量");
+    assert.deepEqual(memberPageErrors, []);
+  } finally {
+    await memberContext.close();
+  }
+
   assert.equal(
     (await page.locator(".notification-panel .directory-hint").innerText()).trim(),
     "站内通知由任务事件自动生成，可逐条或批量标记为已读。",
