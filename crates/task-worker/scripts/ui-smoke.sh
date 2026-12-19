@@ -89,6 +89,23 @@ for (const actor of actors) {
       actor.id + ", " + actor.roleId + ", 'global', NULL, " + actors[0].id + ", " + now + ")"
   );
 }
+const pendingActor = {
+  id: 910000003,
+  username: "smoke-pending",
+};
+statements.push(
+  "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
+    pendingActor.id + ", " + quote(pendingActor.username) + ", " + quote(pendingActor.username) + ", " +
+    quote("首次登录用户") +
+    ", 'local-smoke-only-not-a-password-hash', 'pending', 1, 0, " + now + ", " + now + ")"
+);
+const pendingSession = tokenFor(0x45);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    pendingActor.id + ", X'" + pendingSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
+);
+fs.writeFileSync(path.join(stateDir, "smoke-pending.token"), pendingSession.token);
+
 for (const actor of actors) {
   const session = tokenFor(actor.tokenByte);
   statements.push(
@@ -376,6 +393,68 @@ member_admin_directory_status="$(curl --silent --output "$state_dir/member-admin
 if [[ "$member_admin_directory_status" != "403" ]]; then
   echo "Expected a regular member to be denied the global user directory, received $member_admin_directory_status." >&2
   cat "$state_dir/member-admin-directory.json"
+  exit 1
+fi
+
+# pending / forced-password-reset Session can query its next action and log out,
+# but it must not reach BusinessApi endpoints before the password-change flow.
+pending_session_token="$(cat "$state_dir/smoke-pending.token")"
+pending_session_status="$(curl --silent --output "$state_dir/pending-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$pending_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$pending_session_status" != "200" ]]; then
+  echo "Expected pending Session query to return 200/change_password, received $pending_session_status." >&2
+  cat "$state_dir/pending-session.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/pending-session.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user.id, 910000003);
+assert.equal(body.user.username, "smoke-pending");
+assert.equal(body.user.status, "pending");
+assert.equal(body.user.force_password_reset, true);
+assert.equal(body.next_action, "change_password");
+assert.equal(Object.hasOwn(body, "token"), false);
+assert.equal(Object.hasOwn(body, "token_hash"), false);
+NODE
+
+pending_business_status="$(curl --silent --output "$state_dir/pending-business.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$pending_session_token" \
+  "$base_url/api/admin/users?limit=10")"
+if [[ "$pending_business_status" != "401" ]]; then
+  echo "Expected pending Session to be rejected by BusinessApi, received $pending_business_status." >&2
+  cat "$state_dir/pending-business.json"
+  exit 1
+fi
+
+pending_logout_status="$(curl --silent --output "$state_dir/pending-logout.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$pending_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/auth/logout")"
+if [[ "$pending_logout_status" != "200" ]]; then
+  echo "Expected pending Session logout to succeed, received $pending_logout_status." >&2
+  cat "$state_dir/pending-logout.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/pending-logout.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.error, null);
+NODE
+
+pending_after_logout_status="$(curl --silent --output "$state_dir/pending-after-logout.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$pending_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$pending_after_logout_status" != "401" ]]; then
+  echo "Expected pending Session to be invalid after logout, received $pending_after_logout_status." >&2
+  cat "$state_dir/pending-after-logout.json"
   exit 1
 fi
 

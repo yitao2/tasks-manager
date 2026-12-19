@@ -113,6 +113,8 @@
 
 正式 Worker 已接入该路由：先以 ChangePassword purpose 验证当前 Cookie，再通过 `D1SessionRepository` / `SessionLifecycleService` 原子撤销当前 Session 并追加 `session.revoked` 审计，成功后调用 Topcoat `session::stop` 清理 Cookie；无效/缺失 Session 按幂等成功处理，身份存储不可用返回 503。Wrangler 本地 smoke 已加入匿名登出、有效登出、重复登出、旧 Cookie 立即失效及审计验证，等待最新 CI 结果。
 
+- Pending/强制改密边界：本地 D1 smoke 还覆盖 pending Session 的 `GET /api/auth/session` 返回 `next_action=change_password`、BusinessApi 请求返回 401、`POST /api/auth/logout` 返回成功，以及登出后的旧 Token 再次查询返回 401。该路径不得要求用户先进入或完成首次改密才能退出。
+
 ### 4.4 Session 生命周期策略
 
 - Session 过期、撤销、用户 disabled/archived、auth_version 不匹配均拒绝。
