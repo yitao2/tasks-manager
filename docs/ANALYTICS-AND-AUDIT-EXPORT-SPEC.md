@@ -13,9 +13,14 @@
 - `GET /api/teams/{team_id}/analytics/workload`：授权团队成员当前未完成任务数、预计工时和状态分布。
 - `GET /api/projects/{project_id}/analytics/progress`：授权项目任务总量、完成数量、取消数量、预计工时覆盖率及工时加权进度。
 
-底层 SQL 已在查询前通过 actor_id、用户状态、团队/项目成员关系与 RBAC Scope 过滤。当前 Worker 没有 CSV 导出 API，也没有 Audit list/export 路由；`audit_logs` 表只作为写入审计记录的数据表。
+底层 SQL 在查询前通过 actor_id、用户状态、团队/项目成员关系与 RBAC Scope 过滤。当前代码已实现：
 
-当前已加入受限 CSV 编码器、独立审计读写权限、审计查询/导出 Worker 路由和三类统计导出路由。仍须通过最新 SHA 的 Rustfmt、Workspace/迁移测试、Worker Wasm/Clippy、Topcoat SSR Smoke、完整本地 D1 migration 和浏览器下载验收；未通过前不视为最终交付。
+- 三类统计 CSV：个人、团队工作量、项目进度；与对应 JSON API 复用授权 Scope 和查询语义。
+- 审计 JSON 列表与 CSV 导出：使用独立 `audit:read` / `audit:export` 权限、过滤白名单和复合游标。
+- 受限 CSV 编码器：UTF-8 BOM、CRLF、RFC 4180 转义、公式注入防护、5,000 行和 10 MiB 上限。
+- UI：`/reports` 的个人/团队/项目 CSV 下载入口，以及 `/admin/users` 中的审计列表、筛选和导出入口。
+
+当前状态是“代码与自动化测试已提交，等待最新 SHA 的完整 CI 和端到端验收”，不能仅凭路由存在就视为最终交付。仍需核对 Worker/Wasm/Clippy、Topcoat SSR Smoke、完整本地 D1 migration、跨 Scope 权限测试及浏览器文件下载。
 
 ## 2. API 契约
 
@@ -146,17 +151,17 @@
 11. 大结果集查询确认在 SQL 端限制，不能出现无界 `all()` 拉全表。
 12. 导出 endpoint 完成浏览器 E2E：下载文件可打开、非管理员不能导出、跨团队/项目数据不泄露。
 
-## 8. 实施拆分
+## 8. 实施拆分与当前实现映射
 
-1. 新增显式 `audit:read`、`audit:export` permissions 和 RBAC role mapping。
-2. 提取/复用 Analytics 读取查询，使 JSON 与 CSV handler 共用 query model / Scope predicate。
-3. 新增 typed CSV encoder（公式防护、RFC quoting、UTF-8 BOM、固定换行、header allowlist）。
-4. 新增 3 个 Analytics CSV route，所有输入先验证再执行参数化 SQL。
-5. 新增 Audit list query/API 与 Audit CSV route，支持复合游标和 filter allowlist。
-6. 在同一安全边界内追加 `audit.exported) 事件，扩展 audit_logs action CHECK migration。
-7. 通过纯 Rust CSV encoder 单测、SQLite scope 查询测试、Worker HTTP 测试、真实 Session E2E、5,000/10 MiB 容量测试。
-8. Rust 变更提交前必须先运行 `cargo fmt --all`，随后 workspace tests、Clippy、Worker Wasm build；远程部署另行授权。
+1. [x] 新增显式 `audit:read`、`audit:export` permissions 和 RBAC role mapping。
+2. [x] 复用 Analytics 查询和资源 Scope 过滤，JSON 与 CSV handler 保持相同授权语义。
+3. [x] 新增 typed CSV encoder：公式防护、RFC 4180 quoting、UTF-8 BOM、CRLF 和字段白名单。
+4. [x] 新增 3 个 Analytics CSV route，输入经过校验后执行参数化 SQL。
+5. [x] 新增 Audit list query/API 与 Audit CSV route，支持复合游标和 filter allowlist。
+6. [x] 在导出成功路径追加 `audit.exported` 事件，并扩展 `audit_logs` action CHECK migration。
+7. [ ] 自动化用例已提交；仍须用最新 SHA 验收纯 Rust CSV encoder 单测、SQLite Scope/migration 测试、Worker HTTP/SSR Smoke、真实 Session E2E 和 5,000/10 MiB 容量边界。
+8. [ ] 继续以 `cargo fmt --all`、workspace tests、Clippy、Worker Wasm build 作为 Rust 变更门禁；远程部署另行授权。
 
 ## 9. 当前验收边界
 
-BLK-030 仍为待实施功能缺口。本文冻结建议字段和安全契约，不代表 CSV、审计 API、RBAC 权限或导出 UI 已实现。系统设置与备份恢复入口属于 BLK-031，单独推进。
+BLK-030 已从“功能待实施”转为“实现与测试代码已提交，等待最新 SHA CI、本地 D1 migration 和真实 Session 浏览器 E2E 验收”。在上述门禁完成前，不标记为交付完成。系统设置与备份恢复仍由 BLK-031 单独跟踪；真实 Age 密码学、异地密文存储及恢复演练不能由 mock 测试代替。
