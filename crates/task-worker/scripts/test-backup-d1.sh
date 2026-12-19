@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 backup_script="$script_dir/backup-d1.sh"
+verify_script="$script_dir/verify-d1-backup.sh"
 repo_root="$(cd "$script_dir/../../.." && pwd -P)"
 test_root="$(mktemp -d)"
 trap 'rm -rf -- "$test_root"' EXIT
@@ -101,6 +102,18 @@ grep -q '^d1_backend=production$' "$manifest_file"
 grep -q '^time_travel_bookmark=00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683$' "$manifest_file"
 grep -q '^encryption_verified=true$' "$manifest_file"
 [[ "$(stat -c '%a' "$encrypted_file")" == "600" ]]
+AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$encrypted_file" "$manifest_file" >"$test_root/verify.log"
+grep -q 'D1 encrypted backup verification: PASS' "$test_root/verify.log"
+
+# 密文被改动时，独立 verifier 必须在解密前拒绝。
+corrupt_file="$test_root/corrupt.sql.age"
+cp -- "$encrypted_file" "$corrupt_file"
+printf 'tamper' >>"$corrupt_file"
+if AGE_IDENTITY_FILE="$identity" bash "$verify_script" "$corrupt_file" "$manifest_file" >"$test_root/corrupt.log" 2>&1; then
+  printf 'Expected a modified ciphertext to fail verification.\n' >&2
+  exit 1
+fi
+
 [[ -z "$(find "$backup_dir" -maxdepth 2 -name '*.sql' -print -quit)" ]]
 [[ -z "$(find "$backup_dir" -mindepth 1 -maxdepth 1 -name '.backup-tmp.*' -print -quit)" ]]
 
