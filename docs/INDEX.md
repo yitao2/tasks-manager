@@ -18,6 +18,7 @@
 - [账号/RBAC D1 Schema 草案](ACCOUNT-D1-SCHEMA-DRAFT.md)
 - [认证 KDF 验证计划](PHASE-0-AUTHENTICATION-POC.md)
 - [认证与 Session 测试 Spec](AUTHENTICATION-TEST-SPEC.md)
+- [正式 Worker 认证与账号生命周期 API Spec](AUTHENTICATION-WORKER-API-SPEC.md)
 - [KDF Workers 远程验证 Runbook](AUTH-KDF-WORKERS-RUNBOOK.md)
 
 ## 任务、项目与通知
