@@ -89,6 +89,7 @@ for api_path in \
   /api/admin/audit \
   /api/admin/audit.csv \
   /api/admin/users \
+  /api/auth/session \
   /api/manager/users?team_id=1 \
   /api/admin/settings/status \
   /api/admin/backup/status \

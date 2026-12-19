@@ -105,14 +105,33 @@ pub struct CurrentSessionUser {
 /// 当前会话状态响应。
 #[derive(Serialize)]
 pub struct CurrentSessionResponse {
-    /// 当前用户的非敏感资料。
-    pub user: CurrentSessionUser,
-    /// Session 到期时间，UTC Unix 毫秒。
-    pub expires_at: i64,
+    /// 当前请求是否已认证。
+    pub ok: bool,
+    /// 稳定错误标识；成功时为空。
+    pub error: Option<&'static str>,
+    /// 当前用户的非敏感资料；未认证时为空。
+    pub user: Option<CurrentSessionUser>,
+    /// Session 到期时间，UTC Unix 毫秒；未认证时为空。
+    pub expires_at: Option<i64>,
     /// 前端下一步动作：continue 或 change_password。
-    pub next_action: &'static str,
+    pub next_action: Option<&'static str>,
 }
 
+fn current_session_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<CurrentSessionResponse>) {
+    (
+        status,
+        Json(CurrentSessionResponse {
+            ok: false,
+            error: Some(error),
+            user: None,
+            expires_at: None,
+            next_action: None,
+        }),
+    )
+}
 #[derive(Deserialize)]
 struct CurrentSessionRow {
     user_id: i64,
@@ -130,8 +149,13 @@ pub async fn current_session(
 ) -> Result<(StatusCode, Json<CurrentSessionResponse>)> {
     let session = match authenticate_current_session(cx, SessionPurpose::ChangePassword).await {
         Ok(Some(session)) => session,
-        Ok(None) => return Err(topcoat::Error::msg("unauthenticated")),
-        Err(_) => return Err(topcoat::Error::msg("authentication_unavailable")),
+        Ok(None) => return Ok(current_session_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
+        Err(_) => {
+            return Ok(current_session_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
     };
 
     let user_id_value = session.user_id.to_string();
@@ -140,23 +164,40 @@ pub async fn current_session(
     let user_id = D1Type::Text(user_id_value.as_str());
     let session_id = D1Type::Text(session_id_value.as_str());
     let now = D1Type::Text(now_value.as_str());
-    let db = SendWrapper::new(
-        topcoat_cloudflare::env(cx)
-            .d1("DB")
-            .map_err(|_| topcoat::Error::msg("身份存储不可用"))?,
-    );
-    let row = db
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok(current_session_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "identity_storage_unavailable",
+            ));
+        }
+    };
+    let statement = match db
         .prepare(
             "SELECT u.id AS user_id, u.username, u.display_name, u.status, u.force_password_reset, s.expires_at FROM users u JOIN sessions s ON s.user_id = u.id WHERE u.id = ? AND s.id = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND s.auth_version = u.auth_version AND u.status IN ('active', 'pending') LIMIT 1",
         )
         .bind_refs([&user_id, &session_id, &now])
-        .map_err(|_| topcoat::Error::msg("身份存储不可用"))?
-        .first::<CurrentSessionRow>(None)
-        .into_send()
-        .await
-        .map_err(|_| topcoat::Error::msg("身份存储不可用"))?;
+    {
+        Ok(statement) => statement,
+        Err(_) => {
+            return Ok(current_session_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "identity_storage_unavailable",
+            ));
+        }
+    };
+    let row = match statement.first::<CurrentSessionRow>(None).into_send().await {
+        Ok(row) => row,
+        Err(_) => {
+            return Ok(current_session_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "identity_storage_unavailable",
+            ));
+        }
+    };
     let Some(row) = row else {
-        return Err(topcoat::Error::msg("unauthenticated"));
+        return Ok(current_session_error(StatusCode::UNAUTHORIZED, "unauthenticated"));
     };
     let force_password_reset = row.force_password_reset != 0;
     let next_action = if row.status == "pending" || force_password_reset {
@@ -164,21 +205,23 @@ pub async fn current_session(
     } else if row.status == "active" {
         "continue"
     } else {
-        return Err(topcoat::Error::msg("unauthenticated"));
+        return Ok(current_session_error(StatusCode::UNAUTHORIZED, "unauthenticated"));
     };
 
     Ok((
         StatusCode::OK,
         Json(CurrentSessionResponse {
-            user: CurrentSessionUser {
+            ok: true,
+            error: None,
+            user: Some(CurrentSessionUser {
                 id: row.user_id,
                 username: row.username,
                 display_name: row.display_name,
                 status: row.status,
                 force_password_reset,
-            },
-            expires_at: row.expires_at,
-            next_action,
+            }),
+            expires_at: Some(row.expires_at),
+            next_action: Some(next_action),
         }),
     ))
 }
