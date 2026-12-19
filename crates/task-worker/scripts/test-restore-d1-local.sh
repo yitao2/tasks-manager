@@ -125,7 +125,7 @@ PATH="$mock_bin:$PATH" \
 [[ "$(wc -l <"$trace")" -eq 2 ]]
 grep -q '|1|' "$trace"
 ! grep -q -- '--remote' "$trace"
-grep -q 'LOCAL D1 store' "$test_root/success.log" || grep -q 'only Wrangler D1 --local' "$test_root/success.log"
+grep -q 'Wrangler D1 --local 操作' "$test_root/success.log"
 [[ -d "$restore_base" ]]
 [[ -z "$(find "$restore_base" -mindepth 1 -print -quit)" ]]
 
