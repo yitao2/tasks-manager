@@ -496,6 +496,48 @@ if [[ "$member_disable_status" != "403" ]]; then
   exit 1
 fi
 
+# 强制审计写入失败，验证状态更新 / auth_version / Session 撤销在 D1 Batch 中整体回滚。
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "CREATE TRIGGER smoke_abort_account_disabled_audit BEFORE INSERT ON audit_logs WHEN NEW.action = 'account.disabled' BEGIN SELECT RAISE(ABORT, 'smoke forced audit failure'); END"
+
+rollback_disable_status="$(curl --silent --output "$state_dir/rollback-disable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000002/disable")"
+if [[ "$rollback_disable_status" != "503" ]]; then
+  echo "Expected an audit persistence failure to return 503, received $rollback_disable_status." >&2
+  cat "$state_dir/rollback-disable.json"
+  exit 1
+fi
+
+rollback_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE target_type = 'user' AND target_id = 910000002 AND action = 'account.disabled') AS disabled_audits FROM users WHERE id = 910000002" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$rollback_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, {
+  status: "active",
+  auth_version: 0,
+  active_sessions: 1,
+  disabled_audits: 0,
+});
+NODE
+
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "DROP TRIGGER smoke_abort_account_disabled_audit"
+
 admin_disable_status="$(curl --silent --output "$state_dir/admin-disable.json" --write-out "%{http_code}" \
   --request POST \
   --header "Cookie: __Host-session=$admin_session_token" \

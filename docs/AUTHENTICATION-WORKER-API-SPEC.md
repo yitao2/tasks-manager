@@ -115,6 +115,8 @@
 
 - Pending/强制改密边界：本地 D1 smoke 还覆盖 pending Session 的 `GET /api/auth/session` 返回 `next_action=change_password`、BusinessApi 请求返回 401、`POST /api/auth/logout` 返回成功，以及登出后的旧 Token 再次查询返回 401。该路径不得要求用户先进入或完成首次改密才能退出。
 
+- 账号禁用事务失败回滚：本地 smoke 临时创建阻断 `account.disabled` 审计插入的 SQLite trigger，要求禁用 API 返回 503，并核对 users.status、auth_version、目标活跃 Session 与审计行全部保持原状；随后移除 trigger 并继续正常禁用/启用流程。该测试证明审计失败不会留下半提交的账号状态。
+
 ### 4.4 Session 生命周期策略
 
 - Session 过期、撤销、用户 disabled/archived、auth_version 不匹配均拒绝。
