@@ -24,6 +24,7 @@
 ## 任务、项目与通知
 
 - [任务/项目领域 Spec](TASK-PROJECT-DOMAIN-SPEC.md)
+- [任务列表截止日期筛选 Spec](TASK-LIST-DUE-DATE-FILTER-SPEC.md)
 - [任务/项目 D1 Schema](TASK-PROJECT-D1-SCHEMA.md)
 - [进度统计 Spec](PROGRESS-ANALYTICS-SPEC.md)
 - [进度统计独立测试 Spec](PROGRESS-ANALYTICS-TEST-SPEC.md)
