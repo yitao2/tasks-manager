@@ -1035,6 +1035,7 @@ assert.deepEqual(
     ({ role_id, scope_type, scope_id, revoked_by })),
   [
     { role_id: 4, scope_type: "team", scope_id: 910000201, revoked_by: 910000005 },
+    { role_id: 8, scope_type: "team", scope_id: 910000201, revoked_by: 910000005 },
     { role_id: 6, scope_type: "project", scope_id: 910000203, revoked_by: 910000005 },
   ],
   "Old team/project role grants must remain revoked after membership is restored.",
