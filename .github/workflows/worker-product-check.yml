@@ -2,7 +2,7 @@ name: TeamWork - Product Worker
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/task-lifecycle-api]
     paths:
       - "crates/task-worker/**"
       - "crates/task-application/**"
