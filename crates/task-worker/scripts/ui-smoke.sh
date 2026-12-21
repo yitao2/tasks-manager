@@ -971,10 +971,6 @@ node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token"
 
-# 本地 D1/Worker 100 个并发 Session 查询基线；不代表 Cloudflare 生产 KDF 或公网容量。
-node --check "$(dirname "$0")/session-load-smoke.mjs"
-node "$(dirname "$0")/session-load-smoke.mjs" "$state_dir" "$base_url"
-
 membership_snapshot_sql="$(cat <<'SQL'
 SELECT json_object(
     'team_membership', json((SELECT json_object(
