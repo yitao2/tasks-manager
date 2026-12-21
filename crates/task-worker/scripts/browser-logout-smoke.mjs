@@ -286,6 +286,44 @@ try {
       document.querySelector("#team-membership-list")?.textContent?.includes(displayName),
     membershipTargetName);
 
+    // Manager 可授予直属下级 Supervisor，但不能跨级授予 Team Manager。
+    await managerPage.locator("#role-scope-type").selectOption("team");
+    await managerPage.locator("#role-scope-id").selectOption(String(membershipTeamId));
+    await managerPage.waitForFunction(({ scopeId, targetId }) => {
+      const scope = document.querySelector("#role-scope-id");
+      const target = document.querySelector("#role-target-user");
+      return Array.from(scope?.options ?? []).some((option) => option.value === String(scopeId))
+        && Array.from(target?.options ?? []).some((option) => option.value === String(targetId));
+    }, { scopeId: membershipTeamId, targetId: membershipTargetId });
+    await managerPage.locator("#role-target-user").selectOption(String(membershipTargetId));
+    await managerPage.waitForFunction(() => {
+      const roles = Array.from(document.querySelector("#role-key")?.options ?? [])
+        .map((option) => option.value);
+      return roles.includes("team_supervisor")
+        && !roles.includes("team_manager")
+        && !document.querySelector("#role-grant-button")?.disabled;
+    });
+    await managerPage.locator("#role-key").selectOption("team_supervisor");
+    const [supervisorGrantResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/api/roles/grant"
+        && response.request().method() === "POST"),
+      managerPage.locator("#role-grant-button").click(),
+    ]);
+    assert.equal(supervisorGrantResponse.status(), 200,
+      "团队经理必须能将直属下级提升为团队主管");
+    assert.deepEqual(await supervisorGrantResponse.json(), { ok: true, error: null });
+
+    const [supervisorRevokeResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/api/roles/revoke"
+        && response.request().method() === "POST"),
+      managerPage.locator("#role-revoke-button").click(),
+    ]);
+    assert.equal(supervisorRevokeResponse.status(), 200,
+      "团队经理必须能撤销自己授权的团队主管角色");
+    assert.deepEqual(await supervisorRevokeResponse.json(), { ok: true, error: null });
+
     // Scope role grants are written only after the corresponding membership is active.
     const teamRoleGrant = await page.evaluate(async (request) => {
       const response = await fetch("/api/roles/grant", {
