@@ -183,6 +183,12 @@ statements.push(
     membershipManager.id + ", X'" + membershipManagerSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")",
 );
 fs.writeFileSync(path.join(stateDir, "smoke-membership-manager.token"), membershipManagerSession.token);
+const membershipTargetSession = tokenFor(0x49);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    membershipDirectReport.id + ", X'" + membershipTargetSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
+);
+fs.writeFileSync(path.join(stateDir, "smoke-membership-target.token"), membershipTargetSession.token);
 
 const expired = tokenFor(0x43);
 statements.push(
@@ -966,10 +972,11 @@ done
 browser_admin_token="$(cat "$state_dir/smoke-browser-admin.token")"
 browser_member_token="$(cat "$state_dir/smoke-browser-member.token")"
 browser_membership_manager_token="$(cat "$state_dir/smoke-membership-manager.token")"
+browser_membership_target_token="$(cat "$state_dir/smoke-membership-target.token")"
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 browser_base_url="http://localhost:${port}"
-node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token"
+node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token"
 
 membership_snapshot_sql="$(cat <<'SQL'
 SELECT json_object(

@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
-const [baseUrl, adminToken, memberToken, membershipManagerToken] = process.argv.slice(2);
+const [baseUrl, adminToken, memberToken, membershipManagerToken, membershipTargetToken] = process.argv.slice(2);
 assert.ok(baseUrl, "必须传入本地 Wrangler Worker URL");
 assert.ok(adminToken, "必须传入仅供本地 smoke 的管理员 Session Token");
 assert.ok(memberToken, "必须传入独立的成员通知隔离 Session Token");
 assert.ok(membershipManagerToken, "必须传入独立的团队经理成员管理 Session Token");
+assert.ok(membershipTargetToken, "必须传入独立的直属下级 Session Token");
 assert.equal(new URL(baseUrl).hostname, "localhost", "浏览器 smoke 必须使用 Secure Cookie 可信的 localhost origin");
 
 async function seedSessionCookie(context, page, token, identity) {
@@ -466,6 +467,99 @@ try {
       !(await managerPage.locator("#project-membership-list").innerText()).includes(membershipTargetName),
       "重新加入团队不得自动恢复历史项目成员关系",
     );
+
+    // 经理通过真实 UI 委派团队任务分配权限，并验证代理人 Session 的有效权限实时变化。
+    await managerPage.locator("#delegation-scope-type").selectOption("team");
+    await managerPage.locator("#delegation-scope-id").selectOption(String(membershipTeamId));
+    await managerPage.waitForFunction(({ scopeId, targetId }) => {
+      const scope = document.querySelector("#delegation-scope-id");
+      const target = document.querySelector("#delegation-target-user");
+      const permission = document.querySelector("#delegation-permission");
+      return Array.from(scope?.options ?? []).some((option) => option.value === String(scopeId))
+        && Array.from(target?.options ?? []).some((option) => option.value === String(targetId))
+        && Array.from(permission?.options ?? []).some((option) => option.value === "task:assign");
+    }, { scopeId: membershipTeamId, targetId: membershipTargetId });
+
+    const localDateTime = (timestamp) => {
+      const date = new Date(timestamp);
+      return new Date(timestamp - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+    };
+    await managerPage.locator("#delegation-target-user").selectOption(String(membershipTargetId));
+    await managerPage.locator("#delegation-permission").selectOption("task:assign");
+    await managerPage.locator("#delegation-start").evaluate((input) => { input.step = "1"; });
+    await managerPage.locator("#delegation-expiry").evaluate((input) => { input.step = "1"; });
+    await managerPage.locator("#delegation-start").fill(localDateTime(Date.now() + 5_000));
+    await managerPage.locator("#delegation-expiry").fill(localDateTime(Date.now() + 10 * 60_000));
+
+    const [delegationCreateResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/api/delegations"
+        && response.request().method() === "POST"),
+      managerPage.locator("#delegation-create-button").click(),
+    ]);
+    assert.equal(delegationCreateResponse.status(), 201, "团队经理必须能委派本人直接持有的 task:assign 权限");
+    const delegationCreateBody = await delegationCreateResponse.json();
+    assert.equal(delegationCreateBody.ok, true);
+    assert.ok(Number.isSafeInteger(delegationCreateBody.delegation_id));
+
+    const delegatedContext = await browser.newContext();
+    try {
+      const delegatedPage = await delegatedContext.newPage();
+      await seedSessionCookie(delegatedContext, delegatedPage, membershipTargetToken, "直属下级代理权限验证");
+      await delegatedPage.goto(new URL("/health", baseUrl).href, { waitUntil: "domcontentloaded" });
+      const targetPermissions = async () => {
+        const response = await delegatedPage.request.get(new URL("/api/me/permissions", baseUrl).href);
+        assert.equal(response.status(), 200, "代理人必须通过自己的有效 Session 读取权限快照");
+        return (await response.json()).permissions;
+      };
+      await delegatedPage.waitForFunction(async ({ teamId, delegatorId }) => {
+        const response = await fetch("/api/me/permissions", { credentials: "same-origin" });
+        if (!response.ok) return false;
+        const body = await response.json();
+        return body.permissions.some((permission) =>
+          permission.permission_key === "task:assign"
+          && permission.scope_type === "team"
+          && permission.scope_id === teamId
+          && permission.source === "delegated"
+          && permission.delegator_id === delegatorId
+        );
+      }, { teamId: membershipTeamId, delegatorId: 910000005 }, { timeout: 20_000 });
+
+      const effectiveBeforeRevoke = await targetPermissions();
+      assert.ok(effectiveBeforeRevoke.some((permission) =>
+        permission.permission_key === "task:assign"
+        && permission.scope_type === "team"
+        && permission.scope_id === membershipTeamId
+        && permission.source === "delegated"
+        && permission.delegator_id === 910000005
+      ), "代理人权限快照必须标明 delegated 来源及唯一 delegator");
+
+      const delegationRow = managerPage.locator("#delegation-list li").filter({ hasText: "task:assign" });
+      const [delegationRevokeResponse] = await Promise.all([
+        managerPage.waitForResponse((response) =>
+          new URL(response.url()).pathname === "/api/delegations/revoke"
+          && response.request().method() === "POST"),
+        delegationRow.getByRole("button", { name: "撤销授权" }).click(),
+      ]);
+      assert.equal(delegationRevokeResponse.status(), 200, "委派者必须能撤销自己创建的代理授权");
+      const delegationRevokeBody = await delegationRevokeResponse.json();
+      assert.equal(delegationRevokeBody.ok, true);
+      assert.equal(delegationRevokeBody.delegation_id, delegationCreateBody.delegation_id);
+      await managerPage.waitForFunction(() =>
+        document.querySelector("#delegation-list")?.textContent?.includes("已撤销"),
+      );
+
+      const effectiveAfterRevoke = await targetPermissions();
+      assert.ok(!effectiveAfterRevoke.some((permission) =>
+        permission.permission_key === "task:assign"
+        && permission.scope_type === "team"
+        && permission.scope_id === membershipTeamId
+        && permission.source === "delegated"
+        && permission.delegator_id === 910000005
+      ), "代理撤销后，代理人的下一次权限查询必须立即失去该权限");
+    } finally {
+      await delegatedContext.close();
+    }
     assert.deepEqual(managerPageErrors, []);
   } finally {
     await managerContext.close();
