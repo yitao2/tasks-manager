@@ -552,14 +552,26 @@ try {
         });
         if (!response.ok) return false;
         const body = await response.json();
-        return body.permissions.some((permission) =>
+        window.__delegatedPermissionSnapshot = body.permissions.filter((permission) =>
           permission.permission_key === "task:assign"
           && permission.scope_type === "team"
           && permission.scope_id === teamId
           && permission.source === "delegated"
           && permission.delegator_id === delegatorId
         );
+        return window.__delegatedPermissionSnapshot.length > 0;
       }, { teamId: membershipTeamId, delegatorId: 910000005 }, { timeout: 20_000 });
+
+      const effectiveBeforeRevoke = await delegatedPage.evaluate(
+        () => window.__delegatedPermissionSnapshot,
+      );
+      assert.deepEqual(effectiveBeforeRevoke, [{
+        permission_key: "task:assign",
+        scope_type: "team",
+        scope_id: membershipTeamId,
+        source: "delegated",
+        delegator_id: 910000005,
+      }], "代理人权限快照必须标明 delegated 来源及唯一 delegator");
 
       const targetPermissions = async () => delegatedPage.evaluate(async () => {
         const response = await fetch("/api/me/permissions", {
@@ -570,19 +582,6 @@ try {
         const body = await response.json();
         return body.permissions;
       });
-      const effectiveBeforeRevoke = await targetPermissions();
-      assert.deepEqual(effectiveBeforeRevoke.find((permission) =>
-        permission.permission_key === "task:assign"
-        && permission.scope_type === "team"
-        && permission.scope_id === membershipTeamId
-      ), {
-        permission_key: "task:assign",
-        scope_type: "team",
-        scope_id: membershipTeamId,
-        source: "delegated",
-        delegator_id: 910000005,
-      }, "代理人权限快照必须标明 delegated 来源及唯一 delegator");
-
       const delegationRow = managerPage.locator("#delegation-list li").filter({ hasText: "task:assign" });
       const [delegationRevokeResponse] = await Promise.all([
         managerPage.waitForResponse((response) =>
