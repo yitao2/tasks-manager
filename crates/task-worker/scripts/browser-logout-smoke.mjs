@@ -545,35 +545,21 @@ try {
       const delegatedPage = await delegatedContext.newPage();
       await seedSessionCookie(delegatedContext, delegatedPage, membershipTargetToken, "直属下级代理权限验证");
       await delegatedPage.goto(new URL("/health", baseUrl).href, { waitUntil: "domcontentloaded" });
-      const delegatedPermissionHandle = await delegatedPage.waitForFunction(async ({ teamId, delegatorId }) => {
+      await delegatedPage.waitForFunction(async ({ teamId, delegatorId }) => {
         const response = await fetch("/api/me/permissions", {
           cache: "no-store",
           credentials: "same-origin",
         });
         if (!response.ok) return false;
         const body = await response.json();
-        return body.permissions.find((permission) =>
+        return body.permissions.some((permission) =>
           permission.permission_key === "task:assign"
           && permission.scope_type === "team"
           && permission.scope_id === teamId
           && permission.source === "delegated"
           && permission.delegator_id === delegatorId
-        ) ?? false;
+        );
       }, { teamId: membershipTeamId, delegatorId: 910000005 }, { timeout: 20_000 });
-      const effectiveBeforeRevoke = await delegatedPermissionHandle.jsonValue();
-      assert.deepEqual({
-        permission_key: effectiveBeforeRevoke.permission_key,
-        scope_type: effectiveBeforeRevoke.scope_type,
-        scope_id: effectiveBeforeRevoke.scope_id,
-        source: effectiveBeforeRevoke.source,
-        delegator_id: effectiveBeforeRevoke.delegator_id,
-      }, {
-        permission_key: "task:assign",
-        scope_type: "team",
-        scope_id: membershipTeamId,
-        source: "delegated",
-        delegator_id: 910000005,
-      }, "代理人权限快照必须标明 delegated 来源及唯一 delegator");
 
       const targetPermissions = async () => delegatedPage.evaluate(async () => {
         const response = await fetch("/api/me/permissions", {
@@ -584,6 +570,18 @@ try {
         const body = await response.json();
         return body.permissions;
       });
+      const effectiveBeforeRevoke = await targetPermissions();
+      assert.deepEqual(effectiveBeforeRevoke.find((permission) =>
+        permission.permission_key === "task:assign"
+        && permission.scope_type === "team"
+        && permission.scope_id === membershipTeamId
+      ), {
+        permission_key: "task:assign",
+        scope_type: "team",
+        scope_id: membershipTeamId,
+        source: "delegated",
+        delegator_id: 910000005,
+      }, "代理人权限快照必须标明 delegated 来源及唯一 delegator");
 
       const delegationRow = managerPage.locator("#delegation-list li").filter({ hasText: "task:assign" });
       const [delegationRevokeResponse] = await Promise.all([
