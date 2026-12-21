@@ -97,7 +97,7 @@
 - 影响：仅阻塞任务领域 crate 的 CI 验收；认证 benchmark 与领域规范继续并行。
 - 用户决策：无。
 
-### BLK-008：多层级组织管理、代理授权与任务 reopen（决策已关闭，核心实现与 CI 已通过，UI/E2E 待完成）
+### BLK-008：多层级组织管理、代理授权与任务 reopen（决策已关闭，浏览器回归已接入，代理权限快照待 Worker 全绿）
 
 - 等级：B1（实现/验收工作项，不再需要用户决策）
 - 阶段：P0-C / P0-E / P0-F
@@ -461,7 +461,7 @@
 - 回归：应用层测试覆盖缺失、空字符串、空白字符、前后空格裁剪、恰好 500 UTF-8 字节、501 字节拒绝及多字节中文边界。
 - 状态：API、应用服务和单元测试均已实现，不再是待修复代码卡点；当前 SHA CI 未取得结果由 BLK-022 单独跟踪。
 
-### BLK-028：团队/项目成员关系生命周期 API 与级联授权撤销（核心实现已落地，待验收）
+### BLK-028：团队/项目成员关系生命周期 API 与级联授权撤销（核心实现及真实 Session 正/负向浏览器用例已落地，待完整 Worker smoke 通过）
 
 - 等级：B1（组织管理交付缺口，不需要用户决策）
 - 对照：产品主计划 ORG-04 要求团队成员加入/移除；ORG-07 要求项目成员邀请已有用户、设置项目角色和移除。
@@ -493,7 +493,7 @@
 
 前述“待修复/待实现”状态已被后续实现覆盖。当前源码核查确认 mine_only、priority DTO、验证、SQL 和 SQLite 回归均已存在。两项转为实现完成，当前 SHA CI 仍由 BLK-022 单独跟踪；不要继续把两项列为未实现工作。
 
-### BLK-030：统计 CSV 与审计列表/导出（核心实现及本地 Worker CI 已通过，浏览器 E2E 待完成）
+### BLK-030：统计 CSV 与审计列表/导出（核心实现已落地，个人/团队/项目 CSV 浏览器下载已接入，待本轮 smoke 实证）
 
 - 等级：B1（产品功能缺口，不需要用户决策）
 - 对照：产品主计划 ANA-06 要求授权范围 CSV 导出；ORG-08 要求登录/账号/角色/团队/项目敏感操作审计，并可按操作者/目标/时间查询；API 清单 Audit 要求 list/export 且仅授权管理员可用。
@@ -503,7 +503,7 @@
 - 最新浏览器证据：Run #330（SHA `d5a0d52`）在最终登出断言之前已通过 `/api/admin/audit.csv` 的真实本地 Worker 浏览器下载流程，Wrangler 日志显示 CSV 路由 200；Run #330 的最终失败是导航后读取登出响应体的 Playwright 时序错误，已由 `5ec647b` 移除。当前 Run #332 正在对 `5ec647b` 重跑完整 Worker Smoke。尚未据此声称跨 Scope CSV 组合及所有容量边界均完成。
 - 状态：API/UI 与本地管理员 Session 下的审计 CSV 浏览器下载路径已实现并实际运行；最新完整 Worker Smoke 仍由 #332 验收。跨 Scope CSV 测试、容量边界和生产真实员工登录继续受 BLK-001/013/004 与发布门禁约束。
 
-### BLK-031：系统设置与安全备份恢复入口（只读 UI/API 已实施，待验收）
+### BLK-031：系统设置与安全备份恢复入口（本地 Age + Wrangler D1 联合恢复已通过，生产/异地灾备仍待验收）
 
 - 等级：B1（可运维性与灾备缺口，不需要用户决策）
 - 对照：产品主计划 `/admin/settings` 要求管理员系统配置、导出和备份入口；最终验收要求 D1 导出、恢复到新库、关键关系与抽样数据一致。
@@ -584,4 +584,18 @@
 ### BLK-021 最终关闭记录（2026-12-19）
 
 POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）已完整成功，前述路由编译门控修复和 Session 过期/撤销测试均已通过。此前文档中“等待 Run #116/#117/#118”的记录为历史过程，均由 Run #123 的完整成功结果覆盖。该关闭仅针对独立 POC 本地技术验证，不等于正式 Worker 的认证闭环、生产 KDF 或远程环境验收完成。
+
+### 2026-12-21 当前分支与 Worker 验收校准（覆盖以上历史 CI 状态）
+
+- 当前执行分支：`feature/task-lifecycle-api`；PR #1 仍 open + Draft。当前代码产品基线包含本轮真实浏览器回归补强；当前 Worker workflow 已恢复按需触发，不在每次功能分支 push 时自动构建。
+- Product Core 最近一次通过 Run `50783188081`（SHA `f430c54f76df0014dcc8ec198829fae787194f62`）。其后本轮变更集中在浏览器 smoke、CI 触发策略和文档，没有新增 Rust 产品逻辑；如再有 Rust 改动，仍必须重新执行 Core。
+- Worker Run `50784535175`（SHA `c597df3f0b49dd22ba12c9ac15224da0c7988449`）已结束为 failure。Rustfmt、Wasm、Clippy、Playwright 安装、备份防护、真实 Age 密码学、真实 Age + Wrangler 本地 D1 业务数据导出/恢复、独立本地恢复步骤均通过；失败在代理权限浏览器断言。代理创建 API 返回 201、代理人权限 API 返回 200，但测试等待与第二次快照读取不一致。不能据此认定代理权限已通过，也不能反向认定服务端拒绝授权。
+- 该次 smoke 在代理断言处提前退出，因此后续个人/团队/项目统计 CSV 浏览器下载、完成后 reopen/站内通知、最终 D1 成员/角色/代理事件快照及后续全量 migrations/ledger 未执行；这些新覆盖仍须由完整 Worker run 实际通过。
+- 代理快照回归现已改为 Node 侧轮询同一个 Playwright 页面上下文的 `page.evaluate`，断言直接读取每次请求返回的完整匹配数组，并输出失败时的实际值。修复提交为 `36275e3ba7931bf6c8904b247ca2bf4006a70922`。Worker Run `50787088635` 对应一次性触发 SHA `2700b180f4d23b3126b1bd1b6352a19437f5aa68`，已排队，等待前序构建完成。
+- 当前分支 head `4e0be1348b963c900523ba993314453483825ac3` 相对该次待测 SHA 的后续改动只恢复 CI 按需触发配置并更新文档；不含新的产品逻辑修改。普通功能分支 push 已关闭自动构建，保留 main push、PR opened/reopened/ready_for_review 和手动 workflow_dispatch。
+- BLK-028 当前状态：正向团队/项目成员加入移除、重新加入不复活项目关系、同团队非直属 404、跨团队越权 403、经理逐级授予/撤销主管角色等路径已在 smoke 中执行到位；代理创建成功，但代理人有效权限快照和撤销后即时失效仍待最新 Worker 全绿。最终不可变事件快照尚未执行。
+- BLK-030 当前状态：统计/审计 CSV 代码与浏览器测试已接入；本轮 Worker 尚未跑过统计 CSV 下载断言，不得将其记为已通过。
+- BLK-031 当前状态：真实 Age 加密/解密与真实 Wrangler `--local` D1 业务表导出/恢复联测已在上述 Worker 运行前置步骤通过。Cloudflare 生产 D1、Time Travel、异地独立密文介质、远程恢复和生产密钥管理仍未执行，逐项受授权门禁约束。
+- BLK-001/013 仍开放：2026-12-18 已授权的一次性 Remote Dev 合成 KDF benchmark 尚未启动；需用户在 GitHub Actions 手动运行 `TeamWork - Rust Worker and D1 POC`，设置 `confirm_remote_test=true`、`confirm_deploy=false`。必须预先确认 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` secrets；不得添加 D1/KV/R2/DO 绑定或公开稳定 URL。
+- 未执行远程 D1 migration/export/restore、生产 Worker 部署、公网开放或真实员工数据操作。100 个合成 Session 的本地并发 smoke 不代表 Cloudflare 生产 KDF、Workers CPU 或 20–100 人容量验收。
 
