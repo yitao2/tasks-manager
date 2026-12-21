@@ -545,32 +545,45 @@ try {
       const delegatedPage = await delegatedContext.newPage();
       await seedSessionCookie(delegatedContext, delegatedPage, membershipTargetToken, "直属下级代理权限验证");
       await delegatedPage.goto(new URL("/health", baseUrl).href, { waitUntil: "domcontentloaded" });
-      const targetPermissions = async () => {
-        const response = await delegatedPage.request.get(new URL("/api/me/permissions", baseUrl).href);
-        assert.equal(response.status(), 200, "代理人必须通过自己的有效 Session 读取权限快照");
-        return (await response.json()).permissions;
-      };
-      await delegatedPage.waitForFunction(async ({ teamId, delegatorId }) => {
-        const response = await fetch("/api/me/permissions", { credentials: "same-origin" });
+      const delegatedPermissionHandle = await delegatedPage.waitForFunction(async ({ teamId, delegatorId }) => {
+        const response = await fetch("/api/me/permissions", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
         if (!response.ok) return false;
         const body = await response.json();
-        return body.permissions.some((permission) =>
+        return body.permissions.find((permission) =>
           permission.permission_key === "task:assign"
           && permission.scope_type === "team"
           && permission.scope_id === teamId
           && permission.source === "delegated"
           && permission.delegator_id === delegatorId
-        );
+        ) ?? false;
       }, { teamId: membershipTeamId, delegatorId: 910000005 }, { timeout: 20_000 });
+      const effectiveBeforeRevoke = await delegatedPermissionHandle.jsonValue();
+      assert.deepEqual({
+        permission_key: effectiveBeforeRevoke.permission_key,
+        scope_type: effectiveBeforeRevoke.scope_type,
+        scope_id: effectiveBeforeRevoke.scope_id,
+        source: effectiveBeforeRevoke.source,
+        delegator_id: effectiveBeforeRevoke.delegator_id,
+      }, {
+        permission_key: "task:assign",
+        scope_type: "team",
+        scope_id: membershipTeamId,
+        source: "delegated",
+        delegator_id: 910000005,
+      }, "代理人权限快照必须标明 delegated 来源及唯一 delegator");
 
-      const effectiveBeforeRevoke = await targetPermissions();
-      assert.ok(effectiveBeforeRevoke.some((permission) =>
-        permission.permission_key === "task:assign"
-        && permission.scope_type === "team"
-        && permission.scope_id === membershipTeamId
-        && permission.source === "delegated"
-        && permission.delegator_id === 910000005
-      ), "代理人权限快照必须标明 delegated 来源及唯一 delegator");
+      const targetPermissions = async () => delegatedPage.evaluate(async () => {
+        const response = await fetch("/api/me/permissions", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!response.ok) throw new Error(`代理人权限查询失败：HTTP ${response.status}`);
+        const body = await response.json();
+        return body.permissions;
+      });
 
       const delegationRow = managerPage.locator("#delegation-list li").filter({ hasText: "task:assign" });
       const [delegationRevokeResponse] = await Promise.all([
@@ -652,6 +665,61 @@ try {
   assert.ok(
     exportAuditBody.events.some((event) => event.action === "audit.exported"),
     "成功导出 CSV 后必须追加 audit.exported 审计事件",
+  );
+
+  // 统计分析三类 CSV 都必须从真实页面触发浏览器下载，并验证 BOM、文件名和列顺序。
+  await page.goto(new URL("/reports", baseUrl).href, { waitUntil: "domcontentloaded" });
+  await page.locator("#reports-personal-csv").waitFor({ state: "visible" });
+  await page.waitForFunction(({ teamId, projectId }) =>
+    Array.from(document.querySelector("#reports-team-csv-scope")?.options ?? [])
+      .some((option) => option.value === String(teamId))
+    && Array.from(document.querySelector("#reports-project-csv-scope")?.options ?? [])
+      .some((option) => option.value === String(projectId)),
+  { teamId: 910000201, projectId: 910000203 });
+
+  async function assertAnalyticsCsvDownload(button, filenamePattern, headerLine) {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      button.click(),
+    ]);
+    assert.match(download.suggestedFilename(), filenamePattern);
+    const downloadPath = await download.path();
+    assert.ok(downloadPath, "统计 CSV 必须由浏览器实际接收为下载文件");
+    const bytes = await readFile(downloadPath);
+    assert.deepEqual(
+      bytes.subarray(0, 3),
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      "统计 CSV 必须包含 UTF-8 BOM",
+    );
+    const csv = bytes.subarray(3).toString("utf8");
+    const lines = csv.split("\\r\\n").filter(Boolean);
+    assert.equal(lines[0], headerLine, "统计 CSV 必须保持稳定列顺序");
+    assert.ok(lines.length >= 2, "统计 CSV 必须至少包含一行汇总或成员数据");
+    return csv;
+  }
+
+  await assertAnalyticsCsvDownload(
+    page.locator("#reports-personal-csv"),
+    /^personal-task-summary-\\d+\\.csv$/,
+    "user_id,display_name,generated_at,total_task_count,todo_count,in_progress_count,blocked_count,review_count,done_count",
+  );
+
+  await page.locator("#reports-team-csv-scope").selectOption("910000201");
+  await page.locator("#reports-team-csv").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#reports-team-csv").isDisabled(), false);
+  await assertAnalyticsCsvDownload(
+    page.locator("#reports-team-csv"),
+    /^team-workload-910000201-\\d+\\.csv$/,
+    "team_id,team_name,user_id,display_name,generated_at,active_task_count,estimated_minutes,estimated_task_count,todo_count,in_progress_count,blocked_count,review_count",
+  );
+
+  await page.locator("#reports-project-csv-scope").selectOption("910000203");
+  await page.locator("#reports-project-csv").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#reports-project-csv").isDisabled(), false);
+  await assertAnalyticsCsvDownload(
+    page.locator("#reports-project-csv"),
+    /^project-progress-910000203-\\d+\\.csv$/,
+    "project_id,project_name,team_id,team_name,generated_at,active_task_count,completed_task_count,cancelled_task_count,estimated_task_count,estimated_minutes_total,task_completion_percent,estimate_coverage_percent,weighted_progress_percent,is_partial_estimate",
   );
 
   // 任务生命周期浏览器 E2E：管理员分配、成员进展/验收、管理员通过验收。
