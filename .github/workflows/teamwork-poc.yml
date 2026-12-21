@@ -1,15 +1,8 @@
 name: TeamWork - Rust Worker and D1 POC
 
 on:
-  # 功能分支的每次 POC 代码/工作流提交只运行一次本地验证。
-  push:
-    branches:
-      - feature/task-lifecycle-api
-    paths:
-      - ".github/workflows/teamwork-poc.yml"
-      - "poc/topcoat-worker/**"
-  # PR 生命周期事件负责首次创建、重新打开和从 Draft 转为 Ready；
-  # 普通新提交由上面的 push 事件负责，避免同一 SHA 重复运行两份 POC。
+  # 仅在 PR 首次创建、重新打开或从 Draft 转为 Ready 时运行；
+  # 普通提交不自动构建，必要时通过 workflow_dispatch 手动触发。
   pull_request:
     types: [opened, reopened, ready_for_review]
     paths:
