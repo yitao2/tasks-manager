@@ -996,6 +996,17 @@ SELECT json_object(
         WHERE json_extract(metadata_json, '$.user_id') = 910000006
           AND action IN ('team.member_added', 'team.member_removed',
                          'project.member_added', 'project.member_removed')
+        ORDER BY id))),
+    'delegations', json((SELECT json_group_array(json_object(
+        'revoked_at', revoked_at, 'revoked_by', revoked_by
+    )) FROM (SELECT * FROM permission_delegations
+        WHERE delegator_id = 910000005 AND delegatee_id = 910000006
+        ORDER BY id))),
+    'delegation_events', json((SELECT json_group_array(json_object(
+        'event_type', event_type, 'actor_id', actor_id,
+        'delegator_id', delegator_id, 'delegatee_id', delegatee_id
+    )) FROM (SELECT * FROM permission_delegation_events
+        WHERE delegator_id = 910000005 AND delegatee_id = 910000006
         ORDER BY id)))
 ) AS snapshot;
 SQL
@@ -1039,6 +1050,19 @@ assert.deepEqual(auditCounts, {
   "project.member_removed": 2,
   "team.member_removed": 1,
 }, "Join, leave, project cascade, and rejoin must each be audited exactly once.");
+
+assert.equal(snapshot.delegations.length, 1, "Exactly one scoped delegation must be created.");
+assert.ok(snapshot.delegations[0].revoked_at != null, "The delegation record must be permanently revoked.");
+assert.equal(snapshot.delegations[0].revoked_by, 910000005);
+assert.deepEqual(snapshot.delegation_events.map((event) => ({
+  event_type: event.event_type,
+  actor_id: event.actor_id,
+  delegator_id: event.delegator_id,
+  delegatee_id: event.delegatee_id,
+})), [
+  { event_type: "delegation.created", actor_id: 910000005, delegator_id: 910000005, delegatee_id: 910000006 },
+  { event_type: "delegation.revoked", actor_id: 910000005, delegator_id: 910000005, delegatee_id: 910000006 },
+], "Delegation creation and revocation must each produce one immutable actor-attributed event.");
 NODE
 
-echo "Topcoat SSR routes, browser Session E2E and team/project membership lifecycle passed local Wrangler smoke tests."
+echo "Topcoat SSR routes, browser Session E2E, membership lifecycle and scoped delegation lifecycle passed local Wrangler smoke tests."
