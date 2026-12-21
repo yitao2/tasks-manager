@@ -796,25 +796,27 @@ Commit message：
 6. 复核 UI 路由和管理运维入口：尚无 `/admin/settings` 及备份/恢复入口，新增 BLK-031。
 7. 重新确认当前执行容器有 Node.js/Python，但没有 `rustc`、`cargo`、`rustfmt`；因此不提交未经 Rustfmt 的 Rust 变更。
 
-### 当前持续执行队列
+### 当前持续执行队列（2026-12-21 校准）
 
-按依赖和发布风险排序；任何单项受阻都不停止其他独立工作：
+按依赖和发布风险排序；功能代码已存在但本轮 CI 尚未完整通过的项目，不重复开发，先补齐验收证据：
 
-1. 认证闭环与真实账号生命周期：真实登录/登出、Session、账号创建/列表/禁用/重置、首次改密及其 UI；继续遵循 BLK-001/004/008 的安全门禁。
-2. 组织成员关系：团队/项目成员加入、移除 API 与角色/代理失效联动（BLK-028）。
-3. 任务授权修复：项目成员失效后的状态变更校验、直属上级变更原因服务端校验（BLK-026/027）。
-4. 任务列表查询契约：本人相关任务 `mine_only` 与 priority 服务端过滤（BLK-024/025）。
-5. 统计和运维交付：CSV 导出、系统设置、备份/恢复（BLK-030/031）。
-6. 成员管理 UI、角色授予/撤销、直属上级维护、代理授权 UI；通知与统计 UI 的真实 Worker 验收。
-7. 补齐跨用户/团队/项目集成测试、浏览器 E2E、认证/CSRF/Origin/限流/Session 安全回归。
-8. 20–100 人负载、Cloudflare Free 配额、备份恢复演练、运维手册和最终发布验收。
+1. **当前正式 Worker 完整验收**：本轮已新增/补齐真实浏览器层级角色授予与撤销、代理权限创建与撤销、三类统计 CSV 下载、任务完成后 reopen 和站内通知回归；Worker Run `50784535175` 正在执行，只有 SSR/浏览器 smoke、全量 D1 migrations 与 ledger 全部通过才关闭对应本地验收项。
+2. **生产认证闭环（BLK-001/004/008）**：完成已授权的一次性 Workers Remote Dev KDF 合成基准，记录真实 CPU/内存/并发/错误 outcome；据实确定安全可行的凭据方案，然后实现正式登录、Session 签发/轮换、首次改密、密码重置、管理员及直属上级账号创建 HTTP API/UI。不得降低 KDF 安全参数来迁就 Free CPU 限额。
+3. **安全与账号生命周期纵深验收**：在现有真实 Session、登出、账号禁用/启用、RBAC/直属关系、Origin/CSRF 和限流用例上，补齐全路由权限矩阵、竞争条件、异常回滚与安全审查；本地合成 Session 结果不得替代生产登录验收。
+4. **生产灾备与运维交付（BLK-031）**：本地真实 Age + Wrangler D1 业务表往返恢复已进入 Worker CI；后续完成生产 D1 backend/Time Travel 核验、异地独立密文介质、恢复操作与季度演练。生产远程操作逐项请求授权，禁止将密钥或明文备份放进仓库。
+5. **真实环境容量与成本**：在认证方案和内部访问门禁确定后，评估 20–100 人实际并发、Workers CPU/内存、D1 读写/配额和免费额度；100 个合成用户的本地 Session smoke 仅是隔离本地回归基线。
+6. **统计时间口径（BLK-016）**：个人状态、团队工作量、项目进度与三类 CSV 已实现；逾期、按时完成和趋势统计暂不开发，待业务时区、周/月窗口及边界口径冻结，不猜测公司时区。
+7. **发布治理**：完成上述阻塞门禁、最终 diff/权限审查与运行手册后，将 PR #1 从 Draft 转 Ready，经复核后合并 main；合并前不部署、不开放公网、不宣布 V1 交付。
 
 ### 当前验收边界
 
-- 当前 PR head 没有对应的 `pull_request` 或 `push` workflow run；旧 SHA 的 CI 不作为当前 head 证据。
-- Rust 修改恢复执行前，必须先运行 `cargo fmt --all`，再执行 workspace tests、Clippy 和 Worker/Wasm 检查。
-- 不执行远程 KDF benchmark、远程 D1 migration、Cloudflare 部署或公网开放，除非对应操作获得单独明确授权。
-- 非阻塞项先登记并跳过；安全、认证、授权、数据一致性和备份恢复门禁不得通过跳过实现来宣称验收。
+- 当前功能分支为 `feature/task-lifecycle-api`；Product Core 已有最近一次成功证据，但本轮 Worker Run `50784535175` 尚在运行，旧 SHA 的成功/失败都不能代替本轮最终结果。
+- 正式 Worker 最近一次待验收代码基线为 `c597df3f0b49dd22ba12c9ac15224da0c7988449`；之后的 `65f99ea` 只恢复按需触发 CI 配置，不改变产品/浏览器 smoke 代码。
+- 产品实现已覆盖任务生命周期、组织成员关系与级联撤权、层级角色、限时代理、站内通知、统计/审计 CSV、系统设置与本地备份恢复；实现存在不等于发布门禁通过，当前 Worker 必须完整通过 SSR/browser smoke 和全量 migrations/ledger。
+- CI 采用按需触发：普通功能分支 push 不自动构建；PR opened/reopened/ready_for_review、main push 和手动 workflow_dispatch 保留。不得用无意义提交制造 CI。
+- Rust 修改恢复执行前，必须先运行 `cargo fmt --all`，再执行 workspace tests、Clippy 和 Worker/Wasm 检查；所有 `.rs` 变更在提交前完成 Rustfmt。
+- 不执行未授权的远程 KDF、远程 D1 migration/export/restore、Cloudflare 部署或公网开放；2026-12-18 已授权的一次性 KDF Remote Dev 测试只限合成数据与无业务资源绑定，需由用户在 GitHub Actions 手动启动。
+- 非阻塞项先登记并继续可执行工作；认证、授权、数据一致性、安全、灾备和发布门禁不得通过跳过实现或沿用旧 SHA 证据宣称验收。
 
 ### 10.34 2026-12-19 Worker smoke 安全与路由覆盖补强
 
