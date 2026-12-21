@@ -739,10 +739,13 @@ try {
       );
     }
 
-    async function changeTaskStatus(pageToChange, targetStatus) {
+    async function changeTaskStatus(pageToChange, targetStatus, reason = null) {
       const select = pageToChange.locator("#task-status-form select[name=target_status]");
       await select.locator(`option[value="${targetStatus}"]`).waitFor({ state: "attached" });
       await select.selectOption(targetStatus);
+      if (reason != null) {
+        await pageToChange.locator("#task-status-form textarea[name=reason]").fill(reason);
+      }
       const [response] = await Promise.all([
         pageToChange.waitForResponse((item) =>
           new URL(item.url()).pathname === "/api/tasks/status"
@@ -846,6 +849,16 @@ try {
       hasText: "Browser Smoke 已完成主要实现与自测。",
     }).waitFor({ state: "visible" });
 
+    const reopenedTask = await changeTaskStatus(
+      page,
+      "in_progress",
+      "浏览器验收：管理员按方案 A 重新打开已完成任务，必须记录原因。",
+    );
+    assert.equal(reopenedTask.status, "in_progress");
+    await page.locator("#task-events .history-item strong").filter({
+      hasText: "task.reopened",
+    }).waitFor({ state: "visible" });
+
     const memberTaskNotificationsResponse = await taskMemberPage.request.get(
       new URL("/api/notifications?limit=50", baseUrl).href,
     );
@@ -855,8 +868,8 @@ try {
       memberTaskNotificationBody.notifications
         .filter((notification) => notification.task_id === managerTask.id)
         .map((notification) => notification.notification_type),
-      ["task_assigned"],
-      "被分配成员只能收到该任务的分配通知",
+      ["task_assigned", "task_reopened"],
+      "被分配成员应收到分配和重新打开通知",
     );
 
     const creatorTaskNotificationsResponse = await page.request.get(
