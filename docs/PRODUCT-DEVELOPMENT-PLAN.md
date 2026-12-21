@@ -982,3 +982,15 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 当前 head 上 Product Core 与 Worker/POC 的最新结果须分别核验；Rustfmt、Wasm、Clippy、Migration、Wrangler smoke 任一失败均不关闭验收。不得引用旧 SHA 成功结果代替本轮结果。
 - 生产认证仍未闭环：无生产 KDF/密码验证器、登录/Session 签发、首次改密、密码重置、账号创建 API 和真实登录页面。Workers Free KDF CPU/内存真实验证仍需单次远程执行授权；不降低安全参数。
 - 远程 D1 migration、正式 Worker 部署、公网 workers.dev/Preview/自定义域名开放仍未执行，分别受 B0 授权门禁约束。
+
+### 10.29 2026-12-21 组织成员、代理授权、统计导出与任务重开浏览器验收补强
+
+- 正式 Worker 浏览器 smoke 增加团队经理真实 Session 的层级角色旅程：经理可向直属下级授予并撤销 `team_supervisor`，角色选择器不得提供 `team_manager`，并在 D1 快照保留已撤销的角色历史。
+- 组织成员负向矩阵继续通过真实 Session 验证：同团队非直属用户不得加入（404），经理不得管理未授权的其他团队（403），成员候选列表不得泄露非直属用户；已有团队/项目加入、移除、级联撤权、重新加入不恢复旧授权路径继续保留。
+- 新增限时团队权限代理 E2E：经理向直属下级委派 `task:assign`，下级使用独立 `__Host-session` 查询自己的有效权限快照；撤销后下一次查询必须立即失去 delegated 权限。D1 最终快照检查代理记录的 revoked 状态，并核对创建/撤销两条不可变事件的 actor、delegator 和 delegatee。
+- `/reports` 浏览器回归分别触发个人、团队、项目 CSV 下载，检查真实下载事件、文件名、UTF-8 BOM、稳定列序与数据行；已有管理员审计 CSV 下载检查保留。
+- 任务完成后由管理员重新打开任务，必须提供原因、状态恢复为 `in_progress` 并记录 `task.reopened` 事件；被分配成员必须收到相应站内通知，通知集合按类型排序后比较，不依赖时间排序细节。
+- 本轮正式 Worker Run `50784535175` 对应代码 SHA `c597df3f0b49dd22ba12c9ac15224da0c7988449`。截至本节记录时，Rustfmt、Worker Wasm、Clippy、Playwright 安装、备份防护、真实 Age 加密验证、真实 Age + Wrangler 本地 D1 数据往返、Topcoat artifact 和独立本地恢复步骤均通过；当前正在运行 Topcoat SSR/浏览器 smoke。未取得该 smoke 及后续全量 migrations/ledger 的最终结果前，不关闭 BLK-022/028/030，也不把本轮描述为全绿。
+- CI 已改为按需触发：普通功能分支 push 不自动构建；保留 main push、PR opened/reopened/ready_for_review 与手动 workflow_dispatch。为验证本轮 Worker，临时启用一次 feature push 触发后已立即恢复该配置；当前配置变更只影响 CI 触发，不改变 `c597df3` 的产品代码。
+- 未执行远程 KDF、远程 D1 migration/export/restore、Cloudflare Worker 部署或公网开放。认证 KDF 一次性合成测试仍需由用户在 GitHub Actions 手动启动；生产账号登录/Session 签发/改密/密码重置/账号创建 HTTP API、生产异地灾备、真实 20–100 人容量与业务时区趋势口径仍是 V1 发布门禁。
+
