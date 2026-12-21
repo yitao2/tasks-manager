@@ -692,7 +692,7 @@ try {
       "统计 CSV 必须包含 UTF-8 BOM",
     );
     const csv = bytes.subarray(3).toString("utf8");
-    const lines = csv.split("\\r\\n").filter(Boolean);
+    const lines = csv.split(/\r?\n/).filter(Boolean);
     assert.equal(lines[0], headerLine, "统计 CSV 必须保持稳定列顺序");
     assert.ok(lines.length >= 2, "统计 CSV 必须至少包含一行汇总或成员数据");
     return csv;
@@ -700,7 +700,7 @@ try {
 
   await assertAnalyticsCsvDownload(
     page.locator("#reports-personal-csv"),
-    /^personal-task-summary-\\d+\\.csv$/,
+    /^personal-task-summary-\d+\.csv$/,
     "user_id,display_name,generated_at,total_task_count,todo_count,in_progress_count,blocked_count,review_count,done_count",
   );
 
@@ -709,7 +709,7 @@ try {
   assert.equal(await page.locator("#reports-team-csv").isDisabled(), false);
   await assertAnalyticsCsvDownload(
     page.locator("#reports-team-csv"),
-    /^team-workload-910000201-\\d+\\.csv$/,
+    /^team-workload-910000201-\d+\.csv$/,
     "team_id,team_name,user_id,display_name,generated_at,active_task_count,estimated_minutes,estimated_task_count,todo_count,in_progress_count,blocked_count,review_count",
   );
 
@@ -718,7 +718,7 @@ try {
   assert.equal(await page.locator("#reports-project-csv").isDisabled(), false);
   await assertAnalyticsCsvDownload(
     page.locator("#reports-project-csv"),
-    /^project-progress-910000203-\\d+\\.csv$/,
+    /^project-progress-910000203-\d+\.csv$/,
     "project_id,project_name,team_id,team_name,generated_at,active_task_count,completed_task_count,cancelled_task_count,estimated_task_count,estimated_minutes_total,task_completion_percent,estimate_coverage_percent,weighted_progress_percent,is_partial_estimate",
   );
 
