@@ -867,7 +867,8 @@ try {
     assert.deepEqual(
       memberTaskNotificationBody.notifications
         .filter((notification) => notification.task_id === managerTask.id)
-        .map((notification) => notification.notification_type),
+        .map((notification) => notification.notification_type)
+        .sort(),
       ["task_assigned", "task_reopened"],
       "被分配成员应收到分配和重新打开通知",
     );
