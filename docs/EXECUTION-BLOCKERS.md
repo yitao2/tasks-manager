@@ -625,3 +625,17 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - **BLK-003 / BLK-005：Secrets 存在性未知，远程部署/远程 D1/公网访问仍逐项授权**。不读取 Secret 内容，不执行远程操作。
 
 以上更新只关闭已有实现的本地/CI/浏览器验收子项，不把 PR 标为 Ready、不合并、不部署，也不解除 V1 安全发布门禁。
+
+
+### BLK-033：团队/项目资源 CRUD 与归档恢复策略（功能缺口已确认，策略待决策）
+
+- 等级：B1（组织/资源生命周期功能缺口；归档策略需要产品决策；不需要远程资源授权）。
+- 对照产品主计划：ORG-03 团队 CRUD/启停/负责人；TASK-01 项目创建、编辑、归档和负责人。
+- 当前事实：正式 organization_api.rs 有 GET teams/projects、成员列表/候选、成员 PUT/DELETE 和 manager PATCH；没有 team/project create/update/archive/restore 写路由。当前 /teams、/projects 页面只是目录网格，没有 CRUD 表单/操作入口。
+- 已有基础：teams / projects 已有 active/archived 状态、唯一 key、创建/更新时间；RBAC 有 team:manage、project:manage；team_manager/project_leader 角色已有相应管理权限。audit_logs 白名单当前仅有 team.created / project.created 和成员事件，没有资源 updated/archived/restored action。
+- 影响：用户不能在产品中自行建立和维护团队/项目；现有数据库即使能用脚本写入，也不构成产品功能完成。
+- 已新增 docs/ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md：定义 Team/Project CRUD API、初始负责人、RBAC、乐观锁、audit migration、UI 和测试验收。
+- 推荐权限：创建团队限 system_admin，并在同一 D1 Batch 创建初始 team_manager 成员与角色；项目允许 system_admin 或同团队 team_manager 创建；project_leader 由 system_admin 按独立角色授予规则指定。
+- 必须决策：资源归档方案 A（永久终止所有成员关系、Scope 角色和代理；恢复不复活旧授权）或方案 B（仅暂停资源状态，恢复时原样恢复成员/权限）。推荐 A，与现有“移出成员再加入不恢复授权”一致；团队归档同时归档子项目。
+- 当前未实施：不在归档语义未冻结时写入 archive/restore API，不用仅更新 status 的临时代码。Rust 资源 CRUD 代码修改还须在具备锁定 Rust 工具链的环境执行并通过 rustfmt/测试；当前会话没有可用的本地 Rust 工具链。
+- 状态：Spec/缺口/推荐方案已记录；待用户确认归档语义后进入实现。PR #1 保持 Draft，不合并、不部署。

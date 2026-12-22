@@ -1051,3 +1051,13 @@ Commit message：
 
 - KDF 真实 Workers 运行仍未执行。仓库工作流 `.github/workflows/teamwork-poc.yml` 的手动运行项为 `confirm_remote_test=true`、`confirm_deploy=false`；只允许运行隔离的合成 KDF benchmark，不进行 D1 migration 或 Worker 部署。执行前须在 GitHub Actions Secrets 中确认 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID` 名称存在；不需要、也不应向聊天提供 Secret 值。
 - 远程 D1 migration、生产 Worker 部署和打开 workers.dev/Preview/Custom Domain 不是上述 KDF benchmark 的组成部分，必须各自单次明确授权。
+
+
+### 10.55 2026-12-22 新发现的 ORG-03 / TASK-01 资源 CRUD 缺口
+
+- 对照主计划 WBS 逐项审查后，发现 team/project CRUD 未进入实际 Worker：organization_api.rs 只有列表、成员管理和 manager 变更路由；/teams 与 /projects 页面只有目录展示。现有 status 列和 RBAC permission 不代表 CRUD 已完成。
+- 已新增 docs/ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md，覆盖团队/项目创建、元数据编辑、归档、恢复、权限矩阵、初始化负责人、审计迁移、乐观锁、UI 和测试矩阵。
+- 推荐团队由 system_admin 创建并同时绑定初始 team_manager；同团队 team_manager 可创建项目；project_leader 由 system_admin 按独立角色授予规则指定。
+- 归档 A/B 是真正产品决策：推荐 A（归档永久撤销成员、角色和代理；恢复不复活授权；团队归档级联归档子项目）。未确认前跳过 archive/restore 代码，继续完成不受影响的 CRUD/API/表单校验设计和安全检查。
+- 当前会话没有本地 Rust/Cargo/rustfmt 工具链，因此本轮不直接提交未经 Rustfmt/编译/测试的 .rs 源码。下一次代码执行必须在锁定工具链可用的环境中完成，并由 Worker CI 提供正式证据。
+- 当前无需用户决策的工作继续按计划推进；远程 KDF、远程 D1、部署和公网开放仍分别受 BLK-001/013/005 门禁控制。

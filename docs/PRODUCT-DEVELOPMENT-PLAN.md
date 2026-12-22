@@ -1021,3 +1021,15 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 7. 管理员初始化、员工使用、备份恢复、事故处理和内部试用手册；完成以上门禁后才进入 P1 小范围试用。
 
 因此，本轮关闭的是已有功能的代码/本地/浏览器验收子项，不代表 V1 已可内部正式使用。产品主计划的 V1 完成定义保持不变。
+
+
+### 10.31 2026-12-22 ORG-03 / TASK-01 团队与项目资源生命周期补充
+
+本次按 WBS 对照实际 Worker 发现团队/项目自身的写入能力尚缺，不能因已有成员管理 API、RBAC 状态字段和目录 UI 将 CRUD 误判为完成。
+
+- 当前已存在：teams、projects 资源表与 active/archived 状态；team-scope team:manage、project-scope project:manage；团队/项目列表、成员目录、候选账号和成员加入/移除。
+- 当前缺失：创建团队/项目、更新名称/说明、归档/恢复 API；对应 UI 只有只读目录，没有写入表单。
+- 新增专项规格：docs/ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md，将 ORG-03 和 TASK-01 拆分为可执行的 Worker API、管理 UI、D1 migration、审计和 E2E 验收。
+- 推荐产品规则：团队由 system_admin 创建并在同一 D1 Batch 指定初始 team_manager；同团队 team_manager 可创建项目；project_leader 角色仍遵循现有 system_admin 独立授予边界。key 与 project.team_id 创建后不可修改。
+- 归档恢复语义待用户确认。推荐归档永久终止该 Scope 成员关系并撤销角色/代理，团队归档同时归档子项目，恢复不复活历史授权；不采用仅将 status 改为 archived 的不完整实现。
+- 此缺口不影响已有任务/成员/通知/统计 API 的已通过浏览器验收记录；但完整产品 WBS 的 ORG-03/TASK-01 仍未完成。PR 继续 Draft，不合并、不部署。

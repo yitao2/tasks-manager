@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-18
-> 状态：产品规则已冻结；代理授权与管理角色授予待实现
+> 状态：多层级角色、角色授予/撤销与代理授权已实现；当前 Worker 浏览器验收通过（Run 50787088635）
 > 适用范围：单公司内部，20–100 名用户，Cloudflare Workers + D1
 
 ## 1. 目标
@@ -84,3 +84,12 @@
 ## 8.1 代理授权来源唯一性补充
 
 同一代理人、同一资源范围、同一权限在任意时间窗口内只允许一条未撤销的有效授权记录；即使两名不同管理者试图在重叠窗口委派相同权限，也必须拒绝。这样可以保证一次代理操作只有一个明确的 delegator 来源，任务事件审计不会因多条相同权限来源而出现不确定归属。前一授权到期后允许续期，历史记录保留。
+
+
+## 9. 当前验收状态（2026-12-22）
+
+- 多层级角色（team_manager → team_supervisor → team_leader → team_member）的授予/撤销、直属下级约束和越权拒绝已在 Product Worker Run 50787088635 的真实 Chromium + 本地 D1 Session smoke 通过。
+- Team/Project Scope 代理权限来源快照、代理撤销后有效权限立即失效、代理事件 actor/delegator/delegatee 记录通过同一 Worker smoke。
+- 任务 reopen 的 Team/Project Scope 权限、原因、事件和站内通知浏览器旅程通过。
+- 以上属于本地 Wrangler/合成账号验收，不等于生产登录、Workers Free KDF 或远程部署。
+- 团队/项目资源本身 CRUD 与 archive/restore 尚未实现，转由 ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md / BLK-033 跟踪；不能与本 Spec 已完成的成员/角色/代理能力混为一谈。

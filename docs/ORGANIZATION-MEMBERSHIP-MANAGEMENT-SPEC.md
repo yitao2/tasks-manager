@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：成员读写 API、候选账号查询、D1 原子撤权和成员管理 UI 已落地；Product Core / Worker CI 在 commit `4ab255e` 通过；真实 Session E2E 待完成
+> 状态：成员读写 API、候选账号查询、D1 原子撤权和成员管理 UI 已落地；真实 Session 浏览器矩阵与 Worker smoke 在 Run 50787088635 通过
 > 适用范围：正式 Worker / D1，多层级团队和项目成员管理
 
 ## 1. 目标与边界
@@ -125,3 +125,8 @@
 ## 10. 当前验收边界
 
 BLK-028 的成员读写 API、候选账号查询、迁移/SQL 级联撤权、审计事件和成员管理 UI 已实现。commit `4ab255e` 的 Product Core 与 Product Worker CI 通过，Worker smoke 已验证成员写路由的未认证拒绝；真实 BusinessApi Session 下的直属下级/跨团队/项目成员浏览器 E2E 仍待认证流程完成。远程 D1 migration、Cloudflare 部署和公网开放仍受独立授权门禁约束。
+
+
+## 11. 当前验收状态校准（2026-12-22）
+
+本节覆盖此前“真实 Session E2E 待完成”的历史快照。Product Worker Run 50787088635 已通过本地 Wrangler + D1 + Chromium 验收：经理对直属下级加入/移除/重新加入；非直属下级拒绝；跨团队越权拒绝；移除后团队/项目成员关系、角色及代理永久撤销；重新加入不复活旧授权；D1 级联审计和代理事件 actor/delegator/delegatee 一致。此结果不等于远程 D1 migration 或生产部署。团队/项目资源自身 CRUD 另由 BLK-033 跟踪。

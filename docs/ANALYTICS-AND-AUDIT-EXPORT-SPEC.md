@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：统计 CSV / 审计 API 与 UI 已实现；Product Core / Worker CI 和本地 D1 migration 已在 commit `4ab255e` 通过；真实 Session 浏览器下载 E2E 待完成
+> 状态：统计 CSV / 审计 API 与 UI 已实现；个人/团队/项目 CSV 与审计 CSV 的真实 Chromium 下载 E2E 在 Worker Run 50787088635 通过
 > 对照：产品主计划 ANA-06、ORG-08、API 能力矩阵 Analytics / Audit
 
 ## 1. 当前实现基线
@@ -165,3 +165,8 @@ commit `4ab255e` 的 Product Core Run `50453635496` 和 Product Worker Run `5045
 ## 9. 当前验收边界
 
 BLK-030 的核心实现、自动化测试、Product Core / Worker CI 和本地 D1 migration 已在 commit `4ab255e` 通过；剩余真实 Session 权限隔离与浏览器文件下载 E2E。当前 PR head `48eef03` 尚无新 Actions run，但未修改统计/审计实现。系统设置与备份恢复由 BLK-031 单独跟踪；真实 Age 密码学、完整业务数据恢复及异地密文存储不由本地合成恢复测试替代。
+
+
+## 10. 当前验收状态校准（2026-12-22）
+
+本节覆盖此前“真实 Session 权限隔离与浏览器文件下载 E2E 待完成”的历史状态。Product Worker Run 50787088635 已通过个人/团队/项目 CSV 和管理员审计 CSV 的本地真实 Chromium 下载旅程，校验文件名、UTF-8 BOM、列顺序、数据行、敏感字段脱敏及 audit.exported 事件。该验收使用本地 Wrangler + 合成 Session，不等于生产员工数据或 20–100 人远程容量测试。
