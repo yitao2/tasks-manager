@@ -1,6 +1,6 @@
 # TeamWork 执行阻塞与决策台账
 
-> 更新日期：2026-12-18
+> 更新日期：2026-12-22
 > 最近决策：2026-12-18 用户确认 BLK-008-A 多层级组织与代理管理方向、BLK-008-B 按资源范围授权 reopen；站内通知仅 D1 持久化
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
@@ -97,19 +97,19 @@
 - 影响：仅阻塞任务领域 crate 的 CI 验收；认证 benchmark 与领域规范继续并行。
 - 用户决策：无。
 
-### BLK-008：多层级组织管理、代理授权与任务 reopen（决策已关闭，浏览器回归已接入，代理权限快照待 Worker 全绿）
+### BLK-008：多层级组织管理、代理授权与任务 reopen（产品决策与当前 Worker 浏览器验收已通过）
 
 - 等级：B1（实现/验收工作项，不再需要用户决策）
 - 阶段：P0-C / P0-E / P0-F
 - 用户决策（2026-12-18）：允许多名团队负责人；支持经理→主管→组长→成员任意深度的单直属上级链；采用方案 A，允许系统管理员和具备对应 team/project scope reopen 权限的管理者重新打开终态任务；支持限时、限定 scope、不可转授的代理管理。
 - 冻结约束：汇报关系、成员关系、永久角色、代理授权相互独立；上级不会因 manager_id 自动继承权限；管理人员只能创建直属下一层角色；代理权限不能超过被代理人当前直接持有权限，不能代理 system_admin，不能跨 scope、不能二次转授；到期/撤销/成员失效/被代理人失去直接权限后立即失效。
 - 当前实现（PR #1）：新增 team_manager/team_supervisor 角色和逐级授予；新增 RoleManagementService 与 D1RoleManagementRepository；新增 permission_delegations 与 append-only permission_delegation_events；新增有效权限快照及来源标记；任务事件写入代理 delegator 身份；新增代理创建/列表/撤销 API；team/project reopen 使用不同权限键；新增 0007 migration 允许到期后重新委派，并限制同一代理人/权限/scope 的重叠授权窗口；已明确不同 delegator 的同权限重叠委派也拒绝，以确保审计来源唯一。
-- 验证状态：核心多层级角色、代理授权、代理审计、团队/项目 reopen scope 已实现；直属上级变更 API 已实现。团队组织关系与项目成员只读目录已接入 UI；任务创建、进度更新和状态流转交互已接入。当前 PR head 已推进至 `06c6fe7f50963ac3dfb05a68007197a7ce91fa4f`，Product Core 与 Rustfmt 已通过；最新 Worker/POC 验收仍在排队/执行。
+- 验证状态（2026-12-22）：Worker Run `50787088635`（测试 SHA `2700b180f4d23b3126b1bd1b6352a19437f5aa68`）完整通过，覆盖逐级授予/撤销主管角色、成员关系加入/移除/重新加入、代理权限快照来源及撤销后即时失效、代理不可变审计事件，以及完成任务后按 team/project scope reopen 的浏览器/API 旅程。该结果是本地 Wrangler + 合成数据验收，不代表生产登录或远程部署。
 - 已完成：角色授予/撤销、代理列表/创建/撤销、直属上级变更与管理页面 UI 已接入；正式 Worker 有管理员/直属下级只读账号目录 API。
 - 已实现但未开放：账号创建领域策略、AccountCreationService 和 D1 原子仓储；生产初始凭据签发器与账号创建 HTTP API 未接入（等待 KDF/Session 门禁）。
-- 已接入但待本轮 CI 验收：`POST /api/auth/logout`；系统管理员账号禁用/启用 Domain/Application/D1 atomic adapter/API 与管理员账号目录 UI。账号禁用/启用单批事务要求状态更新、auth_version 递增、全部活跃 Session 撤销、不可变审计同时成功；重复操作幂等并保护最后一名 active system_admin。
-- 未完成：登录/Session 签发/首次改密/密码重置 HTTP API 与真实认证 UI、账号创建凭据签发和 HTTP API、账号状态完整 D1 并发/回滚集成验收、跨团队/项目 Worker 集成测试、真实浏览器 E2E 和完整安全审查。
-- 状态：产品决策已关闭；组织成员、角色、代理与直属上级管理 API/UI 已接入；账号禁用/启用与登出 API 已接入但等待当前 head CI；账号创建服务与 D1 仓储仍未连接生产凭据/API；登录/Session 签发/改密、真实浏览器 E2E、安全验收仍待完成。PR #1 仍 Draft，未合并、未部署。
+- 已通过本轮 Worker 验收：`POST /api/auth/logout`；系统管理员账号禁用/启用 Domain/Application/D1 atomic adapter/API 与管理员账号目录 UI。Smoke 验证状态更新、auth_version 递增、全部活跃 Session 撤销、不可变审计原子提交、审计写入失败回滚、重复操作幂等及最后一名 active system_admin 保护。
+- 未完成：生产密码 KDF/凭据验证、登录与 Session 签发、首次/强制改密、密码重置、管理员/管理者账号创建 HTTP API 与真实登录 UI；完整认证安全审查及远程 KDF 门禁仍未关闭。
+- 状态（2026-12-22）：产品规则、多层级组织/代理/reopen API 与 UI、账号禁用/启用、登出和相关浏览器 E2E 已通过 Worker Run `50787088635`。生产登录/Session 签发/改密/重置/账号创建仍受 BLK-001/013 KDF 门禁约束；PR #1 仍 Draft，未合并、未部署。
 
 ### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名（已解决）
 
@@ -177,7 +177,7 @@
 - https://developers.cloudflare.com/changelog/post/2025-09-17-update-preview-url-setting/（Preview URL 显式启用）
 
 
-### BLK-015：任务通知事件、收件人隔离与已读闭环（API/UI 已实现，最新 Worker E2E 待全绿）
+### BLK-015：任务通知事件、收件人隔离与已读闭环（API/UI 与双 Session 浏览器 E2E 已通过）
 
 - 等级：B1（实现工作项；不再需要用户决策）
 - 阶段：P0-F
@@ -185,8 +185,8 @@
 - 已冻结规则：进展/阻塞/验收申请/完成通知创建者；验收退回通知负责人；截止日期变化和 reopen 通知创建者及负责人并排除操作者；按 `(event_id, recipient_id)` 去重；不因 manager_id 自动通知汇报链，不默认通知所有团队负责人或协作者；禁用/归档用户不接收新通知。
 - 一致性：任务主体、TaskEvent、notifications 必须同一 D1 Batch 原子写入；通知失败则任务操作整体回滚。通知读取和已读操作必须绑定认证上下文中的当前用户。
 - 当前实现边界：正式 Worker 的 D1 migration trigger 已覆盖任务分配、进展、阻塞、验收申请/退回、完成、截止日期变化和 reopen；当前用户隔离的通知列表、未读数、单条已读、全部已读 API 及 `/notifications` UI 均已接入。前端动态提示已与真实读写能力一致，不再显示旧的“只读”文案。
-- 浏览器验收：`browser-logout-smoke.mjs` 已新增独立管理员/成员 Session 的双 BrowserContext 测试，验证成员看不到管理员通知、跨用户 mark-read 返回幂等 `updated=false`、成员未读数为 0 且管理员未读数保持 2。Run #331（SHA `6c5dd0e`）已执行该测试并推进至登出断言后才失败；Run #332（SHA `5ec647b`）正在重跑完整 Smoke，当前处于 Playwright 安装阶段。只有最新 SHA 的 Worker 全部 21 步通过，才关闭浏览器验收子项。
-- 状态：产品规则、事件触发器、列表/未读数/单条已读/全部已读 API 与 UI 已实施；双 Session 收件人隔离浏览器用例已加入。最新 SHA 的 Worker SSR/API Smoke 与剩余 D1 Batch 失败回滚验收仍是门禁，不提前关闭。
+- 浏览器验收：Worker Run `50787088635` 的完整 Playwright Smoke 已通过双 BrowserContext 收件人隔离、跨用户标记已读幂等、未读数量隔离、单条/全部已读，以及真实任务事件生成通知的流程；同一 run 后续全量 D1 migrations 与 ledger 也通过。旧 Run #331/#332 记录为历史过程，不再代表当前状态。
+- 状态（2026-12-22）：通知事件映射、D1 原子写入、当前用户隔离 API/UI、双 Session 收件人隔离与浏览器已读旅程均已通过 `50787088635`。产品功能验收关闭；真实生产认证、发布和运维门禁仍按 BLK-001/004/005/031 管理。
 ## 已完成的代码审查修复
 
 ### 2026-12-18：团队负责人账号授权边界
@@ -461,7 +461,7 @@
 - 回归：应用层测试覆盖缺失、空字符串、空白字符、前后空格裁剪、恰好 500 UTF-8 字节、501 字节拒绝及多字节中文边界。
 - 状态：API、应用服务和单元测试均已实现，不再是待修复代码卡点；当前 SHA CI 未取得结果由 BLK-022 单独跟踪。
 
-### BLK-028：团队/项目成员关系生命周期 API 与级联授权撤销（核心实现及真实 Session 正/负向浏览器用例已落地，待完整 Worker smoke 通过）
+### BLK-028：团队/项目成员关系生命周期 API 与级联授权撤销（真实 Session 浏览器矩阵与 Worker smoke 已通过）
 
 - 等级：B1（组织管理交付缺口，不需要用户决策）
 - 对照：产品主计划 ORG-04 要求团队成员加入/移除；ORG-07 要求项目成员邀请已有用户、设置项目角色和移除。
@@ -476,8 +476,8 @@
 - 当前实现：`MembershipManagementService`、D1 成员关系仓储、四个 PUT/DELETE Worker 路由、候选账号查询与成员管理 UI 均已存在。团队管理校验 `team:manage_members` + 直属汇报关系；项目管理校验 `project:manage_members` + 操作者 team/project 成员资格；项目加入同时要求目标用户仍是所属团队成员。
 - 级联语义：成员状态触发器在同一 SQLite/D1 语句事务中，永久撤销目标 Scope 的 user_roles 和目标用户作为 delegator/delegatee 的 permission_delegations；团队移除级联关闭所属全部项目成员关系；代理撤销写入 append-only `permission_delegation_events`，成员操作写入 append-only audit_logs。重新加入不恢复旧角色、代理或项目关系。
 - 回归：新增迁移/SQL 测试覆盖四种角色层级、管理员绕过、直属下级限制、项目 team membership、重复加入/移除、inactive 账号拒绝、角色/代理双向撤销、重新加入不恢复历史授权、失败审计回滚和事件 append-only；Worker smoke 增加四个写路由的未认证 401 探针。
-- 待验收：成员 API/UI 本身已进入正式 Product Core/Worker CI；当前 Worker 双 Session 浏览器用例针对通知收件人隔离，不等于团队/项目成员写操作的真实 Session 浏览器矩阵。仍需对管理员、直属管理者、非直属下级、跨团队/跨项目成员加入移除和重新加入授权复活风险执行真实 Session E2E，并验证 D1 中间语句失败原子回滚。
-- 状态：核心 API、候选账号查询、D1 授权级联与成员管理 UI 已实现；保留真实 Session 成员管理授权矩阵与 Batch 失败原子回滚验收，不再把已存在的成员写路由/UI 列为未实现；无用户决策项。
+- 验收结果（2026-12-22）：Worker Run `50787088635` 通过真实 Chromium Session 验证经理对直属下级的团队/项目成员加入、移除、重新加入；非直属用户返回 404，跨团队越权返回 403；重新加入不会恢复已撤销的 Project Scope 角色；代理撤销后下级下一次权限读取立即不再包含 delegated grant。最终 D1 快照检查成员/角色/代理状态、级联审计与代理创建/撤销不可变事件 actor/delegator/delegatee。账号禁用审计失败回滚另由同一完整 Worker Smoke 通过。
+- 状态（2026-12-22）：ORG-04/ORG-07 成员生命周期、层级授权与永久撤销/重新加入语义的真实 Session 浏览器验收通过；相关产品功能项关闭，无用户决策项。后续仅在新的成员/权限逻辑改动时重新跑当前 SHA CI。
 
 
 ### BLK-022 补充：当前分支 UI 静态验收复核（2026-12-19）
@@ -493,15 +493,15 @@
 
 前述“待修复/待实现”状态已被后续实现覆盖。当前源码核查确认 mine_only、priority DTO、验证、SQL 和 SQLite 回归均已存在。两项转为实现完成，当前 SHA CI 仍由 BLK-022 单独跟踪；不要继续把两项列为未实现工作。
 
-### BLK-030：统计 CSV 与审计列表/导出（核心实现已落地，个人/团队/项目 CSV 浏览器下载已接入，待本轮 smoke 实证）
+### BLK-030：统计 CSV 与审计列表/导出（API/UI 与浏览器真实下载验收已通过）
 
 - 等级：B1（产品功能缺口，不需要用户决策）
 - 对照：产品主计划 ANA-06 要求授权范围 CSV 导出；ORG-08 要求登录/账号/角色/团队/项目敏感操作审计，并可按操作者/目标/时间查询；API 清单 Audit 要求 list/export 且仅授权管理员可用。
 - 当前实现：三类统计 CSV（个人、团队工作量、项目进度）复用对应 JSON 查询的 Session actor 与 RBAC Scope；审计 JSON 列表与 CSV 导出使用独立 `audit:read` / `audit:export` 权限、过滤白名单、复合游标和敏感 metadata 脱敏；导出成功会追加审计事件。
 - UI：`/reports` 提供三类 CSV 下载入口；`/admin/users` 提供受权限控制的审计查询、筛选和 CSV 导出入口。CSV 编码器含 UTF-8 BOM、CRLF、RFC 4180 转义、公式注入防护和 5,000 行 / 10 MiB 上限。
-- CI 证据：commit `4ab255e` 的 Product Core Run `50453635496` 和 Product Worker Run `50453635477` 均通过；Worker job 完成格式、Wasm、Clippy、artifact build、Topcoat SSR/API smoke、D1 全量 migration 与 ledger 检查。
-- 最新浏览器证据：Run #330（SHA `d5a0d52`）在最终登出断言之前已通过 `/api/admin/audit.csv` 的真实本地 Worker 浏览器下载流程，Wrangler 日志显示 CSV 路由 200；Run #330 的最终失败是导航后读取登出响应体的 Playwright 时序错误，已由 `5ec647b` 移除。当前 Run #332 正在对 `5ec647b` 重跑完整 Worker Smoke。尚未据此声称跨 Scope CSV 组合及所有容量边界均完成。
-- 状态：API/UI 与本地管理员 Session 下的审计 CSV 浏览器下载路径已实现并实际运行；最新完整 Worker Smoke 仍由 #332 验收。跨 Scope CSV 测试、容量边界和生产真实员工登录继续受 BLK-001/013/004 与发布门禁约束。
+- CI 证据：Product Core Run `50783188081`（SHA `f430c54f76df0014dcc8ec198829fae787194f62`）成功；Product Worker Run `50787088635`（SHA `2700b180f4d23b3126b1bd1b6352a19437f5aa68`）完整成功。Worker run 覆盖全部本地 Smoke、真实 Age + Wrangler `--local` D1 备份恢复联测和 migration ledger。
+- 浏览器验收：Run `50787088635` 在真实 Chromium 中分别下载个人、团队、项目 CSV，并校验文件名、UTF-8 BOM、固定列顺序和数据行；审计 CSV 下载校验敏感字段不输出，成功导出会生成 `audit.exported` 审计事件。该结果覆盖本地合成身份与已授权 Scope，不等于生产员工数据验收。
+- 状态（2026-12-22）：个人/团队/项目统计 CSV 与管理员审计 CSV 的浏览器下载旅程已通过 Worker Run `50787088635`；核心导出功能验收关闭。20–100 人真实 Cloudflare 容量和生产登录场景仍未验收。
 
 ### BLK-031：系统设置与安全备份恢复入口（本地 Age + Wrangler D1 联合恢复已通过，生产/异地灾备仍待验收）
 
@@ -599,3 +599,29 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - BLK-001/013 仍开放：2026-12-18 已授权的一次性 Remote Dev 合成 KDF benchmark 尚未启动；需用户在 GitHub Actions 手动运行 `TeamWork - Rust Worker and D1 POC`，设置 `confirm_remote_test=true`、`confirm_deploy=false`。必须预先确认 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` secrets；不得添加 D1/KV/R2/DO 绑定或公开稳定 URL。
 - 未执行远程 D1 migration/export/restore、生产 Worker 部署、公网开放或真实员工数据操作。100 个合成 Session 的本地并发 smoke 不代表 Cloudflare 生产 KDF、Workers CPU 或 20–100 人容量验收。
 
+
+
+## 2026-12-22 当前交付状态校准（覆盖此前旧快照）
+
+### 已通过的当前分支验收证据
+
+- 当前分支：`feature/task-lifecycle-api`；校准时 HEAD 为 `4a618bc71bfcbee24c00a41154b42df28d092d5c`；PR #1 为 Open + Draft，base `main`，未合并、未部署。
+- Product Core Run `50783188081`（SHA `f430c54f76df0014dcc8ec198829fae787194f62`）成功。随后至本轮 Worker 验收 SHA 的差异未修改 Rust 产品源码或 D1 migration。
+- Product Worker Run `50787088635`（SHA `2700b180f4d23b3126b1bd1b6352a19437f5aa68`）完整成功，job `156730309883` 的 22 个步骤全部成功：Rustfmt、Wasm、Clippy、真实 Age 加密/核验、真实 Age + Wrangler `--local` D1 业务数据导出/恢复、Topcoat artifact、SSR/API 与 Chromium 浏览器 smoke、全量 13 项 migration 和 migration ledger。
+- 该浏览器 smoke 已通过：多层级角色授予/撤销；团队/项目成员加入、移除、重新加入及权限不复活；非直属/跨团队越权拒绝；代理授权权限快照与撤销即时失效、不可变代理事件；通知收件人双 Session 隔离及单条/批量已读；个人/团队/项目 CSV 和审计 CSV 实际下载；任务完成后 reopen、事件与站内通知；登出后 Cookie 清除和旧 Session 立即失效。
+- 100 个合成用户并发 Session 请求本地 smoke 通过（日志记录 838 ms）。这只验证本地 Worker/D1 行为，不是 Workers Free CPU/KDF 或真实 20–100 人远程容量测量。
+
+### 状态更新
+
+- **BLK-022：关闭（当前产品源码验收证据已取得）**。当前 HEAD 在测试 SHA 后只有工作流触发配置与文档变更；没有新增未验收的产品 Rust/SQL 源码。
+- **BLK-008：关闭其多层级角色、代理授权及任务 reopen 浏览器验收子项**；产品规则已决策，生产登录闭环仍由 BLK-004 约束。
+- **BLK-015：关闭站内通知 API/UI 与双 Session 浏览器验收项**；第一版仍严格限定 D1 站内通知。
+- **BLK-028：关闭团队/项目成员生命周期、级联撤权与重新加入不复活授权的浏览器验收项**。
+- **BLK-030：关闭个人/团队/项目统计 CSV 与管理员审计 CSV 浏览器下载验收项**。
+- **BLK-001 / BLK-013：继续阻塞生产 KDF 选型**。本地正确性和 Wasm 兼容已验证，Workers Free 实际 CPU/内存/并发数据未取得；不得降低密码哈希安全参数。
+- **BLK-004：继续阻塞真实认证闭环**。当前有 Session 查询、登出、禁用/启用及应用层账号创建服务，但仍缺生产密码验证、登录/Session 签发、强制改密、密码重置、账号创建 HTTP API 和真实登录 UI。
+- **BLK-016：继续延后时间敏感统计**。公司业务时区、趋势默认周期与最大窗口未冻结；不以操作者时区替代公司口径。
+- **BLK-031：本地完整性验证已通过，生产/异地灾备仍未完成**。不将本地 Wrangler restore 等同 Cloudflare production D1 Time Travel、远程恢复或外部密文介质登记。
+- **BLK-003 / BLK-005：Secrets 存在性未知，远程部署/远程 D1/公网访问仍逐项授权**。不读取 Secret 内容，不执行远程操作。
+
+以上更新只关闭已有实现的本地/CI/浏览器验收子项，不把 PR 标为 Ready、不合并、不部署，也不解除 V1 安全发布门禁。

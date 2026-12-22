@@ -274,3 +274,24 @@ CI 证据：
 - POC Run #117（`50461853349`）失败定位为轮换后旧 Token 和登出后旧 Token 的 smoke 请求仍使用 curl `--fail`；当前已改为统一 Node Fetch helper。POC Run #118（`50462545996`）正在执行，尚未关闭 BLK-021。
 - Worker Run #289（`50462222641`）正在执行新加入的真实 Age + Wrangler 本地 D1 导出/恢复/数据一致性联测；#288 中 Age 和 Wrangler 分开测试已通过，但联测仍待 #289。
 - 本轮均为本地合成数据。Workers Free 真实 KDF 资源、远程 D1、真实生产数据备份与异地恢复、部署与公网入口仍未授权/未完成。
+
+
+## 2026-12-22 产品分支本地/CI 验收最新状态（与远程 Phase 0 资源分开记录）
+
+本节更新的是 `feature/task-lifecycle-api` 产品分支 CI；不是 Cloudflare 远程 Phase 0 Worker 部署状态。
+
+- Git 分支：`feature/task-lifecycle-api`，当前校准 HEAD `4a618bc71bfcbee24c00a41154b42df28d092d5c`；PR #1 Open + Draft，尚未合并。
+- Product Core Run `50783188081`（SHA `f430c54f76df0014dcc8ec198829fae787194f62`）成功。
+- Product Worker Run `50787088635`（SHA `2700b180f4d23b3126b1bd1b6352a19437f5aa68`）完整成功，22/22 步骤通过：格式、Wasm、Clippy、真实 Age 加密校验、真实 Age + Wrangler `--local` D1 备份恢复、Topcoat SSR/API、Chromium Session/组织/代理/通知/统计导出浏览器回归、全量 13 项 migration 与 ledger。
+- 浏览器回归覆盖成员加入/移除/重新加入、层级角色授予/撤销、代理权限撤销即时失效、通知收件人隔离及已读、统计和审计 CSV 下载、任务 reopen/通知、登出/Cookie/Session 撤销。100 个合成用户并发 Session 本地 smoke 成功；不是远程 Workers 容量验收。
+- 当前分支在已验收 SHA 后只有 CI 工作流触发和文档状态更改；没有新增产品 Rust、SQL migration 或浏览器 smoke 业务逻辑，因此上述证据仍覆盖当前产品代码。
+- 远程 Cloudflare 状态：本次没有登录 Dashboard、运行 Wrangler Remote Dev、查询生产 D1 bookmark、导出/恢复远程数据、部署 Worker、打开 workers.dev/Preview/Custom Domain，也没有改变账单或 Secrets。
+- 远程 Phase 0 Worker 的最后可引用 Dashboard 状态仍是历史记录中 2026-12-18 的只读快照；本次未重新核验其当前版本、流量或配置，不能把历史快照称为 2026-12-22 实时状态。
+
+### 仍需处理的交付门禁
+
+- Workers Free 真实 KDF CPU/内存/并发：尚未实测；只保留合成 benchmark workflow，执行需要按工作流输入单独授权。
+- 真实登录、Session 签发、改密、密码重置和账号创建 HTTP API/UI：仍未形成正式认证闭环。
+- 公司业务时区与时间趋势/逾期指标口径：仍待决策，不使用东京操作者时区推断公司口径。
+- 生产 D1 Time Travel、账号外加密备份介质、远程恢复、20–100 人真实运行容量及部署回滚：均未完成。
+- PR #1 仍 Draft，未合并/未部署；安全与发布门禁通过前保持远程入口关闭。

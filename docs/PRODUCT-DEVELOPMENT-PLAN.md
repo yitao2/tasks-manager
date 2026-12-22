@@ -996,3 +996,28 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - CI 已改为按需触发：普通功能分支 push 不自动构建；保留 main push、PR opened/reopened/ready_for_review 与手动 workflow_dispatch。为验证本轮 Worker，临时启用一次 feature push 触发后已立即恢复该配置；当前配置变更只影响 CI 触发，不改变 `c597df3` 的产品代码。
 - 未执行远程 KDF、远程 D1 migration/export/restore、Cloudflare Worker 部署或公网开放。认证 KDF 一次性合成测试仍需由用户在 GitHub Actions 手动启动；生产账号登录/Session 签发/改密/密码重置/账号创建 HTTP API、生产异地灾备、真实 20–100 人容量与业务时区趋势口径仍是 V1 发布门禁。
 
+
+
+### 10.30 2026-12-22 当前实现验收与 V1 发布门禁校准
+
+本节为当前产品主计划的最新执行状态，覆盖 10.29 中 Run `50787088635` 尚 pending 的历史描述。
+
+**已获得验收证据**
+
+- Product Core Run `50783188081`（SHA `f430c54f76df0014dcc8ec198829fae787194f62`）成功。
+- Product Worker Run `50787088635`（SHA `2700b180f4d23b3126b1bd1b6352a19437f5aa68`）22/22 步骤成功：Rustfmt、Worker Wasm、Clippy、Age 真实加密/校验、Age + Wrangler 本地 D1 数据导出/恢复、Topcoat 构建、SSR/API、真实 Chromium 浏览器 smoke、全量迁移和 migration ledger。
+- 浏览器端已验证多层级角色授予/撤销；团队/项目成员加入、移除、级联撤权与重新加入不恢复旧授权；经理对直属下级的限时 Scope 代理、代理权限来源快照、撤销后立即失效及 append-only 事件；通知收件人隔离、逐条/批量已读；个人/团队/项目统计 CSV 与管理员审计 CSV 下载；任务完成后 reopen、事件和站内通知；登出后 Secure Cookie 清除与旧 Session 立即失效。
+- 本地 100 个合成用户并发 Session smoke 通过；这不是生产 KDF、Workers Free 平台 CPU/内存或真实员工容量测试。
+- 从本次 Worker 测试 SHA 到当前分支 HEAD 的后续提交未改变产品 Rust 逻辑、D1 migration 或浏览器 smoke 业务代码；后续仅为工作流触发策略与状态文档校准。当前 PR #1 仍为 Open + Draft、未合并、未部署。
+
+**V1 仍未满足的交付门禁**
+
+1. Workers Free 真实 KDF CPU/内存/并发测量（BLK-001/013）；未取得平台证据前不得启用生产密码验证或降低 KDF 参数。
+2. 正式认证闭环：登录、Session 签发、首次/强制改密、密码重置、管理员/管理者创建账号 HTTP API 与真实登录 UI（BLK-004）。
+3. 公司业务时区、趋势默认周期、最大查询窗口等统计口径（BLK-016）；未决前不发布逾期/按时完成/周期趋势指标。
+4. 完整安全与容量验收：真实 Workers 运行负载、20–100 人场景 CPU/内存/D1 读写成本、限流、CSRF/Origin、跨 Scope 隔离和错误脱敏复核。
+5. 生产备份灾备：Cloudflare D1 production backend/Time Travel 验证、账号外独立加密介质登记、远程恢复演练与恢复后业务核对（BLK-031）。
+6. 指定 commit 的远程 migration、Worker 部署、环境配置核对、回滚方案及公网开放授权（BLK-005）；全部安全门禁通过前保持无公网入口。
+7. 管理员初始化、员工使用、备份恢复、事故处理和内部试用手册；完成以上门禁后才进入 P1 小范围试用。
+
+因此，本轮关闭的是已有功能的代码/本地/浏览器验收子项，不代表 V1 已可内部正式使用。产品主计划的 V1 完成定义保持不变。

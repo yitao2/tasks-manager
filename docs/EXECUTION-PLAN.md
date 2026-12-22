@@ -1024,3 +1024,30 @@ Commit message：
 - Product Worker Run #332（`50474033388`，SHA `5ec647b`）已开始执行；本记录撰写时正在安装 Playwright Chromium（步骤 9），尚未取得最终结果。只有 #332 的 SSR/API Smoke、全量 D1 migrations 和 ledger 全部通过，才作为当前 SHA 的 Worker 验收证据。
 - KDF 平台限制复核（2026-12-19）：Cloudflare Workers 官方 Limits 页面 2026-12-17 更新，Workers Free 每 HTTP 请求 CPU 限制 10 ms、内存 128 MB；Cloudflare Web Crypto 文档 2026-11-21 列出 PBKDF2 `deriveBits` 支持，Node.js Crypto 文档 2026-10-17 明确不支持 `argon2/argon2Sync`。OWASP Password Storage Cheat Sheet 推荐 Argon2id 最低参数 19 MiB/t=2/p=1；scrypt N=2^17/r=8/p=1 约需 128 MiB；FIPS 需求下 PBKDF2-HMAC-SHA256 建议 600,000 次。Free Worker 的实际 CPU/并发数据仍未知，不能因算法可用或内存可放入就推断能满足 10 ms。保留 BLK-001/013：不降低 KDF 强度，不运行远程 benchmark，待明确单次授权。
 - 当前 PR #1 仍 Open + Draft；head `5ec647b`，相对 main ahead 551 / behind 0。未执行远程 KDF、远程 D1 migration/export/restore、Cloudflare 部署、公网开放或付费资源创建。
+
+
+### 10.54 2026-12-22 当前产品验收状态与后续执行队列
+
+本节覆盖本文件此前所有较早的等待/排队状态；最终产品交付仍以 `docs/PRODUCT-DEVELOPMENT-PLAN.md` 的 V1 完成定义为准。
+
+**当前验收证据**
+
+1. Product Core Run `50783188081`（SHA `f430c54f76df0014dcc8ec198829fae787194f62`）通过。
+2. Product Worker Run `50787088635`（SHA `2700b180f4d23b3126b1bd1b6352a19437f5aa68`）22/22 步骤通过，覆盖 Rustfmt、Wasm、Clippy、真实 Age 与 Wrangler 本地 D1 备份恢复、Topcoat build、SSR/API、Chromium 浏览器回归、完整 13 项 migration 和 ledger。
+3. 真实浏览器回归现在覆盖组织层级角色、成员生命周期与永久撤权、代理授权有效快照/撤销、通知收件人隔离和已读、统计/审计 CSV 下载、任务完成后 reopen 与通知、登出 Cookie 清除和 Session 即时撤销。
+4. 本地 100 合成用户并发 Session smoke 通过；该结果不是 Cloudflare Workers Free 的 KDF CPU/内存或真实生产并发容量证据。
+5. 当前分支 HEAD `4a618bc71bfcbee24c00a41154b42df28d092d5c` 相对已验收 Worker SHA 的后续变化仅为 CI 触发配置/文档；没有新增产品 Rust、SQL migration 或浏览器业务逻辑。PR #1 保持 Open + Draft，不合并、不部署。
+
+**当前执行队列（非阻塞事项持续执行）**
+
+1. 已更新 `EXECUTION-BLOCKERS.md`：BLK-022 当前 SHA CI 证据关闭；BLK-008/015/028/030 的既有功能浏览器验收子项关闭，避免继续按历史失败状态重复排队。
+2. 继续完成认证闭环中不依赖算法选型的结构性工作审查：核实 Session 签发应用端口、D1 原子 Batch、Cookie 生命周期与登录限流之间的契约缺口；任何生产凭据验证/签发实现必须等待 BLK-001/013。
+3. 继续执行不依赖公司时区决策的统计/审计查询和权限边界审查；逾期、按时完成和周期趋势在 BLK-016 冻结前不猜测业务口径。
+4. 继续审查备份脚本、manifest、独立密文核验及恢复 Runbook 的可操作性；真实生产 D1 export/Time Travel/restore、外部介质登记和部署仍按 BLK-005 逐项授权。
+5. 完成 V1 发布前安全检查矩阵：认证、RBAC、CSRF/Origin、限流、会话撤销、跨用户/团队/项目隔离、依赖审计、错误脱敏、恢复演练和运行成本。任何 Critical/High 未解决项均不开放公网。
+6. 整理真实员工试用前置文档与初始化/操作手册；只有认证和远程运行验收完成后才进入 P1 内部试用。
+
+**用户侧单次操作门禁**
+
+- KDF 真实 Workers 运行仍未执行。仓库工作流 `.github/workflows/teamwork-poc.yml` 的手动运行项为 `confirm_remote_test=true`、`confirm_deploy=false`；只允许运行隔离的合成 KDF benchmark，不进行 D1 migration 或 Worker 部署。执行前须在 GitHub Actions Secrets 中确认 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID` 名称存在；不需要、也不应向聊天提供 Secret 值。
+- 远程 D1 migration、生产 Worker 部署和打开 workers.dev/Preview/Custom Domain 不是上述 KDF benchmark 的组成部分，必须各自单次明确授权。
