@@ -1,6 +1,7 @@
 {
   "name": "teamwork-topcoat-poc",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --live-reload",

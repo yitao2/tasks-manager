@@ -1,6 +1,7 @@
 {
   "name": "teamwork-task-worker",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "build": "topcoat-cloudflare build",
