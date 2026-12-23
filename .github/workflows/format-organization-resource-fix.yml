@@ -6,6 +6,7 @@ on:
       - feature/task-lifecycle-api
     paths:
       - ".github/scripts/patch_organization_resource_repository.py"
+      - ".github/scripts/patch_project_planned_dates.py"
       - ".github/workflows/format-organization-resource-fix.yml"
       - "crates/task-worker/scripts/browser-logout-smoke.mjs"
 
@@ -33,6 +34,8 @@ jobs:
 
       - name: Apply the reviewed Rust repository patch
         run: python3 .github/scripts/patch_organization_resource_repository.py
+      - name: Apply project planned date range implementation
+        run: python3 .github/scripts/patch_project_planned_dates.py
 
       - name: Format all Rust workspace files
         run: cargo fmt --all
@@ -53,11 +56,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add crates/identity-application/src/organization_resource_lifecycle.rs crates/task-worker/src/organization_resource_repository.rs crates/task-worker/scripts/test-organization-resource-lifecycle.py crates/task-worker/src/ui.rs
+          git add crates/identity-application/src/organization_resource_lifecycle.rs crates/task-worker/src/organization_resource_repository.rs crates/task-worker/src/organization_resource_api.rs crates/task-worker/src/organization_api.rs crates/task-worker/src/ui.rs crates/task-worker/src/assets/tasks.js crates/task-worker/migrations/0015_project_planned_date_range.sql crates/task-domain/queries/project_list.sql crates/task-domain/queries/project_list_archived_admin.sql crates/task-worker/scripts/test-organization-resource-lifecycle.py crates/task-worker/scripts/ui-smoke.sh
           if git diff --cached --quiet; then
             echo "Rust repository fixes are already committed; skipping an empty commit."
           else
-            git commit -m "fix: 校准通知文案并验证资源恢复"
+            git commit -m "feat: 补齐项目计划日期范围"
             git push origin HEAD:refs/heads/feature/task-lifecycle-api
           fi
 
