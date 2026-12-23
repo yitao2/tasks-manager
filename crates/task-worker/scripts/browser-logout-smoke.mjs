@@ -1047,6 +1047,33 @@ try {
       ),
       updatedProjectCard.getByRole("button", { name: "归档项目" }).click(),
     ]);
+    if (projectArchiveResponse.status() !== 200) {
+      const responseBody = await projectArchiveResponse.json();
+      const diagnostics = await page.evaluate(async ({ projectId, teamId }) => {
+        const [projectsResponse, teamsResponse, permissionsResponse] = await Promise.all([
+          fetch("/api/projects"),
+          fetch("/api/teams"),
+          fetch("/api/me/permissions"),
+        ]);
+        const [projectsBody, teamsBody, permissionsBody] = await Promise.all([
+          projectsResponse.json(),
+          teamsResponse.json(),
+          permissionsResponse.json(),
+        ]);
+        return {
+          project: (projectsBody.projects || []).find((item) => item.id === projectId) || null,
+          team: (teamsBody.teams || []).find((item) => item.id === teamId) || null,
+          permissions: (permissionsBody.permissions || []).map((item) => ({
+            permission_key: item.permission_key,
+            scope_type: item.scope_type,
+            scope_id: item.scope_id,
+          })),
+        };
+      }, { projectId: projectBody.id, teamId: teamBody.id });
+      console.error("Project archive request body:", JSON.stringify(projectArchiveResponse.request().postDataJSON()));
+      console.error("Project archive response body:", JSON.stringify(responseBody));
+      console.error("Project archive state diagnostics:", JSON.stringify(diagnostics));
+    }
     assert.equal(projectArchiveResponse.status(), 200, "项目归档必须成功");
     await page.locator("#project-resource-status").selectOption("archived");
     await page.locator("#project-resource-filter-form").locator('button[type="submit"]').click();
