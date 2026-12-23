@@ -54,11 +54,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add crates/identity-application/src/organization_resource_lifecycle.rs crates/task-worker/src/organization_resource_repository.rs
           if git diff --cached --quiet; then
-            echo "The reviewed resource repository patch produced no changes."
-            exit 1
+            echo "Rust repository fixes are already committed; skipping an empty commit."
+          else
+            git commit -m "fix: 修正团队恢复幂等与历史成员重入"
+            git push origin HEAD:refs/heads/feature/task-lifecycle-api
           fi
-          git commit -m "fix: 修正团队恢复幂等与历史成员重入"
-          git push origin HEAD:refs/heads/feature/task-lifecycle-api
 
       - name: Dispatch full Product Core and Worker validation for the formatted commit
         env:
