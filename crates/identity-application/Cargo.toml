@@ -6,5 +6,8 @@ rust-version.workspace = true
 publish = false
 license-file.workspace = true
 
+[lib]
+path = "src/lib.rs"
+
 [dependencies]
 teamwork-identity-domain = { path = "../identity-domain" }

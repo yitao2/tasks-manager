@@ -1,6 +1,7 @@
 {
   "name": "teamwork-auth-benchmark",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "build": "worker-build --release",
