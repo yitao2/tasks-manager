@@ -53,11 +53,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add crates/identity-application/src/organization_resource_lifecycle.rs crates/task-worker/src/organization_resource_repository.rs crates/task-worker/scripts/test-organization-resource-lifecycle.py
+          git add crates/identity-application/src/organization_resource_lifecycle.rs crates/task-worker/src/organization_resource_repository.rs crates/task-worker/scripts/test-organization-resource-lifecycle.py crates/task-worker/src/ui.rs
           if git diff --cached --quiet; then
             echo "Rust repository fixes are already committed; skipping an empty commit."
           else
-            git commit -m "test: 补齐资源生命周期完整迁移回归"
+            git commit -m "fix: 校准通知文案并验证资源恢复"
             git push origin HEAD:refs/heads/feature/task-lifecycle-api
           fi
 

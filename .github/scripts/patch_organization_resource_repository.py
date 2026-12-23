@@ -166,4 +166,22 @@ lifecycle_test = replace_or_already(
 LIFECYCLE_TEST.write_text(lifecycle_test, encoding='utf-8')
 REPOSITORY_SOURCE.write_text(repository_source, encoding='utf-8')
 APP_SOURCE.write_text(app_source, encoding='utf-8')
-print("Patched trigger-sensitive archive checks and aligned lifecycle regression with all 15 D1 migration files.")
+
+# Keep the static page copy aligned with the implemented read-state API.
+UI_SOURCE = ROOT / "crates/task-worker/src/ui.rs"
+ui_source = UI_SOURCE.read_text(encoding="utf-8")
+ui_source = replace_or_already(
+    ui_source,
+    "当前提供只读通知列表；已读操作将在写请求安全校验接入后开放。",
+    "当前支持查看通知记录、未读数量，以及逐条或全部标记为已读。",
+    "notification center page copy",
+)
+ui_source = replace_or_already(
+    ui_source,
+    "查看未读数量与通知记录；已读操作将在写请求安全校验接入后开放。",
+    "查看未读数量与通知记录；支持逐条或全部标记为已读。",
+    "notification page description copy",
+)
+UI_SOURCE.write_text(ui_source, encoding="utf-8")
+
+print("Patched archive row guards, lifecycle regression, and notification copy.")
