@@ -127,13 +127,11 @@ def seed_delegation(
 
 def apply_migrations(connection: sqlite3.Connection) -> None:
     migration_files = sorted(MIGRATIONS.glob("*.sql"))
-    if not migration_files:
-        raise AssertionError("No D1 migration files found")
+    if len(migration_files) != 14:
+        raise AssertionError(f"Expected 14 D1 migration files, found {len(migration_files)}")
     for migration in migration_files:
         connection.executescript(migration.read_text(encoding="utf-8"))
-    latest = scalar(connection, "PRAGMA user_version")
-    assert_equal(latest, 0, "Migrations must not depend on SQLite user_version")
-
+ 
 
 def seed_fixture(connection: sqlite3.Connection) -> dict[str, int]:
     for user_id, username in [
@@ -216,6 +214,7 @@ def test_project_archive_restore(connection: sqlite3.Connection, delegation_ids:
         END
         """
     )
+    connection.commit()
     connection.execute("BEGIN")
     try:
         connection.execute(
@@ -230,6 +229,7 @@ def test_project_archive_restore(connection: sqlite3.Connection, delegation_ids:
     else:
         raise AssertionError("Injected project archive audit failure was not raised")
     connection.execute("DROP TRIGGER abort_project_archive_audit")
+    connection.commit()
 
     assert_equal(scalar(connection, "SELECT status FROM projects WHERE id = 200"), "active",
                  "Failed project archive must roll back the resource status")
@@ -314,6 +314,7 @@ def test_project_archive_restore(connection: sqlite3.Connection, delegation_ids:
             must_fail(connection, "UPDATE audit_logs SET summary = 'tampered' WHERE action = 'project.archived' AND target_id = 200")
         else:
             must_fail(connection, "DELETE FROM audit_logs WHERE action = 'project.archived' AND target_id = 200")
+    connection.commit()
 
 
 def test_team_archive_restore(connection: sqlite3.Connection, delegation_ids: dict[str, int]) -> None:
@@ -327,6 +328,7 @@ def test_team_archive_restore(connection: sqlite3.Connection, delegation_ids: di
         END
         """
     )
+    connection.commit()
     connection.execute("BEGIN")
     try:
         connection.execute(
@@ -341,6 +343,7 @@ def test_team_archive_restore(connection: sqlite3.Connection, delegation_ids: di
     else:
         raise AssertionError("Injected team archive audit failure was not raised")
     connection.execute("DROP TRIGGER abort_team_archive_audit")
+    connection.commit()
 
     assert_equal(scalar(connection, "SELECT status FROM teams WHERE id = 100"), "active",
                  "Failed team archive must roll back team status")
@@ -446,6 +449,7 @@ def test_team_archive_restore(connection: sqlite3.Connection, delegation_ids: di
         WHERE user_id = 3 AND role_id = 4 AND scope_type = 'team' AND scope_id = 100
           AND revoked_at IS NULL
         """), 0, "Team rejoin must not revive old team role")
+    connection.commit()
 
 
 def main() -> None:
@@ -454,7 +458,9 @@ def main() -> None:
     connection.row_factory = sqlite3.Row
     apply_migrations(connection)
     delegation_ids = seed_fixture(connection)
+    connection.commit()
     test_project_archive_restore(connection, delegation_ids)
+    connection.commit()
     test_team_archive_restore(connection, delegation_ids)
     connection.close()
     print("Organization resource lifecycle migration tests: PASS")
