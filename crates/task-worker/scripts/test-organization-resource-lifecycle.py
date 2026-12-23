@@ -1,0 +1,464 @@
+#!/usr/bin/env python3
+"""迁移 0013 的 SQLite 资源生命周期回归；不连接远程 D1。"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / "migrations"
+
+
+def assert_equal(actual: object, expected: object, message: str) -> None:
+    if actual != expected:
+        raise AssertionError(f"{message}: expected={expected!r}, actual={actual!r}")
+
+
+def must_fail(connection: sqlite3.Connection, sql: str, params: tuple = ()) -> None:
+    try:
+        connection.execute(sql, params)
+    except sqlite3.IntegrityError:
+        return
+    raise AssertionError(f"Expected SQLite constraint failure: {sql}")
+
+
+def scalar(connection: sqlite3.Connection, sql: str, params: tuple = ()) -> object:
+    row = connection.execute(sql, params).fetchone()
+    return None if row is None else row[0]
+
+
+def seed_user(connection: sqlite3.Connection, user_id: int, username: str) -> None:
+    connection.execute(
+        """
+        INSERT INTO users (
+            id, username, username_normalized, display_name, password_hash,
+            status, force_password_reset, created_at, updated_at
+        )
+        VALUES (?, ?, ?, ?, 'test-only-hash', 'active', 0, 100, 100)
+        """,
+        (user_id, username, username, username),
+    )
+
+
+def seed_team(connection: sqlite3.Connection, team_id: int, key: str) -> None:
+    connection.execute(
+        """
+        INSERT INTO teams (id, team_key, name, description, status, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, NULL, 'active', 1, 100, 100)
+        """,
+        (team_id, key, key),
+    )
+
+
+def seed_project(connection: sqlite3.Connection, project_id: int, team_id: int, key: str) -> None:
+    connection.execute(
+        """
+        INSERT INTO projects (id, team_id, project_key, name, description, status, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, ?, NULL, 'active', 1, 100, 100)
+        """,
+        (project_id, team_id, key, key),
+    )
+
+
+def seed_membership(connection: sqlite3.Connection, table: str, scope_id: int, user_id: int) -> None:
+    if table == "team_members":
+        connection.execute(
+            """
+            INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by)
+            VALUES (?, ?, 'active', 100, 1)
+            """,
+            (scope_id, user_id),
+        )
+    elif table == "project_members":
+        connection.execute(
+            """
+            INSERT INTO project_members (project_id, user_id, status, joined_at, joined_by)
+            VALUES (?, ?, 'active', 100, 1)
+            """,
+            (scope_id, user_id),
+        )
+    else:
+        raise AssertionError(f"Unexpected membership table: {table}")
+
+
+def seed_role(
+    connection: sqlite3.Connection,
+    user_id: int,
+    role_id: int,
+    scope_type: str,
+    scope_id: int | None,
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at)
+        VALUES (?, ?, ?, ?, 1, 100)
+        """,
+        (user_id, role_id, scope_type, scope_id),
+    )
+
+
+def seed_delegation(
+    connection: sqlite3.Connection,
+    scope_type: str,
+    scope_id: int,
+    permission_key: str,
+) -> int:
+    permission_id = scalar(
+        connection,
+        "SELECT id FROM permissions WHERE permission_key = ?",
+        (permission_key,),
+    )
+    if permission_id is None:
+        raise AssertionError(f"Missing permission seed: {permission_key}")
+    cursor = connection.execute(
+        """
+        INSERT INTO permission_delegations (
+            delegator_id, delegatee_id, scope_type, scope_id, permission_id,
+            starts_at, expires_at, created_by, created_at
+        )
+        VALUES (2, 3, ?, ?, ?, 100, 10000, 2, 100)
+        """,
+        (scope_type, scope_id, permission_id),
+    )
+    return int(cursor.lastrowid)
+
+
+def apply_migrations(connection: sqlite3.Connection) -> None:
+    migration_files = sorted(MIGRATIONS.glob("*.sql"))
+    if not migration_files:
+        raise AssertionError("No D1 migration files found")
+    for migration in migration_files:
+        connection.executescript(migration.read_text(encoding="utf-8"))
+    latest = scalar(connection, "PRAGMA user_version")
+    assert_equal(latest, 0, "Migrations must not depend on SQLite user_version")
+
+
+def seed_fixture(connection: sqlite3.Connection) -> dict[str, int]:
+    for user_id, username in [
+        (1, "resource-admin"),
+        (2, "resource-manager"),
+        (3, "resource-member"),
+        (4, "replacement-manager"),
+    ]:
+        seed_user(connection, user_id, username)
+
+    seed_team(connection, 100, "archive-main")
+    seed_team(connection, 101, "archive-rollback")
+    for project_id, team_id, key in [
+        (200, 100, "archive-main-one"),
+        (201, 100, "archive-main-two"),
+        (210, 101, "archive-rollback-one"),
+    ]:
+        seed_project(connection, project_id, team_id, key)
+
+    for team_id in (100, 101):
+        for user_id in (2, 3):
+            seed_membership(connection, "team_members", team_id, user_id)
+    for project_id in (200, 201, 210):
+        for user_id in (2, 3):
+            seed_membership(connection, "project_members", project_id, user_id)
+
+    seed_role(connection, 1, 1, "global", None)
+    for team_id in (100, 101):
+        seed_role(connection, 2, 7, "team", team_id)
+        seed_role(connection, 3, 4, "team", team_id)
+    for project_id in (200, 201, 210):
+        seed_role(connection, 2, 5, "project", project_id)
+        seed_role(connection, 3, 6, "project", project_id)
+
+    delegation_ids = {
+        "team_main": seed_delegation(connection, "team", 100, "task:manage"),
+        "project_main": seed_delegation(connection, "project", 200, "task:assign:project"),
+        "team_rollback": seed_delegation(connection, "team", 101, "task:manage"),
+        "project_rollback": seed_delegation(connection, "project", 210, "task:assign:project"),
+    }
+
+    connection.execute(
+        """
+        INSERT INTO tasks (
+            id, task_no, title, team_id, project_id, creator_id, assignee_id,
+            source, status, priority, progress, requires_review, version, created_at, updated_at
+        )
+        VALUES (900, 'ARCHIVE-KEEP', '归档后仍保留历史任务', 100, 200, 2, 3,
+                'manager_assigned', 'todo', 'normal', 0, 0, 1, 100, 100)
+        """
+    )
+    return delegation_ids
+
+
+def assert_no_active_scoped_roles(
+    connection: sqlite3.Connection,
+    scope_type: str,
+    scope_ids: tuple[int, ...],
+) -> None:
+    placeholders = ",".join("?" for _ in scope_ids)
+    count = scalar(
+        connection,
+        f"""
+        SELECT COUNT(*) FROM user_roles
+        WHERE scope_type = ? AND scope_id IN ({placeholders}) AND revoked_at IS NULL
+        """,
+        (scope_type, *scope_ids),
+    )
+    assert_equal(count, 0, f"No active {scope_type} roles should survive archive")
+
+
+def test_project_archive_restore(connection: sqlite3.Connection, delegation_ids: dict[str, int]) -> None:
+    connection.execute(
+        """
+        CREATE TRIGGER abort_project_archive_audit
+        BEFORE INSERT ON audit_logs
+        WHEN NEW.action = 'project.archived'
+        BEGIN
+            SELECT RAISE(ABORT, 'injected project archive audit failure');
+        END
+        """
+    )
+    connection.execute("BEGIN")
+    try:
+        connection.execute(
+            """
+            UPDATE projects
+            SET status = 'archived', archived_by = 1, updated_at = 400, version = version + 1
+            WHERE id = 200 AND status = 'active' AND version = 1
+            """
+        )
+    except sqlite3.IntegrityError:
+        connection.rollback()
+    else:
+        raise AssertionError("Injected project archive audit failure was not raised")
+    connection.execute("DROP TRIGGER abort_project_archive_audit")
+
+    assert_equal(scalar(connection, "SELECT status FROM projects WHERE id = 200"), "active",
+                 "Failed project archive must roll back the resource status")
+    assert_equal(scalar(connection, "SELECT status FROM project_members WHERE project_id = 200 AND user_id = 3"),
+                 "active", "Failed project archive must roll back membership removal")
+    assert_equal(scalar(connection, "SELECT revoked_at FROM permission_delegations WHERE id = ?",
+                        (delegation_ids["project_main"],)),
+                 None, "Failed project archive must roll back delegation revocation")
+    assert_equal(scalar(connection, """
+        SELECT revoked_at FROM user_roles
+        WHERE user_id = 3 AND role_id = 6 AND scope_type = 'project' AND scope_id = 200
+        """), None, "Failed project archive must roll back role revocation")
+
+    connection.execute(
+        """
+        UPDATE projects
+        SET status = 'archived', archived_by = 1, updated_at = 500, version = version + 1
+        WHERE id = 200 AND status = 'active' AND version = 1
+        """
+    )
+    assert_equal(scalar(connection, "SELECT status FROM project_members WHERE project_id = 200 AND user_id = 3"),
+                 "inactive", "Project archive must terminate project membership")
+    assert_equal(scalar(connection, """
+        SELECT revoked_by FROM user_roles
+        WHERE user_id = 3 AND role_id = 6 AND scope_type = 'project' AND scope_id = 200
+        """), 1, "Project archive must permanently revoke Project Scope roles")
+    assert_equal(scalar(connection, "SELECT revoked_by FROM permission_delegations WHERE id = ?",
+                        (delegation_ids["project_main"],)),
+                 1, "Project archive must revoke delegations with actor provenance")
+    assert_equal(scalar(connection, """
+        SELECT COUNT(*) FROM permission_delegation_events
+        WHERE delegation_id = ? AND event_type = 'delegation.revoked' AND actor_id = 1
+        """, (delegation_ids["project_main"],)), 1, "Project archive must append delegation revocation event")
+    assert_equal(scalar(connection, """
+        SELECT COUNT(*) FROM audit_logs
+        WHERE action = 'project.archived' AND target_type = 'project' AND target_id = 200
+        """), 1, "Project archive must append resource audit")
+
+    must_fail(
+        connection,
+        """
+        UPDATE project_members
+        SET status = 'active', joined_by = 1, joined_at = 550, left_by = NULL, left_at = NULL
+        WHERE project_id = 200 AND user_id = 3
+        """,
+    )
+
+    connection.execute(
+        """
+        UPDATE projects
+        SET status = 'active', archived_by = NULL, updated_at = 600, version = version + 1
+        WHERE id = 200 AND status = 'archived' AND version = 2
+        """
+    )
+    assert_equal(scalar(connection, "SELECT status FROM project_members WHERE project_id = 200 AND user_id = 3"),
+                 "inactive", "Project restore must not restore old memberships")
+    assert_equal(scalar(connection, """
+        SELECT revoked_at IS NOT NULL FROM user_roles
+        WHERE user_id = 3 AND role_id = 6 AND scope_type = 'project' AND scope_id = 200
+        """), 1, "Project restore must not restore old roles")
+    assert_equal(scalar(connection, "SELECT revoked_at IS NOT NULL FROM permission_delegations WHERE id = ?",
+                        (delegation_ids["project_main"],)),
+                 1, "Project restore must not restore old delegations")
+
+    connection.execute(
+        """
+        UPDATE project_members
+        SET status = 'active', joined_by = 1, joined_at = 601, left_by = NULL, left_at = NULL
+        WHERE project_id = 200 AND user_id = 3 AND status = 'inactive'
+        """
+    )
+    assert_equal(scalar(connection, """
+        SELECT COUNT(*) FROM user_roles
+        WHERE user_id = 3 AND scope_type = 'project' AND scope_id = 200
+          AND role_id = 6 AND revoked_at IS NULL
+        """), 0, "Rejoining a restored project must not revive historical roles")
+    assert_equal(scalar(connection, "SELECT COUNT(*) FROM tasks WHERE id = 900"), 1,
+                 "Project archive must preserve task history")
+
+    for action in ("UPDATE", "DELETE"):
+        if action == "UPDATE":
+            must_fail(connection, "UPDATE audit_logs SET summary = 'tampered' WHERE action = 'project.archived' AND target_id = 200")
+        else:
+            must_fail(connection, "DELETE FROM audit_logs WHERE action = 'project.archived' AND target_id = 200")
+
+
+def test_team_archive_restore(connection: sqlite3.Connection, delegation_ids: dict[str, int]) -> None:
+    connection.execute(
+        """
+        CREATE TRIGGER abort_team_archive_audit
+        BEFORE INSERT ON audit_logs
+        WHEN NEW.action = 'team.archived'
+        BEGIN
+            SELECT RAISE(ABORT, 'injected team archive audit failure');
+        END
+        """
+    )
+    connection.execute("BEGIN")
+    try:
+        connection.execute(
+            """
+            UPDATE teams
+            SET status = 'archived', archived_by = 1, updated_at = 650, version = version + 1
+            WHERE id = 100 AND status = 'active'
+            """
+        )
+    except sqlite3.IntegrityError:
+        connection.rollback()
+    else:
+        raise AssertionError("Injected team archive audit failure was not raised")
+    connection.execute("DROP TRIGGER abort_team_archive_audit")
+
+    assert_equal(scalar(connection, "SELECT status FROM teams WHERE id = 100"), "active",
+                 "Failed team archive must roll back team status")
+    assert_equal(scalar(connection, "SELECT status FROM projects WHERE id = 201"), "active",
+                 "Failed team archive must roll back child project status")
+    assert_equal(scalar(connection, "SELECT status FROM team_members WHERE team_id = 100 AND user_id = 2"),
+                 "active", "Failed team archive must roll back team membership")
+    assert_equal(scalar(connection, "SELECT revoked_at FROM permission_delegations WHERE id = ?",
+                        (delegation_ids["team_main"],)),
+                 None, "Failed team archive must roll back team delegation revocation")
+
+    connection.execute(
+        """
+        UPDATE teams
+        SET status = 'archived', archived_by = 1, updated_at = 700, version = version + 1
+        WHERE id = 100 AND status = 'active' AND version = 1
+        """
+    )
+    assert_equal(scalar(connection, "SELECT status FROM projects WHERE id = 200"), "archived",
+                 "Team archive must cascade to project 200")
+    assert_equal(scalar(connection, "SELECT status FROM projects WHERE id = 201"), "archived",
+                 "Team archive must cascade to project 201")
+    assert_equal(scalar(connection, "SELECT status FROM team_members WHERE team_id = 100 AND user_id = 2"),
+                 "inactive", "Team archive must terminate team membership")
+    assert_equal(scalar(connection, "SELECT status FROM project_members WHERE project_id = 201 AND user_id = 3"),
+                 "inactive", "Team archive must terminate child project memberships")
+    assert_no_active_scoped_roles(connection, "team", (100,))
+    assert_no_active_scoped_roles(connection, "project", (200, 201))
+    assert_equal(scalar(connection, "SELECT revoked_by FROM permission_delegations WHERE id = ?",
+                        (delegation_ids["team_main"],)),
+                 1, "Team archive must revoke team delegations")
+    assert_equal(scalar(connection, """
+        SELECT COUNT(*) FROM audit_logs
+        WHERE action = 'team.archived' AND target_type = 'team' AND target_id = 100
+        """), 1, "Team archive must append resource audit")
+    assert_equal(scalar(connection, """
+        SELECT COUNT(*) FROM audit_logs
+        WHERE action = 'project.archived' AND target_type = 'project' AND target_id IN (200, 201)
+        """), 2, "Team archive must append project archive audits")
+    assert_equal(scalar(connection, "SELECT COUNT(*) FROM tasks WHERE id = 900"), 1,
+                 "Team archive must preserve task history")
+
+    must_fail(
+        connection,
+        """
+        UPDATE team_members
+        SET status = 'active', joined_by = 1, joined_at = 710, left_by = NULL, left_at = NULL
+        WHERE team_id = 100 AND user_id = 2
+        """,
+    )
+
+    # Team restore only reactivates the resource; the new manager is a new explicit grant.
+    connection.execute(
+        """
+        UPDATE teams
+        SET status = 'active', archived_by = NULL, updated_at = 800, version = version + 1
+        WHERE id = 100 AND status = 'archived' AND version = 2
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by)
+        VALUES (100, 4, 'active', 801, 1)
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at)
+        VALUES (4, 7, 'team', 100, 1, 801)
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at)
+        VALUES (1, 'role.granted', 'user', 4, '重新指定团队经理',
+                json_object('role_key', 'team_manager', 'scope_type', 'team', 'scope_id', 100), 801)
+        """
+    )
+    assert_equal(scalar(connection, "SELECT status FROM team_members WHERE team_id = 100 AND user_id = 2"),
+                 "inactive", "Team restore must not restore historical memberships")
+    assert_equal(scalar(connection, """
+        SELECT revoked_at IS NOT NULL FROM user_roles
+        WHERE user_id = 2 AND role_id = 7 AND scope_type = 'team' AND scope_id = 100
+        """), 1, "Team restore must not restore historical team role")
+    assert_equal(scalar(connection, """
+        SELECT COUNT(*) FROM user_roles
+        WHERE user_id = 4 AND role_id = 7 AND scope_type = 'team' AND scope_id = 100
+          AND revoked_at IS NULL
+        """), 1, "Team restore must create only the explicitly designated new manager role")
+    assert_equal(scalar(connection, "SELECT status FROM projects WHERE id = 200"), "archived",
+                 "Team restore must not automatically restore child projects")
+
+    # Existing users may be re-added only after explicit rejoin and explicit role grant.
+    connection.execute(
+        """
+        UPDATE team_members
+        SET status = 'active', joined_by = 1, joined_at = 802, left_by = NULL, left_at = NULL
+        WHERE team_id = 100 AND user_id = 3
+        """
+    )
+    assert_equal(scalar(connection, """
+        SELECT COUNT(*) FROM user_roles
+        WHERE user_id = 3 AND role_id = 4 AND scope_type = 'team' AND scope_id = 100
+          AND revoked_at IS NULL
+        """), 0, "Team rejoin must not revive old team role")
+
+
+def main() -> None:
+    connection = sqlite3.connect(":memory:")
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.row_factory = sqlite3.Row
+    apply_migrations(connection)
+    delegation_ids = seed_fixture(connection)
+    test_project_archive_restore(connection, delegation_ids)
+    test_team_archive_restore(connection, delegation_ids)
+    connection.close()
+    print("Organization resource lifecycle migration tests: PASS")
+
+
+if __name__ == "__main__":
+    main()
