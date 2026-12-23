@@ -439,14 +439,8 @@ where
             .await
             .map_err(map_repository_error)?;
         if !is_system_admin(&authorization)
-            && !authorization.has_permission(
-                "project:manage",
-                ResourceScope::Project(project_id),
-            )
-            && !authorization.has_permission(
-                "team:manage",
-                ResourceScope::Team(project_team_id),
-            )
+            && !authorization.has_permission("project:manage", ResourceScope::Project(project_id))
+            && !authorization.has_permission("team:manage", ResourceScope::Team(project_team_id))
         {
             return Err(OrganizationResourceError::Forbidden);
         }

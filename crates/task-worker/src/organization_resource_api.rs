@@ -110,7 +110,7 @@ fn map_error(error: OrganizationResourceError) -> (StatusCode, &'static str) {
         OrganizationResourceError::StorageUnavailable => (
             StatusCode::SERVICE_UNAVAILABLE,
             "organization_resource_unavailable",
-        )
+        ),
     }
 }
 
