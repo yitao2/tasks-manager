@@ -1112,6 +1112,13 @@ try {
       await archivedVisibilityContext.close();
     }
 
+    const archivedTeamVersion = await page.evaluate(async (teamId) => {
+      const response = await fetch("/api/teams?status=archived");
+      const body = await response.json();
+      return body.teams.find((team) => team.id === teamId)?.version ?? null;
+    }, teamBody.id);
+    assert.equal(archivedTeamVersion, 3, "团队归档后版本应从 2 增至 3");
+
     const restoreTeamForm = archivedTeamCard.locator("form.task-create-form").first();
     await restoreTeamForm.locator("select").selectOption("930000005");
     const [teamRestoreResponse] = await Promise.all([
@@ -1122,6 +1129,26 @@ try {
       restoreTeamForm.locator('button[type="submit"]').click(),
     ]);
     assert.equal(teamRestoreResponse.status(), 200, "团队恢复必须指定新团队经理且不复活旧授权");
+
+    const staleRestoreReplay = await page.evaluate(async ({ teamId, expectedVersion }) => {
+      const response = await fetch(`/api/teams/${teamId}/restore`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expected_version: expectedVersion, new_manager_id: 930000006 }),
+      });
+      return { status: response.status, body: await response.json() };
+    }, { teamId: teamBody.id, expectedVersion: archivedTeamVersion });
+    assert.equal(staleRestoreReplay.status, 409,
+      "旧 expected_version 的团队恢复重放必须返回 Conflict");
+
+    const restoredTeamMembers = await page.evaluate(async (teamId) => {
+      const response = await fetch(`/api/teams/${teamId}/members`);
+      const body = await response.json();
+      return body.members.map((member) => member.id).sort((left, right) => left - right);
+    }, teamBody.id);
+    assert.deepEqual(restoredTeamMembers, [930000005],
+      "过期恢复重放不得为第二名经理新增成员关系或角色");
+
     await page.locator("#team-resource-status").selectOption("active");
     await page.locator("#team-resource-filter-form").locator('button[type="submit"]').click();
     await page.locator(".directory-card").filter({ hasText: teamKey }).waitFor({ state: "visible" });
