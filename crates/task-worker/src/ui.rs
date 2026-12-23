@@ -271,11 +271,11 @@ fn render_page(
                                 <form id="team-resource-create-form" class="task-create-form">
                                     <label class="task-form-field">
                                         <span>"团队标识（创建后不可修改）"</span>
-                                        <input id="team-resource-key" maxlength="48" pattern="[a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9]" required>
+                                        <input id="team-resource-key" maxlength="48" pattern="[a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9]" required="required">
                                     </label>
                                     <label class="task-form-field">
                                         <span>"团队名称"</span>
-                                        <input id="team-resource-name" maxlength="120" required>
+                                        <input id="team-resource-name" maxlength="120" required="required">
                                     </label>
                                     <label class="task-form-field">
                                         <span>"团队说明"</span>
@@ -283,7 +283,7 @@ fn render_page(
                                     </label>
                                     <label class="task-form-field">
                                         <span>"初始团队经理"</span>
-                                        <select id="team-resource-manager" required></select>
+                                        <select id="team-resource-manager" required="required"></select>
                                     </label>
                                     <button id="team-resource-create-button" type="submit">"创建团队"</button>
                                 </form>
@@ -316,15 +316,15 @@ fn render_page(
                                 <form id="project-resource-create-form" class="task-create-form">
                                     <label class="task-form-field">
                                         <span>"所属团队"</span>
-                                        <select id="project-resource-team" required></select>
+                                        <select id="project-resource-team" required="required"></select>
                                     </label>
                                     <label class="task-form-field">
                                         <span>"项目标识（创建后不可修改）"</span>
-                                        <input id="project-resource-key" maxlength="48" pattern="[a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9]" required>
+                                        <input id="project-resource-key" maxlength="48" pattern="[a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9]" required="required">
                                     </label>
                                     <label class="task-form-field">
                                         <span>"项目名称"</span>
-                                        <input id="project-resource-name" maxlength="120" required>
+                                        <input id="project-resource-name" maxlength="120" required="required">
                                     </label>
                                     <label class="task-form-field">
                                         <span>"项目说明"</span>
