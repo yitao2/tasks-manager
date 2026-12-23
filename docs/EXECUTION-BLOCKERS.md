@@ -635,7 +635,7 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 已接入：migration 0013；纯 Rust Application Service；D1 repository；团队/项目创建、更新、归档、恢复 API；团队/项目目录 UI；版本乐观锁；资源及授权审计；SQLite 归档/恢复/原子回滚回归；Worker browser smoke。
 - CI 证据：Worker Run `51255964188`（SHA `bef4681b950d16c4f47cdef3fb73b3b6d59e3c81`）在加入资源管理 UI 浏览器旅程前，归档/恢复 API、D1 原子回滚、migration/ledger 与 Worker 构建完整通过。Run `51267908576`（SHA `4ea34aeac283819a9ca11e74c862eb6bae78ec31`）通过 Rustfmt、Wasm、Clippy、artifact build、Age 与 D1 本地备份恢复；浏览器 smoke 失败于测试候选账号被 100 用户并发 fixture 按 ID 倒序分页排除。已确认管理员 Session 拥有 system:admin、候选 API 返回 200，但目标合成用户不在前 100 条；已将资源 E2E 用户 ID 调整到压测 fixture 之后，并新增直接 API 断言。
 - 静态审查新增修复项：`restore_team_atomic` 当前使用普通 INSERT 重建 team_members，若新经理是历史成员会撞上唯一约束；并且 restore UPDATE 没有变化时后续 membership/role SQL 未用 `changes()=1` 作为前置条件，重复旧版本请求可能追加不应存在的授权。必须修复为有条件 UPSERT、检查资源 UPDATE 的实际变更数，并为历史经理重入/过期并发恢复补回归。Rustfmt 工具链当前不可用，因此该 Rust 修复尚未提交。
-- 归档项目目录可见范围已统一：system_admin 可以查看所有 archived projects（包括父团队已归档的子项目）；所属 active Team 的 team:manage 操作者仅可查看该 active Team 内的 archived projects。`team:manage` 分支要求当前 active team_members + 未撤销 Team Scope role + active team；团队归档后触发器撤销这些关系，旧经理立即失去项目可见性。新增完整 migration fixture 的 SQLite 回归覆盖项目单独归档和团队级联归档两种状态。
+- 归档项目目录可见范围已统一：system_admin 可以查看所有 archived projects（包括父团队已归档的子项目）；所属 active Team 的 team:manage 操作者仅可查看该 active Team 内的 archived projects。`team:manage` 分支要求当前 active team_members + 未撤销 Team Scope role + active team；团队归档后触发器撤销这些关系，旧经理立即失去项目可见性。新增完整 migration fixture 的 SQLite 回归覆盖项目单独归档和团队级联归档两种状态；该测试已接入 Worker Product CI。
 - 当前状态：基础 CRUD/API/UI 已存在，不能再沿用“没有资源写路由”的历史描述；但浏览器 E2E、最新 head 全量 Worker CI、团队恢复并发授权边界仍未关闭。本项保持打开，直至最新 SHA 的 Rustfmt/Wasm/Clippy、浏览器 smoke、SQLite 资源生命周期回归、全量 migration/ledger 全部通过，并完成 restore_team_atomic 修复。
 
 

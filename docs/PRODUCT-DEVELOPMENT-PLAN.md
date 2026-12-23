@@ -1070,3 +1070,8 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 修正查询：全局 system_admin 分支不限制父团队状态，因此可以查看所有 archived projects，包括 archived team 下级联归档项目；team:manage 分支才要求 owning team active、actor 的 team_members active、team Scope role 未撤销且授予 team:manage。团队归档后触发器撤销成员/角色，因此旧经理不再看到子项目。
 - 更新 `test_organization_directory_queries.py` 加载完整 migrations 0011–0014，验证项目独立归档时 active team_manager 可见；随后归档所属团队后，system_admin 仍可见项目与级联子项目，旧 team_manager 因成员/角色撤销不可见。
 - 此修复只涉及 SQL、Python SQLite 回归和文档，没有修改 Rust 源码。后续 Worker/Core CI 应以本次新 SHA 为准；不能引用失败 run `51269637168` 为通过证据。
+
+### 10.60 2026-12-23 归档目录 SQL 权限回归接入 Worker PR CI
+
+- 将 `crates/task-domain/tests/test_organization_directory_queries.py` 加入 Worker Product CI。该测试加载 identity、RBAC、审计及 organization resource lifecycle 全部 migrations，覆盖 archived project 对全局管理员、仍活跃团队经理、团队归档后旧经理的可见性。
+- 本地未执行该 Python 回归（当前对话 runtime 未 materialize 仓库文件）；由 Worker PR CI 在最新 SHA 上真实运行。此前 Product Core workflow 的 PR 触发条件不包含 synchronize，故不只依赖 Core 自动检查此变更。
