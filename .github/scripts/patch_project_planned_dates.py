@@ -274,7 +274,7 @@ replace_once(api,
     pub description: Option<String>,
 }
 
-/// 资源生命周期用例失败原因。""",
+fn response(""",
 """    /// 新项目说明。
     pub description: Option<String>,
     /// 新计划开始日期（YYYY-MM-DD）；未设置时为空。
@@ -283,7 +283,7 @@ replace_once(api,
     pub planned_end_date: Option<String>,
 }
 
-/// 资源生命周期用例失败原因。""",
+fn response(""",
 "project update request date fields")
 replace_once(api,
 """                name: &input.name,
@@ -346,10 +346,18 @@ replace_once(repository,
 """INSERT INTO projects (team_id, project_key, name, description, planned_start_date, planned_end_date, status, created_by, created_at, updated_at, version, archived_by) SELECT ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 1, NULL""",
 "project create SQL columns and placeholders")
 replace_once(repository,
-"""                &description,
+"""            .bind_refs([
+                &team,
+                &key,
+                &name,
+                &description,
                 &actor,
                 &now,""",
-"""                &description,
+"""            .bind_refs([
+                &team,
+                &key,
+                &name,
+                &description,
                 &planned_start,
                 &planned_end,
                 &actor,
@@ -360,12 +368,22 @@ replace_once(repository,
 """json_object('team_id', team_id, 'project_key', project_key, 'initial_project_leader_id', ?, 'planned_start_date', planned_start_date, 'planned_end_date', planned_end_date)""",
 "project create audit metadata")
 replace_once(repository,
-"""        name: &str,
+"""    async fn update_project_atomic(
+        &mut self,
+        actor_id: i64,
+        project_id: i64,
+        expected_version: i64,
+        name: &str,
         description: Option<&str>,
         now: i64,
     ) -> Result<(), OrganizationResourceRepositoryError> {
         let db = SendWrapper::new(""",
-"""        name: &str,
+"""    async fn update_project_atomic(
+        &mut self,
+        actor_id: i64,
+        project_id: i64,
+        expected_version: i64,
+        name: &str,
         description: Option<&str>,
         planned_start_date: Option<&str>,
         planned_end_date: Option<&str>,
