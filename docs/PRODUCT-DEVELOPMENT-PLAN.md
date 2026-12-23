@@ -1086,3 +1086,28 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Product Core Run `51276369101` 的 Rustfmt、product core unit tests、Product Core Clippy 通过；D1 事务回归步骤失败于 `test_organization_directory_queries.py` 两项用例，原因是测试直接插入 `status='disabled'` 用户的 active team_members。migration 0014 正确拒绝新建 disabled 用户的 active 成员关系。
 - 修复测试夹具：用户 10 先以 active 状态建立团队成员关系，再更新 users.status 为 disabled。这样保留了现有产品语义（禁用账号不会自动清空历史组织关系，管理目录仍可查询直属下级），同时不放宽“新建 active membership 只能关联 active/pending 账号”的生产约束。
 - 该修复仅修改 Python 测试和执行记录；重新触发 Product Core 与 Worker 全量验收。
+
+### 10.64 2026-12-23 MITNC-1.0 默认分支完成同步与组织资源生命周期验收关闭
+
+**许可证变更**
+- MITNC-1.0 已通过 PR #18 合入默认分支，merge commit：`0bcebc8b90e5fb4b6af40347f1784620e2882dab`。
+- 默认分支现有根目录 `LICENSE`、README 许可说明、`THIRD-PARTY-NOTICES.md` 和三个 npm package 的许可证元数据/副本。
+- 产品分支通过 merge commit `c8e7b687f02d09dc54aa112dc2714ad54428f7a6` 同步该默认分支提交；当前与 main 比较为 ahead 639 / behind 0。产品代码树与已完成完整 Worker 验收的 `377616fe50a9cb3c6e57f2288d125679ff28fa56` 相同，本次同步提交没有引入文件差异。
+
+**当前代码与 CI 证据**
+- 产品源码验收 SHA：`377616fe50a9cb3c6e57f2288d125679ff28fa56`。
+- Product Worker Run `51292324346`（Run #413）完整成功，22/22 步骤通过：Rustfmt、Worker Wasm 构建、Worker Wasm Clippy、Age 加密与核验、真实 Age + Wrangler `--local` D1 备份恢复、Topcoat Worker 构建、SSR/API 浏览器 smoke、团队/项目归档恢复及 D1 原子回滚、pending 账号团队成员关系 D1 Batch、归档项目目录权限隔离、完整 14 项 migration 和 migration ledger。
+- 同步后的当前分支 HEAD：`c8e7b687f02d09dc54aa112dc2714ad54428f7a6`。Product Worker Run `51301172498`（Run #418）已触发；截至本记录时 Rustfmt、Wasm、Clippy、Age 和 D1 本地往返步骤通过，Topcoat Worker build 正在执行。该 run 完成前不把新 SHA 标记为全量验收通过。
+- Product Core 最近一次 Run `51276369101` 已通过 Rustfmt、workspace 单元测试和 Clippy；其 D1 目录回归因测试夹具直接创建 disabled 用户的 active membership 而失败。夹具已调整为先建立 active membership 再禁用账号；最新 Worker Run 的归档目录 SQL 回归及 pending account D1 回归已全部通过。仍需对当前代码树补取一次完整 Product Core 证据。
+
+**阻塞状态更新**
+- **BLK-033 关闭**：团队/项目 CRUD、归档/恢复、方案 A、历史经理重新加入、重复/并发旧版本恢复冲突、D1 Batch 原子回滚及目录权限边界已接入；Worker Run `51292324346` 对应的资源生命周期与目录权限步骤通过。
+- **BLK-034 关闭**：migration 0014 允许 pending 账号在首次创建 Batch 中预建 active team membership，同时仍禁止 pending 用户重新激活历史 inactive membership；Worker Run `51292324346` 的 pending account D1 Batch 步骤通过。
+- Workers Free 真实 KDF 指标（BLK-001/013）、完整生产认证（BLK-004）、统计公司业务时区与趋势默认窗口（BLK-016）、生产/异地灾备和容量（BLK-031）、远程 D1/部署/公网授权仍未完成，不能因本地 CI 成功而关闭。
+
+**下一执行队列**
+1. 完成当前 SHA `c8e7b68` 的 Worker CI，并对当前完整代码树取得 Product Core `cargo test --workspace --locked` 与 Clippy 证据。
+2. 按认证 Spec 推进不依赖真实 KDF 的应用层/仓储契约和本地回归；生产密码验证和登录入口仍保持关闭，直至取得真实 Workers KDF 证据。
+3. 完成认证安全、CSRF/Origin、限流、Session 签发/撤销和账号生命周期的端到端准备与静态审查。
+4. 继续校验本地备份/恢复工具和运维文档；生产 D1 Time Travel、外部加密介质、远程恢复及部署逐项授权。
+5. 继续保持 PR #1 Draft；不合并产品功能、不部署 Worker、不打开公网入口。

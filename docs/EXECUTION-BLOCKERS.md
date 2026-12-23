@@ -627,7 +627,7 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 以上更新只关闭已有实现的本地/CI/浏览器验收子项，不把 PR 标为 Ready、不合并、不部署，也不解除 V1 安全发布门禁。
 
 
-### BLK-033：团队/项目资源 CRUD 与归档恢复（方案 A 已决策，基础实现已接入，验收中）
+### BLK-033：团队/项目资源 CRUD 与归档恢复（已关闭，当前 Worker 全量验收通过）
 
 - 等级：B1（组织/资源生命周期功能缺口；归档策略已决策，不再需要产品确认）。
 - 对照产品主计划：ORG-03 团队 CRUD/启停/负责人；TASK-01 项目创建、编辑、归档和负责人。
@@ -646,7 +646,7 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 当前唯一工作项：按已冻结规则完成 CRUD、迁移、API、UI、原子性和浏览器 E2E。此项不阻塞其他 WBS 工作。
 
 
-### BLK-034：pending 账号创建与团队成员触发器冲突（迁移修复已提交，CI 待验收）
+### BLK-034：pending 账号创建与团队成员触发器冲突（已关闭，当前 Worker 全量验收通过）
 
 - 等级：B1（账号生命周期与组织数据一致性）。
 - 发现：`AccountCreationService` / `D1AccountCreationRepository` 明确创建 `status='pending'`、`force_password_reset=1` 的用户，并在同一个 D1 Batch 创建 active team_members 与团队角色；但 migration 0013 的 `team_members_require_active_resource_and_user` 插入触发器只允许 users.status='active'，所以真实账号创建 Batch 会在成员插入时回滚。现有 `test_account_creation_repository.py` 加载完整 migration 并执行这条真实 D1 SQL，能稳定重现该冲突。
@@ -654,3 +654,22 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 安全边界：pending + force_password_reset 账号仍由 SessionAuthenticationService 限制为 `SessionPurpose::ChangePassword`；BusinessApi purpose 不可用。只有首次改密成功将用户状态激活后，预建成员关系和角色才能进入正常业务授权路径。不得通过把新账号提前设为 active 来绕过首次改密。
 - 测试：更新真实 D1 仓储 SQLite 回归，断言 pending 账号可在创建事务内获得预分配团队成员关系；移除该关系后，pending 用户不能通过 rejoin UPDATE 重新激活；同时保留层级账号创建、权限边界和审计失败整体回滚用例。Worker Product CI 已接入该测试文件。
 - 状态：migration / 回归 / CI 步骤已提交，尚待当前 SHA 的完整 Worker CI 验收；账号创建 HTTP API 与真实 KDF/Session 签发仍受 BLK-001/004/013 独立门禁。
+
+## 2026-12-23 当前阻塞状态校准（覆盖本文件内较早的待验收快照）
+
+**已关闭**
+- **BLK-033：团队/项目资源 CRUD 与归档恢复。** 用户选择的方案 A 已实现；包括项目归档撤销项目成员/Scope 角色/代理、团队归档级联归档子项目并撤销 Team/Project Scope 授权、恢复不复活旧成员/授权、团队恢复指定新经理、历史 inactive 经理关系重入和旧版本并发恢复保护。Product Worker Run `51292324346`（SHA `377616fe`）完整成功；步骤 18 的团队/项目归档恢复与 D1 原子回滚通过，步骤 20 的归档项目目录/Team Scope 隔离通过。BLK-033 关闭。
+- **BLK-034：pending 账号创建与团队成员触发器冲突。** Migration 0014 和 `test_account_creation_repository.py` 已验证首次创建 Batch 可为 pending 账号预建 active membership；pending 用户仍只能使用 ChangePassword Session，不能重新激活已有 inactive membership。Product Worker Run `51292324346` 步骤 19 通过。BLK-034 关闭。
+- **BLK-022：当前产品 Worker 代码树已有完整验收证据。** Run `51292324346` 对 SHA `377616fe` 的 22/22 步骤全部成功。当前 head `c8e7b68` 与其文件树一致，但新的 Run `51301172498` 仍在执行；新 SHA 的最终状态以该 run 结束结果为准。
+
+**仍开放 / 不可绕过**
+- **BLK-001 / BLK-013：Workers Free 生产 KDF 资源验证。** 必须取得目标 Cloudflare 环境的真实 CPU、内存、并发与失败率证据；不得以本地耗时或 Wasm 可构建代替，不得降低安全参数。
+- **BLK-004：正式认证闭环。** 当前已有 Session 查询/登出、账号禁用/启用、目录和账号创建应用层部分基础；真实密码验证、登录/Session 签发、首次改密、密码重置、账号创建 Worker API/UI 和真实员工认证 E2E 未完成。依赖 KDF 门禁和 Session signer。
+- **BLK-016：统计业务时区和趋势窗口。** 继续完成时间无关的统计与权限工作；不得用操作者时区臆造公司业务口径。
+- **BLK-031：生产/异地灾备。** 本地 Age + Wrangler `--local` D1 恢复测试通过不代表已完成生产 D1 Time Travel、账号外密文介质或远程恢复演练。
+- **BLK-003 / BLK-005：远程 Secrets、D1、部署和公网入口。** 不读取 Secret 值；远程 KDF、D1 migration/export/restore、部署、启用 workers.dev/Preview/自定义域名分别需要对应的单次授权和验证。
+
+**当前基线**
+- main 最新许可证合并提交：`0bcebc8b90e5fb4b6af40347f1784620e2882dab`。
+- 产品分支同步提交：`c8e7b687f02d09dc54aa112dc2714ad54428f7a6`；相对 main ahead 639 / behind 0。
+- PR #1 保持 Open + Draft，不合并、不部署。

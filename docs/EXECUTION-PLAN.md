@@ -1099,3 +1099,20 @@ Commit message：
 3. 恢复 Rustfmt 工具链后修复 `restore_team_atomic`；重新运行 Product Core + Worker 全套 CI，并补回归。
 4. 继续审查账号安全与多层级管理；KDF 真实 Workers 资源、远程 D1、部署和公网仍受单独授权约束。
 5. PR #1 继续保持 Draft；不合并、不部署、不执行生产 Cloudflare 操作。
+
+## 2026-12-23 持续执行校准：许可证同步、资源生命周期关闭与认证工作线恢复
+
+- MITNC-1.0 已通过 PR #18 合入 main（merge commit `0bcebc8`）；许可文件、README、第三方声明和 npm package 元数据现位于默认分支。
+- 功能分支已通过 `c8e7b68` 将 main 纳入祖先历史；`feature/task-lifecycle-api` 相对 main 为 ahead 639 / behind 0。PR #1 仍 Open + Draft。
+- 代码树 SHA `377616f` 的 Product Worker Run `51292324346` 完整通过 22/22 步骤，覆盖 Rustfmt/Wasm/Clippy、Age + Wrangler 本地 D1 备份恢复、SSR/浏览器 smoke、资源归档/恢复原子回滚、pending 账号创建 Batch、归档目录权限隔离及全部 14 项 migrations。
+- 同一代码树上的归档恢复修复已覆盖历史 inactive 经理重入和旧版本/并发恢复冲突；对应回归随资源生命周期步骤通过。BLK-033 关闭。
+- Migration 0014 的 pending 账号成员关系规则及 D1 仓储用例随 Worker 步骤 19 通过；BLK-034 关闭。
+- 当前同步提交 SHA `c8e7b68` 仅改变 Git 祖先关系，文件树与 `377616f` 一致。Worker Run `51301172498` 正在复验当前 PR head；截至记录时已通过 Rustfmt、Wasm、Clippy、Age 与本地 D1 往返前置步骤，等待剩余 Worker build / smoke / migration 步骤完成。
+- Product Core 最近一次 Run `51276369101` 的 Rustfmt、workspace tests 和 Clippy 通过；SQLite 目录测试失败由测试夹具错误触发（测试直接创建 disabled user 的 active membership）。已修正为先创建 active membership 再禁用账号。最新 Worker 已通过该目录查询回归；当前代码树的 Product Core 全量复验仍待补齐。
+
+**下一队列（按依赖顺序执行）**
+1. 当前 head Worker 全量验收完成后，补齐当前代码树 Product Core 全量测试证据；必要时使用临时 validation PR，验证后关闭并清理分支。
+2. 认证：从 `AUTHENTICATION-WORKER-API-SPEC.md` 继续推进 Session 签发、凭据验证、共享限流与改密所需的非 KDF 契约、D1 原子存储和本地测试；不接入弱哈希或模拟认证。
+3. 完成不依赖公司时区选择的统计/审计权限与查询回归；BLK-016 仍保留为明确的业务口径决策。
+4. 继续本地备份/恢复脚本、manifest 和 Runbook 安全审查；生产 D1/Time Travel/外部介质/远程恢复逐项授权。
+5. PR #1 持续保持 Draft；未经单独授权不运行远程 KDF、不执行远程 D1 migration/export/restore、不部署、不开放 workers.dev/Preview/Custom Domain。
