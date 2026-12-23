@@ -1075,3 +1075,8 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - 将 `crates/task-domain/tests/test_organization_directory_queries.py` 加入 Worker Product CI。该测试加载 identity、RBAC、审计及 organization resource lifecycle 全部 migrations，覆盖 archived project 对全局管理员、仍活跃团队经理、团队归档后旧经理的可见性。
 - 本地未执行该 Python 回归（当前对话 runtime 未 materialize 仓库文件）；由 Worker PR CI 在最新 SHA 上真实运行。此前 Product Core workflow 的 PR 触发条件不包含 synchronize，故不只依赖 Core 自动检查此变更。
+
+### 10.62 2026-12-23 归档项目目录管理者回归去除项目级角色干扰
+
+- 将归档项目可见性 SQLite 回归的 manager actor 改为仅具有 team:manage + active team membership、没有 project_members 或 project_leader 的账号 5。确保团队经理可见性来自 Team Scope，而不是同一用户兼任 project_leader 导致的假阳性。
+- 父团队归档后继续验证系统管理员能看到级联归档子项目，原团队经理因 Team Scope/member 撤销后看不到；该测试由 Worker Product CI 执行。

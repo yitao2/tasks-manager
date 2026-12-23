@@ -84,7 +84,7 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
         self.grant_role(3, "system_admin", "global", None)
         self.grant_role(4, "project_leader", "project", 100)
         self.grant_permission("team_manager", "team:manage", "team")
-        self.grant_role(4, "team_manager", "team", 10)
+        self.grant_role(5, "team_manager", "team", 10)
         self.db.execute(
             """
             INSERT INTO team_members (
@@ -337,13 +337,13 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
 
 
     def test_archived_project_visibility_respects_active_team_manager_and_global_admin(self):
-        # User 4 is an active manager in Team 10 and initially has project-level access.
+        # User 5 is an active Team 10 manager with no project-scoped role or project membership.
         self.db.execute(
             "UPDATE projects SET status='archived', archived_by=3, updated_at=300, version=version + 1 "
             "WHERE id=100 AND status='active'"
         )
         self.assertEqual(
-            [row[0] for row in self.query("project_list_archived_admin.sql", (4,)).fetchall()],
+            [row[0] for row in self.query("project_list_archived_admin.sql", (5,)).fetchall()],
             [100],
             "team manager may see a project archived within their still-active team",
         )
@@ -370,7 +370,7 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
             "system admin must still see archived child projects after team cascade archive",
         )
         self.assertEqual(
-            self.query("project_list_archived_admin.sql", (4,)).fetchall(),
+            self.query("project_list_archived_admin.sql", (5,)).fetchall(),
             [],
             "former team manager must lose archived project visibility after team archive revokes Scope",
         )
