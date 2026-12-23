@@ -673,3 +673,13 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - main 最新许可证合并提交：`0bcebc8b90e5fb4b6af40347f1784620e2882dab`。
 - 产品分支同步提交：`c8e7b687f02d09dc54aa112dc2714ad54428f7a6`；相对 main ahead 639 / behind 0。
 - PR #1 保持 Open + Draft，不合并、不部署。
+
+
+## 2026-12-23 认证前置限流基础实施状态
+
+- 已实现 migration 0015、原子 reserve/cleanup SQL、Python SQLite 并发与边界测试，并将专项回归加入 Worker Product CI。
+- 限流不写明文账号/IP；key digest 必须由独立 Worker Secret 进行 HMAC-SHA-256。来源使用可信 Cloudflare CF-Connecting-IP，不接受客户端自报的转发头。
+- 应用接入顺序冻结为 source quota -> account quota -> password KDF。来源已耗尽时不增加账号桶计数；缺 Secret 或 D1 不可用必须 fail closed。
+- BLK-004 未关闭：当前只有 D1 表和 SQL 测试，尚无正式 Worker HMAC adapter、限流 application service、登录路由、Session signer/创建仓储和真实登录 UI。
+- BLK-001 / BLK-013 未关闭：真实 Workers Free KDF CPU / memory / concurrency 证据仍缺失；不得开放生产密码验证。
+- 初始配额 account 8/15 分钟、source 200/5 分钟仅作压测起始值，须以 20–100 用户同出口并发和攻击误伤测试校准。

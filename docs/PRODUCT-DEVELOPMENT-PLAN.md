@@ -1111,3 +1111,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 3. 完成认证安全、CSRF/Origin、限流、Session 签发/撤销和账号生命周期的端到端准备与静态审查。
 4. 继续校验本地备份/恢复工具和运维文档；生产 D1 Time Travel、外部加密介质、远程恢复及部署逐项授权。
 5. 继续保持 PR #1 Draft；不合并产品功能、不部署 Worker、不打开公网入口。
+
+
+### 10.65 2026-12-23 登录前置 D1 共享限流基础
+
+- 新增 migration 0015：auth_login_rate_limits 按 account/source 两个 dimension 分桶，仅保存 32 字节 HMAC-SHA-256 digest，不保存原始用户名或 IP；索引支持过期桶清理。
+- 新增两条可由 D1 Adapter 复用的 SQL：固定窗口原子额度预留（UPSERT + RETURNING）与过期桶清理。额度检查与递增在同一 SQL statement 内完成；窗口边界使用 >=；被拒绝的请求不更新已满桶。
+- 新增 Python SQLite 回归，覆盖额度边界、窗口精确重置、账号/来源桶隔离、时钟回拨不提前解锁、过期清理、非法参数拒绝，以及 40 个并发请求最多 7 个获准。
+- Worker Product CI 已加入该回归；Product Core 的 identity-domain 全量 Python 测试亦会覆盖。
+- Spec 冻结来源优先、账号其次的预留顺序；来源额度耗尽不消耗账号桶。HMAC 独立 Secret 缺失或 D1 不可用必须 fail closed。初始窗口参数 account 8/15 分钟、source 200/5 分钟暂作起始值，待 20–100 用户负载与误伤测试校准。
+- 范围边界：本提交建立 D1 schema / SQL / SQLite 验证和 CI；尚未接入正式登录路由、HMAC Worker Adapter 或 Session 签发，不代表登录可用。真实 KDF/Session 门禁仍保持。

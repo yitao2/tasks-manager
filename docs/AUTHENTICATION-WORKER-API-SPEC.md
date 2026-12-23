@@ -87,7 +87,13 @@
 ### 3.2 登录错误与限流
 
 - 所有未知用户名、错误密码、disabled、archived 账号统一为同一外部认证失败语义。
-- 限流应在 KDF 前执行，使用 D1 原子写入或后续经评估的全局共享限流设施；必须覆盖账号规范化键和来源键，避免单 isolate 内存造成不同 Worker 实例之间限流失效。
+- 限流必须在 KDF 前执行，并同时覆盖账号规范化键与请求来源键；不能依赖 Worker isolate 内存。
+- 当前已提交 D1 共享固定窗口预留方案：auth_login_rate_limits 以 (dimension, key_digest) 为主键，key_digest 为 HMAC-SHA-256；不保存原始用户名或 IP。单条 UPSERT + RETURNING 原子完成额度检查与递增，无返回行表示额度耗尽；窗口到期时在同一语句内重置。
+- 必须先预留来源额度，再预留账号额度；来源额度耗尽时不触碰账号桶。D1 不可用、摘要密钥缺失/格式错误时 fail closed，返回通用服务不可用。
+- HMAC 使用独立 Worker Secret AUTH_RATE_LIMIT_HMAC_KEY（至少 32 字节随机材料），采用版本域分离 teamwork-auth-rate-limit:v1。缺失时不得退化为明文、普通 SHA-256 或进程内计数；密钥不得进入 Vars、日志、审计或响应。
+- 来源地址只从 Cloudflare 提供的可信 CF-Connecting-IP 获取，不采信客户端自行提交的 X-Forwarded-For。账号键使用与 username_normalized 相同的 trim + lowercase 规范化。
+- 初始限额暂定为 account：8 次 / 15 分钟；source：200 次 / 5 分钟。它们是待负载/误伤验证的起始参数；成功与失败登录尝试都消耗额度。
+- 通过 updated_at 索引进行过期桶清理；清理保留期必须大于所有限流窗口。当前已加入 SQLite 并发、边界和清理回归；真实 D1 运行时并发与 Cloudflare 请求头取值仍待 Worker Adapter/本地 Wrangler smoke 验收。
 - D1 / KDF 不可用返回一般服务不可用，不泄露账号是否存在。
 - 不记录密码、请求体原文、Cookie、Token、派生哈希或 KDF 中间值。
 - Workers Free CPU 验收前不允许启用生产密码验证路径。

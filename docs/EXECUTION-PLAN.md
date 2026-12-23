@@ -1116,3 +1116,14 @@ Commit message：
 3. 完成不依赖公司时区选择的统计/审计权限与查询回归；BLK-016 仍保留为明确的业务口径决策。
 4. 继续本地备份/恢复脚本、manifest 和 Runbook 安全审查；生产 D1/Time Travel/外部介质/远程恢复逐项授权。
 5. PR #1 持续保持 Draft；未经单独授权不运行远程 KDF、不执行远程 D1 migration/export/restore、不部署、不开放 workers.dev/Preview/Custom Domain。
+
+
+## 2026-12-23 认证执行：登录前置共享限流 D1 基础
+
+- 新增 migration 0015 auth_login_rate_limits，以 account/source 维度和 32 字节 HMAC digest 存储窗口计数，不保存原始用户名或 IP。
+- 新增 atomic reserve SQL：单条 UPSERT + RETURNING 同时检查额度并递增；过期窗口在同一 statement 重置；达到上限时返回空结果且不继续修改计数。
+- 新增清理 SQL，按 updated_at 索引删除超出保留期的旧桶。
+- 新增 test_auth_login_rate_limit.py：应用 0001–0015 全量 migration，覆盖阈值、窗口重置、账号/来源隔离、时钟回拨、清理、无效输入和 40 并发请求仅 7 个获准。
+- Worker Product CI 已增加此回归步骤；Product Core identity-domain 测试发现规则亦覆盖。
+- 认证 Spec 明确：可信来源只取 Cloudflare CF-Connecting-IP；摘要由独立 Secret AUTH_RATE_LIMIT_HMAC_KEY 做 HMAC-SHA-256；必须先消费 source quota，再消费 account quota；来源被限流时不递增账号桶。
+- 这批变更仍只完成数据库层和 SQL 测试，尚未接入正式 Worker 登录路由 / HMAC 运行时 Adapter / Session 签发。登录仍关闭，不使用弱哈希，不绕过 Workers Free KDF 验收。
