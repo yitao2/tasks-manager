@@ -252,7 +252,12 @@ pub async fn list_teams(cx: &Cx) -> Result<(StatusCode, Json<TeamListResponse>)>
     let archived = match query.status.as_deref().unwrap_or("active") {
         "active" => false,
         "archived" => true,
-        _ => return Ok(team_error(StatusCode::BAD_REQUEST, "invalid_resource_status")),
+        _ => {
+            return Ok(team_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_resource_status",
+            ));
+        }
     };
     let user_id = match current_user_id(cx).await {
         Ok(Some(user_id)) => user_id,
@@ -326,7 +331,12 @@ pub async fn list_projects(cx: &Cx) -> Result<(StatusCode, Json<ProjectListRespo
     let archived = match query.status.as_deref().unwrap_or("active") {
         "active" => false,
         "archived" => true,
-        _ => return Ok(project_error(StatusCode::BAD_REQUEST, "invalid_resource_status")),
+        _ => {
+            return Ok(project_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_resource_status",
+            ));
+        }
     };
     let user_id = match current_user_id(cx).await {
         Ok(Some(user_id)) => user_id,
