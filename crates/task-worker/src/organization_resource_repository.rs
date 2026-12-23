@@ -8,7 +8,7 @@ use worker::{
 };
 
 use teamwork_identity_application::organization_resource_lifecycle::{
-    OrganizationResourceRepository, OrganizationResourceRepositoryError,
+    CreateProjectCommand, OrganizationResourceRepository, OrganizationResourceRepositoryError,
 };
 
 /// 当前团队或项目资源版本快照。
@@ -264,6 +264,14 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
         if results.len() != 2 || results.iter().any(|result| !result.success()) {
             return Err(OrganizationResourceRepositoryError::Unavailable);
         }
+        let changed = results[0]
+            .meta()
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if changed != 1 {
+            return Err(OrganizationResourceRepositoryError::Conflict);
+        }
         self.verify_team_state(team_id, expected_version + 1, "active")
             .await
     }
@@ -302,6 +310,14 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
         if results.len() != 1 || results.iter().any(|result| !result.success()) {
             return Err(OrganizationResourceRepositoryError::Unavailable);
         }
+        let changed = results[0]
+            .meta()
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if changed != 1 {
+            return Err(OrganizationResourceRepositoryError::Conflict);
+        }
         self.verify_team_state(team_id, expected_version + 1, "archived")
             .await
     }
@@ -333,21 +349,22 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
         let new_version = D1Type::Text(new_version_value.as_str());
         let restore = db
             .prepare(
-                "UPDATE teams SET status = 'active', archived_by = NULL, updated_at = ?, version = version + 1 WHERE id = ? AND status = 'archived' AND version = ? AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key = 'system:admin'))",
+                "UPDATE teams SET status = 'active', archived_by = NULL, updated_at = ?, version = version + 1 WHERE id = ? AND status = 'archived' AND version = ? AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key = 'system:admin')) AND EXISTS (SELECT 1 FROM users new_manager WHERE new_manager.id = ? AND new_manager.status = 'active') AND NOT EXISTS (SELECT 1 FROM team_members existing_member WHERE existing_member.team_id = teams.id AND existing_member.user_id = ? AND existing_member.status = 'active')",
             )
-            .bind_refs([&now, &team, &version, &actor])
+            .bind_refs([&now, &team, &version, &actor, &manager, &manager])
             .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
         let membership = db
             .prepare(
-                "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (?, ?, 'active', ?, ?)",
+                // 方案 A 恢复时只重建当前指定经理的成员关系；历史角色和代理保持永久撤销。
+                "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) SELECT ?, ?, 'active', ?, ? WHERE changes() = 1 ON CONFLICT(team_id, user_id) DO UPDATE SET status = 'active', joined_at = excluded.joined_at, joined_by = excluded.joined_by, left_at = NULL, left_by = NULL WHERE team_members.status = 'inactive'",
             )
             .bind_refs([&team, &manager, &now, &actor])
             .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
         let role = db
             .prepare(
-                "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (?, 7, 'team', ?, ?, ?)",
+                "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) SELECT ?, 7, 'team', ?, ?, ? WHERE changes() = 1 AND EXISTS (SELECT 1 FROM team_members WHERE team_id = ? AND user_id = ? AND status = 'active')",
             )
-            .bind_refs([&manager, &team, &actor, &now])
+            .bind_refs([&manager, &team, &actor, &now, &team, &manager])
             .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
         let role_audit = db
             .prepare(
@@ -376,6 +393,14 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
         if results.len() != 5 || results.iter().any(|result| !result.success()) {
             return Err(OrganizationResourceRepositoryError::Unavailable);
         }
+        let changed = results[0]
+            .meta()
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if changed != 1 {
+            return Err(OrganizationResourceRepositoryError::Conflict);
+        }
         self.verify_team_state(team_id, expected_version + 1, "active")
             .await
     }
@@ -383,13 +408,16 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
     async fn create_project_atomic(
         &mut self,
         actor_id: i64,
-        team_id: i64,
-        project_key: &str,
-        name: &str,
-        description: Option<&str>,
-        initial_project_leader_id: Option<i64>,
+        command: CreateProjectCommand<'_>,
         now: i64,
     ) -> Result<(), OrganizationResourceRepositoryError> {
+        let CreateProjectCommand {
+            team_id,
+            project_key,
+            name,
+            description,
+            initial_project_leader_id,
+        } = command;
         let db = SendWrapper::new(
             topcoat_cloudflare::env(self.cx)
                 .d1("DB")
@@ -564,6 +592,14 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
         if results.len() != 2 || results.iter().any(|result| !result.success()) {
             return Err(OrganizationResourceRepositoryError::Unavailable);
         }
+        let changed = results[0]
+            .meta()
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if changed != 1 {
+            return Err(OrganizationResourceRepositoryError::Conflict);
+        }
         self.verify_project_state(project_id, expected_version + 1, "active")
             .await
     }
@@ -601,6 +637,14 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
             .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
         if results.len() != 1 || results.iter().any(|result| !result.success()) {
             return Err(OrganizationResourceRepositoryError::Unavailable);
+        }
+        let changed = results[0]
+            .meta()
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if changed != 1 {
+            return Err(OrganizationResourceRepositoryError::Conflict);
         }
         self.verify_project_state(project_id, expected_version + 1, "archived")
             .await
@@ -653,6 +697,14 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
             .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
         if results.len() != 2 || results.iter().any(|result| !result.success()) {
             return Err(OrganizationResourceRepositoryError::Unavailable);
+        }
+        let changed = results[0]
+            .meta()
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if changed != 1 {
+            return Err(OrganizationResourceRepositoryError::Conflict);
         }
         self.verify_project_state(project_id, expected_version + 1, "active")
             .await
