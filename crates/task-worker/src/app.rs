@@ -39,6 +39,12 @@ pub mod notification_api;
 /// 团队、项目、成员目录和直属上级 API 路由。
 #[path = "organization_api.rs"]
 pub mod organization_api;
+/// 团队与项目资源创建、编辑、归档和恢复 API。
+#[path = "organization_resource_api.rs"]
+pub mod organization_resource_api;
+/// 团队与项目资源生命周期 D1 原子仓储。
+#[path = "organization_resource_repository.rs"]
+pub mod organization_resource_repository;
 /// 系统设置、备份状态和运维 Runbook API。
 #[path = "settings_api.rs"]
 pub mod settings_api;

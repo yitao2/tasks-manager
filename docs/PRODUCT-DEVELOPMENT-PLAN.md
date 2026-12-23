@@ -1033,3 +1033,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 推荐产品规则：团队由 system_admin 创建并在同一 D1 Batch 指定初始 team_manager；同团队 team_manager 可创建项目；project_leader 角色仍遵循现有 system_admin 独立授予边界。key 与 project.team_id 创建后不可修改。
 - 归档恢复语义待用户确认。推荐归档永久终止该 Scope 成员关系并撤销角色/代理，团队归档同时归档子项目，恢复不复活历史授权；不采用仅将 status 改为 archived 的不完整实现。
 - 此缺口不影响已有任务/成员/通知/统计 API 的已通过浏览器验收记录；但完整产品 WBS 的 ORG-03/TASK-01 仍未完成。PR 继续 Draft，不合并、不部署。
+
+
+### 10.32 2026-12-23 BLK-033 产品决策已冻结
+
+用户已选择团队/项目归档方案 A，具体要求：
+- Project archive 永久结束所有项目成员关系，撤销该 Project Scope 下永久角色和所有涉及用户的临时代理，保留历史任务/事件/审计。
+- Team archive 级联归档全部子项目，再结束全部团队成员关系；复用已有成员撤权触发器永久撤销 Team 与全部 Project Scope 角色/代理。
+- Restore 不恢复旧成员、旧角色或旧代理。Team restore 需要显式指定新的 active 初始团队经理并重新建立其 team membership + team_manager role；项目逐个恢复。
+- 不允许只切换 status；资源状态、成员级联、授权撤销、delegation events 和 audit 必须同一 D1 Batch 原子提交。
+- BLK-033 从“等待决策”转为“实施中”。完整 WBS 仍包含 Team/Project create/update/archive/restore API/UI 与回滚/E2E 验收；当前不改变 PR Draft、无远程 D1 和不部署的安全边界。

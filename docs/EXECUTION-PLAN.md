@@ -1061,3 +1061,16 @@ Commit message：
 - 归档 A/B 是真正产品决策：推荐 A（归档永久撤销成员、角色和代理；恢复不复活授权；团队归档级联归档子项目）。未确认前跳过 archive/restore 代码，继续完成不受影响的 CRUD/API/表单校验设计和安全检查。
 - 当前会话没有本地 Rust/Cargo/rustfmt 工具链，因此本轮不直接提交未经 Rustfmt/编译/测试的 .rs 源码。下一次代码执行必须在锁定工具链可用的环境中完成，并由 Worker CI 提供正式证据。
 - 当前无需用户决策的工作继续按计划推进；远程 KDF、远程 D1、部署和公网开放仍分别受 BLK-001/013/005 门禁控制。
+
+
+### 10.56 2026-12-23 BLK-033 方案 A 决策关闭，进入实现
+
+用户已明确选择团队/项目归档方案 A，归档恢复业务语义不再是阻塞项：
+
+1. **Project archive**：先将项目标为 archived，再将全部 active project_members 以服务端 actor/timestamp 移除；复用 0010 触发器永久撤销 Project Scope roles/delegations 并追加 delegation.revoked 与 project.member_removed；新增 project.archived 审计。
+2. **Team archive**：标记团队及全部 active 子项目 archived；将 Team 下所有 active team_members 以服务端 actor/timestamp 移除；复用级联触发器处理所有子项目成员、Team/Project Scope roles/delegations；逐项新增 project.archived 及 team.archived 审计。所有语句同一 D1 Batch。
+3. **Project restore**：只恢复项目资源 status，不恢复成员、角色或代理；所属团队必须 active。
+4. **Team restore**：只恢复团队资源 status，并由操作者指定新的 active 初始 team_manager，在同一 D1 Batch 新建其团队成员关系和 team_manager 角色；不恢复其他成员/权限，不自动恢复子项目。
+5. **Create/update**：保持 team_key/project_key/project.team_id 不可变；版本号乐观锁；业务字段与审计同一 Batch。
+6. **错误/回滚**：跨 Scope 不泄露资源存在性；重复归档/恢复返回稳定 Conflict；任何成员撤权、delegation event、audit 或资源更新失败整体回滚。
+7. 继续按执行序列完成 0013 migration、纯 Rust Application Service、D1 repository、HTTP API、管理 UI、migration/browser smoke。远程 D1、部署和公网操作仍受 BLK-005 单独授权，不受方案 A 决策影响。

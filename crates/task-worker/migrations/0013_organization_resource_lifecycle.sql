@@ -85,6 +85,8 @@ WHEN OLD.action IN (
     'team.member_added', 'team.member_removed',
     'project.member_added', 'project.member_removed', 'audit.exported',
     'account.disabled', 'account.enabled',
+    'team.created', 'team.updated', 'team.archived', 'team.restored',
+    'project.created', 'project.updated', 'project.archived', 'project.restored',
     'team.updated',
     'team.archived',
     'team.restored',
@@ -303,7 +305,9 @@ BEFORE DELETE ON audit_logs
 WHEN OLD.action IN (
     'team.member_added', 'team.member_removed',
     'project.member_added', 'project.member_removed', 'audit.exported',
-    'account.disabled', 'account.enabled'
+    'account.disabled', 'account.enabled',
+    'team.created', 'team.updated', 'team.archived', 'team.restored',
+    'project.created', 'project.updated', 'project.archived', 'project.restored',
 )
 BEGIN
     SELECT RAISE(ABORT, 'protected audit events are append-only');
@@ -382,3 +386,143 @@ CREATE INDEX idx_teams_status_version
     ON teams(status, version, id);
 CREATE INDEX idx_projects_team_status_version
     ON projects(team_id, status, version, id);
+
+
+-- An archived project is a closed authorization scope. Reuse the existing member
+-- lifecycle trigger so every role/delegation is irreversibly revoked with provenance.
+CREATE TRIGGER projects_archive_cascades_memberships
+AFTER UPDATE OF status ON projects
+WHEN OLD.status = 'active' AND NEW.status = 'archived'
+BEGIN
+    UPDATE project_members
+    SET status = 'inactive', left_at = NEW.updated_at, left_by = NEW.archived_by
+    WHERE project_id = NEW.id AND status = 'active';
+
+    INSERT INTO audit_logs (
+        actor_id, action, target_type, target_id, summary, metadata_json, created_at
+    )
+    VALUES (
+        NEW.archived_by, 'project.archived', 'project', NEW.id, '归档项目',
+        json_object('team_id', NEW.team_id, 'version', NEW.version), NEW.updated_at
+    );
+END;
+
+-- Team archive cascades to every currently active project, then removes any remaining
+-- team memberships. The existing project/team membership triggers revoke all related
+-- roles and delegations and append member/delegation audit events in this same statement.
+CREATE TRIGGER teams_archive_cascades_resources
+AFTER UPDATE OF status ON teams
+WHEN OLD.status = 'active' AND NEW.status = 'archived'
+BEGIN
+    UPDATE projects
+    SET status = 'archived',
+        archived_by = NEW.archived_by,
+        updated_at = NEW.updated_at,
+        version = version + 1
+    WHERE team_id = NEW.id AND status = 'active';
+
+    UPDATE team_members
+    SET status = 'inactive',
+        left_at = NEW.updated_at,
+        left_by = NEW.archived_by
+    WHERE team_id = NEW.id AND status = 'active';
+
+    INSERT INTO audit_logs (
+        actor_id, action, target_type, target_id, summary, metadata_json, created_at
+    )
+    VALUES (
+        NEW.archived_by, 'team.archived', 'team', NEW.id, '归档团队',
+        json_object(
+            'archived_project_count', (
+                SELECT COUNT(*) FROM projects
+                WHERE team_id = NEW.id
+                  AND status = 'archived'
+                  AND archived_by = NEW.archived_by
+                  AND updated_at = NEW.updated_at
+            ),
+            'active_team_members_remaining', (
+                SELECT COUNT(*) FROM team_members
+                WHERE team_id = NEW.id AND status = 'active'
+            )
+        ),
+        NEW.updated_at
+    );
+END;
+
+-- New active memberships must never be created for archived scopes or inactive users.
+CREATE TRIGGER team_members_require_active_resource_and_user
+BEFORE INSERT ON team_members
+WHEN NEW.status = 'active'
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (SELECT 1 FROM users WHERE id = NEW.user_id AND status = 'active')
+        THEN RAISE(ABORT, 'active team membership requires active user')
+    END;
+    SELECT CASE
+        WHEN NOT EXISTS (SELECT 1 FROM teams WHERE id = NEW.team_id AND status = 'active')
+        THEN RAISE(ABORT, 'active team membership requires active team')
+    END;
+END;
+
+CREATE TRIGGER project_members_require_active_resources_and_user
+BEFORE INSERT ON project_members
+WHEN NEW.status = 'active'
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1 FROM users WHERE id = NEW.user_id AND status = 'active'
+        )
+        THEN RAISE(ABORT, 'active project membership requires active user')
+    END;
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1
+            FROM projects p
+            JOIN teams t ON t.id = p.team_id AND t.status = 'active'
+            JOIN team_members tm
+              ON tm.team_id = t.id
+             AND tm.user_id = NEW.user_id
+             AND tm.status = 'active'
+            WHERE p.id = NEW.project_id AND p.status = 'active'
+        )
+        THEN RAISE(ABORT, 'active project membership requires active team member and project')
+    END;
+END;
+
+
+CREATE TRIGGER team_members_require_active_resource_and_user_rejoin
+BEFORE UPDATE OF status ON team_members
+WHEN OLD.status = 'inactive' AND NEW.status = 'active'
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (SELECT 1 FROM users WHERE id = NEW.user_id AND status = 'active')
+        THEN RAISE(ABORT, 'team rejoin requires active user')
+    END;
+    SELECT CASE
+        WHEN NOT EXISTS (SELECT 1 FROM teams WHERE id = NEW.team_id AND status = 'active')
+        THEN RAISE(ABORT, 'team rejoin requires active team')
+    END;
+END;
+
+CREATE TRIGGER project_members_require_active_resources_and_user_rejoin
+BEFORE UPDATE OF status ON project_members
+WHEN OLD.status = 'inactive' AND NEW.status = 'active'
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (SELECT 1 FROM users WHERE id = NEW.user_id AND status = 'active')
+        THEN RAISE(ABORT, 'project rejoin requires active user')
+    END;
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1
+            FROM projects p
+            JOIN teams t ON t.id = p.team_id AND t.status = 'active'
+            JOIN team_members tm
+              ON tm.team_id = t.id
+             AND tm.user_id = NEW.user_id
+             AND tm.status = 'active'
+            WHERE p.id = NEW.project_id AND p.status = 'active'
+        )
+        THEN RAISE(ABORT, 'project rejoin requires active team member and project')
+    END;
+END;

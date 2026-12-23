@@ -242,3 +242,19 @@
 - 初始系统角色：system_admin、employee、team_leader、team_member、project_leader、project_member。角色权限采用 migration seed；第一版不提供自定义角色 UI。
 - 验证：`crates/task-worker/migrations/0002_organization_rbac.sql` 与 `test_organization_rbac_migration.py` 覆盖唯一事实来源、Scope 一致性、有效成员前置条件、唯一活动授予、撤销后重授、成员关系独立及多团队成员。
 - 安全边界：远程 D1 migration 仍需单次明确授权；本决策不授权部署、公网开放或远程数据库变更。
+
+
+## DEC-0021：团队与项目归档采用方案 A（永久终止旧 Scope 授权）
+
+- 日期：2026-12-23
+- 状态：用户已决策；按方案 A 实施中。
+- 用户决策：选择方案 A。
+- 决策内容：
+  - 项目归档时，将项目标记 archived，并终止该项目所有 active project_members；通过既有成员生命周期触发器永久撤销该 Project Scope 下的 user_roles 以及涉及这些成员的 permission_delegations，追加 delegation.revoked 事件和成员移除审计。
+  - 团队归档时，级联将全部 active 子项目标记 archived，再终止团队 active team_members；复用现有 team_members 级联触发器终止所有子项目成员，并永久撤销 Team/Project Scope 角色与代理。
+  - 所有资源状态、成员状态、角色/代理撤销、delegation events 和审计必须在单一 D1 Batch 中原子提交；任一操作失败整体回滚。
+  - 恢复只恢复资源本身，不恢复旧成员、角色、代理。Project 需单独恢复；Team restore 不自动恢复子项目。
+  - Team restore 需 system_admin 指定新的 active 初始 team_manager，并在同一 Batch 新建该经理的 team_members 和 team_manager user_role；该操作是新授权，不能复活历史授权。
+  - team_key、project_key 和 project.team_id 创建后不可修改；更新名称/说明使用 expected_version 乐观锁。
+- 原因：与现有“成员移除后永久撤销 Scope 授权，重新加入不恢复旧授权”保持一致，避免归档较长时间后恢复资源时旧权限意外复活。
+- 安全边界：本决策不授权远程 D1 migration、生产数据操作、Cloudflare 部署或公网开放；这些仍须按 BLK-005 单独授权。

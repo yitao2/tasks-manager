@@ -14,6 +14,7 @@ pub mod authorization;
 pub mod delegation_management;
 /// 直属上级变更应用用例。
 pub mod manager_management;
+pub mod organization_resource_lifecycle;
 /// 团队与项目成员关系管理用例。
 pub mod membership_management;
 /// 角色授予与撤销应用用例。
