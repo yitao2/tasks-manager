@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Apply the organization resource repository fix inside a Rust-enabled GitHub runner."""
+# Formatting and validation follow the repository's Worker-targeted Wasm Clippy gate.
 
 from __future__ import annotations
 
