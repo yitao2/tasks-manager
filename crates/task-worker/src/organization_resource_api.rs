@@ -8,11 +8,11 @@ use topcoat::{
 };
 use web_time::{SystemTime, UNIX_EPOCH};
 
+use super::organization_resource_repository::D1OrganizationResourceRepository;
 use crate::{
     authorization_repository::D1AuthorizationRepository,
     identity_repository::authenticate_current_session,
 };
-use super::organization_resource_repository::D1OrganizationResourceRepository;
 use teamwork_identity_application::organization_resource_lifecycle::{
     CreateProjectCommand, CreateTeamCommand, OrganizationResourceError,
     OrganizationResourceService, RestoreTeamCommand, UpdateProjectCommand, UpdateTeamCommand,
