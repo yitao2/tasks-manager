@@ -127,8 +127,8 @@ def seed_delegation(
 
 def apply_migrations(connection: sqlite3.Connection) -> None:
     migration_files = sorted(MIGRATIONS.glob("*.sql"))
-    if len(migration_files) != 14:
-        raise AssertionError(f"Expected 14 D1 migration files, found {len(migration_files)}")
+    if len(migration_files) != 15:
+        raise AssertionError(f"Expected 15 D1 migration files, found {len(migration_files)}")
     for migration in migration_files:
         connection.executescript(migration.read_text(encoding="utf-8"))
  
