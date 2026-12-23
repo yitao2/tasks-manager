@@ -23,6 +23,10 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
             "0008_task_event_notifications.sql",
             "0009_manager_change_events.sql",
             "0010_organization_membership_management.sql",
+            "0011_audit_export.sql",
+            "0012_account_status_audit.sql",
+            "0013_organization_resource_lifecycle.sql",
+            "0014_pending_account_team_membership.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
@@ -79,6 +83,8 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
         self.grant_role(1, "team_leader", "team", 10)
         self.grant_role(3, "system_admin", "global", None)
         self.grant_role(4, "project_leader", "project", 100)
+        self.grant_permission("team_manager", "team:manage", "team")
+        self.grant_role(4, "team_manager", "team", 10)
         self.db.execute(
             """
             INSERT INTO team_members (
@@ -327,6 +333,46 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
         self.assertEqual(
             self.query("project_membership_candidates.sql", (4, 100)).fetchall(),
             [],
+        )
+
+
+    def test_archived_project_visibility_respects_active_team_manager_and_global_admin(self):
+        # User 4 is an active manager in Team 10 and initially has project-level access.
+        self.db.execute(
+            "UPDATE projects SET status='archived', archived_by=3, updated_at=300, version=version + 1 "
+            "WHERE id=100 AND status='active'"
+        )
+        self.assertEqual(
+            [row[0] for row in self.query("project_list_archived_admin.sql", (4,)).fetchall()],
+            [100],
+            "team manager may see a project archived within their still-active team",
+        )
+        self.assertEqual(
+            [row[0] for row in self.query("project_list_archived_admin.sql", (3,)).fetchall()],
+            [100],
+        )
+
+        # Team archive cascades remaining active projects and revokes the manager's team Scope.
+        self.db.execute(
+            "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) "
+            "VALUES (101, 10, 'project-a-child', '项目 A 子项目', 3, 100, 100)"
+        )
+        self.db.execute(
+            "UPDATE team_members SET status='active', joined_at=100 WHERE team_id=10 AND user_id=4"
+        )
+        self.db.execute(
+            "UPDATE teams SET status='archived', archived_by=3, updated_at=400, version=version + 1 "
+            "WHERE id=10 AND status='active'"
+        )
+        self.assertEqual(
+            [row[0] for row in self.query("project_list_archived_admin.sql", (3,)).fetchall()],
+            [100, 101],
+            "system admin must still see archived child projects after team cascade archive",
+        )
+        self.assertEqual(
+            self.query("project_list_archived_admin.sql", (4,)).fetchall(),
+            [],
+            "former team manager must lose archived project visibility after team archive revokes Scope",
         )
 
 if __name__ == "__main__":

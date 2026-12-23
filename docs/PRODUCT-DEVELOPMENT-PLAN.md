@@ -1063,3 +1063,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - pending 账号在首次改密前由 SessionAuthenticationService 仅允许 ChangePassword purpose；没有 BusinessApi Session。预建成员与角色不会开放 pending 账号的业务访问；首次改密将状态激活后才允许正常使用。
 - 更新 test_account_creation_repository.py：覆盖 pending 创建后 active membership 预分配、pending 用户 rejoin 拒绝、既有逐级账号创建和审计 Batch 回滚。Worker Product CI 新增该 Python D1 仓储回归步骤。
 - 当前执行环境没有 Rustfmt 工具链，本次仅改 migration、Python 测试、CI workflow 和文档，没有修改 Rust 源码。最新 SHA 的 CI 结果仍待确认；账号创建 HTTP API、生产 KDF 和 Session 签发仍受独立门禁。
+
+### 10.59 2026-12-23 归档项目目录级联状态可见性修正
+
+- Run `51269637168`（SHA `6514faf`）已通过 Rustfmt/Wasm/Clippy/Worker build 和 Age/D1 restore 前置步骤；SSR/浏览器 smoke 在团队归档后断言子项目能出现在管理员归档目录时失败。根因不是归档触发器：先前 `project_list_archived_admin.sql` 把 `teams.status='active'` 放在公共 JOIN，导致父团队归档后管理员也看不到随团队归档的子项目。
+- 修正查询：全局 system_admin 分支不限制父团队状态，因此可以查看所有 archived projects，包括 archived team 下级联归档项目；team:manage 分支才要求 owning team active、actor 的 team_members active、team Scope role 未撤销且授予 team:manage。团队归档后触发器撤销成员/角色，因此旧经理不再看到子项目。
+- 更新 `test_organization_directory_queries.py` 加载完整 migrations 0011–0014，验证项目独立归档时 active team_manager 可见；随后归档所属团队后，system_admin 仍可见项目与级联子项目，旧 team_manager 因成员/角色撤销不可见。
+- 此修复只涉及 SQL、Python SQLite 回归和文档，没有修改 Rust 源码。后续 Worker/Core CI 应以本次新 SHA 为准；不能引用失败 run `51269637168` 为通过证据。

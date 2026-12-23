@@ -1,9 +1,8 @@
--- Archived projects are visible to a current system administrator or an
--- active team manager in the owning active team. Project-level roles were
--- permanently revoked when the project was archived, so they cannot restore it.
+-- Archived projects are visible to a current system administrator, including
+-- projects cascaded by an archived team. A team manager can see archived projects
+-- only while the owning team and their team membership remain active.
 SELECT p.id, p.team_id, p.project_key, p.name, p.description, p.version, p.status
 FROM projects p
-JOIN teams t ON t.id = p.team_id AND t.status = 'active'
 WHERE p.status = 'archived'
   AND (
       EXISTS (
@@ -20,17 +19,20 @@ WHERE p.status = 'archived'
       )
       OR EXISTS (
           SELECT 1
-          FROM user_roles ur
+          FROM teams t
+          JOIN team_members tm
+            ON tm.team_id = t.id
+           AND tm.user_id = ?1
+           AND tm.status = 'active'
+          JOIN user_roles ur
+            ON ur.user_id = ?1
+           AND ur.scope_type = 'team'
+           AND ur.scope_id = t.id
+           AND ur.revoked_at IS NULL
           JOIN role_permissions rp ON rp.role_id = ur.role_id
           JOIN permissions permission ON permission.id = rp.permission_id
-          JOIN team_members tm
-            ON tm.team_id = p.team_id
-           AND tm.user_id = ur.user_id
-           AND tm.status = 'active'
-          WHERE ur.user_id = ?1
-            AND ur.scope_type = 'team'
-            AND ur.scope_id = p.team_id
-            AND ur.revoked_at IS NULL
+          WHERE t.id = p.team_id
+            AND t.status = 'active'
             AND permission.permission_key = 'team:manage'
       )
   )
