@@ -98,6 +98,7 @@ fn optional_text(value: Option<&str>) -> D1Type<'_> {
 impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
     async fn load_project_team_id(
         &self,
+        actor_id: i64,
         project_id: i64,
     ) -> Result<i64, OrganizationResourceRepositoryError> {
         #[derive(Deserialize)]
@@ -110,11 +111,15 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
                 .d1("DB")
                 .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?,
         );
+        let actor_value = actor_id.to_string();
         let project_value = project_id.to_string();
+        let actor = D1Type::Text(actor_value.as_str());
         let project = D1Type::Text(project_value.as_str());
         let row = db
-            .prepare("SELECT team_id FROM projects WHERE id = ? LIMIT 1")
-            .bind_refs([&project])
+            .prepare(
+                "SELECT p.team_id FROM projects p JOIN teams t ON t.id = p.team_id AND t.status = 'active' WHERE p.id = ? AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND (EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions permission ON permission.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND permission.permission_key = 'system:admin') OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions permission ON permission.id = rp.permission_id JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = actor.id AND tm.status = 'active' WHERE ur.user_id = actor.id AND ur.scope_type = 'team' AND ur.scope_id = p.team_id AND ur.revoked_at IS NULL AND permission.permission_key = 'team:manage') OR (p.status = 'active' AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions permission ON permission.id = rp.permission_id JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = actor.id AND pm.status = 'active' JOIN team_members tm ON tm.team_id = p.team_id AND tm.user_id = actor.id AND tm.status = 'active' WHERE ur.user_id = actor.id AND ur.scope_type = 'project' AND ur.scope_id = p.id AND ur.revoked_at IS NULL AND permission.permission_key = 'project:manage')))) LIMIT 1",
+            )
+            .bind_refs([&project, &actor])
             .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
             .first::<ProjectTeamRow>(None)
             .into_send()

@@ -911,6 +911,206 @@ try {
       0,
       "员工自主创建任务不能给自己发送任务分配通知",
     );
+    // Team/Project resource lifecycle UI + real BusinessApi Session E2E.
+    const teamKey = "browser-resource-lifecycle";
+    const teamName = "Browser Smoke 资源生命周期团队";
+    const editedTeamName = "Browser Smoke 资源生命周期团队（已编辑）";
+    await page.goto(new URL("/teams", baseUrl).href, { waitUntil: "domcontentloaded" });
+    await page.locator("#team-resource-create-form").waitFor({ state: "visible" });
+    await page.locator("#team-resource-manager option[value='910000005']").waitFor({ state: "attached" });
+    await page.locator("#team-resource-key").fill(teamKey);
+    await page.locator("#team-resource-name").fill(teamName);
+    await page.locator("#team-resource-description").fill("资源生命周期浏览器验收团队");
+    await page.locator("#team-resource-manager").selectOption("910000005");
+    const [teamCreateResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === "/api/teams" && item.request().method() === "POST"
+      ),
+      page.locator("#team-resource-create-button").click(),
+    ]);
+    assert.equal(teamCreateResponse.status(), 201, "团队创建 UI 必须创建资源并初始化团队经理");
+    await page.locator(".directory-card").filter({ hasText: teamKey }).waitFor({ state: "visible" });
+    const teamBody = await page.evaluate(async (key) => {
+      const response = await fetch("/api/teams");
+      const body = await response.json();
+      return body.teams.find((team) => team.team_key === key) ?? null;
+    }, teamKey);
+    assert.ok(teamBody?.id > 0);
+    assert.equal(teamBody.status, "active");
+    assert.equal(teamBody.version, 1);
+
+    const teamCard = page.locator(".directory-card").filter({ hasText: teamKey }).first();
+    const teamEditor = teamCard.locator("form.task-create-form").first();
+    await teamEditor.locator("input").first().fill(editedTeamName);
+    await teamEditor.locator("textarea").fill("资源生命周期元数据更新已通过浏览器验收");
+    const [teamUpdateResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === `/api/teams/${teamBody.id}`
+        && item.request().method() === "PATCH"
+      ),
+      teamEditor.locator('button[type="submit"]').click(),
+    ]);
+    assert.equal(teamUpdateResponse.status(), 200, "团队元数据更新必须成功");
+    await page.locator(".directory-card").filter({ hasText: editedTeamName }).waitFor({ state: "visible" });
+    const updatedTeam = await page.evaluate(async (key) => {
+      const response = await fetch("/api/teams");
+      const body = await response.json();
+      return body.teams.find((team) => team.team_key === key) ?? null;
+    }, teamKey);
+    assert.equal(updatedTeam.version, 2);
+
+    const projectKey = "browser-resource-lifecycle-project";
+    await page.goto(new URL("/projects", baseUrl).href, { waitUntil: "domcontentloaded" });
+    await page.locator("#project-resource-create-form").waitFor({ state: "visible" });
+    await page.locator("#project-resource-team option[value='" + teamBody.id + "']").waitFor({ state: "attached" });
+    await page.locator("#project-resource-team").selectOption(String(teamBody.id));
+    await page.locator("#project-resource-leader option[value='910000005']").waitFor({ state: "attached" });
+    await page.locator("#project-resource-key").fill(projectKey);
+    await page.locator("#project-resource-name").fill("Browser Smoke 资源生命周期项目");
+    await page.locator("#project-resource-description").fill("项目创建与归档恢复浏览器验收");
+    await page.locator("#project-resource-leader").selectOption("910000005");
+    const [projectCreateResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === `/api/teams/${teamBody.id}/projects`
+        && item.request().method() === "POST"
+      ),
+      page.locator("#project-resource-create-button").click(),
+    ]);
+    assert.equal(projectCreateResponse.status(), 201, "项目创建 UI 必须成功创建项目与初始项目负责人");
+    await page.locator(".directory-card").filter({ hasText: projectKey }).waitFor({ state: "visible" });
+    const projectBody = await page.evaluate(async (key) => {
+      const response = await fetch("/api/projects");
+      const body = await response.json();
+      return body.projects.find((project) => project.project_key === key) ?? null;
+    }, projectKey);
+    assert.ok(projectBody?.id > 0);
+    assert.equal(projectBody.team_id, teamBody.id);
+    assert.equal(projectBody.version, 1);
+    const projectCard = page.locator(".directory-card").filter({ hasText: projectKey }).first();
+    const projectEditor = projectCard.locator("form.task-create-form").first();
+    await projectEditor.locator("input").first().fill("Browser Smoke 资源生命周期项目（已编辑）");
+    await projectEditor.locator("textarea").fill("项目元数据更新已通过浏览器验收");
+    const [projectUpdateResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === `/api/projects/${projectBody.id}`
+        && item.request().method() === "PATCH"
+      ),
+      projectEditor.locator('button[type="submit"]').click(),
+    ]);
+    assert.equal(projectUpdateResponse.status(), 200, "项目元数据更新必须成功");
+    await page.locator(".directory-card").filter({ hasText: "项目（已编辑）" }).waitFor({ state: "visible" });
+    const updatedProject = await page.evaluate(async (key) => {
+      const response = await fetch("/api/projects");
+      const body = await response.json();
+      return body.projects.find((project) => project.project_key === key) ?? null;
+    }, projectKey);
+    assert.equal(updatedProject.version, 2);
+
+    const updatedProjectCard = page.locator(".directory-card").filter({ hasText: projectKey }).first();
+    const [projectArchiveResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === `/api/projects/${projectBody.id}/archive`
+        && item.request().method() === "POST"
+      ),
+      updatedProjectCard.getByRole("button", { name: "归档项目" }).click(),
+    ]);
+    assert.equal(projectArchiveResponse.status(), 200, "项目归档必须成功");
+    await page.locator("#project-resource-status").selectOption("archived");
+    await page.locator("#project-resource-filter-form").locator('button[type="submit"]').click();
+    const archivedProjectCard = page.locator(".directory-card").filter({ hasText: projectKey }).first();
+    await archivedProjectCard.waitFor({ state: "visible" });
+    assert.match(await archivedProjectCard.innerText(), /资源状态：已归档/);
+    const [projectRestoreResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === `/api/projects/${projectBody.id}/restore`
+        && item.request().method() === "POST"
+      ),
+      archivedProjectCard.getByRole("button", { name: "恢复项目" }).click(),
+    ]);
+    assert.equal(projectRestoreResponse.status(), 200, "项目恢复只应恢复资源本身");
+    await page.locator("#project-resource-status").selectOption("active");
+    await page.locator("#project-resource-filter-form").locator('button[type="submit"]').click();
+    await page.locator(".directory-card").filter({ hasText: projectKey }).waitFor({ state: "visible" });
+
+    await page.goto(new URL("/teams", baseUrl).href, { waitUntil: "domcontentloaded" });
+    const activeTeamCard = page.locator(".directory-card").filter({ hasText: teamKey }).first();
+    const [teamArchiveResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === `/api/teams/${teamBody.id}/archive`
+        && item.request().method() === "POST"
+      ),
+      activeTeamCard.getByRole("button", { name: "归档团队" }).click(),
+    ]);
+    assert.equal(teamArchiveResponse.status(), 200, "团队归档必须成功并级联归档子项目");
+    await page.locator("#team-resource-status").selectOption("archived");
+    await page.locator("#team-resource-filter-form").locator('button[type="submit"]').click();
+    const archivedTeamCard = page.locator(".directory-card").filter({ hasText: teamKey }).first();
+    await archivedTeamCard.waitFor({ state: "visible" });
+    assert.match(await archivedTeamCard.innerText(), /资源状态：已归档/);
+    const archivedProjectsResponse = await page.evaluate(async (key) => {
+      const response = await fetch("/api/projects?status=archived");
+      const body = await response.json();
+      return body.projects.some((project) => project.project_key === key);
+    }, projectKey);
+    assert.equal(archivedProjectsResponse, true, "团队归档必须级联归档其子项目");
+
+    const archivedVisibilityContext = await browser.newContext();
+    try {
+      const archivedVisibilityPage = await archivedVisibilityContext.newPage();
+      await seedSessionCookie(archivedVisibilityContext, archivedVisibilityPage, memberToken, "普通成员归档目录隔离");
+      await archivedVisibilityPage.goto(new URL("/teams", baseUrl).href, { waitUntil: "domcontentloaded" });
+      const archivedVisibility = await archivedVisibilityPage.evaluate(async () => {
+        const [teamsResponse, projectsResponse] = await Promise.all([
+          fetch("/api/teams?status=archived"),
+          fetch("/api/projects?status=archived"),
+        ]);
+        return {
+          teams: { status: teamsResponse.status, body: await teamsResponse.json() },
+          projects: { status: projectsResponse.status, body: await projectsResponse.json() },
+        };
+      });
+      assert.equal(archivedVisibility.teams.status, 200);
+      assert.deepEqual(archivedVisibility.teams.body.teams, [],
+        "普通成员不能枚举系统管理员归档团队目录");
+      assert.equal(archivedVisibility.projects.status, 200);
+      assert.deepEqual(archivedVisibility.projects.body.projects, [],
+        "普通成员不能枚举系统管理员归档项目目录");
+    } finally {
+      await archivedVisibilityContext.close();
+    }
+
+    const restoreTeamForm = archivedTeamCard.locator("form.task-create-form").first();
+    await restoreTeamForm.locator("select").selectOption("910000005");
+    const [teamRestoreResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === `/api/teams/${teamBody.id}/restore`
+        && item.request().method() === "POST"
+      ),
+      restoreTeamForm.locator('button[type="submit"]').click(),
+    ]);
+    assert.equal(teamRestoreResponse.status(), 200, "团队恢复必须指定新团队经理且不复活旧授权");
+    await page.locator("#team-resource-status").selectOption("active");
+    await page.locator("#team-resource-filter-form").locator('button[type="submit"]').click();
+    await page.locator(".directory-card").filter({ hasText: teamKey }).waitFor({ state: "visible" });
+
+    await page.goto(new URL("/projects", baseUrl).href, { waitUntil: "domcontentloaded" });
+    await page.locator("#project-resource-status").selectOption("archived");
+    await page.locator("#project-resource-filter-form").locator('button[type="submit"]').click();
+    const projectAfterTeamRestore = page.locator(".directory-card").filter({ hasText: projectKey }).first();
+    await projectAfterTeamRestore.waitFor({ state: "visible" });
+    assert.match(await projectAfterTeamRestore.innerText(), /资源状态：已归档/,
+      "恢复团队不能自动恢复其子项目");
+    const [finalProjectRestore] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === `/api/projects/${projectBody.id}/restore`
+        && item.request().method() === "POST"
+      ),
+      projectAfterTeamRestore.getByRole("button", { name: "恢复项目" }).click(),
+    ]);
+    assert.equal(finalProjectRestore.status(), 200, "团队恢复后必须允许独立恢复子项目");
+    await page.locator("#project-resource-status").selectOption("active");
+    await page.locator("#project-resource-filter-form").locator('button[type="submit"]').click();
+    await page.locator(".directory-card").filter({ hasText: projectKey }).waitFor({ state: "visible" });
     assert.deepEqual(taskMemberPageErrors, []);
   } finally {
     await taskMemberContext.close();

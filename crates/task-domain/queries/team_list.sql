@@ -1,5 +1,5 @@
 -- Active teams in which the current user has an active membership.
-SELECT t.id, t.team_key, t.name, t.description
+SELECT t.id, t.team_key, t.name, t.description, t.version, t.status
 FROM teams t
 WHERE t.status = 'active'
   AND (

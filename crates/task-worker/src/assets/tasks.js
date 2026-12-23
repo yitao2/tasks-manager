@@ -585,6 +585,145 @@ async function postDirectoryJson(url, body) {
   }
   return result;
 }
+async function patchDirectoryJson(url, body) {
+  const response = await fetch(url, {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error("请求失败（HTTP " + response.status + "）"); }
+  if (response.status === 401 || response.status === 403) {
+    const error = new Error(response.status === 401 ? "当前没有有效登录会话。" : "当前账号没有执行此操作的权限。");
+    error.status = response.status;
+    throw error;
+  }
+  if (!response.ok || result.ok !== true) {
+    const error = new Error(result.error || "请求失败（HTTP " + response.status + "）");
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+let resourcePermissionsPromise;
+let activeResourceUsersPromise;
+async function resourcePermissions() {
+  if (!resourcePermissionsPromise) {
+    resourcePermissionsPromise = fetch("/api/me/permissions", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    }).then(async (response) => {
+      if (!response.ok) {
+        const error = new Error(response.status === 401 ? "当前没有有效登录会话。" : "权限信息暂时不可用。");
+        error.status = response.status;
+        throw error;
+      }
+      const result = await response.json();
+      return Array.isArray(result.permissions) ? result.permissions : [];
+    });
+  }
+  return resourcePermissionsPromise;
+}
+function resourceHasDirectPermission(grants, key, scopeType, scopeId = null) {
+  return grants.some((grant) =>
+    grant.source === "direct"
+    && grant.permission_key === key
+    && grant.scope_type === scopeType
+    && (scopeType === "global"
+      ? grant.scope_id == null
+      : Number(grant.scope_id) === Number(scopeId))
+  );
+}
+function resourceIsAdmin(grants) {
+  return resourceHasDirectPermission(grants, "system:admin", "global");
+}
+async function activeResourceUsers() {
+  if (!activeResourceUsersPromise) {
+    activeResourceUsersPromise = requestDirectoryJson("/api/admin/users?status=active&limit=100")
+      .then((result) => Array.isArray(result.users) ? result.users : []);
+  }
+  return activeResourceUsersPromise;
+}
+function fillResourceSelect(select, values, label, emptyLabel) {
+  select.replaceChildren();
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = emptyLabel;
+  select.append(empty);
+  for (const item of values) {
+    const option = document.createElement("option");
+    option.value = String(item.id);
+    option.textContent = label(item);
+    select.append(option);
+  }
+}
+function resourceStatusLabel(status) {
+  return status === "archived" ? "已归档" : "有效";
+}
+function resourceStatusNode(status) {
+  const node = document.createElement("p");
+  node.className = "directory-hint";
+  node.textContent = "资源状态：" + resourceStatusLabel(status);
+  return node;
+}
+function resourceButton(label, onClick, destructive = false) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = destructive ? "directory-action is-danger" : "directory-action";
+  button.textContent = label;
+  button.addEventListener("click", onClick);
+  return button;
+}
+function resourceEditorForm(name, description, onSave) {
+  const form = document.createElement("form");
+  form.className = "task-create-form";
+  const nameLabel = document.createElement("label");
+  nameLabel.className = "task-form-field";
+  const nameCaption = document.createElement("span");
+  nameCaption.textContent = "名称";
+  const nameInput = document.createElement("input");
+  nameInput.maxLength = 120;
+  nameInput.required = true;
+  nameInput.value = name;
+  nameLabel.append(nameCaption, nameInput);
+  const descriptionLabel = document.createElement("label");
+  descriptionLabel.className = "task-form-field";
+  const descriptionCaption = document.createElement("span");
+  descriptionCaption.textContent = "说明";
+  const descriptionInput = document.createElement("textarea");
+  descriptionInput.maxLength = 2000;
+  descriptionInput.rows = 2;
+  descriptionInput.value = description || "";
+  descriptionLabel.append(descriptionCaption, descriptionInput);
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.textContent = "保存修改";
+  const status = document.createElement("p");
+  status.className = "dashboard-message";
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  form.append(nameLabel, descriptionLabel, save, status);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    status.textContent = "正在保存…";
+    try {
+      await onSave(nameInput.value, descriptionInput.value);
+      status.textContent = "保存成功。";
+      status.dataset.state = "success";
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "保存失败。";
+      status.dataset.state = "error";
+    } finally {
+      save.disabled = false;
+    }
+  });
+  return form;
+}
 function setDirectoryMessage(target, text, state = "info") {
   target.textContent = text;
   target.dataset.state = state;
@@ -756,33 +895,163 @@ if (teamDirectory && teamMessage) {
     }
   }
 
-  async function loadTeams() {
-    setDirectoryMessage(teamMessage, "正在加载授权团队…");
+  let teamDirectoryStatus = "active";
+  const teamResourcePanel = document.querySelector("#team-resource-management");
+  const teamResourceCreateForm = document.querySelector("#team-resource-create-form");
+  const teamResourceKey = document.querySelector("#team-resource-key");
+  const teamResourceName = document.querySelector("#team-resource-name");
+  const teamResourceDescription = document.querySelector("#team-resource-description");
+  const teamResourceManager = document.querySelector("#team-resource-manager");
+  const teamResourceFilterForm = document.querySelector("#team-resource-filter-form");
+  const teamResourceStatus = document.querySelector("#team-resource-status");
+  const teamResourceActionMessage = document.querySelector("#team-resource-action-message");
+  let teamResourceGrants = [];
+  let teamResourceAdmin = false;
+  let teamResourceUsers = [];
+
+  async function initializeTeamResourceManagement() {
     try {
-      const result = await requestDirectoryJson("/api/teams");
+      teamResourceGrants = await resourcePermissions();
+      teamResourceAdmin = resourceIsAdmin(teamResourceGrants);
+      const canManageAnyTeam = teamResourceAdmin
+        || teamResourceGrants.some((grant) =>
+          grant.source === "direct" && grant.permission_key === "team:manage" && grant.scope_type === "team"
+        );
+      teamResourcePanel.hidden = !canManageAnyTeam;
+      teamResourceCreateForm.hidden = !teamResourceAdmin;
+      teamResourceFilterForm.hidden = !teamResourceAdmin;
+      if (teamResourceAdmin) {
+        teamResourceUsers = await activeResourceUsers();
+        fillResourceSelect(
+          teamResourceManager,
+          teamResourceUsers,
+          (user) => user.display_name + " · " + user.username,
+          "选择初始经理",
+        );
+      }
+      teamResourceCreateForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = document.querySelector("#team-resource-create-button");
+        button.disabled = true;
+        setDirectoryMessage(teamResourceActionMessage, "正在创建团队…");
+        try {
+          await postDirectoryJson("/api/teams", {
+            team_key: teamResourceKey.value.trim(),
+            name: teamResourceName.value.trim(),
+            description: teamResourceDescription.value.trim() || null,
+            initial_manager_id: Number(teamResourceManager.value),
+          });
+          teamResourceCreateForm.reset();
+          fillResourceSelect(teamResourceManager, teamResourceUsers, (user) => user.display_name + " · " + user.username, "选择初始经理");
+          setDirectoryMessage(teamResourceActionMessage, "团队创建成功。", "success");
+          teamDirectoryStatus = "active";
+          teamResourceStatus.value = "active";
+          await loadTeams();
+        } catch (error) {
+          setDirectoryMessage(teamResourceActionMessage, error instanceof Error ? error.message : "创建团队失败。", "error");
+        } finally {
+          button.disabled = false;
+        }
+      });
+      teamResourceFilterForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        teamDirectoryStatus = teamResourceStatus.value === "archived" ? "archived" : "active";
+        await loadTeams();
+      });
+    } catch (error) {
+      teamResourcePanel.hidden = true;
+      if (teamResourceActionMessage) directoryError(teamResourceActionMessage, error);
+    }
+  }
+
+  async function loadTeams() {
+    setDirectoryMessage(teamMessage, teamDirectoryStatus === "archived" ? "正在加载已归档团队…" : "正在加载授权团队…");
+    try {
+      const result = await requestDirectoryJson(
+        teamDirectoryStatus === "archived" ? "/api/teams?status=archived" : "/api/teams",
+      );
       const cards = result.teams.map((team) => {
         const card = createDirectoryCard(team.name, team.team_key, team.description);
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "directory-action";
-        button.textContent = "查看成员工作量";
-        const detail = document.createElement("div");
-        detail.className = "directory-detail";
-        button.addEventListener("click", () => loadTeamWorkload(team, detail, button));
-        const membersButton = document.createElement("button");
-        membersButton.type = "button";
-        membersButton.className = "directory-action";
-        membersButton.textContent = "查看组织关系";
-        const membersDetail = document.createElement("div");
-        membersDetail.className = "directory-detail";
-        membersButton.addEventListener("click", () => loadTeamMembers(team, membersDetail, membersButton));
-        card.append(button, detail, membersButton, membersDetail);
+        card.append(resourceStatusNode(team.status));
+        if (team.status === "active") {
+          const button = resourceButton("查看成员工作量", () => {});
+          const detail = document.createElement("div");
+          detail.className = "directory-detail";
+          button.addEventListener("click", () => loadTeamWorkload(team, detail, button));
+          const membersButton = resourceButton("查看组织关系", () => {});
+          const membersDetail = document.createElement("div");
+          membersDetail.className = "directory-detail";
+          membersButton.addEventListener("click", () => loadTeamMembers(team, membersDetail, membersButton));
+          card.append(button, detail, membersButton, membersDetail);
+        }
+        const canManageTeam = teamResourceAdmin
+          || resourceHasDirectPermission(teamResourceGrants, "team:manage", "team", team.id);
+        if (team.status === "active" && canManageTeam) {
+          const editor = resourceEditorForm(team.name, team.description, async (name, description) => {
+            await patchDirectoryJson("/api/teams/" + encodeURIComponent(team.id), {
+              expected_version: team.version,
+              name: name.trim(),
+              description: description.trim() || null,
+            });
+            await loadTeams();
+          });
+          card.append(editor);
+        }
+        if (team.status === "active" && teamResourceAdmin) {
+          card.append(resourceButton("归档团队", async () => {
+            if (!window.confirm("归档团队将同时归档全部子项目，并永久终止该团队及子项目的成员关系、角色和代理授权。恢复时不会自动恢复旧成员与权限。确认归档？")) return;
+            try {
+              await postDirectoryJson("/api/teams/" + encodeURIComponent(team.id) + "/archive", {
+                expected_version: team.version,
+              });
+              setDirectoryMessage(teamResourceActionMessage, "团队已归档，子项目和 Scope 授权已级联终止。", "success");
+              await loadTeams();
+            } catch (error) {
+              setDirectoryMessage(teamResourceActionMessage, error instanceof Error ? error.message : "归档团队失败。", "error");
+            }
+          }, true));
+        }
+        if (team.status === "archived" && teamResourceAdmin) {
+          const restoreForm = document.createElement("form");
+          restoreForm.className = "task-create-form";
+          const label = document.createElement("label");
+          label.className = "task-form-field";
+          const caption = document.createElement("span");
+          caption.textContent = "指定新的初始团队经理";
+          const select = document.createElement("select");
+          select.required = true;
+          fillResourceSelect(select, teamResourceUsers, (user) => user.display_name + " · " + user.username, "选择新的团队经理");
+          label.append(caption, select);
+          const button = document.createElement("button");
+          button.type = "submit";
+          button.textContent = "恢复团队";
+          restoreForm.append(label, button);
+          restoreForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            button.disabled = true;
+            try {
+              await postDirectoryJson("/api/teams/" + encodeURIComponent(team.id) + "/restore", {
+                expected_version: team.version,
+                new_manager_id: Number(select.value),
+              });
+              setDirectoryMessage(teamResourceActionMessage, "团队已恢复，并已创建新的团队经理授权；子项目仍保持归档。", "success");
+              await loadTeams();
+            } catch (error) {
+              setDirectoryMessage(teamResourceActionMessage, error instanceof Error ? error.message : "恢复团队失败。", "error");
+            } finally {
+              button.disabled = false;
+            }
+          });
+          card.append(restoreForm);
+        }
         return card;
       });
       teamDirectory.replaceChildren(...cards);
       setDirectoryMessage(
         teamMessage,
-        cards.length === 0 ? "当前账号没有可访问的团队。" : `已加载 ${cards.length} 个授权团队。`,
+        cards.length === 0
+          ? (teamDirectoryStatus === "archived" ? "没有可查看的归档团队。" : "当前账号没有可访问的团队。")
+          : `已加载 ${cards.length} 个${teamDirectoryStatus === "archived" ? "归档" : "有效"}团队。`,
         "success",
       );
     } catch (error) {
@@ -791,8 +1060,8 @@ if (teamDirectory && teamMessage) {
     }
   }
 
-  loadTeams();
-}
+  void initializeTeamResourceManagement().then(loadTeams);
+
 
 if (projectDirectory && projectMessage) {
   async function loadProjectMembers(project, detail, button) {
@@ -875,33 +1144,170 @@ if (projectDirectory && projectMessage) {
     }
   }
 
-  async function loadProjects() {
-    setDirectoryMessage(projectMessage, "正在加载授权项目…");
+  let projectDirectoryStatus = "active";
+  const projectResourcePanel = document.querySelector("#project-resource-management");
+  const projectResourceCreateForm = document.querySelector("#project-resource-create-form");
+  const projectResourceTeam = document.querySelector("#project-resource-team");
+  const projectResourceKey = document.querySelector("#project-resource-key");
+  const projectResourceName = document.querySelector("#project-resource-name");
+  const projectResourceDescription = document.querySelector("#project-resource-description");
+  const projectResourceLeaderField = document.querySelector("#project-resource-leader-field");
+  const projectResourceLeader = document.querySelector("#project-resource-leader");
+  const projectResourceFilterForm = document.querySelector("#project-resource-filter-form");
+  const projectResourceStatus = document.querySelector("#project-resource-status");
+  const projectResourceActionMessage = document.querySelector("#project-resource-action-message");
+  let projectResourceGrants = [];
+  let projectResourceAdmin = false;
+  let projectResourceTeams = [];
+
+  async function updateProjectLeaderCandidates() {
+    if (!projectResourceAdmin) return;
+    const teamId = Number(projectResourceTeam.value);
+    if (!teamId) {
+      fillResourceSelect(projectResourceLeader, [], () => "", "不指定初始负责人");
+      return;
+    }
     try {
-      const result = await requestDirectoryJson("/api/projects");
+      const result = await requestDirectoryJson("/api/teams/" + encodeURIComponent(teamId) + "/members");
+      fillResourceSelect(
+        projectResourceLeader,
+        result.members,
+        (member) => member.display_name + " · " + member.username,
+        "不指定初始负责人",
+      );
+    } catch (error) {
+      setDirectoryMessage(projectResourceActionMessage, error instanceof Error ? error.message : "读取项目负责人候选失败。", "error");
+    }
+  }
+
+  async function initializeProjectResourceManagement() {
+    try {
+      projectResourceGrants = await resourcePermissions();
+      projectResourceAdmin = resourceIsAdmin(projectResourceGrants);
+      const teamsResult = await requestDirectoryJson("/api/teams");
+      projectResourceTeams = teamsResult.teams.filter((team) =>
+        projectResourceAdmin || resourceHasDirectPermission(projectResourceGrants, "team:manage", "team", team.id)
+      );
+      const canCreateProject = projectResourceAdmin || projectResourceTeams.length > 0;
+      const canManageAnyProject = canCreateProject || projectResourceGrants.some((grant) =>
+        grant.source === "direct" && grant.permission_key === "project:manage" && grant.scope_type === "project"
+      );
+      projectResourcePanel.hidden = !canManageAnyProject;
+      projectResourceCreateForm.hidden = !canCreateProject;
+      projectResourceFilterForm.hidden = !projectResourceAdmin;
+      projectResourceLeaderField.hidden = !projectResourceAdmin;
+      fillResourceSelect(projectResourceTeam, projectResourceTeams, (team) => team.name, "选择所属团队");
+      if (projectResourceAdmin) await updateProjectLeaderCandidates();
+      projectResourceTeam.addEventListener("change", updateProjectLeaderCandidates);
+      projectResourceCreateForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = document.querySelector("#project-resource-create-button");
+        button.disabled = true;
+        setDirectoryMessage(projectResourceActionMessage, "正在创建项目…");
+        try {
+          const teamId = Number(projectResourceTeam.value);
+          await postDirectoryJson("/api/teams/" + encodeURIComponent(teamId) + "/projects", {
+            project_key: projectResourceKey.value.trim(),
+            name: projectResourceName.value.trim(),
+            description: projectResourceDescription.value.trim() || null,
+            initial_project_leader_id: projectResourceAdmin && projectResourceLeader.value
+              ? Number(projectResourceLeader.value)
+              : null,
+          });
+          projectResourceCreateForm.reset();
+          fillResourceSelect(projectResourceTeam, projectResourceTeams, (team) => team.name, "选择所属团队");
+          fillResourceSelect(projectResourceLeader, [], () => "", "不指定初始负责人");
+          setDirectoryMessage(projectResourceActionMessage, "项目创建成功。", "success");
+          projectDirectoryStatus = "active";
+          projectResourceStatus.value = "active";
+          await loadProjects();
+        } catch (error) {
+          setDirectoryMessage(projectResourceActionMessage, error instanceof Error ? error.message : "创建项目失败。", "error");
+        } finally {
+          button.disabled = false;
+        }
+      });
+      projectResourceFilterForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        projectDirectoryStatus = projectResourceStatus.value === "archived" ? "archived" : "active";
+        await loadProjects();
+      });
+    } catch (error) {
+      projectResourcePanel.hidden = true;
+      if (projectResourceActionMessage) directoryError(projectResourceActionMessage, error);
+    }
+  }
+
+  async function loadProjects() {
+    setDirectoryMessage(projectMessage, projectDirectoryStatus === "archived" ? "正在加载已归档项目…" : "正在加载授权项目…");
+    try {
+      const result = await requestDirectoryJson(
+        projectDirectoryStatus === "archived" ? "/api/projects?status=archived" : "/api/projects",
+      );
       const cards = result.projects.map((project) => {
         const card = createDirectoryCard(project.name, project.project_key, project.description);
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "directory-action";
-        button.textContent = "查看项目进度";
-        const detail = document.createElement("div");
-        detail.className = "directory-detail";
-        button.addEventListener("click", () => loadProjectProgress(project, detail, button));
-        const membersButton = document.createElement("button");
-        membersButton.type = "button";
-        membersButton.className = "directory-action";
-        membersButton.textContent = "查看项目成员";
-        const membersDetail = document.createElement("div");
-        membersDetail.className = "directory-detail";
-        membersButton.addEventListener("click", () => loadProjectMembers(project, membersDetail, membersButton));
-        card.append(button, detail, membersButton, membersDetail);
+        card.append(resourceStatusNode(project.status));
+        if (project.status === "active") {
+          const button = resourceButton("查看项目进度", () => {});
+          const detail = document.createElement("div");
+          detail.className = "directory-detail";
+          button.addEventListener("click", () => loadProjectProgress(project, detail, button));
+          const membersButton = resourceButton("查看项目成员", () => {});
+          const membersDetail = document.createElement("div");
+          membersDetail.className = "directory-detail";
+          membersButton.addEventListener("click", () => loadProjectMembers(project, membersDetail, membersButton));
+          card.append(button, detail, membersButton, membersDetail);
+        }
+        const isTeamManager = resourceHasDirectPermission(projectResourceGrants, "team:manage", "team", project.team_id);
+        const isProjectManager = resourceHasDirectPermission(projectResourceGrants, "project:manage", "project", project.id);
+        const canManageProject = projectResourceAdmin || isTeamManager || isProjectManager;
+        if (project.status === "active" && canManageProject) {
+          const editor = resourceEditorForm(project.name, project.description, async (name, description) => {
+            await patchDirectoryJson("/api/projects/" + encodeURIComponent(project.id), {
+              expected_version: project.version,
+              name: name.trim(),
+              description: description.trim() || null,
+            });
+            await loadProjects();
+          });
+          card.append(editor);
+        }
+        if (project.status === "active" && canManageProject) {
+          card.append(resourceButton("归档项目", async () => {
+            if (!window.confirm("归档项目将永久终止其成员关系、项目角色和相关代理授权；历史任务与事件会保留，恢复后需要重新加入成员和角色。确认归档？")) return;
+            try {
+              await postDirectoryJson("/api/projects/" + encodeURIComponent(project.id) + "/archive", {
+                expected_version: project.version,
+              });
+              setDirectoryMessage(projectResourceActionMessage, "项目已归档，原成员和 Scope 授权已永久终止。", "success");
+              await loadProjects();
+            } catch (error) {
+              setDirectoryMessage(projectResourceActionMessage, error instanceof Error ? error.message : "归档项目失败。", "error");
+            }
+          }, true));
+        }
+        if (project.status === "archived" && (projectResourceAdmin || isTeamManager)) {
+          card.append(resourceButton("恢复项目", async () => {
+            if (!window.confirm("恢复项目只恢复资源状态，不会恢复历史成员、角色或代理；请在恢复后重新配置成员和角色。确认恢复？")) return;
+            try {
+              await postDirectoryJson("/api/projects/" + encodeURIComponent(project.id) + "/restore", {
+                expected_version: project.version,
+              });
+              setDirectoryMessage(projectResourceActionMessage, "项目已恢复；原成员和授权保持撤销。", "success");
+              await loadProjects();
+            } catch (error) {
+              setDirectoryMessage(projectResourceActionMessage, error instanceof Error ? error.message : "恢复项目失败。", "error");
+            }
+          }));
+        }
         return card;
       });
       projectDirectory.replaceChildren(...cards);
       setDirectoryMessage(
         projectMessage,
-        cards.length === 0 ? "当前账号没有可访问的项目。" : `已加载 ${cards.length} 个授权项目。`,
+        cards.length === 0
+          ? (projectDirectoryStatus === "archived" ? "没有可查看的归档项目。" : "当前账号没有可访问的项目。")
+          : `已加载 ${cards.length} 个${projectDirectoryStatus === "archived" ? "归档" : "有效"}项目。`,
         "success",
       );
     } catch (error) {
@@ -910,8 +1316,8 @@ if (projectDirectory && projectMessage) {
     }
   }
 
-  loadProjects();
-}
+  void initializeProjectResourceManagement().then(loadProjects);
+
 
 
 const taskDetail = document.querySelector("#task-detail");

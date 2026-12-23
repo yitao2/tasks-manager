@@ -25,6 +25,7 @@ pub trait OrganizationResourceRepository {
     /// 查询项目所属团队 ID；实现必须只读并在 D1 中按 project_id 查询。
     async fn load_project_team_id(
         &self,
+        actor_id: i64,
         project_id: i64,
     ) -> Result<i64, OrganizationResourceRepositoryError>;
 
@@ -371,7 +372,7 @@ where
         let authorization = self.load_authorization(actor_id).await?;
         let project_team_id = self
             .resource_repository
-            .load_project_team_id(command.project_id)
+            .load_project_team_id(actor_id, command.project_id)
             .await
             .map_err(map_repository_error)?;
         if !is_system_admin(&authorization)
@@ -407,7 +408,7 @@ where
         let authorization = self.load_authorization(actor_id).await?;
         let project_team_id = self
             .resource_repository
-            .load_project_team_id(project_id)
+            .load_project_team_id(actor_id, project_id)
             .await
             .map_err(map_repository_error)?;
         if !is_system_admin(&authorization)
@@ -435,7 +436,7 @@ where
         let authorization = self.load_authorization(actor_id).await?;
         let project_team_id = self
             .resource_repository
-            .load_project_team_id(project_id)
+            .load_project_team_id(actor_id, project_id)
             .await
             .map_err(map_repository_error)?;
         if !is_system_admin(&authorization)

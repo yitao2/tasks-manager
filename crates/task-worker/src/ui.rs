@@ -266,6 +266,39 @@ fn render_page(
                                 </div>
                             </section>
                         } else if active == "teams" {
+                            <section id="team-resource-management" class="detail-card" hidden="hidden">
+                                <h2>"团队资源管理"</h2>
+                                <form id="team-resource-create-form" class="task-create-form">
+                                    <label class="task-form-field">
+                                        <span>"团队标识（创建后不可修改）"</span>
+                                        <input id="team-resource-key" maxlength="48" pattern="[a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9]" required>
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"团队名称"</span>
+                                        <input id="team-resource-name" maxlength="120" required>
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"团队说明"</span>
+                                        <textarea id="team-resource-description" maxlength="2000" rows="2"></textarea>
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"初始团队经理"</span>
+                                        <select id="team-resource-manager" required></select>
+                                    </label>
+                                    <button id="team-resource-create-button" type="submit">"创建团队"</button>
+                                </form>
+                                <form id="team-resource-filter-form" class="task-create-form">
+                                    <label class="task-form-field">
+                                        <span>"团队状态"</span>
+                                        <select id="team-resource-status">
+                                            <option value="active">"有效团队"</option>
+                                            <option value="archived">"已归档团队"</option>
+                                        </select>
+                                    </label>
+                                    <button type="submit">"筛选"</button>
+                                </form>
+                                <p id="team-resource-action-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                            </section>
                             <section class="directory-panel">
                                 <p
                                     id="team-directory-message"
@@ -278,6 +311,43 @@ fn render_page(
                                 <div id="team-directory" class="directory-grid"></div>
                             </section>
                         } else if active == "projects" {
+                            <section id="project-resource-management" class="detail-card" hidden="hidden">
+                                <h2>"项目资源管理"</h2>
+                                <form id="project-resource-create-form" class="task-create-form">
+                                    <label class="task-form-field">
+                                        <span>"所属团队"</span>
+                                        <select id="project-resource-team" required></select>
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"项目标识（创建后不可修改）"</span>
+                                        <input id="project-resource-key" maxlength="48" pattern="[a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9]" required>
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"项目名称"</span>
+                                        <input id="project-resource-name" maxlength="120" required>
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"项目说明"</span>
+                                        <textarea id="project-resource-description" maxlength="2000" rows="2"></textarea>
+                                    </label>
+                                    <label class="task-form-field" id="project-resource-leader-field" hidden="hidden">
+                                        <span>"初始项目负责人（可选）"</span>
+                                        <select id="project-resource-leader"></select>
+                                    </label>
+                                    <button id="project-resource-create-button" type="submit">"创建项目"</button>
+                                </form>
+                                <form id="project-resource-filter-form" class="task-create-form">
+                                    <label class="task-form-field">
+                                        <span>"项目状态"</span>
+                                        <select id="project-resource-status">
+                                            <option value="active">"有效项目"</option>
+                                            <option value="archived">"已归档项目"</option>
+                                        </select>
+                                    </label>
+                                    <button type="submit">"筛选"</button>
+                                </form>
+                                <p id="project-resource-action-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                            </section>
                             <section class="directory-panel">
                                 <p
                                     id="project-directory-message"

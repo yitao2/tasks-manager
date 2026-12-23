@@ -407,33 +407,37 @@ def test_team_archive_restore(connection: sqlite3.Connection, delegation_ids: di
     connection.execute(
         """
         INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by)
-        VALUES (100, 4, 'active', 801, 1)
+        VALUES (100, 2, 'active', 801, 1)
+        ON CONFLICT(team_id, user_id) DO UPDATE
+        SET status = 'active', joined_at = excluded.joined_at, joined_by = excluded.joined_by,
+            left_at = NULL, left_by = NULL
+        WHERE team_members.status = 'inactive'
         """
     )
     connection.execute(
         """
         INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at)
-        VALUES (4, 7, 'team', 100, 1, 801)
+        VALUES (2, 7, 'team', 100, 1, 801)
         """
     )
     connection.execute(
         """
         INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at)
-        VALUES (1, 'role.granted', 'user', 4, '重新指定团队经理',
+        VALUES (1, 'role.granted', 'user', 2, '重新指定团队经理',
                 json_object('role_key', 'team_manager', 'scope_type', 'team', 'scope_id', 100), 801)
         """
     )
     assert_equal(scalar(connection, "SELECT status FROM team_members WHERE team_id = 100 AND user_id = 2"),
-                 "inactive", "Team restore must not restore historical memberships")
+                 "active", "Team restore must explicitly rejoin the designated new manager")
     assert_equal(scalar(connection, """
         SELECT revoked_at IS NOT NULL FROM user_roles
-        WHERE user_id = 2 AND role_id = 7 AND scope_type = 'team' AND scope_id = 100
-        """), 1, "Team restore must not restore historical team role")
+        WHERE user_id = 2 AND role_id = 7 AND scope_type = 'team' AND scope_id = 100 AND created_at = 100
+        """), 1, "Team restore must keep the historical team manager grant revoked")
     assert_equal(scalar(connection, """
         SELECT COUNT(*) FROM user_roles
-        WHERE user_id = 4 AND role_id = 7 AND scope_type = 'team' AND scope_id = 100
-          AND revoked_at IS NULL
-        """), 1, "Team restore must create only the explicitly designated new manager role")
+        WHERE user_id = 2 AND role_id = 7 AND scope_type = 'team' AND scope_id = 100
+          AND created_at = 801 AND revoked_at IS NULL
+        """), 1, "Team restore must create a new explicit manager role grant")
     assert_equal(scalar(connection, "SELECT status FROM projects WHERE id = 200"), "archived",
                  "Team restore must not automatically restore child projects")
 

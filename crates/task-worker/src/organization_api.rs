@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use topcoat::{
     Result,
     context::Cx,
-    router::{StatusCode, content::Json, raw_path_params, route},
+    router::{StatusCode, content::Json, query_params, raw_path_params, route},
 };
 use worker::{
     d1::D1Type,
@@ -24,6 +24,11 @@ use teamwork_identity_domain::account::ManagerRelationError;
 use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
 use web_time::{SystemTime, UNIX_EPOCH};
 
+#[query_params(error = bad_request)]
+struct ResourceDirectoryQuery {
+    status: Option<String>,
+}
+
 /// 从当前显式路由中读取并校验整数路径参数。
 fn path_id(cx: &Cx, name: &str) -> Option<i64> {
     raw_path_params(cx).find_map(|(parameter, value)| {
@@ -44,6 +49,10 @@ pub struct TeamView {
     pub name: String,
     /// 团队说明。
     pub description: Option<String>,
+    /// 资源版本号，用于并发更新。
+    pub version: i64,
+    /// 资源状态：active / archived。
+    pub status: String,
 }
 
 /// 项目目录条目。
@@ -59,6 +68,10 @@ pub struct ProjectView {
     pub name: String,
     /// 项目说明。
     pub description: Option<String>,
+    /// 资源版本号，用于并发更新。
+    pub version: i64,
+    /// 资源状态：active / archived。
+    pub status: String,
 }
 
 /// 团队或项目成员目录条目。
@@ -124,6 +137,8 @@ struct TeamRow {
     team_key: String,
     name: String,
     description: Option<String>,
+    version: i64,
+    status: String,
 }
 
 impl From<TeamRow> for TeamView {
@@ -133,6 +148,8 @@ impl From<TeamRow> for TeamView {
             team_key: row.team_key,
             name: row.name,
             description: row.description,
+            version: row.version,
+            status: row.status,
         }
     }
 }
@@ -144,6 +161,8 @@ struct ProjectRow {
     project_key: String,
     name: String,
     description: Option<String>,
+    version: i64,
+    status: String,
 }
 
 impl From<ProjectRow> for ProjectView {
@@ -154,6 +173,8 @@ impl From<ProjectRow> for ProjectView {
             project_key: row.project_key,
             name: row.name,
             description: row.description,
+            version: row.version,
+            status: row.status,
         }
     }
 }
@@ -227,6 +248,12 @@ fn member_error(
 /// 查询当前用户所属或有权管理的有效团队。
 #[route(GET "/api/teams")]
 pub async fn list_teams(cx: &Cx) -> Result<(StatusCode, Json<TeamListResponse>)> {
+    let query = query_params::<ResourceDirectoryQuery>(cx)?;
+    let archived = match query.status.as_deref().unwrap_or("active") {
+        "active" => false,
+        "archived" => true,
+        _ => return Ok(team_error(StatusCode::BAD_REQUEST, "invalid_resource_status")),
+    };
     let user_id = match current_user_id(cx).await {
         Ok(Some(user_id)) => user_id,
         Ok(None) => return Ok(team_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
@@ -249,7 +276,11 @@ pub async fn list_teams(cx: &Cx) -> Result<(StatusCode, Json<TeamListResponse>)>
         }
     };
     let statement = match db
-        .prepare(include_str!("../../task-domain/queries/team_list.sql"))
+        .prepare(if archived {
+            include_str!("../../task-domain/queries/team_list_archived_admin.sql")
+        } else {
+            include_str!("../../task-domain/queries/team_list.sql")
+        })
         .bind_refs([&user])
     {
         Ok(statement) => statement,
@@ -291,6 +322,12 @@ pub async fn list_teams(cx: &Cx) -> Result<(StatusCode, Json<TeamListResponse>)>
 /// 查询当前用户可访问的有效项目；团队级任务读取权限可访问团队内全部项目。
 #[route(GET "/api/projects")]
 pub async fn list_projects(cx: &Cx) -> Result<(StatusCode, Json<ProjectListResponse>)> {
+    let query = query_params::<ResourceDirectoryQuery>(cx)?;
+    let archived = match query.status.as_deref().unwrap_or("active") {
+        "active" => false,
+        "archived" => true,
+        _ => return Ok(project_error(StatusCode::BAD_REQUEST, "invalid_resource_status")),
+    };
     let user_id = match current_user_id(cx).await {
         Ok(Some(user_id)) => user_id,
         Ok(None) => return Ok(project_error(StatusCode::UNAUTHORIZED, "unauthenticated")),
@@ -313,7 +350,11 @@ pub async fn list_projects(cx: &Cx) -> Result<(StatusCode, Json<ProjectListRespo
         }
     };
     let statement = match db
-        .prepare(include_str!("../../task-domain/queries/project_list.sql"))
+        .prepare(if archived {
+            include_str!("../../task-domain/queries/project_list_archived_admin.sql")
+        } else {
+            include_str!("../../task-domain/queries/project_list.sql")
+        })
         .bind_refs([&user])
     {
         Ok(statement) => statement,
