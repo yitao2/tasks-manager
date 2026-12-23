@@ -1127,3 +1127,10 @@ Commit message：
 - Worker Product CI 已增加此回归步骤；Product Core identity-domain 测试发现规则亦覆盖。
 - 认证 Spec 明确：可信来源只取 Cloudflare CF-Connecting-IP；摘要由独立 Secret AUTH_RATE_LIMIT_HMAC_KEY 做 HMAC-SHA-256；必须先消费 source quota，再消费 account quota；来源被限流时不递增账号桶。
 - 这批变更仍只完成数据库层和 SQL 测试，尚未接入正式 Worker 登录路由 / HMAC 运行时 Adapter / Session 签发。登录仍关闭，不使用弱哈希，不绕过 Workers Free KDF 验收。
+
+
+## 2026-12-23 Product Core 验收触发修正
+
+- 修正 .github/workflows/product-core.yml：pull_request types 新增 synchronize。
+- 原触发规则不包含 synchronize，导致 PR #1 在持续提交时 Product Core 未对最新 SHA 自动复验；现在 PR 更新会自动执行 Rustfmt、workspace tests、Clippy 及 identity/task SQLite 回归。
+- 非 PR 普通 push 的触发范围不变；main push 仍按现有 paths 触发。此改动不改变 PR #1 Draft 状态。

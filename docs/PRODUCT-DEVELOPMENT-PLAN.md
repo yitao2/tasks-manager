@@ -1121,3 +1121,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Worker Product CI 已加入该回归；Product Core 的 identity-domain 全量 Python 测试亦会覆盖。
 - Spec 冻结来源优先、账号其次的预留顺序；来源额度耗尽不消耗账号桶。HMAC 独立 Secret 缺失或 D1 不可用必须 fail closed。初始窗口参数 account 8/15 分钟、source 200/5 分钟暂作起始值，待 20–100 用户负载与误伤测试校准。
 - 范围边界：本提交建立 D1 schema / SQL / SQLite 验证和 CI；尚未接入正式登录路由、HMAC Worker Adapter 或 Session 签发，不代表登录可用。真实 KDF/Session 门禁仍保持。
+
+
+### 10.66 2026-12-23 Product Core PR 同步验收触发修正
+
+- Product Core 原先只在 PR opened/reopened/ready_for_review 时运行；后续提交到 Draft PR 不会自动触发，导致较新代码树长期缺少 workspace tests/Clippy 的当前 SHA 证据。
+- 已将 pull_request 触发类型加入 synchronize。普通非 PR 分支 push 仍不会启动 Product Core；PR 代码发生同步时执行核心质量门禁。
+- 本次只改工作流和执行文档，不改 Rust 源码。预期当前 PR head 自动触发 Product Core；以实际 Actions run 和完整步骤结果为准。

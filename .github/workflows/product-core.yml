@@ -9,8 +9,8 @@ on:
       - "crates/**"
       - ".github/workflows/product-core.yml"
   pull_request:
-    # 仅在 PR 首次创建、重新打开或从 Draft 转为 Ready 时运行；普通提交按需手动触发。
-    types: [opened, reopened, ready_for_review]
+    # PR 代码同步时运行；不对非 PR 分支的普通 push 自动运行，避免无关构建。
+    types: [opened, reopened, ready_for_review, synchronize]
     paths:
       - "Cargo.toml"
       - "Cargo.lock"

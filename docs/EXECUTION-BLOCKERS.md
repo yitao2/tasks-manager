@@ -683,3 +683,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - BLK-004 未关闭：当前只有 D1 表和 SQL 测试，尚无正式 Worker HMAC adapter、限流 application service、登录路由、Session signer/创建仓储和真实登录 UI。
 - BLK-001 / BLK-013 未关闭：真实 Workers Free KDF CPU / memory / concurrency 证据仍缺失；不得开放生产密码验证。
 - 初始配额 account 8/15 分钟、source 200/5 分钟仅作压测起始值，须以 20–100 用户同出口并发和攻击误伤测试校准。
+
+
+## 2026-12-23 Product Core 最新 SHA 触发问题已修复
+
+- 原 Product Core workflow 只监听 opened/reopened/ready_for_review，不监听 synchronize；PR #1 持续提交时 Worker CI 能自动运行，但 Product Core 可能停留在旧 SHA。
+- 已加入 synchronize 事件，并保留 main paths push 与 workflow_dispatch。当前 PR 的下一次同步将自动触发 Product Core。
+- 当前 head 的完整 workspace tests/Clippy 仍以新 Actions run 完成结果为准；不能沿用旧 SHA 状态。
