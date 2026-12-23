@@ -146,9 +146,9 @@ fs.writeFileSync(path.join(stateDir, "smoke-browser-member.token"), browserMembe
 const membershipTeamId = 910000201;
 const foreignTeamId = 910000202;
 const membershipProjectId = 910000203;
-const membershipManager = { id: 910000005, username: "smoke-membership-manager", displayName: "成员管理验收经理" };
-const membershipDirectReport = { id: 910000006, username: "smoke-membership-direct", displayName: "成员管理验收直属下级" };
-const membershipNonDirectReport = { id: 910000007, username: "smoke-membership-outsider", displayName: "成员管理验收非直属用户" };
+const membershipManager = { id: 930000005, username: "smoke-membership-manager", displayName: "成员管理验收经理" };
+const membershipDirectReport = { id: 930000006, username: "smoke-membership-direct", displayName: "成员管理验收直属下级" };
+const membershipNonDirectReport = { id: 930000007, username: "smoke-membership-outsider", displayName: "成员管理验收非直属用户" };
 for (const user of [membershipManager, membershipDirectReport, membershipNonDirectReport]) {
   const managerId = user.id === membershipManager.id
     ? actors[0].id
@@ -169,6 +169,9 @@ statements.push(
   "INSERT INTO projects (id, team_id, project_key, name, status, created_by, created_at, updated_at) VALUES (" +
     membershipProjectId + ", " + membershipTeamId + ", 'membership-smoke-project', '成员管理验收项目', 'active', " +
     actors[0].id + ", " + now + ", " + now + ")",
+  "INSERT INTO projects (id, team_id, project_key, name, description, status, created_by, created_at, updated_at, version, archived_by) VALUES " +
+    "(910000204, " + membershipTeamId + ", 'membership-smoke-archived-project', '团队经理可恢复归档项目', NULL, 'archived', " + actors[0].id + ", " + now + ", " + now + ", 1, " + actors[0].id + "), " +
+    "(910000205, " + foreignTeamId + ", 'membership-smoke-foreign-archived-project', '其他团队归档项目', NULL, 'archived', " + actors[0].id + ", " + now + ", " + now + ", 1, " + actors[0].id + ")",
   "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (" +
     membershipTeamId + ", " + membershipManager.id + ", 'active', " + now + ", " + actors[0].id + ")",
   "INSERT INTO project_members (project_id, user_id, status, joined_at, joined_by) VALUES (" +
@@ -474,8 +477,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 assert.equal(body.ok, true);
-const manager = body.users.find((user) => user.id === 910000005);
-assert.ok(manager, "active manager candidate 910000005 must be present in the filtered admin directory");
+const manager = body.users.find((user) => user.id === 930000005);
+assert.ok(manager, "active manager candidate 930000005 must be present in the filtered admin directory");
 assert.equal(manager.status, "active");
 NODE
 
@@ -1005,6 +1008,19 @@ browser_admin_token="$(cat "$state_dir/smoke-browser-admin.token")"
 browser_member_token="$(cat "$state_dir/smoke-browser-member.token")"
 browser_membership_manager_token="$(cat "$state_dir/smoke-membership-manager.token")"
 browser_membership_target_token="$(cat "$state_dir/smoke-membership-target.token")"
+archived_project_status="$(curl --silent --output "$state_dir/manager-archived-projects.json" --write-out "%{http_code}" --header "Cookie: __Host-session=$browser_membership_manager_token" "$base_url/api/projects?status=archived")"
+if [[ "$archived_project_status" != "200" ]]; then
+  echo "Expected a team manager to read archived projects in the active team, received $archived_project_status." >&2
+  cat "$state_dir/manager-archived-projects.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/manager-archived-projects.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.deepEqual(body.projects.map((project) => project.id), [910000204], "team manager may only see archived projects in the owned active team");
+NODE
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 browser_base_url="http://localhost:${port}"
@@ -1014,31 +1030,31 @@ membership_snapshot_sql="$(cat <<'SQL'
 SELECT json_object(
     'team_membership', json((SELECT json_object(
         'status', status, 'joined_by', joined_by, 'left_at', left_at, 'left_by', left_by
-    ) FROM team_members WHERE team_id = 910000201 AND user_id = 910000006)),
+    ) FROM team_members WHERE team_id = 910000201 AND user_id = 930000006)),
     'project_membership', json((SELECT json_object(
         'status', status, 'joined_by', joined_by, 'left_at', left_at, 'left_by', left_by
-    ) FROM project_members WHERE project_id = 910000203 AND user_id = 910000006)),
+    ) FROM project_members WHERE project_id = 910000203 AND user_id = 930000006)),
     'scope_roles', json((SELECT json_group_array(json_object(
         'role_id', role_id, 'scope_type', scope_type, 'scope_id', scope_id,
         'revoked_at', revoked_at, 'revoked_by', revoked_by
-    )) FROM (SELECT * FROM user_roles WHERE user_id = 910000006 ORDER BY CASE scope_type WHEN 'team' THEN 0 WHEN 'project' THEN 1 ELSE 2 END, role_id))),
+    )) FROM (SELECT * FROM user_roles WHERE user_id = 930000006 ORDER BY CASE scope_type WHEN 'team' THEN 0 WHEN 'project' THEN 1 ELSE 2 END, role_id))),
     'membership_audit', json((SELECT json_group_array(json_object(
         'action', action, 'target_id', target_id
     )) FROM (SELECT * FROM audit_logs
-        WHERE json_extract(metadata_json, '$.user_id') = 910000006
+        WHERE json_extract(metadata_json, '$.user_id') = 930000006
           AND action IN ('team.member_added', 'team.member_removed',
                          'project.member_added', 'project.member_removed')
         ORDER BY id))),
     'delegations', json((SELECT json_group_array(json_object(
         'revoked_at', revoked_at, 'revoked_by', revoked_by
     )) FROM (SELECT * FROM permission_delegations
-        WHERE delegator_id = 910000005 AND delegatee_id = 910000006
+        WHERE delegator_id = 930000005 AND delegatee_id = 930000006
         ORDER BY id))),
     'delegation_events', json((SELECT json_group_array(json_object(
         'event_type', event_type, 'actor_id', actor_id,
         'delegator_id', delegator_id, 'delegatee_id', delegatee_id
     )) FROM (SELECT * FROM permission_delegation_events
-        WHERE delegator_id = 910000005 AND delegatee_id = 910000006
+        WHERE delegator_id = 930000005 AND delegatee_id = 930000006
         ORDER BY id)))
 ) AS snapshot;
 SQL
@@ -1055,20 +1071,20 @@ assert.equal(typeof raw, "string", "Membership lifecycle snapshot must return JS
 const snapshot = JSON.parse(raw);
 
 assert.equal(snapshot.team_membership.status, "active", "Direct report must be rejoined to the team.");
-assert.equal(snapshot.team_membership.joined_by, 910000005);
+assert.equal(snapshot.team_membership.joined_by, 930000005);
 assert.equal(snapshot.team_membership.left_at, null);
 assert.equal(snapshot.team_membership.left_by, null);
 assert.equal(snapshot.project_membership.status, "inactive",
   "Rejoining a team must not restore the removed project membership.");
 assert.ok(snapshot.project_membership.left_at != null);
-assert.equal(snapshot.project_membership.left_by, 910000005);
+assert.equal(snapshot.project_membership.left_by, 930000005);
 assert.deepEqual(
   snapshot.scope_roles.map(({ role_id, scope_type, scope_id, revoked_by }) =>
     ({ role_id, scope_type, scope_id, revoked_by })),
   [
-    { role_id: 4, scope_type: "team", scope_id: 910000201, revoked_by: 910000005 },
-    { role_id: 8, scope_type: "team", scope_id: 910000201, revoked_by: 910000005 },
-    { role_id: 6, scope_type: "project", scope_id: 910000203, revoked_by: 910000005 },
+    { role_id: 4, scope_type: "team", scope_id: 910000201, revoked_by: 930000005 },
+    { role_id: 8, scope_type: "team", scope_id: 910000201, revoked_by: 930000005 },
+    { role_id: 6, scope_type: "project", scope_id: 910000203, revoked_by: 930000005 },
   ],
   "Old team/project role grants must remain revoked after membership is restored.",
 );
@@ -1086,15 +1102,15 @@ assert.deepEqual(auditCounts, {
 
 assert.equal(snapshot.delegations.length, 1, "Exactly one scoped delegation must be created.");
 assert.ok(snapshot.delegations[0].revoked_at != null, "The delegation record must be permanently revoked.");
-assert.equal(snapshot.delegations[0].revoked_by, 910000005);
+assert.equal(snapshot.delegations[0].revoked_by, 930000005);
 assert.deepEqual(snapshot.delegation_events.map((event) => ({
   event_type: event.event_type,
   actor_id: event.actor_id,
   delegator_id: event.delegator_id,
   delegatee_id: event.delegatee_id,
 })), [
-  { event_type: "delegation.created", actor_id: 910000005, delegator_id: 910000005, delegatee_id: 910000006 },
-  { event_type: "delegation.revoked", actor_id: 910000005, delegator_id: 910000005, delegatee_id: 910000006 },
+  { event_type: "delegation.created", actor_id: 930000005, delegator_id: 930000005, delegatee_id: 930000006 },
+  { event_type: "delegation.revoked", actor_id: 930000005, delegator_id: 930000005, delegatee_id: 930000006 },
 ], "Delegation creation and revocation must each produce one immutable actor-attributed event.");
 NODE
 

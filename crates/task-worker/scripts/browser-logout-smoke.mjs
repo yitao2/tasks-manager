@@ -128,7 +128,7 @@ try {
     }, "跨用户已读请求不得改变管理员未读数量");
 
     const unauthorizedTeamMutation = await memberPage.evaluate(async () => {
-      const response = await fetch("/api/teams/910000201/members/910000006", {
+      const response = await fetch("/api/teams/910000201/members/930000006", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
       });
@@ -139,7 +139,7 @@ try {
     assert.equal(unauthorizedTeamMutation.body.error, "permission_denied");
 
     const unauthorizedProjectMutation = await memberPage.evaluate(async () => {
-      const response = await fetch("/api/projects/910000203/members/910000006", {
+      const response = await fetch("/api/projects/910000203/members/930000006", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
       });
@@ -186,8 +186,8 @@ try {
   const membershipTeamId = 910000201;
   const foreignTeamId = 910000202;
   const membershipProjectId = 910000203;
-  const membershipTargetId = 910000006;
-  const membershipOutsiderId = 910000007;
+  const membershipTargetId = 930000006;
+  const membershipOutsiderId = 930000007;
   const membershipTargetName = "成员管理验收直属下级";
   const managerContext = await browser.newContext();
   try {
@@ -247,9 +247,9 @@ try {
     const directCandidate = candidateBody.candidates.find(
       (candidate) => candidate.id === membershipTargetId,
     );
-    assert.equal(managerSessionBody.user.id, 910000005, "成员经理 Cookie 必须映射到合成经理账号");
+    assert.equal(managerSessionBody.user.id, 930000005, "成员经理 Cookie 必须映射到合成经理账号");
     assert.ok(teamMembershipPermission, "经理 Session 必须持有对应团队的 team:manage_members 权限");
-    assert.equal(directCandidate?.manager_id, 910000005,
+    assert.equal(directCandidate?.manager_id, 930000005,
       "候选查询必须返回真实直属上级关系");
 
     await managerPage.locator("#team-membership-candidate").selectOption(String(membershipTargetId));
@@ -563,7 +563,7 @@ try {
             && permission.delegator_id === delegatorId
           );
         },
-        { teamId: membershipTeamId, delegatorId: 910000005 },
+        { teamId: membershipTeamId, delegatorId: 930000005 },
       );
       let effectiveBeforeRevoke = [];
       for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -576,7 +576,7 @@ try {
         scope_type: "team",
         scope_id: membershipTeamId,
         source: "delegated",
-        delegator_id: 910000005,
+        delegator_id: 930000005,
       }], `代理人权限快照必须标明 delegated 来源及唯一 delegator；actual=${JSON.stringify(effectiveBeforeRevoke)}`);
 
       const targetPermissions = async () => delegatedPage.evaluate(async () => {
@@ -609,7 +609,7 @@ try {
         && permission.scope_type === "team"
         && permission.scope_id === membershipTeamId
         && permission.source === "delegated"
-        && permission.delegator_id === 910000005
+        && permission.delegator_id === 930000005
       ), "代理撤销后，代理人的下一次权限查询必须立即失去该权限");
     } finally {
       await delegatedContext.close();
@@ -918,7 +918,7 @@ try {
     await page.goto(new URL("/teams", baseUrl).href, { waitUntil: "domcontentloaded" });
     await page.locator("#team-resource-create-form").waitFor({ state: "visible" });
     try {
-      await page.locator("#team-resource-manager option[value='910000005']").waitFor({
+      await page.locator("#team-resource-manager option[value='930000005']").waitFor({
         state: "attached",
         timeout: 10000,
       });
@@ -940,7 +940,7 @@ try {
           ),
           userDirectoryStatus: userResponse.status,
           userDirectoryOk: userBody.ok,
-          managerCandidate: (userBody.users || []).find((item) => item.id === 910000005) || null,
+          managerCandidate: (userBody.users || []).find((item) => item.id === 930000005) || null,
           activeUserIds: (userBody.users || []).map((item) => item.id),
           managerOptions: select ? Array.from(select.options).map((item) => item.value) : null,
           panelHidden: document.querySelector("#team-resource-management")?.hidden ?? null,
@@ -954,7 +954,7 @@ try {
     await page.locator("#team-resource-key").fill(teamKey);
     await page.locator("#team-resource-name").fill(teamName);
     await page.locator("#team-resource-description").fill("资源生命周期浏览器验收团队");
-    await page.locator("#team-resource-manager").selectOption("910000005");
+    await page.locator("#team-resource-manager").selectOption("930000005");
     const [teamCreateResponse] = await Promise.all([
       page.waitForResponse((item) =>
         new URL(item.url()).pathname === "/api/teams" && item.request().method() === "POST"
@@ -997,11 +997,11 @@ try {
     await page.locator("#project-resource-create-form").waitFor({ state: "visible" });
     await page.locator("#project-resource-team option[value='" + teamBody.id + "']").waitFor({ state: "attached" });
     await page.locator("#project-resource-team").selectOption(String(teamBody.id));
-    await page.locator("#project-resource-leader option[value='910000005']").waitFor({ state: "attached" });
+    await page.locator("#project-resource-leader option[value='930000005']").waitFor({ state: "attached" });
     await page.locator("#project-resource-key").fill(projectKey);
     await page.locator("#project-resource-name").fill("Browser Smoke 资源生命周期项目");
     await page.locator("#project-resource-description").fill("项目创建与归档恢复浏览器验收");
-    await page.locator("#project-resource-leader").selectOption("910000005");
+    await page.locator("#project-resource-leader").selectOption("930000005");
     const [projectCreateResponse] = await Promise.all([
       page.waitForResponse((item) =>
         new URL(item.url()).pathname === `/api/teams/${teamBody.id}/projects`
@@ -1113,7 +1113,7 @@ try {
     }
 
     const restoreTeamForm = archivedTeamCard.locator("form.task-create-form").first();
-    await restoreTeamForm.locator("select").selectOption("910000005");
+    await restoreTeamForm.locator("select").selectOption("930000005");
     const [teamRestoreResponse] = await Promise.all([
       page.waitForResponse((item) =>
         new URL(item.url()).pathname === `/api/teams/${teamBody.id}/restore`

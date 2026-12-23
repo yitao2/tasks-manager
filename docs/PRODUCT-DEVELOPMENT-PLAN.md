@@ -1043,3 +1043,15 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Restore 不恢复旧成员、旧角色或旧代理。Team restore 需要显式指定新的 active 初始团队经理并重新建立其 team membership + team_manager role；项目逐个恢复。
 - 不允许只切换 status；资源状态、成员级联、授权撤销、delegation events 和 audit 必须同一 D1 Batch 原子提交。
 - BLK-033 从“等待决策”转为“实施中”。完整 WBS 仍包含 Team/Project create/update/archive/restore API/UI 与回滚/E2E 验收；当前不改变 PR Draft、无远程 D1 和不部署的安全边界。
+
+
+### 10.57 2026-12-23 资源 CRUD 实现接入、浏览器失败定位与授权审查
+
+- BLK-033 方案 A 已由用户明确选择；团队/项目归档恢复规则冻结。团队归档级联子项目，永久撤销成员、Scope 角色与代理；恢复不复活历史授权，团队恢复指定新的 active 初始经理，子项目单独恢复。
+- 已接入 migration 0013、Application Service、D1 Resource Repository、团队/项目创建/更新/归档/恢复 API、目录 UI 和浏览器 E2E 旅程。此前 Worker Run `51255964188`（SHA `bef4681`）的 Rustfmt、Wasm、Clippy、Worker artifact、Age/D1 本地备份恢复、SSR/API、资源归档原子回滚和迁移/ledger步骤通过；该 SHA 的浏览器 UI 新旅程尚未纳入。
+- Run `51267908576`（SHA `4ea34ae`）在 Rustfmt、Wasm、Clippy、Worker artifact 和 D1 restore 前置步骤通过后，失败于浏览器资源创建表单的团队经理候选 option 等待。失败诊断表明管理员 system:admin 正常、`GET /api/admin/users?status=active&limit=100` 返回 200；但该查询按用户 ID 倒序分页，资源 E2E fixture 的 910000005–910000007 排在 100 用户 Session 压测 fixture 的 920000001–920000100 之后，因此被排除。不是权限问题。后续提交将组织 E2E 用户 ID 调整至 930000005–930000007，并保留 API 与浏览器诊断断言。
+- CSS 统一声明 `[hidden] { display: none !important; }`，修复 `.task-create-form` 的 display 规则覆盖 HTML hidden 属性的问题，避免项目负责人字段与未授权管理表单错误显示。
+- 另修正 archived project directory：服务/UI允许 active 所属团队的 `team:manage` 操作者恢复项目，但旧 SQL 只允许 system_admin 查询归档项目；当前查询收敛为 system_admin 或该 active Team 的 team:manage，并通过 active team/member/role 联表，不会泄露其他团队的归档项目。对应 Spec 权限表已同步。
+- 静态审查发现 `restore_team_atomic` 尚有需修复的正确性问题：普通 INSERT 无法重新加入历史 inactive 成员；恢复 UPDATE 变化为 0 时，后续 Batch 成员/角色 SQL 仍可继续执行，需用 `changes()=1` 串联并在客户端核对首条实际 changes 数。下一轮应补历史成员重入、重复/并发旧版本恢复、同一团队仅一名新经理有效授权等测试。
+- 本次执行环境没有 cargo/rustc/rustfmt，无法按仓库规定安全修改该 Rust 仓储；未伪称已格式化或提交 Rust 修复。Rust 修复继续排入 B1，其他 SQL/UI/测试/文档工作并行推进。
+- 远程 Cloudflare KDF、生产 D1、部署和公网仍保持各自独立授权门禁。

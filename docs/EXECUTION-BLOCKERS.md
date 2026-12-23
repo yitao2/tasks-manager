@@ -627,18 +627,16 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 以上更新只关闭已有实现的本地/CI/浏览器验收子项，不把 PR 标为 Ready、不合并、不部署，也不解除 V1 安全发布门禁。
 
 
-### BLK-033：团队/项目资源 CRUD 与归档恢复（方案 A 已决策，实施中）
+### BLK-033：团队/项目资源 CRUD 与归档恢复（方案 A 已决策，基础实现已接入，验收中）
 
-- 等级：B1（组织/资源生命周期功能缺口；归档策略需要产品决策；不需要远程资源授权）。
+- 等级：B1（组织/资源生命周期功能缺口；归档策略已决策，不再需要产品确认）。
 - 对照产品主计划：ORG-03 团队 CRUD/启停/负责人；TASK-01 项目创建、编辑、归档和负责人。
-- 当前事实：正式 organization_api.rs 有 GET teams/projects、成员列表/候选、成员 PUT/DELETE 和 manager PATCH；没有 team/project create/update/archive/restore 写路由。当前 /teams、/projects 页面只是目录网格，没有 CRUD 表单/操作入口。
-- 已有基础：teams / projects 已有 active/archived 状态、唯一 key、创建/更新时间；RBAC 有 team:manage、project:manage；team_manager/project_leader 角色已有相应管理权限。audit_logs 白名单当前仅有 team.created / project.created 和成员事件，没有资源 updated/archived/restored action。
-- 影响：用户不能在产品中自行建立和维护团队/项目；现有数据库即使能用脚本写入，也不构成产品功能完成。
-- 已新增 docs/ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md：定义 Team/Project CRUD API、初始负责人、RBAC、乐观锁、audit migration、UI 和测试验收。
-- 推荐权限：创建团队限 system_admin，并在同一 D1 Batch 创建初始 team_manager 成员与角色；项目允许 system_admin 或同团队 team_manager 创建；project_leader 由 system_admin 按独立角色授予规则指定。
-- 用户决策（2026-12-23）：采用方案 A。归档项目时终止该项目全部成员关系，并通过现有生命周期触发器永久撤销该 Scope 下角色和相关代理；归档团队时级联归档所有子项目，再终止团队成员关系，永久撤销 Team/Project Scope 角色和代理。恢复资源不恢复旧成员、角色或代理；团队恢复必须指定新的 active team_manager，子项目需要单独恢复。
-- 实施要求：不得只更新 status。创建/更新/归档/恢复及所有成员、角色、代理撤销、delegation event 与审计必须在 D1 原子 Batch 内完成；任何中间步骤失败整体回滚。Rust 改动必须经 Rustfmt、Wasm、Clippy 与完整 Worker smoke。
-- 状态：归档方案已由用户确认，转入实现。当前阶段拆分为 D1 migration、应用服务、D1 仓储、HTTP API、管理 UI 和浏览器/回滚测试。PR #1 保持 Draft，不合并、不部署。
+- 产品规则：用户于 2026-12-23 明确选择方案 A。项目归档永久终止成员、Project Scope 角色与代理；团队归档级联归档全部子项目并终止团队/项目成员、Team/Project Scope 角色与代理。恢复只恢复资源状态，不恢复旧成员、角色或代理；团队恢复需指定新的 active 初始经理，子项目单独恢复。
+- 已接入：migration 0013；纯 Rust Application Service；D1 repository；团队/项目创建、更新、归档、恢复 API；团队/项目目录 UI；版本乐观锁；资源及授权审计；SQLite 归档/恢复/原子回滚回归；Worker browser smoke。
+- CI 证据：Worker Run `51255964188`（SHA `bef4681b950d16c4f47cdef3fb73b3b6d59e3c81`）在加入资源管理 UI 浏览器旅程前，归档/恢复 API、D1 原子回滚、migration/ledger 与 Worker 构建完整通过。Run `51267908576`（SHA `4ea34aeac283819a9ca11e74c862eb6bae78ec31`）通过 Rustfmt、Wasm、Clippy、artifact build、Age 与 D1 本地备份恢复；浏览器 smoke 失败于测试候选账号被 100 用户并发 fixture 按 ID 倒序分页排除。已确认管理员 Session 拥有 system:admin、候选 API 返回 200，但目标合成用户不在前 100 条；已将资源 E2E 用户 ID 调整到压测 fixture 之后，并新增直接 API 断言。
+- 静态审查新增修复项：`restore_team_atomic` 当前使用普通 INSERT 重建 team_members，若新经理是历史成员会撞上唯一约束；并且 restore UPDATE 没有变化时后续 membership/role SQL 未用 `changes()=1` 作为前置条件，重复旧版本请求可能追加不应存在的授权。必须修复为有条件 UPSERT、检查资源 UPDATE 的实际变更数，并为历史经理重入/过期并发恢复补回归。Rustfmt 工具链当前不可用，因此该 Rust 修复尚未提交。
+- 静态审查另发现：project restore 的服务与 UI 允许所属团队的 team:manage 操作者，但 archived project list query 之前仅允许 system_admin，造成团队经理无法看到可恢复项目。已调整查询策略并补充隔离测试，待最新 Worker CI 验证。
+- 当前状态：基础 CRUD/API/UI 已存在，不能再沿用“没有资源写路由”的历史描述；但浏览器 E2E、最新 head 全量 Worker CI、团队恢复并发授权边界仍未关闭。本项保持打开，直至最新 SHA 的 Rustfmt/Wasm/Clippy、浏览器 smoke、SQLite 资源生命周期回归、全量 migration/ledger 全部通过，并完成 restore_team_atomic 修复。
 
 
 ### BLK-033 决策更新（2026-12-23）

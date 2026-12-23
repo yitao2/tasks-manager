@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-22
-> 状态：归档方案 A 已由用户确认（2026-12-23）；实施中；尚未实现资源写 API/UI
+> 状态：归档方案 A 已由用户确认（2026-12-23）；资源 CRUD/API/UI 已接入；等待最新 Worker 浏览器与迁移验收
 > 对应产品 WBS：ORG-03、TASK-01
 > 适用范围：正式 Worker / D1；单公司内部团队与项目管理
 
@@ -65,7 +65,7 @@
 | 创建项目 | system:admin 或所属团队 Scope 的 team:manage | 团队必须 active；操作者必须是该团队有效成员或系统管理员 |
 | 编辑项目名称/说明 | system:admin、所属团队的 team:manage 或项目 Scope 的 project:manage | project_key/team_id 不可修改 |
 | 归档/恢复项目 | system:admin、所属团队的 team:manage 或项目 Scope 的 project:manage | 只影响该项目，不影响同团队其他项目 |
-| 查看 archived 项目 | 仅 system:admin | 必须显式指定状态筛选 |
+| 查看 archived 项目 | system_admin 或所属 active Team 的 team:manage | 必须显式指定状态筛选；归档后项目角色已撤销，项目负责人不能凭历史角色恢复 |
 
 项目可选指定 initial_project_leader_id：
 - 若指定，必须由 system_admin 操作；目标账号必须 active 且是项目所属团队的 active 成员。
