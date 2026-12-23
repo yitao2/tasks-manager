@@ -1074,3 +1074,28 @@ Commit message：
 5. **Create/update**：保持 team_key/project_key/project.team_id 不可变；版本号乐观锁；业务字段与审计同一 Batch。
 6. **错误/回滚**：跨 Scope 不泄露资源存在性；重复归档/恢复返回稳定 Conflict；任何成员撤权、delegation event、audit 或资源更新失败整体回滚。
 7. 继续按执行序列完成 0013 migration、纯 Rust Application Service、D1 repository、HTTP API、管理 UI、migration/browser smoke。远程 D1、部署和公网操作仍受 BLK-005 单独授权，不受方案 A 决策影响。
+
+
+### 10.61 2026-12-23 资源生命周期归档可见性与 pending 账号成员关系修正
+
+**当前分支与验收状态**
+
+- 分支：`feature/task-lifecycle-api`；当前 HEAD：`62de4cdfa1274166dd6a91981e24299fa5a0d2c4`；PR #1 Open + Draft，base `main`，未合并、未部署。
+- Worker Run `51269637168`（SHA `6514faf`）失败于团队级联归档后管理员无法从 archived project directory 读取子项目。根因是 archived projects SQL 对所有调用者做了 `JOIN teams ... status='active'`。已修正为管理员分支可查看所有归档项目；团队经理分支必须是所属 active Team 的 active member 且持有未撤销 `team:manage`。
+- `test_organization_directory_queries.py` 已扩展加载迁移 0011–0014，并验证项目单独归档时 team_manager 可见；团队归档后管理员仍可见所有级联归档子项目，旧经理因 Team Scope 和成员关系撤销不可见。该测试已接入 `worker-product-check.yml`。
+- 新增 migration 0014：允许 pending 用户在账号创建原子 Batch 中预建 active team_members；pending 账号仍只允许 ChangePassword Session，不能访问 BusinessApi；既有 inactive team_members 重新加入仍要求账号 active。D1 AccountCreationRepository 回归已增加该路径与 pending rejoin 拒绝，Worker CI 已接入。
+- Worker Run `51270162641`（SHA `1586121`）处于 in_progress，最后可见步骤仍为 Topcoat SSR/browser smoke；该 run 不包含后续归档目录可见性修正与新增目录测试 CI step。Worker Run `51271136769`（SHA `62de4cd`）排队中，才是校准后的最新执行证据。不能将旧 run 状态当作新 SHA 结果。
+
+**仍需修复的 B1 事项**
+
+- `restore_team_atomic` 仍有 Rust Repository 幂等/历史成员重入缺陷：普通 `INSERT team_members` 对已存在 inactive 历史成员会撞唯一键；首条资源 UPDATE changes=0 时后续无条件 membership/role statements 仍可能写入新授权。需要条件 UPSERT、`changes()=1` 链式约束、检查 Batch 首条 changes 数并返回 Conflict；增加历史经理重入、重复/并发 stale restore 和新旧 team_manager 唯一性测试。
+- 当前容器无 `cargo`、`rustc`、`rustfmt`，已复核常见安装目录也没有可执行文件。按项目规则，在 Rustfmt 恢复前不提交 `.rs` 修改；先处理 SQL、Python、UI JS、CI 与文档等可独立工作。
+- BLK-034 pending account trigger conflict 已由 migration 0014 修复，等待最新 Worker run 验证；正式 login、Session issuance、first password change、password reset 和 account create HTTP/UI 仍需 KDF/Session signer 门禁，不提前声称认证闭环完成。
+
+**继续执行顺序**
+
+1. 等待 SHA `62de4cd` Worker CI；依次核实 Rustfmt/Wasm/Clippy、browser smoke、资源归档 D1 原子回滚、pending account D1 Batch、归档目录查询 SQLite 回归、全量 14 项 migration 与 ledger。
+2. 对任何失败步骤按完整日志修复，再以新 SHA 取得完整 Worker 验收；不将部分成功步骤汇报为完整通过。
+3. 恢复 Rustfmt 工具链后修复 `restore_team_atomic`；重新运行 Product Core + Worker 全套 CI，并补回归。
+4. 继续审查账号安全与多层级管理；KDF 真实 Workers 资源、远程 D1、部署和公网仍受单独授权约束。
+5. PR #1 继续保持 Draft；不合并、不部署、不执行生产 Cloudflare 操作。
