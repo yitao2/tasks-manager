@@ -1061,6 +1061,7 @@ if (teamDirectory && teamMessage) {
   }
 
   void initializeTeamResourceManagement().then(loadTeams);
+}
 
 
 if (projectDirectory && projectMessage) {
@@ -1317,6 +1318,7 @@ if (projectDirectory && projectMessage) {
   }
 
   void initializeProjectResourceManagement().then(loadProjects);
+}
 
 
 
