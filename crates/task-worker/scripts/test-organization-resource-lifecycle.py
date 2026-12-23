@@ -457,6 +457,235 @@ def test_team_archive_restore(connection: sqlite3.Connection, delegation_ids: di
     connection.commit()
 
 
+def execute_team_restore_batch(
+    connection: sqlite3.Connection,
+    actor_id: int,
+    team_id: int,
+    expected_version: int,
+    new_manager_id: int,
+    now: int,
+) -> None:
+    """逐条执行与 D1 restore_team_atomic 相同的语句顺序。"""
+    connection.execute(
+        """
+        UPDATE teams
+        SET status = 'active', archived_by = NULL, updated_at = ?, version = version + 1
+        WHERE id = ? AND status = 'archived' AND version = ?
+          AND EXISTS (
+              SELECT 1 FROM users actor
+              WHERE actor.id = ? AND actor.status = 'active'
+                AND EXISTS (
+                    SELECT 1 FROM user_roles ur
+                    JOIN roles r ON r.id = ur.role_id
+                    JOIN role_permissions rp ON rp.role_id = r.id
+                    JOIN permissions p ON p.id = rp.permission_id
+                    WHERE ur.user_id = actor.id
+                      AND ur.scope_type = 'global' AND ur.scope_id IS NULL
+                      AND ur.revoked_at IS NULL AND p.permission_key = 'system:admin'
+                )
+          )
+          AND EXISTS (
+              SELECT 1 FROM users new_manager
+              WHERE new_manager.id = ? AND new_manager.status = 'active'
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM team_members existing_member
+              WHERE existing_member.team_id = teams.id
+                AND existing_member.user_id = ? AND existing_member.status = 'active'
+          )
+        """,
+        (now, team_id, expected_version, actor_id, new_manager_id, new_manager_id),
+    )
+    connection.execute(
+        """
+        INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by)
+        SELECT ?, ?, 'active', ?, ? WHERE changes() = 1
+        ON CONFLICT(team_id, user_id) DO UPDATE
+        SET status = 'active', joined_at = excluded.joined_at,
+            joined_by = excluded.joined_by, left_at = NULL, left_by = NULL
+        WHERE team_members.status = 'inactive'
+        """,
+        (team_id, new_manager_id, now, actor_id),
+    )
+    connection.execute(
+        """
+        INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at)
+        SELECT ?, 7, 'team', ?, ?, ?
+        WHERE changes() = 1
+          AND EXISTS (
+              SELECT 1 FROM team_members
+              WHERE team_id = ? AND user_id = ? AND status = 'active'
+          )
+        """,
+        (new_manager_id, team_id, actor_id, now, team_id, new_manager_id),
+    )
+    connection.execute(
+        """
+        INSERT INTO audit_logs (
+            actor_id, action, target_type, target_id, summary, metadata_json, created_at
+        )
+        SELECT ?, 'role.granted', 'user', ?, '重新指定团队经理',
+               json_object('role_key', 'team_manager', 'scope_type', 'team', 'scope_id', ?), ?
+        WHERE changes() = 1
+        """,
+        (actor_id, new_manager_id, team_id, now),
+    )
+    connection.execute(
+        """
+        INSERT INTO audit_logs (
+            actor_id, action, target_type, target_id, summary, metadata_json, created_at
+        )
+        SELECT ?, 'team.restored', 'team', ?, '恢复团队',
+               json_object(
+                   'new_manager_id', ?,
+                   'previous_version', ?,
+                   'new_version', ?
+               ), ?
+        WHERE changes() = 1
+        """,
+        (actor_id, team_id, new_manager_id, expected_version, expected_version + 1, now),
+    )
+
+
+def test_team_restore_batch_guards(connection: sqlite3.Connection) -> None:
+    # Team 101 gives this test a dedicated resource with a historical inactive
+    # membership for the manager selected during restore.
+    connection.execute(
+        """
+        UPDATE teams
+        SET status = 'archived', archived_by = 1, updated_at = 900, version = version + 1
+        WHERE id = 101 AND status = 'active' AND version = 1
+        """
+    )
+    connection.commit()
+    assert_equal(
+        scalar(connection, "SELECT status FROM team_members WHERE team_id = 101 AND user_id = 2"),
+        "inactive",
+        "Team archive must leave the historical manager membership inactive",
+    )
+
+    # An error in the final audit statement must roll back the earlier resource,
+    # membership and role statements in the same logical D1 Batch.
+    connection.execute(
+        """
+        CREATE TRIGGER abort_team_restore_audit
+        BEFORE INSERT ON audit_logs
+        WHEN NEW.action = 'team.restored'
+        BEGIN
+            SELECT RAISE(ABORT, 'injected team restore audit failure');
+        END
+        """
+    )
+    connection.commit()
+    connection.execute("BEGIN")
+    try:
+        execute_team_restore_batch(connection, 1, 101, 2, 2, 901)
+    except sqlite3.IntegrityError:
+        connection.rollback()
+    else:
+        raise AssertionError("Injected team restore audit failure was not raised")
+    connection.execute("DROP TRIGGER abort_team_restore_audit")
+    connection.commit()
+
+    assert_equal(
+        scalar(connection, "SELECT status FROM teams WHERE id = 101"),
+        "archived",
+        "Failed team restore must roll back resource activation",
+    )
+    assert_equal(
+        scalar(connection, "SELECT status FROM team_members WHERE team_id = 101 AND user_id = 2"),
+        "inactive",
+        "Failed team restore must roll back historical manager rejoin",
+    )
+    assert_equal(
+        scalar(connection, """
+            SELECT COUNT(*) FROM user_roles
+            WHERE user_id = 2 AND role_id = 7 AND scope_type = 'team'
+              AND scope_id = 101 AND revoked_at IS NULL
+        """),
+        0,
+        "Failed team restore must not leave an active manager role",
+    )
+    assert_equal(
+        scalar(connection, """
+            SELECT COUNT(*) FROM audit_logs
+            WHERE action = 'team.restored' AND target_id = 101
+        """),
+        0,
+        "Failed team restore must not leave a partial restore audit",
+    )
+
+    # Successful restore must UPSERT the existing inactive membership and create
+    # a fresh role grant; it must not revive the historical role row.
+    connection.execute("BEGIN")
+    execute_team_restore_batch(connection, 1, 101, 2, 2, 902)
+    connection.commit()
+    assert_equal(
+        scalar(connection, "SELECT status FROM teams WHERE id = 101"),
+        "active",
+        "Successful team restore must activate the resource",
+    )
+    assert_equal(
+        scalar(connection, "SELECT status FROM team_members WHERE team_id = 101 AND user_id = 2"),
+        "active",
+        "Successful restore must rejoin an existing historical manager membership",
+    )
+    assert_equal(
+        scalar(connection, """
+            SELECT revoked_at IS NOT NULL FROM user_roles
+            WHERE user_id = 2 AND role_id = 7 AND scope_type = 'team'
+              AND scope_id = 101 AND created_at = 100
+        """),
+        1,
+        "Successful restore must keep the historical manager role revoked",
+    )
+    assert_equal(
+        scalar(connection, """
+            SELECT COUNT(*) FROM user_roles
+            WHERE user_id = 2 AND role_id = 7 AND scope_type = 'team'
+              AND scope_id = 101 AND created_at = 902 AND revoked_at IS NULL
+        """),
+        1,
+        "Successful restore must create one new manager role grant",
+    )
+    assert_equal(
+        scalar(connection, """
+            SELECT COUNT(*) FROM audit_logs
+            WHERE action = 'team.restored' AND target_id = 101
+        """),
+        1,
+        "Successful restore must append one team restore audit",
+    )
+
+    # A stale replay must change no membership, role or audit rows. The first
+    # UPDATE changes zero rows, and every following statement is guarded by
+    # changes() = 1.
+    connection.execute("BEGIN")
+    execute_team_restore_batch(connection, 1, 101, 2, 3, 903)
+    connection.commit()
+    assert_equal(
+        scalar(connection, "SELECT status FROM team_members WHERE team_id = 101 AND user_id = 3"),
+        "inactive",
+        "Stale restore must not rejoin a different historical member",
+    )
+    assert_equal(
+        scalar(connection, """
+            SELECT COUNT(*) FROM user_roles
+            WHERE scope_type = 'team' AND scope_id = 101 AND revoked_at IS NULL
+        """),
+        1,
+        "Stale restore must not create another active team role",
+    )
+    assert_equal(
+        scalar(connection, """
+            SELECT COUNT(*) FROM audit_logs
+            WHERE action = 'team.restored' AND target_id = 101
+        """),
+        1,
+        "Stale restore must not append another team restore audit",
+    )
+
+
 def main() -> None:
     connection = sqlite3.connect(":memory:")
     connection.execute("PRAGMA foreign_keys = ON")
@@ -467,6 +696,7 @@ def main() -> None:
     test_project_archive_restore(connection, delegation_ids)
     connection.commit()
     test_team_archive_restore(connection, delegation_ids)
+    test_team_restore_batch_guards(connection)
     connection.close()
     print("Organization resource lifecycle migration tests: PASS")
 
