@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 APP_SOURCE = ROOT / "crates/identity-application/src/organization_resource_lifecycle.rs"
+REPOSITORY_SOURCE = ROOT / "crates/task-worker/src/organization_resource_repository.rs"
 
 
 def replace_once(value: str, old: str, new: str, label: str) -> str:
@@ -58,5 +59,96 @@ old_call = """            .create_project_atomic(
 new_call = """            .create_project_atomic(actor_id, command, now)
 """
 app_source = replace_or_already(app_source, old_call, new_call, 'create project repository invocation')
+
+repository_source = REPOSITORY_SOURCE.read_text(encoding='utf-8')
+old_team_archive = """        let update = db
+            .prepare(
+                "UPDATE teams SET status = 'archived', archived_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND status = 'active' AND version = ? AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key = 'system:admin'))",
+            )
+            .bind_refs([&actor, &now, &team, &version, &actor])
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
+        let results = db
+            .batch(vec![update])
+            .into_send()
+            .await
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
+        if results.len() != 1 || results.iter().any(|result| !result.success()) {
+            return Err(OrganizationResourceRepositoryError::Unavailable);
+        }
+        let changed = results[0]
+            .meta()
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if changed != 1 {
+            return Err(OrganizationResourceRepositoryError::Conflict);
+        }
+"""
+new_team_archive = """        // D1 meta.changes 包含触发器级联写入；RETURNING 仅验证团队本身是否更新。
+        let archived_id = db
+            .prepare(
+                "UPDATE teams SET status = 'archived', archived_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND status = 'active' AND version = ? AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key = 'system:admin')) RETURNING id",
+            )
+            .bind_refs([&actor, &now, &team, &version, &actor])
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .first::<i64>(Some("id"))
+            .into_send()
+            .await
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
+        if archived_id != Some(team_id) {
+            return Err(OrganizationResourceRepositoryError::Conflict);
+        }
+"""
+repository_source = replace_or_already(
+    repository_source,
+    old_team_archive,
+    new_team_archive,
+    'team archive direct-row verification',
+)
+old_project_archive = """        let archive = db
+            .prepare(
+                "UPDATE projects SET status = 'archived', archived_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND status = 'active' AND version = ? AND EXISTS (SELECT 1 FROM teams t WHERE t.id = projects.team_id AND t.status = 'active') AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND (EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key = 'system:admin') OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id JOIN project_members pm ON pm.project_id = projects.id AND pm.user_id = actor.id AND pm.status = 'active' JOIN team_members tm ON tm.team_id = projects.team_id AND tm.user_id = actor.id AND tm.status = 'active' WHERE ur.user_id = actor.id AND ur.scope_type = 'project' AND ur.scope_id = projects.id AND ur.revoked_at IS NULL AND p.permission_key = 'project:manage') OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id JOIN team_members tm ON tm.team_id = projects.team_id AND tm.user_id = actor.id AND tm.status = 'active' WHERE ur.user_id = actor.id AND ur.scope_type = 'team' AND ur.scope_id = projects.team_id AND ur.revoked_at IS NULL AND p.permission_key = 'team:manage')))",
+            )
+            .bind_refs([&actor, &now, &project, &version, &actor])
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
+        let results = db
+            .batch(vec![archive])
+            .into_send()
+            .await
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
+        if results.len() != 1 || results.iter().any(|result| !result.success()) {
+            return Err(OrganizationResourceRepositoryError::Unavailable);
+        }
+        let changed = results[0]
+            .meta()
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if changed != 1 {
+            return Err(OrganizationResourceRepositoryError::Conflict);
+        }
+"""
+new_project_archive = """        // D1 meta.changes 包含触发器级联写入；RETURNING 仅验证项目本身是否更新。
+        let archived_id = db
+            .prepare(
+                "UPDATE projects SET status = 'archived', archived_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND status = 'active' AND version = ? AND EXISTS (SELECT 1 FROM teams t WHERE t.id = projects.team_id AND t.status = 'active') AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND (EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key = 'system:admin') OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id JOIN project_members pm ON pm.project_id = projects.id AND pm.user_id = actor.id AND pm.status = 'active' JOIN team_members tm ON tm.team_id = projects.team_id AND tm.user_id = actor.id AND tm.status = 'active' WHERE ur.user_id = actor.id AND ur.scope_type = 'project' AND ur.scope_id = projects.id AND ur.revoked_at IS NULL AND p.permission_key = 'project:manage') OR EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id JOIN team_members tm ON tm.team_id = projects.team_id AND tm.user_id = actor.id AND tm.status = 'active' WHERE ur.user_id = actor.id AND ur.scope_type = 'team' AND ur.scope_id = projects.team_id AND ur.revoked_at IS NULL AND p.permission_key = 'team:manage'))) RETURNING id",
+            )
+            .bind_refs([&actor, &now, &project, &version, &actor])
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?
+            .first::<i64>(Some("id"))
+            .into_send()
+            .await
+            .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
+        if archived_id != Some(project_id) {
+            return Err(OrganizationResourceRepositoryError::Conflict);
+        }
+"""
+repository_source = replace_or_already(
+    repository_source,
+    old_project_archive,
+    new_project_archive,
+    'project archive direct-row verification',
+)
+REPOSITORY_SOURCE.write_text(repository_source, encoding='utf-8')
 APP_SOURCE.write_text(app_source, encoding='utf-8')
-print("Aligned the application port with the already-updated D1 repository command API.")
+print("Replaced trigger-sensitive D1 meta.changes checks with guarded UPDATE ... RETURNING id for project and team archives.")
