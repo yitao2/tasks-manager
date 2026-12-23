@@ -391,7 +391,7 @@ fn render_page(
                                     </button>
                                 </div>
                                 <p class="directory-hint">
-                                    "当前提供只读通知列表；已读操作将在写请求安全校验接入后开放。"
+                                    "当前支持查看通知记录、未读数量，以及逐条或全部标记为已读。"
                                 </p>
                             </section>
                         } else if active == "admin-users" {
@@ -796,7 +796,7 @@ pub async fn notifications(cx: &Cx) -> Result<impl View> {
     Ok(render_page(
         cx,
         "站内通知",
-        "查看未读数量与通知记录；已读操作将在写请求安全校验接入后开放。",
+        "查看未读数量与通知记录；支持逐条或全部标记为已读。",
         "notifications",
         None,
     ))
