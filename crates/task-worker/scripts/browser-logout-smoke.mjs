@@ -917,7 +917,40 @@ try {
     const editedTeamName = "Browser Smoke 资源生命周期团队（已编辑）";
     await page.goto(new URL("/teams", baseUrl).href, { waitUntil: "domcontentloaded" });
     await page.locator("#team-resource-create-form").waitFor({ state: "visible" });
-    await page.locator("#team-resource-manager option[value='910000005']").waitFor({ state: "attached" });
+    try {
+      await page.locator("#team-resource-manager option[value='910000005']").waitFor({
+        state: "attached",
+        timeout: 10000,
+      });
+    } catch (error) {
+      const diagnostics = await page.evaluate(async () => {
+        const [permissionResponse, userResponse] = await Promise.all([
+          fetch("/api/me/permissions"),
+          fetch("/api/admin/users?status=active&limit=100"),
+        ]);
+        const [permissionBody, userBody] = await Promise.all([
+          permissionResponse.json(),
+          userResponse.json(),
+        ]);
+        const select = document.querySelector("#team-resource-manager");
+        return {
+          permissionStatus: permissionResponse.status,
+          systemAdminGrants: (permissionBody.permissions || []).filter((item) =>
+            item.permission_key === "system:admin"
+          ),
+          userDirectoryStatus: userResponse.status,
+          userDirectoryOk: userBody.ok,
+          managerCandidate: (userBody.users || []).find((item) => item.id === 910000005) || null,
+          activeUserIds: (userBody.users || []).map((item) => item.id),
+          managerOptions: select ? Array.from(select.options).map((item) => item.value) : null,
+          panelHidden: document.querySelector("#team-resource-management")?.hidden ?? null,
+          formHidden: document.querySelector("#team-resource-create-form")?.hidden ?? null,
+        };
+      });
+      console.error("Team resource manager candidate diagnostics:", JSON.stringify(diagnostics));
+      console.error("Browser page errors before resource form:", JSON.stringify(pageErrors));
+      throw error;
+    }
     await page.locator("#team-resource-key").fill(teamKey);
     await page.locator("#team-resource-name").fill(teamName);
     await page.locator("#team-resource-description").fill("资源生命周期浏览器验收团队");

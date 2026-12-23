@@ -463,6 +463,22 @@ for (const user of body.users) {
 }
 NODE
 
+active_directory_status="$(curl --silent --output "$state_dir/active-admin-directory.json" --write-out "%{http_code}" --header "Cookie: __Host-session=$admin_session_token" "$base_url/api/admin/users?status=active&limit=100")"
+if [[ "$active_directory_status" != "200" ]]; then
+  echo "Expected an active-user directory request to return 200, received $active_directory_status." >&2
+  cat "$state_dir/active-admin-directory.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/active-admin-directory.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+const manager = body.users.find((user) => user.id === 910000005);
+assert.ok(manager, "active manager candidate 910000005 must be present in the filtered admin directory");
+assert.equal(manager.status, "active");
+NODE
+
 member_session_status="$(curl --silent --output "$state_dir/member-session.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$member_session_token" \
   "$base_url/api/auth/session")"
