@@ -787,16 +787,16 @@ replace_once(test,
 
 smoke = "crates/task-worker/scripts/ui-smoke.sh"
 replace_once(smoke,
-"""grep -Fq 'id="project-resource-create-form"' "$state_dir/projects.html"
-grep -Fq 'id="project-resource-status"' "$state_dir/projects.html"""",
-"""grep -Fq 'id="project-resource-create-form"' "$state_dir/projects.html"
+'''grep -Fq 'id="project-resource-create-form"' "$state_dir/projects.html"
+grep -Fq 'id="project-resource-status"' "$state_dir/projects.html"''',
+'''grep -Fq 'id="project-resource-create-form"' "$state_dir/projects.html"
 grep -Fq 'id="project-resource-status"' "$state_dir/projects.html"
 grep -Fq 'id="project-resource-start-date"' "$state_dir/projects.html"
 grep -Fq 'id="project-resource-end-date"' "$state_dir/projects.html"
 grep -Fq 'planned_start_date:' "$state_dir/js"
 grep -Fq 'planned_end_date:' "$state_dir/js"
 grep -Fq 'project.planned_start_date' "$state_dir/js"
-grep -Fq 'project.planned_end_date' "$state_dir/js"""",
+grep -Fq 'project.planned_end_date' "$state_dir/js"''',
 "project schedule UI SSR smoke assertions")
 
 print("Patched project planning dates across application service, D1, API, UI, migration and regression tests.")
