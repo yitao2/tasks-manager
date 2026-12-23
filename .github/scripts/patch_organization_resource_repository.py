@@ -91,11 +91,11 @@ def patch_team_restore(method: str) -> str:
         "restore team precondition bindings",
     )
     old_membership = (
-        """"INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (?, ?, 'active', ?, ?)",\\""""
+        '''"INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (?, ?, 'active', ?, ?)",'''
     )
     new_membership = (
-        """// 方案 A 恢复时只重建当前指定经理的成员关系；历史角色和代理保持永久撤销。
-                "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) SELECT ?, ?, 'active', ?, ? WHERE changes() = 1 ON CONFLICT(team_id, user_id) DO UPDATE SET status = 'active', joined_at = excluded.joined_at, joined_by = excluded.joined_by, left_at = NULL, left_by = NULL WHERE team_members.status = 'inactive'","""
+        '''// 方案 A 恢复时只重建当前指定经理的成员关系；历史角色和代理保持永久撤销。
+                "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) SELECT ?, ?, 'active', ?, ? WHERE changes() = 1 ON CONFLICT(team_id, user_id) DO UPDATE SET status = 'active', joined_at = excluded.joined_at, joined_by = excluded.joined_by, left_at = NULL, left_by = NULL WHERE team_members.status = 'inactive'",'''
     )
     method = replace_once(method, old_membership, new_membership, "restore team membership UPSERT")
     old_role = (
