@@ -129,12 +129,19 @@ class AuthLoginRateLimitTests(unittest.TestCase):
 
     def test_cleanup_removes_only_inactive_expired_buckets(self):
         reserve_attempt(self.connection, "account", self.account_digest, 1_000, 60_000, 5)
-        reserve_attempt(self.connection, "source", self.source_digest, 10_000, 300_000, 5)
-        self.connection.execute(CLEANUP_SQL, (5_000,))
+        reserve_attempt(self.connection, "source", self.source_digest, 500_000, 300_000, 5)
+        # now=1,000,000; retention=800,000 ms, strictly longer than the 300,000 ms
+        # maximum window. A bucket that could still be active must never be deleted.
+        self.connection.execute(CLEANUP_SQL, (200_000,))
         rows = self.connection.execute(
             "SELECT dimension FROM auth_login_rate_limits ORDER BY dimension"
         ).fetchall()
         self.assertEqual([row[0] for row in rows], ["source"])
+
+    def test_digest_key_is_domain_separated_by_dimension(self):
+        account = digest_key(self.secret, "account", "same-identity")
+        source = digest_key(self.secret, "source", "same-identity")
+        self.assertNotEqual(account, source)
 
     def test_storage_contains_only_scoped_digest_not_plain_identity(self):
         columns = {
