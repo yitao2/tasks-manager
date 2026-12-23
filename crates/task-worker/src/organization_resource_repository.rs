@@ -183,7 +183,13 @@ impl OrganizationResourceRepository for D1OrganizationResourceRepository<'_> {
             .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;
 
         let results = db
-            .batch(vec![create_team, add_manager, grant_manager, role_audit, team_audit])
+            .batch(vec![
+                create_team,
+                add_manager,
+                grant_manager,
+                role_audit,
+                team_audit,
+            ])
             .into_send()
             .await
             .map_err(|_| OrganizationResourceRepositoryError::Unavailable)?;

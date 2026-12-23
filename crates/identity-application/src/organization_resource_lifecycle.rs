@@ -254,10 +254,7 @@ where
         validate_description(command.description)?;
         let authorization = self.load_authorization(actor_id).await?;
         if !is_system_admin(&authorization)
-            && !authorization.has_permission(
-                "team:manage",
-                ResourceScope::Team(command.team_id),
-            )
+            && !authorization.has_permission("team:manage", ResourceScope::Team(command.team_id))
         {
             return Err(OrganizationResourceError::Forbidden);
         }
@@ -339,10 +336,7 @@ where
         let authorization = self.load_authorization(actor_id).await?;
         let is_admin = is_system_admin(&authorization);
         if !is_admin
-            && !authorization.has_permission(
-                "team:manage",
-                ResourceScope::Team(command.team_id),
-            )
+            && !authorization.has_permission("team:manage", ResourceScope::Team(command.team_id))
         {
             return Err(OrganizationResourceError::Forbidden);
         }
@@ -381,14 +375,9 @@ where
             .await
             .map_err(map_repository_error)?;
         if !is_system_admin(&authorization)
-            && !authorization.has_permission(
-                "project:manage",
-                ResourceScope::Project(command.project_id),
-            )
-            && !authorization.has_permission(
-                "team:manage",
-                ResourceScope::Team(project_team_id),
-            )
+            && !authorization
+                .has_permission("project:manage", ResourceScope::Project(command.project_id))
+            && !authorization.has_permission("team:manage", ResourceScope::Team(project_team_id))
         {
             return Err(OrganizationResourceError::Forbidden);
         }
@@ -422,14 +411,8 @@ where
             .await
             .map_err(map_repository_error)?;
         if !is_system_admin(&authorization)
-            && !authorization.has_permission(
-                "project:manage",
-                ResourceScope::Project(project_id),
-            )
-            && !authorization.has_permission(
-                "team:manage",
-                ResourceScope::Team(project_team_id),
-            )
+            && !authorization.has_permission("project:manage", ResourceScope::Project(project_id))
+            && !authorization.has_permission("team:manage", ResourceScope::Team(project_team_id))
         {
             return Err(OrganizationResourceError::Forbidden);
         }
@@ -573,9 +556,7 @@ fn map_authorization_error(error: AuthorizationRepositoryError) -> OrganizationR
     }
 }
 
-fn map_repository_error(
-    error: OrganizationResourceRepositoryError,
-) -> OrganizationResourceError {
+fn map_repository_error(error: OrganizationResourceRepositoryError) -> OrganizationResourceError {
     match error {
         OrganizationResourceRepositoryError::NotFound => OrganizationResourceError::NotFound,
         OrganizationResourceRepositoryError::Conflict => OrganizationResourceError::Conflict,

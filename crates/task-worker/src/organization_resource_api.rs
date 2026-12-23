@@ -90,7 +90,10 @@ fn response(
     ok: bool,
     error: Option<&'static str>,
 ) -> (StatusCode, Json<OrganizationResourceMutationResponse>) {
-    (status, Json(OrganizationResourceMutationResponse { ok, error }))
+    (
+        status,
+        Json(OrganizationResourceMutationResponse { ok, error }),
+    )
 }
 
 fn map_error(error: OrganizationResourceError) -> (StatusCode, &'static str) {
@@ -102,15 +105,12 @@ fn map_error(error: OrganizationResourceError) -> (StatusCode, &'static str) {
         | OrganizationResourceError::InvalidAuthorizationContext => {
             (StatusCode::FORBIDDEN, "permission_denied")
         }
-        OrganizationResourceError::NotFound => {
-            (StatusCode::NOT_FOUND, "resource_not_found")
-        }
-        OrganizationResourceError::Conflict => {
-            (StatusCode::CONFLICT, "resource_state_conflict")
-        }
-        OrganizationResourceError::StorageUnavailable => {
-            (StatusCode::SERVICE_UNAVAILABLE, "organization_resource_unavailable")
-        }
+        OrganizationResourceError::NotFound => (StatusCode::NOT_FOUND, "resource_not_found"),
+        OrganizationResourceError::Conflict => (StatusCode::CONFLICT, "resource_state_conflict"),
+        OrganizationResourceError::StorageUnavailable => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "organization_resource_unavailable",
+        )
     }
 }
 
@@ -140,10 +140,8 @@ async fn current_actor_id(cx: &Cx) -> Result<Option<i64>> {
 
 fn service<'a>(
     cx: &'a Cx,
-) -> OrganizationResourceService<
-    D1AuthorizationRepository<'a>,
-    D1OrganizationResourceRepository<'a>,
-> {
+) -> OrganizationResourceService<D1AuthorizationRepository<'a>, D1OrganizationResourceRepository<'a>>
+{
     OrganizationResourceService::new(
         D1AuthorizationRepository::new(cx),
         D1OrganizationResourceRepository::new(cx),
@@ -253,7 +251,10 @@ pub async fn archive_team(
         return Ok(invalid_path("invalid_team_id"));
     };
     let mut service = service(cx);
-    match service.archive_team(actor_id, team_id, input.expected_version, now_ms()).await {
+    match service
+        .archive_team(actor_id, team_id, input.expected_version, now_ms())
+        .await
+    {
         Ok(()) => Ok(response(StatusCode::OK, true, None)),
         Err(error) => {
             let (status, code) = map_error(error);
@@ -381,7 +382,10 @@ pub async fn archive_project(
         return Ok(invalid_path("invalid_project_id"));
     };
     let mut service = service(cx);
-    match service.archive_project(actor_id, project_id, input.expected_version, now_ms()).await {
+    match service
+        .archive_project(actor_id, project_id, input.expected_version, now_ms())
+        .await
+    {
         Ok(()) => Ok(response(StatusCode::OK, true, None)),
         Err(error) => {
             let (status, code) = map_error(error);
@@ -404,7 +408,10 @@ pub async fn restore_project(
         return Ok(invalid_path("invalid_project_id"));
     };
     let mut service = service(cx);
-    match service.restore_project(actor_id, project_id, input.expected_version, now_ms()).await {
+    match service
+        .restore_project(actor_id, project_id, input.expected_version, now_ms())
+        .await
+    {
         Ok(()) => Ok(response(StatusCode::OK, true, None)),
         Err(error) => {
             let (status, code) = map_error(error);

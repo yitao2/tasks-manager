@@ -83,26 +83,16 @@ CREATE TRIGGER membership_audit_logs_no_update
 BEFORE UPDATE ON audit_logs
 WHEN OLD.action IN (
     'team.member_added', 'team.member_removed',
-    'project.member_added', 'project.member_removed', 'audit.exported',
-    'account.disabled', 'account.enabled',
+    'project.member_added', 'project.member_removed',
+    'audit.exported', 'account.disabled', 'account.enabled',
     'team.created', 'team.updated', 'team.archived', 'team.restored',
-    'project.created', 'project.updated', 'project.archived', 'project.restored',
-    'team.updated',
-    'team.archived',
-    'team.restored',
-    'project.updated',
-    'project.archived',
-    'project.restored'
+    'project.created', 'project.updated', 'project.archived', 'project.restored'
 ) OR NEW.action IN (
     'team.member_added', 'team.member_removed',
-    'project.member_added', 'project.member_removed', 'audit.exported',
-    'account.disabled', 'account.enabled',
-    'team.updated',
-    'team.archived',
-    'team.restored',
-    'project.updated',
-    'project.archived',
-    'project.restored'
+    'project.member_added', 'project.member_removed',
+    'audit.exported', 'account.disabled', 'account.enabled',
+    'team.created', 'team.updated', 'team.archived', 'team.restored',
+    'project.created', 'project.updated', 'project.archived', 'project.restored'
 )
 BEGIN
     SELECT RAISE(ABORT, 'protected audit events are append-only');
@@ -307,7 +297,7 @@ WHEN OLD.action IN (
     'project.member_added', 'project.member_removed', 'audit.exported',
     'account.disabled', 'account.enabled',
     'team.created', 'team.updated', 'team.archived', 'team.restored',
-    'project.created', 'project.updated', 'project.archived', 'project.restored',
+    'project.created', 'project.updated', 'project.archived', 'project.restored'
 )
 BEGIN
     SELECT RAISE(ABORT, 'protected audit events are append-only');
