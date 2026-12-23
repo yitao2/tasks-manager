@@ -381,7 +381,8 @@ def test_team_archive_restore(connection: sqlite3.Connection, delegation_ids: di
         """), 1, "Team archive must append resource audit")
     assert_equal(scalar(connection, """
         SELECT COUNT(*) FROM audit_logs
-        WHERE action = 'project.archived' AND target_type = 'project' AND target_id IN (200, 201)
+        WHERE action = 'project.archived' AND target_type = 'project'
+          AND target_id IN (200, 201) AND created_at = 700
         """), 2, "Team archive must append project archive audits")
     assert_equal(scalar(connection, "SELECT COUNT(*) FROM tasks WHERE id = 900"), 1,
                  "Team archive must preserve task history")
