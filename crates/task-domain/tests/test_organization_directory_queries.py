@@ -142,13 +142,15 @@ class OrganizationDirectoryQueryTests(unittest.TestCase):
                 (7, "direct-report-7", "direct-report-7", "直属下级", "active", 1),
                 (8, "indirect-report", "indirect-report", "间接下级", "active", 7),
                 (9, "cross-team-report", "cross-team-report", "跨团队直属下级", "active", 1),
-                (10, "disabled-report", "disabled-report", "已禁用直属下级", "disabled", 1),
+                (10, "disabled-report", "disabled-report", "已禁用直属下级", "active", 1),
             ],
         )
         self.db.executemany(
             "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (?, ?, 100)",
             [(10, 7), (10, 8), (20, 9), (10, 10)],
         )
+        # 先以 active 状态加入团队，再禁用账号；既有成员关系保留供管理目录审查。
+        self.db.execute("UPDATE users SET status = 'disabled' WHERE id = 10")
         self.db.commit()
 
     def test_admin_user_directory_requires_global_read_permission_and_paginates_in_sql(self):

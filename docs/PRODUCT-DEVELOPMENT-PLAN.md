@@ -1080,3 +1080,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - 将归档项目可见性 SQLite 回归的 manager actor 改为仅具有 team:manage + active team membership、没有 project_members 或 project_leader 的账号 5。确保团队经理可见性来自 Team Scope，而不是同一用户兼任 project_leader 导致的假阳性。
 - 父团队归档后继续验证系统管理员能看到级联归档子项目，原团队经理因 Team Scope/member 撤销后看不到；该测试由 Worker Product CI 执行。
+
+### 10.63 2026-12-23 账号禁用目录测试按真实生命周期建立成员关系
+
+- Product Core Run `51276369101` 的 Rustfmt、product core unit tests、Product Core Clippy 通过；D1 事务回归步骤失败于 `test_organization_directory_queries.py` 两项用例，原因是测试直接插入 `status='disabled'` 用户的 active team_members。migration 0014 正确拒绝新建 disabled 用户的 active 成员关系。
+- 修复测试夹具：用户 10 先以 active 状态建立团队成员关系，再更新 users.status 为 disabled。这样保留了现有产品语义（禁用账号不会自动清空历史组织关系，管理目录仍可查询直属下级），同时不放宽“新建 active membership 只能关联 active/pending 账号”的生产约束。
+- 该修复仅修改 Python 测试和执行记录；重新触发 Product Core 与 Worker 全量验收。
