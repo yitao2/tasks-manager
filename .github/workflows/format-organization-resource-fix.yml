@@ -53,11 +53,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add crates/identity-application/src/organization_resource_lifecycle.rs crates/task-worker/src/organization_resource_repository.rs
+          git add crates/identity-application/src/organization_resource_lifecycle.rs crates/task-worker/src/organization_resource_repository.rs crates/task-worker/scripts/test-organization-resource-lifecycle.py
           if git diff --cached --quiet; then
             echo "Rust repository fixes are already committed; skipping an empty commit."
           else
-            git commit -m "fix: 修正团队恢复幂等与历史成员重入"
+            git commit -m "test: 补齐资源生命周期完整迁移回归"
             git push origin HEAD:refs/heads/feature/task-lifecycle-api
           fi
 

@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP_SOURCE = ROOT / "crates/identity-application/src/organization_resource_lifecycle.rs"
 REPOSITORY_SOURCE = ROOT / "crates/task-worker/src/organization_resource_repository.rs"
+LIFECYCLE_TEST = ROOT / "crates/task-worker/scripts/test-organization-resource-lifecycle.py"
 
 
 def replace_once(value: str, old: str, new: str, label: str) -> str:
@@ -149,6 +150,20 @@ repository_source = replace_or_already(
     new_project_archive,
     'project archive direct-row verification',
 )
+lifecycle_test = LIFECYCLE_TEST.read_text(encoding='utf-8')
+old_migration_count = """    if len(migration_files) != 14:
+        raise AssertionError(f"Expected 14 D1 migration files, found {len(migration_files)}")
+"""
+new_migration_count = """    if len(migration_files) != 15:
+        raise AssertionError(f"Expected 15 D1 migration files, found {len(migration_files)}")
+"""
+lifecycle_test = replace_or_already(
+    lifecycle_test,
+    old_migration_count,
+    new_migration_count,
+    'organization lifecycle migration count',
+)
+LIFECYCLE_TEST.write_text(lifecycle_test, encoding='utf-8')
 REPOSITORY_SOURCE.write_text(repository_source, encoding='utf-8')
 APP_SOURCE.write_text(app_source, encoding='utf-8')
-print("Replaced trigger-sensitive D1 meta.changes checks with guarded UPDATE ... RETURNING id for project and team archives.")
+print("Patched trigger-sensitive archive checks and aligned lifecycle regression with all 15 D1 migration files.")
