@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "crates/task-worker/src/organization_resource_repository.rs"
+APP_SOURCE = ROOT / "crates/identity-application/src/organization_resource_lifecycle.rs"
 
 
 def replace_once(value: str, old: str, new: str, label: str) -> str:
@@ -56,6 +57,17 @@ def add_changes_guard(method: str, result_count: int) -> str:
 
 
 source = SOURCE.read_text(encoding="utf-8")
+
+source = replace_once(
+    source,
+    """use teamwork_identity_application::organization_resource_lifecycle::{
+    OrganizationResourceRepository, OrganizationResourceRepositoryError,
+};""",
+    """use teamwork_identity_application::organization_resource_lifecycle::{
+    CreateProjectCommand, OrganizationResourceRepository, OrganizationResourceRepositoryError,
+};""",
+    "project creation command import",
+)
 
 for method_name, result_count in (
     ("update_team_atomic", 2),
@@ -119,5 +131,70 @@ def patch_team_restore(method: str) -> str:
 
 
 source = patch_method(source, "restore_team_atomic", patch_team_restore)
+
+def refactor_create_project(method: str) -> str:
+    old_signature = """    async fn create_project_atomic(
+        &mut self,
+        actor_id: i64,
+        team_id: i64,
+        project_key: &str,
+        name: &str,
+        description: Option<&str>,
+        initial_project_leader_id: Option<i64>,
+        now: i64,
+    ) -> Result<(), OrganizationResourceRepositoryError> {
+"""
+    new_signature = """    async fn create_project_atomic(
+        &mut self,
+        actor_id: i64,
+        command: CreateProjectCommand<'_>,
+        now: i64,
+    ) -> Result<(), OrganizationResourceRepositoryError> {
+        let CreateProjectCommand {
+            team_id,
+            project_key,
+            name,
+            description,
+            initial_project_leader_id,
+        } = command;
+"""
+    return replace_once(method, old_signature, new_signature, "create project command object")
+
+
+source = patch_method(source, "create_project_atomic", refactor_create_project)
+
+app_source = APP_SOURCE.read_text(encoding="utf-8")
+old_trait = """    async fn create_project_atomic(
+        &mut self,
+        actor_id: i64,
+        team_id: i64,
+        project_key: &str,
+        name: &str,
+        description: Option<&str>,
+        initial_project_leader_id: Option<i64>,
+        now: i64,
+    ) -> Result<(), OrganizationResourceRepositoryError>;
+"""
+new_trait = """    async fn create_project_atomic(
+        &mut self,
+        actor_id: i64,
+        command: CreateProjectCommand<'_>,
+        now: i64,
+    ) -> Result<(), OrganizationResourceRepositoryError>;
+"""
+app_source = replace_once(app_source, old_trait, new_trait, "create project repository port signature")
+old_call = """            .create_project_atomic(
+                actor_id,
+                command.team_id,
+                command.project_key,
+                command.name.trim(),
+                normalize_description(command.description),
+                command.initial_project_leader_id,
+                now,
+            )"""
+new_call = """            .create_project_atomic(actor_id, command, now)"""
+app_source = replace_once(app_source, old_call, new_call, "create project repository invocation")
+APP_SOURCE.write_text(app_source, encoding="utf-8")
+
 SOURCE.write_text(source, encoding="utf-8")
-print("Applied guarded organization resource update/archive/restore changes.")
+print("Applied guarded resource lifecycle fixes and command-based project repository API.")
