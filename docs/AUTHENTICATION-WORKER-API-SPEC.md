@@ -13,6 +13,7 @@
 - `SessionAuthenticationService`：校验 TokenHash、Session 撤销/过期、用户状态、认证版本和接口目的；pending 或 `force_password_reset=true` 的账号只能使用 `SessionPurpose::ChangePassword`。
 - `SessionLifecycleService` + D1 Adapter：已实现当前 Session 和用户全部活跃 Session 撤销，并在同一 D1 Batch 写入 `session.revoked` 审计。
 - `AccountCreationService` + `D1AccountCreationRepository`：已具备账号创建领域授权、初始凭据签发端口、用户/初始团队关系/角色/审计原子写入。
+- pending 账号创建语义：账号先以 `status=pending`、`force_password_reset=1` 创建；migration 0014 允许在同一 D1 Batch 预建其 active team membership 和层级角色。pending 用户仍只能通过 `SessionPurpose::ChangePassword`，不得调用 BusinessApi；首次改密成功并将账号激活后，已预建的团队关系才用于正常业务授权。已有 inactive membership 的重新加入仍要求用户 active，不因本次插入规则放宽而改变。
 - 已接入：正式 Worker `GET /api/auth/session`。它使用 `SessionPurpose::ChangePassword` 验证当前服务端 Cookie，允许 active 与 pending/强制改密 Session；随后从 D1 读取当前用户非敏感资料、账号状态和 Session 到期时间。返回 `ok/error/user/expires_at/next_action`，其中 `next_action` 为 `continue` 或 `change_password`；未认证返回 HTTP 401，身份存储不可用返回 HTTP 503。接口不返回 Token、TokenHash、凭据、权限明细，也不修改 Session。
 - 已接入：正式 Worker `POST /api/auth/logout`。使用 ChangePassword purpose 验证当前服务端 Session，通过 D1 Session 撤销与 `session.revoked` 审计的同一 Batch 完成登出，之后清理 Topcoat Cookie；无效/缺失 Session 幂等成功，认证或存储不可用时 fail closed。UI 顶部栏仅在 `GET /api/auth/session` 返回有效身份后显示登出入口。
 - 已接入：正式 Worker 管理员 `POST /api/admin/users/{user_id}/disable` 与 `/enable`。应用层和 D1 Batch 双重校验全局 `system:admin` 与最后 active system_admin 保护；状态更新、auth_version 递增、活跃 Session 撤销和 append-only 审计原子提交。管理员目录 UI 已提供确认后的操作；API 不暴露内部 auth_version 或 Token 数据。

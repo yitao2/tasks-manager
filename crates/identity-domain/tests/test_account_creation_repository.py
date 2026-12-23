@@ -246,6 +246,12 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
         self.assertEqual(created["status"], "pending")
         self.assertIsNone(created["manager_id"])
         self.assertEqual(created["force_password_reset"], 1)
+        # Pending accounts may hold a preassigned membership, but Session auth restricts them to ChangePassword.
+        membership = self.db.execute(
+            "SELECT status FROM team_members WHERE team_id = 10 AND user_id = ?",
+            (created_id,),
+        ).fetchone()
+        self.assertEqual(membership[0], "active")
         self.assertEqual(
             self.db.execute(
                 "SELECT COUNT(*) FROM user_roles WHERE user_id = ? AND role_id = ? AND scope_type = 'team' AND scope_id = 10 AND revoked_at IS NULL",
@@ -403,6 +409,34 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
                 """
             ).fetchone()[0],
             0,
+        )
+
+    def test_pending_account_membership_cannot_be_reactivated_before_account_activation(self):
+        created_id = self._create_account(
+            actor_id=1,
+            username="pending-manager-rejoin",
+            role_key="team_manager",
+            scope_role_key="team_manager",
+            audit_role_key="team_manager",
+            team_id=10,
+            manager_id=None,
+            parent_role="__system_admin_only__",
+            assign_permission="__system_admin_only__",
+        )
+        self.db.execute(
+            "UPDATE team_members SET status='inactive', left_at=300, left_by=1 "
+            "WHERE team_id=10 AND user_id=? AND status='active'",
+            (created_id,),
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE team_members SET status='active', joined_at=400, joined_by=1, "
+                "left_at=NULL, left_by=NULL WHERE team_id=10 AND user_id=? AND status='inactive'",
+                (created_id,),
+            )
+        self.assertEqual(
+            self.db.execute("SELECT status FROM users WHERE id=?", (created_id,)).fetchone()[0],
+            "pending",
         )
 
 

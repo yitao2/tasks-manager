@@ -1055,3 +1055,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 静态审查发现 `restore_team_atomic` 尚有需修复的正确性问题：普通 INSERT 无法重新加入历史 inactive 成员；恢复 UPDATE 变化为 0 时，后续 Batch 成员/角色 SQL 仍可继续执行，需用 `changes()=1` 串联并在客户端核对首条实际 changes 数。下一轮应补历史成员重入、重复/并发旧版本恢复、同一团队仅一名新经理有效授权等测试。
 - 本次执行环境没有 cargo/rustc/rustfmt，无法按仓库规定安全修改该 Rust 仓储；未伪称已格式化或提交 Rust 修复。Rust 修复继续排入 B1，其他 SQL/UI/测试/文档工作并行推进。
 - 远程 Cloudflare KDF、生产 D1、部署和公网仍保持各自独立授权门禁。
+
+### 10.58 2026-12-23 账号创建 D1 成员关系触发器兼容性修复
+
+- 审查 AccountCreationService 和 D1AccountCreationRepository 后发现：创建 SQL 插入 users.status='pending'，并在相同 D1 Batch 插入 active team_members；但 migration 0013 只允许 active 用户建立 active 团队成员关系，会导致账号创建事务回滚。这是与 KDF 选择无关的 D1 数据模型缺口。
+- 新增 migration 0014，将首次插入 team_members 的用户状态白名单改为 active/pending；disabled/archived 仍拒绝。重新加入已有 inactive membership 的触发器仍要求 user active，防止 pending 用户借 rejoin 路径恢复成员关系。
+- pending 账号在首次改密前由 SessionAuthenticationService 仅允许 ChangePassword purpose；没有 BusinessApi Session。预建成员与角色不会开放 pending 账号的业务访问；首次改密将状态激活后才允许正常使用。
+- 更新 test_account_creation_repository.py：覆盖 pending 创建后 active membership 预分配、pending 用户 rejoin 拒绝、既有逐级账号创建和审计 Batch 回滚。Worker Product CI 新增该 Python D1 仓储回归步骤。
+- 当前执行环境没有 Rustfmt 工具链，本次仅改 migration、Python 测试、CI workflow 和文档，没有修改 Rust 源码。最新 SHA 的 CI 结果仍待确认；账号创建 HTTP API、生产 KDF 和 Session 签发仍受独立门禁。

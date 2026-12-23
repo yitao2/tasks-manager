@@ -82,6 +82,8 @@ jobs:
         run: bash scripts/ui-smoke.sh
       - name: Test team/project archive, restore and D1 atomic rollback
         run: python3 scripts/test-organization-resource-lifecycle.py
+      - name: Verify pending-account team membership and D1 account creation Batch
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_creation_repository.py' -v
       - name: Apply all D1 migrations to a fresh local database
         run: npm run db:migrate:local
       - name: Verify local D1 migration ledger

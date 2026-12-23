@@ -644,3 +644,13 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 用户已明确选择归档方案 A；此前“等待 A/B 决策”的状态全部作废。
 - 恢复语义已冻结：团队恢复需同时指定新的 active team_manager 并重新建立其 team membership 与 team_manager role；团队恢复不级联恢复任何子项目；子项目独立恢复；恢复不恢复历史成员/角色/代理。
 - 当前唯一工作项：按已冻结规则完成 CRUD、迁移、API、UI、原子性和浏览器 E2E。此项不阻塞其他 WBS 工作。
+
+
+### BLK-034：pending 账号创建与团队成员触发器冲突（迁移修复已提交，CI 待验收）
+
+- 等级：B1（账号生命周期与组织数据一致性）。
+- 发现：`AccountCreationService` / `D1AccountCreationRepository` 明确创建 `status='pending'`、`force_password_reset=1` 的用户，并在同一个 D1 Batch 创建 active team_members 与团队角色；但 migration 0013 的 `team_members_require_active_resource_and_user` 插入触发器只允许 users.status='active'，所以真实账号创建 Batch 会在成员插入时回滚。现有 `test_account_creation_repository.py` 加载完整 migration 并执行这条真实 D1 SQL，能稳定重现该冲突。
+- 修复：新增 migration 0014，仅放宽首次 INSERT 的团队成员触发器，允许 active 或 pending 用户创建预先分配的 active team membership；disabled/archived 仍拒绝。重新加入已有 inactive membership 的 UPDATE 触发器仍要求 users.status='active'。
+- 安全边界：pending + force_password_reset 账号仍由 SessionAuthenticationService 限制为 `SessionPurpose::ChangePassword`；BusinessApi purpose 不可用。只有首次改密成功将用户状态激活后，预建成员关系和角色才能进入正常业务授权路径。不得通过把新账号提前设为 active 来绕过首次改密。
+- 测试：更新真实 D1 仓储 SQLite 回归，断言 pending 账号可在创建事务内获得预分配团队成员关系；移除该关系后，pending 用户不能通过 rejoin UPDATE 重新激活；同时保留层级账号创建、权限边界和审计失败整体回滚用例。Worker Product CI 已接入该测试文件。
+- 状态：migration / 回归 / CI 步骤已提交，尚待当前 SHA 的完整 Worker CI 验收；账号创建 HTTP API 与真实 KDF/Session 签发仍受 BLK-001/004/013 独立门禁。
