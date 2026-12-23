@@ -80,6 +80,8 @@ jobs:
         run: bash scripts/test-restore-d1-wrangler-local.sh
       - name: Smoke test Topcoat SSR routes and assets with local Wrangler
         run: bash scripts/ui-smoke.sh
+      - name: Test team/project archive, restore and D1 atomic rollback
+        run: python3 scripts/test-organization-resource-lifecycle.py
       - name: Apply all D1 migrations to a fresh local database
         run: npm run db:migrate:local
       - name: Verify local D1 migration ledger
