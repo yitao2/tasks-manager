@@ -74,11 +74,7 @@ pub trait OrganizationResourceRepository {
     async fn create_project_atomic(
         &mut self,
         actor_id: i64,
-        team_id: i64,
-        project_key: &str,
-        name: &str,
-        description: Option<&str>,
-        initial_project_leader_id: Option<i64>,
+        command: CreateProjectCommand<'_>,
         now: i64,
     ) -> Result<(), OrganizationResourceRepositoryError>;
 
@@ -345,15 +341,7 @@ where
             return Err(OrganizationResourceError::Forbidden);
         }
         self.resource_repository
-            .create_project_atomic(
-                actor_id,
-                command.team_id,
-                command.project_key,
-                command.name.trim(),
-                normalize_description(command.description),
-                command.initial_project_leader_id,
-                now,
-            )
+            .create_project_atomic(actor_id, command, now)
             .await
             .map_err(map_repository_error)
     }
