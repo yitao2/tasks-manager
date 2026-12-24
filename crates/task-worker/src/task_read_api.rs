@@ -69,6 +69,8 @@ pub struct TaskDetailView {
     pub created_at: i64,
     /// 最后更新时间。
     pub updated_at: i64,
+    /// 当前用户在该任务上的显式参与角色；普通读取授权用户为空。
+    pub collaboration_role: Option<String>,
 }
 
 /// 任务详情 API 响应。
@@ -110,6 +112,7 @@ struct TaskDetailRow {
     version: i64,
     created_at: i64,
     updated_at: i64,
+    collaboration_role: Option<String>,
 }
 
 impl From<TaskDetailRow> for TaskDetailView {
@@ -141,6 +144,7 @@ impl From<TaskDetailRow> for TaskDetailView {
             version: row.version,
             created_at: row.created_at,
             updated_at: row.updated_at,
+            collaboration_role: row.collaboration_role,
         }
     }
 }
