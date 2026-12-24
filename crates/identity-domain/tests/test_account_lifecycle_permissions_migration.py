@@ -35,7 +35,8 @@ class AccountLifecyclePermissionMigrationTests(unittest.TestCase):
                 'user:reset_password:all',
                 'user:update:team',
                 'user:disable:team',
-                'user:reset_password:team'
+                'user:reset_password:team',
+                'user:update:all'
             )
             ORDER BY id
             """
@@ -45,7 +46,7 @@ class AccountLifecyclePermissionMigrationTests(unittest.TestCase):
             for permission_key, (permission_id, scope_type) in EXPECTED_PERMISSIONS.items()
         ]
         self.assertEqual(rows, expected)
-        self.assertEqual(len({row[0] for row in rows}), 5)
+        self.assertEqual(len({row[0] for row in rows}), 6)
 
     def test_only_system_admin_receives_global_account_lifecycle_permissions(self):
         rows = self.db.execute(
