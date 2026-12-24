@@ -147,7 +147,10 @@ impl AccountCreationRepository for D1AccountCreationRepository<'_> {
             || account.display_name.chars().count() > 120
             || account.display_name.chars().any(char::is_control)
             || account.email.as_deref().is_some_and(|value| {
-                value.trim().is_empty() || value.len() > 320 || value.chars().any(char::is_control)
+                value.trim().is_empty()
+                    || value.trim() != value
+                    || value.len() > 320
+                    || value.chars().any(char::is_control)
             })
             || account.manager_id.is_some_and(|value| value <= 0)
             || account.team_id.is_some_and(|value| value <= 0)
