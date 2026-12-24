@@ -1193,3 +1193,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 对照 migration 0002/0005 后，账号管理设计文档补回已有的三层角色授予权限及其实际持有者：team_manager → team_supervisor、team_supervisor → team_leader、team_leader → team_member。
 - 这些是既有 RBAC 授权链，不属于 migration 0017 新增权限；新增的账号资料修改/禁用/重置团队权限仍默认未授予。
 - 本次仅修正文档权限矩阵，不改变数据库 grant 或 API 行为。
+
+
+
+### 10.74 2026-12-24 首次改密与管理员密码重置 D1 事务 SQL
+
+- 新增 5 条独立 SQL：用户自助/首次改密 guarded update、`password.changed` audit、管理员 reset guarded update、`password.reset` audit、统一旧 Session revoke。
+- 两条 credential update 均使用 expected auth_version 防止并发覆盖；自助改密只接受 pending/active 并将 pending 激活、force_password_reset 清零；管理员重置只接受 pending/active/disabled，不覆盖 archived。
+- 管理员重置 SQL 在 D1 内重新检查 active system_admin + `user:reset_password:all`，并保护最后一个 active system_admin；Session revoke 只在前一步 audit 成功后执行。
+- 新增 6 个 SQLite 回归，覆盖 pending 首次改密激活、Session 全撤销、版本冲突零副作用、disabled/archived 拒绝、显式管理员授权、最后管理员保护、审计失败事务回滚。
+- Worker CI 加入专项测试，Product Core 自动发现该测试。当前 SQL 已测试，但还没有正式 Worker Rust Adapter、KDF 验证器和 HTTP routes；不得将其标记为认证功能完成。

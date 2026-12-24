@@ -149,13 +149,14 @@ Migration `0017_account_lifecycle_permissions.sql` 已建立以下独立权限�
 3. 将用户状态设为 active、`force_password_reset=0`，更新 password_hash 并递增 auth_version。
 4. 撤销该用户全部旧 Session；若实现选择保留当前 Session，必须基于新 auth_version 原子创建新 Session 并轮换 Cookie，否则安全且简单的默认方案是撤销全部 Session 并要求用户重新登录。
 5. 写入 `password.changed` 密码变更审计。migration `0016_password_changed_audit.sql` 已扩展 audit_logs action CHECK，并将 `password.changed` / `password.reset` 设为 append-only；不得把两类事件静默混用或绕过约束。
-6. 所有状态、Session 撤销/重建、审计必须在一个 D1 Batch 事务内完成。
+6. 所有状态、Session 撤销/重建、审计必须在一个 D1 Batch 事务内完成。当前已新增可独立测试的 D1 SQL primitives：`auth_password_change_update.sql` → `auth_password_change_audit.sql` → `auth_revoke_all_sessions_after_credential_change.sql`。前一步未更新恰好一行时，后续 audit/revoke 通过 `changes()=1` 不执行。
 
 ### 5.2 管理员密码重置
 
 - 操作者由 BusinessApi Session 确定；目标用户必须在允许的授权 Scope 内。
 - 生成一次性高熵初始密码，按批准 KDF 生成哈希。
 - 在事务内更新 password_hash、设置 force_password_reset=true、递增 auth_version、撤销全部旧 Session、追加审计。
+- 当前已新增 `auth_admin_password_reset_update.sql` / `auth_admin_password_reset_audit.sql`，并复用 `auth_revoke_all_sessions_after_credential_change.sql`；SQL 层再次检查 active system_admin 与 `user:reset_password:all`，并阻止重置最后一个 active system_admin。以上 query 目前由 SQLite 回归验证，尚未接入正式 Worker Adapter/HTTP route。
 - 仅在持久化和审计成功后，将初始密码一次性返回给有权操作者；不得在后续列表或详情中再次展示。
 - 必须保护最后一个 active system_admin；普通管理者不能因具有账号创建权限就自动获得重置权限。
 
