@@ -29,7 +29,7 @@ fn render_page(
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
-                if active == "my-tasks" || active == "work-logs" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" || active == "admin-users" || active == "admin-settings" {
+                if active == "my-tasks" || active == "work-logs" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" || active == "admin-users" || active == "admin-settings" || active == "login" || active == "change-password" {
                     <script type="module" src=(TASKS_JS)></script>
                 }
                 topcoat::runtime::script()
@@ -170,7 +170,45 @@ fn render_page(
                             <h2>(title)</h2>
                             <p>(description)</p>
                         </section>
-                        if active == "dashboard" {
+                        if active == "login" {
+                            <section class="detail-card auth-panel">
+                                <h2>"登录 TeamWork"</h2>
+                                <p class="directory-hint">"请输入管理员创建的公司账号。系统不开放公开注册。"</p>
+                                <form id="login-form" class="task-create-form">
+                                    <label class="task-form-field">
+                                        <span>"登录用户名"</span>
+                                        <input id="login-username" name="username" type="text" maxlength="128" autocomplete="username" required="required">
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"密码"</span>
+                                        <input id="login-password" name="password" type="password" maxlength="1024" autocomplete="current-password" required="required">
+                                    </label>
+                                    <button id="login-submit" type="submit">"登录"</button>
+                                </form>
+                                <p id="login-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                            </section>
+                        } else if active == "change-password" {
+                            <section class="detail-card auth-panel">
+                                <h2>"首次登录 / 修改密码"</h2>
+                                <p class="directory-hint">"首次登录、管理员重置密码后必须修改密码。修改成功后所有旧会话将失效，需要重新登录。"</p>
+                                <form id="change-password-form" class="task-create-form">
+                                    <label class="task-form-field">
+                                        <span>"当前密码 / 初始密码"</span>
+                                        <input id="change-password-current" name="current_password" type="password" maxlength="1024" autocomplete="current-password" required="required">
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"新密码（至少 12 字节）"</span>
+                                        <input id="change-password-new" name="new_password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required="required">
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"确认新密码"</span>
+                                        <input id="change-password-confirm" name="confirm_password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required="required">
+                                    </label>
+                                    <button id="change-password-submit" type="submit">"保存新密码"</button>
+                                </form>
+                                <p id="change-password-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                            </section>
+                        } else if active == "dashboard" {
                             <section class="metric-grid" id="dashboard-metrics" aria-label="个人任务统计">
                                 <article class="metric-card">
                                     <div class="metric-label">"任务总数"</div>
@@ -939,6 +977,30 @@ pub async fn reports(cx: &Cx) -> Result<impl View> {
         "统计分析",
         "汇总个人、团队与项目进度；时间趋势和逾期指标将在业务时区口径冻结后接入。",
         "reports",
+        None,
+    ))
+}
+
+/// 管理员创建账号后的登录入口；不提供公开注册。
+#[page("/login")]
+pub async fn login_page(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(
+        cx,
+        "登录",
+        "使用管理员创建的公司账号进入 TeamWork。",
+        "login",
+        None,
+    ))
+}
+
+/// 首次登录、管理员重置后的强制改密与用户主动修改密码页面。
+#[page("/change-password")]
+pub async fn change_password_page(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(
+        cx,
+        "修改密码",
+        "完成密码修改后需要重新登录。",
+        "change-password",
         None,
     ))
 }
