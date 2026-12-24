@@ -667,6 +667,10 @@ fn render_page(
                                             <span>"所属团队"</span>
                                             <select id="account-create-team"></select>
                                         </label>
+                                        <label id="account-create-manager-field" class="task-form-field" hidden="hidden">
+                                            <span>"直属上级（仅系统管理员可指定）"</span>
+                                            <select id="account-create-manager"></select>
+                                        </label>
                                         <label class="task-form-field">
                                             <span>"账号角色"</span>
                                             <select id="account-create-role" required="required">
