@@ -1532,4 +1532,4 @@ Commit message：
 - 组织/RBAC/审计迁移回归总计 140 项通过；新增 `test_manager_user_detail_scope.py` 的 8 项用例全部通过，包括有效直属下级、非直属、target disabled、双方成员关系移除、actor disabled、权限撤销和团队归档。
 - `a296ebc` 的 Worker Run `51567606990` 在 `cargo-audit` 安装阶段被后续 main push 取消；其后 browser smoke、账号/权限 SQL、fresh D1 migrations/ledger 均为 skipped，不计入 Worker 通过证据。
 - 静态审查另外发现账号详情按钮回调引用未传入的 `scopeType`，导致按钮点击 ReferenceError。已在 `4501281` 给 `renderUserDirectoryTable` 增加明确 `directoryScope` 参数，并从 `loadAccountDirectory(scopeType)` 传递 `admin/manager`。
-- 最新 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 的 Product Core Run `51568058982` 与 Product Worker Run `51568059003` 正在执行；只有 Worker Chromium 账号详情旅程和后续 D1 migrations/ledger 全部完成，才关闭 UI 详情相关待测项。
+- 最新 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 的 Product Core Run `51568058982` 已全量通过（13/13 steps，含 8 项 manager detail scope SQL 和 140 项组织/RBAC/审计 migration 回归）；Product Worker Run `51568059003` 仍在 cargo-audit 步骤，前置 Rustfmt/Wasm/Clippy 已通过。只有 Worker Chromium 账号详情旅程和后续 D1 migrations/ledger 全部完成，才关闭 UI 详情相关待测项。

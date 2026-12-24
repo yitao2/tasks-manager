@@ -137,6 +137,7 @@
 ## 3. 测试结果记录
 
 | 批次 | 代码 SHA | CI / Run | 覆盖范围 | 结果 | 关闭提交 |
+| Product Core 最新主线验收 | `45012816d0362915db6d16bed9f7247e9d89a608` | Product Core `51568058982` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations（含 manager detail scope 8 项测试） | **全量通过，13/13 步骤成功** | `4501281` |
 | Product Core 账号详情 Scope 回归 | `a296ebc55c8a20079ee7e78d63aa3b428407b24f` | Product Core `51567606945` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计迁移（含 `manager_user_detail_scope.sql` 8 项用例） | **全量通过；D1 migration 测试 140 项通过** | `a296ebc` |
 |---|---|---|---|---|---|
 | Product Core 全量验收 | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Core `51558550910` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations | **全量通过** | `c2a1c38` |
