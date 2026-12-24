@@ -71,7 +71,8 @@ impl PasswordChangeCredentialRepository for D1PasswordChangeRepository<'_> {
         row.map(|row| {
             let status = parse_changeable_status(&row.status)
                 .ok_or(PasswordChangeCredentialError::Unavailable)?;
-            if row.user_id != user_id || row.auth_version < 0 || row.password_hash.trim().is_empty() {
+            if row.user_id != user_id || row.auth_version < 0 || row.password_hash.trim().is_empty()
+            {
                 return Err(PasswordChangeCredentialError::Unavailable);
             }
 

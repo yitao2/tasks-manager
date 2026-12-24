@@ -1,8 +1,6 @@
 //! 首个系统管理员初始化用例。
 
-use crate::account_creation::{
-    CredentialIssueError, InitialCredential, InitialCredentialIssuer,
-};
+use crate::account_creation::{CredentialIssueError, InitialCredential, InitialCredentialIssuer};
 
 /// 首个管理员初始化仓储错误。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -157,7 +155,9 @@ where
 
 fn map_repository_error(error: AdminBootstrapRepositoryError) -> AdminBootstrapError {
     match error {
-        AdminBootstrapRepositoryError::AlreadyInitialized => AdminBootstrapError::AlreadyInitialized,
+        AdminBootstrapRepositoryError::AlreadyInitialized => {
+            AdminBootstrapError::AlreadyInitialized
+        }
         AdminBootstrapRepositoryError::Unavailable => AdminBootstrapError::StorageUnavailable,
     }
 }
@@ -258,8 +258,14 @@ mod tests {
         assert_eq!(result.username, "First.Admin");
         assert_eq!(result.display_name, "首位管理员");
         assert_eq!(result.initial_password, "one-time-test-password");
-        assert_eq!(service.repository.saved_username.borrow().as_deref(), Some("First.Admin"));
-        assert_eq!(service.repository.saved_hash.borrow().as_deref(), Some("versioned-test-hash"));
+        assert_eq!(
+            service.repository.saved_username.borrow().as_deref(),
+            Some("First.Admin")
+        );
+        assert_eq!(
+            service.repository.saved_hash.borrow().as_deref(),
+            Some("versioned-test-hash")
+        );
         assert_eq!(service.repository.calls.get(), 1);
         assert_eq!(service.credential_issuer.calls.get(), 1);
     }

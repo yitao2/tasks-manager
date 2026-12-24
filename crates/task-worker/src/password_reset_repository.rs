@@ -142,13 +142,7 @@ impl PasswordResetRepository for D1PasswordResetRepository<'_> {
             .prepare(include_str!(
                 "../../identity-domain/queries/auth_admin_password_reset_update.sql"
             ))
-            .bind_refs([
-                &password_hash,
-                &now,
-                &target,
-                &expected_version,
-                &actor,
-            ])
+            .bind_refs([&password_hash, &now, &target, &expected_version, &actor])
             .map_err(|_| PasswordResetRepositoryError::Unavailable)?;
 
         // 只有密码更新成功才写入 append-only 审计。

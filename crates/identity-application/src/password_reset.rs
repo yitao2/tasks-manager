@@ -1,6 +1,6 @@
 //! 管理员重置账号密码的应用服务。
 
-use crate::account_creation::{CredentialIssueError, InitialCredential, InitialCredentialIssuer};
+use crate::account_creation::{CredentialIssueError, InitialCredentialIssuer};
 use teamwork_identity_domain::UserStatus;
 
 /// 管理员重置密码前读取的目标账号快照。
@@ -173,6 +173,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::account_creation::InitialCredential;
     use std::{
         cell::{Cell, RefCell},
         future::Future,
