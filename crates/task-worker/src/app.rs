@@ -964,3 +964,6 @@ pub async fn create_task(
         }),
     ))
 }
+/// 系统管理员账号资料更新 API。
+#[path = "account_profile_api.rs"]
+pub mod account_profile_api;
