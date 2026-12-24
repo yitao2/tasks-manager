@@ -157,16 +157,16 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 `POST /api/auth/change-password` 必须使用 ChangePassword Session；请求至少包含 `current_password` 与 `new_password`。服务端重新验证当前密码，并校验新密码长度/输入上限和密码策略，然后：
 
 1. 新密码至少 12 字节且不超过 1,024 字节；Application Service 和 Worker HTTP Handler 必须使用相同边界，不依赖前端限制。
-2. 使用当前批准 KDF 和新随机 salt 派生新哈希。
-2. 以用户当前 auth_version/status/force_password_reset 为条件执行更新，防止并发重置覆盖。
-3. 将用户状态设为 active、`force_password_reset=0`，更新 password_hash 并递增 auth_version。
-4. 撤销该用户全部旧 Session；若实现选择保留当前 Session，必须基于新 auth_version 原子创建新 Session 并轮换 Cookie，否则安全且简单的默认方案是撤销全部 Session 并要求用户重新登录。
-5. 写入 `password.changed` 密码变更审计。migration `0016_password_changed_audit.sql` 已扩展 audit_logs action CHECK，并将 `password.changed` / `password.reset` 设为 append-only；不得把两类事件静默混用或绕过约束。
-6. 所有状态、Session 撤销/重建、审计必须在一个 D1 Batch 事务内完成。当前已新增可独立测试的 D1 SQL primitives：`auth_password_change_update.sql` → `auth_password_change_audit.sql` → `auth_revoke_all_sessions_after_credential_change.sql`。前一步未更新恰好一行时，后续 audit/revoke 通过 `changes()=1` 不执行。
+2. 只有在 BLK-001/013 关闭并批准算法后，才使用批准 KDF 和新随机 salt 派生新哈希。
+3. 以用户当前 auth_version/status/force_password_reset 为条件执行更新，防止并发重置覆盖。
+4. 将用户状态设为 active、`force_password_reset=0`，更新 password_hash 并递增 auth_version。
+5. 撤销该用户全部旧 Session；当前实现采用撤销全部旧 Session 并要求用户重新登录。
+6. 写入 `password.changed` 密码变更审计。migration `0016_password_changed_audit.sql` 已扩展 audit_logs action CHECK，并将 `password.changed` / `password.reset` 设为 append-only；不得把两类事件静默混用或绕过约束。
+7. 所有状态、Session 撤销、审计必须在一个 D1 Batch 中完成。当前 D1 SQL 顺序为 `auth_password_change_update.sql` → `auth_password_change_audit.sql` → `auth_revoke_all_sessions_after_credential_change.sql`；前一步未更新恰好一行时，后续 audit/revoke 通过 `changes()=1` 不执行。
 
 ### 5.2 管理员密码重置
 
-- 操作者由 BusinessApi Session 确定；目标用户必须在允许的授权 Scope 内。
+- 操作者由 BusinessApi Session 确定；当前仅开放全局 system_admin + `user:reset_password:all`，team-scope `user:reset_password:team` 尚未授予角色，也没有开放团队重置路由。
 - 生成一次性高熵初始密码，按批准 KDF 生成哈希。
 - 在事务内更新 password_hash、设置 force_password_reset=true、递增 auth_version、撤销全部旧 Session、追加审计。
 - 当前正式 Worker 已接入 `POST /api/admin/users/{user_id}/reset-password`、`PasswordResetService` 和 `D1PasswordResetRepository`；SQL 层再次检查 active system_admin 与 `user:reset_password:all`，并阻止重置最后一个 active system_admin。D1 update、`password.reset` audit 和旧 Session 撤销在同一 D1 Batch；本轮 Worker/Chromium/D1 全链路尚待集中验收，生产 KDF Gate 阻止实际签发。
