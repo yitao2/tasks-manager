@@ -1393,3 +1393,11 @@ Commit message：
 - 新增 `/setup` 页面，提供一次性令牌、管理员登录名/显示名/邮箱输入和一次性密码显示/复制。成功后建议立即移除 Worker Secret；数据库已有任意账号即永久关闭初始化。
 - 生产 KDF 尚未批准，`WorkerKdfGate` 会使凭据签发 fail closed；因此目前不可能通过此入口创建真实管理员，也不允许手工弱哈希初始化。
 - 初始化测试要求已加入 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`：错误/缺失 Secret、HMAC、并发 bootstrap、空库 guard、角色/审计 atomic rollback、重复调用和首次改密；当前尚未统一测试。
+
+
+### 10.67 2026-12-24 OriginPolicy 与敏感动态响应缓存控制
+
+- 正式 Worker Router 显式注册 Topcoat 0.9.0 `OriginPolicy::new()`，不信任任何第三方 Origin，也不为登录/bootstrap/账号管理写接口配置豁免。
+- Topcoat 默认拒绝不受信任的浏览器状态变更来源，same-origin 与直接导航通过；没有 Origin 和 Fetch Metadata 的非浏览器请求按默认策略放行，仍必须通过应用层 Session/RBAC 校验。
+- Worker SecurityHeaders 为动态 HTML/API 响应增加 `Cache-Control: no-store`，静态 Assets 保持 `public/_headers` 的独立响应策略。
+- 待补测试已写入 `AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`，覆盖跨站写操作、同源、Sec-Fetch-Site、无 Origin/Fetch Metadata、WebSocket Origin 和缓存头。
