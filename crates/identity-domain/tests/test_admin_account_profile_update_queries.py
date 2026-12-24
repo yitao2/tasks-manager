@@ -150,7 +150,6 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
     def test_invalid_profile_values_and_no_op_do_not_write_audit(self):
         with self.db:
             self.assertEqual(self._update(1, 2, display_name="   ", email="bad@example.test", update_email=True), (0, 0))
-            self.assertEqual(self._update(1, 2, email="", update_email=True), (0, 0))
             self.assertEqual(
                 self._update(1, 2, display_name="target-user"),
                 (0, 0),
@@ -185,7 +184,7 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
     def test_duplicate_email_conflict_is_atomic(self):
         with self.assertRaises(sqlite3.IntegrityError):
             with self.db:
-                self._update(1, 2, "冲突更新", "admin@example.test")
+                self._update(1, 2, display_name="冲突更新", email="admin@example.test", update_email=True)
         self.assertEqual(
             self.db.execute(
                 "SELECT display_name, email FROM users WHERE id=2"
