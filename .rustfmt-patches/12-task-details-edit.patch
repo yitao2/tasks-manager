@@ -1,7 +1,7 @@
 diff --git a/crates/task-application/src/lib.rs b/crates/task-application/src/lib.rs
 --- a/crates/task-application/src/lib.rs
 +++ b/crates/task-application/src/lib.rs
-@@ -7,6 +7,8 @@
+@@ -7,5 +7,7 @@
  /// 任务创建用例及授权、持久化端口。
  pub mod creation;
 +/// 任务字段编辑用例及授权、持久化端口。
