@@ -3368,6 +3368,7 @@ if (adminManagement) {
     canResetPassword = false,
     canViewDetail = false,
     detailRequiresActive = false,
+    directoryScope = "admin",
   ) {
     let table = append ? container.querySelector("table") : null;
     if (!table) {
@@ -3438,7 +3439,7 @@ if (adminManagement) {
           button.className = "directory-action account-detail-open-button";
           button.textContent = "查看详情";
           button.addEventListener("click", () => {
-            void toggleAccountDetail(user, row, button, scopeType);
+            void toggleAccountDetail(user, row, button, directoryScope);
           });
           cell.append(button);
         }
@@ -3910,6 +3911,7 @@ if (adminManagement) {
           ? hasDirectGlobalPermission("user:read:all")
           : permissionFor("user:read:team", "team", Number(managerUserDirectoryTeam.value)),
         scopeType === "manager",
+        scopeType,
       );
       const nextCursor = Number(result.next_cursor_id);
       controls.setNextCursor(

@@ -1517,3 +1517,10 @@ Commit message：
 - Product Core Run `51566836654` 在新增的 `test_manager_user_detail_scope.py` 中仅剩 `test_non_direct_report_is_not_authorized` 一项失败；原因是测试将“其他上级”用户 3 设置为用户 2 的下级，再把用户 2 的 manager_id 改为 3，形成组织关系环，触发数据库正确的 `manager relationship cannot create a cycle` 保护器。
 - 已将用户 3 修正为顶层账号（`manager_id=NULL`），再把目标用户切换到用户 3 时不形成环；该用例只验证用户 2 不再是操作者 1 的直属下级。
 - 本次修复不改动组织关系触发器、生产 SQL 或预期权限结果；其余 139 项 D1 migration 用例已通过。修复后的当前 SHA 需重新执行完整 Core/Worker。
+
+
+## 2026-12-24 修复账号详情 UI Scope 参数未传递
+
+- 静态审查发现 `renderUserDirectoryTable` 的按钮回调引用了未在其词法作用域声明的 `scopeType`，导致点击管理员或团队管理者的“查看详情”会在发请求前触发 ReferenceError。
+- 修复：渲染函数新增明确的 `directoryScope` 参数；`loadAccountDirectory(scopeType)` 调用时显式传入 `admin/manager`，详情按钮按该参数构造对应 API 路径。
+- 已在认证测试台账新增参数作用域检查；管理员与团队管理者的真实 Chromium 点击用例将通过当前 Worker 流水线验证。

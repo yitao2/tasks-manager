@@ -30,7 +30,7 @@
 - **本人工作进展：** `/work-logs`、`POST /api/work-logs/query` 已接入 main；以 Session actor 为身份来源，按作者、有效成员关系与资源 Scope 过滤，拒绝伪造 `user_id`。
 - **登录与账号生命周期：** 正式 Worker 已接入登录、Session 查询/登出、首次/主动改密、管理员密码重置、管理员/团队管理者创建账号 API；Topcoat 登录/改密页、账号创建表单、管理员重置按钮、一次性密码显示/复制及 Session 驱动导航已接线。账号创建支持管理员选择有效直属上级；团队管理者仅创建自己负责团队中的直属下一层级。**生产 PasswordVerifier/KDF 仍为 fail-closed `WorkerKdfGate`，因此真实登录、初始凭据创建、改密和重置目前均不可用，登录入口不开放。**
 - **首个系统管理员初始化：** 已接入 `POST /api/auth/bootstrap` 与 `/setup` 页面；通过 `AUTH_BOOTSTRAP_TOKEN` Worker Secret + HMAC Header 校验，仅空 users 表可原子创建 pending 首位管理员、global system_admin 角色和初始化审计；首次登录强制改密。KDF Gate 未关闭前仍不会实际写入账号。
-- **管理员账号详情：** 已接入 `GET /api/admin/users/{user_id}` 和账号目录详情展开；限全局 `user:read:all`，展示基础资料、团队/项目成员关系及角色历史，不返回凭据或 Session。当前 SHA 的 API/浏览器验收待补。
+- **管理员账号详情：** 已接入 `GET /api/admin/users/{user_id}` 和账号目录详情展开；限全局 `user:read:all`，展示基础资料、团队/项目成员关系及角色历史，不返回凭据或 Session。当前 SHA 的 API/浏览器验收待补。 2026-12-24 修复 UI 表格回调未接收 `scopeType` 导致点击详情 ReferenceError 的问题；现在 `admin/manager` Scope 显式由目录加载函数传入，待 Chromium E2E 验证。
 - **团队管理者直属下级详情：** 已接入 `GET /api/manager/users/{user_id}?team_id=...`；只允许当前有权限团队内的直属 active 下级，响应隐藏邮箱、global role 和其他团队/项目关系。2026-12-24 进一步收紧：基础查询拒绝 disabled/archived target；团队/项目/角色多次读取完成后，通过共享 SQL 再次验证 actor/target active、直属关系、双方成员关系和 user:read:team，避免权限在多次查询期间撤销后仍返回资料。管理员详情也在响应前重新检查全局权限。多角色 Chromium 与 SQLite 回归已加入当前验收队列，尚待 Worker/Core CI 通过。
 - **KDF 生产门禁：** 正式 Worker 仍使用 fail-closed `WorkerKdfGate`。另有隔离的 Web Crypto PBKDF2-HMAC-SHA256 候选实现（固定 600,000 iterations）用于后续评估，尚未启用、尚未选型；Workers Free 真实 CPU/内存/并发证据和算法批准仍然阻塞真实登录/凭据操作。
 - **Session 轮换：** 当前正式 Worker 实现 30 天绝对过期、TokenHash 持久化、认证校验、登出/批量撤销与 auth_version 失效；原地轮换和并发 Cookie 语义尚未实现，登记为 BLK-037，推荐 V1 采用固定有效期、到期重新登录。

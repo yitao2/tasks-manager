@@ -17,3 +17,6 @@ source: this-main-commit
 
 account-detail-fixture-fix-2: rerun full manager account detail API/UI and SQLite scope acceptance after hierarchy fixture correction
 source: this-main-commit
+
+account-detail-ui-scope: Chromium clicks administrator and manager detail buttons, verifies correct scoped API endpoints and visible detail sections
+source: this-main-commit
