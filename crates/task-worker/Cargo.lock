@@ -1268,13 +1268,12 @@ version = "0.1.0"
 name = "teamwork-worker"
 version = "0.1.0"
 dependencies = [
- "wasm-bindgen-futures",
- "subtle",
- "js-sys",
  "hmac",
- "sha2 0.10.9",
+ "js-sys",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
+ "subtle",
  "teamwork-identity-application",
  "teamwork-identity-domain",
  "teamwork-task-application",
@@ -1282,6 +1281,7 @@ dependencies = [
  "topcoat",
  "topcoat-cloudflare",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-time",
  "worker",
 ]
