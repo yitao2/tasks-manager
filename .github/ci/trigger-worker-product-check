@@ -1,9 +1,10 @@
-worker-product-check: verify task creation/edit/progress/status/collaborator APIs, task detail UI, manager/assignee RBAC and audit atomicity
-collaborator-ui: exercise add, role update, remove, eligible team/project candidates, stale membership rejection, and cross-user 403 in Chromium
-work-logs: verify author isolation, team/project Scope, strict request DTO, and stable cursor pagination
+worker-product-check: validate latest mainline task collaborator API and browser UI journey
+collaborator-ui: Chromium adds observer, changes observer to collaborator, removes collaborator, and verifies empty state after refresh
+collaborator-rbac: API smoke rejects regular member reads/writes and verifies D1 audit events plus transactional membership Scope recheck
+task-lifecycle: create, edit, status, progress, review, reopen, notifications, stale-version conflict and audit history
+work-logs: author isolation, active team/project Scope, strict request DTO and stable cursor pagination
 security-headers: verify six headers on SSR, API, 403, 404 and static assets without duplicates
 backup-restore: real Age encryption plus isolated Wrangler local D1 export/restore/read-back
 database: apply every migration to a fresh local D1 database and verify migration ledger
-source: 22d8b450cc45659df42016c88491adfc26186a69
-manual validation trigger: latest mainline task collaborator API/UI and RBAC audit regression
-manual validation trigger: verify task field edit and collaborator query/add/remove RBAC UI API D1 audit smoke
+source: 35a1e96b7ccef20224821a631ad542b2f4a84756
+manual validation trigger: task collaborator browser end-to-end verification
