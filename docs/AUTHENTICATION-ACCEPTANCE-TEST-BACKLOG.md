@@ -130,10 +130,11 @@
 | 批次 | 代码 SHA | CI / Run | 覆盖范围 | 结果 | 关闭提交 |
 |---|---|---|---|---|---|
 | Product Core 全量验收 | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Core `51558550910` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations | **全量通过** | `c2a1c38` |
-| Product Worker 旧 SHA | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Worker `51558555500` | Rustfmt、Wasm、Clippy、cargo/npm audit、备份恢复、Topcoat build、SSR/Chromium smoke | **部分通过；第 23 步通知未读数量 DOM 等待超时**。步骤 24 之后的账号 D1 用例与 fresh migration ledger 未执行 | — |
-| 通知浏览器 smoke 诊断修复 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Product Worker `51561245929` | 同一 Session 下的通知列表/未读 API 一致性、DOM 显示诊断；后续完整 Worker 检查 | Rustfmt、Wasm build、Wasm Clippy **通过**；当前 cargo-audit 安装中，SSR smoke 尚未重跑 | — |
+| Product Worker 旧 SHA | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Worker `51558555500` | Rustfmt、Wasm、Clippy、cargo/npm audit、备份恢复、Topcoat build、SSR/Chromium smoke | **部分通过；第 23 步通知页未读数字等待失败**，该轮后续账号 D1 用例与 fresh migration ledger 未执行 | — |
+| 通知 API/UI 诊断运行 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Product Worker `51561245929` | 同管理员 Session 的通知列表、未读数量和 DOM 显示 | **测试断言发现范围错误**：列表有 4 条真实未读通知，包含目标 fixture 两条和前置 smoke 任务两条；API 正确。后续 D1 用例与 migration ledger 未执行 | — |
+| 通知 fixture 范围修复 | `b47561ded4617456f2551165841e07de8aa830dd` | Product Worker `51563141465` | fixture task_id 的通知类型/已读隔离、动态未读基线、页面单条/批量已读 | 已触发并排队，尚未执行 | — |
 | 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID 82 重复分配修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
-| 认证 API / UI / D1 集中验收 | 当前 Worker 诊断 SHA `f44fc430f4ece25bed6aac1748e19441746ab9da` | Worker `51561245929` | API、事务、浏览器、fresh D1 migrations | 进行中；所有未通过/未运行项仍按本文复选清单跟踪 | — |
+| 认证 API / UI / D1 集中验收 | 当前 Worker SHA `b47561ded4617456f2551165841e07de8aa830dd` | Worker `51563141465` | API、事务、浏览器、fresh D1 migrations | 进行中；所有未通过/未运行项仍按本文复选清单跟踪 | — |
 
 ## 4. 关闭规则
 

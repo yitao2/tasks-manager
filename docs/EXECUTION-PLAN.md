@@ -1476,3 +1476,11 @@ Commit message：
 - 当前已将浏览器测试改为先从同一管理员 Session 读取通知列表和未读数量 API，断言两个 TaskEvent 通知均未读、API 数量与列表一致，再等待 DOM 与 API 数量一致；超时时输出显示值、页面加载状态、page errors 和 API 响应。提交 `f44fc430f4ece25bed6aac1748e19441746ab9da`，Worker Run `51561245929` 已触发。
 - 新 Worker Run `51561245929` 当前已通过 Rustfmt、Wasm build、Wasm Clippy；截至本次记录，正在安装 cargo-audit，通知浏览器 smoke 尚未重新执行。
 - 该问题目前归类为 B2 测试/浏览器集成问题，不构成新的产品决策或远程授权阻塞；继续修复直到 smoke 和后续 D1 用例通过。
+
+
+### 10.77 2026-12-24 通知 Chromium 测试范围修复
+
+- Worker Run `51561245929` 对 SHA `f44fc430f4ece25bed6aac1748e19441746ab9da` 的通知 API 返回 4 条管理员通知，全部未读：专用通知 fixture 任务 `910000101` 有 `task_progress_updated` 与 `task_blocked` 两条；此前 smoke 流程创建的任务 `940000103` 另有两条对应事件通知。
+- API 的 recipient_id 过滤和未读数量结果正确；原浏览器测试误将管理员整个通知列表固定断言为 2，属于测试范围错误，不是重复发送或通知服务缺陷。
+- 提交 `b47561ded4617456f2551165841e07de8aa830dd` 将断言改为按专用 fixture task_id 检查两种事件类型，未读总数以同一管理员 Session 的 API 动态结果为基线；单条标记后减少 1，全部标记后归零。列表显示数量按 API 列表和页面 limit 20 比较。
+- Product Worker Run `51563141465` 已在当前代码 SHA 排队。只有通知 Chromium 旅程和其后的账号/权限 D1、fresh D1 migration ledger 全部成功，才能关闭本轮 Worker 验收。
