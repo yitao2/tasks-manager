@@ -1627,8 +1627,176 @@ if (taskDetail) {
           statusButton.disabled = false;
         }
       });
+
       statusPanel.append(statusHeading, statusMessage, statusForm);
       taskDetail.insertBefore(statusPanel, taskDetail.querySelector(".detail-columns"));
+
+      // 管理者和团队任务管理者可以编辑任务字段；所有写入仍由服务端 RBAC 复核。
+      taskDetail.querySelector("#task-edit-panel")?.remove();
+      if (canManageTeam) {
+        const editPanel = document.createElement("section");
+        editPanel.className = "detail-card task-progress-panel";
+        editPanel.id = "task-edit-panel";
+        const editHeading = document.createElement("h2");
+        editHeading.textContent = "编辑任务";
+        const editMessage = document.createElement("p");
+        editMessage.className = "dashboard-message";
+        editMessage.setAttribute("role", "status");
+        editMessage.setAttribute("aria-live", "polite");
+        editMessage.textContent = "修改后会检查任务版本，并记录任务审计。";
+        const editForm = document.createElement("form");
+        editForm.className = "task-create-form";
+        const addEditField = (labelText, control) => {
+          const wrapper = document.createElement("label");
+          wrapper.className = "task-form-field";
+          const caption = document.createElement("span");
+          caption.textContent = labelText;
+          wrapper.append(caption, control);
+          editForm.append(wrapper);
+        };
+
+        const editTitle = document.createElement("input");
+        editTitle.type = "text";
+        editTitle.name = "title";
+        editTitle.required = true;
+        editTitle.maxLength = 200;
+        editTitle.value = task.title;
+        addEditField("任务标题", editTitle);
+
+        const editDescription = document.createElement("textarea");
+        editDescription.name = "description";
+        editDescription.rows = 3;
+        editDescription.maxLength = 10000;
+        editDescription.value = task.description ?? "";
+        addEditField("任务描述", editDescription);
+
+        const editPriority = document.createElement("select");
+        editPriority.name = "priority";
+        for (const [value, label] of [
+          ["urgent", "紧急"], ["high", "高"], ["normal", "普通"], ["low", "低"],
+        ]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          option.selected = value === task.priority;
+          editPriority.append(option);
+        }
+        addEditField("优先级", editPriority);
+
+        const editStartDate = document.createElement("input");
+        editStartDate.type = "date";
+        editStartDate.name = "start_date";
+        editStartDate.value = task.start_date ?? "";
+        addEditField("开始日期", editStartDate);
+
+        const editDueDate = document.createElement("input");
+        editDueDate.type = "date";
+        editDueDate.name = "due_date";
+        editDueDate.value = task.due_date ?? "";
+        addEditField("截止日期", editDueDate);
+
+        const editEstimate = document.createElement("input");
+        editEstimate.type = "number";
+        editEstimate.name = "estimate_minutes";
+        editEstimate.min = "1";
+        editEstimate.step = "1";
+        editEstimate.value = task.estimate_minutes == null ? "" : String(task.estimate_minutes);
+        addEditField("预计工时（分钟）", editEstimate);
+
+        const editAssignee = document.createElement("select");
+        editAssignee.name = "assignee_id";
+        let members = [];
+        try {
+          const teamResult = await getTaskJson(
+            `/api/teams/${encodeURIComponent(task.team_id)}/members`,
+          );
+          members = Array.isArray(teamResult.members) ? teamResult.members : [];
+          if (task.project_id != null) {
+            const projectResult = await getTaskJson(
+              `/api/projects/${encodeURIComponent(task.project_id)}/members`,
+            );
+            const projectIds = new Set(
+              (Array.isArray(projectResult.members) ? projectResult.members : [])
+                .map((member) => Number(member.id)),
+            );
+            members = members.filter((member) => projectIds.has(Number(member.id)));
+          }
+        } catch {
+          // 成员目录不可用时只保留当前负责人，服务端仍会校验改派目标。
+        }
+        if (!members.some((member) => Number(member.id) === Number(task.assignee_id))) {
+          members.unshift({ id: task.assignee_id, display_name: task.assignee_name });
+        }
+        for (const member of members) {
+          const option = document.createElement("option");
+          option.value = String(member.id);
+          option.textContent = `${member.display_name || member.username || "成员"}（ID ${member.id}）`;
+          option.selected = Number(member.id) === Number(task.assignee_id);
+          editAssignee.append(option);
+        }
+        const canAssignTask = isAdmin
+          || hasGrant("task:assign", "team", task.team_id)
+          || (task.project_id != null
+            && hasGrant("task:assign:project", "project", task.project_id));
+        editAssignee.disabled = !canAssignTask || task.source === "self_created"
+          || members.length < 2;
+        addEditField("负责人", editAssignee);
+        if (task.source === "self_created") {
+          const note = document.createElement("p");
+          note.className = "dashboard-message";
+          note.textContent = "自主创建任务的创建者与负责人保持一致，不能改派；其他字段仍可编辑。";
+          editForm.append(note);
+        } else if (!canAssignTask) {
+          const note = document.createElement("p");
+          note.className = "dashboard-message";
+          note.textContent = "当前账号没有负责人改派权限，其他任务字段仍可编辑。";
+          editForm.append(note);
+        }
+
+        const editButton = document.createElement("button");
+        editButton.type = "submit";
+        editButton.textContent = "保存任务修改";
+        editForm.append(editButton);
+        editForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (!editForm.reportValidity()) return;
+          const estimateText = editEstimate.value.trim();
+          const estimateMinutes = estimateText === "" ? null : Number(estimateText);
+          if (estimateMinutes !== null
+            && (!Number.isSafeInteger(estimateMinutes) || estimateMinutes <= 0)) {
+            editMessage.textContent = "预计工时必须是正整数。";
+            editMessage.dataset.state = "error";
+            return;
+          }
+          editButton.disabled = true;
+          editMessage.textContent = "正在保存任务修改…";
+          editMessage.dataset.state = "info";
+          try {
+            await postDirectoryJson("/api/tasks/edit", {
+              task_id: taskId,
+              expected_version: task.version,
+              title: editTitle.value.trim(),
+              description: editDescription.value.trim() || null,
+              assignee_id: Number(editAssignee.value),
+              priority: editPriority.value,
+              start_date: editStartDate.value || null,
+              due_date: editDueDate.value || null,
+              estimate_minutes: estimateMinutes,
+            });
+            editMessage.textContent = "任务已更新，正在刷新详情和历史记录…";
+            editMessage.dataset.state = "success";
+            await loadTaskDetail();
+          } catch (error) {
+            editMessage.textContent = error?.status === 409
+              ? "任务已被其他操作更新，请刷新详情后重新提交。"
+              : error instanceof Error ? error.message : "任务修改失败。";
+            editMessage.dataset.state = error?.status === 401 ? "warning" : "error";
+            editButton.disabled = false;
+          }
+        });
+        editPanel.append(editHeading, editMessage, editForm);
+        taskDetail.insertBefore(editPanel, taskDetail.querySelector(".detail-columns"));
+      }
 
 
 
