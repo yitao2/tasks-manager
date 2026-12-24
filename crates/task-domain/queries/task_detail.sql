@@ -86,5 +86,24 @@ WHERE task.id = ?2
                 AND p.permission_key = 'task:read:project'
           )
       )
+      OR EXISTS (
+          SELECT 1
+          FROM task_collaborators collaborator
+          JOIN team_members tm ON tm.team_id = task.team_id AND tm.user_id = ?1 AND tm.status = 'active'
+          JOIN teams team_scope ON team_scope.id = tm.team_id AND team_scope.status = 'active'
+          WHERE collaborator.task_id = task.id
+            AND collaborator.user_id = ?1
+            AND collaborator.role IN ('collaborator', 'observer')
+            AND (
+                task.project_id IS NULL
+                OR EXISTS (
+                    SELECT 1 FROM project_members pm
+                    JOIN projects project_scope ON project_scope.id = pm.project_id
+                      AND project_scope.team_id = task.team_id AND project_scope.status = 'active'
+                    WHERE pm.project_id = task.project_id
+                      AND pm.user_id = ?1 AND pm.status = 'active'
+                )
+            )
+      )
   )
 LIMIT 1;
