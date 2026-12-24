@@ -15,7 +15,8 @@ WHERE t.archived_at IS NULL
   AND (?2 IS NULL OR t.team_id = ?2)
   AND (?3 IS NULL OR t.project_id = ?3)
   AND (?4 IS NULL OR t.assignee_id = ?4)
-  AND (?5 = 0 OR t.assignee_id = ?1 OR t.creator_id = ?1)
+  AND (?5 = 0 OR t.assignee_id = ?1 OR t.creator_id = ?1
+       OR EXISTS (SELECT 1 FROM task_collaborators mine WHERE mine.task_id = t.id AND mine.user_id = ?1))
   AND (?6 IS NULL OR t.status = ?6)
   AND (?7 IS NULL OR t.priority = ?7)
   AND (
@@ -76,6 +77,25 @@ WHERE t.archived_at IS NULL
                 AND ur.revoked_at IS NULL
                 AND p.permission_key = 'task:read:project'
           )
+      )
+      OR EXISTS (
+          SELECT 1
+          FROM task_collaborators collaborator
+          JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = ?1 AND tm.status = 'active'
+          JOIN teams team_scope ON team_scope.id = tm.team_id AND team_scope.status = 'active'
+          WHERE collaborator.task_id = t.id
+            AND collaborator.user_id = ?1
+            AND collaborator.role IN ('collaborator', 'observer')
+            AND (
+                t.project_id IS NULL
+                OR EXISTS (
+                    SELECT 1 FROM project_members pm
+                    JOIN projects project_scope ON project_scope.id = pm.project_id
+                      AND project_scope.team_id = t.team_id AND project_scope.status = 'active'
+                    WHERE pm.project_id = t.project_id
+                      AND pm.user_id = ?1 AND pm.status = 'active'
+                )
+            )
       )
   )
   AND (
