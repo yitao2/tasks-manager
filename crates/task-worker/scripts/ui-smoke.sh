@@ -362,6 +362,10 @@ POST|/api/notifications/read-all|{}
 POST|/api/tasks|{"team_id":1,"title":"smoke","priority":"normal"}
 POST|/api/tasks/progress|{"task_id":1,"expected_version":1,"progress":10,"content":"smoke"}
 POST|/api/tasks/status|{"task_id":1,"expected_version":1,"target_status":"in_progress"}
+POST|/api/tasks/edit|{"task_id":1,"expected_version":1,"title":"smoke","description":null,"assignee_id":2,"priority":"normal","start_date":null,"due_date":null,"estimate_minutes":30}
+POST|/api/tasks/collaborators/query|{"task_id":1}
+POST|/api/tasks/collaborators/add|{"task_id":1,"user_id":2,"role":"observer"}
+POST|/api/tasks/collaborators/remove|{"task_id":1,"user_id":2}
 POST|/api/tasks/events/query|{"task_id":1}
 POST|/api/tasks/updates/query|{"task_id":1}
 POST|/api/work-logs/query|{"before_id":null,"limit":50}
@@ -1238,6 +1242,12 @@ grep -Fq '/api/admin/backup/status' "$state_dir/js"
 grep -Fq '/api/admin/backup/runbook' "$state_dir/js"
 grep -Fq 'membership-candidates' "$state_dir/js"
 grep -Fq '/api/teams/' "$state_dir/js"
+grep -Fq 'task-edit-panel' "$state_dir/js"
+grep -Fq 'task-collaborators-panel' "$state_dir/js"
+grep -Fq '/api/tasks/edit' "$state_dir/js"
+grep -Fq '/api/tasks/collaborators/query' "$state_dir/js"
+grep -Fq '/api/tasks/collaborators/add' "$state_dir/js"
+grep -Fq '/api/tasks/collaborators/remove' "$state_dir/js"
 grep -Fq 'unreadCountRequestVersion' "$state_dir/js"
 grep -Fq 'if (pendingReload)' "$state_dir/js"
 grep -Fq 'pendingReload = true' "$state_dir/js"
