@@ -20,7 +20,7 @@
 ## 当前执行状态（2026-12-24，优先于下方历史记录）
 
 - **唯一日常开发主线：** `main`。PR #1 已合并，merge commit 为 `82299f6052890515dd7948fa11667a508f2dd4e0`；当前仅保留 `main` 一个长期分支。普通功能直接在 `main` 开发；高风险认证/密码学、破坏性迁移和远程操作才使用短生命周期分支。
-- **当前文档 HEAD：** `b2dfd7e6e5f278f42e888fd8fa102ca4f9280920`。该 HEAD 在最近一轮 Worker 验收 SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd` 之后仅增加员工/管理员手册与章节编号文档修订，没有改变被测 Rust、Worker、SQL migration 或 smoke 源码。
+- **本轮产品代码验收基线：** 最近一轮 Worker 全量运行绑定 SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd`；之后的提交仅更新产品状态、员工/管理员手册与执行台账文档，没有改变被测 Rust、Worker、SQL migration 或 smoke 源码。
 - **Product Core：** Run `51539774077` 对代码 SHA `0ed013e61e969fa33c1656dfe32437c782997670` 全量通过：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务创建事务、身份/Session Schema、组织/RBAC/审计 D1 migration 回归。该 SHA 包含协作者与观察者服务端权限策略，以及禁止协作者取消任务/提交验收的修复。
 - **Product Worker：** Run `51540396350` 对 SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd` 仍在执行。已通过 Rustfmt、正式 Worker Wasm 构建和 Worker Clippy；当前在安装 `cargo-audit`，后续 npm 审计、Age/Wrangler 备份恢复、Topcoat SSR、Chromium、账号/权限 smoke、全量本地 D1 migration 与 ledger 尚未取得结果。不能将旧 SHA 被取消的运行当作通过证据。
 - **任务协作闭环：** 已将 `collaborator` / `observer` 角色接入任务列表、详情、事件和进展历史 SQL；详情 API 返回当前参与角色。协作者可提交进度和普通状态操作，观察者只读；两者均不能编辑任务字段，协作者另不能取消、提交验收或重新打开终态任务。成员被移出团队/项目时，协作关系与 append-only 审计同事务撤销，重新加入不恢复。Core 回归已通过；最新 Worker/API/Chromium/D1 完整旅程待 Run `51540396350`。
