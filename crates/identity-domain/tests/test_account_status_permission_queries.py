@@ -104,19 +104,13 @@ class AccountStatusPermissionQueryTests(unittest.TestCase):
         )
 
     def test_last_active_system_admin_protection_remains_enforced(self):
-        self.db.execute(
-            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
-            "VALUES (2, ?, 'global', NULL, 1, 100)",
-            (self.system_admin_role_id,),
-        )
-        self.db.execute("UPDATE users SET status = 'active' WHERE id = 1")
         parameters = (
-            "disabled", "1", "200", "2", "active", "0", "1", "disabled", "active",
+            "disabled", "1", "200", "1", "active", "0", "1", "disabled", "active",
         )
         result = self.db.execute(self.update_sql, parameters)
         self.assertEqual(result.rowcount, 0)
         self.assertEqual(
-            tuple(self.db.execute("SELECT status, auth_version FROM users WHERE id = 2").fetchone()),
+            tuple(self.db.execute("SELECT status, auth_version FROM users WHERE id = 1").fetchone()),
             ("active", 0),
         )
 
