@@ -1510,3 +1510,10 @@ Commit message：
 - 有效直属下级测试漏写 target 的 `manager_id=actor_id`，因此 SQL 正确返回无授权；归档团队测试未同时设置 `archived_by`、递增 `version` 和更新时间，触发资源生命周期保护器。
 - 已修正测试用户的 manager_id 和团队归档更新字段；这是测试夹具修正，不修改 SQL 授权条件或生产业务逻辑。修复后的测试仍需在新 SHA 的 Core/Worker 两条流水线中通过后才能关闭。
 - 对应失败证据：`test_archived_team_is_not_authorized` 抛出 `team version must increase by one`；`test_active_direct_report_in_active_team_is_authorized` 因 fixture 缺少 manager_id 断言失败。其余 138 项组织/RBAC/审计迁移用例通过。
+
+
+## 2026-12-24 直属上级环检测测试夹具修复
+
+- Product Core Run `51566836654` 在新增的 `test_manager_user_detail_scope.py` 中仅剩 `test_non_direct_report_is_not_authorized` 一项失败；原因是测试将“其他上级”用户 3 设置为用户 2 的下级，再把用户 2 的 manager_id 改为 3，形成组织关系环，触发数据库正确的 `manager relationship cannot create a cycle` 保护器。
+- 已将用户 3 修正为顶层账号（`manager_id=NULL`），再把目标用户切换到用户 3 时不形成环；该用例只验证用户 2 不再是操作者 1 的直属下级。
+- 本次修复不改动组织关系触发器、生产 SQL 或预期权限结果；其余 139 项 D1 migration 用例已通过。修复后的当前 SHA 需重新执行完整 Core/Worker。

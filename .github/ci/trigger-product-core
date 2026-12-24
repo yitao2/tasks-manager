@@ -7,3 +7,6 @@ source: this-main-commit
 
 account-detail-fixture-fix: add target.manager_id and archive actor/version metadata to manager detail SQL fixtures
 source: this-main-commit
+
+account-detail-fixture-fix-2: make alternate manager a root account so non-direct-report test does not violate hierarchy cycle trigger
+source: this-main-commit

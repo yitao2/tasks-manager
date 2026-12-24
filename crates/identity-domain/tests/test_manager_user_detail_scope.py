@@ -24,7 +24,7 @@ class ManagerUserDetailScopeTests(unittest.TestCase):
             [
                 (1, "team-manager", "team-manager", "团队经理", None),
                 (2, "direct-report", "direct-report", "直属下级", 1),
-                (3, "other-manager", "other-manager", "其他上级", 2),
+                (3, "other-manager", "other-manager", "其他上级", None),
             ],
         )
         self.db.execute(

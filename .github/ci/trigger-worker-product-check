@@ -14,3 +14,6 @@ source: this-main-commit
 
 account-detail-fixture-fix: rerun manager account detail scope SQL and browser acceptance after fixture correction
 source: this-main-commit
+
+account-detail-fixture-fix-2: rerun full manager account detail API/UI and SQLite scope acceptance after hierarchy fixture correction
+source: this-main-commit
