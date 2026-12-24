@@ -5,6 +5,8 @@ mod security_headers;
 /// KDF 发布门禁未通过时 fail-closed 的认证适配器。
 mod auth_kdf_gate;
 
+/// 首个系统管理员初始化的 D1 原子仓储。
+pub mod admin_bootstrap_repository;
 /// D1 账号创建与授权上下文仓储。
 pub mod account_repository;
 /// D1 账号禁用/启用与 Session 撤销原子仓储。
