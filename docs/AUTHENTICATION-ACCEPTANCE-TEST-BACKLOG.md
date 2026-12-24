@@ -52,7 +52,8 @@
 
 - [ ] 当前 ChangePassword Session 可访问；匿名、过期、撤销、auth_version 不匹配和 disabled 账号拒绝。
 - [ ] 当前密码正确/错误；pending、force_password_reset、active 普通账号的状态迁移。
-- [ ] 新密码字节长度、最大输入、空白/控制字符策略和两次确认校验；边界按冻结密码策略验证。
+- [ ] 新密码至少 12 字节且最多 1,024 字节；Application Service 与 HTTP handler 采用同一限制，不能只由浏览器校验。
+- [ ] 空白/控制字符策略和两次确认校验；边界按冻结密码策略验证。
 - [ ] 新 salt 不重复；哈希格式可解析、参数超限拒绝；错误密码不改变用户/Session。
 - [ ] guarded update、`password.changed` 审计、auth_version 递增、全部旧 Session 撤销属于同一个 D1 原子 Batch。
 - [ ] 更新/审计/撤销任一失败时全量回滚；并发改密只能有一个版本成功。
@@ -79,6 +80,7 @@
 - [ ] 管理者必须是目标团队 active 成员，并持有同 scope 的 create 与 role-assignment grants；不能跨团队、越级、改写 manager_id 或自我提权。
 - [ ] 创建用户、pending/force_password_reset、初始 team_members、初始 user_roles、`account.created` 审计同一 D1 Batch 原子提交。
 - [ ] 并发相同 username/email 唯一性、规范化用户名大小写、空白输入、事务审计失败回滚、pending 团队成员关系。
+- [ ] 直接调用 AccountCreationService 时同样拒绝用户名空白/超 128 字节/控制字符、显示名空白/超 120 字符/控制字符、邮箱超 320 字节或控制字符；不依赖浏览器 maxlength。
 - [ ] 初始密码仅在本次创建成功响应展示一次；日志、审计、后续目录/详情均无明文密码或哈希。
 - [ ] Chromium：管理员创建、直属管理者创建、无权限用户拒绝、团队/角色选项随授权变化、一次性密码复制、安全交付指引。
 - [ ] 首次登录后只能访问 ChangePassword API；完成改密后账号 active、force_password_reset=0、旧 Session 失效并重新登录。
