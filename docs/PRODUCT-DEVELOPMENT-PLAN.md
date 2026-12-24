@@ -28,6 +28,7 @@
 - **本人工作进展：** `/work-logs`、`POST /api/work-logs/query` 已接入 main；以 Session actor 为身份来源，按作者、有效成员关系与资源 Scope 过滤，拒绝伪造 `user_id`。
 - **登录与账号生命周期：** 正式 Worker 已接入登录、Session 查询/登出、首次/主动改密、管理员密码重置、管理员/团队管理者创建账号 API；Topcoat 登录/改密页、账号创建表单、管理员重置按钮、一次性密码显示/复制及 Session 驱动导航已接线。账号创建支持管理员选择有效直属上级；团队管理者仅创建自己负责团队中的直属下一层级。**生产 PasswordVerifier/KDF 仍为 fail-closed `WorkerKdfGate`，因此真实登录、初始凭据创建、改密和重置目前均不可用，登录入口不开放。**
 - **首个系统管理员初始化：** 已接入 `POST /api/auth/bootstrap` 与 `/setup` 页面；通过 `AUTH_BOOTSTRAP_TOKEN` Worker Secret + HMAC Header 校验，仅空 users 表可原子创建 pending 首位管理员、global system_admin 角色和初始化审计；首次登录强制改密。KDF Gate 未关闭前仍不会实际写入账号。
+- **KDF 生产门禁：** 正式 Worker 仍使用 fail-closed `WorkerKdfGate`。另有隔离的 Web Crypto PBKDF2-HMAC-SHA256 候选实现（固定 600,000 iterations）用于后续评估，尚未启用、尚未选型；Workers Free 真实 CPU/内存/并发证据和算法批准仍然阻塞真实登录/凭据操作。
 - **请求来源与缓存保护：** 正式 Worker Router 已显式启用 Topcoat `OriginPolicy::new()`；动态 API/HTML 由安全响应头层设置 `Cache-Control: no-store`。跨站/同源/无 Origin 的非浏览器请求边界和真实响应头尚待集中验收。
 - **认证待测台账：** 本轮新增 Worker API / D1 adapters / UI 导航尚未完成统一 Rustfmt、Wasm、Clippy、SQLite/D1 transaction、Wrangler smoke 和 Chromium 多账号 E2E；逐项测试计划见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。不得把“路由已接线”描述为“功能已验收”。
 - **尚需产品决策：** BLK-035 账号归档策略（推荐方案 A：终态归档并原子撤销成员关系/Scope 角色/代理；保留汇报和任务历史，归档不可恢复）；BLK-016 公司业务时区与时间趋势窗口（仅阻塞逾期、按时完成率和周期趋势，不阻塞已实现的基础统计）。
