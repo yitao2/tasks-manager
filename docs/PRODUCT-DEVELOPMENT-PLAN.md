@@ -810,8 +810,8 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 统计页面已隔离个人/团队/项目维度的部分失败，增加手动刷新和旧请求结果门控；通知列表在分页期间收到刷新请求时会排队执行，并对未读数请求做版本保护。
 - 团队组织树已显式提示无效直属上级引用、循环或孤立成员，异常成员仍会单独展示，避免静默丢失。
 - 站内通知 SQLite 测试新增明确断言：汇报链上级和 task_collaborators 不会被隐式加入收件人；archived 用户不会接收新通知。代码提交 `92c2d9665582ba753685a98a5aec93a791856621`。该新增测试尚未取得当前 SHA 的 CI 结果。
-- 当前关键未完成项仍包括：BLK-024 我的任务服务端 mine_only 过滤、服务端优先级筛选、正式认证与账号生命周期 API、最新 Worker/POC CI、浏览器 E2E、安全审计、备份恢复和负载验收。
-- 当前分支仍为 Draft PR #1；没有合并、Cloudflare 部署、远程 D1 迁移或新 SHA 远程 KDF 执行。
+- 当前关键未完成项不再包括 BLK-024/025：我的任务服务端 mine_only 与优先级过滤已实现，并由 API/SQL/SQLite/UI smoke 覆盖；完整认证与账号生命周期闭环、KDF 实测、生产灾备/容量和发布验收仍开放。
+- PR #1 已于 2026-12-24 合并进入 main（merge commit `82299f6`）；日常开发直接在 main。未执行 Cloudflare 生产部署、远程 D1 迁移或远程 KDF benchmark。
 
 ### 10.33 2026-12-19 管理页面部分失败恢复
 
@@ -824,7 +824,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 当前分支 `tasks.js` 已通过 Node V8 语法解析。
 - 从 `crates/task-worker/scripts/ui-smoke.sh` 提取的 71 项 JS/SSR/CSS 静态断言均与当前源码匹配。
 - 以上不代表完整 Wrangler Worker smoke、HTTP/CSRF 测试或浏览器 E2E 已执行；当前 SHA 仍没有对应 GitHub Actions run。新增通知 SQLite 测试也仍待 Product Core CI 验证。
-- 我的任务 `mine_only` 与优先级服务端筛选分别登记为 BLK-024、BLK-025，未完成前不能将 `/my-tasks` 视为符合产品规格。
+- 历史上的 BLK-024/025 已由服务端 DTO/Handler、授权 Scope SQL、SQLite 回归、`/my-tasks` 控件与 `mine_only`/priority 请求参数实现。两项不再是功能未实现项；后续只需随主线完整 Worker 检查维持回归。
 
 ### 10.9 2026-12-19 通知事件矩阵回归补充
 
@@ -1294,3 +1294,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 该测试不触发备份、恢复、D1 SQL 写入、远程 migration、Time Travel restore、Worker 部署或公网操作；`manifest_registered=false` 只表示应用侧无 manifest registry 记录，不代表外部受控介质中不存在备份。
 - 最新代码 SHA `db2e6f3b88ecab0b3564165ce1df6a09404f8ef4` 的 Product Core #459（Run `51505570039`）成功；Product Worker #494（Run `51505570099`）尚待执行。
 - 合并基线 Product Worker #478（Run `51502533924`）已通过 29/29 步骤，包括真实 Age 密码学验证、Age + Wrangler local D1 备份恢复和全部本地 migration ledger；当前最新提交仍须通过自己的 Worker smoke，不能跨 SHA 替代验收。
+
+## 2026-12-24 BLK-024 / BLK-025 完成状态复核
+
+- **BLK-024 mine_only**：`TaskListQueryBody.mine_only` 默认 false；正式 Worker handler 从当前 BusinessApi Session 取 actor ID，将 mine_only 转为整数绑定；SQL 只保留 `assignee_id = actor OR creator_id = actor`，并与既有 team/project/assignee、RBAC Scope 和稳定复合游标在服务端组合。客户端无法指定 actor_id。
+- **BLK-025 priority**：Worker handler 只接受 `urgent/high/normal/low`，非法值返回 400；D1 SQL 使用参数化 `priority = ?`，不是客户端分页后过滤。
+- **前端接入**：`/my-tasks` 发送 `mine_only: true` 和 `priority: priorityFilter.value || null`，筛选变化重置分页游标并使用 request version 防止旧请求覆盖。
+- **SQLite 回归**：`test_task_list_scope.py` 覆盖本人创建/本人负责 OR 语义、排除仅因团队权限可见的他人任务、四种优先级以及 mine_only + priority + 复合游标组合；同一文件还覆盖截止日期组合分页。
+- **验收证据**：这些任务查询核心文件（`task_api.rs`、`task_list.sql`、`test_task_list_scope.py`）与合并基线 SHA `82299f6052890515dd7948fa11667a508f2dd4e0` 内容完全一致；基线 Product Core #444（Run `51502533843`）及 Product Worker #478（Run `51502533924`）成功。Worker #478 完整执行了 32 个步骤，包含 SSR/UI smoke、Chromium 与本地 D1 migrations。基线中的 `tasks.js`、`ui.rs` 与 `ui-smoke.sh` 均包含 mine_only/priority 控件与请求断言。
+- **状态**：BLK-024/025 关闭。不得再把它们计入未实现功能；未来更改任务列表查询时维持现有回归。

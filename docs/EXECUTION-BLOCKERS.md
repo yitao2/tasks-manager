@@ -369,13 +369,13 @@
 - 认证/KDF、真实账号创建仍是独立产品门禁；新 SHA 的 Workers 远程 KDF 测试须另行明确授权。未部署 Cloudflare、未迁移远程 D1、未开放公网入口。
 
 
-### BLK-024：我的任务服务端本人相关过滤（已实现，待最新 CI 验收）
+### BLK-024：我的任务服务端本人相关过滤（已关闭）
 
 - 原缺口：`/my-tasks` 需要同时展示当前 Session 用户负责或创建的任务，不能把整个可见团队/项目任务列表直接作为“我的任务”。
 - 当前实现：`TaskListQueryBody.mine_only` 为默认 false 的服务端布尔参数；handler 将其转换为 0/1，并绑定当前 Session 的 `user_id`，SQL 使用 `t.assignee_id = actor OR t.creator_id = actor`，再与原有 team/project/assignee/status/priority、RBAC Scope 及复合游标共同执行。客户端不能传 actor_id。
 - 回归：`test_task_list_scope.py` 覆盖本人创建但他人负责、本人与他人创建但本人负责、仅属于可见团队范围的他人任务排除，以及 mine_only + priority 跨页游标保持。
 - UI smoke 检查 `mine_only: true`，确保“我的任务”页显式使用本人过滤。相关功能已实现，当前 head 的 Product Core / Worker CI 仍需触发验证。
-- 状态：代码与 SQL 测试用例已补齐；不再作为未实现功能卡点。运行时验收受 BLK-022 当前 SHA Actions 缺失约束。
+- 状态：已关闭。后续 Product Core #444 / Product Worker #478 在合并基线验证了当前查询实现与 UI smoke；相关核心查询/测试文件此后未发生变化。
 
 ### BLK-022 补充：统计页面改进待当前 SHA Worker 验收（2026-12-19）
 
@@ -416,12 +416,12 @@
 - 已改为独立加载和局部错误提示；权限加载失败时前端清空权限快照并默认不显示可授权操作，服务端仍是最终 RBAC 边界。
 - JS V8 语法解析与静态断言待本轮提交后复核；当前 SHA 尚无 Worker/Wrangler smoke。无 Rust 修改、无远程 KDF/D1、无 Cloudflare 部署。
 
-### BLK-025：我的任务服务端优先级筛选（已实现，待最新 CI 验收）
+### BLK-025：我的任务服务端优先级筛选（已关闭）
 
 - 原缺口：页面需要按 `urgent/high/normal/low` 筛选优先级，不能只在当前浏览器分页结果内过滤。
 - 当前实现：`TaskListQueryBody.priority` 接收可选字符串；Worker handler 仅允许 `urgent`、`high`、`normal`、`low`，非法值返回 400 `invalid_task_priority`；SQL 参数化应用 `t.priority = ?`，不动态拼接 SQL。
 - 回归：`test_task_list_scope.py` 覆盖四种合法优先级，并覆盖与 mine_only 和复合游标的组合；`ui-smoke.sh` 静态断言页面控件和请求参数存在。
-- 状态：服务端 DTO、白名单、SQL、UI 请求与 SQLite 测试用例已补齐；不再作为未实现功能卡点。运行时验收受 BLK-022 当前 SHA Actions 缺失约束。
+- 状态：已关闭。Product Worker #478 成功运行 SSR/UI smoke 与浏览器检查；服务端 DTO/白名单/SQL 与 SQLite 组合查询回归已齐备。
 
 ### BLK-022 补充：当前 Worker UI 静态检查复核（2026-12-19）
 
@@ -766,3 +766,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 账号资料编辑、`user:disable:all` 专用权限、BLK-036 修复仍都要以当前 Worker 结果确认；不以 Core 通过替代 Worker Wasm / Wrangler / 浏览器验收。
 - 合并基线 Worker #478 已通过 29/29 步骤并验证真实 Age + Wrangler local D1 往返；这只作为历史基线证据，不替代当前 SHA。
 - BLK-001/013、BLK-004、BLK-016、BLK-031、BLK-035 的业务/发布门禁继续开放或待决策；本轮未执行远程 KDF、远程 D1、生产部署或公网开放。
+
+## 2026-12-24 BLK-024 / BLK-025 最终关闭证据
+
+- 两项均已实现并关闭，不是当前产品缺口。
+- Product Core #444（Run `51502533843`）对合并基线通过 Rustfmt、workspace tests、Clippy 和 D1/SQLite 回归。
+- Product Worker #478（Run `51502533924`）对合并基线成功完成 32 个步骤，包含完整 Worker 构建、Clippy、SSR/UI smoke、Chromium 和 migrations。核心 task API、task-list SQL、task-list SQLite regression 文件与当前 main 完全一致；合并基线 UI/Smoke 也已包含 mine_only 与 priority 请求/控件。
+- 截止当前主线，`POST /api/tasks/query` 只以当前 Session actor 做 mine_only 过滤，不接受客户端 actor_id；priority 使用服务端枚举白名单与 SQL 参数绑定。分页保持 `updated_at/id` 复合游标，mine_only/priority 条件跨页持续应用。

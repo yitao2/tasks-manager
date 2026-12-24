@@ -1213,3 +1213,10 @@ Commit message：
 - Rust 源码通过 `.rustfmt-patches/*.patch` handoff 时，Runner 仍会执行 Rustfmt，并在格式化提交后自动派发 Product Core 与 Product Worker。
 - Auth Benchmark POC 改为手动触发，不随普通 main push 自动运行；本地 CI 构建/依赖审计不等同于已执行 Workers Remote Dev KDF benchmark。
 - PR 检查仍保留。该调整不降低验收标准，只把执行时机从每次 push 改为按逻辑变更批次或人工需要触发。
+
+
+## 2026-12-24 任务列表历史阻塞项复核
+
+- 复核正式 Worker 代码、SQL、前端与测试后，BLK-024/025 均已完成：mine_only 服务端本人负责/本人创建 OR 过滤、优先级四值白名单与参数化过滤；UI 真实提交参数；SQLite 覆盖授权边界与组合分页。
+- 合并基线 Product Core #444 和 Product Worker #478 已成功。关键 API/SQL/SQLite 测试文件在当前 main 与合并基线保持相同；Worker 基线 run 也执行过完整 SSR/UI smoke 与 Chromium。
+- 因此 BLK-024/025 正式关闭，不再作为待开发事项。截止日期筛选 BLK-032 也已在独立历史条目中明确实现并关闭。
