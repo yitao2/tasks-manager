@@ -25,6 +25,8 @@ pub mod manager_repository;
 mod membership_repository;
 /// 首次登录、强制改密和主动改密的 D1 仓储。
 pub mod password_change_repository;
+/// 管理员密码重置和旧 Session 撤销的 D1 仓储。
+pub mod password_reset_repository;
 /// D1 角色授予与撤销仓储。
 pub mod role_repository;
 /// D1 任务创建资源范围授权策略。
