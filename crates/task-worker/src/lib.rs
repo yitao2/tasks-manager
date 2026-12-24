@@ -20,11 +20,11 @@ mod delegation_repository;
 pub mod identity_repository;
 /// 登录凭据与 HMAC 共享限流 D1 仓储。
 pub mod login_repository;
-/// 首次登录、强制改密和主动改密的 D1 仓储。
-pub mod password_change_repository;
 pub mod manager_repository;
 /// D1 直属上级变更与审计仓储。
 mod membership_repository;
+/// 首次登录、强制改密和主动改密的 D1 仓储。
+pub mod password_change_repository;
 /// D1 角色授予与撤销仓储。
 pub mod role_repository;
 /// D1 任务创建资源范围授权策略。
