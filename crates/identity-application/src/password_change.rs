@@ -71,6 +71,7 @@ pub trait PasswordChangeRepository {
     async fn commit_password_change(
         &self,
         user_id: i64,
+        session_id: i64,
         expected_auth_version: i64,
         password_hash: &str,
         now_ms: i64,
@@ -148,9 +149,11 @@ where
     pub async fn change_password(
         &self,
         authenticated_user_id: i64,
+        authenticated_session_id: i64,
         request: PasswordChangeRequest,
     ) -> Result<PasswordChangeResult, PasswordChangeError> {
         if authenticated_user_id <= 0
+            || authenticated_session_id <= 0
             || request.now_ms < 0
             || request.current_password.is_empty()
             || request.current_password.len() > 1_024
@@ -214,6 +217,7 @@ where
         self.change_repository
             .commit_password_change(
                 authenticated_user_id,
+                authenticated_session_id,
                 credential.auth_version,
                 &new_hash,
                 request.now_ms,
@@ -310,6 +314,7 @@ mod tests {
         result: Result<(), PasswordChangeRepositoryError>,
         calls: Cell<u32>,
         last_user: Cell<i64>,
+        last_session: Cell<i64>,
         last_version: Cell<i64>,
         last_hash: RefCell<Option<String>>,
     }
@@ -318,12 +323,14 @@ mod tests {
         async fn commit_password_change(
             &self,
             user_id: i64,
+            session_id: i64,
             expected_auth_version: i64,
             password_hash: &str,
             _now_ms: i64,
         ) -> Result<(), PasswordChangeRepositoryError> {
             self.calls.set(self.calls.get() + 1);
             self.last_user.set(user_id);
+            self.last_session.set(session_id);
             self.last_version.set(expected_auth_version);
             *self.last_hash.borrow_mut() = Some(password_hash.to_owned());
             self.result
@@ -380,11 +387,12 @@ mod tests {
                 result: Ok(()),
                 calls: Cell::new(0),
                 last_user: Cell::new(0),
+                last_session: Cell::new(0),
                 last_version: Cell::new(0),
                 last_hash: RefCell::new(None),
             },
         );
-        let result = block_on(service.change_password(7, request()));
+        let result = block_on(service.change_password(7, 11, request()));
         assert_eq!(
             result,
             Ok(PasswordChangeResult {
@@ -397,6 +405,7 @@ mod tests {
         assert_eq!(service.password_hasher.calls.get(), 1);
         assert_eq!(service.change_repository.calls.get(), 1);
         assert_eq!(service.change_repository.last_user.get(), 7);
+        assert_eq!(service.change_repository.last_session.get(), 11);
         assert_eq!(service.change_repository.last_version.get(), 3);
         assert_eq!(
             service.change_repository.last_hash.borrow().as_deref(),
@@ -431,7 +440,7 @@ mod tests {
             },
         );
         assert_eq!(
-            block_on(service.change_password(7, request())),
+            block_on(service.change_password(7, 11, request())),
             Err(PasswordChangeError::AuthenticationFailed)
         );
         assert_eq!(service.password_hasher.calls.get(), 0);
@@ -501,7 +510,7 @@ mod tests {
             },
         );
         assert_eq!(
-            block_on(service.change_password(7, request())),
+            block_on(service.change_password(7, 11, request())),
             Err(PasswordChangeError::Conflict)
         );
     }
