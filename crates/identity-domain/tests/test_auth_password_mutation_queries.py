@@ -251,7 +251,7 @@ class PasswordMutationQueryTests(unittest.TestCase):
         )
         self.assertEqual(
             self.db.execute(
-                "SELECT revoked_at FROM sessions WHERE user_id=3"
+                "SELECT revoked_at FROM sessions WHERE user_id=3 AND id=70"
             ).fetchone()[0],
             None,
         )
