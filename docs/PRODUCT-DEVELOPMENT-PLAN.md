@@ -462,7 +462,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | Worker D1 Adapter | `crates/task-worker` 正式 D1 repositories / APIs | 正式 Worker 已接入任务、组织/成员、RBAC/代理、通知、统计/审计、账号状态与设置/备份 API；当前 Worker #332 正验证最新应用 SHA 的完整 Wrangler/浏览器 smoke |
 | 账号领域 | identity-domain / identity-application + D1 RBAC、账号创建/成员关系/角色/代理仓储 | RBAC、层级角色、直属上级维护、团队/项目成员关系和代理授权已接入；生产账号创建与凭据签发仍等待 KDF/Session 门禁 |
 | 认证 KDF | `poc/auth-benchmark` + 官方 Workers/OWASP 平台核查 | 候选正确性、Wasm 与本地 CI 已通过；Workers Free 每请求 10 ms CPU / 128 MB 内存，Argon2 原生 Node Crypto 不支持，PBKDF2 Web Crypto 可用但 600,000 次迭代耗时未知；真实 Workers CPU/内存/并发仍未测，生产算法未冻结 |
-| 真实认证流程 | Auth Spec、正式 Worker Session/账号状态 API 与本地 Chromium smoke | 已接入当前 Session 查询、登出、管理员账号禁用/启用；本地真实 Session 浏览器登出、账号状态撤销和通知双 Session 隔离用例已实现。生产登录/KDF、Session 签发、首次改密、密码重置、账号创建和真实登录 UI 仍未完成；当前 Worker #332 正在验收登出竞态修复后的完整 Smoke |
+| 真实认证流程 | Auth Spec、正式 Worker Session/账号状态 API 与本地 Chromium smoke | 当前 main 已接入登录、Session 查询/登出、改密、管理员重置、账号创建、首个管理员初始化及其 UI；生产 KDF 仍 fail closed，Session 原地轮换为 BLK-037，当前 SHA 完整 Worker/Chromium/D1 验收待集中执行 |
 | Topcoat 产品 UI | 正式 Worker Topcoat SSR 与 `assets/tasks.js` | 工作台、任务详情/历史、组织成员管理、角色/代理、通知中心、报表/审计 CSV、设置/备份入口均已接入；通知浏览器 E2E、管理员审计 CSV 和登出旅程已在本地 Worker 执行，当前 SHA 的完整 Smoke 由 #332 重跑中 |
 | 真实 D1 业务 Schema | 正式 Worker migrations 与 D1 ledger | 最新前序 SHA 已在本地 D1 应用迁移；#331 的全量 migration/ledger 因后续浏览器 Smoke 失败而跳过，当前 SHA #332 需完成步骤 18/19。生产 D1 migration 未执行 |
 | 统计分析 | 正式 Worker 统计 SQL/API、`/reports` 与审计 UI | 个人/团队/项目聚合、三类 CSV、审计列表/导出 API/UI 已接入；本地管理员 Session 下审计 CSV 下载已运行成功。逾期/按时完成/趋势仍待业务时区与统计窗口冻结，跨 Scope 组合和生产容量仍待验收 |
@@ -739,7 +739,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 团队/项目角色管理 UI 接入既有 `POST /api/roles/grant` 与 `POST /api/roles/revoke`；角色选项按当前用户直接权限和资源 scope 生成，服务端仍是最终授权边界。
 - 临时代理授权 UI 接入既有 `GET /api/delegations`、`POST /api/delegations` 与 `POST /api/delegations/revoke`；仅列出当前用户直接持有且允许代理的权限候选，服务端复核成员关系、授权范围、有效期和代理策略。
 - 直属上级维护 UI 仅在当前用户具有全局 `user:change_manager` 直接权限时展示，调用既有 PATCH API；变更原因必填，最终由服务端环检测与原子审计。
-- 账号创建区域明确保持关闭：正式账号创建 HTTP 路由、密码签发和首次改密尚未完成，必须等待 KDF/认证门禁，不使用模拟身份或弱哈希。
+- 历史快照（当时）：账号创建 HTTP 路由尚未接入。当前 main 已接入管理员/管理者账号创建 API 与表单；但初始凭据签发仍由 KDF Gate 阻断，不使用模拟身份或弱哈希。
 - 新增 UI smoke 断言覆盖管理页 SSR 容器、成员目录、角色授予/撤销、代理授权和直属上级 API 接线。当前仅完成 UI/API 接线，尚待最新 head CI 与真实 Session 浏览器 E2E 验证。
 
 
@@ -1161,7 +1161,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 修复：资源生命周期测试不再用固定总数判断迁移完整性，而是明确要求现有 0001–0015 的 16 个迁移文件全部存在，再按文件名顺序加载目录中所有 SQL。后续新增 migration 会自动参与该测试，不再因新增文件只修改一个总数。
 - 同步更新文档索引的 migration 范围和总文件数。本次修正不改 Rust 源码、D1 migration 内容、API 或产品行为。
 - 本修复提交后的 Product Worker 与 Product Core 最新 SHA 验收仍须完成；在最新 Worker 的资源生命周期、账号创建、限流、归档目录隔离、全量 migrations/ledger 全部通过前，不恢复 BLK-022 的最新 SHA 全量验收状态。
-- 认证门禁没有变化：migration 0015 只提供限流持久化基础，正式 HMAC Worker Adapter、登录限流 Application Service、密码 KDF、Session 签发、首次改密、密码重置、账号创建 HTTP API/UI 仍未完成；生产 KDF 未通过 Workers Free 实测前不启用登录。
+- 历史快照（当时）：migration 0015 之后，正式 HMAC Worker Adapter、登录限流应用服务和认证路由尚未接入。当前 main 已具备 HMAC 限流、登录/Session、改密、重置、账号创建与初始化 API/UI；生产 KDF 未通过 Workers Free 实测前仍不启用真实凭据操作。
 
 
 ### 10.68 2026-12-24 首次改密审计动作迁移
