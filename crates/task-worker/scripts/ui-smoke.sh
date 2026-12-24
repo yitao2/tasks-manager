@@ -872,6 +872,23 @@ if [[ "$collaborator_status_change_status" != "200" ]]; then
   exit 1
 fi
 
+# 协作者即使绕过 UI 直接构造请求，也不能取消任务或提交验收。
+for forbidden_status in cancelled review; do
+  forbidden_status_code="$(curl --silent --output "$state_dir/collaborator-forbidden-$forbidden_status.json" --write-out "%{http_code}" \
+    --request POST \
+    --header "Cookie: __Host-session=$member_session_token" \
+    --header "Origin: $base_url" \
+    --header "Sec-Fetch-Site: same-origin" \
+    --header "Content-Type: application/json" \
+    --data "{\"task_id\":\${assigned_task_id},\"expected_version\":5,\"target_status\":\"$forbidden_status\"}" \
+    "$base_url/api/tasks/status")"
+  if [[ "$forbidden_status_code" != "403" ]]; then
+    echo "Expected collaborator transition to $forbidden_status to be denied, received $forbidden_status_code." >&2
+    cat "$state_dir/collaborator-forbidden-$forbidden_status.json"
+    exit 1
+  fi
+done
+
 collaborator_remove_status="$(curl --silent --output "$state_dir/collaborator-removed.json" --write-out "%{http_code}" \
   --request POST \
   --header "Cookie: __Host-session=$admin_session_token" \
