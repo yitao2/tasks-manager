@@ -795,7 +795,7 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual(
             audit,
-            [(2, "task.updated", "task", str(task_ids["COLLAB-PROJECT-A"]),
+            [(2, "task.updated", "task", task_ids["COLLAB-PROJECT-A"],
               "collaborator.revoked_by_membership", 3, "project", 100)],
         )
 
@@ -1002,9 +1002,9 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
         self.assertEqual(
             sorted(audit, key=lambda row: int(row[0])),
             [
-                (str(task_ids["COLLAB-TEAM-PROJECT-A"]), "team"),
-                (str(task_ids["COLLAB-TEAM-PROJECT-B"]), "team"),
-                (str(task_ids["COLLAB-TEAM-ONLY"]), "team"),
+                (task_ids["COLLAB-TEAM-PROJECT-A"], "team"),
+                (task_ids["COLLAB-TEAM-PROJECT-B"], "team"),
+                (task_ids["COLLAB-TEAM-ONLY"], "team"),
             ],
         )
 
