@@ -128,7 +128,7 @@ fs.writeFileSync(path.join(stateDir, "smoke-browser-admin.token"), browserAdminS
 
 // 独立成员浏览器 Session 不参与后续 admin-disable/enable 测试，专门验证通知收件人隔离。
 const browserMemberActor = {
-  id: 910000004,
+  id: 940000004,
   username: "smoke-browser-member",
 };
 statements.push(
@@ -322,7 +322,7 @@ POST|/api/tasks/events/query|{"task_id":1}
 POST|/api/tasks/updates/query|{"task_id":1}
 POST|/api/admin/users/910000002/disable|{}
 POST|/api/admin/users/910000002/enable|{}
-PATCH|/api/admin/users/910000004|{"display_name":"unauthenticated"}
+PATCH|/api/admin/users/940000004|{"display_name":"unauthenticated"}
 POST|/api/roles/grant|{"target_user_id":1,"role_key":"team_lead","scope_type":"team","scope_id":1}
 POST|/api/roles/revoke|{"target_user_id":1,"role_key":"team_lead","scope_type":"team","scope_id":1}
 POST|/api/delegations|{"delegatee_id":2,"permission_key":"task:manage","scope_type":"team","scope_id":1,"starts_at":1,"expires_at":2}
@@ -1035,16 +1035,16 @@ SELECT json_object(
     'user', json((SELECT json_object(
         'display_name', display_name,
         'email', email
-    ) FROM users WHERE id = 910000004)),
+    ) FROM users WHERE id = 940000004)),
     'audit_count', (SELECT count(*) FROM audit_logs
         WHERE action = 'account.updated'
           AND target_type = 'user'
-          AND target_id = '910000004'),
+          AND target_id = '940000004'),
     'audit_metadata', json((SELECT json_group_array(json(metadata_json))
         FROM audit_logs
         WHERE action = 'account.updated'
           AND target_type = 'user'
-          AND target_id = '910000004'
+          AND target_id = '940000004'
         ORDER BY id))
 ) AS snapshot;
 SQL
