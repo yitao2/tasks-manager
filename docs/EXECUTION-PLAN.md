@@ -535,7 +535,7 @@ Commit message：
 
 ### 10.7 2026-12-18 对齐多层级账号创建规则
 
-- 复核账号创建领域模型、应用服务与 D1 仓储：领域层已支持经理、主管、组长按直属下级逐级创建；账号创建应用服务与 D1 原子持久化仓储已存在，但正式 Worker HTTP 创建路由仍未接入，且 KDF 凭据签发端口在 Workers 验收前不可开放。
+- 历史快照（当时）：账号创建领域模型、应用服务与 D1 原子仓储已存在，但 HTTP 创建路由尚未接入。当前 main 已接入管理员/管理者创建 API 和 UI；初始凭据签发仍由 fail-closed KDF Gate 阻断。
 - 更新 `docs/ACCOUNT-MANAGEMENT-DESIGN.md`，将旧版“团队负责人只能创建普通成员”的过时表述校准为：经理→直属主管、主管→直属组长、组长→直属普通成员；禁止跳级、同级或向上创建。明确创建 API 必须复用服务端领域策略和 D1 原子写入，不得把角色授予 API 当作账号创建完成。
 - 已核对当前分支的 API 路由：组织目录、直属上级调整、任务、通知、统计 API 均存在；正式账号创建、登录、登出、首次改密路由仍未发现。不得在 UI 或交付说明中把账号管理 API 标记为已完成。
 - 本次仅更新 Markdown 设计基线，没有修改 Rust 源码；因此不产生绕过 Rustfmt 纪律的 Rust 提交。下一代码工作包仍为账号 HTTP API 与 Topcoat UI，但每个 Rust 代码提交必须先在可用的 Rust 工具链环境执行 `cargo fmt --all`，随后通过 CI。
@@ -1011,7 +1011,7 @@ Commit message：
 - 新增 100 个合成用户并发 Session smoke：在隔离 Wrangler local D1 建立 100 个用户及随机 TokenHash，并同时发起 100 个 `GET /api/auth/session` 请求，逐一核对用户身份隔离和敏感字段不回传。此测试只给本地 D1/Worker 并发行为建立回归基线，不代表 Cloudflare 真实负载、CPU/内存或生产 KDF 性能。
 - 最新 Product Core Run #?（SHA `5df19ea6b0d25f587947ce613511d16b836b2733`）已成功；正式 Worker Run #311（SHA `5a5457268ff4d682a1bae843db0fb5df03795268`）截至本记录时仍在执行，已通过 Rustfmt、Worker Wasm、Clippy、备份脚本回归、真实 Age 加密/解密、Age + Wrangler local D1 联测前序步骤；后续仍需完成 Topcoat artifact、Playwright 浏览器登出、100 用户并发 Session、全部 migrations 与 ledger。最新 SHA `5df19ea` 的 Product Worker Run #313（`50469432030`）尚处 pending，因此本轮新加入的浏览器与 100 用户测试均不能提前标记通过。
 - 当前产品分支相对 main ahead 531 / behind 0；PR #1 仍 Open + Draft、mergeable=true，未合并。
-- 生产 KDF、登录与 Session 签发、首次改密、密码重置、管理员/管理者账号创建 API、真实登录旅程、统计业务时区/趋势口径、外部独立备份介质、生产 D1 Time Travel/远程恢复、20–100 人真实 Cloudflare 容量验收仍未完成。
+- 当前仍未完成：生产 KDF 真实资源验证/批准、正式凭据操作可用性、Session 原地轮换语义（BLK-037）、认证账号 API/UI 当前 SHA 的完整 Worker/Chromium/D1 验收、统计业务时区/趋势口径、外部独立备份介质、生产 D1 Time Travel/远程恢复及 20–100 人真实 Cloudflare 容量验收。认证和账号创建路由已经接线，不再属于“HTTP route 未接入”。
 - 未执行远程 KDF、远程 D1 migration、Worker 部署、公网开放或额外付费资源创建。
 
 ### 10.53 2026-12-19 浏览器 Session/E2E、真实 Age + Wrangler 业务数据恢复与 KDF 平台门禁复核
@@ -1133,7 +1133,7 @@ Commit message：
 - 新增 test_auth_login_rate_limit.py：应用 0001–0015 全量 migration，覆盖阈值、窗口重置、账号/来源隔离、时钟回拨、清理、无效输入和 40 并发请求仅 7 个获准。
 - Worker Product CI 已增加此回归步骤；Product Core identity-domain 测试发现规则亦覆盖。
 - 认证 Spec 明确：可信来源只取 Cloudflare CF-Connecting-IP；摘要由独立 Secret AUTH_RATE_LIMIT_HMAC_KEY 做 HMAC-SHA-256；必须先消费 source quota，再消费 account quota；来源被限流时不递增账号桶。
-- 这批变更仍只完成数据库层和 SQL 测试，尚未接入正式 Worker 登录路由 / HMAC 运行时 Adapter / Session 签发。登录仍关闭，不使用弱哈希，不绕过 Workers Free KDF 验收。
+- 历史快照（当时）：这批变更只完成数据库层与 SQL 测试，正式 Worker 登录路由/HMAC Adapter/Session 签发尚未接入。当前 main 已接入相关路由和 D1 adapters，但生产 KDF Gate 仍关闭真实登录；不得使用弱哈希绕过 Workers Free 验收。
 
 
 ## 2026-12-23 Product Core 验收触发修正
