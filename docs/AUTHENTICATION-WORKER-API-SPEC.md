@@ -261,3 +261,11 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 账号资料 PATCH 另有 D1 类型修复：Worker 文本标志转整数，显式 NULL 邮箱清除允许 `?4 IS NULL`；SQLite regression 覆盖文本 flag、NULL 和空字符串绑定。
 - 当前 main HEAD `2b3980215e91387c5f7b63d4240de8771a640bf4`。Product Core Run `51510450298` 成功；旧 Worker Run `51509810306` 正在做更早 SHA 的 SSR/browser smoke，最新 Worker Run `51510673590`（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）排队中。
 - 正式 `POST /api/auth/login`、生产 PasswordVerifier/KDF、首次/强制改密、密码重置 HTTP API 和真实登录 UI 均未完成。当前不开放登录；Workers Remote KDF、远程 D1 和生产部署仍按单次授权执行。
+
+
+## 2026-12-24 当前主线 CI 及浏览器失败修复状态
+
+- 当前文档 main HEAD：`5ba81e235cee2873eda02dd01941636cd9da1e71`；Product Core Run `51511641034`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）成功。BLK-036 Rust 修复已包含在通过 Core 的代码树中。
+- Product Worker Run `51511641133`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）正在执行，Worker Run `51511865165` 为最新排队轮次；浏览器、SSR、本地 D1、migration 全量验收仍须等待最新 Worker 结果。
+- 旧 Worker #515106 的失败是普通成员浏览器页尚未导航到同源地址时执行相对 URL `fetch`。当前 main 已先导航到页面，再执行 settings/profile 权限 403 测试；不得把旧 SHA 失败误判为当前修复后结果。
+- 生产 `POST /api/auth/login`、生产 KDF、首次/强制改密、密码重置 API 和真实登录 UI 仍未闭环；登录入口保持关闭。

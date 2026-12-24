@@ -738,14 +738,14 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - **A：空白用户名**：已改为来源限流后执行 dummy verification，返回统一 AuthenticationFailed；不会再进入空账号 HMAC bucket 并错误映射为 503。
 - **B：损坏哈希**：PasswordVerifier 返回 InvalidEncoding 时会额外执行 dummy KDF；dummy runtime 不可用时 fail closed 为 StorageUnavailable；补充调用次数、无 Session 签发和 runtime unavailable 回归。
 - **C：Session 冲突分类**：D1 Session issue adapter 保留 SessionIssueError::Conflict，统一映射为认证失败；Token/Cookie/D1 runtime failures 仍为服务不可用。Cookie 清理失败按基础设施故障处理。
-- **实现证据**：Rustfmt handoff #22 成功，Runner 执行了 `cargo fmt --all` 与格式检查；Product Core #458 及之后的 Core #444?/ #? 对应当前源代码均成功。准确最新 Core 记录见本文件末尾状态区和 Actions。
+- **实现证据**：Rustfmt handoff #22 成功，Runner 实际执行 `cargo fmt --all` 与格式检查；Product Core Run `51511641034`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）通过 Workspace Tests、Clippy 和数据库回归。BLK-036 Rust 源码自该 Core 验收 SHA 后未再变更。
 - **当前状态**：修复已进入 main，应用层测试和 Core tests/Clippy 已通过；Worker Wasm/SSR/Chromium/D1 全量验证仍待当前串行任务完成。Worker 通过后关闭 BLK-036。
 - **边界**：正式 POST /api/auth/login、生产 PasswordVerifier/KDF、首次/强制改密、管理员密码重置和真实登录 UI 仍未闭环。不得以 BLK-036 修复作为开放登录入口的依据。
 
 ## 2026-12-24 主线切换后的状态校准
 
 - PR #1 已合并，状态为 Closed/Merged；合并提交 `82299f6052890515dd7948fa11667a508f2dd4e0`。此前“PR #1 Open + Draft / 保持 Draft”的记载均为历史快照，不再是当前状态。
-- `main` 是唯一日常开发主线；`feature/task-lifecycle-api` 已快进至合并提交，不再继续向其开发。普通任务直接提交到 `main`；高风险隔离分支必须短生命周期。
+- `main` 是唯一日常开发主线；旧分支 `feature/task-lifecycle-api` 已从 GitHub 删除（当前 branch endpoint 返回 404），不再作为开发入口。普通任务直接提交到 `main`；高风险隔离分支必须短生命周期。
 - 最新合并前 SHA `978e9a39d9216248238107c275553d5945def818` 的 Product Core #442 / Product Worker #476 均为 `action_required` 且无 job；合并提交后的 push workflow 尚未取得实际运行记录。当前不得宣称最新主线的 Core/Worker 完整 CI 已通过。
 - 产品级未关闭事项继续包括 Workers Free 真实 KDF benchmark（BLK-001/013）、认证闭环（BLK-004）、业务时区与统计口径（BLK-016）、账号归档策略（BLK-035）、登录边界静态审查（BLK-036）、生产灾备与发布门禁（BLK-031）。非依赖工作不因单个阻塞项而停止。
 
@@ -795,3 +795,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 用户于 2026-12-18 已授权一次性 Cloudflare Remote Dev 合成 KDF benchmark；该授权不包含生产部署、远程 D1/KV/R2、公开路由或付费资源。
 - 当前执行方案已并入 `.github/workflows/teamwork-poc.yml`，需在 GitHub Actions 手动选择 `main`，设置 `confirm_remote_test=true`、`confirm_deploy=false`。需要 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` 两个仓库 Secret。
 - 当前连接没有 workflow_dispatch 操作，尚未启动；应由仓库所有者按 `AUTH-KDF-WORKERS-RUNBOOK.md` 操作。结果产生之前，远程 CPU/内存/并发保持未测量，BLK-001/013 不得关闭。
+
+
+## 2026-12-24 最新执行状态校准
+
+- 当前 main HEAD：`5ba81e235cee2873eda02dd01941636cd9da1e71`；最近一次完整 Core 成功为 Run `51511641034`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）。
+- Worker Run `51511641133`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）仍在执行，已成功完成 6 个步骤，当前处于 `Install cargo-audit`；Worker Run `51511865165`（SHA `16719683c48c27f6f1006705db6265a3c0e6cf45`）排队中。
+- Worker #515106（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）失败原因已定位：普通成员浏览器页尚未导航到同源页面便执行相对 URL fetch；当前 main 已将导航移至越权 GET/PATCH 前。最新 Worker 会验证该修正。
+- BLK-036 的 Core 证据统一引用 Run `51511641034`；不再使用历史的错误编号或占位符。Worker 通过后才关闭 BLK-036。

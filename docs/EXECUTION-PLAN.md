@@ -1112,13 +1112,12 @@ Commit message：
 
 **下一队列（按依赖顺序执行）**
 
-1. **主线收敛已完成**：PR #1 已于 2026-12-24 合并到 `main`，合并提交为 `82299f6052890515dd7948fa11667a508f2dd4e0`。普通产品开发持续直接在 `main` 进行；旧开发分支不再作为开发入口。
-2. **当前主线验收**：当前 main HEAD 为 `2b3980215e91387c5f7b63d4240de8771a640bf4`。Product Core Run `51510450298`（SHA `ffa9ddc14fb6abe666c9d31a64c20ffab905f268`）成功；后续 main 仅有 README/文档和 CI 标记文件变化。旧 Worker Run `51509810306`（SHA `97207539dad3d3ebfa47327182e9dd0de46ed6d8`）正在执行 SSR/browser smoke，16 个步骤已成功，尚未结束；当前代码树 Worker Run `51510673590`（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）已排队。40 分钟 job timeout 已配置，完整 Worker/Chromium/D1/migration 验收通过前，不标记当前代码树 Worker 全量通过。
-3. **BLK-036 实现已完成，等待 Worker 最终验证**：空白用户名与损坏哈希 dummy verification、Session Conflict/Unavailable 分类已修复，Rustfmt handoff 和 Product Core 通过；旧 Worker 正在执行 SSR/browser smoke，当前代码树 Worker 排队。Worker 通过后关闭 BLK-036，再接正式登录路由。
-4. **继续认证闭环，但不绕过 KDF 门禁**：实现生产 PasswordVerifier/KDF 前，先完成 Workers Free 单次授权 benchmark 与实际资源测量，不降低安全参数；登录 API、首次/强制改密、密码重置 API 和真实登录 UI 在验证完成前保持关闭。
-5. **并行推进非阻塞工作**：管理员账号资料 PATCH/UI 已接入，D1 文本标志比较的 409 已修复并由 Core SQLite 回归通过；浏览器 E2E 验证 profile 更新、邮箱清除、普通成员 403、account.updated 审计筛选与 CSV 导出。账号禁用/启用和 UI 显隐统一使用 user:disable:all；系统设置只读权限 E2E 已加入。BLK-024/025 与 BLK-032 已关闭。最新 Worker 浏览器回归仍待完整运行。
+1. **主线收敛已完成**：PR #1 已合并至 `main`（merge commit `82299f6052890515dd7948fa11667a508f2dd4e0`）。旧长期开发分支 `feature/task-lifecycle-api` 已不存在（GitHub branch endpoint 返回 404）；后续普通开发直接在 `main`，不重建长期分支。
+2. **当前 CI 状态**：Product Core Run `51511641034`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）已成功；当前文档 HEAD 为 `5ba81e235cee2873eda02dd01941636cd9da1e71`。Product Worker Run `51511641133`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）正在执行，已完成格式、Wasm build/Clippy 与工具安装前置步骤，当前处于依赖审计阶段；最新串行 Worker Run `51511865165` 仍在排队。当前 SHA 的 Worker/Chromium/D1/migration 全量通过前，不能标记完整验收通过。
+3. **先完成 Worker 浏览器回归，再关闭 BLK-036**：BLK-036 的空白用户名、损坏哈希 dummy verification 与 Session Conflict/Unavailable 分类已实现并通过 Core；当前 Worker 全量通过后关闭 BLK-036，再接入正式登录路由。
+4. **继续认证闭环，但不绕过 KDF 门禁**：生产 PasswordVerifier/KDF 前先完成 Workers Free 单次授权 benchmark 和真实资源测量，不降低安全参数；正式登录 API、首次/强制改密、密码重置 API 和登录 UI 在验证完成前保持关闭。
+5. **并行推进非阻塞工作**：账号资料 PATCH/UI、账号专用禁用权限、完整审计筛选、只读系统设置均已接入；修复了 PATCH 文本 flag/SQL NULL 问题及普通成员页面尚未导航时的 E2E 相对 URL 问题，仍待当前 Worker 验证。BLK-024/025 与 BLK-032 已关闭；BLK-016、BLK-035 的业务决策不阻塞无关功能。
 6. **生产操作继续独立授权**：远程 KDF、远程 D1 migration/export/restore、生产部署、公网入口及生产灾备演练均不得由代码合并或 CI 通过替代授权。
-
 **日常分支与提交规则**
 
 - 普通功能、文档和常规缺陷修复，默认直接在 `main` 开发、验证和提交；不为普通任务创建 feature branch 或 PR。
