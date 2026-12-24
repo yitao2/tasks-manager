@@ -53,6 +53,8 @@
 
 工作目录：`crates/task-worker`
 
+- Rust 工具链不可用的环境可提交 `.rustfmt-patches/*.patch` + `commit-message.txt`；受限的 Rustfmt handoff 工作流只接受 `crates/**/*.rs`，在 GitHub Actions 中运行 Rustfmt 后才 amend 为正式 Rust commit，并手动派发 Product Core/Worker 验收。
+
 ```bash
 npm install
 npm run build
