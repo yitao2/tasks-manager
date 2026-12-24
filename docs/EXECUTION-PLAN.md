@@ -1384,3 +1384,12 @@ Commit message：
 1. 按 Spec 补齐剩余账号管理生命周期能力、登录错误/响应边界和页面细节，不触发整套测试。
 2. 将本轮新代码收敛后，统一执行 backlog 的 Rustfmt/Core/Worker/D1/Chromium 回归并逐项修复。
 3. 在真实 Workers Free KDF benchmark 通过前保持 KDF gate 和生产登录关闭；远程测试、远程 D1 migration、部署和公网开放继续逐项授权。
+
+
+### 10.66 2026-12-24 首个系统管理员初始化功能接线
+
+- 新增 `AdminBootstrapService` / `AdminBootstrapRepository` 应用端口与 D1 Adapter；`POST /api/auth/bootstrap` 使用 Worker Secret `AUTH_BOOTSTRAP_TOKEN`，通过 HMAC 验证 Header。
+- 只有 `users` 为空时可初始化；写入时再次 guard，且 users、global system_admin user_role、自身 actor 的 `account.created` 审计放入一个 D1 Batch。首个账号为 pending + force_password_reset，普通账号创建 API 不允许创建 system_admin。
+- 新增 `/setup` 页面，提供一次性令牌、管理员登录名/显示名/邮箱输入和一次性密码显示/复制。成功后建议立即移除 Worker Secret；数据库已有任意账号即永久关闭初始化。
+- 生产 KDF 尚未批准，`WorkerKdfGate` 会使凭据签发 fail closed；因此目前不可能通过此入口创建真实管理员，也不允许手工弱哈希初始化。
+- 初始化测试要求已加入 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`：错误/缺失 Secret、HMAC、并发 bootstrap、空库 guard、角色/审计 atomic rollback、重复调用和首次改密；当前尚未统一测试。
