@@ -63,36 +63,109 @@ execFileSync(
   { stdio: "inherit" },
 );
 
-const startedAt = performance.now();
-const responses = await Promise.all(
-  sessions.map(async (session) => {
-    const response = await fetch(`${baseUrl}/api/auth/session`, {
-      headers: { cookie: `__Host-session=${session.token}` },
-      signal: AbortSignal.timeout(20_000),
-    });
-    assert.equal(
-      response.status,
-      200,
-      `用户 ${session.username} 的 Session 查询应返回 HTTP 200，实际为 ${response.status}`,
-    );
-    const body = await response.json();
-    assert.equal(body.ok, true);
-    assert.equal(body.error, null);
-    assert.equal(body.user.id, session.userId);
-    assert.equal(body.user.username, session.username);
-    assert.equal(body.user.status, "active");
-    assert.equal(body.next_action, "continue");
-    assert.equal(Object.hasOwn(body, "password_hash"), false);
-    assert.equal(Object.hasOwn(body, "token"), false);
-    assert.equal(Object.hasOwn(body, "token_hash"), false);
-    return body.user.id;
-  }),
+const routeDefinitions = [
+  {
+    key: "session",
+    path: "/api/auth/session",
+    validate(body, session) {
+      assert.equal(body.user.id, session.userId);
+      assert.equal(body.user.username, session.username);
+      assert.equal(body.user.status, "active");
+      assert.equal(body.next_action, "continue");
+      assert.equal(Object.hasOwn(body.user, "password_hash"), false);
+      assert.equal(Object.hasOwn(body, "token"), false);
+      assert.equal(Object.hasOwn(body, "token_hash"), false);
+    },
+  },
+  {
+    key: "personal-analytics",
+    path: "/api/analytics/personal",
+    validate(body) {
+      assert.ok(body.summary && typeof body.summary === "object");
+      for (const key of [
+        "total_task_count", "todo_count", "in_progress_count",
+        "blocked_count", "review_count", "done_count",
+      ]) {
+        assert.ok(Number.isSafeInteger(body.summary[key]), `个人统计字段 ${key} 必须为整数`);
+      }
+    },
+  },
+  {
+    key: "task-list",
+    path: "/api/tasks/query",
+    options: {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: baseUrl,
+        "sec-fetch-site": "same-origin",
+      },
+      body: JSON.stringify({ mine_only: true, limit: 20 }),
+    },
+    validate(body, session) {
+      assert.ok(Array.isArray(body.tasks));
+      assert.ok(body.tasks.every((task) =>
+        task.assignee_id === session.userId || task.creator_id === session.userId
+      ), "mine_only 结果不得包含其他用户的任务");
+    },
+  },
+  {
+    key: "notification-unread-count",
+    path: "/api/notifications/unread-count",
+    validate(body) {
+      assert.ok(Number.isSafeInteger(body.unread_count));
+      assert.ok(body.unread_count >= 0);
+    },
+  },
+];
+
+async function requestRoute(session, route) {
+  const startedAt = performance.now();
+  const response = await fetch(`${baseUrl}${route.path}`, {
+    ...route.options,
+    headers: {
+      cookie: `__Host-session=${session.token}`,
+      ...(route.options?.headers ?? {}),
+    },
+    signal: AbortSignal.timeout(20_000),
+  });
+  assert.equal(
+    response.status,
+    200,
+    `用户 ${session.username} 的 ${route.key} 请求应返回 HTTP 200，实际为 ${response.status}`,
+  );
+  const body = await response.json();
+  assert.equal(body.ok, true, `用户 ${session.username} 的 ${route.key} 响应必须成功`);
+  assert.equal(body.error, null);
+  route.validate(body, session);
+  return { route: route.key, elapsedMs: performance.now() - startedAt };
+}
+
+const batchStartedAt = performance.now();
+const measurements = await Promise.all(
+  sessions.flatMap((session) =>
+    routeDefinitions.map((route) => requestRoute(session, route))
+  ),
 );
-const elapsedMs = Math.round(performance.now() - startedAt);
-assert.equal(new Set(responses).size, userCount, "每个并发 Session 必须映射到不同用户");
-assert.equal(responses.length, userCount);
+const elapsedMs = Math.round(performance.now() - batchStartedAt);
+assert.equal(measurements.length, userCount * routeDefinitions.length);
+
+for (const route of routeDefinitions) {
+  const samples = measurements
+    .filter((sample) => sample.route === route.key)
+    .map((sample) => sample.elapsedMs)
+    .sort((left, right) => left - right);
+  assert.equal(samples.length, userCount);
+  const percentile = (ratio) => samples[Math.min(
+    samples.length - 1,
+    Math.ceil(samples.length * ratio) - 1,
+  )];
+  console.log(
+    `本地并发基线 ${route.key}: n=${samples.length}, p50=${percentile(0.50).toFixed(1)} ms, p95=${percentile(0.95).toFixed(1)} ms, max=${samples.at(-1).toFixed(1)} ms。`,
+  );
+}
 
 console.log(
-  `本地 Session 容量 smoke 通过：${userCount} 个合成用户并发请求，身份隔离完整，用时 ${elapsedMs} ms。`,
+  `本地业务 API 容量 smoke 通过：${userCount} 个合成用户同时请求 ${routeDefinitions.length} 个只读 API，共 ${measurements.length} 个并发请求，用时 ${elapsedMs} ms。`,
 );
-console.log("该结果只作为 Wrangler 本地 D1 并发基线，不代表 Cloudflare 生产负载或 KDF 性能。");
+console.log("该结果只作为 Wrangler 本地 D1/Worker 并发基线，不代表 Cloudflare 生产延迟、CPU、D1 资源余量或 KDF 性能。");

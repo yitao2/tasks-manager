@@ -1,2 +1,2 @@
-worker-product-check: full verification after account profile NULL-email fix
-source: cb789173e2e11cdcb4a2ca1d2665427179439aad
+worker-product-check: local 100-user read-only API capacity smoke
+source: ffa9ddc14fb6abe666c9d31a64c20ffab905f268

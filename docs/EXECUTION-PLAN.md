@@ -1248,3 +1248,11 @@ Commit message：
 
 - 修复提交 `cb789173e2e11cdcb4a2ca1d2665427179439aad` 已更新 Worker 验收标记并排队；Product Core 的 main push 只监听 `.github/ci/trigger-product-core`，不监听一般 `crates/**` push，因此现单独更新 Core marker，并同时刷新 Worker marker，使两个全量检查绑定同一主线 HEAD。
 - 旧 Worker #505 对 SHA `97207539dad3d3ebfa47327182e9dd0de46ed6d8` 仍在执行；旧 Worker #506 对修复 SHA `cb789173e2e11cdcb4a2ca1d2665427179439aad` 曾排队。本次 marker 提交后以更新后的 HEAD 运行结果为最终证据，不用旧 SHA 成功/失败覆盖新 SHA。
+
+
+## 2026-12-24 M4 负载测试覆盖扩展
+
+- 原有 100 用户 smoke 只并发调用 `GET /api/auth/session`，覆盖身份隔离但对真实工作台读取路径覆盖不足。
+- 已扩展为 100 个合成用户分别并发调用 Session、个人统计、mine_only 任务列表和站内通知未读数，共 400 个只读 API 请求；输出各路由 p50/p95/max 和总批次耗时。
+- 对任务列表增加 `Origin` / `Sec-Fetch-Site` 同源头，校验 mine_only 结果只属于当前用户；所有测试数据仍为本地合成账号。
+- 当前测试不宣称生产容量或 KDF 资源验收；需要新的 Worker 完整 CI 成功后再记录实测基线。

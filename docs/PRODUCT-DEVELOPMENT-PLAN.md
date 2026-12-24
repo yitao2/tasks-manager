@@ -1332,3 +1332,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - 已通过修改两个 CI trigger marker，为当前产品树显式触发 Product Core 与 Product Worker 全量验收。当前代码修复提交为 `cb789173e2e11cdcb4a2ca1d2665427179439aad`；本次 marker 提交仅触发验收，不修改业务行为。
 - 只有新 SHA 的 Core/Worker 实际成功后，才关闭管理员资料清除邮箱回归；之前 Worker #502 失败记录继续保留为历史失败证据。
+
+
+## 2026-12-24 M4 本地 100 用户业务 API 并发覆盖
+
+- 将原有 100 个合成 Session 并发 smoke 扩展为每个合成用户同时请求 4 个只读业务 API：Session、个人统计、仅本人任务列表、站内通知未读数；共 400 个并发请求。
+- 按路由记录 p50、p95、max 和总批次耗时，并逐一校验响应成功、身份隔离和字段结构。
+- 该测试仅是 Wrangler 本地 Worker + 本地 D1 的负载基线，用于发现应用/查询回归；它不证明 Cloudflare 生产 CPU、D1 并发能力、20–100 人线上容量，也不替代 KDF benchmark。
+- 需要当前主线 Product Worker 完整执行该测试后，才能将本地并发回归标记为通过。
