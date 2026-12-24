@@ -1,20 +1,45 @@
 diff --git a/crates/task-worker/src/account_status_repository.rs b/crates/task-worker/src/account_status_repository.rs
 --- a/crates/task-worker/src/account_status_repository.rs
 +++ b/crates/task-worker/src/account_status_repository.rs
-@@ -78,7 +78,7 @@
+@@ -77,9 +77,9 @@
+         let actor = D1Type::Text(actor_value.as_str());
+         let target = D1Type::Text(target_value.as_str());
          let row = db
 -            .prepare(
--                            "SELECT actor.id AS actor_id, actor.status AS actor_status, EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin' AND p.permission_key = 'system:admin') AS actor_is_system_admin, target.id AS target_id, target.status AS target_status, target.auth_version AS target_auth_version, EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = target.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin') AS target_is_system_admin, target.force_password_reset AS target_force_password_reset, (SELECT COUNT(DISTINCT active_user.id) FROM users active_user JOIN user_roles admin_role ON admin_role.user_id = active_user.id JOIN roles admin_role_definition ON admin_role_definition.id = admin_role.role_id WHERE active_user.status = 'active' AND admin_role.scope_type = 'global' AND admin_role.scope_id IS NULL AND admin_role.revoked_at IS NULL AND admin_role_definition.role_key = 'system_admin') AS active_system_admin_count FROM users actor LEFT JOIN users target ON target.id = ? WHERE actor.id = ? LIMIT 1",
--            
+-                "SELECT actor.id AS actor_id, actor.status AS actor_status, EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin' AND p.permission_key = 'system:admin') AS actor_is_system_admin, target.id AS target_id, target.status AS target_status, target.auth_version AS target_auth_version, EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = target.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin') AS target_is_system_admin, target.force_password_reset AS target_force_password_reset, (SELECT COUNT(DISTINCT active_user.id) FROM users active_user JOIN user_roles admin_role ON admin_role.user_id = active_user.id JOIN roles admin_role_definition ON admin_role_definition.id = admin_role.role_id WHERE active_user.status = 'active' AND admin_role.scope_type = 'global' AND admin_role.scope_id IS NULL AND admin_role.revoked_at IS NULL AND admin_role_definition.role_key = 'system_admin') AS active_system_admin_count FROM users actor LEFT JOIN users target ON target.id = ? WHERE actor.id = ? LIMIT 1",
+-            )
 +            .prepare(include_str!(
-+                            "../../identity-domain/queries/account_status_context.sql"
-+                        ))
-@@
++                "../../identity-domain/queries/account_status_context.sql"
++            ))
+             .bind_refs([&target, &actor])
+             .map_err(|_| AccountStatusRepositoryError::Unavailable)?
+             .first::<AccountStatusRow>(None)
+@@ -158,9 +158,9 @@
+ 
+         // 状态更新时重新检查操作者权限和最后一个 active 系统管理员保护。
          let update = db
 -            .prepare(
--                            "UPDATE users SET status = ?, auth_version = ?, updated_at = ? WHERE id = ? AND status = ? AND auth_version = ? AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin' AND p.permission_key = 'system:admin')) AND NOT (? = 'disabled' AND ? = 'active' AND EXISTS (SELECT 1 FROM user_roles target_role JOIN roles target_role_definition ON target_role_definition.id = target_role.role_id WHERE target_role.user_id = users.id AND target_role.scope_type = 'global' AND target_role.scope_id IS NULL AND target_role.revoked_at IS NULL AND target_role_definition.role_key = 'system_admin') AND (SELECT COUNT(DISTINCT active_user.id) FROM users active_user JOIN user_roles admin_role ON admin_role.user_id = active_user.id JOIN roles admin_role_definition ON admin_role_definition.id = admin_role.role_id WHERE active_user.status = 'active' AND admin_role.scope_type = 'global' AND admin_role.scope_id IS NULL AND admin_role.revoked_at IS NULL AND admin_role_definition.role_key = 'system_admin') <= 1)",
--                        )
--                        
+-                "UPDATE users SET status = ?, auth_version = ?, updated_at = ? WHERE id = ? AND status = ? AND auth_version = ? AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin' AND p.permission_key = 'system:admin')) AND NOT (? = 'disabled' AND ? = 'active' AND EXISTS (SELECT 1 FROM user_roles target_role JOIN roles target_role_definition ON target_role_definition.id = target_role.role_id WHERE target_role.user_id = users.id AND target_role.scope_type = 'global' AND target_role.scope_id IS NULL AND target_role.revoked_at IS NULL AND target_role_definition.role_key = 'system_admin') AND (SELECT COUNT(DISTINCT active_user.id) FROM users active_user JOIN user_roles admin_role ON admin_role.user_id = active_user.id JOIN roles admin_role_definition ON admin_role_definition.id = admin_role.role_id WHERE active_user.status = 'active' AND admin_role.scope_type = 'global' AND admin_role.scope_id IS NULL AND admin_role.revoked_at IS NULL AND admin_role_definition.role_key = 'system_admin') <= 1)",
+-            )
 +            .prepare(include_str!(
-+                            "../../identity-domain/queries/account_status_change_update.sql"
-+                        ))
++                "../../identity-domain/queries/account_status_change_update.sql"
++            ))
+             .bind_refs([
+                 &new_status,
+                 &new_version,
+diff --git a/crates/identity-application/src/account_status_management.rs b/crates/identity-application/src/account_status_management.rs
+--- a/crates/identity-application/src/account_status_management.rs
++++ b/crates/identity-application/src/account_status_management.rs
+@@ -31,9 +31,9 @@
+ /// 账号状态读取与原子变更持久化端口。
+ ///
+ /// 实现必须在同一 D1 Batch 中条件更新 users.status/auth_version、撤销目标用户全部活跃
+-/// Session，并追加 account.disabled/account.enabled 审计记录。必须重新检查操作者仍持有
+-/// system:admin、目标旧 auth_version/status 仍匹配，以及最后一个系统管理员保护。
+-#[allow(async_fn_in_trait)]
++/// Session，并追加 account.disabled/account.enabled 审计记录。必须重新检查操作者仍为 active
++/// system_admin 且持有全局 `user:disable:all`，目标旧 auth_version/status 仍匹配，并保护最后一个 active 系统管理员。
++
+ pub trait AccountStatusRepository {
+     /// 读取操作者、目标账号和 active 系统管理员数量的一致性快照。
+     async fn load_context(
