@@ -41,7 +41,6 @@ if (adminBootstrapForm) {
           email: emailInput.value.trim() || null,
         }),
       });
-      tokenInput.value = "";
       let result;
       try {
         result = await response.json();
@@ -73,6 +72,9 @@ if (adminBootstrapForm) {
       statusMessage.textContent = error instanceof Error ? error.message : "初始化失败，请检查配置后重试。";
       statusMessage.dataset.state = error?.status === 401 ? "error" : "warning";
       submitButton.disabled = false;
+    } finally {
+      // 无论成功、服务端拒绝或网络异常，都不在页面中保留初始化 Secret。
+      tokenInput.value = "";
     }
   });
 
