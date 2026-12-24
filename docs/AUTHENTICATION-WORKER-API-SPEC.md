@@ -310,3 +310,11 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 任意用户记录一旦存在，初始化服务永久返回 `already_initialized`；数据库状态是最终门禁，删除 Worker Secret 只是额外收敛步骤。初始化成功后应立即移除 `AUTH_BOOTSTRAP_TOKEN` Worker Secret。
 - `WorkerKdfGate` 仍阻断初始凭据签发，故当前不会写入首个管理员。此路由已接线并不表示初始化已可执行；必须先关闭 BLK-001/013。
 - 初始化路由、Header Secret、HMAC 常量时间验证、空库竞争、user-role-audit 原子回滚和 Chromium 一次性凭据展示列入 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
+
+
+## 2026-12-24 Worker OriginPolicy 与动态响应缓存约束
+
+- 正式 Worker Router 已显式注册 Topcoat 0.9.0 `OriginPolicy::new()`。默认策略针对浏览器状态变更请求拒绝不受信任 Origin，并校验 WebSocket 握手；同源和直接导航允许。Topcoat 对没有 Origin 与 Fetch Metadata 的非浏览器请求按默认策略放行，不将其伪装为“必须有 Origin”。
+- 不配置任何第三方 trusted origin，不对登录、改密、bootstrap、账号管理或其他写路由设置 Origin exemption。
+- 动态页面/API 的 Worker 安全响应头层已增加 `Cache-Control: no-store`；Cloudflare Assets 静态文件继续由 `public/_headers` 提供各自缓存/安全策略。
+- 统一验收仍需验证跨站 POST/PATCH/DELETE、same-origin POST、Sec-Fetch-Site、无 Origin/Fetch Metadata 的非浏览器请求、WebSocket Origin 和真实浏览器响应头；代码接入不代表已通过。
