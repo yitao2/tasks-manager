@@ -109,6 +109,48 @@ try {
     state: "visible",
   });
 
+  // 管理员系统设置只允许读取非敏感状态和 Runbook；页面不触发远程写操作。
+  const settingsRequests = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if ([
+      "/api/admin/settings/status",
+      "/api/admin/backup/status",
+      "/api/admin/backup/runbook",
+    ].includes(path)) {
+      settingsRequests.push(`${request.method()} ${path}`);
+    }
+  });
+  const settingsPageResponse = await page.goto(
+    new URL("/admin/settings", baseUrl).href,
+    { waitUntil: "domcontentloaded" },
+  );
+  assert.equal(settingsPageResponse?.status(), 200, "系统设置页面必须正常打开");
+  await page.waitForFunction(() =>
+    document.querySelector("#settings-message")?.dataset.state === "success"
+  );
+  assert.deepEqual(
+    settingsRequests.sort(),
+    [
+      "GET /api/admin/backup/runbook",
+      "GET /api/admin/backup/status",
+      "GET /api/admin/settings/status",
+    ],
+    "系统设置页只能读取三个只读 API，不得发起任何备份、恢复或部署写请求",
+  );
+  assert.equal(
+    await page.locator("#admin-settings button").count(),
+    1,
+    "系统设置页只能提供刷新按钮，不应出现远程运维操作按钮",
+  );
+  const settingsText = await page.locator("#admin-settings").innerText();
+  assert.ok(settingsText.includes("Manifest 登记"), "页面必须显示 manifest 登记状态");
+  assert.ok(settingsText.includes("未登记"), "未连接登记仓储时必须明确显示未登记");
+  assert.ok(
+    settingsText.includes("浏览器远程 D1 导出"),
+    "Runbook 必须明确列出禁止通过浏览器执行的远程 D1 操作",
+  );
+
   // 验证真实 TaskEvent 生成的站内通知可见、可逐条标记和批量标记已读。
   const notificationPageResponse = await page.goto(
     new URL("/notifications", baseUrl).href,
@@ -137,6 +179,17 @@ try {
     const memberPageErrors = [];
     memberPage.on("pageerror", (error) => memberPageErrors.push(error.message));
     await seedSessionCookie(memberContext, memberPage, memberToken, "成员");
+
+    const unauthorizedSettingsRead = await memberPage.evaluate(async () => {
+      const response = await fetch("/api/admin/settings/status", {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      return { status: response.status, body: await response.json() };
+    });
+    assert.equal(unauthorizedSettingsRead.status, 403,
+      "普通成员不能读取系统管理员设置和运行状态");
+    assert.equal(unauthorizedSettingsRead.body.error, "permission_denied");
 
     const unauthorizedProfileUpdate = await memberPage.evaluate(async (userId) => {
       const response = await fetch(`/api/admin/users/${userId}`, {
