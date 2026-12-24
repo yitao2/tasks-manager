@@ -41,9 +41,8 @@ diff --git a/crates/task-worker/src/admin_bootstrap_repository.rs b/crates/task-
 diff --git a/crates/task-worker/src/app.rs b/crates/task-worker/src/app.rs
 --- a/crates/task-worker/src/app.rs
 +++ b/crates/task-worker/src/app.rs
-@@ -1,3 +1,4 @@
+@@ -1,2 +1,3 @@
  use serde::{Deserialize, Serialize};
- 
 +
  use topcoat::{
 diff --git a/crates/task-worker/src/auth_login_api.rs b/crates/task-worker/src/auth_login_api.rs
