@@ -1,8 +1,7 @@
-worker-product-check: full verification of collaborator/observer roles on latest main
-browser-role-smoke: observer reads task detail but does not see progress/status forms; collaborator gets only safe transition controls
-direct-api-negative: observer and collaborator attempts to POST /api/tasks/edit return 403
-collaborator-lifecycle: observer cannot progress or change status; collaborator starts task, submits progress, blocks it; manager removes collaborator
-forbidden-actions: collaborator attempts to submit cancelled/review via direct status API return 403 and do not create state changes
-membership-revocation: project/team membership removal deletes scoped collaborator relations atomically with append-only audit; rollback and rejoin do not restore
-backup-restore: Age encryption and isolated Wrangler local D1 backup/restore round-trip
-source: 4dcaf18b7b5d6c918bcbdc8e5453264fcbbd2835
+worker-product-check: rerun latest main after correcting static security header CRLF normalization
+browser: observer/collaborator role details and actual task collaboration UI journey
+api: observer/collaborator task field edit denied; collaborator cancelled/review transitions denied
+headers: validate exactly one of each six security response headers on static CSS/JS and SSR/API/403/404
+database: apply all 23 migrations to fresh local D1; verify complete migration ledger
+backup-restore: Age encryption plus Wrangler local D1 export/restore/read-back
+source: 6e38cbb4178333614ac3d53d6df8e4fda3c02af8
