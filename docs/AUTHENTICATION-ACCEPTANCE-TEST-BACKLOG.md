@@ -51,6 +51,7 @@
 - [ ] 在 KDF 选型获批后实现生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer，并使用平台 CSPRNG 生成 salt 和一次性密码。
 - [ ] 使用真实 Workers Free 资源证据完成算法正确性、参数上限、冷/热请求、1/2/5/10 并发、CPU、内存、P95 和失败率验收。
 - [ ] 登录 API：有效 active 用户、pending 用户、错误密码、未知用户、disabled、archived、损坏哈希、空白用户名、超长输入。
+- [ ] 请求体大小：`/api/auth`、`/api/admin/users`、`/api/manager/users` 超过 8 KiB 返回 413；边界内 JSON 正常解析；其他业务路由不受影响。
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
 - [ ] 限流：只接受可信 `CF-Connecting-IP`；伪造 `X-Forwarded-For` 不影响桶；来源桶先于账号桶；并发额度不会超发；Secret 缺失/过短 fail closed。
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
