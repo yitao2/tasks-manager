@@ -11,8 +11,9 @@ use teamwork_identity_domain::authorization::ResourceScope;
 use teamwork_task_application::{
     TaskPolicy, TaskPolicyError, can_reopen_task_with_scoped_permissions,
     creation::{TaskCreationGrant, TaskCreationMode, TaskCreationPolicy, TaskCreationPolicyError},
+    edit::{TaskDetailsEditGrant, TaskDetailsEditPolicy, TaskDetailsEditPolicyError},
 };
-use teamwork_task_domain::{Task, TaskStatus};
+use teamwork_task_domain::{Task, TaskSource, TaskStatus};
 
 /// 基于有效 Session 用户、团队/项目成员关系和统一 RBAC 表执行任务创建授权。
 pub struct D1TaskCreationPolicy<'a> {
@@ -394,6 +395,108 @@ fn has_task_scope_membership(
     is_project_task: bool,
 ) -> bool {
     is_team_member != 0 && (!is_project_task || is_project_member != 0)
+}
+
+#[derive(Deserialize)]
+struct AssigneeMembershipRow {
+    team_member: i64,
+    project_member: i64,
+}
+
+impl TaskDetailsEditPolicy for D1TaskPolicy<'_> {
+    async fn authorize_edit(
+        &self,
+        actor_id: i64,
+        task: &Task,
+        target_assignee_id: i64,
+    ) -> Result<TaskDetailsEditGrant, TaskDetailsEditPolicyError> {
+        if actor_id <= 0 || target_assignee_id <= 0 || task.id <= 0 || task.team_id <= 0 {
+            return Err(TaskDetailsEditPolicyError::Denied);
+        }
+
+        let (grants, authorization) =
+            self.load_grants(actor_id, task)
+                .await
+                .map_err(|error| match error {
+                    TaskPolicyError::Denied => TaskDetailsEditPolicyError::Denied,
+                    TaskPolicyError::Unavailable => TaskDetailsEditPolicyError::Unavailable,
+                })?;
+        let is_admin = grants.is_admin != 0;
+        let is_manager = grants.is_team_member != 0
+            && grants.can_manage_team != 0
+            && has_task_scope_membership(
+                grants.is_team_member,
+                grants.is_project_member,
+                task.project_id.is_some(),
+            );
+        if !is_admin && !is_manager {
+            return Err(TaskDetailsEditPolicyError::Denied);
+        }
+
+        let assignment_changed = target_assignee_id != task.assignee_id;
+        let team_scope = ResourceScope::Team(task.team_id);
+        let project_scope = task.project_id.map(ResourceScope::Project);
+        if assignment_changed {
+            if task.source == TaskSource::SelfCreated {
+                return Err(TaskDetailsEditPolicyError::Denied);
+            }
+            let can_assign = authorization.has_permission("task:assign", team_scope)
+                || project_scope.is_some_and(|scope| {
+                    authorization.has_permission("task:assign:project", scope)
+                });
+            if !is_admin && !can_assign {
+                return Err(TaskDetailsEditPolicyError::Denied);
+            }
+
+            let db = SendWrapper::new(
+                topcoat_cloudflare::env(self.cx)
+                    .d1("DB")
+                    .map_err(|_| TaskDetailsEditPolicyError::Unavailable)?,
+            );
+            let target_value = target_assignee_id.to_string();
+            let target = D1Type::Text(target_value.as_str());
+            let team_value = task.team_id.to_string();
+            let team = D1Type::Text(team_value.as_str());
+            let project_value = task.project_id.map(|value| value.to_string());
+            let project = optional_text(project_value.as_deref());
+            let row = db
+                .prepare(
+                    "SELECT EXISTS(SELECT 1 FROM users u JOIN team_members tm ON tm.user_id = u.id AND tm.team_id = ? AND tm.status = 'active' JOIN teams t ON t.id = tm.team_id AND t.status = 'active' WHERE u.id = ? AND u.status = 'active') AS team_member, CASE WHEN ? IS NULL THEN 1 ELSE EXISTS(SELECT 1 FROM users u JOIN project_members pm ON pm.user_id = u.id AND pm.project_id = ? AND pm.status = 'active' JOIN projects p ON p.id = pm.project_id AND p.team_id = ? AND p.status = 'active' WHERE u.id = ? AND u.status = 'active') END AS project_member",
+                )
+                .bind_refs([&team, &target, &project, &project, &team, &target])
+                .map_err(|_| TaskDetailsEditPolicyError::Unavailable)?
+                .first::<AssigneeMembershipRow>(None)
+                .into_send()
+                .await
+                .map_err(|_| TaskDetailsEditPolicyError::Unavailable)?
+                .ok_or(TaskDetailsEditPolicyError::Denied)?;
+            if row.team_member == 0 || row.project_member == 0 {
+                return Err(TaskDetailsEditPolicyError::Denied);
+            }
+
+            let has_direct_assignment = authorization
+                .has_direct_permission("task:assign", team_scope)
+                || project_scope.is_some_and(|scope| {
+                    authorization.has_direct_permission("task:assign:project", scope)
+                });
+            let delegator_id = if is_admin || has_direct_assignment {
+                None
+            } else {
+                project_scope
+                    .and_then(|scope| authorization.delegated_by("task:assign:project", scope))
+                    .or_else(|| authorization.delegated_by("task:assign", team_scope))
+            };
+            return Ok(TaskDetailsEditGrant { delegator_id });
+        }
+
+        let delegator_id =
+            if is_admin || authorization.has_direct_permission("task:manage", team_scope) {
+                None
+            } else {
+                authorization.delegated_by("task:manage", team_scope)
+            };
+        Ok(TaskDetailsEditGrant { delegator_id })
+    }
 }
 
 fn optional_text(value: Option<&str>) -> D1Type<'_> {
