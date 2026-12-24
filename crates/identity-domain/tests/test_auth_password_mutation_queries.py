@@ -160,7 +160,8 @@ class PasswordMutationQueryTests(unittest.TestCase):
 
     def test_revoked_expired_foreign_and_stale_sessions_cannot_change_password(self):
         self._add_sessions(2, 82, 1)
-        self._add_sessions(3, 80, 3)
+        self._add_sessions(3, 80, 2)
+        self._add_sessions(3, 83, 1)
         self.db.execute("UPDATE sessions SET revoked_at=190 WHERE id=80")
         self.db.execute("UPDATE sessions SET expires_at=199 WHERE id=81")
         self.db.execute("UPDATE sessions SET auth_version=99 WHERE id=83")
