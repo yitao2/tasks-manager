@@ -156,6 +156,13 @@ pub struct TaskHistoryQueryBody {
     pub limit: Option<i64>,
 }
 
+/// 本人进度记录查询请求。
+#[derive(Deserialize)]
+struct MyWorkLogQueryBody {
+    before_id: Option<i64>,
+    limit: Option<i64>,
+}
+
 /// 单条任务事件历史。
 #[derive(Debug, Serialize)]
 pub struct TaskEventView {
@@ -298,6 +305,77 @@ pub struct TaskProgressHistoryResponse {
     pub next_before_id: Option<i64>,
 }
 
+/// 单条本人提交的进度记录。
+#[derive(Debug, Serialize)]
+pub struct MyWorkLogView {
+    /// 进度记录 ID。
+    pub id: i64,
+    /// 关联任务 ID。
+    pub task_id: i64,
+    /// 关联任务编号。
+    pub task_no: String,
+    /// 关联任务标题。
+    pub task_title: String,
+    /// 更新前进度。
+    pub progress_before: i64,
+    /// 更新后进度。
+    pub progress_after: i64,
+    /// 本次工作内容。
+    pub content: String,
+    /// 阻塞原因。
+    pub blocker: Option<String>,
+    /// 下一步计划。
+    pub next_step: Option<String>,
+    /// 记录时间。
+    pub created_at: i64,
+}
+
+#[derive(Deserialize)]
+struct MyWorkLogRow {
+    id: i64,
+    task_id: i64,
+    task_no: String,
+    task_title: String,
+    progress_before: i64,
+    progress_after: i64,
+    content: String,
+    blocker: Option<String>,
+    next_step: Option<String>,
+    created_at: i64,
+}
+
+impl From<MyWorkLogRow> for MyWorkLogView {
+    fn from(row: MyWorkLogRow) -> Self {
+        Self {
+            id: row.id,
+            task_id: row.task_id,
+            task_no: row.task_no,
+            task_title: row.task_title,
+            progress_before: row.progress_before,
+            progress_after: row.progress_after,
+            content: row.content,
+            blocker: row.blocker,
+            next_step: row.next_step,
+            created_at: row.created_at,
+        }
+    }
+}
+
+/// 本人进度记录列表 API 响应。
+#[derive(Serialize)]
+pub struct MyWorkLogsResponse {
+    /// 请求是否成功。
+    pub ok: bool,
+    /// 稳定错误标识；成功时为空。
+    pub error: Option<&'static str>,
+    /// 当前用户本人提交且当前仍有权读取的进度记录。
+    pub logs: Vec<MyWorkLogView>,
+    /// 是否还有更早记录。
+    pub has_more: bool,
+    /// 下一页 ID 游标。
+    pub next_before_id: Option<i64>,
+}
+
 fn detail_error(status: StatusCode, error: &'static str) -> (StatusCode, Json<TaskDetailResponse>) {
     (
         status,
@@ -335,6 +413,22 @@ fn progress_error(
             ok: false,
             error: Some(error),
             updates: Vec::new(),
+            has_more: false,
+            next_before_id: None,
+        }),
+    )
+}
+
+fn my_work_logs_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<MyWorkLogsResponse>) {
+    (
+        status,
+        Json(MyWorkLogsResponse {
+            ok: false,
+            error: Some(error),
+            logs: Vec::new(),
             has_more: false,
             next_before_id: None,
         }),
@@ -563,6 +657,73 @@ pub async fn query_task_progress_updates(
             ok: true,
             error: None,
             updates,
+            has_more,
+            next_before_id,
+        }),
+    ))
+}
+
+/// 查询当前登录用户本人提交、且当前仍在授权范围内的进度记录。
+#[route(POST "/api/work-logs/query")]
+pub async fn query_my_work_logs(
+    cx: &Cx,
+    Json(input): Json<MyWorkLogQueryBody>,
+) -> Result<(StatusCode, Json<MyWorkLogsResponse>)> {
+    let actor_id = match authenticated_user_id(cx).await? {
+        Ok(user_id) => user_id,
+        Err((status, error)) => return Ok(my_work_logs_error(status, error)),
+    };
+    if input.before_id.is_some_and(|id| id <= 0)
+        || input.limit.is_some_and(|limit| !(1..=100).contains(&limit))
+    {
+        return Ok(my_work_logs_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_work_logs_query",
+        ));
+    }
+
+    let actor_value = actor_id.to_string();
+    let before_value = input.before_id.map(|id| id.to_string());
+    let page_size = usize::try_from(input.limit.unwrap_or(50)).unwrap_or(50);
+    let query_limit = D1Type::Integer(i32::try_from(page_size + 1).unwrap_or(51));
+    let actor = D1Type::Text(actor_value.as_str());
+    let before = optional_text(before_value.as_deref());
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok(my_work_logs_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+    };
+
+    let result = db
+        .prepare(include_str!("../../task-domain/queries/my_work_logs.sql"))
+        .bind_refs([&actor, &before, &query_limit])
+        .map_err(|_| topcoat::Error::msg("本人进度记录查询准备失败"))?
+        .all()
+        .into_send()
+        .await
+        .map_err(|_| topcoat::Error::msg("本人进度记录查询失败"))?;
+    let mut logs = result
+        .results::<MyWorkLogRow>()
+        .map_err(|_| topcoat::Error::msg("本人进度记录结果解析失败"))?
+        .into_iter()
+        .map(MyWorkLogView::from)
+        .collect::<Vec<_>>();
+    let has_more = logs.len() > page_size;
+    if has_more {
+        logs.truncate(page_size);
+    }
+    let next_before_id = has_more.then(|| logs.last().map(|log| log.id)).flatten();
+
+    Ok((
+        StatusCode::OK,
+        Json(MyWorkLogsResponse {
+            ok: true,
+            error: None,
+            logs,
             has_more,
             next_before_id,
         }),

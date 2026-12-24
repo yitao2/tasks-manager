@@ -29,7 +29,7 @@ fn render_page(
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
-                if active == "my-tasks" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" || active == "admin-users" || active == "admin-settings" {
+                if active == "my-tasks" || active == "work-logs" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" || active == "admin-users" || active == "admin-settings" {
                     <script type="module" src=(TASKS_JS)></script>
                 }
                 topcoat::runtime::script()
@@ -60,6 +60,15 @@ fn render_page(
                                     >
                                         <span>"☷"</span>
                                         "我的任务"
+                                    </a>
+                                </li>
+                                <li>
+                                    <a
+                                        class=(if active == "work-logs" { "nav-item is-active" } else { "nav-item" })
+                                        href="/work-logs"
+                                    >
+                                        <span>"◷"</span>
+                                        "我的进展记录"
                                     </a>
                                 </li>
                                 <li>
@@ -375,6 +384,21 @@ fn render_page(
                                         <ol id="task-updates" class="history-list"></ol>
                                     </section>
                                 </div>
+                            </section>
+                        } else if active == "work-logs" {
+                            <section id="work-logs" class="reports-panel">
+                                <p id="work-logs-message" class="dashboard-message" role="status" aria-live="polite">
+                                    "正在读取本人提交的进度记录…"
+                                </p>
+                                <ol id="work-logs-list" class="history-list"></ol>
+                                <div class="task-pagination">
+                                    <button id="work-logs-load-more" type="button" hidden="hidden" disabled="disabled">
+                                        "加载更多"
+                                    </button>
+                                </div>
+                                <p class="directory-hint">
+                                    "仅显示当前登录用户本人提交、且当前仍有权访问的任务进度记录；移出团队或项目后，历史记录不会绕过现有 Scope 授权。"
+                                </p>
                             </section>
                         } else if active == "notifications" {
                             <section class="notification-panel">
@@ -795,6 +819,18 @@ pub async fn projects(cx: &Cx) -> Result<impl View> {
         "项目管理",
         "查看授权项目、项目成员、任务分布与项目进度。项目数据按服务端项目 Scope 隔离。",
         "projects",
+        None,
+    ))
+}
+
+/// 本人任务进展记录页面。
+#[page("/work-logs")]
+pub async fn work_logs(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(
+        cx,
+        "我的进展记录",
+        "按时间查看本人提交的工作内容、进度变化、阻塞原因和下一步计划。",
+        "work-logs",
         None,
     ))
 }
