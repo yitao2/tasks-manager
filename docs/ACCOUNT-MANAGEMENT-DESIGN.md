@@ -327,3 +327,9 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 - 真实浏览器 E2E、审计元数据与本地 D1 read-back 已加入 Worker smoke；截至本次记录，最新 Worker #493 尚待完整执行，不提前标记端到端验收通过。
 - 账号禁用/启用仓储现在在上下文读取和原子 UPDATE 两处均要求 active `system_admin` + 专用全局 `user:disable:all`；不可仅凭旧 `system:admin` grant 通过。对应 SQL 文件和 SQLite 回归已加入。
 - 账号创建、首次/强制改密和密码重置入口仍未开放，生产初始凭据/KDF 必须先通过 Workers Free KDF 门禁；不因目录、资料更新或状态管理入口已经接入而放宽。
+## 2026-12-24 账号资料 PATCH 409 根因和修复
+
+- 资料 PATCH 的 Worker D1 参数将 update_display_name / update_email 标志绑定为文本 "1"/"0"。SQLite 查询中裸参数与整数 1/0 比较导致条件 UPDATE 未命中；现已在更新 SQL 中显式转换为 INTEGER。
+- 测试夹具已改用相同文本参数，确保不再用 Python integer 测试替代真实 Worker 绑定。审计 SQL 对标志显式转换为 INTEGER，requested_fields metadata 保留 JSON number。
+- Browser smoke 会在 PATCH 失败时输出响应错误体；同时通过 account.updated 列表过滤与 CSV 下载验证资料更新事件完整可检索且不泄露 PII。
+- Product Core 已对修复 SQL 测试通过；最终 Worker/Chromium 结果仍待最新主线 run 完成。

@@ -1113,10 +1113,10 @@ Commit message：
 **下一队列（按依赖顺序执行）**
 
 1. **主线收敛已完成**：PR #1 已于 2026-12-24 合并到 `main`，合并提交为 `82299f6052890515dd7948fa11667a508f2dd4e0`。普通产品开发持续直接在 `main` 进行；旧开发分支不再作为开发入口。
-2. **当前主线验收**：当前 Worker/UI smoke 代码 SHA 为 `db2e6f3b88ecab0b3564165ce1df6a09404f8ef4`。Product Core #459（Run `51505570039`）已通过 Rustfmt、Workspace Tests、Clippy 和 D1 migration/SQL 回归；Product Worker #494（Run `51505570099`）仍处于 pending，完整 Wasm/Topcoat/SSR/浏览器/Age+D1/migration 验收通过前，不标记该代码树 Worker 全量通过。Product Worker 基线 #478（Run `51502533924`）已在合并代码上通过全部 29 个步骤，包含真实 Age 加密和 Wrangler local D1 备份/恢复往返；但它不能替代当前 SHA 的 Worker 检查。
-3. **BLK-036 实现已完成，等待 Worker 最终验证**：空白用户名 dummy verification、损坏哈希 dummy KDF、Session Conflict/Unavailable 分类和应用层回归已修改；Rustfmt handoff #22（Run `51505125672`）成功，Core #458 通过。待最新 Worker 完整验收通过后关闭 BLK-036，再接正式登录路由。
+2. **当前主线验收**：最新产品/浏览器 smoke SHA 为 d9311184f1d2a1d392a521054fabee78567d5551。Product Core Run 51509248522 已通过；Worker Run 51508251317 正在对 c182b4cde4cc4a52bd6c1329893b8c8037086be8 执行，已通过 Rustfmt、Wasm Build/Clippy、Playwright 安装、Age 加密及 Age + Wrangler local D1 往返和本地恢复脚本，当前处于 Topcoat Worker artifact build；针对最新 SHA 的 Worker Run 51509248517 已排队，需等前序串行任务结束。不得将旧 SHA 的结果冒充最新 Worker 通过。
+3. **BLK-036 实现已完成，等待 Worker 最终验证**：空白用户名与损坏哈希 dummy verification、Session Conflict/Unavailable 分类已修复，Rustfmt handoff 和 Product Core 通过；当前 Worker 正在验证。Worker 通过后关闭 BLK-036，再接正式登录路由。
 4. **继续认证闭环，但不绕过 KDF 门禁**：实现生产 PasswordVerifier/KDF 前，先完成 Workers Free 单次授权 benchmark 与实际资源测量，不降低安全参数；登录 API、首次/强制改密、密码重置 API 和真实登录 UI 在验证完成前保持关闭。
-5. **并行推进非阻塞工作**：管理员账号资料 PATCH API/UI 与浏览器 E2E 已加入；禁用/启用改为运行时与 D1 写入均校验专用全局 `user:disable:all`；系统设置页新增管理员只读 GET 和普通成员 403 的真实浏览器验证。以上 Worker 端改动仍等待当前 Worker #494 全量验收。继续处理不依赖 KDF 和业务口径的管理、统计、审计及备份改进；BLK-016 与 BLK-035 不阻塞无关工作。
+5. **并行推进非阻塞工作**：管理员账号资料 PATCH/UI 已接入，D1 文本标志比较的 409 已修复并由 Core SQLite 回归通过；浏览器 E2E 验证 profile 更新、邮箱清除、普通成员 403、account.updated 审计筛选与 CSV 导出。账号禁用/启用和 UI 显隐统一使用 user:disable:all；系统设置只读权限 E2E 已加入。BLK-024/025 与 BLK-032 已关闭。最新 Worker 浏览器回归仍待完整运行。
 6. **生产操作继续独立授权**：远程 KDF、远程 D1 migration/export/restore、生产部署、公网入口及生产灾备演练均不得由代码合并或 CI 通过替代授权。
 
 **日常分支与提交规则**
@@ -1220,3 +1220,11 @@ Commit message：
 - 复核正式 Worker 代码、SQL、前端与测试后，BLK-024/025 均已完成：mine_only 服务端本人负责/本人创建 OR 过滤、优先级四值白名单与参数化过滤；UI 真实提交参数；SQLite 覆盖授权边界与组合分页。
 - 合并基线 Product Core #444 和 Product Worker #478 已成功。关键 API/SQL/SQLite 测试文件在当前 main 与合并基线保持相同；Worker 基线 run 也执行过完整 SSR/UI smoke 与 Chromium。
 - 因此 BLK-024/025 正式关闭，不再作为待开发事项。截止日期筛选 BLK-032 也已在独立历史条目中明确实现并关闭。
+
+## 2026-12-24 账号资料 PATCH 409 修复与审计端到端补强
+
+- 浏览器 E2E 首次发现管理员资料 PATCH 返回 409。根因是 Worker 传入 D1Type::Text("1"/"0")，而 SQL 将该文本参数直接与 SQLite integer 1/0 比较，条件 UPDATE 没有命中。
+- 修复：auth_admin_account_profile_update.sql 对字段存在标志显式 CAST(?1 AS INTEGER) / CAST(?3 AS INTEGER)；SQLite 回归改为使用与真实 Worker 相同的字符串绑定。审计 SQL 对这些标志显式 CAST 回整数，保持 JSON metadata 的数值类型。
+- 浏览器错误断言会在失败时输出 API 响应体；之后 E2E 将审计动作筛选改为真实查询 account.updated，并导出包含目标账号 940000004 的 CSV，校验账号资料事件可筛选、可导出。
+- 最新主线 SHA d9311184f1d2a1d392a521054fabee78567d5551 的 Product Core Run 51509248522 成功；Worker Run 51508251317（SHA c182b4cde4cc4a52bd6c1329893b8c8037086be8）正在进行 Topcoat artifact build；当前 SHA Worker Run 51509248517 pending 等待前序串行任务完成。
+- BLK-024/025（mine_only/priority）与 BLK-032（due-date range）均有服务端校验、参数化 SQL、前端控件和 SQLite 回归，已正式关闭。

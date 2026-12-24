@@ -1303,3 +1303,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - **SQLite 回归**：`test_task_list_scope.py` 覆盖本人创建/本人负责 OR 语义、排除仅因团队权限可见的他人任务、四种优先级以及 mine_only + priority + 复合游标组合；同一文件还覆盖截止日期组合分页。
 - **验收证据**：这些任务查询核心文件（`task_api.rs`、`task_list.sql`、`test_task_list_scope.py`）与合并基线 SHA `82299f6052890515dd7948fa11667a508f2dd4e0` 内容完全一致；基线 Product Core #444（Run `51502533843`）及 Product Worker #478（Run `51502533924`）成功。Worker #478 完整执行了 32 个步骤，包含 SSR/UI smoke、Chromium 与本地 D1 migrations。基线中的 `tasks.js`、`ui.rs` 与 `ui-smoke.sh` 均包含 mine_only/priority 控件与请求断言。
 - **状态**：BLK-024/025 关闭。不得再把它们计入未实现功能；未来更改任务列表查询时维持现有回归。
+
+## 2026-12-24 账号资料 PATCH 修复、审计筛选 E2E 与 CI 状态
+
+- **账号资料 PATCH 409 根因及修复**：Worker 通过 D1Type::Text 绑定字段存在标志 "1"/"0"；SQLite 查询直接比较文本参数与整数 1/0，导致条件 UPDATE 没有命中。资料更新 SQL 已显式 CAST 标志为 INTEGER；D1 audit JSON 再 CAST 为 INTEGER 以保持 metadata 数值类型。对应 SQLite 回归改用文本参数模拟真实 D1 binding。此修复已被 Product Core Run 51508251191（SHA c182b4cde4cc4a52bd6c1329893b8c8037086be8）通过。
+- **审计动作筛选端到端**：Worker 审计 allowlist 与数据库持久化动作集合已对齐；UI 新增 password.changed、session.created、team/project updated/archived/restored 等筛选项。浏览器 E2E 从账号资料 PATCH 产生的 account.updated 事件进行真实列表筛选和 CSV 下载验证，目标账号为 synthetic user 940000004，且检查 CSV 不含凭据字段。
+- **当前 CI**：最新主线 SHA d9311184f1d2a1d392a521054fabee78567d5551 的 Product Core Run 51509248522 已成功。Worker Run 51508251317 对 SHA c182b4cde4cc4a52bd6c1329893b8c8037086be8 正在执行 Topcoat artifact build；最新 SHA 的 Worker Run 51509248517 排队中，完整 Worker/SSR/Chromium/D1/migration 验收仍未完成。
+- 旧 Worker Run 51507628191 的 12c54a09 SHA 失败在 SSR/browser smoke，已定位为账号资料 PATCH 的 D1 文本标志比较问题；不能把旧失败当作当前修复后结果，也不能在当前 Worker 通过前关闭相关验收门禁。
+- BLK-024/025（mine_only 与 priority）和 BLK-032（截止日期范围）已关闭，分别由 Worker handler/SQL/UI/SQLite regression 与 Product Core #444、Product Worker #478 证据支持。

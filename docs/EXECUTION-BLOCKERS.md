@@ -773,3 +773,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Core #444（Run `51502533843`）对合并基线通过 Rustfmt、workspace tests、Clippy 和 D1/SQLite 回归。
 - Product Worker #478（Run `51502533924`）对合并基线成功完成 32 个步骤，包含完整 Worker 构建、Clippy、SSR/UI smoke、Chromium 和 migrations。核心 task API、task-list SQL、task-list SQLite regression 文件与当前 main 完全一致；合并基线 UI/Smoke 也已包含 mine_only 与 priority 请求/控件。
 - 截止当前主线，`POST /api/tasks/query` 只以当前 Session actor 做 mine_only 过滤，不接受客户端 actor_id；priority 使用服务端枚举白名单与 SQL 参数绑定。分页保持 `updated_at/id` 复合游标，mine_only/priority 条件跨页持续应用。
+
+## 2026-12-24 账号资料 PATCH 与审计筛选最新修复状态
+
+- 资料 PATCH 浏览器曾返回 409。原因是 D1 D1Type::Text("1"/"0") 与 SQLite integer 1/0 直接比较，导致 guarded UPDATE 返回 0 changes；现已在 auth_admin_account_profile_update.sql 显式 CAST 标志参数，SQLite 回归也改为相同文本绑定。
+- auth_admin_account_profile_update_audit.sql 对字段标志显式 CAST 为 INTEGER，避免审计 JSON 类型从数值变为字符串。
+- Product Core Run 51508251191（SHA c182b4cde4cc4a52bd6c1329893b8c8037086be8）成功，覆盖新增文本参数 SQL 回归；Product Core Run 51509248522（最新 SHA d9311184f1d2a1d392a521054fabee78567d5551）亦成功。
+- Worker Run 51508251317 正在对前一 SHA 执行 Topcoat artifact build；最新 SHA Worker Run 51509248517 pending。浏览器 E2E 新增 account.updated 列表筛选和 CSV 导出，等待当前 Worker 全量执行。
+- 在最新 Worker 完成前，管理员资料 API/UI、完整 audit action selector、只读系统设置及 BLK-036 都保留实现已进入 main、Worker 端到端待验收的状态。

@@ -249,3 +249,8 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 更新与 `account.updated` 审计在同一 D1 Batch；审计 metadata 只记录 requested field names，不写入邮箱、显示名称等 PII。
 - 全公司账号目录已加入管理员“编辑资料”表单；普通成员无权限。浏览器 smoke 覆盖管理员资料更新、邮箱清除和成员 403，Worker 还需对当前 SHA 完成实际 E2E 验收。
 - 生产 login/password reset/account creation 路由仍受 BLK-001/013 与 BLK-004 门禁约束，不因账号资料 PATCH 完成而开放。
+## 2026-12-24 登录边界修复与账号资料 PATCH 实际 D1 binding 复核
+
+- BLK-036 三项登录边界修正已经实现：空白用户名来源限流后 dummy verification；损坏 stored hash 执行 dummy KDF，dummy runtime unavailable fail closed；Session issue Conflict 与基础设施错误分类保留区分。Rustfmt/Core 已通过，最新 Worker 尚待完成。
+- 管理员资料 PATCH 后端使用 D1 Text 字段标志 "1"/"0"。首次浏览器 E2E 发现 SQLite SQL 将文本标志与整数常量直接比较，guarded UPDATE 未命中并返回 409。SQL 现使用 CAST，D1 audit metadata 标志亦 CAST 为数值；SQLite 测试按实际 Worker 文本绑定执行。
+- Product Core Run 51508251191 与最新 SHA Core Run 51509248522 成功；当前 Worker/browser E2E 仍待 Run 51508251317 和排队的 51509248517 完成。真实认证路由和生产 KDF 门禁仍未解除。
