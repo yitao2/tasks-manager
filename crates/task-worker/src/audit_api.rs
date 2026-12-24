@@ -18,6 +18,7 @@ use super::csv::{CsvError, CsvValue, MAX_EXPORT_ROWS, encode_csv};
 
 const AUDIT_ACTIONS: &[&str] = &[
     "account.created",
+    "account.updated",
     "account.disabled",
     "account.enabled",
     "account.archived",
@@ -666,6 +667,18 @@ mod tests {
             validate_query(invalid_cursor, 200).unwrap_err(),
             "invalid_audit_cursor"
         );
+    }
+
+    #[test]
+    fn account_updated_is_a_supported_audit_action_filter() {
+        let query = AuditQuery {
+            action: Some("account.updated".to_owned()),
+            ..AuditQuery::default()
+        };
+        let (filters, limit) = validate_query(query, 200)
+            .expect("account.updated must be available as an audit action filter");
+        assert_eq!(filters.action.as_deref(), Some("account.updated"));
+        assert_eq!(limit, 200);
     }
 
     #[test]

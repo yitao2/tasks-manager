@@ -625,6 +625,7 @@ fn render_page(
                                             <select id="audit-action">
                                                 <option value="">"全部操作"</option>
                                                 <option value="account.created">"创建账号"</option>
+                                                <option value="account.updated">"更新账号资料"</option>
                                                 <option value="account.disabled">"禁用账号"</option>
                                                 <option value="account.enabled">"启用账号"</option>
                                                 <option value="account.archived">"归档账号"</option>
