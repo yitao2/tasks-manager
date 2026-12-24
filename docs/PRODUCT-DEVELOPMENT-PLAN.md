@@ -19,18 +19,20 @@
 
 ## 当前执行状态（2026-12-24，优先于下方历史记录）
 
-- **唯一日常开发主线：** `main`。PR #1 已于 2026-12-24 合并，merge commit 为 `82299f6052890515dd7948fa11667a508f2dd4e0`。普通功能直接在 `main` 开发；高风险认证/密码学、破坏性迁移和远程操作才使用短生命周期分支。
-- **当前 main HEAD：** `eb69573910f8579cf4a6295ea8957d315d60cf32`（包含最近的执行台账文档更新）；最近一次已完成产品代码 Core 验收 SHA 为 `a5ccd63bd6403c4688c900f11bce9f6fff71ab09`。
-- **Product Core：** Run `51526786445` 对 SHA `a5ccd63` 已通过 Rustfmt、workspace tests、Clippy、cargo-audit 和任务/身份/组织/RBAC D1 回归。
-- **Product Worker：** 当前 SHA 对应 Run `51526790209` 已触发但仍在队列中。上一轮 Worker Run `51525553792` 使用旧 SHA `66eddb4`，不能替代当前代码树验收；必须等当前 SHA 的 Wasm、SSR、Chromium、Age/Wrangler 本地 D1、权限、备份和 migration ledger 全部完成后才能关闭 Worker 门禁。
-- **已接入的本人工作进展：** `/work-logs` 和 `POST /api/work-logs/query` 已进入 main；Rustfmt handoff Run `51526718206` 成功，实际 Rustfmt 与 `cargo fmt --all -- --check` 通过。Core 单测覆盖合法分页与拒绝伪造 user_id，SQLite/浏览器测试覆盖作者隔离、Scope 和 cursor；完整 Worker/Chromium 结果待 Run `51526790209`。
-- **安全响应头：** 静态 `public/_headers` 与 Worker Layer 的双写方案已撤销，改为 Worker `SecurityHeaders` 单一来源统一覆盖静态资源、SSR、API、403 和 404。此修复尚待当前 Worker Chromium smoke 验证。
-- **登录安全：** BLK-036 三项应用层边界修复已实现并通过 Core；Worker 全量验证通过后关闭。生产 KDF、正式登录 HTTP 路由、首次/强制改密和密码重置仍未完成，登录入口保持关闭。
-- **管理后台：** 管理员资料 PATCH/UI、专用禁用权限、审计动作筛选和只读系统设置已接入；资料修改/邮箱显式清除、成员 403、`account.updated` 审计筛选与 CSV 浏览器回归以当前 Worker 结果为准。
-- **已关闭的历史阻塞项：** BLK-024（mine_only）、BLK-025（priority）和 BLK-032（due-date range）已关闭，不得再计入未实现功能。
-- **仍需用户决策/授权：** BLK-016（公司业务时区与趋势口径）、BLK-035（账号归档策略）；Workers Free 生产 KDF benchmark、远程 D1、生产部署和公网入口仍按单次授权边界执行。
+- **唯一日常开发主线：** `main`。PR #1 已合并，merge commit 为 `82299f6052890515dd7948fa11667a508f2dd4e0`；当前仅保留 `main` 一个长期分支。普通功能直接在 `main` 开发；高风险认证/密码学、破坏性迁移和远程操作才使用短生命周期分支。
+- **当前文档 HEAD：** `b2dfd7e6e5f278f42e888fd8fa102ca4f9280920`。该 HEAD 在最近一轮 Worker 验收 SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd` 之后仅增加员工/管理员手册与章节编号文档修订，没有改变被测 Rust、Worker、SQL migration 或 smoke 源码。
+- **Product Core：** Run `51539774077` 对代码 SHA `0ed013e61e969fa33c1656dfe32437c782997670` 全量通过：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务创建事务、身份/Session Schema、组织/RBAC/审计 D1 migration 回归。该 SHA 包含协作者与观察者服务端权限策略，以及禁止协作者取消任务/提交验收的修复。
+- **Product Worker：** Run `51540396350` 对 SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd` 仍在执行。已通过 Rustfmt、正式 Worker Wasm 构建和 Worker Clippy；当前在安装 `cargo-audit`，后续 npm 审计、Age/Wrangler 备份恢复、Topcoat SSR、Chromium、账号/权限 smoke、全量本地 D1 migration 与 ledger 尚未取得结果。不能将旧 SHA 被取消的运行当作通过证据。
+- **任务协作闭环：** 已将 `collaborator` / `observer` 角色接入任务列表、详情、事件和进展历史 SQL；详情 API 返回当前参与角色。协作者可提交进度和普通状态操作，观察者只读；两者均不能编辑任务字段，协作者另不能取消、提交验收或重新打开终态任务。成员被移出团队/项目时，协作关系与 append-only 审计同事务撤销，重新加入不恢复。Core 回归已通过；最新 Worker/API/Chromium/D1 完整旅程待 Run `51540396350`。
+- **员工/管理员文档：** `docs/EMPLOYEE-QUICKSTART.md` 与 `docs/ADMINISTRATOR-GUIDE.md` 已补充协作者和观察者的操作边界；仍保持验收草稿，不代表真实员工账号或生产访问已经开放。
+- **本人工作进展：** `/work-logs`、`POST /api/work-logs/query` 已接入 main；以 Session actor 为身份来源，按作者、有效成员关系与资源 Scope 过滤，拒绝伪造 `user_id`。
+- **登录安全：** Session 查询/撤销、Session 签发数据层、登录应用服务和账号管理部分接口已实现；生产 PasswordVerifier/KDF、Workers Free 真实 CPU/内存/并发验证、正式登录 HTTP 路由、首次/强制改密、管理员密码重置、账号创建 HTTP API/UI 与完整真实登录旅程仍未完成。登录入口保持关闭。
+- **尚需产品决策：** BLK-035 账号归档策略（推荐方案 A：终态归档并原子撤销成员关系/Scope 角色/代理；保留汇报和任务历史，归档不可恢复）；BLK-016 公司业务时区与时间趋势窗口（仅阻塞逾期、按时完成率和周期趋势，不阻塞已实现的基础统计）。
+- **尚需授权/外部实测：** BLK-001/013 Workers Free 生产 KDF benchmark；GitHub Actions Cloudflare Secret 存在性；远程 D1 migration、指定 commit 远程部署、生产容量/灾备演练与公网入口开放。远程操作仍需针对具体 commit、资源和动作明确授权，不以 CI 通过或历史授权替代。
 - **历史记录说明：** 下方带日期执行记录保留当时的决策和证据；若其描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节和最新执行队列为准，不要将历史快照当作当前状态。
+
 ---
+
 
 ## 1. 产品目标与交付边界
 
