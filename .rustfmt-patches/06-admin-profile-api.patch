@@ -457,9 +457,7 @@ new file mode 100644
 diff --git a/crates/task-worker/src/app.rs b/crates/task-worker/src/app.rs
 --- a/crates/task-worker/src/app.rs
 +++ b/crates/task-worker/src/app.rs
-@@ -24,3 +24,5 @@
- /// 系统管理员账号禁用与启用 API。
- #[path = "account_status_api.rs"]
+@@ -26,1 +26,4 @@
  pub mod account_status_api;
 +/// 系统管理员账号资料更新 API。
 +#[path = "account_profile_api.rs"]
