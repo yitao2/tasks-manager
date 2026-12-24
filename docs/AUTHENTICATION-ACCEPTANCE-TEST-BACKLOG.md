@@ -129,10 +129,11 @@
 
 | 批次 | 代码 SHA | CI / Run | 覆盖范围 | 结果 | 关闭提交 |
 |---|---|---|---|---|---|
-| Rust / Core 基础门禁 | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Core `51558550910` | Rustfmt、Workspace Tests、Clippy | **通过**；cargo-audit 安装中，依赖审计与 D1 步骤待完成 | — |
-| Worker Wasm 基础门禁 | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Worker `51558555500` | Rustfmt、Wasm build、Wasm Clippy | **通过**；cargo-audit 安装中，npm/备份/SSR/Chromium/D1 步骤待完成 | — |
-| 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于当前 SHA） | Core `51557475558` 旧 SHA 失败；当前 Core `51558550910` 尚未到最终迁移步骤 | Session ID 82 重复分配修复 | 修复已提交；当前 SHA 迁移回归待确认 | — |
-| 认证 API / UI / D1 集中验收 | 当前 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Worker `51558555500` / Core `51558550910` | API、事务、浏览器、fresh D1 migrations | 进行中，未完成项仍按本文复选清单跟踪 | — |
+| Product Core 全量验收 | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Core `51558550910` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations | **全量通过** | `c2a1c38` |
+| Product Worker 旧 SHA | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Worker `51558555500` | Rustfmt、Wasm、Clippy、cargo/npm audit、备份恢复、Topcoat build、SSR/Chromium smoke | **部分通过；第 23 步通知未读数量 DOM 等待超时**。步骤 24 之后的账号 D1 用例与 fresh migration ledger 未执行 | — |
+| 通知浏览器 smoke 诊断修复 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Product Worker `51561245929` | 同一 Session 下的通知列表/未读 API 一致性、DOM 显示诊断；后续完整 Worker 检查 | Rustfmt、Wasm build、Wasm Clippy **通过**；当前 cargo-audit 安装中，SSR smoke 尚未重跑 | — |
+| 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID 82 重复分配修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
+| 认证 API / UI / D1 集中验收 | 当前 Worker 诊断 SHA `f44fc430f4ece25bed6aac1748e19441746ab9da` | Worker `51561245929` | API、事务、浏览器、fresh D1 migrations | 进行中；所有未通过/未运行项仍按本文复选清单跟踪 | — |
 
 ## 4. 关闭规则
 

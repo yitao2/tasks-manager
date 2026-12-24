@@ -1467,3 +1467,12 @@ Commit message：
 - PBKDF2 候选修复：严格长度检查后使用 `as_chunks::<2>()` 并显式拒绝 remainder；常量时间比较改为无多余借用的 `actual[..].ct_eq(&expected[..])`。算法仍未启用，生产认证仍由 `WorkerKdfGate` fail closed。
 - 迁移测试修复：`test_auth_password_mutation_queries.py` 中另一用户的 foreign Session 使用 ID 82，目标用户改用 80、81、83，消除 fixture 主键冲突且保留撤销/过期/跨用户/stale-auth-version 覆盖。该改动已进入当前 SHA；新 SHA 的 D1 migration 测试尚未运行完成。
 - 当前 SHA 结果只覆盖上面明确标记通过的步骤。任何待执行或未通过的 D1、依赖审计、浏览器和备份恢复用例继续留在验收清单，不能以旧 SHA 结果替代。
+
+
+### 10.76 2026-12-24 Core 全量通过与 Worker 通知 Chromium smoke 诊断
+
+- Product Core Run `51558550910` 对 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100` 已全量成功：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务创建事务、身份/Session Schema、组织/RBAC/审计 D1 migration。
+- Product Worker Run `51558555500` 对相同 SHA 的步骤 1–22 均通过，步骤 23 `Smoke test Topcoat SSR routes and assets with local Wrangler` 失败；Playwright 超时位置为 `browser-logout-smoke.mjs:195`，页面已有 notification item，但 DOM 未在默认等待时间内显示预期的“未读数量：2”。该轮步骤 24 之后的账号/权限 D1 用例和 fresh D1 migration ledger 未执行。
+- 当前已将浏览器测试改为先从同一管理员 Session 读取通知列表和未读数量 API，断言两个 TaskEvent 通知均未读、API 数量与列表一致，再等待 DOM 与 API 数量一致；超时时输出显示值、页面加载状态、page errors 和 API 响应。提交 `f44fc430f4ece25bed6aac1748e19441746ab9da`，Worker Run `51561245929` 已触发。
+- 新 Worker Run `51561245929` 当前已通过 Rustfmt、Wasm build、Wasm Clippy；截至本次记录，正在安装 cargo-audit，通知浏览器 smoke 尚未重新执行。
+- 该问题目前归类为 B2 测试/浏览器集成问题，不构成新的产品决策或远程授权阻塞；继续修复直到 smoke 和后续 D1 用例通过。
