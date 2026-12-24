@@ -169,7 +169,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 操作者由 BusinessApi Session 确定；目标用户必须在允许的授权 Scope 内。
 - 生成一次性高熵初始密码，按批准 KDF 生成哈希。
 - 在事务内更新 password_hash、设置 force_password_reset=true、递增 auth_version、撤销全部旧 Session、追加审计。
-- 当前已新增 `auth_admin_password_reset_update.sql` / `auth_admin_password_reset_audit.sql`，并复用 `auth_revoke_all_sessions_after_credential_change.sql`；SQL 层再次检查 active system_admin 与 `user:reset_password:all`，并阻止重置最后一个 active system_admin。以上 query 目前由 SQLite 回归验证，尚未接入正式 Worker Adapter/HTTP route。
+- 当前正式 Worker 已接入 `POST /api/admin/users/{user_id}/reset-password`、`PasswordResetService` 和 `D1PasswordResetRepository`；SQL 层再次检查 active system_admin 与 `user:reset_password:all`，并阻止重置最后一个 active system_admin。D1 update、`password.reset` audit 和旧 Session 撤销在同一 D1 Batch；本轮 Worker/Chromium/D1 全链路尚待集中验收，生产 KDF Gate 阻止实际签发。
 - 仅在持久化和审计成功后，将初始密码一次性返回给有权操作者；不得在后续列表或详情中再次展示。
 - 必须保护最后一个 active system_admin；普通管理者不能因具有账号创建权限就自动获得重置权限。
 
@@ -179,8 +179,8 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 
 沿用现有 `AccountCreationService` 和 `D1AccountCreationRepository`：
 - `POST /api/admin/users` 的请求不接收可信 actor_id/manager_id/created_by/密码哈希。
-- `POST /api/manager/users` 只创建操作者的直属下一层级账号，team_id 必须落在操作者当前有效的授权范围。
-- 初始密码签发端口必须接入唯一通过 Workers Free KDF 门槛的生产实现；未关闭 BLK-001/013 时接口不得开放。
+- `POST /api/manager/users` 已接入，只允许创建操作者在有效团队 Scope 内的直属下一层级账号；team_id、目标角色、manager_id 与角色授予均由服务端授权策略和 D1 写入守卫重复校验。
+- 初始密码签发端口当前由 fail-closed `WorkerKdfGate` 实现；HTTP 路由和 UI 虽已接线，但 BLK-001/013 未关闭前不能生成初始凭据、不能创建真实员工账号。
 - 用户、team_members、初始 user_roles 与 account.created audit 在同一 D1 Batch；审计失败回滚。
 - 初始密码仅在创建响应显示一次；日志中不得输出。
 
@@ -211,7 +211,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 ## 7. 路由中间件与 UI 行为
 
 - 所有业务页面和业务 API 必须用 BusinessApi Session；不能通过 Cookie 存在与否推导身份。
-- 登录、登出、改密页面/路由与业务页面隔离；pending/强制改密状态只能进入改密流程。
+- `/login`、`/change-password`、`/setup` 和业务页面已分别接入；前端通过 `GET /api/auth/session` 导航，pending/强制改密状态只能进入改密流程。服务端 Session purpose 仍是最终访问控制。
 - POC 模拟 Session 路由只能由显式测试 feature 控制，正式默认构建不得编译。
 - 登录成功的导航应根据 `next_action` 决定跳转；BusinessApi API 的 401/403 不得由前端伪造身份重试。
 - 管理页面按真实 Session 和 API 响应控制模块展示，但按钮隐藏不是授权机制。
