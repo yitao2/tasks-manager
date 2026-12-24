@@ -266,10 +266,10 @@ mod tests {
     #[test]
     fn initialized_database_does_not_issue_credentials_or_write_again() {
         let mut service = service(true);
-        assert_eq!(
+        assert!(matches!(
             block_on(service.initialize(request(), 1_000)),
             Err(AdminBootstrapError::AlreadyInitialized)
-        );
+        ));
         assert_eq!(service.repository.calls.get(), 0);
         assert_eq!(service.credential_issuer.calls.get(), 0);
     }
@@ -279,10 +279,10 @@ mod tests {
         let mut service = service(false);
         let mut invalid = request();
         invalid.username = "  ".to_owned();
-        assert_eq!(
+        assert!(matches!(
             block_on(service.initialize(invalid, 1_000)),
             Err(AdminBootstrapError::InvalidRequest)
-        );
+        ));
         assert_eq!(service.repository.calls.get(), 0);
         assert_eq!(service.credential_issuer.calls.get(), 0);
     }
