@@ -1423,3 +1423,20 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - **自动化主线治理**：清除所有 active workflow 对 feature/task-lifecycle-api 的触发、checkout、push 和 dispatch 引用。旧资源修复自动化现统一操作 main；Auth Benchmark push 触发也只监听 main。
 - **M5 文档修正**：员工快速上手手册的工作台链接已由不存在的 /dashboard 修正为实际首页 /。认证 Spec 已同步管理员资料 PATCH 的正式 Worker/UI 接入状态和 BLK-036 当前实现边界。
 - **安全与发布边界**：未执行远程 KDF、远程 D1、生产部署、公开入口或付费资源变更。KDF Remote Dev 一次性授权仍待仓库所有者在 GitHub Actions 手动运行 teamwork-poc.yml（confirm_remote_test=true、confirm_deploy=false）；本连接没有 workflow_dispatch 操作，不伪称已运行。
+
+
+## 2026-12-24 M5 本人工作进展记录页面与安全隔离实现
+
+- 新增正式页面 `/work-logs` 和只读 API `POST /api/work-logs/query`，供员工倒序查看本人提交的任务进度变化、工作内容、阻塞原因、下一步计划和提交时间；支持基于 update ID 的稳定游标分页。
+- 查询 actor 只能从当前 BusinessApi Session 获取；SQL 再次要求 `task_updates.author_id = actor_id`，并校验 active 用户、当前有效团队/项目成员关系和对应 Scope 的任务读取权限。管理员的全局访问仍按既有 `system:admin` grant 判断。
+- 请求 DTO 使用 `serde(deny_unknown_fields)`，只允许 `before_id/limit`；客户端额外传入 `user_id` 返回输入错误，不能更改查询身份。Rust 单测覆盖合法分页请求和拒绝伪造身份字段。
+- 新增 migration `0021_task_updates_author_idx.sql`，新增 SQLite Scope/作者/游标测试、匿名 API smoke、SSR smoke 和 Playwright 合成浏览器旅程。合成员工同一任务有两位作者的进度记录，页面必须仅显示当前员工自己的记录。
+- 员工快速上手手册已增加 `/work-logs` 页面说明和当前 Scope 边界。当前代码已经进入 main；Rustfmt handoff Run `51526718206` 成功，实际执行 Edition 2024 Rustfmt 和 workspace format check，最终 Rust commit 为 `a5ccd63bd6403c4688c900f11bce9f6fff71ab09`。
+- 该 SHA 的 Product Core Run `51526786445` 已通过 Rustfmt、workspace tests、Core Clippy，当前正在安装/执行 cargo-audit；Product Worker Run `51526790209` 已触发、尚在队列中。未取得 Worker Wasm/Playwright/SSR/Age-Wrangler-local-D1/全量 migration 最终结果前，不关闭该功能的端到端验收。
+- 本功能不开放任何新的远程/生产操作，不涉及真实账号或生产数据写入。
+
+## 2026-12-24 M4 浏览器安全响应头配置纠正
+
+- 之前的“双层安全头”方案已被 Worker #515137 的真实 CSS 响应验证推翻：`public/_headers` 与 Worker Layer 对同一个静态资源重复写入，导致 `X-Content-Type-Options: nosniff, nosniff`。
+- 当前修正采用单一来源：删除 `crates/task-worker/public/_headers`，Worker `SecurityHeaders` Layer 对静态资源、SSR、API、403 和 404 统一添加六项安全头；不再跳过 `/_topcoat/assets/`。最终必须以当前 main Worker/Chromium smoke 为准。
+- 删除旧文件和撤销 Layer path skip 已通过 Rustfmt handoff；当前 SHA `a5ccd63` 的 Worker 完整验收仍在排队，不能沿用旧 SHA 的失败或中间步骤替代。

@@ -277,3 +277,11 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - \`SecurityHeaders\` 已调整为不重复处理 \`/_topcoat/assets/\` 静态资源；这些文件由 \`public/_headers\` 提供六项安全头，SSR、API、403、404 仍由 Worker Layer 统一处理。目的是避免浏览器观察到 \`nosniff, nosniff\` 这类重复响应头。
 - 对应 Product Worker Run \`51523517570\` 已通过 Rustfmt、Worker Wasm build、Wasm Clippy；首次运行 \`cargo-audit 0.23.0\` 的安装仍在执行，尚未取得完整 Worker/SSR/Chromium/D1/migration 结论。
 - 代码仍未开放正式登录路由：生产 PasswordVerifier/KDF、\`POST /api/auth/login\`、首次改密、管理员密码重置 API 和真实登录 UI 未闭环。Workers Free 的远程 CPU/内存/并发测量属于已单次授权但尚未执行的独立门禁；不得降低 KDF 参数。
+
+
+## 2026-12-24 本人工作进展查询与请求身份边界
+
+- 新增 `POST /api/work-logs/query`，仅从 BusinessApi Session 解析当前用户；请求只允许 `before_id`、`limit`，使用 `serde(deny_unknown_fields)` 拒绝任何客户端 `user_id` 字段。
+- 查询 SQL 以 `author_id = actor_id` 为第一作者约束，同时要求 active 账号、任务/团队仍 active，并根据 global admin、team Scope 或 project Scope 的读取授权决定是否显示当前仍可访问的历史记录；分页按进度记录 ID 倒序。
+- Rust 单测、SQLite 作者/Scope/cursor 测试和 Playwright 同任务多作者隔离旅程已接入主线。最终浏览器验证以 Product Worker 对 SHA `a5ccd63bd6403c4688c900f11bce9f6fff71ab09` 的完整运行结果为准。
+- 正式登录闭环仍未完成：`POST /api/auth/login`、生产 PasswordVerifier/KDF、首次/强制改密、密码重置 API 与真实登录 UI 不因工作进展查询页面而开放。

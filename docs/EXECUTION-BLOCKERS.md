@@ -813,3 +813,12 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Worker npm lockfile artifact 已有，npm audit 通过；新增归档工作流仅在成功 Worker run 后提交 lockfile，尚未有成功归档结果。
 - active workflow 不再引用旧 feature 分支；所有日常普通开发仍直接在 main。
 - 仍开放：BLK-001/013 Workers Free 真实 KDF CPU/内存/并发验证（一次性远程 benchmark 授权已存在但尚待 GitHub 手动触发）；BLK-004 正式登录/首次改密/重置/账号创建闭环；BLK-016 公司业务时区和趋势窗口；BLK-031 生产及异地灾备/容量；BLK-035 账号归档策略决策。以上不阻塞无依赖的本地实现和文档/测试工作。
+
+
+## 2026-12-24 当前 main 最新工作进展功能与验收状态
+
+- 新增 `/work-logs` 和 `POST /api/work-logs/query`：只展示当前 Session actor 本人提交且仍在授权 Scope 内的任务进度记录；不能从请求体传入任意 user_id。D1 SQL、作者索引 migration 0021、Python 作者/Scope/cursor 测试、匿名 API/SSR smoke 和真实 Worker 浏览器隔离测试均已接入 main。
+- 严格请求 DTO 只接受 `before_id/limit`，`serde(deny_unknown_fields)`；两项 Rust 单测覆盖有效分页和拒绝伪造 user_id。Rustfmt handoff Run `51526718206` 成功，Rust source SHA `a5ccd63bd6403c4688c900f11bce9f6fff71ab09`。
+- Product Core Run `51526786445` 已通过 Rustfmt、workspace tests、Core Clippy，cargo-audit 尚在运行；Product Worker Run `51526790209` 排队，尚无完整 worker/browser/migration 结论。该 feature 的代码实现已合入 main，Worker E2E 门禁保持开启。
+- 安全响应头策略已更正为 Worker Layer 单一来源；静态资源 public/_headers 文件已删除，旧的 Layer 静态路径跳过分支已撤销。过去文档中“public/_headers 处理静态资源”及“跳过静态资源 Worker Layer”的记录是已被验证推翻的历史方案，不再是当前状态。
+- 账号归档 BLK-035、业务统计口径 BLK-016、生产 KDF/正式认证 BLK-001/013/004、生产/异地 DR/容量 BLK-031 仍分别保持决策/安全/生产授权门禁。未进行远程 KDF、远程 D1、部署或公网开放。

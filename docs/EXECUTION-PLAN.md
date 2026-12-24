@@ -1332,3 +1332,14 @@ Commit message：
 - 活跃工作流中旧开发分支引用已清理；.github/workflows/format-organization-resource-fix.yml 的 push、checkout、push target 和验收 ref 均已切换到 main；auth-benchmark.yml 也只监听 main。
 - 员工快速上手文档路径已对齐 Worker UI 的实际首页路由 /；认证 Spec 已校准账号资料 PATCH 与 BLK-036 当前实现。
 - 后续执行顺序：①完成当前 Worker 全量检查并修复剩余失败；②确认自动锁文件提交和锁定安装复验；③继续正式认证闭环中不依赖 KDF 的 D1/API/测试前置；④推进管理员/员工使用手册 UAT 准备；⑤保持 BLK-016、BLK-035 和生产远程授权项为显式门禁，继续执行其他不依赖事项。
+
+
+## 2026-12-24 当前 main 执行记录：本人工作进展记录与安全边界收敛
+
+- 已按 WBS 补齐此前缺失的“我的进展记录”：`/work-logs` SSR 页、导航和客户端分页逻辑、`POST /api/work-logs/query`、D1 查询 `my_work_logs.sql`、migration 0021 作者索引。
+- 接口以 BusinessApi Session 的 actor 为唯一身份来源，查询 SQL 同时限制作者、active 资源/成员关系和 team/project Scope read 权限；请求 DTO 严格拒绝额外字段。浏览器合成旅程要求两位作者的同任务记录只返回当前成员本人内容，并验证伪造 `user_id` 会被拒绝。
+- 新增 Python SQLite 作者隔离/管理者 Scope/外部用户拒绝/稳定 cursor tests，Worker UI smoke 增加匿名 401 和 SSR 页面检查；员工快速上手手册同步加入页面说明。
+- Rust 修改通过 Rustfmt handoff Run `51526718206`，实际 rustfmt edition 2024 + `cargo fmt --all -- --check` 成功，提交 SHA `a5ccd63bd6403c4688c900f11bce9f6fff71ab09`。
+- 当前 Product Core Run `51526786445`：Rustfmt、workspace tests、Clippy 均通过，cargo-audit 正在运行；Product Worker Run `51526790209` 已触发但暂无 job。等待最新 SHA 的 Core/Worker 完整结果后再关闭验收。
+- 旧一次性组织资源补丁工作流及其两个 Python 修改脚本已退役，避免普通浏览器测试误触发过期补丁逻辑；主线日常开发统一使用 main。
+- 继续按主计划推进：等待当前 Worker 全量验收并修复任何真实失败；接着落实 npm lockfile 成功验收归档与锁定安装复验；继续无业务决策依赖的认证、管理员/员工 UAT 和安全回归。BLK-016、BLK-035、BLK-001/013、BLK-004、BLK-031 继续单独保留，不阻塞独立工作。
