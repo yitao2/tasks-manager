@@ -3367,6 +3367,7 @@ if (adminManagement) {
     canManageProfile = false,
     canResetPassword = false,
     canViewDetail = false,
+    detailRequiresActive = false,
   ) {
     let table = append ? container.querySelector("table") : null;
     if (!table) {
@@ -3431,7 +3432,7 @@ if (adminManagement) {
           });
           cell.append(button);
         }
-        if (canViewDetail) {
+        if (canViewDetail && (!detailRequiresActive || user.status === "active")) {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "directory-action account-detail-open-button";
@@ -3908,6 +3909,7 @@ if (adminManagement) {
         scopeType === "admin"
           ? hasDirectGlobalPermission("user:read:all")
           : permissionFor("user:read:team", "team", Number(managerUserDirectoryTeam.value)),
+        scopeType === "manager",
       );
       const nextCursor = Number(result.next_cursor_id);
       controls.setNextCursor(

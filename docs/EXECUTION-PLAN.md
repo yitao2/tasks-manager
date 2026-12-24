@@ -1492,3 +1492,13 @@ Commit message：
 - 扩展 `crates/task-worker/scripts/browser-logout-smoke.mjs`：管理员详情验证字段白名单、邮箱清除后的 null、团队/项目/角色三个区段及收起行为；普通成员读取管理员详情必须得到 403 且不返回用户数据。
 - 管理者详情使用独立 TeamManager Session 验证直属下级；断言邮箱为 null、团队/项目关系仅限当前团队、角色不包含 global scope，并验证同团队非直属 404、跨团队 403、缺少 team_id 400。
 - 这些浏览器用例已写入认证集中验收台账；本次提交仅补测试，不改变生产 API/业务逻辑。提交后的 Worker Run 必须实际通过才可关闭对应待测项。
+
+
+## 2026-12-24 账号详情多查询授权竞态与 active target 收敛
+
+- 复核发现账号详情 API 先读目标基础资料，再分别读取团队、项目、角色关系；若期间权限或直属关系被撤销，原实现可能仍把先前读取的关联资料返回。
+- 管理员详情现在在所有关联读取完成后、响应序列化前再次检查全局 system_admin 与 user:read:all；权限被撤销时返回拒绝，不返回已读取资料。
+- 管理者详情新增共享查询 `crates/identity-domain/queries/manager_user_detail_scope.sql`，在响应前同时复核 actor/target active、team active、双方 active team_membership、直属 manager_id 和 team Scope user:read:team。基础 target SELECT 也限定 active 账号。
+- 团队管理者目录只对 active target 显示详情入口，避免出现 API 会拒绝但 UI 仍可点击的操作。
+- 新增 `test_manager_user_detail_scope.py`，直接执行 Worker `include_str!` 使用的同一 SQL，覆盖权限撤销、成员移除、账号禁用、target 非直属和团队归档；Worker CI 显式执行该测试。
+- 本批 Rust 修改需由 Product Core/Worker Rustfmt 验证；所有新增 SQL/浏览器/SQLite 项在对应 SHA 的 CI 通过前保持待验收。

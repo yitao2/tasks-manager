@@ -8,3 +8,6 @@ rerun: diagnose notification unread-count browser assertion
 rerun: scope notification smoke assertions to fixture task and dynamic unread baseline
 detail: validate admin and team-manager account detail API/UI with multi-session Chromium scope, PII minimization and forbidden cases
 source: 4a43a38a90c4bf0786dcd6dc67f16bc330f848b0
+
+account-detail-race: verify admin permission recheck and manager active direct-report scope recheck before response; run SQLite scope query regression
+source: this-main-commit

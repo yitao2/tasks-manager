@@ -1,3 +1,6 @@
 product-core: run Rustfmt, unit tests, Clippy and identity SQL transaction regressions for password lifecycle work
 coverage: session-bound password change; admin reset authorization, archived-account rejection, one-time credentials and concurrency conflict
 source: fe4e7404d02378297ececce6ec2566d7a8c0e9d4
+
+account-detail: revalidate global permission after detail associations and exercise manager detail SQL against active actor/target/team membership and revocation cases
+source: this-main-commit

@@ -89,6 +89,10 @@
 - [ ] 只有 active BusinessApi Session 且持有全局 `user:read:all` 的 system_admin 可读取 `GET /api/admin/users/{user_id}`；匿名 401、普通成员/团队管理者 403、非法 ID 400、不存在账号 404。
 - [ ] 详情包含 username/display_name/email/status/manager_id/created_by/created_at，以及团队成员关系、项目成员关系、角色授予和撤销记录。
 - [ ] 管理员详情基础资料 SELECT 在同一 SQL 内重新检查 actor active、global system_admin 与 user:read:all，覆盖权限读取后被撤销的竞争窗口。
+- [ ] 管理员团队/项目/角色关联读取完成后、响应返回前再次检查 actor active、global system_admin 与 user:read:all；读取过程中权限被撤销时不得返回已读取的关联资料。
+- [ ] 管理者详情基础 SELECT 必须拒绝 disabled/archived target；团队/项目/角色关联读取完成后、响应返回前通过同一 SQL 再验证 actor/target active、直属上级、双方团队成员关系和 team Scope user:read:team。
+- [ ] 管理者目录中 disabled/pending/archived 账号不得显示“查看详情”按钮；详情 SQL 与 UI 对 active target 约束保持一致。
+- [ ] SQLite 回归直接执行 Worker 使用的 `manager_user_detail_scope.sql`，覆盖有效直属下级、非直属、target disabled、双方成员关系失效、actor disabled、权限撤销和团队归档。
 - [ ] 响应和错误不得包含 password_hash、auth_version、Session ID/Token/TokenHash、KDF 参数或任何一次性初始密码。
 - [ ] D1 多表关联不存在重复行、历史 inactive 成员关系/已撤销角色能正确展示；账号不属于任何团队/项目时返回空数组。
 - [ ] 管理员目录“查看详情”展开/收起、切换不同账号详情、并发请求失败恢复和页面刷新后不缓存敏感资料。

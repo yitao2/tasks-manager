@@ -212,6 +212,29 @@ async fn has_team_user_read_permission(cx: &Cx, actor_id: i64, team_id: i64) -> 
     Ok(row.is_some_and(|row| row.allowed == 1))
 }
 
+/// 在账号详情所有关联读取结束后，重新确认直属下级与团队权限仍然有效。
+async fn has_active_manager_user_detail_scope(
+    cx: &Cx,
+    actor_id: i64,
+    target_user_id: i64,
+    team_id: i64,
+) -> Result<bool> {
+    let actor_value = actor_id.to_string();
+    let target_value = target_user_id.to_string();
+    let team_value = team_id.to_string();
+    let actor = D1Type::Text(actor_value.as_str());
+    let target = D1Type::Text(target_value.as_str());
+    let team = D1Type::Text(team_value.as_str());
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
+    let statement = db
+        .prepare(include_str!(
+            "../../identity-domain/queries/manager_user_detail_scope.sql"
+        ))
+        .bind_refs([&actor, &target, &team])?;
+    let row = statement.first::<PermissionRow>(None).into_send().await?;
+    Ok(row.is_some_and(|row| row.allowed == 1))
+}
+
 /// 系统管理员读取全公司账号目录；筛选与分页均在数据库内执行。
 #[route(GET "/api/admin/users")]
 pub async fn list_admin_users(cx: &Cx) -> Result<(StatusCode, Json<UserDirectoryListResponse>)> {
@@ -721,6 +744,23 @@ pub async fn get_admin_user_detail(
         }
     };
 
+    // 团队、项目和角色记录分开读取；发送响应前再次检查系统管理员权限仍然有效。
+    match super::audit_api::has_global_audit_permission(cx, session.user_id, "user:read:all").await {
+        Ok(true) => {}
+        Ok(false) => {
+            return Ok(user_detail_error(
+                StatusCode::FORBIDDEN,
+                "permission_denied",
+            ));
+        }
+        Err(_) => {
+            return Ok(user_detail_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "user_detail_unavailable",
+            ));
+        }
+    }
+
     Ok((
         StatusCode::OK,
         Json(UserAccountDetailResponse {
@@ -844,7 +884,7 @@ pub async fn get_manager_user_detail(
     // 写查询时再次限定 active actor、直属上级、同团队有效成员和 team Scope 读取权限。
     let user = match db
         .prepare(
-            "SELECT target.id, target.username, NULL AS email, target.display_name, target.status, target.manager_id, target.created_by, target.created_at FROM users actor JOIN teams target_team ON target_team.id = ?2 AND target_team.status = 'active' JOIN team_members actor_membership ON actor_membership.team_id = target_team.id AND actor_membership.user_id = actor.id AND actor_membership.status = 'active' JOIN users target ON target.id = ?1 AND target.manager_id = actor.id JOIN team_members target_membership ON target_membership.team_id = target_team.id AND target_membership.user_id = target.id AND target_membership.status = 'active' WHERE actor.id = ?3 AND actor.status = 'active' AND EXISTS (SELECT 1 FROM user_roles actor_role JOIN role_permissions role_mapping ON role_mapping.role_id = actor_role.role_id JOIN permissions permission ON permission.id = role_mapping.permission_id WHERE actor_role.user_id = actor.id AND actor_role.scope_type = 'team' AND actor_role.scope_id = target_team.id AND actor_role.revoked_at IS NULL AND permission.permission_key = 'user:read:team') LIMIT 1",
+            "SELECT target.id, target.username, NULL AS email, target.display_name, target.status, target.manager_id, target.created_by, target.created_at FROM users actor JOIN teams target_team ON target_team.id = ?2 AND target_team.status = 'active' JOIN team_members actor_membership ON actor_membership.team_id = target_team.id AND actor_membership.user_id = actor.id AND actor_membership.status = 'active' JOIN users target ON target.id = ?1 AND target.manager_id = actor.id AND target.status = 'active' JOIN team_members target_membership ON target_membership.team_id = target_team.id AND target_membership.user_id = target.id AND target_membership.status = 'active' WHERE actor.id = ?3 AND actor.status = 'active' AND EXISTS (SELECT 1 FROM user_roles actor_role JOIN role_permissions role_mapping ON role_mapping.role_id = actor_role.role_id JOIN permissions permission ON permission.id = role_mapping.permission_id WHERE actor_role.user_id = actor.id AND actor_role.scope_type = 'team' AND actor_role.scope_id = target_team.id AND actor_role.revoked_at IS NULL AND permission.permission_key = 'user:read:team') LIMIT 1",
         )
         .bind_refs([&target, &team, &actor])
     {
@@ -961,6 +1001,23 @@ pub async fn get_manager_user_detail(
             ));
         }
     };
+
+    // 关联查询分多次执行；响应发送前再次验证权限、团队成员关系和直属上级关系。
+    match has_active_manager_user_detail_scope(cx, session.user_id, target_user_id, team_id).await {
+        Ok(true) => {}
+        Ok(false) => {
+            return Ok(user_detail_error(
+                StatusCode::NOT_FOUND,
+                "user_not_found",
+            ));
+        }
+        Err(_) => {
+            return Ok(user_detail_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "user_detail_unavailable",
+            ));
+        }
+    }
 
     Ok((
         StatusCode::OK,
