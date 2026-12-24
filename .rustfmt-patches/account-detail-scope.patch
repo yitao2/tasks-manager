@@ -6,7 +6,7 @@ diff --git a/crates/task-worker/src/user_directory_api.rs b/crates/task-worker/s
 +    match super::audit_api::has_global_audit_permission(cx, session.user_id, "user:read:all").await
 +    {
          Ok(true) => {}
-@@ -1006,8 +1007,4 @@
+@@ -1006,5 +1007,2 @@
 -            return Ok(user_detail_error(
 -                StatusCode::NOT_FOUND,
 -                "user_not_found",
