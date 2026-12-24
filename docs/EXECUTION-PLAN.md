@@ -1242,3 +1242,9 @@ Commit message：
 - 已修正 SQL 为：仅当邮箱字段未更新时跳过校验；显式 NULL 表示清除邮箱并允许 UPDATE；非空邮箱仍受 320 字符约束。SQLite 回归现在使用与真实 D1 Worker 一致的 NULL bind，并保留空字符串兼容测试。
 - 已修改 .github/ci/trigger-worker-product-check 触发完整 Worker 验收，并由 crates/** 变更触发 Product Core。当前 main 先前状态 c9a2cda3f070c9cf058e48ffda374c729cda692d；本修复提交后的 CI 结果以新 SHA 的 Actions 为准。
 - 注意：Worker #504 对更早 SHA d9311184f1d2a1d392a521054fabee78567d5551 被取消，不能作为通过证据。
+
+
+## 2026-12-24 完整验收触发器校准
+
+- 修复提交 `cb789173e2e11cdcb4a2ca1d2665427179439aad` 已更新 Worker 验收标记并排队；Product Core 的 main push 只监听 `.github/ci/trigger-product-core`，不监听一般 `crates/**` push，因此现单独更新 Core marker，并同时刷新 Worker marker，使两个全量检查绑定同一主线 HEAD。
+- 旧 Worker #505 对 SHA `97207539dad3d3ebfa47327182e9dd0de46ed6d8` 仍在执行；旧 Worker #506 对修复 SHA `cb789173e2e11cdcb4a2ca1d2665427179439aad` 曾排队。本次 marker 提交后以更新后的 HEAD 运行结果为最终证据，不用旧 SHA 成功/失败覆盖新 SHA。

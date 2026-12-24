@@ -1,2 +1,2 @@
-worker-product-check: account profile PATCH explicit NULL email regression fix
-main-base: c9a2cda3f070c9cf058e48ffda374c729cda692d
+worker-product-check: full verification after account profile NULL-email fix
+source: cb789173e2e11cdcb4a2ca1d2665427179439aad

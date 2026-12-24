@@ -1,1 +1,2 @@
-# Re-run Core after full audit-action browser filter assertion.
+product-core: explicit full verification after account profile NULL-email fix
+source: cb789173e2e11cdcb4a2ca1d2665427179439aad

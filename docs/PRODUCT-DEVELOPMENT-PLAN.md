@@ -1326,3 +1326,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 根因：Worker 在清除邮箱时将绑定值传为 SQL NULL；auth_admin_account_profile_update.sql 原长度约束仅允许长度不超过 320 的非空参数，length(NULL) 为 NULL，导致 UPDATE WHERE 不命中并映射为冲突。
 - 修复：UPDATE 校验明确允许显式 NULL 邮箱参数；SQLite 测试 helper 不再把真实 NULL 擅自转换为空字符串，并分别覆盖 NULL 与空字符串清除语义。
 - Worker 浏览器旅程已包含“修改显示名称 → 设置邮箱 → 清除邮箱”，该回归通过后再关闭此项。当前新 SHA 仍需 Product Core、Worker 完整验收，不引用旧 SHA 结果。
+
+
+## 2026-12-24 显式清除邮箱修复后的完整验收触发
+
+- 已通过修改两个 CI trigger marker，为当前产品树显式触发 Product Core 与 Product Worker 全量验收。当前代码修复提交为 `cb789173e2e11cdcb4a2ca1d2665427179439aad`；本次 marker 提交仅触发验收，不修改业务行为。
+- 只有新 SHA 的 Core/Worker 实际成功后，才关闭管理员资料清除邮箱回归；之前 Worker #502 失败记录继续保留为历史失败证据。
