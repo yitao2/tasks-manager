@@ -5,7 +5,7 @@ import unittest
 
 ROOT = Path(__file__).parents[2]
 MIGRATIONS = ROOT / "task-worker" / "migrations"
-QUERIES = ROOT / "queries"
+QUERIES = ROOT / "identity-domain" / "queries"
 
 
 class AccountStatusPermissionQueryTests(unittest.TestCase):
