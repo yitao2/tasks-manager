@@ -1150,3 +1150,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新增 SQLite 回归：验证历史审计行完整保留、索引继续存在、两类密码事件可插入且无法修改/删除、非法 action 被拒绝、团队成员审计触发器在表重建后仍工作。
 - Worker Product CI 新增独立迁移步骤；Product Core 通过 identity-domain 测试发现规则自动运行该回归。资源生命周期全迁移测试的必需文件集合同步加入 0016。
 - 本次只完成审计数据模型和回归，不实现或开放登录/首次改密 HTTP API。真实 KDF、Session 签发、CSRF/Origin 和登录 UI 仍未通过认证发布门禁。
+
+
+### 10.69 2026-12-24 首次改密审计迁移触发器恢复修正
+
+- 对 migration 0016 的首次 CI 检查发现：SQLite 在重建 audit_logs 时，若未先移除依赖该表的 team/project 成员关系触发器，会报 `no such table: main.audit_logs`。
+- Migration 0016 现先删除 audit_logs 保护触发器及 6 个团队/项目成员审计和 Scope 撤销触发器，再重建表和索引，随后逐条恢复与 migration 0013 相同的 6 个成员触发器，并创建包含密码事件的 append-only 保护。
+- 保留的回归会实际插入 team_members，验证成员审计触发器在 audit_logs 重建后仍能写入；同时验证 password.changed/reset action 与更新/删除限制。
+- SHA `d7a6db6` 的 Product Core #390 已因上述触发器依赖失败；JSON 测试夹具的转义已在 SHA `a82982e` 修正。后续以同时包含这两项修复的最新 SHA CI 结果为准。
