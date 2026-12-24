@@ -102,6 +102,7 @@ where
         if now_ms < 0
             || username.is_empty()
             || username.len() > 128
+            || username.to_lowercase().len() > 128
             || username.chars().any(char::is_control)
             || display_name.is_empty()
             || display_name.chars().count() > 120
