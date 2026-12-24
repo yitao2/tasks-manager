@@ -5,6 +5,8 @@
 
 /// 任务创建用例及授权、持久化端口。
 pub mod creation;
+/// 任务字段编辑用例及授权、持久化端口。
+pub mod edit;
 
 use teamwork_task_domain::{
     ProgressError, Task, TaskEventDraft, TaskStatus, TaskUpdateDraft, TransitionError,
