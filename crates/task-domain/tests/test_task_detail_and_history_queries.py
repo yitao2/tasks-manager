@@ -37,6 +37,8 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
                 (2, "manager", "manager", "团队经理"),
                 (3, "member", "member", "团队成员"),
                 (4, "outsider", "outsider", "外部成员"),
+                (5, "collaborator", "collaborator", "任务协作者"),
+                (6, "observer", "observer", "任务观察者"),
             ],
         )
         self.db.executemany(
@@ -45,7 +47,7 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
         )
         self.db.executemany(
             "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (?, ?, 100)",
-            [(10, 1), (10, 2), (10, 3), (20, 4)],
+            [(10, 1), (10, 2), (10, 3), (20, 4), (10, 5), (10, 6)],
         )
         self.db.executemany(
             "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) VALUES (?, 10, ?, ?, 1, 100, 100)",
@@ -53,7 +55,7 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
         )
         self.db.executemany(
             "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (?, ?, 100)",
-            [(100, 1), (100, 3), (101, 2), (101, 3)],
+            [(100, 1), (100, 3), (101, 2), (101, 3), (100, 5), (100, 6)],
         )
         self.db.executemany(
             "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (?, ?, ?, ?, 1, 100)",
@@ -109,6 +111,10 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
                 (4, 3, 40, 55, "补齐测试用例", "整理验收材料", 230),
             ],
         )
+        self.db.executemany(
+            "INSERT INTO task_collaborators(task_id, user_id, role, created_at) VALUES (1, ?, ?, 240)",
+            [(5, "collaborator"), (6, "observer")],
+        )
 
     def tearDown(self):
         self.db.close()
@@ -123,6 +129,34 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
         self.assertEqual(manager[7], "项目 A")
         self.assertEqual(member[0:3], (1, "A-1", "任务详情"))
         self.assertEqual(member[11], "团队成员")
+
+    def test_collaborator_and_observer_can_read_task_detail_and_history_without_broad_rbac(self):
+        for actor_id in (5, 6):
+            detail = self.query("task_detail.sql", (actor_id, 1)).fetchone()
+            self.assertEqual(detail[0:3], (1, "A-1", "任务详情"))
+            self.assertEqual(
+                [row[0] for row in self.query("task_events.sql", (actor_id, 1, None, 50)).fetchall()],
+                [2, 1],
+            )
+            self.assertEqual(
+                len(self.query("task_updates.sql", (actor_id, 1, None, 50)).fetchall()),
+                4,
+            )
+        self.assertIsNone(self.query("task_detail.sql", (5, 2)).fetchone())
+        self.assertEqual(self.query("task_events.sql", (5, 2, None, 50)).fetchall(), [])
+        self.assertEqual(self.query("task_updates.sql", (5, 2, None, 50)).fetchall(), [])
+
+    def test_collaborator_scope_is_revoked_immediately_when_project_membership_ends(self):
+        self.db.execute(
+            """
+            UPDATE project_members
+            SET status='inactive', left_at=300, left_by=1
+            WHERE project_id=100 AND user_id=5 AND status='active'
+            """
+        )
+        self.assertIsNone(self.query("task_detail.sql", (5, 1)).fetchone())
+        self.assertEqual(self.query("task_events.sql", (5, 1, None, 50)).fetchall(), [])
+        self.assertEqual(self.query("task_updates.sql", (5, 1, None, 50)).fetchall(), [])
 
     def test_project_member_cannot_read_another_project_even_when_assigned(self):
         self.assertIsNone(self.query("task_detail.sql", (3, 2)).fetchone())

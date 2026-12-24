@@ -24,6 +24,7 @@ class TaskListScopeTests(unittest.TestCase):
                 (4, "admin", "admin", "系统管理员"),
                 (5, "no_access", "no_access", "无任务权限用户"),
                 (6, "project_only", "project_only", "仅项目成员"),
+                (7, "task_collaborator", "task_collaborator", "任务协作成员"),
             ],
         )
         self.db.executescript((MIGRATIONS / "0002_organization_rbac.sql").read_text(encoding="utf-8"))
@@ -38,11 +39,11 @@ class TaskListScopeTests(unittest.TestCase):
         )
         self.db.executemany(
             "INSERT INTO team_members(team_id, user_id, joined_at) VALUES (?, ?, 100)",
-            [(10, 1), (10, 2), (11, 3)],
+            [(10, 1), (10, 2), (11, 3), (10, 7)],
         )
         self.db.executemany(
             "INSERT INTO project_members(project_id, user_id, joined_at) VALUES (?, ?, 100)",
-            [(20, 1), (20, 2), (21, 3), (20, 6)],
+            [(20, 1), (20, 2), (21, 3), (20, 6), (20, 7)],
         )
         self.db.executemany(
             "INSERT INTO user_roles(user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (?, ?, ?, ?, 4, 100)",
@@ -65,6 +66,14 @@ class TaskListScopeTests(unittest.TestCase):
                 ("TW-1", "项目任务", 10, 20, 1, 1, 300),
                 ("TW-2", "团队任务", 10, None, 1, 1, 200),
                 ("TW-3", "其他团队任务", 11, 21, 3, 3, 100),
+            ],
+        )
+        task_ids = dict(self.db.execute("SELECT task_no, id FROM tasks"))
+        self.db.executemany(
+            "INSERT INTO task_collaborators(task_id, user_id, role, created_at) VALUES (?, ?, ?, ?)",
+            [
+                (task_ids["TW-1"], 7, "collaborator", 150),
+                (task_ids["TW-2"], 7, "observer", 150),
             ],
         )
         self.query = QUERY.read_text(encoding="utf-8")
@@ -141,6 +150,29 @@ class TaskListScopeTests(unittest.TestCase):
             [row["task_no"] for row in rows],
             ["TW-4", "TW-6", "TW-1", "TW-2"],
         )
+
+    def test_collaborators_and_observers_can_read_only_their_active_task_scope(self):
+        rows = self.list_tasks(7)
+        self.assertEqual([row["task_no"] for row in rows], ["TW-1", "TW-2"])
+        self.assertEqual(
+            [row["task_no"] for row in self.list_tasks(7, mine_only=1)],
+            ["TW-1", "TW-2"],
+            "显式协作关系应进入本人任务列表，但不能扩大到其他任务",
+        )
+
+        self.db.execute(
+            "UPDATE project_members SET status='inactive' WHERE project_id=20 AND user_id=7"
+        )
+        self.assertEqual(
+            [row["task_no"] for row in self.list_tasks(7)],
+            ["TW-2"],
+            "项目任务协作者失去项目成员关系后必须立即失去项目任务可见性",
+        )
+
+        self.db.execute(
+            "UPDATE team_members SET status='inactive' WHERE team_id=10 AND user_id=7"
+        )
+        self.assertEqual(self.list_tasks(7), [])
 
     def test_priority_filter_supports_all_product_priorities(self):
         self.insert_task("TW-4", creator_id=1, assignee_id=1, priority="urgent")

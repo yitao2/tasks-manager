@@ -17,6 +17,7 @@ MIGRATION_ORDER = (
     "0008_task_event_notifications.sql",
     "0009_manager_change_events.sql",
     "0010_organization_membership_management.sql",
+    "0022_task_collaborator_membership_revocation.sql",
 )
 
 
@@ -738,6 +739,138 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
                 "UPDATE user_roles SET revoked_at=NULL, revoked_by=NULL "
                 "WHERE user_id=3 AND scope_type='team' AND scope_id=10"
             )
+
+    def test_project_membership_removal_revokes_task_collaborators_and_audits(self):
+        self.db.executemany(
+            """
+            INSERT INTO tasks (
+                task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, requires_review, version,
+                created_at, updated_at
+            ) VALUES (?, ?, 10, ?, 2, 2, 'manager_assigned', 'todo', 'normal', 0, 1, 1, 100, 100)
+            """,
+            [
+                ("COLLAB-PROJECT-A", "项目 A 协作任务", 100),
+                ("COLLAB-PROJECT-B", "项目 B 协作任务", 101),
+                ("COLLAB-TEAM", "团队任务", None),
+            ],
+        )
+        task_ids = dict(
+            self.db.execute(
+                "SELECT task_no, id FROM tasks WHERE task_no LIKE 'COLLAB-%'"
+            )
+        )
+        self.db.executemany(
+            "INSERT INTO task_collaborators(task_id, user_id, role, created_at) VALUES (?, ?, ?, 200)",
+            [
+                (task_ids["COLLAB-PROJECT-A"], 3, "collaborator"),
+                (task_ids["COLLAB-PROJECT-A"], 4, "observer"),
+                (task_ids["COLLAB-PROJECT-B"], 3, "collaborator"),
+                (task_ids["COLLAB-TEAM"], 3, "observer"),
+            ],
+        )
+
+        removed = self.execute_query("project_member_remove.sql", (2, 100, 3, 300))
+        self.assertEqual(removed.rowcount, 1)
+        remaining = self.db.execute(
+            "SELECT t.task_no, c.user_id, c.role FROM task_collaborators c "
+            "JOIN tasks t ON t.id=c.task_id ORDER BY t.task_no, c.user_id"
+        ).fetchall()
+        self.assertEqual(
+            remaining,
+            [
+                ("COLLAB-PROJECT-A", 4, "observer"),
+                ("COLLAB-PROJECT-B", 3, "collaborator"),
+                ("COLLAB-TEAM", 3, "observer"),
+            ],
+        )
+        audit = self.db.execute(
+            "SELECT actor_id, action, target_type, target_id, "
+            "json_extract(metadata_json, '$.operation'), "
+            "json_extract(metadata_json, '$.collaborator_id'), "
+            "json_extract(metadata_json, '$.scope_type'), "
+            "json_extract(metadata_json, '$.scope_id') "
+            "FROM audit_logs WHERE action='task.updated' "
+            "AND json_extract(metadata_json, '$.operation')='collaborator.revoked_by_membership'"
+        ).fetchall()
+        self.assertEqual(
+            audit,
+            [(2, "task.updated", "task", str(task_ids["COLLAB-PROJECT-A"]),
+              "collaborator.revoked_by_membership", 3, "project", 100)],
+        )
+
+        audit_id = self.db.execute(
+            "SELECT id FROM audit_logs WHERE json_extract(metadata_json, '$.operation')="
+            "'collaborator.revoked_by_membership'"
+        ).fetchone()[0]
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE audit_logs SET summary='篡改' WHERE id=?", (audit_id,))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM audit_logs WHERE id=?", (audit_id,))
+
+    def test_team_membership_removal_revokes_all_task_collaborators_without_rejoin_resurrection(self):
+        self.db.executemany(
+            """
+            INSERT INTO tasks (
+                task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, requires_review, version,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'manager_assigned', 'todo', 'normal', 0, 1, 1, 100, 100)
+            """,
+            [
+                ("COLLAB-TEAM-PROJECT-A", "项目 A 协作任务", 10, 100, 2, 2),
+                ("COLLAB-TEAM-PROJECT-B", "项目 B 协作任务", 10, 101, 2, 2),
+                ("COLLAB-TEAM-ONLY", "团队协作任务", 10, None, 2, 2),
+                ("COLLAB-OTHER-TEAM", "其他团队任务", 20, 200, 5, 5),
+            ],
+        )
+        task_ids = dict(
+            self.db.execute(
+                "SELECT task_no, id FROM tasks WHERE task_no LIKE 'COLLAB-%'"
+            )
+        )
+        self.db.executemany(
+            "INSERT INTO task_collaborators(task_id, user_id, role, created_at) "
+            "VALUES (?, ?, 'collaborator', 200)",
+            [
+                (task_ids["COLLAB-TEAM-PROJECT-A"], 3),
+                (task_ids["COLLAB-TEAM-PROJECT-B"], 3),
+                (task_ids["COLLAB-TEAM-ONLY"], 3),
+                (task_ids["COLLAB-OTHER-TEAM"], 3),
+            ],
+        )
+
+        removed = self.execute_query("team_member_remove.sql", (2, 10, 3, 300))
+        self.assertEqual(removed.rowcount, 1)
+        remaining = self.db.execute(
+            "SELECT t.task_no, c.user_id FROM task_collaborators c "
+            "JOIN tasks t ON t.id=c.task_id ORDER BY t.task_no"
+        ).fetchall()
+        self.assertEqual(remaining, [("COLLAB-OTHER-TEAM", 3)])
+        audit = self.db.execute(
+            "SELECT target_id, json_extract(metadata_json, '$.scope_type') "
+            "FROM audit_logs WHERE action='task.updated' "
+            "AND json_extract(metadata_json, '$.operation')='collaborator.revoked_by_membership' "
+            "ORDER BY target_id"
+        ).fetchall()
+        self.assertEqual(
+            sorted(audit, key=lambda row: int(row[0])),
+            [
+                (str(task_ids["COLLAB-TEAM-PROJECT-A"]), "project"),
+                (str(task_ids["COLLAB-TEAM-PROJECT-B"]), "project"),
+                (str(task_ids["COLLAB-TEAM-ONLY"]), "team"),
+            ],
+        )
+
+        self.execute_query("team_member_add.sql", (2, 10, 3, 400))
+        self.assertEqual(
+            self.db.execute(
+                "SELECT count(*) FROM task_collaborators c "
+                "JOIN tasks t ON t.id=c.task_id WHERE t.team_id=10 AND c.user_id=3"
+            ).fetchone()[0],
+            0,
+            "重新加入团队不得恢复此前已撤销的任务协作授权",
+        )
 
     def test_user_role_revocation_can_record_the_responsible_actor(self):
         self.db.execute(
