@@ -1502,3 +1502,11 @@ Commit message：
 - 团队管理者目录只对 active target 显示详情入口，避免出现 API 会拒绝但 UI 仍可点击的操作。
 - 新增 `test_manager_user_detail_scope.py`，直接执行 Worker `include_str!` 使用的同一 SQL，覆盖权限撤销、成员移除、账号禁用、target 非直属和团队归档；Worker CI 显式执行该测试。
 - 本批 Rust 修改需由 Product Core/Worker Rustfmt 验证；所有新增 SQL/浏览器/SQLite 项在对应 SHA 的 CI 通过前保持待验收。
+
+
+## 2026-12-24 直属下级详情 SQLite 回归夹具修复
+
+- Product Core Run `51565937217` 已通过 Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务和身份/Session Schema 检查；新增加的 `test_manager_user_detail_scope.py` 首轮发现两处夹具问题。
+- 有效直属下级测试漏写 target 的 `manager_id=actor_id`，因此 SQL 正确返回无授权；归档团队测试未同时设置 `archived_by`、递增 `version` 和更新时间，触发资源生命周期保护器。
+- 已修正测试用户的 manager_id 和团队归档更新字段；这是测试夹具修正，不修改 SQL 授权条件或生产业务逻辑。修复后的测试仍需在新 SHA 的 Core/Worker 两条流水线中通过后才能关闭。
+- 对应失败证据：`test_archived_team_is_not_authorized` 抛出 `team version must increase by one`；`test_active_direct_report_in_active_team_is_authorized` 因 fixture 缺少 manager_id 断言失败。其余 138 项组织/RBAC/审计迁移用例通过。

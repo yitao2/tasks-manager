@@ -4,3 +4,6 @@ source: fe4e7404d02378297ececce6ec2566d7a8c0e9d4
 
 account-detail: revalidate global permission after detail associations and exercise manager detail SQL against active actor/target/team membership and revocation cases
 source: this-main-commit
+
+account-detail-fixture-fix: add target.manager_id and archive actor/version metadata to manager detail SQL fixtures
+source: this-main-commit

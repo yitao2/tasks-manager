@@ -11,3 +11,6 @@ source: 4a43a38a90c4bf0786dcd6dc67f16bc330f848b0
 
 account-detail-race: verify admin permission recheck and manager active direct-report scope recheck before response; run SQLite scope query regression
 source: this-main-commit
+
+account-detail-fixture-fix: rerun manager account detail scope SQL and browser acceptance after fixture correction
+source: this-main-commit

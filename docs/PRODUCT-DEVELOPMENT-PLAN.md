@@ -20,6 +20,7 @@
 ## 当前执行状态（2026-12-24，优先于下方历史记录）
 
 - **本轮 CI/代码基线补充（2026-12-24）：** 账号详情浏览器覆盖代码提交 `4a43a38a90c4bf0786dcd6dc67f16bc330f848b0`，触发标记提交 `2355e109fb019a43d7590f22016dc59f2c9584d7`；Product Worker Run `51564705830` 已启动，旧 Run `51563141465` 因同一 main workflow concurrency 被取消。随后权限竞态修复及 SQLite 测试将重新触发 Core/Worker 验收，不能用旧 SHA 结果替代修复后 SHA 的测试证据。
+- **账号详情授权竞态回归：** `d2102bd` 的 Product Core Run `51565937217` 已通过 Rustfmt、Workspace Tests、Clippy、cargo-audit，但新增 SQLite scope test 的两个 fixture 断言失败（target manager_id 未赋值、team archive 更新未递增 version/设置 archived_by）；生产 SQL 尚未因该失败得出通过结论。现已修复夹具并由后续 SHA 重跑。
 - **唯一日常开发主线：** `main`。PR #1 已合并，merge commit 为 `82299f6052890515dd7948fa11667a508f2dd4e0`；当前仅保留 `main` 一个长期分支。普通功能直接在 `main` 开发；高风险认证/密码学、破坏性迁移和远程操作才使用短生命周期分支。
 - **当前产品代码验收基线（2026-12-24）：** 当前 `main` 代码验收 SHA 为 `b47561ded4617456f2551165841e07de8aa830dd`；其后的文档提交不改变该轮代码。Rustfmt handoff Run `51558482289` 生成的正式格式化提交为 `c2a1c38732aaf1913d4df9204a8038f31dae7100`，随后完成 PBKDF2 候选 Clippy 修复、Session fixture 冲突修复，并为通知浏览器 smoke 增加真实 API/UI 一致性诊断。
 - **Product Core：** Run `51558550910` 对 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100` **全量通过**：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务创建事务、身份/Session Schema、组织/RBAC/审计 D1 migration 回归均成功。Session fixture 重复 ID 已由 `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287` 修复并在本轮迁移测试中验证通过。

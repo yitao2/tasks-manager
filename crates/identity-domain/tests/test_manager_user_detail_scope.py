@@ -18,13 +18,13 @@ class ManagerUserDetailScopeTests(unittest.TestCase):
             """
             INSERT INTO users (
                 id, username, username_normalized, display_name, password_hash,
-                status, force_password_reset, auth_version, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, 'test-only-hash', 'active', 0, 0, 100, 100)
+                status, force_password_reset, manager_id, auth_version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'test-only-hash', 'active', 0, ?, 0, 100, 100)
             """,
             [
-                (1, "team-manager", "team-manager", "团队经理"),
-                (2, "direct-report", "direct-report", "直属下级"),
-                (3, "other-manager", "other-manager", "其他上级"),
+                (1, "team-manager", "team-manager", "团队经理", None),
+                (2, "direct-report", "direct-report", "直属下级", 1),
+                (3, "other-manager", "other-manager", "其他上级", 2),
             ],
         )
         self.db.execute(
@@ -101,7 +101,13 @@ class ManagerUserDetailScopeTests(unittest.TestCase):
         self.assertFalse(self.is_authorized())
 
     def test_archived_team_is_not_authorized(self):
-        self.db.execute("UPDATE teams SET status = 'archived' WHERE id = 10")
+        self.db.execute(
+            """
+            UPDATE teams
+            SET status = 'archived', archived_by = 1, updated_at = 200, version = version + 1
+            WHERE id = 10
+            """
+        )
         self.assertFalse(self.is_authorized())
 
 
