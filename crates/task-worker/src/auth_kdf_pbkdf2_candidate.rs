@@ -21,6 +21,7 @@ const DERIVED_KEY_BYTES: usize = 32;
 const SALT_BYTES: usize = 16;
 const INITIAL_PASSWORD_BYTES: usize = 24;
 const HASH_PREFIX: &str = "$teamwork$pbkdf2-sha256$v=1$i=600000$";
+const DUMMY_PASSWORD: &[u8] = b"teamwork-dummy-password-v1";
 const DUMMY_SALT: &[u8] = b"teamwork-dummy-auth-v1";
 
 /// 固定参数的 Web Crypto PBKDF2 候选适配器；目前不接入正式 API。
@@ -49,7 +50,11 @@ impl WorkerPbkdf2Candidate {
 
     /// 使用 Workers 原生 SubtleCrypto 执行固定安全参数的 PBKDF2-HMAC-SHA256。
     async fn derive(password: &[u8], salt: &[u8]) -> Result<[u8; DERIVED_KEY_BYTES], ()> {
-        if password.len() > 1_024 || salt.len() < SALT_BYTES || salt.len() > 64 {
+        if password.is_empty()
+            || password.len() > 1_024
+            || salt.len() < SALT_BYTES
+            || salt.len() > 64
+        {
             return Err(());
         }
 
@@ -211,7 +216,7 @@ impl PasswordVerifier for WorkerPbkdf2Candidate {
     ) -> Result<bool, PasswordVerificationError> {
         let Some(stored_hash) = stored_hash else {
             // 未知/禁用/归档账号使用固定 dummy salt 执行相同工作因子。
-            Self::derive(password, DUMMY_SALT)
+            Self::derive(DUMMY_PASSWORD, DUMMY_SALT)
                 .await
                 .map_err(|_| PasswordVerificationError::Unavailable)?;
             return Ok(false);
@@ -222,7 +227,7 @@ impl PasswordVerifier for WorkerPbkdf2Candidate {
         let actual = Self::derive(password, &salt)
             .await
             .map_err(|_| PasswordVerificationError::Unavailable)?;
-        Ok(bool::from(actual.ct_eq(&expected)))
+        Ok(bool::from((&actual[..]).ct_eq(&expected[..])))
     }
 }
 
