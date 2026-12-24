@@ -315,6 +315,44 @@ try {
     assert.equal(forgedWorkLogsStatus, 400,
       "本人进展查询必须拒绝客户端伪造 user_id 字段");
 
+    // 390px 窄屏回归：导航、本人进展和任务列表不能造成整页横向溢出。
+    await memberPage.setViewportSize({ width: 390, height: 844 });
+    const mobileWorkLogsLayout = await memberPage.evaluate(() => {
+      const shell = document.querySelector(".app-shell");
+      const list = document.querySelector("#work-logs-list");
+      const rect = list?.getBoundingClientRect();
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        shellDisplay: shell ? getComputedStyle(shell).display : null,
+        navItems: document.querySelectorAll(".nav-list .nav-item").length,
+        listRight: rect?.right ?? null,
+      };
+    });
+    assert.equal(mobileWorkLogsLayout.viewportWidth, 390);
+    assert.equal(mobileWorkLogsLayout.shellDisplay, "block",
+      "窄屏应切换为单列应用壳");
+    assert.ok(mobileWorkLogsLayout.navItems >= 5,
+      "窄屏仍应显示主要导航入口");
+    assert.ok(mobileWorkLogsLayout.documentWidth <= 390,
+      "本人进展记录页面不得产生整页横向滚动");
+    assert.ok(mobileWorkLogsLayout.listRight <= 390,
+      "本人进展列表不得超出移动端视口");
+
+    const mobileTasksResponse = await memberPage.goto(
+      new URL("/my-tasks", baseUrl).href,
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.equal(mobileTasksResponse?.status(), 200,
+      "移动端必须能够打开我的任务列表");
+    const mobileTasksLayout = await memberPage.evaluate(() => ({
+      documentWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+      taskTableWrap: Boolean(document.querySelector(".task-table-wrap")),
+    }));
+    assert.ok(mobileTasksLayout.documentWidth <= mobileTasksLayout.viewportWidth,
+      "我的任务列表在移动端不得产生整页横向滚动");
+
     const memberUnreadCount = await memberPage.evaluate(async () => {
       const response = await fetch("/api/notifications/unread-count");
       return { status: response.status, body: await response.json() };
