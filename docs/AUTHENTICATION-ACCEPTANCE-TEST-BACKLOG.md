@@ -92,7 +92,7 @@
 - [ ] 管理员团队/项目/角色关联读取完成后、响应返回前再次检查 actor active、global system_admin 与 user:read:all；读取过程中权限被撤销时不得返回已读取的关联资料。
 - [ ] 管理者详情基础 SELECT 必须拒绝 disabled/archived target；团队/项目/角色关联读取完成后、响应返回前通过同一 SQL 再验证 actor/target active、直属上级、双方团队成员关系和 team Scope user:read:team。
 - [ ] 管理者目录中 disabled/pending/archived 账号不得显示“查看详情”按钮；详情 SQL 与 UI 对 active target 约束保持一致。
-- [ ] SQLite 回归直接执行 Worker 使用的 `manager_user_detail_scope.sql`，覆盖有效直属下级、非直属、target disabled、双方成员关系失效、actor disabled、权限撤销和团队归档。
+- [x] SQLite 回归直接执行 Worker 使用的 `manager_user_detail_scope.sql`，覆盖有效直属下级、非直属、target disabled、双方成员关系失效、actor disabled、权限撤销和团队归档。已由 Product Core Run `51567606945`（SHA `a296ebc55c8a20079ee7e78d63aa3b428407b24f`）实际执行并通过，共 8 项用例。
 - [ ] 响应和错误不得包含 password_hash、auth_version、Session ID/Token/TokenHash、KDF 参数或任何一次性初始密码。
 - [ ] D1 多表关联不存在重复行、历史 inactive 成员关系/已撤销角色能正确展示；账号不属于任何团队/项目时返回空数组。
 - [ ] 管理员目录“查看详情”展开/收起、切换不同账号详情、并发请求失败恢复和页面刷新后不缓存敏感资料。
@@ -137,13 +137,14 @@
 ## 3. 测试结果记录
 
 | 批次 | 代码 SHA | CI / Run | 覆盖范围 | 结果 | 关闭提交 |
+| Product Core 账号详情 Scope 回归 | `a296ebc55c8a20079ee7e78d63aa3b428407b24f` | Product Core `51567606945` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计迁移（含 `manager_user_detail_scope.sql` 8 项用例） | **全量通过；D1 migration 测试 140 项通过** | `a296ebc` |
 |---|---|---|---|---|---|
 | Product Core 全量验收 | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Core `51558550910` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations | **全量通过** | `c2a1c38` |
 | Product Worker 旧 SHA | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Worker `51558555500` | Rustfmt、Wasm、Clippy、cargo/npm audit、备份恢复、Topcoat build、SSR/Chromium smoke | **部分通过；第 23 步通知页未读数字等待失败**，该轮后续账号 D1 用例与 fresh migration ledger 未执行 | — |
 | 通知 API/UI 诊断运行 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Product Worker `51561245929` | 同管理员 Session 的通知列表、未读数量和 DOM 显示 | **测试断言发现范围错误**：列表有 4 条真实未读通知，包含目标 fixture 两条和前置 smoke 任务两条；API 正确。后续 D1 用例与 migration ledger 未执行 | — |
 | 通知 fixture 范围修复 | `b47561ded4617456f2551165841e07de8aa830dd` | Product Worker `51563141465` | fixture task_id 的通知类型/已读隔离、动态未读基线、页面单条/批量已读 | 已触发并排队，尚未执行 | — |
 | 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID 82 重复分配修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
-| 认证 API / UI / D1 集中验收 | 当前 Worker SHA `b47561ded4617456f2551165841e07de8aa830dd` | Worker `51563141465` | API、事务、浏览器、fresh D1 migrations | 进行中；所有未通过/未运行项仍按本文复选清单跟踪 | — |
+| 账号详情 Worker 多角色验收 | 当前 SHA `45012816d0362915db6d16bed9f7247e9d89a608` | Worker `51568059003` | 账号详情管理员/管理者 Chromium 点击、Scope 越权、邮箱脱敏、账号详情权限复核、fresh D1 migration | 运行中；不得用取消的 `51567606990` 代替 | — |
 
 ## 4. 关闭规则
 

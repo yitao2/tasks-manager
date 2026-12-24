@@ -19,6 +19,9 @@
 
 ## 当前执行状态（2026-12-24，优先于下方历史记录）
 
+- **最新代码/验收基线（2026-12-24 10:40 UTC）：** 当前 `main` 为 `45012816d0362915db6d16bed9f7247e9d89a608`（`fix: 修复账号详情目录 Scope 传递`）。Product Core Run `51567606945` 在前一代码/测试基线 `a296ebc55c8a20079ee7e78d63aa3b428407b24f` 全量通过：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计迁移；新增直属下级详情 Scope SQL 的 8 项测试通过，迁移回归总计 140 项通过。该 SHA 到当前 SHA 仅增加账号详情 UI 显式 Scope 参数和文档/触发标记，不改变 Rust/SQL 测试源。当前 Product Core Run `51568058982` 与 Product Worker Run `51568059003` 正在验证最新 SHA。Worker Run `51567606990`（`a296ebc`）在 cargo-audit 安装步骤被新提交取消，后续 Chromium/D1/fresh migration 未执行，状态不计通过。
+- **账号详情 UI 修复：** 静态审查发现 `renderUserDirectoryTable` 未接收 `scopeType`，点击“查看详情”会触发 ReferenceError；已在 `4501281` 显式传递 `admin/manager`，由最新 Worker Chromium smoke 负责验收。
+
 - **本轮 CI/代码基线补充（2026-12-24）：** 账号详情浏览器覆盖代码提交 `4a43a38a90c4bf0786dcd6dc67f16bc330f848b0`，触发标记提交 `2355e109fb019a43d7590f22016dc59f2c9584d7`；Product Worker Run `51564705830` 已启动，旧 Run `51563141465` 因同一 main workflow concurrency 被取消。随后权限竞态修复及 SQLite 测试将重新触发 Core/Worker 验收，不能用旧 SHA 结果替代修复后 SHA 的测试证据。
 - **账号详情授权竞态回归：** `d2102bd` 的 Core Run `51565937217` 已通过 Rustfmt、Workspace Tests、Clippy、cargo-audit 和基础 D1 回归，但新增 SQLite scope test 的两个夹具错误（target manager_id 缺失、team archive 未写 archived_by/version）已修复于 `f3f5844`。Core Run `51566836654` 又确认第三个夹具把“其他上级”设置为 target 的下级，环检测器正确拒绝；现已改为顶层账号，剩余 139 项迁移测试已通过，最终回归待新 SHA。
 - **唯一日常开发主线：** `main`。PR #1 已合并，merge commit 为 `82299f6052890515dd7948fa11667a508f2dd4e0`；当前仅保留 `main` 一个长期分支。普通功能直接在 `main` 开发；高风险认证/密码学、破坏性迁移和远程操作才使用短生命周期分支。

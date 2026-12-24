@@ -1524,3 +1524,12 @@ Commit message：
 - 静态审查发现 `renderUserDirectoryTable` 的按钮回调引用了未在其词法作用域声明的 `scopeType`，导致点击管理员或团队管理者的“查看详情”会在发请求前触发 ReferenceError。
 - 修复：渲染函数新增明确的 `directoryScope` 参数；`loadAccountDirectory(scopeType)` 调用时显式传入 `admin/manager`，详情按钮按该参数构造对应 API 路径。
 - 已在认证测试台账新增参数作用域检查；管理员与团队管理者的真实 Chromium 点击用例将通过当前 Worker 流水线验证。
+
+
+## 2026-12-24 最新账号详情 Core 证据与 Worker UI Scope 修复
+
+- Product Core Run `51567606945` 对 SHA `a296ebc55c8a20079ee7e78d63aa3b428407b24f` 全量通过（13/13 steps）：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务创建事务、身份/Session Schema、组织/RBAC/审计 migrations。
+- 组织/RBAC/审计迁移回归总计 140 项通过；新增 `test_manager_user_detail_scope.py` 的 8 项用例全部通过，包括有效直属下级、非直属、target disabled、双方成员关系移除、actor disabled、权限撤销和团队归档。
+- `a296ebc` 的 Worker Run `51567606990` 在 `cargo-audit` 安装阶段被后续 main push 取消；其后 browser smoke、账号/权限 SQL、fresh D1 migrations/ledger 均为 skipped，不计入 Worker 通过证据。
+- 静态审查另外发现账号详情按钮回调引用未传入的 `scopeType`，导致按钮点击 ReferenceError。已在 `4501281` 给 `renderUserDirectoryTable` 增加明确 `directoryScope` 参数，并从 `loadAccountDirectory(scopeType)` 传递 `admin/manager`。
+- 最新 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 的 Product Core Run `51568058982` 与 Product Worker Run `51568059003` 正在执行；只有 Worker Chromium 账号详情旅程和后续 D1 migrations/ledger 全部完成，才关闭 UI 详情相关待测项。
