@@ -1268,6 +1268,9 @@ version = "0.1.0"
 name = "teamwork-worker"
 version = "0.1.0"
 dependencies = [
+ "wasm-bindgen-futures",
+ "subtle",
+ "js-sys",
  "hmac",
  "sha2 0.10.9",
  "serde",
