@@ -23,6 +23,9 @@ source_ui="$(dirname "$0")/../src/ui.rs"
 grep -Fq 'account.disabled' "$source_ui"
 grep -Fq 'account.enabled' "$source_ui"
 grep -Fq '/api/admin/users/' "$source_js"
+grep -Fq 'user:update:all' "$source_js"
+grep -Fq 'account-profile-editor' "$source_js"
+grep -Fq '清除现有邮箱' "$source_js"
 grep -Fq '禁用账号' "$source_js"
 grep -Fq '启用账号' "$source_js"
 grep -Fq 'id="logout-button"' "$source_ui"
@@ -319,6 +322,7 @@ POST|/api/tasks/events/query|{"task_id":1}
 POST|/api/tasks/updates/query|{"task_id":1}
 POST|/api/admin/users/910000002/disable|{}
 POST|/api/admin/users/910000002/enable|{}
+PATCH|/api/admin/users/910000004|{"display_name":"unauthenticated"}
 POST|/api/roles/grant|{"target_user_id":1,"role_key":"team_lead","scope_type":"team","scope_id":1}
 POST|/api/roles/revoke|{"target_user_id":1,"role_key":"team_lead","scope_type":"team","scope_id":1}
 POST|/api/delegations|{"delegatee_id":2,"permission_key":"task:manage","scope_type":"team","scope_id":1,"starts_at":1,"expires_at":2}
@@ -1025,6 +1029,52 @@ node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token"
+
+profile_snapshot_sql="$(cat <<'SQL'
+SELECT json_object(
+    'user', json((SELECT json_object(
+        'display_name', display_name,
+        'email', email
+    ) FROM users WHERE id = 910000004)),
+    'audit_count', (SELECT count(*) FROM audit_logs
+        WHERE action = 'account.updated'
+          AND target_type = 'user'
+          AND target_id = '910000004'),
+    'audit_metadata', json((SELECT json_group_array(json(metadata_json))
+        FROM audit_logs
+        WHERE action = 'account.updated'
+          AND target_type = 'user'
+          AND target_id = '910000004'
+        ORDER BY id))
+) AS snapshot;
+SQL
+)"
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --command "$profile_snapshot_sql" --json > "$state_dir/account-profile-snapshot.json"
+node - "$state_dir/account-profile-snapshot.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const parsed = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const batches = Array.isArray(parsed) ? parsed : [parsed];
+const rows = batches.flatMap((batch) => batch.results ?? []);
+const raw = rows[0]?.snapshot;
+assert.equal(typeof raw, "string", "Account profile snapshot must return JSON text.");
+const snapshot = JSON.parse(raw);
+assert.deepEqual(snapshot.user, {
+  display_name: "通知隔离测试成员-资料更新",
+  email: null,
+}, "PATCH must update display_name, preserve omitted fields, then clear an explicitly selected email.");
+assert.equal(snapshot.audit_count, 3, "Each successful profile mutation must append exactly one audit event.");
+assert.equal(snapshot.audit_metadata.length, 3);
+for (const metadata of snapshot.audit_metadata) {
+  assert.deepEqual(Object.keys(metadata), ["requested_fields"],
+    "Profile audit metadata must contain only the requested field names.");
+}
+const serializedMetadata = JSON.stringify(snapshot.audit_metadata);
+assert.ok(!serializedMetadata.includes("profile-smoke@example.invalid"),
+  "Profile audit metadata must not contain email values.");
+assert.ok(!serializedMetadata.includes("通知隔离测试成员-资料更新"),
+  "Profile audit metadata must not contain display-name values.");
+NODE
 
 membership_snapshot_sql="$(cat <<'SQL'
 SELECT json_object(
