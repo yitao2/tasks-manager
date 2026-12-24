@@ -157,7 +157,7 @@ where
             || request.now_ms < 0
             || request.current_password.is_empty()
             || request.current_password.len() > 1_024
-            || request.new_password.is_empty()
+            || request.new_password.len() < 12
             || request.new_password.len() > 1_024
         {
             return Err(PasswordChangeError::InvalidRequest);
