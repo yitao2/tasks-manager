@@ -5,8 +5,8 @@ use topcoat::{
     context::Cx,
     cookie::RouterBuilderCookieExt,
     router::{
-        OriginPolicy, Router, RouterBuilderDiscoverExt, StatusCode, content::Json,
-        module_router, page, route,
+        BodyLimit, OriginPolicy, Router, RouterBuilderDiscoverExt, StatusCode,
+        content::Json, module_router, page, route,
     },
     runtime::RouterBuilderRuntimeExt,
     session::{RouterBuilderSessionExt, SessionConfig},
@@ -94,6 +94,10 @@ use teamwork_identity_domain::{
 pub fn router(assets: AssetConfig) -> Router {
     module_router!()
         .discover()
+        // 账号与认证 JSON 请求远小于默认 2 MiB；限制只覆盖这些身份路由前缀。
+        .layer(BodyLimit::max(8 * 1024).at("/api/auth"))
+        .layer(BodyLimit::max(8 * 1024).at("/api/admin/users"))
+        .layer(BodyLimit::max(8 * 1024).at("/api/manager/users"))
         .origin_policy(OriginPolicy::new())
         .layer(crate::security_headers::SecurityHeaders)
         .cookies()
