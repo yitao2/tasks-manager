@@ -146,7 +146,11 @@ impl WorkerPbkdf2Candidate {
         }
 
         let mut output = [0_u8; N];
-        for (index, pair) in bytes.chunks_exact(2).enumerate() {
+        let (pairs, remainder) = bytes.as_chunks::<2>();
+        if !remainder.is_empty() {
+            return None;
+        }
+        for (index, pair) in pairs.iter().enumerate() {
             let high = Self::hex_nibble(pair[0])?;
             let low = Self::hex_nibble(pair[1])?;
             output[index] = (high << 4) | low;
@@ -227,7 +231,7 @@ impl PasswordVerifier for WorkerPbkdf2Candidate {
         let actual = Self::derive(password, &salt)
             .await
             .map_err(|_| PasswordVerificationError::Unavailable)?;
-        Ok(bool::from((&actual[..]).ct_eq(&expected[..])))
+        Ok(bool::from(actual[..].ct_eq(&expected[..])))
     }
 }
 
