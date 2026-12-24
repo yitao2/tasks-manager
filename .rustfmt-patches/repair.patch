@@ -14,3 +14,75 @@ diff --git a/crates/identity-application/src/admin_bootstrap.rs b/crates/identit
      use super::*;
 +    use crate::account_creation::InitialCredential;
      use std::{
+diff --git a/crates/task-worker/src/account_creation_api.rs b/crates/task-worker/src/account_creation_api.rs
+--- a/crates/task-worker/src/account_creation_api.rs
++++ b/crates/task-worker/src/account_creation_api.rs
+@@ -1,3 +1,4 @@
+ //! 管理员与团队管理者账号创建 HTTP API。
+ 
++
+ use serde::{Deserialize, Serialize};
+diff --git a/crates/task-worker/src/admin_bootstrap_api.rs b/crates/task-worker/src/admin_bootstrap_api.rs
+--- a/crates/task-worker/src/admin_bootstrap_api.rs
++++ b/crates/task-worker/src/admin_bootstrap_api.rs
+@@ -1,3 +1,4 @@
+ //! 受一次性高熵 Secret 保护的首个系统管理员初始化 HTTP API。
+ 
++
+ use hmac::{Hmac, Mac};
+diff --git a/crates/task-worker/src/admin_bootstrap_repository.rs b/crates/task-worker/src/admin_bootstrap_repository.rs
+--- a/crates/task-worker/src/admin_bootstrap_repository.rs
++++ b/crates/task-worker/src/admin_bootstrap_repository.rs
+@@ -1,3 +1,4 @@
+ //! 首个系统管理员初始化的 D1 查询与原子写入适配器。
+ 
++
+ use serde::Deserialize;
+diff --git a/crates/task-worker/src/app.rs b/crates/task-worker/src/app.rs
+--- a/crates/task-worker/src/app.rs
++++ b/crates/task-worker/src/app.rs
+@@ -1,3 +1,4 @@
+ use serde::{Deserialize, Serialize};
+ 
++
+ use topcoat::{
+diff --git a/crates/task-worker/src/auth_login_api.rs b/crates/task-worker/src/auth_login_api.rs
+--- a/crates/task-worker/src/auth_login_api.rs
++++ b/crates/task-worker/src/auth_login_api.rs
+@@ -1,3 +1,4 @@
+ //! 正式 Worker 登录 HTTP API。
+ 
++
+ use serde::{Deserialize, Serialize};
+diff --git a/crates/task-worker/src/lib.rs b/crates/task-worker/src/lib.rs
+--- a/crates/task-worker/src/lib.rs
++++ b/crates/task-worker/src/lib.rs
+@@ -1,3 +1,4 @@
+ //! TeamWork 正式 Cloudflare Worker 运行时入口。
+ 
++
+ /// 全局浏览器安全响应头层。
+diff --git a/crates/task-worker/src/password_change_api.rs b/crates/task-worker/src/password_change_api.rs
+--- a/crates/task-worker/src/password_change_api.rs
++++ b/crates/task-worker/src/password_change_api.rs
+@@ -1,3 +1,4 @@
+ //! 首次登录、管理员重置后和用户主动修改密码 HTTP API。
+ 
++
+ use serde::{Deserialize, Serialize};
+diff --git a/crates/task-worker/src/password_reset_api.rs b/crates/task-worker/src/password_reset_api.rs
+--- a/crates/task-worker/src/password_reset_api.rs
++++ b/crates/task-worker/src/password_reset_api.rs
+@@ -1,3 +1,4 @@
+ //! 系统管理员重置账号密码 HTTP API。
+ 
++
+ use serde::Serialize;
+diff --git a/crates/task-worker/src/user_directory_api.rs b/crates/task-worker/src/user_directory_api.rs
+--- a/crates/task-worker/src/user_directory_api.rs
++++ b/crates/task-worker/src/user_directory_api.rs
+@@ -1,3 +1,4 @@
+ //! 公司账号和直属下级账号只读目录 API。
+ 
++
+ use serde::{Deserialize, Serialize};
