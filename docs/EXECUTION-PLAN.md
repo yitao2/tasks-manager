@@ -1548,3 +1548,13 @@ Commit message：
 - Worker Run `51568059003` 对 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 前 22 步通过；第 23 步 Chromium smoke 因成员通知页测试硬编码 `未读数量：0` 而超时。日志确认成员的通知 API 请求返回 HTTP 200，但原测试未输出实际 member unread count。
 - 当前将测试规则调整为：成员通知列表和 unread-count API 建立动态基线；成员列表不能出现管理员专用 notification_id/task_id；读取管理员通知必须得到 `updated:false`；跨用户请求前后双方未读数量保持不变。页面等待失败时打印 member notifications、unread_count、显示文本、状态和 page errors。
 - 修复提交 `722715d` 已触发 Worker Run `51570030067`。该 Run 前 20 项依赖、格式、Wasm 和备份步骤正在推进，正式 Worker build/Chromium/账号权限 D1/fresh migrations/ledger 尚待完成。
+
+
+## 2026-12-24 Product Worker 认证/账号集中验收全量通过
+
+- Product Core Run `51568058982` 对应用代码 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 全量通过（13/13 steps）：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations；新增 `manager_user_detail_scope.sql` 8 项回归通过，迁移测试总计 140 项通过。
+- Product Worker Run `51570030067` 对测试脚本 SHA `722715d624440ba2cc92fa30fff8815abec7fc72` 全量通过（40/40 主验收步骤）。Rustfmt、正式 Worker Wasm build/Clippy、Rust/npm dependency audit、Playwright Chromium、Age 加密/验证/隔离恢复、真实 Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR smoke、账号生命周期/Session D1 查询、组织/项目归档回滚、manager detail scope 验证、fresh D1 migrations 和 migration ledger 均成功。
+- Chromium 覆盖成员通知动态基线和收件人隔离、管理员账号详情 API/UI、普通成员越权拒绝、团队管理者直属下级 Scope 与邮箱脱敏、同团队非直属/跨团队/缺少 team_id 错误边界、详情展开收起和 Scope 参数传递。
+- 结果表见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。已通过的账号详情/通知用例关闭；管理员权限撤销的多查询并发竞态、目录切换旧请求覆盖、完整 Origin/CSRF/no-store 矩阵及真实密码登录流程仍保持待测。
+- 该运行不解除 `WorkerKdfGate`：生产 PasswordVerifier/PasswordHashGenerator/InitialCredentialIssuer 仍 fail-closed。真实密码登录、初始凭据创建、改密和重置仍需 BLK-001/013 Workers Free 真实资源验证与算法批准；本地 Wrangler/合成 Session 不代替远程 KDF 证据。
+- 本轮仅执行本地 Worker/D1/Chromium/备份回归；没有进行远程 Cloudflare KDF benchmark、远程 D1 migration、生产部署或公网开放。

@@ -19,30 +19,19 @@
 
 ## 当前执行状态（2026-12-24，优先于下方历史记录）
 
-- **最新代码/验收基线（2026-12-24）：** 当前产品代码 SHA 为 `45012816d0362915db6d16bed9f7247e9d89a608`（`fix: 修复账号详情目录 Scope 传递`）；随后仅有验收文档更新。Product Core Run `51568058982` 对该 SHA 全量通过（13/13 步骤）：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations；新增直属下级详情 Scope SQL 的 8 项测试通过，迁移回归总计 140 项通过。Product Worker Run `51568059003` 对同一 SHA 仍在依赖审计步骤，Rustfmt/Wasm/Clippy 已通过；后续 Age/Wrangler 备份恢复、SSR/Chromium、账号权限 D1 和 fresh migration/ledger 尚待完成。前一 Worker Run `51567606990` 在 cargo-audit 安装阶段因后续主线提交被取消，不计为通过。
-- **通知 Chromium 隔离测试状态：** Worker Run `51568059003` 在第 23 步因成员通知用例固定等待 `未读数量：0` 而超时；成员 Session 的通知列表与未读 API 均返回 200。该测试假设已修正为动态成员 inbox 基线，并验证管理员专用 notification_id/task_id 不可见、跨用户 read 返回 `updated:false`、双方未读数不变。最新 Worker 复验待执行。 最新 Worker 代码提交 `722715d624440ba2cc92fa30fff8815abec7fc72` 已触发 Run `51570030067`；目前已完成依赖审计和 Age/Wrangler 恢复，等待 Worker build 与浏览器 smoke。
-- **账号详情 UI 修复：** 静态审查发现 `renderUserDirectoryTable` 未接收 `scopeType`，点击“查看详情”会触发 ReferenceError；已在 `4501281` 显式传递 `admin/manager`，由最新 Worker Chromium smoke 负责验收。
+- **当前 Git 状态：** 唯一长期开发分支为 `main`。本次 Worker 实际验收的应用代码基线为 `45012816d0362915db6d16bed9f7247e9d89a608`；浏览器验收脚本修复提交为 `722715d624440ba2cc92fa30fff8815abec7fc72`；当前 main HEAD 为文档提交 `873c452d363cbc80fd0d8ee7aaa046433648b097`，其间没有新的生产 Rust/SQL/Worker 业务代码变更。
+- **Product Core：** Run `51568058982` 对应用代码 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 全量通过（13/13 steps）：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务创建事务、身份/Session Schema、组织/RBAC/审计 D1 migration；新增 `manager_user_detail_scope.sql` 8 项测试通过，迁移回归总计 140 项通过。
+- **Product Worker：** Run `51570030067` 对浏览器验收 SHA `722715d624440ba2cc92fa30fff8815abec7fc72` 全量通过（40/40 主验收步骤）。覆盖 Rustfmt、正式 Worker Wasm build/Clippy、Rust/npm 依赖审计、Playwright Chromium、Age 加密/验证/隔离恢复、Age + Wrangler 本地 D1 备份恢复、Topcoat Worker artifact、SSR/Chromium smoke、账号/密码/Session D1 transaction 查询、组织与项目归档回滚、manager detail scope 复核、fresh D1 全量 migrations 和 migration ledger。
+- **账号详情：** 管理员详情 API/UI、普通成员 403、管理者直属下级详情及邮箱脱敏、团队 Scope 隔离、非直属 404、跨团队 403、缺少 team_id 400、展开/收起和目录 Scope 参数均已由 Worker Chromium smoke 实际通过。账号详情多查询响应前权限/关系复核，以及 `manager_user_detail_scope.sql` 8 项 SQLite 回归均通过 Core/Worker 对应步骤。
+- **站内通知：** 成员通知隔离 Chromium 用例已改为基于成员自己的列表和未读数动态校验；管理员专用 notification/task 不可见、跨用户已读返回 `updated:false`、双方未读数不变，已由 Worker Run `51570030067` 实际通过。
+- **其他已有能力：** 任务协作、团队/项目、RBAC、限时代理、工作日志、基础报表、审计及本地加密备份/恢复已有实现；本轮 Core/Worker 为已列测试覆盖提供当前证据。未被本轮覆盖的所有产品验收项仍以 WBS 和各专项 test backlog 为准。
+- **认证可用边界：** 登录、Session 查询/登出、改密、管理员重置、账号创建、Bootstrap API/UI 已接线；**生产 PasswordVerifier/KDF 仍 fail-closed `WorkerKdfGate`，所以真实用户不能完成密码登录或凭据签发，不能开放员工使用。** 本轮 D1/Chromium 测试使用合成 Session/测试 fixture，不能替代 KDF 真实验证。
+- **仍未完成的产品验收项：** Bootstrap 的并发/异常输入完整 HTTP 矩阵、真实密码成功/失败登录和首次改密旅程、账号创建/管理员重置的一次性凭据用户旅程、Session 轮换与并发 Cookie、账号详情权限撤销并发窗口专项竞态测试、目录快速切换旧请求覆盖、Origin/CSRF/no-store 完整矩阵，以及业务时区依赖的逾期/按时率/时间趋势。
+- **尚需产品决策：** BLK-035 账号归档策略（推荐终态归档并原子撤销成员关系/Scope 角色/代理，保留任务和汇报历史）；BLK-016 公司业务时区与统计趋势窗口；BLK-037 Session 原地轮换/并发 Cookie 语义（推荐 V1 固定 30 天绝对有效期，到期重新登录，不做静默轮换）。这些事项不得通过实现擅自猜测。
+- **尚需远程授权/实测：** BLK-001/013 Workers Free 生产 KDF benchmark；GitHub Actions Cloudflare Secret 只读存在性检查；远程 D1 migration、指定 commit 远程部署、公网入口开放、生产容量和灾备演练。远程操作仍需针对具体 commit、资源和动作逐次明确授权。
+- **测试追溯：** 认证集中台账 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 已记录 Run `51570030067` 成功；账号详情与通知 Chromium 已关闭其对应验收项。未覆盖的并发竞态、KDF、真实密码流程等继续保持待测/阻塞，不得因本轮 Worker 全量通过而整体标记产品交付完成。
+- **历史记录说明：** 下方带日期执行记录保留当时的失败、修复过程和证据；若历史描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节和最新执行队列为准。
 
-- **本轮 CI/代码基线补充（2026-12-24）：** 账号详情浏览器覆盖代码提交 `4a43a38a90c4bf0786dcd6dc67f16bc330f848b0`，触发标记提交 `2355e109fb019a43d7590f22016dc59f2c9584d7`；Product Worker Run `51564705830` 已启动，旧 Run `51563141465` 因同一 main workflow concurrency 被取消。随后权限竞态修复及 SQLite 测试将重新触发 Core/Worker 验收，不能用旧 SHA 结果替代修复后 SHA 的测试证据。
-- **账号详情授权竞态回归：** `d2102bd` 的 Core Run `51565937217` 已通过 Rustfmt、Workspace Tests、Clippy、cargo-audit 和基础 D1 回归，但新增 SQLite scope test 的两个夹具错误（target manager_id 缺失、team archive 未写 archived_by/version）已修复于 `f3f5844`。Core Run `51566836654` 又确认第三个夹具把“其他上级”设置为 target 的下级，环检测器正确拒绝；现已改为顶层账号，剩余 139 项迁移测试已通过，最终回归待新 SHA。
-- **唯一日常开发主线：** `main`。PR #1 已合并，merge commit 为 `82299f6052890515dd7948fa11667a508f2dd4e0`；当前仅保留 `main` 一个长期分支。普通功能直接在 `main` 开发；高风险认证/密码学、破坏性迁移和远程操作才使用短生命周期分支。
-- **当前产品代码验收基线（2026-12-24）：** 当前 `main` 代码验收 SHA 为 `b47561ded4617456f2551165841e07de8aa830dd`；其后的文档提交不改变该轮代码。Rustfmt handoff Run `51558482289` 生成的正式格式化提交为 `c2a1c38732aaf1913d4df9204a8038f31dae7100`，随后完成 PBKDF2 候选 Clippy 修复、Session fixture 冲突修复，并为通知浏览器 smoke 增加真实 API/UI 一致性诊断。
-- **Product Core：** Run `51558550910` 对 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100` **全量通过**：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务创建事务、身份/Session Schema、组织/RBAC/审计 D1 migration 回归均成功。Session fixture 重复 ID 已由 `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287` 修复并在本轮迁移测试中验证通过。
-- **Product Worker：** Run `51558555500` 对 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100` 在步骤 23 通知 Chromium smoke 失败；Run `51561245929` 对 SHA `f44fc430f4ece25bed6aac1748e19441746ab9da` 通过 Rustfmt、Wasm、Clippy、依赖审计、Age/Wrangler 备份恢复和 Topcoat 构建后，仍在浏览器断言处发现测试数据假设错误：管理员总列表有 4 条通知，其中专用 fixture 任务 910000101 的两条事件通知，以及前置任务 940000103 的两条真实事件通知，通知 API 数据本身正确。已在 `b47561ded4617456f2551165841e07de8aa830dd` 修复浏览器测试：按 fixture `task_id` 验证 `task_progress_updated` 与 `task_blocked` 两条通知；总未读数字以 API 返回的动态基线检查；单条已读后减 1，全部已读后归零。新 Worker Run `51563141465` 已排队，尚未验证。
-- **任务协作闭环：** 已将 `collaborator` / `observer` 角色接入任务列表、详情、事件和进展历史 SQL；详情 API 返回当前参与角色。协作者可提交进度和普通状态操作，观察者只读；两者均不能编辑任务字段，协作者另不能取消、提交验收或重新打开终态任务。成员被移出团队/项目时，协作关系与 append-only 审计同事务撤销，重新加入不恢复。Core 回归已通过；最新 Worker/API/Chromium/D1 完整旅程待 Run `51541895834`。
-- **员工/管理员文档：** `docs/EMPLOYEE-QUICKSTART.md` 与 `docs/ADMINISTRATOR-GUIDE.md` 已补充协作者和观察者的操作边界；仍保持验收草稿，不代表真实员工账号或生产访问已经开放。
-- **本人工作进展：** `/work-logs`、`POST /api/work-logs/query` 已接入 main；以 Session actor 为身份来源，按作者、有效成员关系与资源 Scope 过滤，拒绝伪造 `user_id`。
-- **登录与账号生命周期：** 正式 Worker 已接入登录、Session 查询/登出、首次/主动改密、管理员密码重置、管理员/团队管理者创建账号 API；Topcoat 登录/改密页、账号创建表单、管理员重置按钮、一次性密码显示/复制及 Session 驱动导航已接线。账号创建支持管理员选择有效直属上级；团队管理者仅创建自己负责团队中的直属下一层级。**生产 PasswordVerifier/KDF 仍为 fail-closed `WorkerKdfGate`，因此真实登录、初始凭据创建、改密和重置目前均不可用，登录入口不开放。**
-- **首个系统管理员初始化：** 已接入 `POST /api/auth/bootstrap` 与 `/setup` 页面；通过 `AUTH_BOOTSTRAP_TOKEN` Worker Secret + HMAC Header 校验，仅空 users 表可原子创建 pending 首位管理员、global system_admin 角色和初始化审计；首次登录强制改密。KDF Gate 未关闭前仍不会实际写入账号。
-- **管理员账号详情：** 已接入 `GET /api/admin/users/{user_id}` 和账号目录详情展开；限全局 `user:read:all`，展示基础资料、团队/项目成员关系及角色历史，不返回凭据或 Session。当前 SHA 的 API/浏览器验收待补。 2026-12-24 修复 UI 表格回调未接收 `scopeType` 导致点击详情 ReferenceError 的问题；现在 `admin/manager` Scope 显式由目录加载函数传入，待 Chromium E2E 验证。
-- **团队管理者直属下级详情：** 已接入 `GET /api/manager/users/{user_id}?team_id=...`；只允许当前有权限团队内的直属 active 下级，响应隐藏邮箱、global role 和其他团队/项目关系。2026-12-24 进一步收紧：基础查询拒绝 disabled/archived target；团队/项目/角色多次读取完成后，通过共享 SQL 再次验证 actor/target active、直属关系、双方成员关系和 user:read:team，避免权限在多次查询期间撤销后仍返回资料。管理员详情也在响应前重新检查全局权限。多角色 Chromium 与 SQLite 回归已加入当前验收队列，尚待 Worker/Core CI 通过。
-- **KDF 生产门禁：** 正式 Worker 仍使用 fail-closed `WorkerKdfGate`。另有隔离的 Web Crypto PBKDF2-HMAC-SHA256 候选实现（固定 600,000 iterations）用于后续评估，尚未启用、尚未选型；Workers Free 真实 CPU/内存/并发证据和算法批准仍然阻塞真实登录/凭据操作。
-- **Session 轮换：** 当前正式 Worker 实现 30 天绝对过期、TokenHash 持久化、认证校验、登出/批量撤销与 auth_version 失效；原地轮换和并发 Cookie 语义尚未实现，登记为 BLK-037，推荐 V1 采用固定有效期、到期重新登录。
-- **请求来源与缓存保护：** 正式 Worker Router 已显式启用 Topcoat `OriginPolicy::new()`；动态 API/HTML 由安全响应头层设置 `Cache-Control: no-store`。跨站/同源/无 Origin 的非浏览器请求边界和真实响应头尚待集中验收。
-- **认证待测台账：** `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 是本轮 Worker API / D1 / UI 集中验收来源。Product Core Run `51558550910` 已全量通过。Worker `51558555500` / `51561245929` 两轮均在通知 smoke 断言处失败，但前一轮已确认 API 正确，后续账号权限 D1 测试与 fresh D1 ledger 未运行；根因为浏览器用例把账号全部通知硬编码为 2，实际是两条目标任务事件通知加前置任务两条通知。`b47561ded4617456f2551165841e07de8aa830dd` 已修为按 fixture task_id 验证，使用真实总未读数动态检查；Run `51563141465` 尚待执行。未通过的通知浏览器旅程和后续 D1 步骤继续留在测试清单。
-- **尚需产品决策：** BLK-035 账号归档策略（推荐方案 A：终态归档并原子撤销成员关系/Scope 角色/代理；保留汇报和任务历史，归档不可恢复）；BLK-016 公司业务时区与时间趋势窗口（仅阻塞逾期、按时完成率和周期趋势）；BLK-037 Session 原地轮换并发语义（推荐 V1 固定 30 天绝对有效期，到期重新登录，不做静默轮换）。
-- **尚需授权/外部实测：** BLK-001/013 Workers Free 生产 KDF benchmark；GitHub Actions Cloudflare Secret 存在性；远程 D1 migration、指定 commit 远程部署、生产容量/灾备演练与公网入口开放。远程操作仍需针对具体 commit、资源和动作明确授权，不以 CI 通过或历史授权替代。
-- **历史记录说明：** 下方带日期执行记录保留当时的决策和证据；若其描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节和最新执行队列为准，不要将历史快照当作当前状态。
 
 ---
 

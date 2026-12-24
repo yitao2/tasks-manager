@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-24
-> 状态：功能接线持续进行；以下新增 Worker/API/UI 代码尚未完成统一回归，不得标记为验收通过。
+> 状态：认证与账号 API/UI 已完成一轮 Core + Worker 集中验收；生产密码 KDF 仍 fail-closed。剩余未测项和 KDF/产品决策阻塞继续逐条维护。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -11,14 +11,14 @@
 
 | 功能 | 当前代码状态 | 完整可用状态 |
 |---|---|---|
-| 登录应用服务、HMAC 共享限流、D1 凭据读取 | 已有应用服务与 D1 适配器；登录 HTTP 路由已接入 | 生产 PasswordVerifier 仍为 fail-closed KDF Gate；真实登录不可用 |
-| Session 签发 | Topcoat Token/Cookie、TokenHash D1 Batch 与创建审计已接线 | 新登录 API 与真实 KDF、Cookie 属性和并发旅程待统一验收 |
-| 当前 Session / 登出 | 已有 GET/POST 路由与 D1 撤销/审计 | 当前主线完整浏览器回归待复验 |
-| 首次 / 强制 / 主动改密 | Application、D1 Repository、POST 路由和页面已接线 | KDF Gate 阻止验证与派生；路由、SQL Batch、UI/E2E 待统一测试 |
-| 管理员密码重置 | Application、D1 Repository、POST 路由、目录操作与一次性密码展示已接线 | KDF Gate 阻止凭据签发；D1 原子回滚、最后管理员保护、一次性展示待 Worker/E2E 验收 |
-| 管理员创建账号 | AccountCreationService、D1 原子创建、POST 路由、创建表单和上级选择已接线 | KDF Gate 阻止初始凭据生成；越权、并发唯一性、事务回滚和浏览器流程待验收 |
-| 团队管理者创建直属下级 | POST 路由、服务端层级授权、团队选择和直属上级强制策略已接线 | 新 Worker API/UI 尚未做权限矩阵、跨团队和浏览器验收 |
-| 登录 / 改密页面导航 | 登录页、改密页、Session 驱动的前端导航及主动改密入口已接线 | SSR、Chromium、异常状态和多账号端到端测试待验收 |
+| 登录应用服务、HMAC 共享限流、D1 凭据读取 | 应用服务、D1 适配器、限流清理和登录 HTTP 路由已接入；登录限流 D1 并发检查已通过 Worker | 生产 PasswordVerifier 仍为 fail-closed KDF Gate；真实登录不可用 |
+| Session 签发 | Topcoat Token/Cookie、TokenHash D1 Batch 与创建审计已接线；Session 原子签发 SQL 和 migration ledger 已通过 Worker | 真实登录仍受 KDF Gate 阻断；Session 轮换/并发 Cookie 语义待决策（BLK-037） |
+| 当前 Session / 登出 | GET/POST 路由、D1 撤销/审计、业务浏览器 Session smoke 已通过 | 真实密码登录签发 Session 仍受 KDF Gate 阻断 |
+| 首次 / 强制 / 主动改密 | Application、D1 Repository、POST 路由和页面已接线；改密 D1 transaction query、审计和 Session revoke 检查已通过 | KDF Gate 阻止生产验证与派生；真实密码旅程待 KDF 批准后执行 |
+| 管理员密码重置 | Application、D1 Repository、POST 路由、目录操作与一次性密码展示已接线；D1 guarded update/audit/session revoke 查询已通过 | KDF Gate 阻止凭据签发；真实一次性密码签发和浏览器重置旅程待 KDF 批准后执行 |
+| 管理员创建账号 | AccountCreationService、D1 原子创建、POST 路由、创建表单和上级选择已接线；pending 团队成员关系和 D1 创建 Batch 检查已通过 | KDF Gate 阻止初始凭据生成；真实初始密码签发与全角色浏览器创建旅程待 KDF 批准后执行 |
+| 团队管理者创建直属下级 | POST 路由、服务端层级授权、团队选择和直属上级强制策略已接线；scope 与创建 Batch 检查已通过 Worker | KDF Gate 阻止初始凭据生成；完整浏览器创建旅程待 KDF 批准后执行 |
+| 登录 / 改密页面导航 | 登录页、改密页、Session 驱动导航和管理界面相关 Worker Chromium smoke 已通过 | 成功密码登录/改密/重置旅程受 KDF Gate 阻断，需算法批准后验收 |
 
 **KDF 安全门禁不是普通测试欠账。** `WorkerKdfGate` 当前对验证、哈希和初始凭据签发均返回 unavailable。此门禁用于阻止在真实 Workers Free CPU/内存/并发数据和算法批准前开放生产密码操作。不得以弱哈希、模拟验证或固定测试密码替代。
 
@@ -93,19 +93,19 @@
 - [ ] 管理者详情基础 SELECT 必须拒绝 disabled/archived target；团队/项目/角色关联读取完成后、响应返回前通过同一 SQL 再验证 actor/target active、直属上级、双方团队成员关系和 team Scope user:read:team。
 - [ ] 管理者目录中 disabled/pending/archived 账号不得显示“查看详情”按钮；详情 SQL 与 UI 对 active target 约束保持一致。
 - [x] SQLite 回归直接执行 Worker 使用的 `manager_user_detail_scope.sql`，覆盖有效直属下级、非直属、target disabled、双方成员关系失效、actor disabled、权限撤销和团队归档。已由 Product Core Run `51567606945`（SHA `a296ebc55c8a20079ee7e78d63aa3b428407b24f`）实际执行并通过，共 8 项用例。
-- [ ] 响应和错误不得包含 password_hash、auth_version、Session ID/Token/TokenHash、KDF 参数或任何一次性初始密码。
+- [x] 管理员与管理者账号详情响应字段白名单已由 Worker Chromium 验证：不包含 password_hash、auth_version、Session ID/Token/TokenHash、KDF 参数或一次性初始密码；管理员邮箱按预期返回，管理者邮箱为 null。
 - [ ] D1 多表关联不存在重复行、历史 inactive 成员关系/已撤销角色能正确展示；账号不属于任何团队/项目时返回空数组。
 - [ ] 管理员目录“查看详情”展开/收起、切换不同账号详情、并发请求失败恢复和页面刷新后不缓存敏感资料。
 - [ ] 团队管理者的 team Scope `user:read:team` 不得因此读取全公司账号详情或邮箱。
 - [ ] 管理者 `GET /api/manager/users/{id}?team_id=...`：只能读取操作者在该团队的直属 active 下级；同团队但非直属、其他团队下级、inactive/archived target、已移除 actor membership 或撤销权限均拒绝。
 - [ ] 管理者详情只返回当前团队/该团队项目的成员关系和角色，不返回 email、global role、其他团队/项目关系；篡改 team_id 不得扩大范围。
 - [ ] 管理者目录切换 Team Scope、展开/收起和快速切换账号时，详情请求使用当前 team_id，旧请求完成不能覆盖新 Scope 内容。
-- [ ] Worker Chromium：管理员对真实合成账号点击“查看详情”，验证详情 API 200、团队/项目/角色三段 UI、收起后 DOM 移除、邮箱清除后显示 null。
-- [ ] 账号目录渲染函数必须显式接收 `admin/manager` Scope 类型；点击“查看详情”不得引用未定义的外围变量，管理员请求必须走 `/api/admin/users/{id}`，团队管理者请求必须附当前 `team_id`。
-- [ ] 成员通知隔离用例必须以成员自身 `GET /api/notifications?limit=100` 与 unread-count API 作为动态基线；不得假定成员收件箱为 0。验证成员列表不含管理员专用 notification_id/task_id，尝试读取管理员通知返回 `updated:false`，且双方未读数量均不变化。
-- [ ] Worker Chromium：普通成员直接 GET 管理员详情返回 403 且 user=null；详情 JSON 字段白名单不包含密码哈希、auth_version、Session/Token 或 KDF 信息。
-- [ ] Worker Chromium：管理者选择当前授权团队后只对直属 active 下级显示详情入口；有效详情 API/UI 返回当前团队关系，邮箱为 null，角色只包含 team/project Scope。
-- [ ] Worker Chromium：同团队非直属下级详情返回 404、未授权团队 team_id 返回 403、缺少 team_id 返回 400；越权响应不返回账号资料。
+- [x] Worker Chromium：管理员对真实合成账号点击“查看详情”，验证详情 API 200、团队/项目/角色三段 UI、收起后 DOM 移除、邮箱清除后显示 null。Worker Run `51570030067`（SHA `722715d624440ba2cc92fa30fff8815abec7fc72`）通过。
+- [x] 账号目录渲染函数显式接收 `admin/manager` Scope 类型；管理员与管理者点击“查看详情”均由 Worker Chromium 验证，未再出现未定义变量，且分别请求对应 API。Worker Run `51570030067` 通过。
+- [x] 成员通知隔离用例以成员自己的通知列表与 unread-count API 建立动态基线；验证成员列表不含管理员专用 notification_id/task_id，读取管理员通知返回 `updated:false`，双方未读数量均不变化。Worker Run `51570030067` 的 Chromium smoke 通过。
+- [x] Worker Chromium：普通成员直接 GET 管理员详情返回 403 且 user=null；管理员/管理者详情字段白名单不包含密码哈希、auth_version、Session/Token 或 KDF 信息。Worker Run `51570030067` 通过。
+- [x] Worker Chromium：管理者选择当前授权团队后对直属 active 下级显示详情入口；有效详情 API/UI 返回当前团队关系，邮箱为 null，角色只包含 team/project Scope。Worker Run `51570030067` 通过。
+- [x] Worker Chromium：同团队非直属下级详情返回 404、未授权团队 team_id 返回 403、缺少 team_id 返回 400；越权响应不返回账号资料。Worker Run `51570030067` 通过。
 
 ### ACCOUNT-CREATE：完整账号创建与首次登录
 
@@ -138,17 +138,13 @@
 ## 3. 测试结果记录
 
 | 批次 | 代码 SHA | CI / Run | 覆盖范围 | 结果 | 关闭提交 |
-| Product Core 最新主线验收 | `45012816d0362915db6d16bed9f7247e9d89a608` | Product Core `51568058982` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations（含 manager detail scope 8 项测试） | **全量通过，13/13 步骤成功** | `4501281` |
-| Product Core 账号详情 Scope 回归 | `a296ebc55c8a20079ee7e78d63aa3b428407b24f` | Product Core `51567606945` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计迁移（含 `manager_user_detail_scope.sql` 8 项用例） | **全量通过；D1 migration 测试 140 项通过** | `a296ebc` |
 |---|---|---|---|---|---|
-| Product Core 全量验收 | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Core `51558550910` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations | **全量通过** | `c2a1c38` |
-| Product Worker 旧 SHA | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Worker `51558555500` | Rustfmt、Wasm、Clippy、cargo/npm audit、备份恢复、Topcoat build、SSR/Chromium smoke | **部分通过；第 23 步通知页未读数字等待失败**，该轮后续账号 D1 用例与 fresh migration ledger 未执行 | — |
-| 通知 API/UI 诊断运行 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Product Worker `51561245929` | 同管理员 Session 的通知列表、未读数量和 DOM 显示 | **测试断言发现范围错误**：列表有 4 条真实未读通知，包含目标 fixture 两条和前置 smoke 任务两条；API 正确。后续 D1 用例与 migration ledger 未执行 | — |
-| 通知 fixture 范围修复 | `b47561ded4617456f2551165841e07de8aa830dd` | Product Worker `51563141465` | fixture task_id 的通知类型/已读隔离、动态未读基线、页面单条/批量已读 | 已触发并排队，尚未执行 | — |
-| 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID 82 重复分配修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
-| Worker 成员通知隔离 smoke 失败记录 | `45012816d0362915db6d16bed9f7247e9d89a608` | Worker `51568059003` | Rustfmt/Wasm/Clippy、Rust/npm audit、Age/Wrangler 本地备份恢复、SSR/Chromium smoke | **第 23 步失败**：成员通知页断言固定要求 `未读数量：0`，等待 30 秒超时；成员 API 200，未读数实际值未在旧日志中输出。原因是测试错误假设成员收件箱为空，不是已确认的通知 API 缺陷 | `722715d`（测试修复） |
-| Worker 通知隔离与账号详情全量验收 | `722715d624440ba2cc92fa30fff8815abec7fc72` | Worker `51570030067` | 成员通知动态基线与管理员通知 ID 隔离、账号详情管理员/管理者 Chromium 点击、越权/脱敏、D1 事务和 fresh migration | 运行中；前置 Rustfmt/Wasm/Clippy、Rust/npm audit、Age/Wrangler 备份恢复均已通过；正式 Worker build 和后续 smoke 尚未结束 | — |
-
+| Product Core 最新主线验收 | `45012816d0362915db6d16bed9f7247e9d89a608` | Product Core `51568058982` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations（含 manager detail scope 8 项测试） | **全量通过，13/13 步骤成功；迁移测试 140 项通过** | `4501281` |
+| Product Worker 认证/账号集中验收 | `722715d624440ba2cc92fa30fff8815abec7fc72` | Product Worker `51570030067` | Rustfmt、Wasm/Clippy、Rust/npm audit、Age 加密备份恢复、Topcoat build、SSR/Chromium、账号/权限 D1、fresh D1 migrations/ledger | **全量通过，40/40 主验收步骤成功；Chromium 与 fresh D1 migration ledger 通过** | `722715d` |
+| Product Core 账号详情 Scope 回归（前序独立证据） | `a296ebc55c8a20079ee7e78d63aa3b428407b24f` | Product Core `51567606945` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计迁移（含 manager detail scope 8 项用例） | **全量通过；D1 migration 测试 140 项通过** | `a296ebc` |
+| Worker 成员通知隔离 smoke 失败记录 | `45012816d0362915db6d16bed9f7247e9d89a608` | Worker `51568059003` | Rustfmt/Wasm/Clippy、Rust/npm audit、Age/Wrangler 本地备份恢复、SSR/Chromium smoke | **第 23 步失败**：成员通知页误假设未读数量必须为 0；成员 API 返回 200。此记录保留作为已修复的测试失败历史，不代表当前状态。 | `722715d`（修复并通过） |
+| Worker 旧通知 fixture 范围错误 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Worker `51561245929` | 通知列表与未读数量 API/UI 一致性 | **发现旧断言错误**：管理员通知列表包含多个真实前置任务事件；生产通知数据正确。后续由 `b47561d` 和 `722715d` 修正测试基线。 | `b47561d` / `722715d` |
+| 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID fixture 冲突修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
 ## 4. 关闭规则
 
 1. 只有相关测试在对应代码 SHA 上成功，才允许将条目标记为通过。
