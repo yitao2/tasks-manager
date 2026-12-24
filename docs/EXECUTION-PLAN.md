@@ -1343,3 +1343,15 @@ Commit message：
 - 当前 Product Core Run `51526786445`：Rustfmt、workspace tests、Clippy 均通过，cargo-audit 正在运行；Product Worker Run `51526790209` 已触发但暂无 job。等待最新 SHA 的 Core/Worker 完整结果后再关闭验收。
 - 旧一次性组织资源补丁工作流及其两个 Python 修改脚本已退役，避免普通浏览器测试误触发过期补丁逻辑；主线日常开发统一使用 main。
 - 继续按主计划推进：等待当前 Worker 全量验收并修复任何真实失败；接着落实 npm lockfile 成功验收归档与锁定安装复验；继续无业务决策依赖的认证、管理员/员工 UAT 和安全回归。BLK-016、BLK-035、BLK-001/013、BLK-004、BLK-031 继续单独保留，不阻塞独立工作。
+
+## 2026-12-24 任务协作者与观察者权限闭环
+
+- 任务协作关系已从“可添加/移除”补齐为服务端可执行的任务级授权：`collaborator` / `observer` 纳入任务列表、详情、事件历史和进展历史查询，并在 SQL 层重复检查 active team/project membership。
+- `TaskDetailView` 返回当前用户的 `collaboration_role`；详情 UI 显示参与角色。观察者不展示进度/状态写入表单；协作者仅展示允许的普通状态流转，并不显示任务字段编辑面板。
+- `TaskPolicy` 在服务端允许 active collaborator 提交进度和普通状态流转，拒绝 observer 写入、协作者编辑任务字段、取消任务、提交验收及重新打开终态任务。直接 API 越权请求纳入 Worker smoke，而不只依赖前端隐藏控件。
+- 新增 migration `0022_task_collaborator_membership_revocation.sql`：项目成员移除撤销对应项目任务协作；团队成员移除撤销该团队所有任务协作。撤销与 append-only 审计在同一事务；审计失败时成员关系、RBAC、代理和协作关系全部回滚；重新加入不恢复历史协作。
+- 新增回归：任务列表/详情/事件/进展 Scope、移出团队/项目即时失效、审计不可篡改与失败回滚、浏览器添加观察者/升级协作者/移除、观察者读但不写、协作者普通状态流程与越权编辑/取消/验收拒绝。
+- Rustfmt handoff #51539714672 成功；Product Core Run #51539774077 对 SHA `0ed013e61e969fa33c1656dfe32437c782997670` 全量通过 Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session 和组织/RBAC/audit migration 回归。
+- 最新 Product Worker Run #51540396350 绑定 SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd`，仍在执行。已通过 Rustfmt、正式 Worker Wasm build 和 Clippy；当前停在 cargo-audit 安装，后续 npm audit、Age/Wrangler backup/restore、Topcoat SSR、Chromium、完整 D1 migration/ledger 尚未形成结果。不得把该运行记录为通过。
+- `docs/EMPLOYEE-QUICKSTART.md` 与 `docs/ADMINISTRATOR-GUIDE.md` 已补充协作者/观察者边界；二者仍为验收草稿，真实登录、员工试用与生产访问未完成。
+- 后续执行：先完成 Run #51540396350 的全部 Worker 步骤并修复实际失败；再按当前 SHA 复核全部迁移、浏览器权限、备份恢复和资产响应头。生产 KDF、登录闭环、业务时区、账号归档策略及远程发布继续按各自安全/决策门禁处理。
