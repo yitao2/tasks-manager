@@ -1,4 +1,3 @@
-product-core: verify password change and administrator reset application services
-tests: current-session binding, wrong-password behavior, unauthorized reset denial, archived-account protection and one-time credential semantics
-sql: password change and admin reset guarded transactions with append-only audit and Session revocation
-source: aab5cb7b5b93abd71c6ae9c64cb9f1547832f9a7
+product-core: run Rustfmt, unit tests, Clippy and identity SQL transaction regressions for password lifecycle work
+coverage: session-bound password change; admin reset authorization, archived-account rejection, one-time credentials and concurrency conflict
+source: fe4e7404d02378297ececce6ec2566d7a8c0e9d4
