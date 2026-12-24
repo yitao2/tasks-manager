@@ -4,3 +4,4 @@ authorization: observer stays read-only; collaborator writes require active team
 migration: project removal and team removal revoke task collaborators exactly once; append-only audit; failed audit rolls back membership, RBAC and delegations; rejoin does not restore old collaboration
 backup-restore: Age encryption plus isolated Wrangler local D1 export/restore/read-back
 source: cedcb6daa01adccb71c0fc573919a5452355590b
+manual validation trigger: verify latest task edit and collaborator UI/API against corrected membership audit tests
