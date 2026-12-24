@@ -143,6 +143,39 @@ try {
     state: "visible",
   });
 
+  // 管理员账号详情必须返回完整组织关系，但不得暴露凭据、认证版本或 Session。
+  const [adminDetailResponse] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === `/api/admin/users/${profileUserId}`
+      && response.request().method() === "GET"),
+    profileRow().getByRole("button", { name: "查看详情" }).click(),
+  ]);
+  assert.equal(adminDetailResponse.status(), 200, "管理员详情 API 必须成功");
+  const adminDetailBody = await adminDetailResponse.json();
+  assert.equal(adminDetailBody.ok, true);
+  assert.equal(adminDetailBody.user.username, profileUsername);
+  assert.equal(adminDetailBody.user.display_name, profileDisplayName);
+  assert.equal(adminDetailBody.user.email, null, "显式清除邮箱后，管理员详情应返回 null");
+  assert.deepEqual(Object.keys(adminDetailBody.user).sort(), [
+    "created_at", "created_by", "display_name", "email", "id", "manager_id",
+    "projects", "roles", "status", "teams", "username",
+  ].sort(), "管理员详情只能返回 Spec 定义的非敏感字段");
+  assert.ok(Array.isArray(adminDetailBody.user.teams));
+  assert.ok(Array.isArray(adminDetailBody.user.projects));
+  assert.ok(Array.isArray(adminDetailBody.user.roles));
+  const adminDetailRow = page.locator(
+    `#global-user-directory-list tr.account-detail-row[data-user-id="${profileUserId}"]`,
+  );
+  await adminDetailRow.locator(".account-detail-section").nth(2).waitFor({ state: "visible" });
+  assert.equal(await adminDetailRow.locator(".account-detail-section").count(), 3,
+    "管理员详情 UI 必须展示团队、项目和角色记录三个区段");
+  assert.match(await adminDetailRow.innerText(), /账号详情：/);
+  assert.equal(await profileRow().getByRole("button", { name: "收起详情" }).count(), 1);
+  await profileRow().getByRole("button", { name: "收起详情" }).click();
+  assert.equal(await page.locator(
+    `#global-user-directory-list tr.account-detail-row[data-user-id="${profileUserId}"]`,
+  ).count(), 0, "管理员详情必须支持收起");
+
   // 管理员系统设置只允许读取非敏感状态和 Runbook；页面不触发远程写操作。
   const settingsRequests = [];
   page.on("request", (request) => {
@@ -291,6 +324,16 @@ try {
     assert.equal(unauthorizedProfileUpdate.status, 403,
       "普通成员不能调用系统管理员账号资料更新接口");
     assert.equal(unauthorizedProfileUpdate.body.error, "permission_denied");
+
+    const unauthorizedAccountDetail = await memberPage.request.get(
+      new URL("/api/admin/users/940000004", baseUrl).href,
+    );
+    assert.equal(unauthorizedAccountDetail.status(), 403,
+      "普通成员不能读取系统管理员账号详情");
+    const unauthorizedAccountDetailBody = await unauthorizedAccountDetail.json();
+    assert.equal(unauthorizedAccountDetailBody.error, "permission_denied");
+    assert.equal(unauthorizedAccountDetailBody.user, null,
+      "无权限详情响应不得返回任何账号资料");
 
     await memberPage.waitForFunction(() =>
       document.querySelector("#notification-unread-count")?.textContent?.trim() === "未读数量：0"
@@ -632,6 +675,89 @@ try {
     });
     assert.equal(teamRoleGrant.status, 200, "有效团队成员关系建立后才能授予 team_member");
     assert.deepEqual(teamRoleGrant.body, { ok: true, error: null });
+
+    // 团队管理者只能读取当前团队中的直属下级详情，且不得看到邮箱、全局角色或其他团队资料。
+    await managerPage.locator("#manager-user-directory-team").selectOption(String(membershipTeamId));
+    await managerPage.locator("#manager-user-directory-search-button").click();
+    const managerAccountRow = () => managerPage.locator("#manager-user-directory-list tbody tr")
+      .filter({ hasText: membershipTargetName });
+    await managerAccountRow().waitFor({ state: "visible" });
+    assert.equal(
+      await managerAccountRow().getByRole("button", { name: "查看详情" }).count(),
+      1,
+      "具有 user:read:team 的管理者必须看到直属下级详情入口",
+    );
+
+    const managerDetailUrl = new URL(
+      `/api/manager/users/${membershipTargetId}?team_id=${membershipTeamId}`,
+      baseUrl,
+    ).href;
+    const managerDetailResponse = await managerPage.request.get(managerDetailUrl);
+    assert.equal(managerDetailResponse.status(), 200, "管理者读取有效直属下级详情必须成功");
+    const managerDetailBody = await managerDetailResponse.json();
+    assert.equal(managerDetailBody.ok, true);
+    assert.equal(managerDetailBody.user.id, membershipTargetId);
+    assert.equal(managerDetailBody.user.email, null, "管理者详情必须隐藏邮箱");
+    assert.deepEqual(Object.keys(managerDetailBody.user).sort(), [
+      "created_at", "created_by", "display_name", "email", "id", "manager_id",
+      "projects", "roles", "status", "teams", "username",
+    ].sort(), "管理者详情只能返回最小化字段");
+    assert.ok(managerDetailBody.user.teams.every((item) => item.team_id === membershipTeamId),
+      "管理者详情只能返回当前团队成员关系");
+    assert.ok(managerDetailBody.user.projects.every((item) => item.team_id === membershipTeamId),
+      "管理者详情只能返回当前团队下的项目关系");
+    assert.ok(managerDetailBody.user.roles.every((item) =>
+      item.scope_type === "team" || item.scope_type === "project"),
+    "管理者详情不能返回 global role");
+
+    const nonDirectDetailResponse = await managerPage.request.get(
+      new URL(
+        `/api/manager/users/${membershipOutsiderId}?team_id=${membershipTeamId}`,
+        baseUrl,
+      ).href,
+    );
+    assert.equal(nonDirectDetailResponse.status(), 404,
+      "管理者不能读取同团队范围内的非直属下级详情");
+    assert.equal((await nonDirectDetailResponse.json()).user, null);
+
+    const foreignTeamDetailResponse = await managerPage.request.get(
+      new URL(
+        `/api/manager/users/${membershipTargetId}?team_id=${foreignTeamId}`,
+        baseUrl,
+      ).href,
+    );
+    assert.equal(foreignTeamDetailResponse.status(), 403,
+      "管理者不能通过篡改 team_id 扩大详情范围");
+    assert.equal((await foreignTeamDetailResponse.json()).user, null);
+
+    const missingTeamDetailResponse = await managerPage.request.get(
+      new URL(`/api/manager/users/${membershipTargetId}`, baseUrl).href,
+    );
+    assert.equal(missingTeamDetailResponse.status(), 400,
+      "管理者详情必须显式提供 team_id");
+
+    const [managerDetailUiResponse] = await Promise.all([
+      managerPage.waitForResponse((response) =>
+        new URL(response.url()).pathname === `/api/manager/users/${membershipTargetId}`
+        && new URL(response.url()).searchParams.get("team_id") === String(membershipTeamId)
+        && response.request().method() === "GET"),
+      managerAccountRow().getByRole("button", { name: "查看详情" }).click(),
+    ]);
+    assert.equal(managerDetailUiResponse.status(), 200);
+    const managerDetailRow = managerPage.locator(
+      `#manager-user-directory-list tr.account-detail-row[data-user-id="${membershipTargetId}"]`,
+    );
+    await managerDetailRow.locator(".account-detail-section").nth(2).waitFor({ state: "visible" });
+    const managerDetailText = await managerDetailRow.innerText();
+    assert.match(managerDetailText, /直属下级详情/);
+    assert.doesNotMatch(managerDetailText, /联系邮箱|email/i,
+      "管理者详情 UI 不得显示邮箱字段");
+    assert.match(managerDetailText, new RegExp(String(membershipTeamId)),
+      "管理者详情 UI 必须显示当前团队成员关系");
+    await managerAccountRow().getByRole("button", { name: "收起详情" }).click();
+    assert.equal(await managerPage.locator(
+      `#manager-user-directory-list tr.account-detail-row[data-user-id="${membershipTargetId}"]`,
+    ).count(), 0, "管理者详情必须支持收起");
 
     const nonDirectResponse = await managerPage.evaluate(async ({ teamId, userId }) => {
       const response = await fetch(`/api/teams/${teamId}/members/${userId}`, {

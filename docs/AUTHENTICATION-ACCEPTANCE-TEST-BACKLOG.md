@@ -96,6 +96,10 @@
 - [ ] 管理者 `GET /api/manager/users/{id}?team_id=...`：只能读取操作者在该团队的直属 active 下级；同团队但非直属、其他团队下级、inactive/archived target、已移除 actor membership 或撤销权限均拒绝。
 - [ ] 管理者详情只返回当前团队/该团队项目的成员关系和角色，不返回 email、global role、其他团队/项目关系；篡改 team_id 不得扩大范围。
 - [ ] 管理者目录切换 Team Scope、展开/收起和快速切换账号时，详情请求使用当前 team_id，旧请求完成不能覆盖新 Scope 内容。
+- [ ] Worker Chromium：管理员对真实合成账号点击“查看详情”，验证详情 API 200、团队/项目/角色三段 UI、收起后 DOM 移除、邮箱清除后显示 null。
+- [ ] Worker Chromium：普通成员直接 GET 管理员详情返回 403 且 user=null；详情 JSON 字段白名单不包含密码哈希、auth_version、Session/Token 或 KDF 信息。
+- [ ] Worker Chromium：管理者选择当前授权团队后只对直属 active 下级显示详情入口；有效详情 API/UI 返回当前团队关系，邮箱为 null，角色只包含 team/project Scope。
+- [ ] Worker Chromium：同团队非直属下级详情返回 404、未授权团队 team_id 返回 403、缺少 team_id 返回 400；越权响应不返回账号资料。
 
 ### ACCOUNT-CREATE：完整账号创建与首次登录
 

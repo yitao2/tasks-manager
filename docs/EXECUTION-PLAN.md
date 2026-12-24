@@ -1484,3 +1484,11 @@ Commit message：
 - API 的 recipient_id 过滤和未读数量结果正确；原浏览器测试误将管理员整个通知列表固定断言为 2，属于测试范围错误，不是重复发送或通知服务缺陷。
 - 提交 `b47561ded4617456f2551165841e07de8aa830dd` 将断言改为按专用 fixture task_id 检查两种事件类型，未读总数以同一管理员 Session 的 API 动态结果为基线；单条标记后减少 1，全部标记后归零。列表显示数量按 API 列表和页面 limit 20 比较。
 - Product Worker Run `51563141465` 已在当前代码 SHA 排队。只有通知 Chromium 旅程和其后的账号/权限 D1、fresh D1 migration ledger 全部成功，才能关闭本轮 Worker 验收。
+
+
+## 2026-12-24 账号详情 API/UI 多 Session 浏览器验收补齐
+
+- 代码审查发现管理员与团队管理者账号详情 API/UI 已接线，但现有 Worker Chromium smoke 尚未覆盖该新入口。
+- 扩展 `crates/task-worker/scripts/browser-logout-smoke.mjs`：管理员详情验证字段白名单、邮箱清除后的 null、团队/项目/角色三个区段及收起行为；普通成员读取管理员详情必须得到 403 且不返回用户数据。
+- 管理者详情使用独立 TeamManager Session 验证直属下级；断言邮箱为 null、团队/项目关系仅限当前团队、角色不包含 global scope，并验证同团队非直属 404、跨团队 403、缺少 team_id 400。
+- 这些浏览器用例已写入认证集中验收台账；本次提交仅补测试，不改变生产 API/业务逻辑。提交后的 Worker Run 必须实际通过才可关闭对应待测项。
