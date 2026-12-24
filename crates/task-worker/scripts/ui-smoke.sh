@@ -753,6 +753,44 @@ assert.equal(body.collaborators[0].user_id, 910000002);
 assert.equal(body.collaborators[0].role, "observer");
 NODE
 
+# 观察者可读取授权任务，但不能提交进度或改变状态。
+observer_task_detail_status="$(curl --silent --output "$state_dir/observer-task-detail.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$member_session_token" \
+  "$base_url/api/tasks/\${assigned_task_id}")"
+if [[ "$observer_task_detail_status" != "200" ]]; then
+  echo "Expected an eligible observer to read the task detail, received $observer_task_detail_status." >&2
+  cat "$state_dir/observer-task-detail.json"
+  exit 1
+fi
+
+observer_progress_status="$(curl --silent --output "$state_dir/observer-progress-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data "{\"task_id\":\${assigned_task_id},\"expected_version\":2,\"progress\":56,\"content\":\"观察者越权更新测试\"}" \
+  "$base_url/api/tasks/progress")"
+if [[ "$observer_progress_status" != "403" ]]; then
+  echo "Expected an observer to be denied progress updates, received $observer_progress_status." >&2
+  cat "$state_dir/observer-progress-denied.json"
+  exit 1
+fi
+
+observer_status_change_status="$(curl --silent --output "$state_dir/observer-status-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data "{\"task_id\":\${assigned_task_id},\"expected_version\":2,\"target_status\":\"blocked\"}" \
+  "$base_url/api/tasks/status")"
+if [[ "$observer_status_change_status" != "403" ]]; then
+  echo "Expected an observer to be denied status changes, received $observer_status_change_status." >&2
+  cat "$state_dir/observer-status-denied.json"
+  exit 1
+fi
+
 collaborator_role_status="$(curl --silent --output "$state_dir/collaborator-role-updated.json" --write-out "%{http_code}" \
   --request POST \
   --header "Cookie: __Host-session=$admin_session_token" \
@@ -764,6 +802,35 @@ collaborator_role_status="$(curl --silent --output "$state_dir/collaborator-role
 if [[ "$collaborator_role_status" != "200" ]]; then
   echo "Expected administrator to update collaborator role, received $collaborator_role_status." >&2
   cat "$state_dir/collaborator-role-updated.json"
+  exit 1
+fi
+
+# 将观察者升级为协作者后，允许提交进展并执行普通状态流转。
+collaborator_progress_status="$(curl --silent --output "$state_dir/collaborator-progress.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data "{\"task_id\":\${assigned_task_id},\"expected_version\":2,\"progress\":56,\"content\":\"协作者进展更新验收\"}" \
+  "$base_url/api/tasks/progress")"
+if [[ "$collaborator_progress_status" != "200" ]]; then
+  echo "Expected an active collaborator to submit progress, received $collaborator_progress_status." >&2
+  cat "$state_dir/collaborator-progress.json"
+  exit 1
+fi
+
+collaborator_status_change_status="$(curl --silent --output "$state_dir/collaborator-status.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data "{\"task_id\":\${assigned_task_id},\"expected_version\":3,\"target_status\":\"blocked\"}" \
+  "$base_url/api/tasks/status")"
+if [[ "$collaborator_status_change_status" != "200" ]]; then
+  echo "Expected an active collaborator to perform an ordinary status transition, received $collaborator_status_change_status." >&2
+  cat "$state_dir/collaborator-status.json"
   exit 1
 fi
 
@@ -791,8 +858,10 @@ npx wrangler d1 execute DB --local --persist-to "$state_dir" \
     (SELECT COUNT(*) FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND e.event_type='task.created') AS assigned_event_count,
     (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.created') AS assigned_audit_count,
     (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND n.recipient_id=940000004 AND n.notification_type='task_assigned') AS assigned_notification_count,
-    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND version=2) AS edited_task_count,
+    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND version=4 AND progress=56 AND status='blocked') AS edited_task_count,
     (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.updated' AND json_extract(a.metadata_json, '$.fields') IS NOT NULL) AS edit_audit_count,
+    (SELECT COUNT(*) FROM task_events WHERE task_id=\${assigned_task_id} AND actor_id=910000002 AND event_type='task.progress_updated') AS collaborator_progress_event_count,
+    (SELECT COUNT(*) FROM task_events WHERE task_id=\${assigned_task_id} AND actor_id=910000002 AND event_type='task.blocked') AS collaborator_status_event_count,
     (SELECT COUNT(*) FROM task_collaborators WHERE task_id = ${assigned_task_id}) AS collaborator_count,
     (SELECT COUNT(*) FROM audit_logs a WHERE a.target_type='task' AND a.target_id=${assigned_task_id} AND a.action='task.updated' AND json_extract(a.metadata_json, '$.operation') IN ('collaborator.add_or_role_updated','collaborator.removed')) AS collaborator_audit_count" \
   --json > "$state_dir/task-creation-d1.json"
@@ -815,6 +884,8 @@ const expected = {
   assigned_notification_count: 1,
   edited_task_count: 1,
   edit_audit_count: 1,
+  collaborator_progress_event_count: 1,
+  collaborator_status_event_count: 1,
   collaborator_count: 0,
   collaborator_audit_count: 3,
 };
