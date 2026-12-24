@@ -1,0 +1,90 @@
+diff --git a/crates/identity-application/src/login.rs b/crates/identity-application/src/login.rs
+--- a/crates/identity-application/src/login.rs
++++ b/crates/identity-application/src/login.rs
+@@ -302,8 +302,12 @@
+             .await
+         {
+             Ok(valid) => valid,
++            Err(PasswordVerificationError::InvalidEncoding) if stored_hash.is_some() => {
++                self.verify_dummy_password().await?;
++                return Err(LoginError::AuthenticationFailed);
++            }
+             Err(PasswordVerificationError::InvalidEncoding) => {
+-                return self.verify_dummy_password().await;
++                return Err(LoginError::StorageUnavailable);
+             }
+             Err(PasswordVerificationError::Unavailable) => {
+                 return Err(LoginError::StorageUnavailable);
+@@ -339,10 +343,9 @@
+ 
+     async fn verify_dummy_password(&self) -> Result<(), LoginError> {
+         match self.password_verifier.verify_password(&[], None).await {
+-            Ok(_) | Err(PasswordVerificationError::InvalidEncoding) => {
+-                Err(LoginError::AuthenticationFailed)
+-            }
+-            Err(PasswordVerificationError::Unavailable) => Err(LoginError::StorageUnavailable),
++            Ok(_) => Ok(()),
++            Err(PasswordVerificationError::InvalidEncoding)
++            | Err(PasswordVerificationError::Unavailable) => Err(LoginError::StorageUnavailable),
+         }
+     }
+ }
+@@ -412,6 +415,7 @@
+ 
+     struct FakePasswordVerifier {
+         result: Result<bool, PasswordVerificationError>,
++        dummy_result: Result<bool, PasswordVerificationError>,
+         calls: Cell<u32>,
+         last_hash: RefCell<Option<String>>,
+         last_password: RefCell<Vec<u8>>,
+@@ -426,7 +430,11 @@
+             self.calls.set(self.calls.get() + 1);
+             *self.last_hash.borrow_mut() = stored_hash.map(str::to_owned);
+             *self.last_password.borrow_mut() = password.to_vec();
+-            self.result
++            if stored_hash.is_some() {
++                self.result
++            } else {
++                self.dummy_result
++            }
+         }
+     }
+ 
+@@ -494,6 +502,7 @@
+             },
+             FakePasswordVerifier {
+                 result: password_result,
++                dummy_result: Ok(false),
+                 calls: Cell::new(0),
+                 last_hash: RefCell::new(None),
+                 last_password: RefCell::new(Vec::new()),
+@@ -693,13 +702,25 @@
+             Err(LoginError::AuthenticationFailed)
+         );
+         assert_eq!(invalid_stored_hash.password_verifier.calls.get(), 2);
++        assert_eq!(*invalid_stored_hash.password_verifier.last_hash.borrow(), None);
++        assert!(invalid_stored_hash.session_issuer.calls.borrow().is_empty());
++
++        let mut unavailable_dummy = service(
++            true,
++            true,
++            Ok(Some(credential(UserStatus::Active, false))),
++            Err(PasswordVerificationError::InvalidEncoding),
++            Ok(()),
++        );
++        unavailable_dummy.password_verifier.dummy_result =
++            Err(PasswordVerificationError::Unavailable);
+         assert_eq!(
+-            *invalid_stored_hash.password_verifier.last_hash.borrow(),
+-            None
++            block_on(unavailable_dummy.login(request())),
++            Err(LoginError::StorageUnavailable)
+         );
+-        assert!(invalid_stored_hash.session_issuer.calls.borrow().is_empty());
++        assert_eq!(unavailable_dummy.password_verifier.calls.get(), 2);
++        assert!(unavailable_dummy.session_issuer.calls.borrow().is_empty());
+     }
+-
+     #[test]
+     fn malformed_password_runs_dummy_verification_after_both_rate_limits() {
+         let service = service(
