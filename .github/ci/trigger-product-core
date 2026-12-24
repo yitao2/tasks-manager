@@ -1,2 +1,3 @@
 product-core: RustSec audit for formal Core workspace dependencies
 source: deab7bec31fce39373e54584f86fb0eac167a534
+manual validation trigger: regression fixture now applies migration 0010 for membership revocation actor columns; main CI

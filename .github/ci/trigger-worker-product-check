@@ -1,3 +1,4 @@
 worker-product-check: assert browser security headers on Worker responses and static assets
 source: 83f92b0e2b1f24cbb38bc558a50bf2522f492b2c
 manual validation trigger: work-logs author/scope isolation, strict user_id rejection, responsive 390px browser regression; main 7c81d9f652fd
+manual validation trigger: route static asset requests through Worker SecurityHeaders; main CI
