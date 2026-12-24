@@ -147,6 +147,26 @@ statements.push(
 );
 fs.writeFileSync(path.join(stateDir, "smoke-browser-member.token"), browserMemberSession.token);
 
+// 本人进度记录页面使用独立员工 Session、团队 Scope 和两种不同作者的合成记录。
+const workLogsTeamId = 910000206;
+const workLogsTaskId = 940000101;
+statements.push(
+  "INSERT INTO teams (id, team_key, name, status, created_by, created_at, updated_at) VALUES (" +
+    workLogsTeamId + ", 'work-logs-browser-smoke', '本人进展记录验收团队', 'active', " +
+    actors[0].id + ", " + now + ", " + now + ")",
+  "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (" +
+    workLogsTeamId + ", " + browserMemberActor.id + ", 'active', " + now + ", " + actors[0].id + ")",
+  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
+    browserMemberActor.id + ", 4, 'team', " + workLogsTeamId + ", " + actors[0].id + ", " + now + ")",
+  "INSERT INTO tasks (id, task_no, title, description, team_id, project_id, creator_id, assignee_id, source, status, priority, progress, estimate_minutes, requires_review, version, created_at, updated_at) VALUES (" +
+    workLogsTaskId + ", 'WORKLOG-1', '本人进展记录验收任务', '浏览器 smoke 合成任务', " +
+    workLogsTeamId + ", NULL, " + browserMemberActor.id + ", " + browserMemberActor.id +
+    ", 'manager_assigned', 'in_progress', 'normal', 55, 60, 0, 2, " + now + ", " + now + ")",
+  "INSERT INTO task_updates (id, task_id, author_id, progress_before, progress_after, content, blocker, next_step, created_at) VALUES " +
+    "(940000101, " + workLogsTaskId + ", " + actors[0].id + ", 0, 10, '其他作者的进度记录', NULL, '其他作者下一步', " + (now - 1000) + "), " +
+    "(940000102, " + workLogsTaskId + ", " + browserMemberActor.id + ", 10, 55, '本人进展记录测试内容', '等待外部依赖', '完成最终验收', " + now + ")",
+);
+
 // Team/project membership E2E uses synthetic BusinessApi identities, never a password KDF.
 const membershipTeamId = 910000201;
 const foreignTeamId = 910000202;
