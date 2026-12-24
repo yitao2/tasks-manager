@@ -1,6 +1,6 @@
-worker-product-check: verify session-bound password change D1 adapter and security header ownership
-security-headers: static assets use public/_headers exactly once; Worker Layer handles SSR/API/403/404
-password-change: build the D1 credential reader and atomic update/audit/session-revocation adapter with exact Session ID
-database: apply all migrations to a fresh local D1; run password-change SQL transaction regression tests
-browser: verify existing account/session, work-log, notification and collaboration journeys
-source: ef5a7c75f79f375df6dad1ee45b4513a899c021d
+worker-product-check: full validation after password-change session race guard
+build: formal Worker wasm, Clippy and dependency audits
+database: apply all migrations to a fresh local D1 and verify migration ledger
+smoke: auth/session/account routes, task collaborator/observer permissions, SSR/Chromium, security headers, Age/Wrangler backup restore
+source: 5a59d98fc05eef42c6c33adf91c8681c02d3f559
+manual validation: ensure password-change D1 SQL retains exact active Session ownership/expiry/auth_version guard
