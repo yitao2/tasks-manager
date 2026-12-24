@@ -1,0 +1,21 @@
+diff --git a/crates/task-worker/src/security_headers.rs b/crates/task-worker/src/security_headers.rs
+--- a/crates/task-worker/src/security_headers.rs
++++ b/crates/task-worker/src/security_headers.rs
+@@
+     router::{
+         Body, Layer, LayerFuture, Next, Path,
+         header::{HeaderName, HeaderValue},
++        request::uri,
+         response::response_headers,
+     },
+@@
+     fn handle<'a>(&'a self, cx: &'a Cx, body: Body, next: Next<'a>) -> LayerFuture<'a> {
+         Box::pin(async move {
++            // 静态资源由 Cloudflare Assets 的 public/_headers 统一添加响应头；
++            // 跳过 Worker Layer，避免同一安全响应头重复写入。
++            if uri(cx).path().starts_with("/_topcoat/assets/") {
++                return next.run(cx, body).await;
++            }
++
+             let headers = response_headers(cx);
+             for (name, value) in [
