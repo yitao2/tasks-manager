@@ -1,0 +1,101 @@
+diff --git a/crates/task-worker/src/audit_api.rs b/crates/task-worker/src/audit_api.rs
+--- a/crates/task-worker/src/audit_api.rs
++++ b/crates/task-worker/src/audit_api.rs
+@@ -23,13 +23,21 @@
+     "account.enabled",
+     "account.archived",
+     "password.reset",
++    "password.changed",
++    "session.created",
+     "session.revoked",
+     "role.granted",
+     "role.revoked",
+     "team.created",
++    "team.updated",
++    "team.archived",
++    "team.restored",
+     "team.member_added",
+     "team.member_removed",
+     "project.created",
++    "project.updated",
++    "project.archived",
++    "project.restored",
+     "project.member_added",
+     "project.member_removed",
+     "task.created",
+@@ -682,6 +690,50 @@
+     }
+ 
+     #[test]
++    fn every_persisted_audit_action_can_be_used_as_a_filter() {
++        let persisted_actions = [
++            "account.created",
++            "account.updated",
++            "account.disabled",
++            "account.enabled",
++            "account.archived",
++            "password.reset",
++            "password.changed",
++            "session.created",
++            "session.revoked",
++            "role.granted",
++            "role.revoked",
++            "team.created",
++            "team.updated",
++            "team.archived",
++            "team.restored",
++            "team.member_added",
++            "team.member_removed",
++            "project.created",
++            "project.updated",
++            "project.archived",
++            "project.restored",
++            "project.member_added",
++            "project.member_removed",
++            "task.created",
++            "task.updated",
++            "task.status_changed",
++            "task.progress_updated",
++            "audit.exported",
++        ];
++
++        for action in persisted_actions {
++            let query = AuditQuery {
++                action: Some(action.to_owned()),
++                ..AuditQuery::default()
++            };
++            let (filters, _) = validate_query(query, 200)
++                .unwrap_or_else(|error| panic!("审计动作 {action} 必须可筛选：{error}"));
++            assert_eq!(filters.action.as_deref(), Some(action));
++        }
++    }
++
++    #[test]
+     fn formats_epoch_milliseconds_as_utc_iso8601() {
+         assert_eq!(format_utc_millis(0), "1970-01-01T00:00:00.000Z");
+         assert_eq!(
+diff --git a/crates/task-worker/src/ui.rs b/crates/task-worker/src/ui.rs
+--- a/crates/task-worker/src/ui.rs
++++ b/crates/task-worker/src/ui.rs
+@@ -630,13 +630,21 @@
+                                                 <option value="account.enabled">"启用账号"</option>
+                                                 <option value="account.archived">"归档账号"</option>
+                                                 <option value="password.reset">"重置密码"</option>
++                                                <option value="password.changed">"修改密码"</option>
++                                                <option value="session.created">"创建会话"</option>
+                                                 <option value="session.revoked">"撤销会话"</option>
+                                                 <option value="role.granted">"授予角色"</option>
+                                                 <option value="role.revoked">"撤销角色"</option>
+                                                 <option value="team.created">"创建团队"</option>
++                                                <option value="team.updated">"更新团队"</option>
++                                                <option value="team.archived">"归档团队"</option>
++                                                <option value="team.restored">"恢复团队"</option>
+                                                 <option value="team.member_added">"加入团队"</option>
+                                                 <option value="team.member_removed">"移出团队"</option>
+                                                 <option value="project.created">"创建项目"</option>
++                                                <option value="project.updated">"更新项目"</option>
++                                                <option value="project.archived">"归档项目"</option>
++                                                <option value="project.restored">"恢复项目"</option>
+                                                 <option value="project.member_added">"加入项目"</option>
+                                                 <option value="project.member_removed">"移出项目"</option>
+                                                 <option value="task.created">"创建任务"</option>
