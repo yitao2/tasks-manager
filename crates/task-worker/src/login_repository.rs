@@ -24,6 +24,8 @@ type HmacSha256 = Hmac<Sha256>;
 
 const RATE_LIMIT_SECRET_BINDING: &str = "AUTH_RATE_LIMIT_HMAC_KEY";
 const RATE_LIMIT_DOMAIN: &[u8] = b"teamwork-auth-rate-limit:v1\0";
+// 限流窗口最长 15 分钟；保留 7 天后清理，避免 D1 摘要桶无限增长。
+const RATE_LIMIT_RETENTION_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
 
 /// 从当前 Cloudflare Worker 请求读取并规范化可信来源 IP。
 ///
@@ -126,7 +128,7 @@ impl<'a> D1LoginRepository<'a> {
         let window_value = D1Type::Text(window_text.as_str());
         let maximum_value = D1Type::Text(maximum_text.as_str());
 
-        let row = db
+        let reserve = db
             .prepare(
                 "INSERT INTO auth_login_rate_limits (dimension, key_digest, window_started_at, attempt_count, updated_at) VALUES (?1, ?2, ?3, 1, ?3) ON CONFLICT (dimension, key_digest) DO UPDATE SET window_started_at = CASE WHEN ?3 >= auth_login_rate_limits.window_started_at AND (?3 - auth_login_rate_limits.window_started_at) >= ?4 THEN ?3 ELSE auth_login_rate_limits.window_started_at END, attempt_count = CASE WHEN ?3 >= auth_login_rate_limits.window_started_at AND (?3 - auth_login_rate_limits.window_started_at) >= ?4 THEN 1 ELSE auth_login_rate_limits.attempt_count + 1 END, updated_at = ?3 WHERE CASE WHEN ?3 >= auth_login_rate_limits.window_started_at AND (?3 - auth_login_rate_limits.window_started_at) >= ?4 THEN 0 ELSE auth_login_rate_limits.attempt_count END < ?5 RETURNING attempt_count, window_started_at",
             )
@@ -137,11 +139,36 @@ impl<'a> D1LoginRepository<'a> {
                 &window_value,
                 &maximum_value,
             ])
-            .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?
-            .first::<LoginRateLimitReservationRow>(None)
-            .into_send()
-            .await
             .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?;
+
+        // 来源桶预留时顺带清理超过保留期的所有维度摘要；清理失败则限流入口 fail closed。
+        let row = if dimension == "source" {
+            let cutoff_text = now_ms.saturating_sub(RATE_LIMIT_RETENTION_MS).to_string();
+            let cutoff = D1Type::Text(cutoff_text.as_str());
+            let cleanup = db
+                .prepare("DELETE FROM auth_login_rate_limits WHERE updated_at < ?1")
+                .bind_refs([&cutoff])
+                .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?;
+            let results = db
+                .batch(vec![cleanup, reserve])
+                .into_send()
+                .await
+                .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?;
+            if results.len() != 2 || results.iter().any(|result| !result.success()) {
+                return Err(LoginRateLimitRepositoryError::Unavailable);
+            }
+            results[1]
+                .results::<LoginRateLimitReservationRow>()
+                .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?
+                .into_iter()
+                .next()
+        } else {
+            reserve
+                .first::<LoginRateLimitReservationRow>(None)
+                .into_send()
+                .await
+                .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?
+        };
 
         match row {
             Some(row) if row.attempt_count > 0 && row.window_started_at >= 0 => Ok(true),
