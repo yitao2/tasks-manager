@@ -77,9 +77,9 @@ impl AccountStatusRepository for D1AccountStatusRepository<'_> {
         let actor = D1Type::Text(actor_value.as_str());
         let target = D1Type::Text(target_value.as_str());
         let row = db
-            .prepare(
-                "SELECT actor.id AS actor_id, actor.status AS actor_status, EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin' AND p.permission_key = 'system:admin') AS actor_is_system_admin, target.id AS target_id, target.status AS target_status, target.auth_version AS target_auth_version, EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = target.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin') AS target_is_system_admin, target.force_password_reset AS target_force_password_reset, (SELECT COUNT(DISTINCT active_user.id) FROM users active_user JOIN user_roles admin_role ON admin_role.user_id = active_user.id JOIN roles admin_role_definition ON admin_role_definition.id = admin_role.role_id WHERE active_user.status = 'active' AND admin_role.scope_type = 'global' AND admin_role.scope_id IS NULL AND admin_role.revoked_at IS NULL AND admin_role_definition.role_key = 'system_admin') AS active_system_admin_count FROM users actor LEFT JOIN users target ON target.id = ? WHERE actor.id = ? LIMIT 1",
-            )
+            .prepare(include_str!(
+                "../../identity-domain/queries/account_status_context.sql"
+            ))
             .bind_refs([&target, &actor])
             .map_err(|_| AccountStatusRepositoryError::Unavailable)?
             .first::<AccountStatusRow>(None)
@@ -158,9 +158,9 @@ impl AccountStatusRepository for D1AccountStatusRepository<'_> {
 
         // 状态更新时重新检查操作者权限和最后一个 active 系统管理员保护。
         let update = db
-            .prepare(
-                "UPDATE users SET status = ?, auth_version = ?, updated_at = ? WHERE id = ? AND status = ? AND auth_version = ? AND EXISTS (SELECT 1 FROM users actor WHERE actor.id = ? AND actor.status = 'active' AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = actor.id AND ur.scope_type = 'global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key = 'system_admin' AND p.permission_key = 'system:admin')) AND NOT (? = 'disabled' AND ? = 'active' AND EXISTS (SELECT 1 FROM user_roles target_role JOIN roles target_role_definition ON target_role_definition.id = target_role.role_id WHERE target_role.user_id = users.id AND target_role.scope_type = 'global' AND target_role.scope_id IS NULL AND target_role.revoked_at IS NULL AND target_role_definition.role_key = 'system_admin') AND (SELECT COUNT(DISTINCT active_user.id) FROM users active_user JOIN user_roles admin_role ON admin_role.user_id = active_user.id JOIN roles admin_role_definition ON admin_role_definition.id = admin_role.role_id WHERE active_user.status = 'active' AND admin_role.scope_type = 'global' AND admin_role.scope_id IS NULL AND admin_role.revoked_at IS NULL AND admin_role_definition.role_key = 'system_admin') <= 1)",
-            )
+            .prepare(include_str!(
+                "../../identity-domain/queries/account_status_change_update.sql"
+            ))
             .bind_refs([
                 &new_status,
                 &new_version,
