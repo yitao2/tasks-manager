@@ -78,6 +78,7 @@ use teamwork_identity_domain::{
 pub fn router(assets: AssetConfig) -> Router {
     module_router!()
         .discover()
+        .layer(crate::security_headers::SecurityHeaders)
         .cookies()
         .sessions(SessionConfig::default())
         .assets(assets)

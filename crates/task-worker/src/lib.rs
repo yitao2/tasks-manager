@@ -1,5 +1,8 @@
 //! TeamWork 正式 Cloudflare Worker 运行时入口。
 
+/// 全局浏览器安全响应头层。
+mod security_headers;
+
 /// D1 账号创建与授权上下文仓储。
 pub mod account_repository;
 /// D1 账号禁用/启用与 Session 撤销原子仓储。
