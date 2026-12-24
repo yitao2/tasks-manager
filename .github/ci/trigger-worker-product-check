@@ -5,3 +5,4 @@ smoke: all D1 migrations, current auth/session/account routes, SSR/Chromium, not
 security: single-source headers for static assets; Age and Wrangler local D1 backup/restore
 source: fe4e7404d02378297ececce6ec2566d7a8c0e9d4
 rerun: diagnose notification unread-count browser assertion
+rerun: scope notification smoke assertions to fixture task and dynamic unread baseline
