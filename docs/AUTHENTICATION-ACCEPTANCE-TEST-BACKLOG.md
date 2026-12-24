@@ -87,7 +87,9 @@
 
 - [ ] 未登录访问所有业务页面及 API；页面导航重定向不能替代服务端 401/403。
 - [ ] 已登录用户访问 /login、pending 用户访问业务页、普通用户直接访问 /change-password 的导航行为。
-- [ ] Origin/CSRF：所有 POST/PATCH 写操作拒绝跨站来源；登录接口抵抗 login CSRF。
+- [ ] Origin/CSRF：Topcoat `OriginPolicy::new()` 默认拒绝不受信任的浏览器状态变更来源；验证跨站 POST/PATCH/DELETE、same-origin、Sec-Fetch-Site、直接导航和 WebSocket 握手。
+- [ ] OriginPolicy 的默认例外边界：无 Origin 且无 Fetch Metadata 的非浏览器请求按 Topcoat 默认策略允许；确认认证和授权仍 fail closed，不将此行为误记为“必须有 Origin”。
+- [ ] 动态 API/HTML 均返回且仅返回符合预期的 `Cache-Control: no-store`；一次性初始密码、Session 状态和个人资料不得被浏览器/CDN 缓存；静态 Assets 仍由 `public/_headers` 策略控制。
 - [ ] 页面无 SSR 私有数据泄露；错误响应不包含内部异常、SQL、密码、Token 或 KDF 参数。
 - [ ] Session 缺失、D1 unavailable、KDF unavailable、限流、重复提交、快速导航和 JS 加载失败行为。
 - [ ] 双用户 + 管理员 BrowserContext：账号创建、登录、改密、重置、禁用、旧 Session 撤销和跨用户隔离。
