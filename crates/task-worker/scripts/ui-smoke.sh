@@ -7,9 +7,14 @@ state_dir="$(mktemp -d)"
 log_file="$(mktemp)"
 home_file="$(mktemp)"
 
-headers_asset_file=".topcoat-cloudflare/dist/public/_headers"
-if [[ ! -s "$headers_asset_file" ]]; then
-  echo "Topcoat build did not copy the static asset security headers into the deployed Assets directory: $headers_asset_file" >&2
+worker_config="$(dirname "$0")/../wrangler.jsonc"
+worker_router="$(dirname "$0")/../src/app.rs"
+if ! grep -Eq '"run_worker_first"[[:space:]]*:[[:space:]]*true' "$worker_config"; then
+  echo "Static assets must pass through Worker-first routing so SecurityHeaders applies." >&2
+  exit 1
+fi
+if ! grep -Fq '.layer(crate::security_headers::SecurityHeaders)' "$worker_router"; then
+  echo "The Worker router must apply the SecurityHeaders layer." >&2
   exit 1
 fi
 
@@ -533,6 +538,108 @@ const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 assert.equal(body.ok, true);
 assert.equal(body.user.id, 910000002);
 assert.equal(body.user.username, "smoke-member");
+NODE
+
+# 真实验证任务创建 API 的员工自主创建、管理员分配和 RBAC 拒绝路径。
+browser_member_session_token="$(cat "$state_dir/smoke-browser-member.token")"
+self_task_title="smoke-self-created-task"
+self_task_status="$(curl --silent --output "$state_dir/self-task-created.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$browser_member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"team_id":910000101,"project_id":null,"assignee_id":null,"title":"smoke-self-created-task","description":"employee self-create E2E","priority":"normal","start_date":null,"due_date":null,"estimate_minutes":30}' \
+  "$base_url/api/tasks")"
+if [[ "$self_task_status" != "201" ]]; then
+  echo "Expected an authorized team member to self-create a task, received $self_task_status." >&2
+  cat "$state_dir/self-task-created.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/self-task-created.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.error, null);
+assert.equal(body.task.source, "self_created");
+assert.equal(body.task.creator_id, 940000004);
+assert.equal(body.task.assignee_id, 940000004);
+assert.equal(body.task.status, "todo");
+assert.match(body.task.task_no, /^TW-[1-9][0-9]*$/);
+NODE
+
+# 普通成员即使把 assignee_id 设为自己，也不能伪装成主管分配。
+member_assignment_status="$(curl --silent --output "$state_dir/member-assignment-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$browser_member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"team_id":910000101,"project_id":null,"assignee_id":940000004,"title":"smoke-forbidden-assignment","description":null,"priority":"normal","start_date":null,"due_date":null,"estimate_minutes":30}' \
+  "$base_url/api/tasks")"
+if [[ "$member_assignment_status" != "403" ]]; then
+  echo "Expected a regular member to be denied manager assignment, received $member_assignment_status." >&2
+  cat "$state_dir/member-assignment-denied.json"
+  exit 1
+fi
+
+# 系统管理员为团队有效成员分配任务，必须原子写入 task.created、task_assigned 通知和审计。
+assigned_task_status="$(curl --silent --output "$state_dir/assigned-task-created.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"team_id":910000101,"project_id":null,"assignee_id":940000004,"title":"smoke-manager-assigned-task","description":"manager assignment E2E","priority":"high","start_date":null,"due_date":null,"estimate_minutes":60}' \
+  "$base_url/api/tasks")"
+if [[ "$assigned_task_status" != "201" ]]; then
+  echo "Expected system admin assignment to an active team member to succeed, received $assigned_task_status." >&2
+  cat "$state_dir/assigned-task-created.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/assigned-task-created.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.task.source, "manager_assigned");
+assert.equal(body.task.creator_id, 910000001);
+assert.equal(body.task.assignee_id, 940000004);
+NODE
+
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT
+    (SELECT COUNT(*) FROM tasks WHERE title='smoke-self-created-task' AND source='self_created' AND creator_id=940000004 AND assignee_id=940000004 AND requires_review=0) AS self_task_count,
+    (SELECT COUNT(*) FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.title='smoke-self-created-task' AND e.event_type='task.created') AS self_event_count,
+    (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-self-created-task' AND a.action='task.created') AS self_audit_count,
+    (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-self-created-task') AS self_notification_count,
+    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task' AND source='manager_assigned' AND creator_id=910000001 AND assignee_id=940000004 AND requires_review=1) AS assigned_task_count,
+    (SELECT COUNT(*) FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.title='smoke-manager-assigned-task' AND e.event_type='task.created') AS assigned_event_count,
+    (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task' AND a.action='task.created') AS assigned_audit_count,
+    (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-manager-assigned-task' AND n.recipient_id=940000004 AND n.notification_type='task_assigned') AS assigned_notification_count" \
+  --json > "$state_dir/task-creation-d1.json"
+node --input-type=commonjs - "$state_dir/task-creation-d1.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const parsed = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const batches = Array.isArray(parsed) ? parsed : [parsed];
+const rows = batches.flatMap((batch) => batch.results ?? []);
+assert.equal(rows.length, 1, "task creation D1 snapshot must return one aggregate row");
+const row = rows[0];
+const expected = {
+  self_task_count: 1,
+  self_event_count: 1,
+  self_audit_count: 1,
+  self_notification_count: 0,
+  assigned_task_count: 1,
+  assigned_event_count: 1,
+  assigned_audit_count: 1,
+  assigned_notification_count: 1,
+};
+for (const [key, value] of Object.entries(expected)) {
+  assert.equal(Number(row[key]), value, key + " must preserve atomic task creation semantics");
+}
 NODE
 
 member_admin_directory_status="$(curl --silent --output "$state_dir/member-admin-directory.json" --write-out "%{http_code}" \
