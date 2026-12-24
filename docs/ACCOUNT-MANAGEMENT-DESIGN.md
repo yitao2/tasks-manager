@@ -140,22 +140,24 @@
 
 ## 6. 权限标识与范围
 
-建议权限：
+账号生命周期权限字典由 migration `0017_account_lifecycle_permissions.sql` 建立。权限键与 Scope 必须同时匹配，权限存在不代表角色已获得该权限。
 
-- `user:read:all`：读取全公司账号。
-- `user:read:team`：读取管理范围内团队账号。
-- `user:create`：系统级创建账号。
-- `user:create:direct_report`：创建自己管理范围内的直属下级账号。
-- `user:update:team`：修改管理范围内的普通用户资料。
-- `user:disable:team`：禁用管理范围内的普通用户。
-- `user:reset_password:team`：重置管理范围内普通用户密码。
-- `user:change_manager`：修改直属上级，仅系统管理员。
-- `role:assign:team_member`：团队成员角色管理，不能授予管理角色。
-- `role:assign:team_leader`：授予团队负责人，仅系统管理员。
+| Permission | Scope | 用途 | 默认授权 |
+|---|---|---|---|
+| `user:read:all` | global | 读取全公司账号 | system_admin |
+| `user:read:team` | team | 读取授权团队账号 | 按现有团队管理角色策略 |
+| `user:create` | global | 系统级创建账号 | system_admin |
+| `user:create:direct_report` | team | 创建直属下一层级账号 | 按现有经理/主管/组长逐级策略 |
+| `user:update:team` | team | 修改授权管理范围内的普通账号资料 | 暂不授予任何团队角色 |
+| `user:disable:all` | global | 禁用/启用全公司账号 | system_admin |
+| `user:reset_password:all` | global | 重置全公司账号密码 | system_admin |
+| `user:disable:team` | team | 禁用/启用授权管理范围内的直属下级账号 | 暂不授予任何团队角色 |
+| `user:reset_password:team` | team | 重置授权管理范围内的直属下级账号密码 | 暂不授予任何团队角色 |
+| `user:change_manager` | global | 修改直属上级 | system_admin |
 
-权限检查必须同时检查动作和资源范围。例如，拥有 `user:create:direct_report` 并不意味着可以在任意团队创建用户。
+`user:update:team`、`user:disable:team`、`user:reset_password:team` 当前仅进入权限字典，未授予 team_manager、team_supervisor 或 team_leader。不得从账号创建权限或账号读取权限推导出资料修改、禁用或重置权。后续如需开放团队级账号管理，必须先冻结管理层级矩阵，再显式写入 role_permissions 并补充跨团队/非直属/最后管理员保护测试。
 
-第一版建议团队经理、主管、组长分别只获得创建下一层级直属下级的能力；角色授予权限与账号创建权限分离。是否同时允许其禁用、重置直属下级账号，可在产品权限矩阵中分开授予；不得从“能创建”推导出“能管理账号所有生命周期”。
+权限检查必须同时检查动作和资源范围。例如，拥有 `user:create:direct_report` 并不意味着可以在任意团队创建用户。路由仍须从服务端 Session 解析 actor，并在 D1 查询/事务中重新检查 Scope 与关系状态。
 
 ## 7. D1 数据模型补充
 

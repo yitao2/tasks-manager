@@ -1166,3 +1166,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Migration 0016 现在对所有 8 个依赖 audit_logs 的团队/项目触发器先 DROP，再重建 audit_logs 和索引，最后从已验收 migration 0013 逐条恢复 6 个成员/Scope 撤销触发器和 2 个资源归档级联触发器。
 - 专项迁移测试增加资源归档触发器存在性断言；现有完整资源生命周期回归还会执行项目/团队归档和级联操作，验证归档审计正常写入。
 - Migration 0014/0015 未定义额外引用 audit_logs 的触发器；迁移 0013 的依赖触发器集合已完整扫描。
+
+
+
+### 10.71 2026-12-24 账号生命周期 RBAC 权限字典补齐
+
+- 新增 migration `0017_account_lifecycle_permissions.sql`，注册全局账号禁用/启用、全局密码重置，以及团队 Scope 的账号资料修改、禁用/启用、密码重置 5 个独立 permission keys。
+- 全局 `user:disable:all` 与 `user:reset_password:all` 显式授予 `system_admin`；团队级三个权限只进入 catalog，不授予 team_manager/team_supervisor/team_leader，维持默认拒绝。
+- 新增 SQLite 回归验证 permission ID、Scope、不可代理标志、全局管理员 grant、团队角色无默认 grant 和 employee 不继承账号生命周期管理能力。
+- Worker CI 增加专项步骤；资源生命周期完整 migration 集合同步纳入 0017；目录索引更新为 0001–0017 共 18 个 SQL 文件。
+- 当前管理员禁用/启用 handler 仍按现有 `system:admin` 门禁执行，尚未逐项消费新全局权限键；团队级修改/禁用/重置 API 未开放。此迁移仅补齐授权字典，不将未实现的账号管理端点标记为完成。
