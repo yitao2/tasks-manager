@@ -63,10 +63,12 @@ class PasswordMutationQueryTests(unittest.TestCase):
                 (first_id + offset, user_id, bytes([first_id + offset]) * 32),
             )
 
-    def _run_self_service_password_change(self, user_id, expected_version, now=200):
+    def _run_self_service_password_change(
+        self, user_id, expected_version, session_id, now=200
+    ):
         update = self.db.execute(
             read_query("auth_password_change_update.sql"),
-            ("new-encoded-hash", now, user_id, expected_version),
+            ("new-encoded-hash", now, user_id, expected_version, session_id),
         )
         changed = update.rowcount
         audit = self.db.execute(
@@ -103,7 +105,7 @@ class PasswordMutationQueryTests(unittest.TestCase):
         self._add_sessions(2, 20, 2)
         with self.db:
             changed, audited, revoked = self._run_self_service_password_change(
-                user_id=2, expected_version=0
+                user_id=2, expected_version=0, session_id=20
             )
 
         self.assertEqual((changed, audited, revoked), (1, 1, 2))
@@ -132,7 +134,7 @@ class PasswordMutationQueryTests(unittest.TestCase):
         self._add_sessions(3, 30, 2)
         with self.db:
             changed, audited, revoked = self._run_self_service_password_change(
-                user_id=3, expected_version=99
+                user_id=3, expected_version=99, session_id=30
             )
 
         self.assertEqual((changed, audited, revoked), (0, 0, 0))
@@ -156,13 +158,52 @@ class PasswordMutationQueryTests(unittest.TestCase):
             0,
         )
 
+    def test_revoked_expired_foreign_and_stale_sessions_cannot_change_password(self):
+        self._add_sessions(2, 82, 1)
+        self._add_sessions(3, 80, 3)
+        self.db.execute("UPDATE sessions SET revoked_at=190 WHERE id=80")
+        self.db.execute("UPDATE sessions SET expires_at=199 WHERE id=81")
+        self.db.execute("UPDATE sessions SET auth_version=99 WHERE id=83")
+        self.db.commit()
+
+        invalid_sessions = (80, 81, 82, 83, 999)
+        for session_id in invalid_sessions:
+            with self.db:
+                changed, audited, revoked = self._run_self_service_password_change(
+                    user_id=3, expected_version=0, session_id=session_id
+                )
+            self.assertEqual(
+                (changed, audited, revoked),
+                (0, 0, 0),
+                f"无效、过期、他人或旧 auth_version Session {session_id} 不得改密",
+            )
+
+        self.assertEqual(
+            self.db.execute(
+                "SELECT password_hash, auth_version FROM users WHERE id=3"
+            ).fetchone(),
+            ("old-encoded-hash", 0),
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT revoked_at FROM sessions WHERE user_id=3 ORDER BY id"
+            ).fetchall(),
+            [(190,), (None,), (None,)],
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM audit_logs WHERE action='password.changed'"
+            ).fetchone()[0],
+            0,
+        )
+
     def test_disabled_and_archived_accounts_cannot_use_self_service_password_change(self):
         self._insert_user(4, "disabled-user", "disabled", force_reset=1)
         self._insert_user(5, "archived-user", "archived", force_reset=1)
         for user_id in (4, 5):
             with self.db:
                 changed, audited, revoked = self._run_self_service_password_change(
-                    user_id=user_id, expected_version=0
+                    user_id=user_id, expected_version=0, session_id=999
                 )
             self.assertEqual((changed, audited, revoked), (0, 0, 0))
             self.assertEqual(
