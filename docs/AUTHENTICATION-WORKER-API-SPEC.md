@@ -31,6 +31,7 @@
 
 | 方法 | 路径 | Session Purpose | 用途 |
 |---|---|---|---|
+| POST | `/api/auth/bootstrap` | 空数据库 + 一次性 Worker Secret | 初始化首个系统管理员；仅允许创建一次 |
 | POST | `/api/auth/login` | 匿名入口 | 校验账号凭据并签发 Session |
 | GET | `/api/auth/session` | BusinessApi 或 ChangePassword | 返回当前 Session 对应的非敏感账号状态 |
 | POST | `/api/auth/logout` | ChangePassword | 撤销当前 Session，允许 pending 用户退出 |
@@ -299,3 +300,13 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - `WorkerKdfGate` 当前对 verify/hash/initial credential issue 一律返回 unavailable。它是安全门禁占位实现，防止算法和 Workers Free 真实资源验证未批准时生成或验证生产密码；因此以上 API 已接线不等于凭据操作已经可用。
 - 本轮新增 API/页面/仓储接线尚未完成统一 Rustfmt/Worker Wasm/Clippy/SQLite D1 batch/完整 migration/Wrangler smoke/Chromium E2E；不得将旧 SHA CI 结果套用到当前代码。
 - 所有待测项目已逐项写入 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`，后续统一验收时记录 SHA、Actions Run、失败修复和关闭提交。
+
+
+## 2026-12-24 首个系统管理员初始化接线
+
+- 新增 `POST /api/auth/bootstrap` 与 `/setup` 页面。调用方必须在 Worker Secret 配置至少 32 字节随机值 `AUTH_BOOTSTRAP_TOKEN`，并通过 `X-TeamWork-Bootstrap-Token` Header 提交；服务端使用 HMAC 验证，不将 Secret 放入 JSON、D1、审计或日志。
+- 初始化仓储检查 `users` 表是否为空，并在写入时再次执行空表条件；用户、全局 `system_admin` 角色、`account.created` 审计在同一个 D1 Batch 中原子提交。首个账号为 `pending` 且 `force_password_reset=1`，其创建后首次登录必须完成改密。
+- 不接受客户端指定 role、manager_id、created_by 或 password_hash；管理员角色由独立初始化流程写入，普通 `POST /api/admin/users` 不能创建 system_admin。
+- 任意用户记录一旦存在，初始化服务永久返回 `already_initialized`；数据库状态是最终门禁，删除 Worker Secret 只是额外收敛步骤。初始化成功后应立即移除 `AUTH_BOOTSTRAP_TOKEN` Worker Secret。
+- `WorkerKdfGate` 仍阻断初始凭据签发，故当前不会写入首个管理员。此路由已接线并不表示初始化已可执行；必须先关闭 BLK-001/013。
+- 初始化路由、Header Secret、HMAC 常量时间验证、空库竞争、user-role-audit 原子回滚和 Chromium 一次性凭据展示列入 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
