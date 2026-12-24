@@ -1176,3 +1176,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新增 SQLite 回归验证 permission ID、Scope、不可代理标志、全局管理员 grant、团队角色无默认 grant 和 employee 不继承账号生命周期管理能力。
 - Worker CI 增加专项步骤；资源生命周期完整 migration 集合同步纳入 0017；目录索引更新为 0001–0017 共 18 个 SQL 文件。
 - 当前管理员禁用/启用 handler 仍按现有 `system:admin` 门禁执行，尚未逐项消费新全局权限键；团队级修改/禁用/重置 API 未开放。此迁移仅补齐授权字典，不将未实现的账号管理端点标记为完成。
+
+
+### 10.72 2026-12-24 当前 SHA 全量验收与账号归档卡点
+
+- 当前产品分支 HEAD：`1e19b0589a3dc0aa1027a92970e4158b2f5f5a24`。
+- Product Core Run #394（`51485709065`）成功；Product Worker Run #428（`51485708926`）成功，28/28 steps 全部通过。
+- Worker 覆盖 Rustfmt、Wasm build/Clippy、Age 加密与 Wrangler 本地 D1 备份/恢复、Topcoat artifact、SSR/浏览器 smoke、团队/项目归档和原子回滚、pending 账号创建 Batch、登录限流、密码变更审计、账号生命周期 RBAC 权限目录、归档项目目录隔离，以及从空本地 D1 应用全部 18 个迁移并验证 migration ledger。
+- Migration 0017 的五个账号生命周期权限键已通过 SQLite/Core/Worker 回归：全局禁用/重置权限授予 system_admin；团队级资料修改/禁用/重置权限仅进入目录，未授予团队管理角色，维持默认拒绝。
+- 当前 CI 只证明本地/CI 行为，不等于生产 KDF、远程 D1、部署、公网入口或员工试用完成。PR #1 仍 Open + Draft；本次没有合并或部署。
+- 账号 `archived` 状态仍缺少正式生命周期 API 和关系处理策略，见 BLK-035。其他不依赖该决策的工作继续推进。

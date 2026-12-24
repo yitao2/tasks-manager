@@ -699,3 +699,17 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Worker Run #422 `51304656501` 对同一 SHA 失败在 `test-organization-resource-lifecycle.py`：测试仍写死要求 15 个 D1 migration 文件，但 migration 0015 已使实际文件数增至 16。此前 Rustfmt/Wasm/Clippy、Age + Wrangler 本地 D1 往返、Topcoat build、SSR 和浏览器 smoke 均成功；后续 D1 专项测试及全量 migration ledger 未执行。
 - 已修正该回归：从固定文件总数断言改为要求 0001–0015 的全部 16 个指定迁移文件存在，再加载 migration 目录下所有 SQL；后续新增迁移自动参与执行。文档索引同步到 0015。
 - 修复后 Worker/Core 新 SHA 尚待验收。BLK-022 最新 SHA 全量验收暂不关闭；BLK-001/013、BLK-004、BLK-016、BLK-031 和远程部署授权门禁状态不变。
+
+
+## 2026-12-24 最新验收与账号归档待决策
+
+- 当前 SHA `1e19b0589a3dc0aa1027a92970e4158b2f5f5a24`：Product Core #394 成功；Product Worker #428 成功（28/28 steps）。Worker 已验证全部 18 个迁移从空本地 D1 安装及 ledger、一体化 Age/Wrangler 本地恢复、SSR/浏览器 smoke、归档回滚、账号创建 Batch、限流、密码变更审计和账号生命周期权限字典。
+- 当前分支 PR #1 仍 Open + Draft，未合并、未部署。生产 KDF / Remote Dev、生产 D1、生产/异地灾备和公网开放仍未执行。
+- Migration 0017：`user:disable:all`、`user:reset_password:all` 授予 system_admin；`user:update:team`、`user:disable:team`、`user:reset_password:team` 不授予任何团队角色。经理/主管/组长的账号修改、禁用和重置仍默认拒绝；不能从创建直属下级权限推导这些权限。
+
+### BLK-035：账号归档生命周期与关系撤销策略待决策
+
+- 现状：users.status 已包含 `archived`；领域层禁止 archived 用户重新启用；audit_logs action 已允许 `account.archived`。但没有正式归档 API，也没有定义归档时团队/项目成员关系、Team/Project Scope 角色、代理授权、直属下级和任务历史如何处理。
+- 推荐方案 A（终态归档）：只允许先禁用再归档；原子递增 `auth_version`、撤销全部 Session、停用该用户的全部团队/项目成员关系、撤销其 Team/Project Scope 角色及代理授权；保留 manager_id、任务创建/负责人/事件和审计历史用于追溯；归档前要求管理员先为仍 active 的直属下级重新指定直属上级；不得归档最后一个 active system_admin；归档不可恢复。
+- 备选方案 B（仅账号封存）：只将用户标记 archived 并撤销 Session，保留历史成员/角色/代理行；所有授权查询必须统一排除 archived 用户。此方案改动较少，但留下大量 active 关联行，后续恢复/统计/管理边界更复杂，不推荐。
+- 需要产品确认：采用 A，还是 B。该决策只阻塞用户归档 API / UI 和相关迁移，不阻塞登录 KDF、首次改密、密码重置、账号创建等其他工作。
