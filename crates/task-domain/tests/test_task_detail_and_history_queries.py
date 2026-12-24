@@ -94,13 +94,19 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
                 (2, 3, "task.progress_updated", "progress", "0", "25", None, 200, 2),
             ],
         )
-        self.db.execute(
+        self.db.executemany(
             """
             INSERT INTO task_updates (
                 id, task_id, author_id, progress_before, progress_after,
                 content, blocker, next_step, created_at
-            ) VALUES (1, 1, 3, 0, 25, '完成第一阶段', NULL, '继续第二阶段', 200)
-            """
+            ) VALUES (?, 1, ?, ?, ?, ?, NULL, ?, ?)
+            """,
+            [
+                (1, 3, 0, 25, "完成第一阶段", "继续第二阶段", 200),
+                (2, 2, 0, 10, "完成团队协调", "跟进项目 B", 210),
+                (3, 3, 25, 40, "完成第二阶段", "提交验收", 220),
+                (4, 3, 40, 55, "补齐测试用例", "整理验收材料", 230),
+            ],
         )
 
     def tearDown(self):
@@ -139,6 +145,25 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
         rows = self.query("task_updates.sql", (3, 1, None, 50)).fetchall()
         self.assertEqual(rows[0][5:8], ("完成第一阶段", None, "继续第二阶段"))
         self.assertEqual(self.query("task_updates.sql", (4, 1, None, 50)).fetchall(), [])
+
+    def test_my_work_logs_are_authored_by_actor_and_scope_filtered(self):
+        rows = self.query("my_work_logs.sql", (3, None, 51)).fetchall()
+        self.assertEqual([row[0] for row in rows], [4, 3, 1])
+        self.assertEqual(rows[0][2:4], ("A-1", "任务详情"))
+        self.assertEqual(rows[0][6:9], ("补齐测试用例", None, "整理验收材料"))
+
+        manager_rows = self.query("my_work_logs.sql", (2, None, 51)).fetchall()
+        self.assertEqual([row[0] for row in manager_rows], [2])
+        self.assertEqual(
+            self.query("my_work_logs.sql", (4, None, 51)).fetchall(),
+            [],
+        )
+
+    def test_my_work_logs_use_stable_id_cursor_pagination(self):
+        first_page = self.query("my_work_logs.sql", (3, None, 2)).fetchall()
+        second_page = self.query("my_work_logs.sql", (3, 3, 2)).fetchall()
+        self.assertEqual([row[0] for row in first_page], [4, 3])
+        self.assertEqual([row[0] for row in second_page], [1])
 
 
 if __name__ == "__main__":

@@ -322,6 +322,7 @@ POST|/api/tasks/progress|{"task_id":1,"expected_version":1,"progress":10,"conten
 POST|/api/tasks/status|{"task_id":1,"expected_version":1,"target_status":"in_progress"}
 POST|/api/tasks/events/query|{"task_id":1}
 POST|/api/tasks/updates/query|{"task_id":1}
+POST|/api/work-logs/query|{"before_id":null,"limit":50}
 POST|/api/admin/users/910000002/disable|{}
 POST|/api/admin/users/910000002/enable|{}
 PATCH|/api/admin/users/940000004|{"display_name":"unauthenticated"}
@@ -348,6 +349,7 @@ if [[ "$manager_api_status" != "401" ]]; then
   exit 1
 fi
 curl --silent --show-error --fail "$base_url/my-tasks" -o "$state_dir/my-tasks.html"
+curl --silent --show-error --fail "$base_url/work-logs" -o "$state_dir/work-logs.html"
 curl --silent --show-error --fail "$base_url/teams" -o "$state_dir/teams.html"
 curl --silent --show-error --fail "$base_url/projects" -o "$state_dir/projects.html"
 curl --silent --show-error --fail "$base_url/reports" -o "$state_dir/reports.html"
@@ -367,6 +369,8 @@ grep -Fq 'id="admin-settings"' "$state_dir/admin-settings.html"
 grep -Fq 'id="settings-refresh"' "$state_dir/admin-settings.html"
 grep -Fq 'id="audit-filter-form"' "$state_dir/admin-users.html"
 grep -Fq 'id="audit-export-button"' "$state_dir/admin-users.html"
+grep -Fq 'id="work-logs"' "$state_dir/work-logs.html"
+grep -Fq 'id="work-logs-list"' "$state_dir/work-logs.html"
 grep -Fq 'id="reports"' "$state_dir/reports.html"
 grep -Fq 'id="reports-personal-summary"' "$state_dir/reports.html"
 grep -Fq 'id="reports-team-summary"' "$state_dir/reports.html"

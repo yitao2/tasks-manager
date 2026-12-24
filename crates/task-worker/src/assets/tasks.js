@@ -1856,6 +1856,98 @@ if (notificationList && notificationMessage && notificationUnreadCount && notifi
 }
 
 
+
+const workLogsRoot = document.querySelector("#work-logs");
+if (workLogsRoot) {
+  const list = document.querySelector("#work-logs-list");
+  const message = document.querySelector("#work-logs-message");
+  const loadMoreButton = document.querySelector("#work-logs-load-more");
+  let cursor = null;
+  let loading = false;
+  let requestVersion = 0;
+
+  function renderWorkLog(log) {
+    const item = document.createElement("li");
+    item.className = "history-item";
+
+    const taskLink = document.createElement("a");
+    taskLink.className = "notification-task";
+    taskLink.href = "/tasks/" + encodeURIComponent(String(log.task_id));
+    taskLink.textContent = String(log.task_no) + " · " + String(log.task_title);
+
+    const heading = document.createElement("strong");
+    heading.textContent = "进度 " + log.progress_before + "% → " + log.progress_after + "%";
+
+    const meta = document.createElement("p");
+    meta.className = "history-meta";
+    meta.textContent = new Date(Number(log.created_at)).toLocaleString("zh-CN", { hour12: false });
+
+    const content = document.createElement("p");
+    content.textContent = log.content;
+
+    item.append(taskLink, heading, meta, content);
+    if (log.blocker) {
+      const blocker = document.createElement("p");
+      blocker.textContent = "阻塞原因：" + log.blocker;
+      item.append(blocker);
+    }
+    if (log.next_step) {
+      const nextStep = document.createElement("p");
+      nextStep.textContent = "下一步：" + log.next_step;
+      item.append(nextStep);
+    }
+    return item;
+  }
+
+  async function loadWorkLogs({ append = false } = {}) {
+    if (loading) return;
+    loading = true;
+    const version = ++requestVersion;
+    loadMoreButton.disabled = true;
+
+    if (!append) {
+      cursor = null;
+      list.replaceChildren();
+      message.textContent = "正在读取本人提交的进度记录…";
+      message.dataset.state = "info";
+    }
+
+    try {
+      const result = await postDirectoryJson("/api/work-logs/query", {
+        before_id: append ? cursor : null,
+        limit: 50,
+      });
+      if (version !== requestVersion) return;
+
+      const entries = result.logs.map(renderWorkLog);
+      if (append) list.append(...entries);
+      else list.replaceChildren(...entries);
+
+      cursor = result.next_before_id;
+      loadMoreButton.hidden = !result.has_more;
+      message.textContent = entries.length === 0 && !append
+        ? "暂无本人进度记录。"
+        : "已加载 " + list.children.length + " 条本人进度记录。";
+      message.dataset.state = "success";
+    } catch (error) {
+      if (version !== requestVersion) return;
+      message.textContent = error instanceof Error ? error.message : "本人进度记录暂时不可用。";
+      message.dataset.state = error?.status === 401 ? "warning" : "error";
+      if (!append) list.replaceChildren();
+      loadMoreButton.hidden = true;
+    } finally {
+      if (version === requestVersion) {
+        loading = false;
+        loadMoreButton.disabled = false;
+      }
+    }
+  }
+
+  loadMoreButton.addEventListener("click", () => void loadWorkLogs({ append: true }));
+  void loadWorkLogs();
+}
+
+
 const reportsRoot = document.querySelector("#reports");
 if (reportsRoot) {
   const reportsMessage = document.querySelector("#reports-message");
