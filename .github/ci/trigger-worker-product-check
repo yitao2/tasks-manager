@@ -1,2 +1,2 @@
-worker-product-check: local 100-user read-only API capacity smoke
-source: ffa9ddc14fb6abe666c9d31a64c20ffab905f268
+worker-product-check: 400-request populated business API load test plus npm supply-chain audit
+source: 34a5b26302d79e1aef65a0b763faf6e7c3232b0c
