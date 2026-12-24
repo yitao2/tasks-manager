@@ -1140,3 +1140,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 同步更新文档索引的 migration 范围和总文件数。本次修正不改 Rust 源码、D1 migration 内容、API 或产品行为。
 - 本修复提交后的 Product Worker 与 Product Core 最新 SHA 验收仍须完成；在最新 Worker 的资源生命周期、账号创建、限流、归档目录隔离、全量 migrations/ledger 全部通过前，不恢复 BLK-022 的最新 SHA 全量验收状态。
 - 认证门禁没有变化：migration 0015 只提供限流持久化基础，正式 HMAC Worker Adapter、登录限流 Application Service、密码 KDF、Session 签发、首次改密、密码重置、账号创建 HTTP API/UI 仍未完成；生产 KDF 未通过 Workers Free 实测前不启用登录。
+
+
+### 10.68 2026-12-24 首次改密审计动作迁移
+
+- 新增 migration `0016_password_changed_audit.sql`，扩展 audit_logs 的 action CHECK，正式允许 `password.changed`，不再要求首次改密将其错误映射为 `password.reset`。
+- Migration 保留现有 audit_logs 主键、历史内容、四个查询索引，以及由团队/项目成员关系写入的审计触发器；重建表后继续使用相同的表名和索引名。
+- `password.changed` 和 `password.reset` 均纳入不可更新/不可删除的 append-only 事件保护；不接受未登记的相似 action 字符串。
+- 新增 SQLite 回归：验证历史审计行完整保留、索引继续存在、两类密码事件可插入且无法修改/删除、非法 action 被拒绝、团队成员审计触发器在表重建后仍工作。
+- Worker Product CI 新增独立迁移步骤；Product Core 通过 identity-domain 测试发现规则自动运行该回归。资源生命周期全迁移测试的必需文件集合同步加入 0016。
+- 本次只完成审计数据模型和回归，不实现或开放登录/首次改密 HTTP API。真实 KDF、Session 签发、CSRF/Origin 和登录 UI 仍未通过认证发布门禁。

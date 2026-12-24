@@ -27,6 +27,7 @@ REQUIRED_MIGRATION_FILES = frozenset(
         "0013_organization_resource_lifecycle.sql",
         "0014_pending_account_team_membership.sql",
         "0015_auth_login_rate_limits.sql",
+        "0016_password_changed_audit.sql",
     }
 )
 

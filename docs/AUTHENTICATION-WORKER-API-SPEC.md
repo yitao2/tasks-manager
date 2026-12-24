@@ -142,7 +142,7 @@
 2. 以用户当前 auth_version/status/force_password_reset 为条件执行更新，防止并发重置覆盖。
 3. 将用户状态设为 active、`force_password_reset=0`，更新 password_hash 并递增 auth_version。
 4. 撤销该用户全部旧 Session；若实现选择保留当前 Session，必须基于新 auth_version 原子创建新 Session 并轮换 Cookie，否则安全且简单的默认方案是撤销全部 Session 并要求用户重新登录。
-5. 写入密码变更审计。当前 audit_logs action CHECK 允许 `password.reset`，没有专门的 `password.changed`；应通过新 migration 扩展允许动作，不得把不同事件静默混用或绕过约束。
+5. 写入 `password.changed` 密码变更审计。migration `0016_password_changed_audit.sql` 已扩展 audit_logs action CHECK，并将 `password.changed` / `password.reset` 设为 append-only；不得把两类事件静默混用或绕过约束。
 6. 所有状态、Session 撤销/重建、审计必须在一个 D1 Batch 事务内完成。
 
 ### 5.2 管理员密码重置

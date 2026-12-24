@@ -86,6 +86,8 @@ jobs:
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_creation_repository.py' -v
       - name: Verify atomic D1 login rate-limit reservations and concurrent quota enforcement
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_rate_limit.py' -v
+      - name: Verify password-change audit action and append-only D1 migration
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_password_changed_audit_migration.py' -v
       - name: Verify archived project directory visibility and team cascade Scope isolation
         run: python3 -m unittest discover -s ../task-domain/tests -p 'test_organization_directory_queries.py' -v
       - name: Apply all D1 migrations to a fresh local database
