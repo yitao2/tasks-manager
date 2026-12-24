@@ -165,6 +165,46 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
         self.assertEqual([row[0] for row in first_page], [4, 3])
         self.assertEqual([row[0] for row in second_page], [1])
 
+    def test_my_work_logs_are_hidden_after_membership_or_scope_revocation(self):
+        self.assertEqual(
+            len(self.query("my_work_logs.sql", (3, None, 51)).fetchall()),
+            3,
+        )
+        self.db.execute(
+            """
+            UPDATE project_members
+            SET status = 'inactive', left_at = 300, left_by = 1
+            WHERE project_id = 100 AND user_id = 3 AND status = 'active'
+            """
+        )
+        self.assertEqual(
+            self.query("my_work_logs.sql", (3, None, 51)).fetchall(),
+            [],
+            "移出项目后不能继续读取该项目的历史进展记录",
+        )
+
+        self.db.execute(
+            """
+            UPDATE project_members
+            SET status = 'active', joined_at = 400, joined_by = 1,
+                left_at = NULL, left_by = NULL
+            WHERE project_id = 100 AND user_id = 3
+            """
+        )
+        self.db.execute(
+            """
+            UPDATE user_roles
+            SET revoked_at = 500, revoked_by = 1
+            WHERE user_id = 3 AND scope_type = 'project'
+              AND scope_id = 100 AND revoked_at IS NULL
+            """
+        )
+        self.assertEqual(
+            self.query("my_work_logs.sql", (3, None, 51)).fetchall(),
+            [],
+            "撤销 Project Scope 后不能继续读取历史进展记录",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
