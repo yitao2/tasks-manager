@@ -747,7 +747,21 @@ try {
   // 管理员具备 audit:export；筛选导出应下载真实 CSV 文件而不是返回 JSON 错误。
   const auditExportButton = page.locator("#audit-export-button");
   await auditExportButton.waitFor({ state: "visible" });
-  await page.locator("#audit-action").selectOption("account.disabled");
+  await page.locator("#audit-action").selectOption("account.updated");
+  const [auditFilterResponse] = await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/admin/audit"
+        && url.searchParams.get("action") === "account.updated";
+    }),
+    page.locator("#audit-search-button").click(),
+  ]);
+  assert.equal(auditFilterResponse.status(), 200,
+    "account.updated 必须可通过审计列表 API 筛选");
+  await page.waitForFunction(() =>
+    document.querySelector("#audit-list")?.textContent?.includes("account.updated")
+  );
+
   const [auditDownload] = await Promise.all([
     page.waitForEvent("download"),
     auditExportButton.click(),
@@ -774,9 +788,9 @@ try {
   );
   assert.ok(
     auditLines.slice(1).some((line) =>
-      line.includes("account.disabled") && line.includes("910000002")
+      line.includes("account.updated") && line.includes("940000004")
     ),
-    "按 account.disabled 过滤后应包含本轮账号禁用审计行",
+    "按 account.updated 过滤后应包含本轮账号资料 PATCH 审计行",
   );
   assert.doesNotMatch(
     auditCsv,
