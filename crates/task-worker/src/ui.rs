@@ -29,7 +29,7 @@ fn render_page(
                 <meta name="color-scheme" content="light">
                 <title>"TeamWork · " (title)</title>
                 <link rel="stylesheet" href=(APP_CSS)>
-                if active == "my-tasks" || active == "work-logs" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" || active == "admin-users" || active == "admin-settings" || active == "login" || active == "change-password" {
+                if active == "my-tasks" || active == "work-logs" || active == "dashboard" || active == "teams" || active == "projects" || active == "task-detail" || active == "notifications" || active == "reports" || active == "admin-users" || active == "admin-settings" || active == "login" || active == "change-password" || active == "setup" {
                     <script type="module" src=(TASKS_JS)></script>
                 }
                 topcoat::runtime::script()
@@ -178,7 +178,40 @@ fn render_page(
                             <h2>(title)</h2>
                             <p>(description)</p>
                         </section>
-                        if active == "login" {
+                        if active == "setup" {
+                            <section class="detail-card auth-panel">
+                                <h2>"初始化首个系统管理员"</h2>
+                                <p class="directory-hint">"仅用于空数据库首次初始化。需要预先在 Worker Secret 中配置 AUTH_BOOTSTRAP_TOKEN；数据库创建第一个账号后，该初始化接口将永久关闭。此流程不开放公开注册。"</p>
+                                <form id="admin-bootstrap-form" class="task-create-form">
+                                    <label class="task-form-field">
+                                        <span>"一次性初始化令牌"</span>
+                                        <input id="admin-bootstrap-token" name="bootstrap_token" type="password" minlength="32" maxlength="512" autocomplete="off" required="required">
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"管理员登录用户名"</span>
+                                        <input id="admin-bootstrap-username" name="username" type="text" maxlength="128" autocomplete="username" required="required">
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"管理员显示名称"</span>
+                                        <input id="admin-bootstrap-display-name" name="display_name" type="text" maxlength="120" required="required">
+                                    </label>
+                                    <label class="task-form-field">
+                                        <span>"联系邮箱（可选）"</span>
+                                        <input id="admin-bootstrap-email" name="email" type="email" maxlength="320" autocomplete="off">
+                                    </label>
+                                    <button id="admin-bootstrap-submit" type="submit">"初始化管理员"</button>
+                                </form>
+                                <p id="admin-bootstrap-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                <section id="admin-bootstrap-credential" class="detail-card" hidden="hidden">
+                                    <h3>"一次性初始密码"</h3>
+                                    <p class="directory-hint">"请立即通过安全渠道保存。关闭页面后无法再次读取；管理员首次登录必须修改密码。"</p>
+                                    <p><strong id="admin-bootstrap-username-result"></strong></p>
+                                    <code id="admin-bootstrap-password-result"></code>
+                                    <button id="admin-bootstrap-copy" class="directory-action" type="button">"复制初始密码"</button>
+                                    <a class="directory-action" href="/login">"前往登录"</a>
+                                </section>
+                            </section>
+                        } else if active == "login" {
                             <section class="detail-card auth-panel">
                                 <h2>"登录 TeamWork"</h2>
                                 <p class="directory-hint">"请输入管理员创建的公司账号。系统不开放公开注册。"</p>
@@ -989,6 +1022,18 @@ pub async fn reports(cx: &Cx) -> Result<impl View> {
         "统计分析",
         "汇总个人、团队与项目进度；时间趋势和逾期指标将在业务时区口径冻结后接入。",
         "reports",
+        None,
+    ))
+}
+
+/// 空数据库首次部署的系统管理员初始化页面；初始化完成后 API 会永久拒绝重放。
+#[page("/setup")]
+pub async fn admin_bootstrap_page(cx: &Cx) -> Result<impl View> {
+    Ok(render_page(
+        cx,
+        "初始化管理员",
+        "仅用于首次部署；初始化完成后不可再次创建首个管理员。",
+        "setup",
         None,
     ))
 }
