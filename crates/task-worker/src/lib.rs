@@ -4,6 +4,9 @@
 mod security_headers;
 /// KDF 发布门禁未通过时 fail-closed 的认证适配器。
 mod auth_kdf_gate;
+/// 固定参数 Web Crypto PBKDF2 候选实现；未通过资源验收前不得注入生产路由。
+#[allow(dead_code)]
+mod auth_kdf_pbkdf2_candidate;
 
 /// 首个系统管理员初始化的 D1 原子仓储。
 pub mod admin_bootstrap_repository;
