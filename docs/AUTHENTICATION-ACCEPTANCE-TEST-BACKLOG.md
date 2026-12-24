@@ -88,6 +88,7 @@
 
 - [ ] 只有 active BusinessApi Session 且持有全局 `user:read:all` 的 system_admin 可读取 `GET /api/admin/users/{user_id}`；匿名 401、普通成员/团队管理者 403、非法 ID 400、不存在账号 404。
 - [ ] 详情包含 username/display_name/email/status/manager_id/created_by/created_at，以及团队成员关系、项目成员关系、角色授予和撤销记录。
+- [ ] 管理员详情基础资料 SELECT 在同一 SQL 内重新检查 actor active、global system_admin 与 user:read:all，覆盖权限读取后被撤销的竞争窗口。
 - [ ] 响应和错误不得包含 password_hash、auth_version、Session ID/Token/TokenHash、KDF 参数或任何一次性初始密码。
 - [ ] D1 多表关联不存在重复行、历史 inactive 成员关系/已撤销角色能正确展示；账号不属于任何团队/项目时返回空数组。
 - [ ] 管理员目录“查看详情”展开/收起、切换不同账号详情、并发请求失败恢复和页面刷新后不缓存敏感资料。
