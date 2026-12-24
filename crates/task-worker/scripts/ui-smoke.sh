@@ -769,6 +769,7 @@ const fs = require("node:fs");
 const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 assert.equal(body.task.collaboration_role, "observer", "详情 API 必须返回观察者角色");
 NODE
+node "$(dirname "$0")/task-collaboration-ui-smoke.mjs" "$base_url" "$member_session_token" "$assigned_task_id" observer
 
 observer_progress_status="$(curl --silent --output "$state_dir/observer-progress-denied.json" --write-out "%{http_code}" \
   --request POST \
@@ -826,6 +827,7 @@ const fs = require("node:fs");
 const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 assert.equal(body.task.collaboration_role, "collaborator", "详情 API 必须返回协作者角色");
 NODE
+node "$(dirname "$0")/task-collaboration-ui-smoke.mjs" "$base_url" "$member_session_token" "$assigned_task_id" collaborator
 
 # 将观察者升级为协作者后，允许开始任务、提交进展并执行普通状态流转。
 collaborator_start_status="$(curl --silent --output "$state_dir/collaborator-start.json" --write-out "%{http_code}" \
@@ -1484,6 +1486,7 @@ assert.equal(body.ok, true);
 assert.deepEqual(body.projects.map((project) => project.id), [910000204], "team manager may only see archived projects in the owned active team");
 NODE
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
+node --check "$(dirname "$0")/task-collaboration-ui-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token"
