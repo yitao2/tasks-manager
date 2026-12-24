@@ -842,6 +842,7 @@ mod tests {
             },
             FakePasswordVerifier {
                 result: Ok(false),
+                dummy_result: Ok(false),
                 calls: Cell::new(0),
                 last_hash: RefCell::new(None),
                 last_password: RefCell::new(Vec::new()),
