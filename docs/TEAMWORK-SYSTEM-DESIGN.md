@@ -181,6 +181,13 @@ TeamWork 是一个面向单一公司的内部团队任务管理与工作进度�
 
 一个任务只有一个主要负责人。其他参与者通过 `task_collaborators` 关联，避免多负责人导致归属和统计口径不清。
 
+任务参与者通过 `task_collaborators` 获得任务级参与角色，不改变主要负责人归属，也不授予团队/项目 RBAC 角色：
+
+- `collaborator`：可读取任务与历史，并提交进展、执行开始/阻塞/解除阻塞等普通状态流转；不能编辑任务字段、改派负责人、取消、提交验收或 reopen。
+- `observer`：只读查看任务与历史。
+- 两种参与角色都必须满足有效团队成员关系；项目任务还必须满足有效项目成员关系。被移出对应 Scope 后，协作关系与审计在同一事务撤销；重新加入不会恢复旧协作权限。
+- 前端按角色显示操作只是交互约束；所有写请求仍由服务端 TaskPolicy/RBAC 再次授权。
+
 任务允许不属于项目。日常工作和临时事务不必为了创建任务而新建项目。
 
 ### 4.2 任务来源
@@ -405,7 +412,8 @@ WHERE id = ? AND version = ?;
 **task_collaborators**
 
 - `id`, `task_id`, `user_id`, `role`, `created_at`
-- 对 `(task_id, user_id)` 建唯一约束。
+- `role` 仅允许 `collaborator` / `observer`；对 `(task_id, user_id)` 建唯一约束。
+- 团队/项目成员关系失效时，migration 0022 在同事务撤销关联并追加不可变审计。
 
 **task_updates**
 
