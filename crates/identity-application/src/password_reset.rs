@@ -127,9 +127,7 @@ where
         if !context.actor_allowed {
             return Err(PasswordResetError::Forbidden);
         }
-        let target = context
-            .target
-            .ok_or(PasswordResetError::TargetNotFound)?;
+        let target = context.target.ok_or(PasswordResetError::TargetNotFound)?;
         if target.user_id != target_user_id || target.auth_version < 0 {
             return Err(PasswordResetError::StorageUnavailable);
         }
@@ -281,8 +279,8 @@ mod tests {
                 fail: false,
             },
         );
-        let result = block_on(service.reset_password(9, 42, 2_000))
-            .expect("有权管理员应能重置非归档账号");
+        let result =
+            block_on(service.reset_password(9, 42, 2_000)).expect("有权管理员应能重置非归档账号");
         assert_eq!(result.user_id, 42);
         assert_eq!(result.initial_password, "one-time-reset-password");
         assert_eq!(service.repository.context_calls.get(), 1);
