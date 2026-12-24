@@ -7,6 +7,12 @@ state_dir="$(mktemp -d)"
 log_file="$(mktemp)"
 home_file="$(mktemp)"
 
+headers_asset_file=".topcoat-cloudflare/dist/public/_headers"
+if [[ ! -s "$headers_asset_file" ]]; then
+  echo "Topcoat build did not copy the static asset security headers into the deployed Assets directory: $headers_asset_file" >&2
+  exit 1
+fi
+
 bash -n "$0"
 node --check "$(dirname "$0")/../src/assets/tasks.js"
 
@@ -926,8 +932,10 @@ assert_static_security_headers() {
     'Permissions-Policy: camera=(), microphone=(), geolocation=()' \
     'Cross-Origin-Opener-Policy: same-origin' \
     'Cross-Origin-Resource-Policy: same-origin'; do
-    if ! grep -Fqi "$expected" "$headers_file"; then
-      echo "$context missing security header: $expected" >&2
+    local header_count
+    header_count="$(tr -d '\\r' < "$headers_file" | grep -Ficx "$expected" || true)"
+    if [[ "$header_count" != "1" ]]; then
+      echo "$context expected exactly one $expected header, received $header_count exact matches." >&2
       cat "$headers_file" >&2
       exit 1
     fi
