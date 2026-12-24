@@ -91,6 +91,9 @@
 - [ ] D1 多表关联不存在重复行、历史 inactive 成员关系/已撤销角色能正确展示；账号不属于任何团队/项目时返回空数组。
 - [ ] 管理员目录“查看详情”展开/收起、切换不同账号详情、并发请求失败恢复和页面刷新后不缓存敏感资料。
 - [ ] 团队管理者的 team Scope `user:read:team` 不得因此读取全公司账号详情或邮箱。
+- [ ] 管理者 `GET /api/manager/users/{id}?team_id=...`：只能读取操作者在该团队的直属 active 下级；同团队但非直属、其他团队下级、inactive/archived target、已移除 actor membership 或撤销权限均拒绝。
+- [ ] 管理者详情只返回当前团队/该团队项目的成员关系和角色，不返回 email、global role、其他团队/项目关系；篡改 team_id 不得扩大范围。
+- [ ] 管理者目录切换 Team Scope、展开/收起和快速切换账号时，详情请求使用当前 team_id，旧请求完成不能覆盖新 Scope 内容。
 
 ### ACCOUNT-CREATE：完整账号创建与首次登录
 
