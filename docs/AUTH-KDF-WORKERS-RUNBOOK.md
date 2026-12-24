@@ -98,7 +98,7 @@ Workers Logs 的时间字段会向下取整到整数毫秒；低于 1 ms 的 CPU
 - workers.dev public URL behavior: https://developers.cloudflare.com/workers/configuration/routing/workers-dev/
 ## 8. 本次授权执行准备（2026-12-18）
 
-- 用户已明确授权对当前 `feature/task-lifecycle-api` 分支上的认证 Benchmark POC 执行一次 Wrangler Remote Dev 验证。
+- 用户已于 2026-12-18 明确授权一次性认证 Benchmark POC Wrangler Remote Dev 验证。原 `feature/task-lifecycle-api` 已合入 `main`；当前执行必须选择 `main`，不得使用已收敛旧分支。
 - 已将远程验证任务并入现有手动工作流 `.github/workflows/teamwork-poc.yml`。远程任务已并入现有 `.github/workflows/teamwork-poc.yml` 的手动工作流；只有显式设置 `confirm_remote_test=true` 才会运行，且必须保持 `confirm_deploy=false`。
 - 工作流先检查 `workers_dev=false`、`preview_urls=false`，并拒绝任何 D1/KV/R2/Durable Objects 绑定；只构建 `poc/auth-benchmark`，只使用源码内合成密码与 salt。
 - 工作流启动 `wrangler dev --remote`，分别为 Argon2id、scrypt、PBKDF2-WebCrypto 启动独立临时 Remote Dev 会话，以首个 KDF 请求作为冷启动样本，再执行并发度 1/2/5/10 的请求采样，停止 Wrangler 进程后再查询 Cloudflare Analytics。
@@ -106,3 +106,12 @@ Workers Logs 的时间字段会向下取整到整数毫秒；低于 1 ms 的 CPU
 - Wrangler 所需 Secret：`CLOUDFLARE_REMOTE_TEST_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。必须单独创建 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` Secret，Token 只授予 `Workers Scripts:Edit` 与 `Account Analytics:Read`，分别供 Wrangler Remote Dev 和 GraphQL Analytics 查询使用。不要复用已有生产/Phase 0 部署 Token；不得授予 D1/KV/R2 权限。
 - 远程执行前仍需在 GitHub Actions 手动启动本工作流并勾选 `confirm_remote_test`。此步骤仅启动已获授权的一次性测试，不代表生产部署授权。
 - 当前状态：工作流已提交；尚未启动远程会话、尚未产生 Cloudflare CPU/内存测量结果。
+
+
+## 2026-12-24 当前执行入口与授权范围校准
+
+- 本次一次性授权仍仅覆盖合成 KDF Remote Dev benchmark；没有授权 D1、KV、R2、生产 Worker、workers.dev、Preview URL、自定义域名、route 或付费资源。
+- GitHub Actions 操作路径：打开仓库 Actions → 选择 **TeamWork - Rust Worker and D1 POC** → Run workflow → Branch 选择 `main` → `confirm_remote_test` 勾选 `true` → `confirm_deploy` 保持 `false` → Run workflow。
+- 所需仓库 Actions Secrets：`CLOUDFLARE_REMOTE_TEST_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。Token 仅允许 Workers Scripts:Edit 与 Account Analytics:Read，不授予 D1/KV/R2；不要复用生产部署 Token。
+- 工作流在远程执行前会校验 secrets、关闭 workers.dev/Preview、拒绝任何持久化资源 binding；如果校验不通过立即停止，不尝试替代部署方式。
+- 当前尚未启动 workflow_dispatch；GitHub 当前连接只支持读取 Actions 状态，无法代替仓库所有者点击手动 Run workflow。实际执行仍未完成，远程 CPU/memory 结果保持“未测量”。

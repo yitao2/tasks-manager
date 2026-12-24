@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-18
-> 状态：候选算法 POC 与远程验证 Runbook 已存在；远程执行尚未获授权
+> 状态：候选算法 POC 与远程验证 Runbook 已存在；用户已于 2026-12-18 授权一次性合成 Remote Dev 验证，但截至 2026-12-24 尚未执行
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据
@@ -60,3 +60,12 @@
 - Cloudflare Workers Web Crypto：https://developers.cloudflare.com/workers/runtime-apis/web-crypto/
 - Cloudflare Node.js crypto compatibility：https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/
 - OWASP Password Storage Cheat Sheet：https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+
+
+## 2026-12-24 授权状态校准
+
+- 2026-12-18 已取得一次性 Cloudflare Wrangler Remote Dev 合成 KDF benchmark 授权，范围仅限 `poc/auth-benchmark`，不连接业务 D1/KV/R2，不处理真实用户数据，不部署生产 Worker，不打开 workers.dev/Preview/自定义域名。
+- 由于原长期开发分支已经合入 `main`，后续手动运行时必须选择 `main`，不得选择已收敛的旧开发分支。
+- 当前尚无 Cloudflare CPU、Wall Time、V8/Wasm memory、Error 1102 或并发测量数据；本地 Node/Wasm 结果不能替代远程测量。
+- GitHub Actions 远程任务由 `.github/workflows/teamwork-poc.yml` 手动触发：`confirm_remote_test=true` 且 `confirm_deploy=false`。所需 secrets 为 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`；若 secrets 未准备齐，工作流应 fail closed。
+- 本次 GitHub 连接不提供 workflow_dispatch 写操作，因此实际启动需要在 GitHub Actions 页面由仓库所有者手动点击。该界面动作是已授权的同一一次性 benchmark，不扩大为部署授权。

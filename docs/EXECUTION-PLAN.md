@@ -1308,3 +1308,10 @@ Commit message：
 - 新增 FAQ/Incident Runbook 草稿，并纳入文档索引；它与管理员/员工手册共同构成 M5 文档初稿。
 - Runbook 明确事故分级、排障证据、凭据/PII 保护、Worker/D1/migration/备份恢复操作边界、远程单次授权和关闭标准。
 - 未执行生产恢复或部署演练；未来必须在真实生产流程获批后补齐演练记录再转正式版。
+
+
+## 2026-12-24 KDF Remote Dev 授权与执行入口同步
+
+- KDF Plan 与 Runbook 已统一为：用户于 2026-12-18 授权一次性合成 Remote Dev benchmark，截至当前尚未运行。
+- 原 feature 分支已合并，Actions 手动执行必须选择 `main`；只设置 `confirm_remote_test=true`、`confirm_deploy=false`，并确认两个专用 Secrets。
+- 当前连接不能执行 workflow_dispatch；不代替用户触发，不尝试其他远程方式。BLK-001/013 继续开放，真实 CPU/memory/concurrency 未测量。

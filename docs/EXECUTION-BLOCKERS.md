@@ -788,3 +788,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Core Run `51510450298` 成功（SHA `ffa9ddc14fb6abe666c9d31a64c20ffab905f268`）；Worker Run `51509810306` 仍在执行 SSR/browser smoke，16 个步骤成功、尚无失败结论；最新 Worker Run `51510673590`（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）待队列执行。
 - 账号资料 PATCH 的 SQL 已修复文本标志比较和显式 NULL 邮箱清除，SQLite regression 按真实 D1 Text/Null bindings 验证；当前 Worker E2E 会检验显示名修改、邮箱设置/清除、成员越权拒绝和 account.updated 审计过滤/CSV 导出。
 - BLK-024/025/032 已关闭；BLK-036 实现完成待 Worker；BLK-001/013、BLK-004、BLK-016、BLK-031、BLK-035 仍开放或待决策/授权。
+
+
+## 2026-12-24 BLK-001 / BLK-013 Remote Dev 一次性授权执行准备
+
+- 用户于 2026-12-18 已授权一次性 Cloudflare Remote Dev 合成 KDF benchmark；该授权不包含生产部署、远程 D1/KV/R2、公开路由或付费资源。
+- 当前执行方案已并入 `.github/workflows/teamwork-poc.yml`，需在 GitHub Actions 手动选择 `main`，设置 `confirm_remote_test=true`、`confirm_deploy=false`。需要 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` 两个仓库 Secret。
+- 当前连接没有 workflow_dispatch 操作，尚未启动；应由仓库所有者按 `AUTH-KDF-WORKERS-RUNBOOK.md` 操作。结果产生之前，远程 CPU/内存/并发保持未测量，BLK-001/013 不得关闭。
