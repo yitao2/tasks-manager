@@ -144,7 +144,7 @@ where
 
     /// 为已通过 ChangePassword Session 认证的用户修改密码。
     ///
-    /// 方法本身不接受客户端 actor；调用方必须传入 Session 中的可信用户 ID。
+    /// 方法本身不接受客户端身份；调用方必须传入已验证 Session 中的用户 ID 和 Session ID。
     /// 成功后旧 Session 全部撤销，客户端必须重新登录。
     pub async fn change_password(
         &self,
@@ -435,6 +435,7 @@ mod tests {
                 result: Ok(()),
                 calls: Cell::new(0),
                 last_user: Cell::new(0),
+                last_session: Cell::new(0),
                 last_version: Cell::new(0),
                 last_hash: RefCell::new(None),
             },
@@ -469,6 +470,7 @@ mod tests {
                 result: Ok(()),
                 calls: Cell::new(0),
                 last_user: Cell::new(0),
+                last_session: Cell::new(0),
                 last_version: Cell::new(0),
                 last_hash: RefCell::new(None),
             },
@@ -476,7 +478,7 @@ mod tests {
         let mut invalid = request();
         invalid.new_password.clear();
         assert_eq!(
-            block_on(service.change_password(7, invalid)),
+            block_on(service.change_password(7, 11, invalid)),
             Err(PasswordChangeError::InvalidRequest)
         );
         assert_eq!(service.credential_repository.calls.get(), 0);
@@ -505,6 +507,7 @@ mod tests {
                 result: Err(PasswordChangeRepositoryError::Conflict),
                 calls: Cell::new(0),
                 last_user: Cell::new(0),
+                last_session: Cell::new(0),
                 last_version: Cell::new(0),
                 last_hash: RefCell::new(None),
             },
