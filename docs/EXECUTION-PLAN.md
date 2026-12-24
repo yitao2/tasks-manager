@@ -1113,8 +1113,8 @@ Commit message：
 **下一队列（按依赖顺序执行）**
 
 1. **主线收敛已完成**：PR #1 已于 2026-12-24 合并到 `main`，合并提交为 `82299f6052890515dd7948fa11667a508f2dd4e0`。普通产品开发持续直接在 `main` 进行；旧开发分支不再作为开发入口。
-2. **当前主线验收**：最新产品/浏览器 smoke SHA 为 d9311184f1d2a1d392a521054fabee78567d5551。Product Core Run 51509248522 已通过；Worker Run 51508251317 正在对 c182b4cde4cc4a52bd6c1329893b8c8037086be8 执行，已通过 Rustfmt、Wasm Build/Clippy、Playwright 安装、Age 加密及 Age + Wrangler local D1 往返和本地恢复脚本，当前处于 Topcoat Worker artifact build；针对最新 SHA 的 Worker Run 51509248517 已排队，需等前序串行任务结束。不得将旧 SHA 的结果冒充最新 Worker 通过。
-3. **BLK-036 实现已完成，等待 Worker 最终验证**：空白用户名与损坏哈希 dummy verification、Session Conflict/Unavailable 分类已修复，Rustfmt handoff 和 Product Core 通过；当前 Worker 正在验证。Worker 通过后关闭 BLK-036，再接正式登录路由。
+2. **当前主线验收**：当前 main HEAD 为 `2b3980215e91387c5f7b63d4240de8771a640bf4`。Product Core Run `51510450298`（SHA `ffa9ddc14fb6abe666c9d31a64c20ffab905f268`）成功；后续 main 仅有 README/文档和 CI 标记文件变化。旧 Worker Run `51509810306`（SHA `97207539dad3d3ebfa47327182e9dd0de46ed6d8`）正在执行 SSR/browser smoke，16 个步骤已成功，尚未结束；当前代码树 Worker Run `51510673590`（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）已排队。40 分钟 job timeout 已配置，完整 Worker/Chromium/D1/migration 验收通过前，不标记当前代码树 Worker 全量通过。
+3. **BLK-036 实现已完成，等待 Worker 最终验证**：空白用户名与损坏哈希 dummy verification、Session Conflict/Unavailable 分类已修复，Rustfmt handoff 和 Product Core 通过；旧 Worker 正在执行 SSR/browser smoke，当前代码树 Worker 排队。Worker 通过后关闭 BLK-036，再接正式登录路由。
 4. **继续认证闭环，但不绕过 KDF 门禁**：实现生产 PasswordVerifier/KDF 前，先完成 Workers Free 单次授权 benchmark 与实际资源测量，不降低安全参数；登录 API、首次/强制改密、密码重置 API 和真实登录 UI 在验证完成前保持关闭。
 5. **并行推进非阻塞工作**：管理员账号资料 PATCH/UI 已接入，D1 文本标志比较的 409 已修复并由 Core SQLite 回归通过；浏览器 E2E 验证 profile 更新、邮箱清除、普通成员 403、account.updated 审计筛选与 CSV 导出。账号禁用/启用和 UI 显隐统一使用 user:disable:all；系统设置只读权限 E2E 已加入。BLK-024/025 与 BLK-032 已关闭。最新 Worker 浏览器回归仍待完整运行。
 6. **生产操作继续独立授权**：远程 KDF、远程 D1 migration/export/restore、生产部署、公网入口及生产灾备演练均不得由代码合并或 CI 通过替代授权。
@@ -1263,3 +1263,11 @@ Commit message：
 - README 当前阶段改为 V1 核心业务已接入、正在安全/可靠性与交付验收；明确生产认证、业务时区口径、生产容量/灾备和员工试用仍未完成。
 - README 不再宣称未经当前复核的 Cloudflare Build 开关状态；生产部署和公网访问边界按当前授权规则描述。
 - Phase 0 Cloudflare 状态文档降为 2026-12-18 历史快照；文档索引的“当前执行状态”改为直接指向执行计划。
+
+
+## 2026-12-24 当前 CI 队列校准
+
+- Product Core Run `51510450298` 已通过（SHA `ffa9ddc14fb6abe666c9d31a64c20ffab905f268`）。最新 main `2b3980215e91387c5f7b63d4240de8771a640bf4` 在其后仅包含 README/文档与 CI 状态记录变化。
+- Worker Run `51509810306`（SHA `97207539dad3d3ebfa47327182e9dd0de46ed6d8`）仍在执行 SSR/browser smoke，16 个步骤成功，当前无失败结论。
+- Worker Run `51510673590`（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）已排队，包含邮箱 SQL NULL 清除修复和完整审计动作筛选 E2E；完成前不关闭 Worker 端到端门禁。
+- Core 超时 20 分钟、Worker 超时 40 分钟；普通 push 不自动执行完整 Core/Worker，使用 `workflow_dispatch` 或显式 marker 文件触发；Rustfmt handoff 仍自动派发。

@@ -17,6 +17,18 @@
 
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
+## 当前执行状态（2026-12-24，优先于下方历史记录）
+
+- **唯一日常开发主线：** `main`。长期开发 PR #1 已于 2026-12-24 合并，merge commit 为 `82299f6052890515dd7948fa11667a508f2dd4e0`。普通功能直接在 `main` 开发；高风险认证/密码学、破坏性迁移和远程操作才使用短生命周期分支。
+- **当前产品阶段：** 核心业务能力已接入，处于认证安全、浏览器集成、数据一致性和交付验收阶段；不能视为已完成员工试用或生产发布。
+- **最新主线：** `2b3980215e91387c5f7b63d4240de8771a640bf4`。该 SHA 包含 README 阶段说明更新；产品代码最近一次完整 Core 成功记录为 Product Core Run `51510450298`（SHA `ffa9ddc14fb6abe666c9d31a64c20ffab905f268`），随后主线变化为 README/文档和 CI 触发标记，不改变 Rust/Worker 业务代码。
+- **Worker 验收：** Worker Run `51509810306`（SHA `97207539dad3d3ebfa47327182e9dd0de46ed6d8`）正在执行浏览器 SSR smoke；最新主线 Worker Run `51510673590` 已排队，尚无 job。最新代码仍未取得完整 Worker/Chromium/D1/migration 验收结果。
+- **登录安全：** BLK-036 三项应用层边界修复已完成 Rustfmt 和 Core 测试；待最新 Worker 全量验证后关闭。生产 KDF 和真实登录 HTTP 路由仍未完成，认证入口保持关闭。
+- **管理后台：** 管理员账号资料 PATCH、编辑 UI、专用禁用权限、完整审计动作筛选和只读系统设置回归已接入。邮箱显式清除的 SQL 已修复为允许真实 D1 `NULL` 绑定，SQLite 回归同时覆盖 `NULL` 与空字符串；最新 Worker 待验证。
+- **已完成的历史阻塞项：** BLK-024（mine_only）、BLK-025（priority）和 BLK-032（due-date range）已关闭，不得再计入未实现功能。
+- **仍需用户决策/授权：** BLK-016（公司业务时区与趋势口径）、BLK-035（账号归档策略）；Workers Free 生产 KDF benchmark、远程 D1、生产部署和公网入口仍按单次授权边界执行。
+- **历史记录说明：** 本文件下方带日期的执行记录用于保留当时决策和证据；若其描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节与最新执行队列为准，不要将历史快照当作当前状态。
+
 ---
 
 ## 1. 产品目标与交付边界
@@ -1262,7 +1274,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 本项未修改 Rust 源码，未声称上述修正已完成；需补应用层回归测试，并在具备 Rust 2024 工具链的工作环境先执行 `cargo fmt --all`，再执行 Core/Worker CI。完成前不接入可实际签发 Session 的公开登录 route。
 
 
-### 10.79 2026-12-24 管理员账号资料 PATCH 语义补齐
+### 10.81 2026-12-24 管理员账号资料 PATCH 语义补齐
 
 - 将已验收的管理员资料 SQL 从“display_name/email 必须同时提供”调整为真正 PATCH 语义：未提供字段保持原值；仅修改 display_name 或 email 皆可；提交 `email: ""` 可清除邮箱。
 - 数据库仍重新校验 active system_admin、`user:update:all`、目标账号非 archived、显示名称长度/非空、邮箱长度与唯一索引；更新与 `account.updated` 审计仍在同一 D1 Batch。
@@ -1348,3 +1360,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 明确列出 M1 生产认证闭环、M3 公司统计口径、M4 生产资源/容量/异地灾备、M5 内部员工试用尚未完成的边界。
 - `docs/PHASE-0-CURRENT-STATUS.md` 已标记为 2026-12-18 Cloudflare 远程状态历史快照，并指向当前产品计划、执行计划与阻塞台账；不再用旧快照充当当前项目状态。
 - 当前基线提交 `bb18b4e9eb4ef8ce467992b7692716a5e29c5036` 的 Product Core #472 已通过；Product Worker #508 已排队，新的 100 用户 × 4 只读 API 本地负载 smoke 尚未执行完成。
+
+## 2026-12-24 邮箱显式清除 D1 NULL 绑定修复
+
+- 浏览器 E2E 的清除邮箱步骤使用 `D1Type::Null`；此前 SQL 的 `length(?4) <= 320` 在 `?4 = NULL` 时返回 SQL NULL，导致 guarded UPDATE 不命中并返回 409。
+- 已在 `auth_admin_account_profile_update.sql` 增加 `?4 IS NULL OR length(?4) <= 320`，允许显式 NULL 清除；字段标志继续显式 CAST 为 INTEGER。
+- `test_missing_email_preserves_value_and_explicit_null_or_empty_email_clears_it` 同时覆盖 SQL NULL 和空字符串清除，模拟真实 Worker D1 参数类型。
+- 当前主线 SHA `2b3980215e91387c5f7b63d4240de8771a640bf4` 包含该修复；对应最新 Worker Run `51510673590` 尚排队。旧 Worker Run `51509810306` 正在对较早 SHA 执行 SSR/browser smoke，不能替代本修复的验证。

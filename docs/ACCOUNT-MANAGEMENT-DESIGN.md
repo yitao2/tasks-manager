@@ -333,3 +333,10 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 - 测试夹具已改用相同文本参数，确保不再用 Python integer 测试替代真实 Worker 绑定。审计 SQL 对标志显式转换为 INTEGER，requested_fields metadata 保留 JSON number。
 - Browser smoke 会在 PATCH 失败时输出响应错误体；同时通过 account.updated 列表过滤与 CSV 下载验证资料更新事件完整可检索且不泄露 PII。
 - Product Core 已对修复 SQL 测试通过；最终 Worker/Chromium 结果仍待最新主线 run 完成。
+
+## 2026-12-24 账号资料 PATCH 最终 SQL 边界校准
+
+- D1 资料更新字段标志由 Worker 以 Text `"1"/"0"` 绑定，SQL 必须 CAST 为 INTEGER；测试也使用相同文本绑定。
+- 显式清除邮箱时 Worker 传 SQL NULL。长度保护条件已加入 `?4 IS NULL OR length(?4) <= 320`，否则 NULL 会使 WHERE 条件变为 UNKNOWN 并导致更新 0 行。
+- 回归同时覆盖缺省邮箱保留、NULL 清除、空字符串清除、邮箱唯一冲突、审计失败原子回滚；审计 `requested_fields` 的 JSON 标志继续转换为 numeric values，不包含 PII。
+- 当前 Worker 完整浏览器验收待 Run `51510673590`，不得把 Core SQL 回归单独视为完整 UI 通过。

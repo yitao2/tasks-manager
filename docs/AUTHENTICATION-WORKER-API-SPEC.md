@@ -254,3 +254,10 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - BLK-036 三项登录边界修正已经实现：空白用户名来源限流后 dummy verification；损坏 stored hash 执行 dummy KDF，dummy runtime unavailable fail closed；Session issue Conflict 与基础设施错误分类保留区分。Rustfmt/Core 已通过，最新 Worker 尚待完成。
 - 管理员资料 PATCH 后端使用 D1 Text 字段标志 "1"/"0"。首次浏览器 E2E 发现 SQLite SQL 将文本标志与整数常量直接比较，guarded UPDATE 未命中并返回 409。SQL 现使用 CAST，D1 audit metadata 标志亦 CAST 为数值；SQLite 测试按实际 Worker 文本绑定执行。
 - Product Core Run 51508251191 与最新 SHA Core Run 51509248522 成功；当前 Worker/browser E2E 仍待 Run 51508251317 和排队的 51509248517 完成。真实认证路由和生产 KDF 门禁仍未解除。
+
+## 当前认证实现状态（2026-12-24）
+
+- BLK-036 三项应用层边界修复已实现并通过 Rustfmt/Core：空白用户名 dummy verification、损坏哈希 dummy KDF、Session Conflict/Unavailable 分类。
+- 账号资料 PATCH 另有 D1 类型修复：Worker 文本标志转整数，显式 NULL 邮箱清除允许 `?4 IS NULL`；SQLite regression 覆盖文本 flag、NULL 和空字符串绑定。
+- 当前 main HEAD `2b3980215e91387c5f7b63d4240de8771a640bf4`。Product Core Run `51510450298` 成功；旧 Worker Run `51509810306` 正在做更早 SHA 的 SSR/browser smoke，最新 Worker Run `51510673590`（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）排队中。
+- 正式 `POST /api/auth/login`、生产 PasswordVerifier/KDF、首次/强制改密、密码重置 HTTP API 和真实登录 UI 均未完成。当前不开放登录；Workers Remote KDF、远程 D1 和生产部署仍按单次授权执行。

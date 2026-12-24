@@ -733,14 +733,14 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 不涉及远程 KDF、远程 D1、Worker 部署或公网开放；这些操作仍需对应单次授权。PR #1 继续保持 Open + Draft。
 
 
-### BLK-036：登录应用层边界与错误映射修正（B2，技术项）
+### BLK-036：登录应用层边界与错误映射修正（实现完成，待最新 Worker 验收）
 
-- **现状 A：空用户名错误分类**。当用户名经 trim/lowercase 后为空时，`LoginService` 仍调用账号限流；`D1LoginRepository` 的 HMAC digest 拒绝空 identity，应用层将其映射为 `StorageUnavailable`。预期应为来源限流后执行 dummy verification，返回统一认证失败，不返回 503。
-- **现状 B：损坏哈希时序差异**。真实凭据行的 `PasswordVerifier` 若返回 `InvalidEncoding`，当前 `LoginService` 直接返回认证失败，没有调用 stored_hash=None 的 dummy verifier；相较未知账号路径可能产生可观察时序差异。
-- **现状 C：Session 冲突错误丢失**。`D1LoginSessionIssuer` 将 `start_and_persist_session` 的所有错误都转换为 `LoginSessionIssueError::Unavailable`，包括 Session insert 因账号状态或 auth_version 已变化而产生的 Conflict。应区分 Conflict（对外统一认证失败）与 D1/Token/Cookie 运行时故障（服务不可用）。
-- **推荐修复**：增加三组应用层/适配器回归；空 username 和无效 hash 必须验证 dummy verifier 调用次数及 Session 不签发；Session Conflict 必须映射到 `AuthenticationFailed`，基础设施错误映射到 `StorageUnavailable`。
-- **解除条件**：Rustfmt、Core 单测/Clippy、Worker Wasm build/Clippy 通过；完成后才继续登录 HTTP route。该项不需要用户选择方案，不阻塞无关工作；当前无本地 cargo/rustfmt 工具链，因此暂不修改 Rust 文件。
-
+- **A：空白用户名**：已改为来源限流后执行 dummy verification，返回统一 AuthenticationFailed；不会再进入空账号 HMAC bucket 并错误映射为 503。
+- **B：损坏哈希**：PasswordVerifier 返回 InvalidEncoding 时会额外执行 dummy KDF；dummy runtime 不可用时 fail closed 为 StorageUnavailable；补充调用次数、无 Session 签发和 runtime unavailable 回归。
+- **C：Session 冲突分类**：D1 Session issue adapter 保留 SessionIssueError::Conflict，统一映射为认证失败；Token/Cookie/D1 runtime failures 仍为服务不可用。Cookie 清理失败按基础设施故障处理。
+- **实现证据**：Rustfmt handoff #22 成功，Runner 执行了 `cargo fmt --all` 与格式检查；Product Core #458 及之后的 Core #444?/ #? 对应当前源代码均成功。准确最新 Core 记录见本文件末尾状态区和 Actions。
+- **当前状态**：修复已进入 main，应用层测试和 Core tests/Clippy 已通过；Worker Wasm/SSR/Chromium/D1 全量验证仍待当前串行任务完成。Worker 通过后关闭 BLK-036。
+- **边界**：正式 POST /api/auth/login、生产 PasswordVerifier/KDF、首次/强制改密、管理员密码重置和真实登录 UI 仍未闭环。不得以 BLK-036 修复作为开放登录入口的依据。
 
 ## 2026-12-24 主线切换后的状态校准
 
@@ -781,3 +781,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Core Run 51508251191（SHA c182b4cde4cc4a52bd6c1329893b8c8037086be8）成功，覆盖新增文本参数 SQL 回归；Product Core Run 51509248522（最新 SHA d9311184f1d2a1d392a521054fabee78567d5551）亦成功。
 - Worker Run 51508251317 正在对前一 SHA 执行 Topcoat artifact build；最新 SHA Worker Run 51509248517 pending。浏览器 E2E 新增 account.updated 列表筛选和 CSV 导出，等待当前 Worker 全量执行。
 - 在最新 Worker 完成前，管理员资料 API/UI、完整 audit action selector、只读系统设置及 BLK-036 都保留实现已进入 main、Worker 端到端待验收的状态。
+
+## 2026-12-24 当前主线验收状态补充
+
+- 当前 main HEAD：`2b3980215e91387c5f7b63d4240de8771a640bf4`。
+- Product Core Run `51510450298` 成功（SHA `ffa9ddc14fb6abe666c9d31a64c20ffab905f268`）；Worker Run `51509810306` 仍在执行 SSR/browser smoke，16 个步骤成功、尚无失败结论；最新 Worker Run `51510673590`（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）待队列执行。
+- 账号资料 PATCH 的 SQL 已修复文本标志比较和显式 NULL 邮箱清除，SQLite regression 按真实 D1 Text/Null bindings 验证；当前 Worker E2E 会检验显示名修改、邮箱设置/清除、成员越权拒绝和 account.updated 审计过滤/CSV 导出。
+- BLK-024/025/032 已关闭；BLK-036 实现完成待 Worker；BLK-001/013、BLK-004、BLK-016、BLK-031、BLK-035 仍开放或待决策/授权。
