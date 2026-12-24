@@ -1,0 +1,7 @@
+diff --git a/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs b/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
+--- a/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
++++ b/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
+@@ -148,2 +148,3 @@
+         let mut output = [0_u8; N];
++        // 长度已按 N * 2 校验；仍拒绝残余字节，避免后续调整时静默忽略尾部。
+         let (pairs, remainder) = bytes.as_chunks::<2>();
