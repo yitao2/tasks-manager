@@ -1,3 +1,5 @@
-product-core: verify session-bound password change application service and identity migrations
-tests: assert the authenticated Session ID is carried into credential update and stale/revoked/expired sessions are rejected
-source: ef5a7c75f79f375df6dad1ee45b4513a899c021d
+product-core: verify password change application service with session-bound atomic mutation
+tests: invalid session ID rejected before lookup; wrong password never hashes; expected auth_version and authenticated session ID are passed to atomic repository
+sql: password change guarded update requires exact active unexpired session owned by the user with matching auth_version
+source: 5a59d98fc05eef42c6c33adf91c8681c02d3f559
+manual validation: current mainline password-change transaction and session race regression
