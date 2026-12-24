@@ -3434,7 +3434,7 @@ if (adminManagement) {
         if (canViewDetail) {
           const button = document.createElement("button");
           button.type = "button";
-          button.className = "directory-action";
+          button.className = "directory-action account-detail-open-button";
           button.textContent = "查看详情";
           button.addEventListener("click", () => {
             void toggleAccountDetail(user, row, button);
@@ -3520,7 +3520,12 @@ if (adminManagement) {
       button.textContent = "查看详情";
       return;
     }
-    for (const row of body.querySelectorAll(".account-detail-row")) row.remove();
+    for (const row of body.querySelectorAll(".account-detail-row")) {
+      const previous = row.previousElementSibling;
+      const previousButton = previous?.querySelector(".account-detail-open-button");
+      if (previousButton) previousButton.textContent = "查看详情";
+      row.remove();
+    }
 
     const detailRow = document.createElement("tr");
     detailRow.className = "account-detail-row";
