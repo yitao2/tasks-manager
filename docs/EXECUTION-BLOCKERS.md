@@ -713,3 +713,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 推荐方案 A（终态归档）：只允许先禁用再归档；原子递增 `auth_version`、撤销全部 Session、停用该用户的全部团队/项目成员关系、撤销其 Team/Project Scope 角色及代理授权；保留 manager_id、任务创建/负责人/事件和审计历史用于追溯；归档前要求管理员先为仍 active 的直属下级重新指定直属上级；不得归档最后一个 active system_admin；归档不可恢复。
 - 备选方案 B（仅账号封存）：只将用户标记 archived 并撤销 Session，保留历史成员/角色/代理行；所有授权查询必须统一排除 archived 用户。此方案改动较少，但留下大量 active 关联行，后续恢复/统计/管理边界更复杂，不推荐。
 - 需要产品确认：采用 A，还是 B。该决策只阻塞用户归档 API / UI 和相关迁移，不阻塞登录 KDF、首次改密、密码重置、账号创建等其他工作。
+
+
+## 2026-12-24 Session 签发数据层进展
+
+- Migration 0019 已新增 `session.created` 审计动作并保护为 append-only；Session D1 insert/audit queries 已有独立 SQLite 回归。
+- SQL primitives 尚未接入 Session issue application port、D1 Adapter 或登录 route；生产 KDF/Token 生成/Cookie 签发仍未实现。BLK-001/013 与 BLK-004 不关闭。
+- 另有并行 migration 0018 `global_account_update_permission`；最新完整迁移清单为 0001–0019，共 20 个 SQL 文件。
+- 需由最新 Product Core/Worker 确认 migration 0019、Session issue query、完整 20 项 local D1 migration ledger。

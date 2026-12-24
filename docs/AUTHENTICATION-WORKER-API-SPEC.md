@@ -115,6 +115,8 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - D1 只存固定 32 字节 TokenHash；不能把原始 Token 保存在数据库或审计。
 - Session.auth_version 与创建时 users.auth_version 一致；后续 auth_version 改变立即使 Session 失效。
 - Session insert 和相应审计原子提交；Batch 任一语句失败不设置 Cookie。
+- D1 primitives 已新增：`auth_session_issue_insert.sql` 校验账号状态、expected auth_version、32-byte TokenHash 与配置提供的最大有效期；`auth_session_issue_audit.sql` 仅在前一条 insert 实际插入一行后写入 `session.created`。
+- Migration `0019_session_created_audit.sql` 已允许 `session.created` 并将其纳入 append-only 保护。当前 query 具备 SQLite 回归，但尚未接入 SessionIssue Application Port / D1 Adapter / HTTP login route。
 - Session 生命周期必须有限，并由单一配置定义绝对过期/可选空闲过期；不得创建永不过期会话。具体时间值在实现阶段以统一配置冻结，不能散落在 handler 中。
 
 ### 4.2 当前会话查询

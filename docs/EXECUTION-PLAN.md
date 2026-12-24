@@ -1144,3 +1144,12 @@ Commit message：
 - 文档索引同步更新为当前 0001–0015 / 16 个 SQL 文件。
 - 当前提交仅修改 Python 回归和 Markdown 文档，没有修改 Rust 源码。修复后的最新 SHA 必须重新取得 Worker 与 Core CI 证据；不能将 SHA 8410695 的失败 run 当作修复后的验收结果。
 - 下一步：跟踪修复 SHA 的完整 Worker 流程，若后续步骤暴露独立失败则按日志修复；之后继续认证 HMAC/限流/Session 签发和改密工作，生产 KDF/远程资源授权门禁维持不变。
+
+
+## 2026-12-24 执行记录：Session 签发持久化前置
+
+- 认证 Spec 要求 Session insert 与 session-created audit 同一 D1 Batch。当前 audit_logs 只允许 session.revoked，没有 session.created。
+- 因并行账号权限提交占用 migration 0018，Session 审计 migration 顺延为 0019；migration 0019 扩展审计 action 并恢复 migration 0013 中 8 个依赖 audit_logs 的资源/成员触发器，session.created 纳入 append-only。
+- 新增 Session insert 与审计 SQL：对 status、auth_version、TokenHash 长度、expires_at 与应用配置最大生命周期进行 guarded insert；audit 仅在 insert changes()=1 后写入。
+- 新增 SQLite 测试覆盖 active/pending、disabled/archived、stale auth_version、TokenHash 长度和重复、非法生命周期、审计失败回滚、append-only。
+- Worker CI 和全量 migration 必需集合/索引同步更新；没有 Rust 文件变更。

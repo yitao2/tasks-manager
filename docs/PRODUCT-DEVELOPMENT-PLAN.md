@@ -1212,3 +1212,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 扩展账号生命周期权限 SQLite 回归：稳定 ID/Scope/delegable、全局 grant 精确集合、团队级 deny-by-default、employee 不继承任何管理权限。
 - 全量资源生命周期测试增加 0018 必需文件，索引更新为 19 个 SQL migration。
 - 此项只补齐 RBAC 权限目录与默认授权；管理员资料更新 HTTP API/Adapter 尚未接入，不能把权限字典当成更新功能已完成。
+
+
+### 10.76 2026-12-24 Session 签发 D1 primitives 与 session.created 审计
+
+- 新增 migration `0019_session_created_audit.sql`，允许 `session.created` 并纳入 audit_logs append-only 保护；重建时保留 migration 0013/0016 的成员/Scope/归档触发器。
+- 新增 `auth_session_issue_insert.sql`：仅 active/pending 用户可签发，匹配 expected auth_version，要求 32-byte TokenHash、正有效期和应用配置提供的最大 Session lifetime。
+- 新增 `auth_session_issue_audit.sql`：只有前一条 Session insert 实际插入一行后才追加 `session.created`；审计故障须由同一 D1 Batch 回滚 Session。
+- 新增 SQLite 回归：active/pending 签发成功、disabled/archived/stale-version 拒绝、TokenHash 长度/重复、过期与最大期限限制、审计失败回滚、审计 append-only。
+- Worker CI 接入专项测试；资源生命周期测试要求 0018 全局账号资料更新权限迁移和 0019 Session 审计迁移；迁移索引更新到 0001–0019 共 20 个 SQL 文件。
+- 当前只完成 SQL 与数据库回归；尚无 SessionIssue Application Port、D1 Adapter、Token/Cookie 签发实现或 Login HTTP route，不能视为登录已实现。

@@ -92,6 +92,8 @@ jobs:
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_lifecycle_permissions_migration.py' -v
       - name: Verify password-change and administrator-reset D1 transaction queries
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_password_mutation_queries.py' -v
+      - name: Verify Session issuance and session.created D1 atomicity
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_session_issue_queries.py' -v
       - name: Verify archived project directory visibility and team cascade Scope isolation
         run: python3 -m unittest discover -s ../task-domain/tests -p 'test_organization_directory_queries.py' -v
       - name: Apply all D1 migrations to a fresh local database
