@@ -1416,3 +1416,11 @@ Commit message：
 - 正式 Worker 为 `/api/auth`、`/api/admin/users` 和 `/api/manager/users` 增加 Topcoat 8 KiB path-scoped BodyLimit；不影响其他业务 API。
 - 这与 Application/D1 层字段校验共同构成输入边界；超大 JSON 应在反序列化前由 extractor 返回 413。
 - 8 KiB 边界、413 响应、正常边界请求和路由范围隔离已加入认证集中验收清单，当前尚未执行。
+
+
+### 10.70 2026-12-24 管理员账号详情查询与 UI
+
+- 新增 `GET /api/admin/users/{user_id}`，要求 active BusinessApi Session 和全局 `user:read:all`；读取基础资料、团队/项目成员关系和角色授予/撤销历史。
+- 新增管理员账号目录“查看详情”展开/收起；仅管理员全局权限显示，团队 Scope 权限不隐式提升。
+- 详情 API 不返回 password_hash、auth_version、Session/Token、KDF 参数或一次性初始密码。
+- 详情查询关联 SQL、权限/404/脱敏、多表关系和浏览器 UI 尚未完成统一测试；逐项列入 `AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
