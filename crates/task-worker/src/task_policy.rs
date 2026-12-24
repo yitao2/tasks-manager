@@ -193,11 +193,13 @@ impl<'a> D1TaskPolicy<'a> {
         let project = optional_text(project_value.as_deref());
         let assignee_value = task.assignee_id.to_string();
         let assignee = D1Type::Text(assignee_value.as_str());
+        let task_value = task.id.to_string();
+        let task_id = D1Type::Text(task_value.as_str());
         let row = db.prepare(
-            "SELECT                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key='system:admin') AS is_admin,                 CASE WHEN ? = ? THEN 1 ELSE 0 END AS is_assignee,                 EXISTS(SELECT 1 FROM team_members tm JOIN teams t ON t.id=tm.team_id AND t.status='active' WHERE tm.team_id=? AND tm.user_id=? AND tm.status='active') AS is_team_member,                 CASE WHEN ? IS NULL THEN 1 ELSE EXISTS(SELECT 1 FROM project_members pm JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE pm.project_id=? AND pm.user_id=? AND pm.status='active') END AS is_project_member,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:update:own') AS can_update_own,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:manage') AS can_manage_team,                 CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN project_members pm ON pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE ur.user_id=? AND ur.scope_type='project' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:review') END AS can_review_project,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:reopen') AS can_reopen_team,                 CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN project_members pm ON pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE ur.user_id=? AND ur.scope_type='project' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:reopen:project') END AS can_reopen_project              FROM users u WHERE u.id=? AND u.status='active' LIMIT 1"
+            "SELECT                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND p.permission_key='system:admin') AS is_admin,                 CASE WHEN ? = ? THEN 1 ELSE 0 END AS is_assignee,                 EXISTS(SELECT 1 FROM task_collaborators tc WHERE tc.task_id=? AND tc.user_id=? AND tc.role='collaborator') AS is_collaborator,                 EXISTS(SELECT 1 FROM team_members tm JOIN teams t ON t.id=tm.team_id AND t.status='active' WHERE tm.team_id=? AND tm.user_id=? AND tm.status='active') AS is_team_member,                 CASE WHEN ? IS NULL THEN 1 ELSE EXISTS(SELECT 1 FROM project_members pm JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE pm.project_id=? AND pm.user_id=? AND pm.status='active') END AS is_project_member,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:update:own') AS can_update_own,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:manage') AS can_manage_team,                 CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN project_members pm ON pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE ur.user_id=? AND ur.scope_type='project' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:review') END AS can_review_project,                 EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type='team' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:reopen') AS can_reopen_team,                 CASE WHEN ? IS NULL THEN 0 ELSE EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN project_members pm ON pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' JOIN projects pr ON pr.id=pm.project_id AND pr.status='active' WHERE ur.user_id=? AND ur.scope_type='project' AND ur.scope_id=? AND ur.revoked_at IS NULL AND p.permission_key='task:reopen:project') END AS can_reopen_project              FROM users u WHERE u.id=? AND u.status='active' LIMIT 1"
         )
         .bind_refs([
-            &actor, &actor, &assignee, &team, &actor,
+            &actor, &actor, &assignee, &task_id, &actor, &team, &actor,
             &project, &project, &actor,
             &actor, &team, &actor, &team,
             &project, &actor, &project,
@@ -238,6 +240,7 @@ impl<'a> D1TaskPolicy<'a> {
 struct TaskAuthorizationRow {
     is_admin: i64,
     is_assignee: i64,
+    is_collaborator: i64,
     is_team_member: i64,
     is_project_member: i64,
     can_update_own: i64,
@@ -272,7 +275,14 @@ impl TaskPolicy for D1TaskPolicy<'_> {
             grants.can_update_own,
             task.project_id.is_some(),
         );
-        if is_admin || is_assignee {
+        let is_collaborator = can_collaborator_update_task(
+            task.status,
+            grants.is_collaborator,
+            grants.is_team_member,
+            grants.is_project_member,
+            task.project_id.is_some(),
+        );
+        if is_admin || is_assignee || is_collaborator {
             Ok(None)
         } else if is_manager {
             Ok(manager_delegator)
@@ -304,6 +314,13 @@ impl TaskPolicy for D1TaskPolicy<'_> {
             grants.is_team_member,
             grants.is_project_member,
             grants.can_update_own,
+            task.project_id.is_some(),
+        );
+        let is_collaborator = can_collaborator_update_task(
+            task.status,
+            grants.is_collaborator,
+            grants.is_team_member,
+            grants.is_project_member,
             task.project_id.is_some(),
         );
         let project_scope = task.project_id.map(ResourceScope::Project);
@@ -353,10 +370,16 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         let is_reopen = matches!(task.status, TaskStatus::Done | TaskStatus::Cancelled)
             && matches!(target_status, TaskStatus::Todo | TaskStatus::InProgress)
             && can_reopen;
-        if !(is_admin || is_manager || is_assignee || is_project_reviewer || is_reopen) {
+        if !(is_admin
+            || is_manager
+            || is_assignee
+            || is_collaborator
+            || is_project_reviewer
+            || is_reopen)
+        {
             return Err(TaskPolicyError::Denied);
         }
-        let delegator_id = if is_admin || is_assignee {
+        let delegator_id = if is_admin || is_assignee || is_collaborator {
             None
         } else if is_reopen {
             reopen_delegator
@@ -387,6 +410,19 @@ fn can_assignee_update_task(
         && is_assignee != 0
         && has_task_scope_membership(is_team_member, is_project_member, is_project_task)
         && can_update_own != 0
+}
+
+/// 判断显式任务协作者能否提交进展或执行普通状态流转；观察者和待验收任务保持只读。
+fn can_collaborator_update_task(
+    status: TaskStatus,
+    is_collaborator: i64,
+    is_team_member: i64,
+    is_project_member: i64,
+    is_project_task: bool,
+) -> bool {
+    status != TaskStatus::Review
+        && is_collaborator != 0
+        && has_task_scope_membership(is_team_member, is_project_member, is_project_task)
 }
 
 fn has_task_scope_membership(
@@ -508,7 +544,9 @@ fn optional_text(value: Option<&str>) -> D1Type<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{can_assignee_update_task, has_task_scope_membership};
+    use super::{
+        can_assignee_update_task, can_collaborator_update_task, has_task_scope_membership,
+    };
     use teamwork_task_domain::TaskStatus;
 
     #[test]
@@ -559,6 +597,52 @@ mod tests {
             1,
             1,
             0,
+            true,
+        ));
+    }
+
+    #[test]
+    fn collaborator_mutations_require_the_explicit_role_and_active_scope() {
+        assert!(can_collaborator_update_task(
+            TaskStatus::InProgress,
+            1,
+            1,
+            1,
+            true,
+        ));
+        assert!(!can_collaborator_update_task(
+            TaskStatus::InProgress,
+            0,
+            1,
+            1,
+            true,
+        ));
+        assert!(!can_collaborator_update_task(
+            TaskStatus::InProgress,
+            1,
+            0,
+            1,
+            true,
+        ));
+        assert!(!can_collaborator_update_task(
+            TaskStatus::InProgress,
+            1,
+            1,
+            0,
+            true,
+        ));
+        assert!(can_collaborator_update_task(
+            TaskStatus::InProgress,
+            1,
+            1,
+            0,
+            false,
+        ));
+        assert!(!can_collaborator_update_task(
+            TaskStatus::Review,
+            1,
+            1,
+            1,
             true,
         ));
     }
