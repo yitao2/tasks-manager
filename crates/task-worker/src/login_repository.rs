@@ -11,9 +11,11 @@ use worker::{
     send::{IntoSendFuture, SendWrapper},
 };
 
+use crate::identity_repository::start_and_persist_session;
 use teamwork_identity_application::login::{
     LoginCredential, LoginCredentialRepository, LoginCredentialRepositoryError,
-    LoginRateLimitRepository, LoginRateLimitRepositoryError,
+    LoginRateLimitRepository, LoginRateLimitRepositoryError, LoginSessionIssueError,
+    LoginSessionIssuer,
 };
 use teamwork_identity_domain::UserStatus;
 
@@ -255,6 +257,30 @@ impl LoginCredentialRepository for D1LoginRepository<'_> {
             force_password_reset: row.force_password_reset != 0,
             auth_version: row.auth_version,
         }))
+    }
+}
+
+/// 将登录应用服务的 SessionIssuer 端口接入已验收的 Topcoat/D1 Session 签发流程。
+pub struct D1LoginSessionIssuer<'a> {
+    cx: &'a Cx,
+}
+
+impl<'a> D1LoginSessionIssuer<'a> {
+    /// 使用当前 Worker 请求上下文创建 Session 签发适配器。
+    pub fn new(cx: &'a Cx) -> Self {
+        Self { cx }
+    }
+}
+
+impl LoginSessionIssuer for D1LoginSessionIssuer<'_> {
+    async fn issue_session(
+        &self,
+        user_id: i64,
+        expected_auth_version: i64,
+    ) -> Result<(), LoginSessionIssueError> {
+        start_and_persist_session(self.cx, user_id, expected_auth_version)
+            .await
+            .map_err(|_| LoginSessionIssueError::Unavailable)
     }
 }
 
