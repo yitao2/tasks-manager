@@ -6,3 +6,4 @@ backup-restore: real Age encryption plus isolated Wrangler local D1 export/resto
 database: apply every migration to a fresh local D1 database and verify migration ledger
 source: 22d8b450cc45659df42016c88491adfc26186a69
 manual validation trigger: latest mainline task collaborator API/UI and RBAC audit regression
+manual validation trigger: verify task field edit and collaborator query/add/remove RBAC UI API D1 audit smoke
