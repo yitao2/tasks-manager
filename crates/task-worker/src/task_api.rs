@@ -629,11 +629,15 @@ pub async fn add_task_collaborator(
     let metadata = D1Type::Text(metadata_value.as_str());
     let summary = D1Type::Text(summary_value);
     let audit_time = D1Type::Text(created_value.as_str());
+    let team_value = task.team_id.to_string();
+    let project_value = task.project_id.map(|value| value.to_string());
+    let team_id = D1Type::Text(team_value.as_str());
+    let project_id = optional_text(project_value.as_deref());
     let insert = db
         .prepare(
-            "INSERT INTO task_collaborators (task_id, user_id, role, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(task_id, user_id) DO UPDATE SET role = excluded.role WHERE task_collaborators.role <> excluded.role",
+            "INSERT INTO task_collaborators (task_id, user_id, role, created_at) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS(SELECT 1 FROM users u JOIN team_members tm ON tm.user_id = u.id AND tm.team_id = ?5 AND tm.status = 'active' JOIN teams t ON t.id = tm.team_id AND t.status = 'active' WHERE u.id = ?2 AND u.status = 'active') AND (?6 IS NULL OR EXISTS(SELECT 1 FROM project_members pm JOIN projects p ON p.id = pm.project_id AND p.team_id = ?5 AND p.status = 'active' WHERE pm.project_id = ?6 AND pm.user_id = ?2 AND pm.status = 'active')) ON CONFLICT(task_id, user_id) DO UPDATE SET role = excluded.role WHERE task_collaborators.role <> excluded.role",
         )
-        .bind_refs([&task_id, &user_id, &role, &created_at])
+        .bind_refs([&task_id, &user_id, &role, &created_at, &team_id, &project_id])
         .map_err(|error| topcoat::Error::msg(error.to_string()))?;
     let audit = db
         .prepare(
@@ -655,6 +659,22 @@ pub async fn add_task_collaborator(
             StatusCode::SERVICE_UNAVAILABLE,
             "task_service_unavailable",
         ));
+    }
+    let inserted = results[0]
+        .meta()
+        .map_err(|_| topcoat::Error::msg("读取协作者写入结果失败"))?
+        .and_then(|meta| meta.changes)
+        .unwrap_or_default();
+    if inserted == 0 {
+        let still_eligible = collaborator_is_eligible(cx, &task, input.user_id)
+            .await
+            .unwrap_or(false);
+        if !still_eligible {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::FORBIDDEN,
+                "collaborator_outside_task_scope",
+            ));
+        }
     }
     Ok((
         StatusCode::OK,
