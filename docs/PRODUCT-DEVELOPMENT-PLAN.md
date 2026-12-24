@@ -28,6 +28,7 @@
 - **本人工作进展：** `/work-logs`、`POST /api/work-logs/query` 已接入 main；以 Session actor 为身份来源，按作者、有效成员关系与资源 Scope 过滤，拒绝伪造 `user_id`。
 - **登录与账号生命周期：** 正式 Worker 已接入登录、Session 查询/登出、首次/主动改密、管理员密码重置、管理员/团队管理者创建账号 API；Topcoat 登录/改密页、账号创建表单、管理员重置按钮、一次性密码显示/复制及 Session 驱动导航已接线。账号创建支持管理员选择有效直属上级；团队管理者仅创建自己负责团队中的直属下一层级。**生产 PasswordVerifier/KDF 仍为 fail-closed `WorkerKdfGate`，因此真实登录、初始凭据创建、改密和重置目前均不可用，登录入口不开放。**
 - **首个系统管理员初始化：** 已接入 `POST /api/auth/bootstrap` 与 `/setup` 页面；通过 `AUTH_BOOTSTRAP_TOKEN` Worker Secret + HMAC Header 校验，仅空 users 表可原子创建 pending 首位管理员、global system_admin 角色和初始化审计；首次登录强制改密。KDF Gate 未关闭前仍不会实际写入账号。
+- **管理员账号详情：** 已接入 `GET /api/admin/users/{user_id}` 和账号目录详情展开；限全局 `user:read:all`，展示基础资料、团队/项目成员关系及角色历史，不返回凭据或 Session。当前 SHA 的 API/浏览器验收待补。
 - **KDF 生产门禁：** 正式 Worker 仍使用 fail-closed `WorkerKdfGate`。另有隔离的 Web Crypto PBKDF2-HMAC-SHA256 候选实现（固定 600,000 iterations）用于后续评估，尚未启用、尚未选型；Workers Free 真实 CPU/内存/并发证据和算法批准仍然阻塞真实登录/凭据操作。
 - **请求来源与缓存保护：** 正式 Worker Router 已显式启用 Topcoat `OriginPolicy::new()`；动态 API/HTML 由安全响应头层设置 `Cache-Control: no-store`。跨站/同源/无 Origin 的非浏览器请求边界和真实响应头尚待集中验收。
 - **认证待测台账：** 本轮新增 Worker API / D1 adapters / UI 导航尚未完成统一 Rustfmt、Wasm、Clippy、SQLite/D1 transaction、Wrangler smoke 和 Chromium 多账号 E2E；逐项测试计划见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。不得把“路由已接线”描述为“功能已验收”。
@@ -123,7 +124,7 @@ UI 不得直接访问 D1，也不得自行决定角色或资源权限。Domain �
 
 | 编号 | 功能 | 主要交付 | 验收标准 |
 |---|---|---|---|
-| ORG-01 | 用户管理 | 用户列表、详情、创建、禁用、归档、重置密码 | 只允许授权范围内操作 |
+| ORG-01 | 用户管理 | 用户列表、详情、创建、禁用、归档、重置密码 | 只允许授权范围内操作；详情字段最小化且凭据不可读 |
 | ORG-02 | 多层级汇报关系 | manager_id、直属上下级、管理员调整 | 支持经理→主管→组长→成员任意深度；禁止自指和环；创建者默认直属上级 |
 | ORG-03 | 团队管理 | 团队 CRUD、启用/归档、负责人管理 | 成员关系与角色分开校验 |
 | ORG-04 | 团队成员 | 加入/移除、成员状态、成员列表 | 移除后旧授权立即失效 |
@@ -176,7 +177,9 @@ UI 不得直接访问 D1，也不得自行决定角色或资源权限。Domain �
 | /work-logs | 本人进展记录 | 只显示本人作者记录并执行当前 Scope 校验 |
 | /notifications | 站内通知中心 | 收件人隔离、已读操作幂等 |
 | /reports | 个人/团队/项目统计汇总 | 指标定义和时间范围可见 |
-| /admin/users | 用户管理 | 管理员全局管理；团队负责人仅管理授权直属下级 |
+| /admin/users | 用户管理 | 账号目录、管理员详情、资料编辑、创建、重置/禁用启用；团队负责人仅管理授权直属下级 |
+| /change-password | 首次/主动改密 | 强制改密和修改成功后重新登录；KDF 门禁关闭时不可执行 |
+| /setup | 首个管理员初始化 | 一次性 Secret + 空库约束；创建后永久关闭 |
 | /admin/settings | 系统配置与备份登记只读视图 | 仅管理员；不执行远程危险操作 |
 
 统一后台壳：左侧导航、顶部栏、内容区。先完成桌面端可用布局，再做窄屏适配。第一版提供列表和简化状态看板，不把复杂拖拽作为发布条件。所有表单覆盖加载、成功、校验失败、服务端失败、权限拒绝和重复提交状态。
