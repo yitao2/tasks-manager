@@ -1,6 +1,7 @@
-worker-product-check: full validation after password-change session race guard
-build: formal Worker wasm, Clippy and dependency audits
-database: apply all migrations to a fresh local D1 and verify migration ledger
-smoke: auth/session/account routes, task collaborator/observer permissions, SSR/Chromium, security headers, Age/Wrangler backup restore
-source: 5a59d98fc05eef42c6c33adf91c8681c02d3f559
-manual validation: ensure password-change D1 SQL retains exact active Session ownership/expiry/auth_version guard
+worker-product-check: validate formatted session-bound password-change D1 repository and full Worker journeys
+rust: Rustfmt, wasm32 build, Clippy and cargo-audit
+database: test exact-session password-change update/audit/session-revocation batch and fresh full migration ledger
+browser: existing auth/session/account directory, notification, work-log and task collaboration smoke
+security: one response header source for static CSS/JS; Worker Layer for SSR/API/403/404
+backup: Age encryption with isolated Wrangler local D1 export/restore/read-back
+source: 4b09490abc004ea4c994a2b6b76979faf46b1c15
