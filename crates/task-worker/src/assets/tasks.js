@@ -2923,7 +2923,7 @@ if (adminManagement) {
         controls.list,
         users,
         append,
-        scopeType === "admin" && hasDirectGlobalPermission("system:admin"),
+        scopeType === "admin" && hasDirectGlobalPermission("user:disable:all"),
         scopeType === "admin" && hasDirectGlobalPermission("user:update:all"),
       );
       const nextCursor = Number(result.next_cursor_id);
