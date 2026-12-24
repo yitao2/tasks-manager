@@ -53,6 +53,62 @@ try {
     "退出登录",
   );
 
+  // 管理员可通过账号目录编辑显示名称/邮箱；邮箱不出现在目录 GET 响应中。
+  const profileUserId = 910000004;
+  const profileUsername = "smoke-browser-member";
+  const profileDisplayName = "通知隔离测试成员-资料更新";
+  const profileRow = () => page.locator("#global-user-directory-list tbody tr")
+    .filter({ hasText: profileUsername });
+  await profileRow().waitFor({ state: "visible" });
+  assert.equal(
+    await profileRow().getByRole("button", { name: "编辑资料" }).count(),
+    1,
+    "具有 user:update:all 的系统管理员必须看到编辑资料操作",
+  );
+
+  async function saveProfileChange({ displayName, email, clearEmail = false }) {
+    const row = profileRow();
+    await row.getByRole("button", { name: "编辑资料" }).click();
+    const form = page.locator(
+      `form[data-account-profile-user-id="${profileUserId}"]`,
+    );
+    await form.waitFor({ state: "visible" });
+    if (displayName !== undefined) {
+      await form.locator('input[name="display_name"]').fill(displayName);
+    }
+    if (email !== undefined) {
+      await form.locator('input[name="email"]').fill(email);
+    }
+    if (clearEmail) {
+      await form.locator('input[name="clear_email"]').check();
+    }
+
+    const [patchResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === `/api/admin/users/${profileUserId}`
+        && item.request().method() === "PATCH"),
+      form.getByRole("button", { name: "保存资料" }).click(),
+    ]);
+    assert.equal(patchResponse.status(), 200, "管理员资料 PATCH 必须成功");
+    const patchBody = await patchResponse.json();
+    assert.deepEqual(patchBody, {
+      ok: true,
+      error: null,
+      user_id: profileUserId,
+      changed: true,
+    }, "资料更新响应不得暴露邮箱或其他账号敏感字段");
+  }
+
+  await saveProfileChange({ displayName: profileDisplayName });
+  await page.locator("#global-user-directory-list").getByText(profileDisplayName).waitFor({
+    state: "visible",
+  });
+  await saveProfileChange({ email: "profile-smoke@example.invalid" });
+  await saveProfileChange({ clearEmail: true });
+  await page.locator("#global-user-directory-list").getByText(profileDisplayName).waitFor({
+    state: "visible",
+  });
+
   // 验证真实 TaskEvent 生成的站内通知可见、可逐条标记和批量标记已读。
   const notificationPageResponse = await page.goto(
     new URL("/notifications", baseUrl).href,
@@ -81,6 +137,18 @@ try {
     const memberPageErrors = [];
     memberPage.on("pageerror", (error) => memberPageErrors.push(error.message));
     await seedSessionCookie(memberContext, memberPage, memberToken, "成员");
+
+    const unauthorizedProfileUpdate = await memberPage.evaluate(async (userId) => {
+      const response = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ display_name: "不允许的越权修改" }),
+      });
+      return { status: response.status, body: await response.json() };
+    }, 910000004);
+    assert.equal(unauthorizedProfileUpdate.status, 403,
+      "普通成员不能调用系统管理员账号资料更新接口");
+    assert.equal(unauthorizedProfileUpdate.body.error, "permission_denied");
 
     const memberPageResponse = await memberPage.goto(
       new URL("/notifications", baseUrl).href,
