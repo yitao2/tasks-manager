@@ -21,6 +21,7 @@
 - [认证 KDF 验证计划](PHASE-0-AUTHENTICATION-POC.md)
 - [认证与 Session 测试 Spec](AUTHENTICATION-TEST-SPEC.md)
 - [正式 Worker 认证与账号生命周期 API Spec](AUTHENTICATION-WORKER-API-SPEC.md)
+- [认证与账号生命周期集中验收待测清单](AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md)
 - [KDF Workers 远程验证 Runbook](AUTH-KDF-WORKERS-RUNBOOK.md)
 
 ## 管理员与员工使用手册
