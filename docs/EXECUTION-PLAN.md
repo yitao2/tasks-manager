@@ -1228,3 +1228,10 @@ Commit message：
 - 浏览器错误断言会在失败时输出 API 响应体；之后 E2E 将审计动作筛选改为真实查询 account.updated，并导出包含目标账号 940000004 的 CSV，校验账号资料事件可筛选、可导出。
 - 最新主线 SHA d9311184f1d2a1d392a521054fabee78567d5551 的 Product Core Run 51509248522 成功；Worker Run 51508251317（SHA c182b4cde4cc4a52bd6c1329893b8c8037086be8）正在进行 Topcoat artifact build；当前 SHA Worker Run 51509248517 pending 等待前序串行任务完成。
 - BLK-024/025（mine_only/priority）与 BLK-032（due-date range）均有服务端校验、参数化 SQL、前端控件和 SQLite 回归，已正式关闭。
+
+## 2026-12-24 M5 手册初稿与后续执行
+
+- 已新增管理员操作手册、员工快速上手手册初稿，并加入文档索引；两份均标注为验收草稿，不得当作已开放员工使用的正式指南。
+- 手册如实记录当前功能和限制：账号创建/登录/首次改密/密码重置尚未闭环；账号归档策略 BLK-035 待决策；业务时区/趋势窗口 BLK-016 待确认；生产灾备、容量和发布仍需独立验证/授权。
+- 最新主线 SHA：`97207539dad3d3ebfa47327182e9dd0de46ed6d8`。Product Core #469（Run `51509248522`）已成功；Worker #502（Run `51508251317`，SHA `c182b4c`）仍在 SSR/UI smoke；当前 main SHA 的 Worker #504（Run `51509248517`）排队等待同一 workflow 的串行执行。以最终 run steps 为准。
+- 下一步继续处理不依赖 BLK-001/013、BLK-004、BLK-016、BLK-031、BLK-035 的 M4 安全/可靠性与测试缺口；待 CI 完整通过后同步最新验收记录。

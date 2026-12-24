@@ -22,6 +22,11 @@
 - [正式 Worker 认证与账号生命周期 API Spec](AUTHENTICATION-WORKER-API-SPEC.md)
 - [KDF Workers 远程验证 Runbook](AUTH-KDF-WORKERS-RUNBOOK.md)
 
+## 管理员与员工使用手册
+
+- [管理员操作手册（验收草稿）](ADMINISTRATOR-GUIDE.md)
+- [员工快速上手手册（验收草稿）](EMPLOYEE-QUICKSTART.md)
+
 ## 任务、项目与通知
 
 - [任务/项目领域 Spec](TASK-PROJECT-DOMAIN-SPEC.md)

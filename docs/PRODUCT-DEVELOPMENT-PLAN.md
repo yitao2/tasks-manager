@@ -1311,3 +1311,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - **当前 CI**：最新主线 SHA d9311184f1d2a1d392a521054fabee78567d5551 的 Product Core Run 51509248522 已成功。Worker Run 51508251317 对 SHA c182b4cde4cc4a52bd6c1329893b8c8037086be8 正在执行 Topcoat artifact build；最新 SHA 的 Worker Run 51509248517 排队中，完整 Worker/SSR/Chromium/D1/migration 验收仍未完成。
 - 旧 Worker Run 51507628191 的 12c54a09 SHA 失败在 SSR/browser smoke，已定位为账号资料 PATCH 的 D1 文本标志比较问题；不能把旧失败当作当前修复后结果，也不能在当前 Worker 通过前关闭相关验收门禁。
 - BLK-024/025（mine_only 与 priority）和 BLK-032（截止日期范围）已关闭，分别由 Worker handler/SQL/UI/SQLite regression 与 Product Core #444、Product Worker #478 证据支持。
+
+## 2026-12-24 M5 使用手册初稿
+
+- 新增 `docs/ADMINISTRATOR-GUIDE.md` 和 `docs/EMPLOYEE-QUICKSTART.md`，覆盖账号管理、Scope/RBAC、团队/项目归档、任务状态、验收、进度更新、站内通知、报表、审计与备份操作边界。
+- 两份文档均明确标记为验收草稿，未把正式登录、初始账号创建、首次改密、密码重置、生产备份恢复或员工试用描述为已完成。
+- 手册已经列出各自正式发布前的待办检查项，并加入 `docs/INDEX.md`。
+- **M5 未关闭**：仍需生产认证与账号发放、真实员工浏览器旅程、管理员验收、小范围试用和反馈修订；手册不能替代 M4 安全/容量/灾备门禁。
