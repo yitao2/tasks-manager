@@ -1,0 +1,50 @@
+diff --git a/crates/task-worker/src/task_read_api.rs b/crates/task-worker/src/task_read_api.rs
+--- a/crates/task-worker/src/task_read_api.rs
++++ b/crates/task-worker/src/task_read_api.rs
+@@ -162,6 +162,11 @@
+ struct MyWorkLogQueryBody {
+     before_id: Option<i64>,
+     limit: Option<i64>,
+ }
+ 
++fn valid_my_work_logs_query(input: &MyWorkLogQueryBody) -> bool {
++    !input.before_id.is_some_and(|id| id <= 0)
++        && !input.limit.is_some_and(|limit| !(1..=100).contains(&limit))
++}
++
+ /// 单条任务事件历史。
+@@ -677,8 +682,6 @@
+-    if input.before_id.is_some_and(|id| id <= 0)
+-        || input.limit.is_some_and(|limit| !(1..=100).contains(&limit))
+-    {
++    if !valid_my_work_logs_query(&input) {
+         return Ok(my_work_logs_error(
+             StatusCode::BAD_REQUEST,
+             "invalid_work_logs_query",
+@@ -762,0 +763,25 @@
++
++#[cfg(test)]
++mod my_work_logs_pagination_tests {
++    use super::{valid_my_work_logs_query, MyWorkLogQueryBody};
++
++    #[test]
++    fn cursor_and_page_size_boundaries_are_enforced() {
++        let valid = MyWorkLogQueryBody {
++            before_id: None,
++            limit: None,
++        };
++        assert!(valid_my_work_logs_query(&valid));
++        for (before_id, limit) in [
++            (Some(0), Some(50)),
++            (Some(-1), Some(50)),
++            (None, Some(0)),
++            (None, Some(101)),
++        ] {
++            assert!(!valid_my_work_logs_query(&MyWorkLogQueryBody { before_id, limit }));
++        }
++        assert!(valid_my_work_logs_query(&MyWorkLogQueryBody {
++            before_id: Some(i64::MAX),
++            limit: Some(100),
++        }));
++    }
++}
