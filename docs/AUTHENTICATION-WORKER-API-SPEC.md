@@ -249,7 +249,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 2. 对存在但存储哈希编码损坏的账号，`PasswordVerifier::InvalidEncoding` 路径必须补做 dummy KDF，避免与未知账号的 dummy path 出现明显时序差异。dummy KDF 不可用时仍返回服务不可用。
 3. Session 创建时账号状态或 `auth_version` 发生并发变化属于认证冲突，应映射为统一认证失败；D1、Token/Cookie 运行时故障才映射为服务不可用。当前 `D1LoginSessionIssuer` 将两类错误折叠为 `Unavailable`，需要保留错误分类。
 
-上述 BLK-036 修正已进入 Rust 源码并增加应用层回归：空白用户名与损坏哈希均执行 dummy verification；Session Conflict 与基础设施错误保留不同分类。Rustfmt handoff #22 和 Product Core #458 已通过；最新 Product Worker #493 仍待完整验收。Worker 通过后关闭 BLK-036。正式登录 HTTP route 仍未接入，生产 KDF 与认证发布门禁保持关闭。
+历史快照（该提交时）：上述 BLK-036 修正已进入 Rust 源码；当时正式登录 HTTP route 尚未接入。当前 main 已接入 `POST /api/auth/login`、改密、管理员重置、账号创建和 bootstrap routes；生产 KDF 仍由 `WorkerKdfGate` fail closed，当前 SHA Worker/Chromium/D1 验收仍待集中执行。
 
 
 ## 2026-12-24 账号资料 PATCH API / UI 接入校准
@@ -269,7 +269,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - BLK-036 三项应用层边界修复已实现并通过 Rustfmt/Core：空白用户名 dummy verification、损坏哈希 dummy KDF、Session Conflict/Unavailable 分类。
 - 账号资料 PATCH 另有 D1 类型修复：Worker 文本标志转整数，显式 NULL 邮箱清除允许 `?4 IS NULL`；SQLite regression 覆盖文本 flag、NULL 和空字符串绑定。
 - 当前 main HEAD `2b3980215e91387c5f7b63d4240de8771a640bf4`。Product Core Run `51510450298` 成功；旧 Worker Run `51509810306` 正在做更早 SHA 的 SSR/browser smoke，最新 Worker Run `51510673590`（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）排队中。
-- 正式 `POST /api/auth/login`、生产 PasswordVerifier/KDF、首次/强制改密、密码重置 HTTP API 和真实登录 UI 均未完成。当前不开放登录；Workers Remote KDF、远程 D1 和生产部署仍按单次授权执行。
+- 历史快照（当时）：正式登录/改密/重置路由尚未接入。当前 main 已接入这些 API 和页面，但生产 PasswordVerifier/KDF 仍为 fail-closed Gate，真实登录和凭据签发不可用；当前 SHA 的统一验收尚未执行。
 
 
 ## 2026-12-24 当前主线 CI 及浏览器失败修复状态
@@ -293,7 +293,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 新增 `POST /api/work-logs/query`，仅从 BusinessApi Session 解析当前用户；请求只允许 `before_id`、`limit`，使用 `serde(deny_unknown_fields)` 拒绝任何客户端 `user_id` 字段。
 - 查询 SQL 以 `author_id = actor_id` 为第一作者约束，同时要求 active 账号、任务/团队仍 active，并根据 global admin、team Scope 或 project Scope 的读取授权决定是否显示当前仍可访问的历史记录；分页按进度记录 ID 倒序。
 - Rust 单测、SQLite 作者/Scope/cursor 测试和 Playwright 同任务多作者隔离旅程已接入主线。最终浏览器验证以 Product Worker 对 SHA `a5ccd63bd6403c4688c900f11bce9f6fff71ab09` 的完整运行结果为准。
-- 正式登录闭环仍未完成：`POST /api/auth/login`、生产 PasswordVerifier/KDF、首次/强制改密、密码重置 API 与真实登录 UI 不因工作进展查询页面而开放。
+- 历史快照（当时）：工作进展查询页面完成时，正式登录闭环尚未接入。当前 main 已接入登录/改密/重置 API 与 UI，但生产 KDF Gate 和完整验收仍未关闭。
 
 
 ## 2026-12-24 登录 / 改密 / 账号创建 / 管理员重置路由接线状态
