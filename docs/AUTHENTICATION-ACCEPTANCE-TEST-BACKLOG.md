@@ -82,6 +82,15 @@
 - [ ] Chromium：重置按钮权限显隐、确认对话框、一次性密码显示/复制、重置后旧浏览器 Session 失效、目标用户首次改密。
 - [ ] 团队 Scope 的 `user:reset_password:team` 目前仅在权限目录注册、没有授予任何角色；在角色政策经产品 Spec/迁移明确批准前，不开放团队级重置接口。
 
+### ACCOUNT-DETAIL：管理员账号详情
+
+- [ ] 只有 active BusinessApi Session 且持有全局 `user:read:all` 的 system_admin 可读取 `GET /api/admin/users/{user_id}`；匿名 401、普通成员/团队管理者 403、非法 ID 400、不存在账号 404。
+- [ ] 详情包含 username/display_name/email/status/manager_id/created_by/created_at，以及团队成员关系、项目成员关系、角色授予和撤销记录。
+- [ ] 响应和错误不得包含 password_hash、auth_version、Session ID/Token/TokenHash、KDF 参数或任何一次性初始密码。
+- [ ] D1 多表关联不存在重复行、历史 inactive 成员关系/已撤销角色能正确展示；账号不属于任何团队/项目时返回空数组。
+- [ ] 管理员目录“查看详情”展开/收起、切换不同账号详情、并发请求失败恢复和页面刷新后不缓存敏感资料。
+- [ ] 团队管理者的 team Scope `user:read:team` 不得因此读取全公司账号详情或邮箱。
+
 ### ACCOUNT-CREATE：完整账号创建与首次登录
 
 - [ ] 系统管理员创建 member/team_leader/team_supervisor/team_manager；拒绝 system_admin 普通创建。
