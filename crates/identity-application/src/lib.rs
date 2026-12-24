@@ -14,8 +14,6 @@ pub mod authorization;
 pub mod delegation_management;
 /// 登录应用服务与共享限流编排。
 pub mod login;
-/// 首次登录、强制改密和主动修改密码应用服务。
-pub mod password_change;
 /// 直属上级变更应用用例。
 pub mod manager_management;
 /// 团队与项目成员关系管理用例。
