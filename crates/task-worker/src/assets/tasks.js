@@ -1796,6 +1796,176 @@ if (taskDetail) {
         });
         editPanel.append(editHeading, editMessage, editForm);
         taskDetail.insertBefore(editPanel, taskDetail.querySelector(".detail-columns"));
+
+        // 协作者仅允许添加当前有效团队成员；项目任务还必须是项目成员。
+        const collaboratorPanel = document.createElement("section");
+        collaboratorPanel.className = "detail-card task-progress-panel";
+        collaboratorPanel.id = "task-collaborators-panel";
+        const collaboratorHeading = document.createElement("h2");
+        collaboratorHeading.textContent = "任务协作者";
+        const collaboratorMessage = document.createElement("p");
+        collaboratorMessage.className = "dashboard-message";
+        collaboratorMessage.setAttribute("role", "status");
+        collaboratorMessage.setAttribute("aria-live", "polite");
+        const collaboratorList = document.createElement("ul");
+        collaboratorList.className = "directory-list";
+        const collaboratorForm = document.createElement("form");
+        collaboratorForm.className = "task-create-form";
+        const addCollaboratorField = (captionText, control) => {
+          const wrapper = document.createElement("label");
+          wrapper.className = "task-form-field";
+          const caption = document.createElement("span");
+          caption.textContent = captionText;
+          wrapper.append(caption, control);
+          collaboratorForm.append(wrapper);
+        };
+        const collaboratorSelect = document.createElement("select");
+        collaboratorSelect.name = "user_id";
+        collaboratorSelect.required = true;
+        const collaboratorRole = document.createElement("select");
+        collaboratorRole.name = "role";
+        for (const [value, label] of [
+          ["collaborator", "协作者（可参与任务）"],
+          ["observer", "观察者（仅跟进）"],
+        ]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          collaboratorRole.append(option);
+        }
+        addCollaboratorField("团队/项目成员", collaboratorSelect);
+        addCollaboratorField("协作角色", collaboratorRole);
+        const collaboratorSubmit = document.createElement("button");
+        collaboratorSubmit.type = "submit";
+        collaboratorSubmit.textContent = "添加或更新角色";
+        collaboratorForm.append(collaboratorSubmit);
+
+        let collaboratorCandidates = [];
+        try {
+          const teamResult = await getTaskJson(
+            `/api/teams/${encodeURIComponent(task.team_id)}/members`,
+          );
+          collaboratorCandidates = Array.isArray(teamResult.members) ? teamResult.members : [];
+          if (task.project_id != null) {
+            const projectResult = await getTaskJson(
+              `/api/projects/${encodeURIComponent(task.project_id)}/members`,
+            );
+            const projectIds = new Set(
+              (Array.isArray(projectResult.members) ? projectResult.members : [])
+                .map((member) => Number(member.id)),
+            );
+            collaboratorCandidates = collaboratorCandidates.filter((member) =>
+              projectIds.has(Number(member.id))
+            );
+          }
+        } catch (error) {
+          collaboratorMessage.textContent = error instanceof Error
+            ? error.message
+            : "成员目录暂时不可用。";
+          collaboratorMessage.dataset.state = "error";
+        }
+
+        const refreshCollaborators = async () => {
+          const result = await postDirectoryJson("/api/tasks/collaborators/query", {
+            task_id: taskId,
+          });
+          const collaborators = Array.isArray(result.collaborators)
+            ? result.collaborators
+            : [];
+          collaboratorList.replaceChildren();
+          collaboratorSelect.replaceChildren();
+          const activeById = new Map(
+            collaborators.map((collaborator) => [Number(collaborator.user_id), collaborator]),
+          );
+          for (const member of collaboratorCandidates) {
+            const memberId = Number(member.id);
+            if (memberId === Number(task.creator_id) || memberId === Number(task.assignee_id)) {
+              continue;
+            }
+            const current = activeById.get(memberId);
+            const option = document.createElement("option");
+            option.value = String(memberId);
+            option.textContent = current
+              ? `${member.display_name || member.username}（已加入：${current.role === "observer" ? "观察者" : "协作者"}）`
+              : `${member.display_name || member.username}（未加入）`;
+            collaboratorSelect.append(option);
+          }
+          for (const collaborator of collaborators) {
+            const item = document.createElement("li");
+            item.className = "directory-list-item";
+            const identity = document.createElement("span");
+            identity.textContent = `${collaborator.display_name}（${collaborator.username}）· ${collaborator.role === "observer" ? "观察者" : "协作者"}`;
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "button-secondary";
+            remove.textContent = "移除";
+            remove.addEventListener("click", async () => {
+              remove.disabled = true;
+              try {
+                await postDirectoryJson("/api/tasks/collaborators/remove", {
+                  task_id: taskId,
+                  user_id: Number(collaborator.user_id),
+                });
+                collaboratorMessage.textContent = "协作者已移除。";
+                collaboratorMessage.dataset.state = "success";
+                await refreshCollaborators();
+              } catch (error) {
+                collaboratorMessage.textContent = error instanceof Error ? error.message : "移除协作者失败。";
+                collaboratorMessage.dataset.state = "error";
+                remove.disabled = false;
+              }
+            });
+            item.append(identity, remove);
+            collaboratorList.append(item);
+          }
+          if (collaborators.length === 0) {
+            const empty = document.createElement("li");
+            empty.className = "directory-empty";
+            empty.textContent = "当前没有其他协作者。";
+            collaboratorList.append(empty);
+          }
+          collaboratorSubmit.disabled = collaboratorSelect.options.length === 0;
+          if (collaboratorSubmit.disabled) {
+            collaboratorMessage.textContent = "当前没有可添加的其他有效成员。";
+            collaboratorMessage.dataset.state = "info";
+          }
+        };
+
+        collaboratorForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (!collaboratorSelect.value) return;
+          collaboratorSubmit.disabled = true;
+          collaboratorMessage.textContent = "正在更新协作者…";
+          collaboratorMessage.dataset.state = "info";
+          try {
+            await postDirectoryJson("/api/tasks/collaborators/add", {
+              task_id: taskId,
+              user_id: Number(collaboratorSelect.value),
+              role: collaboratorRole.value,
+            });
+            collaboratorMessage.textContent = "协作者已更新。";
+            collaboratorMessage.dataset.state = "success";
+            await refreshCollaborators();
+          } catch (error) {
+            collaboratorMessage.textContent = error instanceof Error ? error.message : "更新协作者失败。";
+            collaboratorMessage.dataset.state = error?.status === 403 ? "warning" : "error";
+            collaboratorSubmit.disabled = false;
+          }
+        });
+
+        try {
+          await refreshCollaborators();
+        } catch (error) {
+          collaboratorMessage.textContent = error instanceof Error ? error.message : "协作者列表加载失败。";
+          collaboratorMessage.dataset.state = "error";
+        }
+        collaboratorPanel.append(
+          collaboratorHeading,
+          collaboratorMessage,
+          collaboratorForm,
+          collaboratorList,
+        );
+        taskDetail.insertBefore(collaboratorPanel, taskDetail.querySelector(".detail-columns"));
       }
 
 
