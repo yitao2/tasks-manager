@@ -51,6 +51,7 @@
 
 - [ ] 在 KDF 选型获批后实现生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer，并使用平台 CSPRNG 生成 salt 和一次性密码。
 - [ ] 使用真实 Workers Free 资源证据完成算法正确性、参数上限、冷/热请求、1/2/5/10 并发、CPU、内存、P95 和失败率验收。
+- [x] 应用层 BLK-036 回归（非真实登录 API E2E）：空白用户名在来源限流后执行 dummy verification；损坏 stored hash 走 dummy verification 且不签发 Session；Session 冲突统一为认证失败，存储故障映射为 unavailable。Product Core Run `51568058982` 中对应 5 项 login 单测通过。
 - [ ] 登录 API：有效 active 用户、pending 用户、错误密码、未知用户、disabled、archived、损坏哈希、空白用户名、超长输入。
 - [ ] 请求体大小：`/api/auth`、`/api/admin/users`、`/api/manager/users` 超过 8 KiB 返回 413；边界内 JSON 正常解析；其他业务路由不受影响。
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
@@ -141,6 +142,7 @@
 |---|---|---|---|---|---|
 | Product Core 最新主线验收 | `45012816d0362915db6d16bed9f7247e9d89a608` | Product Core `51568058982` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations（含 manager detail scope 8 项测试） | **全量通过，13/13 步骤成功；迁移测试 140 项通过** | `4501281` |
 | Product Worker 认证/账号集中验收 | `722715d624440ba2cc92fa30fff8815abec7fc72` | Product Worker `51570030067` | Rustfmt、Wasm/Clippy、Rust/npm audit、Age 加密备份恢复、Topcoat build、SSR/Chromium、账号/权限 D1、fresh D1 migrations/ledger | **全量通过，40/40 主验收步骤成功；Chromium 与 fresh D1 migration ledger 通过** | `722715d` |
+| BLK-036 登录应用层错误边界回归 | `45012816d0362915db6d16bed9f7247e9d89a608` | Product Core `51568058982` + Worker `51570030067` | 空白用户名/损坏哈希 dummy verification、Session Conflict/Unavailable 分类；Worker Wasm、Chromium、D1 migrations/ledger | **实现边界和 Worker 运行时验收通过；BLK-036 已关闭**（不解除 KDF Gate） | `4501281` / `722715d` |
 | Product Core 账号详情 Scope 回归（前序独立证据） | `a296ebc55c8a20079ee7e78d63aa3b428407b24f` | Product Core `51567606945` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计迁移（含 manager detail scope 8 项用例） | **全量通过；D1 migration 测试 140 项通过** | `a296ebc` |
 | Worker 成员通知隔离 smoke 失败记录 | `45012816d0362915db6d16bed9f7247e9d89a608` | Worker `51568059003` | Rustfmt/Wasm/Clippy、Rust/npm audit、Age/Wrangler 本地备份恢复、SSR/Chromium smoke | **第 23 步失败**：成员通知页误假设未读数量必须为 0；成员 API 返回 200。此记录保留作为已修复的测试失败历史，不代表当前状态。 | `722715d`（修复并通过） |
 | Worker 旧通知 fixture 范围错误 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Worker `51561245929` | 通知列表与未读数量 API/UI 一致性 | **发现旧断言错误**：管理员通知列表包含多个真实前置任务事件；生产通知数据正确。后续由 `b47561d` 和 `722715d` 修正测试基线。 | `b47561d` / `722715d` |

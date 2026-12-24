@@ -741,14 +741,14 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 不涉及远程 KDF、远程 D1、Worker 部署或公网开放；这些操作仍需对应单次授权。PR #1 继续保持 Open + Draft。
 
 
-### BLK-036：登录应用层边界与错误映射修正（实现完成，待最新 Worker 验收）
+### BLK-036：登录应用层边界与错误映射修正（已关闭，Core + Worker 验收通过）
 
 - **A：空白用户名**：已改为来源限流后执行 dummy verification，返回统一 AuthenticationFailed；不会再进入空账号 HMAC bucket 并错误映射为 503。
 - **B：损坏哈希**：PasswordVerifier 返回 InvalidEncoding 时会额外执行 dummy KDF；dummy runtime 不可用时 fail closed 为 StorageUnavailable；补充调用次数、无 Session 签发和 runtime unavailable 回归。
 - **C：Session 冲突分类**：D1 Session issue adapter 保留 SessionIssueError::Conflict，统一映射为认证失败；Token/Cookie/D1 runtime failures 仍为服务不可用。Cookie 清理失败按基础设施故障处理。
 - **实现证据**：Rustfmt handoff #22 成功，Runner 实际执行 `cargo fmt --all` 与格式检查；Product Core Run `51511641034`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）通过 Workspace Tests、Clippy 和数据库回归。BLK-036 Rust 源码自该 Core 验收 SHA 后未再变更。
-- **当前状态**：修复已进入 main，应用层测试和 Core tests/Clippy 已通过；Worker Wasm/SSR/Chromium/D1 全量验证仍待当前串行任务完成。Worker 通过后关闭 BLK-036。
-- **边界**：正式 POST /api/auth/login、生产 PasswordVerifier/KDF、首次/强制改密、管理员密码重置和真实登录 UI 仍未闭环。不得以 BLK-036 修复作为开放登录入口的依据。
+- **关闭状态（2026-12-24）**：三项修复（空白 username dummy verification、损坏哈希 dummy KDF、Session Conflict/Unavailable 错误分类）已由 Product Core Run `51568058982` 对 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 实际验证，相关 login 单测全部通过；Product Worker Run `51570030067` 对测试 SHA `722715d624440ba2cc92fa30fff8815abec7fc72` 通过 Rustfmt/Wasm/Clippy、正式 Worker build、SSR/Chromium smoke 与 D1 回归。BLK-036 的应用层边界修正和当前 Worker 运行时兼容验收关闭。
+- **边界（仍然有效）**：正式 POST /api/auth/login 路由已接线，但生产 PasswordVerifier/KDF 仍由 `WorkerKdfGate` fail-closed；首次/强制改密、管理员重置和账号创建的真实凭据用户旅程因此仍不可用。BLK-036 关闭不等于 AUTH-02/AUTH-03/AUTH-05 或 M1 认证闭环完成；不得据此开放登录入口。
 
 ## 2026-12-24 主线切换后的状态校准
 
@@ -831,6 +831,18 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 安全响应头策略已更正为 Worker Layer 单一来源；静态资源 public/_headers 文件已删除，旧的 Layer 静态路径跳过分支已撤销。过去文档中“public/_headers 处理静态资源”及“跳过静态资源 Worker Layer”的记录是已被验证推翻的历史方案，不再是当前状态。
 - 账号归档 BLK-035、业务统计口径 BLK-016、生产 KDF/正式认证 BLK-001/013/004、生产/异地 DR/容量 BLK-031 仍分别保持决策/安全/生产授权门禁。未进行远程 KDF、远程 D1、部署或公网开放。
 
+
+## 2026-12-24 BLK-036 关闭证据
+
+- Product Core Run `51568058982`（应用代码 SHA `45012816d0362915db6d16bed9f7247e9d89a608`）实际运行并通过：
+  - `malformed_password_runs_dummy_verification_after_both_rate_limits`
+  - `incorrect_password_and_invalid_stored_hash_never_issue_a_session`
+  - `disabled_or_mismatched_credential_snapshots_use_dummy_verification`
+  - `session_conflict_and_storage_failure_are_mapped_without_false_success`
+  - `invalid_configuration_and_source_context_are_rejected`
+- 同一 Core Run 的 Rustfmt、Workspace Tests、Clippy、cargo-audit、身份/Session Schema 与组织/RBAC/审计迁移全部通过。
+- Product Worker Run `51570030067`（浏览器 smoke SHA `722715d624440ba2cc92fa30fff8815abec7fc72`）40/40 主验收步骤通过，包括正式 Wasm 构建、Worker artifact、Chromium、账号相关 D1 查询、fresh D1 migrations 与 ledger。
+- 关闭范围仅是 BLK-036 定义的应用层错误语义和运行时验收。生产 KDF 选型/实测、真实登录成功流程、首次改密和管理员重置的明文凭据签发仍受 BLK-001/013 门禁约束。
 
 ### BLK-037：正式 Worker Session 轮换语义与并发 Cookie 竞争
 

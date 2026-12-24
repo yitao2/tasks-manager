@@ -1558,3 +1558,11 @@ Commit message：
 - 结果表见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。已通过的账号详情/通知用例关闭；管理员权限撤销的多查询并发竞态、目录切换旧请求覆盖、完整 Origin/CSRF/no-store 矩阵及真实密码登录流程仍保持待测。
 - 该运行不解除 `WorkerKdfGate`：生产 PasswordVerifier/PasswordHashGenerator/InitialCredentialIssuer 仍 fail-closed。真实密码登录、初始凭据创建、改密和重置仍需 BLK-001/013 Workers Free 真实资源验证与算法批准；本地 Wrangler/合成 Session 不代替远程 KDF 证据。
 - 本轮仅执行本地 Worker/D1/Chromium/备份回归；没有进行远程 Cloudflare KDF benchmark、远程 D1 migration、生产部署或公网开放。
+
+
+## 2026-12-24 BLK-036 登录应用层错误边界关闭
+
+- Product Core Run `51568058982` 对应用代码 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 实际运行并通过 5 项关键 login 单测：空白用户名 dummy verification、损坏存储哈希不签发 Session、disabled/mismatched credential dummy verification、Session Conflict 与 StorageUnavailable 分类、无效配置/来源上下文拒绝。
+- Product Worker Run `51570030067` 对测试脚本 SHA `722715d624440ba2cc92fa30fff8815abec7fc72` 40/40 主验收步骤通过，包含 Worker Wasm/Clippy、Worker artifact、Chromium smoke、账号与 Session D1 查询、fresh migration ledger。
+- BLK-036 关闭：空白账号、损坏哈希和 Session 签发冲突的应用层安全边界已通过 Core 与 Worker 验收。
+- 不改变认证发布门禁：生产 KDF 仍 fail-closed；真实登录成功、首次/强制改密、管理员重置和创建账号的凭据签发仍待 BLK-001/013。不得把 BLK-036 关闭等同为认证闭环完成。
