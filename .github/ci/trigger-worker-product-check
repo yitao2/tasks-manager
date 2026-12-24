@@ -4,3 +4,4 @@ static-headers: build copies public/_headers into .topcoat-cloudflare/dist/publi
 dynamic-headers: all Worker-first routes receive the six SecurityHeaders from the Worker Layer
 header-smoke: CSS and JS each require six exact response-header values exactly once
 source: 7683081cedd420e1f94cf38625b0c94423d936ce
+manual validation trigger: task edit form and RBAC/version/audit end-to-end smoke
