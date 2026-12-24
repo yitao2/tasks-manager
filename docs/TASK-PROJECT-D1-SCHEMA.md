@@ -20,12 +20,19 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 | 表 | 职责 | 关键约束 |
 |---|---|---|
 | tasks | 任务当前状态 | task_no 唯一；状态/优先级枚举；progress 0..100；done=100；todo=0；version 正数 |
-| task_collaborators | 任务协作者 | 每任务/用户唯一；角色白名单 |
+| task_collaborators | 任务协作者/观察者 | 每任务/用户唯一；角色仅 `collaborator` / `observer` |
 | task_updates | 进展提交 | 进度前后值范围；内容非空；追加式不可修改/删除 |
 | task_events | 任务事件历史 | 追加式不可修改/删除 |
 | notifications | 站内通知 | 收件人/事件唯一；通知类型白名单；用户仅更新自己的 read_at |
 
 任务主表使用乐观锁 `version`。应用更新必须执行带旧版本条件的 UPDATE，并在同一 D1 批次中写入 TaskUpdate 和 TaskEvent。
+
+### 2.1 任务参与角色
+
+- `collaborator`：可读取任务详情、事件和进展历史；在任务保持可执行状态且本人仍是有效团队成员（项目任务还需有效项目成员）时，可提交进度、开始任务、标记阻塞和解除阻塞。
+- `observer`：仅可读取任务详情、事件和进展历史，不得提交进度或变更状态。
+- 两种角色都不能仅凭 `task_collaborators` 关系编辑任务字段或改派负责人；协作者另外不得取消任务、提交验收或重新打开终态任务。服务端 RBAC 和 TaskPolicy 是最终授权点，前端隐藏表单不能替代服务端检查。
+- 任务协作关系受有效团队/项目成员关系约束。用户被移出项目时撤销该项目任务的协作；被移出团队时撤销该团队内所有任务协作。migration 0022 在同一事务中删除关系并写入 append-only 审计；审计失败则成员关系变更整体回滚；重新加入不得恢复旧关系。
 
 项目进度样本查询位于 `poc/task-domain/queries/project_progress.sql`；事件趋势查询位于 `poc/task-domain/queries/project_event_trends.sql`。调用方必须先从认证/RBAC 上下文取得授权 team_id，并同时传入 project_id；禁止仅按 project_id 查询后再在内存过滤。事件趋势使用 UTC 半开时间窗口 `[start, end)`，并排除已归档任务。
 
@@ -71,8 +78,8 @@ CI 测试会建立最小前置表，再执行任务迁移。该验证证明 SQL 
 
 ## 5. 尚未冻结的业务决策
 
-- 团队负责人多负责人策略：当前迁移不创建唯一负责人索引。
-- 任务 reopen 权限：由显式 RBAC 权限和资源 scope 决定，待产品规则冻结。
+- 团队负责人策略已冻结：允许多个有效团队负责人；团队成员关系与角色授权分别存储。
+- 任务 reopen 权限已冻结：按 team/project scope 的显式授权控制；普通协作者不能 reopen。
 - 第一版仅提供 D1 站内通知；任务主体、TaskEvent 与通知记录在同一 D1 Batch 原子提交，任一写入失败则整个业务操作回滚。邮件/IM 等外部推送不在第一版范围，未来增加时再引入 outbox/重试机制。
 - 日期业务时区由公司配置；时间戳存 UTC。
 
