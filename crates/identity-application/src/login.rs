@@ -759,8 +759,10 @@ mod tests {
 
     #[test]
     fn invalid_configuration_and_source_context_are_rejected() {
-        let mut policy = LoginRateLimitPolicy::default();
-        policy.source_window_ms = 0;
+        let policy = LoginRateLimitPolicy {
+            source_window_ms: 0,
+            ..LoginRateLimitPolicy::default()
+        };
         let invalid_service = LoginService::new(
             FakeRateLimiter {
                 source_allowed: true,
