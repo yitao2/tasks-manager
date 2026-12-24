@@ -799,6 +799,20 @@ if [[ "$observer_status_change_status" != "403" ]]; then
   exit 1
 fi
 
+observer_edit_status="$(curl --silent --output "$state_dir/observer-edit-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data "{\"task_id\":${assigned_task_id},\"expected_version\":2,\"title\":\"观察者越权编辑\",\"description\":null,\"assignee_id\":940000004,\"priority\":\"urgent\",\"start_date\":null,\"due_date\":null,\"estimate_minutes\":null}" \
+  "$base_url/api/tasks/edit")"
+if [[ "$observer_edit_status" != "403" ]]; then
+  echo "Expected an observer to be denied task edits, received $observer_edit_status." >&2
+  cat "$state_dir/observer-edit-denied.json"
+  exit 1
+fi
+
 collaborator_role_status="$(curl --silent --output "$state_dir/collaborator-role-updated.json" --write-out "%{http_code}" \
   --request POST \
   --header "Cookie: __Host-session=$admin_session_token" \
@@ -828,6 +842,20 @@ const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 assert.equal(body.task.collaboration_role, "collaborator", "详情 API 必须返回协作者角色");
 NODE
 node "$(dirname "$0")/task-collaboration-ui-smoke.mjs" "http://localhost:${port}" "$member_session_token" "$assigned_task_id" collaborator
+
+collaborator_edit_status="$(curl --silent --output "$state_dir/collaborator-edit-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data "{\"task_id\":${assigned_task_id},\"expected_version\":2,\"title\":\"协作者越权编辑\",\"description\":null,\"assignee_id\":940000004,\"priority\":\"urgent\",\"start_date\":null,\"due_date\":null,\"estimate_minutes\":null}" \
+  "$base_url/api/tasks/edit")"
+if [[ "$collaborator_edit_status" != "403" ]]; then
+  echo "Expected a collaborator to be denied task edits, received $collaborator_edit_status." >&2
+  cat "$state_dir/collaborator-edit-denied.json"
+  exit 1
+fi
 
 # 将观察者升级为协作者后，允许开始任务、提交进展并执行普通状态流转。
 collaborator_start_status="$(curl --silent --output "$state_dir/collaborator-start.json" --write-out "%{http_code}" \
@@ -880,7 +908,7 @@ for forbidden_status in cancelled review; do
     --header "Origin: $base_url" \
     --header "Sec-Fetch-Site: same-origin" \
     --header "Content-Type: application/json" \
-    --data "{\"task_id\":\${assigned_task_id},\"expected_version\":5,\"target_status\":\"$forbidden_status\"}" \
+    --data "{\"task_id\":${assigned_task_id},\"expected_version\":5,\"target_status\":\"$forbidden_status\"}" \
     "$base_url/api/tasks/status")"
   if [[ "$forbidden_status_code" != "403" ]]; then
     echo "Expected collaborator transition to $forbidden_status to be denied, received $forbidden_status_code." >&2
