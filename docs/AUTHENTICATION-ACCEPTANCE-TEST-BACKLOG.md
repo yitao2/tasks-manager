@@ -129,7 +129,10 @@
 
 | 批次 | 代码 SHA | CI / Run | 覆盖范围 | 结果 | 关闭提交 |
 |---|---|---|---|---|---|
-| 集中验收前 | 待统一收敛 | 未运行 | 本文新增 Worker/API/UI 变更 | 待测试 | — |
+| Rust / Core 基础门禁 | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Core `51558550910` | Rustfmt、Workspace Tests、Clippy | **通过**；cargo-audit 安装中，依赖审计与 D1 步骤待完成 | — |
+| Worker Wasm 基础门禁 | `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Product Worker `51558555500` | Rustfmt、Wasm build、Wasm Clippy | **通过**；cargo-audit 安装中，npm/备份/SSR/Chromium/D1 步骤待完成 | — |
+| 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于当前 SHA） | Core `51557475558` 旧 SHA 失败；当前 Core `51558550910` 尚未到最终迁移步骤 | Session ID 82 重复分配修复 | 修复已提交；当前 SHA 迁移回归待确认 | — |
+| 认证 API / UI / D1 集中验收 | 当前 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100` | Worker `51558555500` / Core `51558550910` | API、事务、浏览器、fresh D1 migrations | 进行中，未完成项仍按本文复选清单跟踪 | — |
 
 ## 4. 关闭规则
 

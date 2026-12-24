@@ -1456,3 +1456,14 @@ Commit message：
 - 轮换实现必须定义多个标签页并发时的 D1 线性化和 Cookie 响应顺序；简单地“创建新 Cookie 后撤销旧 Session”可能在并发失败时覆盖另一个请求成功的 Cookie。
 - 已提供方案 A（带宽限期的正式轮换）、方案 B（固定 30 天绝对有效期、不做原地轮换，推荐）、方案 C（短空闲期限+绝对期限、不做原地轮换）；当前不新增 rotate API，等待方案决策。
 - 该事项不阻塞其他账号/任务/组织/统计非时间敏感功能继续开发。
+
+
+### 10.75 2026-12-24 最新 main Rust/Worker 检查与集中验收状态
+
+- 当前主线 SHA：`c2a1c38732aaf1913d4df9204a8038f31dae7100`；日常开发只在 `main` 进行。
+- Rustfmt handoff Run `51558482289` 成功，Runner 实际执行 Rustfmt 并提交格式化代码；本轮涉及的登录、Bootstrap、账号创建、密码改密/重置、用户详情和 PBKDF2 候选文件均已由该门禁整理。
+- Product Core Run `51558550910`：Rustfmt、Workspace Tests、Clippy 已通过；cargo-audit 正在安装，依赖审计、D1 transaction 和 migrations tests 尚待执行。
+- Product Worker Run `51558555500`：Rustfmt、正式 Worker Wasm build、Wasm Clippy 已通过；cargo-audit 正在安装，之后还需 npm audit、Age + Wrangler 备份恢复、Topcoat artifact、SSR/Chromium smoke、账号/权限用例及 fresh D1 migration ledger。
+- PBKDF2 候选修复：严格长度检查后使用 `as_chunks::<2>()` 并显式拒绝 remainder；常量时间比较改为无多余借用的 `actual[..].ct_eq(&expected[..])`。算法仍未启用，生产认证仍由 `WorkerKdfGate` fail closed。
+- 迁移测试修复：`test_auth_password_mutation_queries.py` 中另一用户的 foreign Session 使用 ID 82，目标用户改用 80、81、83，消除 fixture 主键冲突且保留撤销/过期/跨用户/stale-auth-version 覆盖。该改动已进入当前 SHA；新 SHA 的 D1 migration 测试尚未运行完成。
+- 当前 SHA 结果只覆盖上面明确标记通过的步骤。任何待执行或未通过的 D1、依赖审计、浏览器和备份恢复用例继续留在验收清单，不能以旧 SHA 结果替代。

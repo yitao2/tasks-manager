@@ -20,9 +20,9 @@
 ## 当前执行状态（2026-12-24，优先于下方历史记录）
 
 - **唯一日常开发主线：** `main`。PR #1 已合并，merge commit 为 `82299f6052890515dd7948fa11667a508f2dd4e0`；当前仅保留 `main` 一个长期分支。普通功能直接在 `main` 开发；高风险认证/密码学、破坏性迁移和远程操作才使用短生命周期分支。
-- **本轮产品代码验收基线：** 最近一轮 Worker 全量运行绑定 SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd`；之后的提交仅更新产品状态、员工/管理员手册与执行台账文档，没有改变被测 Rust、Worker、SQL migration 或 smoke 源码。
-- **Product Core：** Run `51539774077` 对代码 SHA `0ed013e61e969fa33c1656dfe32437c782997670` 全量通过：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务创建事务、身份/Session Schema、组织/RBAC/审计 D1 migration 回归。该 SHA 包含协作者与观察者服务端权限策略，以及禁止协作者取消任务/提交验收的修复。
-- **Product Worker：** Run `51540396350` 对 SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd` 失败于步骤 23（SSR/静态 CSS 响应头 smoke）。日志确认 CSS 已实际返回六项安全头各一次；失败根因是断言脚本 `tr -d '\\r'` 未删除 CRLF 的回车字符，导致 `grep -x` 计数为 0，并非 Worker 响应缺少安全头。已修正为 `tr -d '\r'`；Product Worker Run `51541895834` 已绑定最新 main SHA `b6a52be0592e58d00c7132927f478305f7b007d7` 并排队复验。失败前步骤已通过：Rustfmt/Wasm/Clippy、Rust/npm 依赖审计、Age 加密、真实 Age + Wrangler 本地 D1 备份恢复、正式 Topcoat 构建及 100 合成用户 × 4 只读 API（400 请求，本地批次 2.429 秒）。SSR/Chromium smoke 及其后的账号/权限用例、fresh D1 全量迁移和 ledger 仍须以新 run 结果确认。
+- **当前产品代码验收基线（2026-12-24）：** `main` 当前代码 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100`。最近一轮 Rustfmt handoff Run `51558482289` 成功，实际 Rustfmt 提交为该 SHA。该 SHA 同时包含 PBKDF2 候选的 Clippy 修复，以及密码改密迁移测试的 Session ID fixture 冲突修复。
+- **Product Core：** Run `51558550910` 对 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100` 正在执行。已确认 Rustfmt、Workspace Tests、Clippy 全部通过；`cargo-audit` 安装仍在运行，依赖审计和任务事务、身份/Session、组织/RBAC/审计迁移验证尚未结束。上一轮 `51557475558` 的迁移测试失败是 Session fixture 主键重复（测试同时把 ID 82 分配给两名用户），已在提交 `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287` 修复为 `80/81/83`；新 SHA 的迁移测试尚待最后步骤验证。
+- **Product Worker：** Run `51558555500` 对 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100` 正在执行。已确认 Rustfmt、正式 Worker Wasm build 和 Wasm Clippy 全部通过；其中 PBKDF2 候选的 `chunks_exact_to_as_chunks` 与 `needless_borrow` 两项 Clippy 告警已修复。`cargo-audit` 安装仍在运行；npm audit、Age 备份恢复、Topcoat 构建、Wrangler SSR/Chromium smoke、账号权限旅程和 fresh D1 全量迁移尚未执行完毕。不得将旧 SHA 的检查结果挪用到当前 SHA。
 - **任务协作闭环：** 已将 `collaborator` / `observer` 角色接入任务列表、详情、事件和进展历史 SQL；详情 API 返回当前参与角色。协作者可提交进度和普通状态操作，观察者只读；两者均不能编辑任务字段，协作者另不能取消、提交验收或重新打开终态任务。成员被移出团队/项目时，协作关系与 append-only 审计同事务撤销，重新加入不恢复。Core 回归已通过；最新 Worker/API/Chromium/D1 完整旅程待 Run `51541895834`。
 - **员工/管理员文档：** `docs/EMPLOYEE-QUICKSTART.md` 与 `docs/ADMINISTRATOR-GUIDE.md` 已补充协作者和观察者的操作边界；仍保持验收草稿，不代表真实员工账号或生产访问已经开放。
 - **本人工作进展：** `/work-logs`、`POST /api/work-logs/query` 已接入 main；以 Session actor 为身份来源，按作者、有效成员关系与资源 Scope 过滤，拒绝伪造 `user_id`。
@@ -33,7 +33,7 @@
 - **KDF 生产门禁：** 正式 Worker 仍使用 fail-closed `WorkerKdfGate`。另有隔离的 Web Crypto PBKDF2-HMAC-SHA256 候选实现（固定 600,000 iterations）用于后续评估，尚未启用、尚未选型；Workers Free 真实 CPU/内存/并发证据和算法批准仍然阻塞真实登录/凭据操作。
 - **Session 轮换：** 当前正式 Worker 实现 30 天绝对过期、TokenHash 持久化、认证校验、登出/批量撤销与 auth_version 失效；原地轮换和并发 Cookie 语义尚未实现，登记为 BLK-037，推荐 V1 采用固定有效期、到期重新登录。
 - **请求来源与缓存保护：** 正式 Worker Router 已显式启用 Topcoat `OriginPolicy::new()`；动态 API/HTML 由安全响应头层设置 `Cache-Control: no-store`。跨站/同源/无 Origin 的非浏览器请求边界和真实响应头尚待集中验收。
-- **认证待测台账：** 本轮新增 Worker API / D1 adapters / UI 导航尚未完成统一 Rustfmt、Wasm、Clippy、SQLite/D1 transaction、Wrangler smoke 和 Chromium 多账号 E2E；逐项测试计划见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。不得把“路由已接线”描述为“功能已验收”。
+- **认证待测台账：** 本轮新增 Worker API / D1 adapters / UI 导航的集中验收清单见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。当前 SHA `c2a1c38732aaf1913d4df9204a8038f31dae7100` 已通过 Core Rustfmt/Workspace Tests/Clippy 和 Worker Rustfmt/Wasm build/Wasm Clippy；两条流水线仍在 `cargo-audit` 安装阶段，依赖审计、D1 migration、Worker smoke、Chromium 多账号 E2E 尚未全部完成。每个功能未通过的检查继续保留为待测，不得以路由接线或局部 CI 通过宣称认证闭环。
 - **尚需产品决策：** BLK-035 账号归档策略（推荐方案 A：终态归档并原子撤销成员关系/Scope 角色/代理；保留汇报和任务历史，归档不可恢复）；BLK-016 公司业务时区与时间趋势窗口（仅阻塞逾期、按时完成率和周期趋势）；BLK-037 Session 原地轮换并发语义（推荐 V1 固定 30 天绝对有效期，到期重新登录，不做静默轮换）。
 - **尚需授权/外部实测：** BLK-001/013 Workers Free 生产 KDF benchmark；GitHub Actions Cloudflare Secret 存在性；远程 D1 migration、指定 commit 远程部署、生产容量/灾备演练与公网入口开放。远程操作仍需针对具体 commit、资源和动作明确授权，不以 CI 通过或历史授权替代。
 - **历史记录说明：** 下方带日期执行记录保留当时的决策和证据；若其描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节和最新执行队列为准，不要将历史快照当作当前状态。
