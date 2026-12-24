@@ -691,7 +691,7 @@ member_collaborator_query_status="$(curl --silent --output "$state_dir/member-co
   --header "Origin: $base_url" \
   --header "Sec-Fetch-Site: same-origin" \
   --header "Content-Type: application/json" \
-  --data '{"task_id":${assigned_task_id}}' \
+  --data "{\"task_id\":${assigned_task_id}}" \
   "$base_url/api/tasks/collaborators/query")"
 if [[ "$member_collaborator_query_status" != "403" ]]; then
   echo "Expected a regular member to be denied collaborator management, received $member_collaborator_query_status." >&2
@@ -705,7 +705,7 @@ member_collaborator_add_status="$(curl --silent --output "$state_dir/member-coll
   --header "Origin: $base_url" \
   --header "Sec-Fetch-Site: same-origin" \
   --header "Content-Type: application/json" \
-  --data '{"task_id":${assigned_task_id},"user_id":910000002,"role":"observer"}' \
+  --data "{\"task_id\":${assigned_task_id},\"user_id\":910000002,\"role\":\"observer\"}" \
   "$base_url/api/tasks/collaborators/add")"
 if [[ "$member_collaborator_add_status" != "403" ]]; then
   echo "Expected a regular member to be denied collaborator creation, received $member_collaborator_add_status." >&2
@@ -720,7 +720,7 @@ collaborator_add_status="$(curl --silent --output "$state_dir/collaborator-added
   --header "Origin: $base_url" \
   --header "Sec-Fetch-Site: same-origin" \
   --header "Content-Type: application/json" \
-  --data '{"task_id":${assigned_task_id},"user_id":910000002,"role":"observer"}' \
+  --data "{\"task_id\":${assigned_task_id},\"user_id\":910000002,\"role\":\"observer\"}" \
   "$base_url/api/tasks/collaborators/add")"
 if [[ "$collaborator_add_status" != "200" ]]; then
   echo "Expected administrator to add an eligible observer, received $collaborator_add_status." >&2
@@ -732,7 +732,7 @@ collaborator_observer_query_status="$(curl --silent --output "$state_dir/collabo
   --request POST \
   --header "Cookie: __Host-session=$admin_session_token" \
   --header "Content-Type: application/json" \
-  --data '{"task_id":${assigned_task_id}}' \
+  --data "{\"task_id\":${assigned_task_id}}" \
   "$base_url/api/tasks/collaborators/query")"
 if [[ "$collaborator_observer_query_status" != "200" ]]; then
   echo "Expected administrator collaborator query to succeed, received $collaborator_observer_query_status." >&2
@@ -755,7 +755,7 @@ collaborator_role_status="$(curl --silent --output "$state_dir/collaborator-role
   --header "Origin: $base_url" \
   --header "Sec-Fetch-Site: same-origin" \
   --header "Content-Type: application/json" \
-  --data '{"task_id":${assigned_task_id},"user_id":910000002,"role":"collaborator"}' \
+  --data "{\"task_id\":${assigned_task_id},\"user_id\":910000002,\"role\":\"collaborator\"}" \
   "$base_url/api/tasks/collaborators/add")"
 if [[ "$collaborator_role_status" != "200" ]]; then
   echo "Expected administrator to update collaborator role, received $collaborator_role_status." >&2
@@ -769,7 +769,7 @@ collaborator_remove_status="$(curl --silent --output "$state_dir/collaborator-re
   --header "Origin: $base_url" \
   --header "Sec-Fetch-Site: same-origin" \
   --header "Content-Type: application/json" \
-  --data '{"task_id":${assigned_task_id},"user_id":910000002}' \
+  --data "{\"task_id\":${assigned_task_id},\"user_id\":910000002}" \
   "$base_url/api/tasks/collaborators/remove")"
 if [[ "$collaborator_remove_status" != "200" ]]; then
   echo "Expected administrator to remove collaborator, received $collaborator_remove_status." >&2
