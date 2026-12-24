@@ -426,8 +426,10 @@ fn can_collaborator_update_task(
     !matches!(
         status,
         TaskStatus::Review | TaskStatus::Done | TaskStatus::Cancelled
-    ) && target_status != Some(TaskStatus::Review)
-        && is_collaborator != 0
+    ) && !matches!(
+        target_status,
+        Some(TaskStatus::Review | TaskStatus::Cancelled)
+    ) && is_collaborator != 0
         && has_task_scope_membership(is_team_member, is_project_member, is_project_task)
 }
 
@@ -675,6 +677,14 @@ mod tests {
         assert!(!can_collaborator_update_task(
             TaskStatus::InProgress,
             Some(TaskStatus::Review),
+            1,
+            1,
+            1,
+            true,
+        ));
+        assert!(!can_collaborator_update_task(
+            TaskStatus::InProgress,
+            Some(TaskStatus::Cancelled),
             1,
             1,
             1,
