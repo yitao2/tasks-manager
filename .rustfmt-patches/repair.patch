@@ -1,7 +1,7 @@
 diff --git a/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs b/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
 --- a/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
 +++ b/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
-@@ -146,10 +146,13 @@
+@@ -146,7 +146,10 @@
          }
  
          let mut output = [0_u8; N];
@@ -14,7 +14,7 @@ diff --git a/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs b/crates/task-w
              let high = Self::hex_nibble(pair[0])?;
              let low = Self::hex_nibble(pair[1])?;
              output[index] = (high << 4) | low;
-@@ -227,5 +230,5 @@
+@@ -227,6 +230,6 @@
          let actual = Self::derive(password, &salt)
              .await
              .map_err(|_| PasswordVerificationError::Unavailable)?;
