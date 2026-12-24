@@ -110,7 +110,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - HMAC 使用独立 Worker Secret AUTH_RATE_LIMIT_HMAC_KEY（至少 32 字节随机材料），采用版本域分离 teamwork-auth-rate-limit:v1。缺失时不得退化为明文、普通 SHA-256 或进程内计数；密钥不得进入 Vars、日志、审计或响应。
 - 来源地址只从 Cloudflare 提供的可信 CF-Connecting-IP 获取，不采信客户端自行提交的 X-Forwarded-For。账号键使用与 username_normalized 相同的 trim + lowercase 规范化。 空白用户名经规范化后为空值：来源限流仍必须先执行；随后在不创建空账号限流桶的情况下运行 dummy verification，并返回统一认证失败，不能因为空键摘要失败而泄露为 HTTP 503。该边界已由 BLK-036 应用层回归覆盖。
 - 初始限额暂定为 account：8 次 / 15 分钟；source：200 次 / 5 分钟。它们是待负载/误伤验证的起始参数；成功与失败登录尝试都消耗额度。
-- 通过 updated_at 索引进行过期桶清理；清理保留期必须大于所有限流窗口。当前已加入 SQLite 并发、边界和清理回归；真实 D1 运行时并发与 Cloudflare 请求头取值仍待 Worker Adapter/本地 Wrangler smoke 验收。
+- D1 限流仓储在预留来源额度时执行同一 Batch 清理：删除 `updated_at` 早于当前时间 7 天的 source/account HMAC 桶；7 天保留期高于当前最大 15 分钟窗口。清理使用 `updated_at` 索引，不运行常驻 Worker/cron；清理或预留失败统一 fail closed。清理边界、批次顺序和 D1 并发仍待集中验收。
 - D1 / KDF 不可用返回一般服务不可用，不泄露账号是否存在。
 - 不记录密码、请求体原文、Cookie、Token、派生哈希或 KDF 中间值。
 - Workers Free CPU 验收前不允许启用生产密码验证路径。
@@ -338,3 +338,11 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 不返回 password_hash、auth_version、Session/Token、KDF 参数或初始密码。
 - 团队 Scope `user:read:team` 不隐式升级为全局详情权限；当前不开放团队级详情端点。
 - 路由与账号目录展开 UI 已接线，当前 SHA 的权限/脱敏/D1/Chromium 回归待集中验收。
+
+
+## 2026-12-24 限流桶回收实现
+
+- 正式登录仓储在 `reserve_source` 额度预留时，在同一个 D1 Batch 中先清理 `updated_at < now - 7 days` 的所有 source/account HMAC 摘要桶，再执行来源额度 UPSERT。
+- 保留期为 7 天，高于账号限流 15 分钟和来源限流 5 分钟窗口；不存在原始用户名/IP，可清理的只有摘要值和窗口元数据。
+- 清理 Batch 或额度预留失败都返回基础设施不可用，登录服务 fail closed。
+- 当前 SHA 的 D1 Batch 查询行为、索引命中、保留边界和并发清理待测试。
