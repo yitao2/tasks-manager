@@ -5,7 +5,8 @@ use topcoat::{
     context::Cx,
     cookie::RouterBuilderCookieExt,
     router::{
-        Router, RouterBuilderDiscoverExt, StatusCode, content::Json, module_router, page, route,
+        OriginPolicy, Router, RouterBuilderDiscoverExt, StatusCode, content::Json,
+        module_router, page, route,
     },
     runtime::RouterBuilderRuntimeExt,
     session::{RouterBuilderSessionExt, SessionConfig},
@@ -93,6 +94,7 @@ use teamwork_identity_domain::{
 pub fn router(assets: AssetConfig) -> Router {
     module_router!()
         .discover()
+        .origin_policy(OriginPolicy::new())
         .layer(crate::security_headers::SecurityHeaders)
         .cookies()
         .sessions(SessionConfig::default())
