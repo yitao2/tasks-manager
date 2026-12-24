@@ -19,6 +19,8 @@ pub mod manager_management;
 /// 团队与项目成员关系管理用例。
 pub mod membership_management;
 pub mod organization_resource_lifecycle;
+/// 首次登录、强制改密和主动修改密码应用服务。
+pub mod password_change;
 /// 角色授予与撤销应用用例。
 pub mod role_management;
 /// Session 签发与原子持久化应用服务。
