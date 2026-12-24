@@ -55,6 +55,7 @@
 - [ ] 请求体大小：`/api/auth`、`/api/admin/users`、`/api/manager/users` 超过 8 KiB 返回 413；边界内 JSON 正常解析；其他业务路由不受影响。
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
 - [ ] 限流：只接受可信 `CF-Connecting-IP`；伪造 `X-Forwarded-For` 不影响桶；来源桶先于账号桶；并发额度不会超发；Secret 缺失/过短 fail closed。
+- [ ] 来源额度预留时，同一 D1 Batch 清理 `updated_at` 早于 7 天保留窗口的 source/account HMAC 桶；7 天大于所有限流窗口；删除或预留任一步失败均 fail closed。
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
 - [ ] 竞争：读取凭据后 auth_version/账号状态变化不能签发 Session；Session Batch 或审计失败时 Cookie 清理成功且无半提交记录。
 - [ ] 浏览器：成功登录跳转、无效密码提示、限流提示、服务不可用提示、pending 用户强制改密跳转。
