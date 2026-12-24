@@ -198,7 +198,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 ### 6.4 系统管理员账号资料更新
 
 - `PATCH /api/admin/users/{id}` 只允许修改 `display_name` 与可选 `email`，必须使用 BusinessApi Session 并持有全局 `user:update:all`。
-- D1 SQL 在同一语句中重新校验 active system_admin、权限 grant、目标非 archived、显示名称非空；邮箱唯一约束由 D1 index 强制。
+- D1 SQL 在同一语句中重新校验 active system_admin、权限 grant、目标非 archived、显示名称非空；邮箱唯一约束由 D1 index 强制。 字段缺省表示不修改；`email: ""` 表示清除邮箱。
 - 成功后追加 `account.updated` 审计，metadata 仅记录变更字段名，不复制邮箱等个人资料；更新与审计必须处于同一 Batch。
 - 不允许该端点改变 username/password_hash/status/manager_id/auth_version/user_roles/team_members/project_members；账号状态和汇报关系必须走各自专用用例。
 - Migration `0020_account_updated_audit.sql` 新增 append-only 的 `account.updated` action；SQL primitives 已有 SQLite 回归，尚未接入正式 Rust Application/Worker route/UI。

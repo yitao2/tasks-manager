@@ -1188,3 +1188,11 @@ Commit message：
 - 推荐修复：空用户名走来源限流后 dummy verification + 统一认证失败；无效 hash 走 dummy verification；Session 创建将冲突和基础设施错误分开映射。
 - BLK-036 为 B2 技术项，不需要产品决策，不阻塞其他模块；必须在登录 API route 接入前修复并补回归。
 - 当前执行环境没有可用的 `cargo` / `rustfmt`；按既定 Rustfmt 约定，本次不直接修改任何 `.rs` 文件。后续在工具链可用环境修正并运行格式检查、Core tests/Clippy、Worker Wasm build/Clippy 和 D1 smoke。
+
+
+## 2026-12-24 执行记录：管理员账号资料 PATCH 语义
+
+- 账号资料更新 SQL 改为字段级 PATCH：缺省字段不变，空字符串邮箱可清除，仍只更新 display_name/email。
+- 更新 SQL 增加字段存在标记，邮箱/显示名分别做长度和非空保护；D1 audit metadata 只记录 requested_fields，不包含 PII。
+- SQLite 回归覆盖字段缺省保留、清除邮箱、重复邮箱冲突回滚和审计失败回滚。
+- HTTP API/应用服务尚未接入；此提交只调整已存在的数据层实现。

@@ -1260,3 +1260,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 当前密码 verifier 返回 `InvalidEncoding` 时，应用服务直接返回认证失败，没有补做 dummy KDF；损坏哈希路径可能比未知账号/错误密码更快。应在该路径执行 dummy verification，并保留 KDF runtime unavailable 的 fail-closed 错误。
 - `D1LoginSessionIssuer` 当前将 `start_and_persist_session` 的所有错误映射为 `Unavailable`，丢失账号状态/auth_version 并发变化的 Conflict 语义。应区分认证冲突与基础设施失败，前者统一认证失败，后者服务不可用。
 - 本项未修改 Rust 源码，未声称上述修正已完成；需补应用层回归测试，并在具备 Rust 2024 工具链的工作环境先执行 `cargo fmt --all`，再执行 Core/Worker CI。完成前不接入可实际签发 Session 的公开登录 route。
+
+
+### 10.79 2026-12-24 管理员账号资料 PATCH 语义补齐
+
+- 将已验收的管理员资料 SQL 从“display_name/email 必须同时提供”调整为真正 PATCH 语义：未提供字段保持原值；仅修改 display_name 或 email 皆可；提交 `email: ""` 可清除邮箱。
+- 数据库仍重新校验 active system_admin、`user:update:all`、目标账号非 archived、显示名称长度/非空、邮箱长度与唯一索引；更新与 `account.updated` 审计仍在同一 D1 Batch。
+- 审计 metadata 只记录请求字段标记，不写入邮箱或显示名称等 PII。
+- SQLite 回归增加“缺省邮箱保留”和“空邮箱清除”场景；原有权限拒绝、归档目标拒绝、邮箱冲突和审计失败回滚继续保留。
+- 下一步接入 AccountProfileUpdateService、D1 Adapter 和 `PATCH /api/admin/users/{user_id}`，并完成真实 Worker smoke/UI。

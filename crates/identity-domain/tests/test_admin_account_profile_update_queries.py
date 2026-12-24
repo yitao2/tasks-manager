@@ -48,21 +48,44 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
             (user_id, username, username, username, email, status),
         )
 
-    def _update(self, actor_id, target_id, display_name, email, now=200):
+    def _update(
+        self,
+        actor_id,
+        target_id,
+        display_name=None,
+        email=None,
+        update_email=False,
+        now=200,
+    ):
+        update_display_name = display_name is not None
         updated = self.db.execute(
             read_query("auth_admin_account_profile_update.sql"),
-            (display_name, email, now, target_id, actor_id),
+            (
+                int(update_display_name),
+                display_name or "",
+                int(update_email),
+                email or "",
+                now,
+                target_id,
+                actor_id,
+            ),
         ).rowcount
         audited = self.db.execute(
             read_query("auth_admin_account_profile_update_audit.sql"),
-            (actor_id, target_id, now),
+            (
+                actor_id,
+                target_id,
+                now,
+                int(update_display_name),
+                int(update_email),
+            ),
         ).rowcount
         return updated, audited
 
     def test_system_admin_can_update_profile_and_append_audit_without_pii(self):
         with self.db:
             self.assertEqual(
-                self._update(1, 2, "目标用户已更新", "new-target@example.test"),
+                self._update(1, 2, display_name="目标用户已更新", email="new-target@example.test", update_email=True),
                 (1, 1),
             )
         self.assertEqual(
@@ -84,18 +107,18 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
                 "account.updated",
                 "user",
                 2,
-                '{"changed_fields":["display_name","email"]}',
+                '{"requested_fields":{"display_name":1,"email":1}}',
             ),
         )
 
     def test_disabled_target_can_be_updated_but_archived_target_cannot(self):
         with self.db:
             self.assertEqual(
-                self._update(1, 3, "已禁用用户更新", None),
+                self._update(1, 3, display_name="已禁用用户更新"),
                 (1, 1),
             )
             self.assertEqual(
-                self._update(1, 4, "不应修改归档账号", None),
+                self._update(1, 4, display_name="不应修改归档账号"),
                 (0, 0),
             )
         self.assertEqual(
@@ -114,7 +137,7 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
     def test_non_admin_without_explicit_global_permission_is_denied(self):
         with self.db:
             self.assertEqual(
-                self._update(5, 2, "越权更新", "attacker@example.test"),
+                self._update(5, 2, display_name="越权更新", email="attacker@example.test", update_email=True),
                 (0, 0),
             )
         self.assertEqual(
@@ -126,10 +149,10 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
 
     def test_invalid_profile_values_and_no_op_do_not_write_audit(self):
         with self.db:
-            self.assertEqual(self._update(1, 2, "   ", "bad@example.test"), (0, 0))
-            self.assertEqual(self._update(1, 2, "目标用户", ""), (0, 0))
+            self.assertEqual(self._update(1, 2, display_name="   ", email="bad@example.test", update_email=True), (0, 0))
+            self.assertEqual(self._update(1, 2, email="", update_email=True), (0, 0))
             self.assertEqual(
-                self._update(1, 2, "target-user", "target@example.test"),
+                self._update(1, 2, display_name="target-user"),
                 (0, 0),
             )
         self.assertEqual(
@@ -137,6 +160,26 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM audit_logs WHERE action='account.updated'"
             ).fetchone()[0],
             0,
+        )
+
+    def test_missing_email_preserves_value_and_empty_email_clears_it(self):
+        with self.db:
+            self.assertEqual(
+                self._update(1, 2, display_name="只修改名称"),
+                (1, 1),
+            )
+        self.assertEqual(
+            self.db.execute("SELECT email FROM users WHERE id=2").fetchone()[0],
+            "target@example.test",
+        )
+
+        with self.db:
+            self.assertEqual(
+                self._update(1, 2, email="", update_email=True),
+                (1, 1),
+            )
+        self.assertIsNone(
+            self.db.execute("SELECT email FROM users WHERE id=2").fetchone()[0]
         )
 
     def test_duplicate_email_conflict_is_atomic(self):
@@ -170,7 +213,7 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
         self.db.commit()
         with self.assertRaises(sqlite3.IntegrityError):
             with self.db:
-                self._update(1, 2, "审计失败不应保存", "new@example.test")
+                self._update(1, 2, display_name="审计失败不应保存", email="new@example.test", update_email=True)
         self.assertEqual(
             self.db.execute(
                 "SELECT display_name, email FROM users WHERE id=2"
