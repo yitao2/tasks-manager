@@ -1240,3 +1240,14 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新增 SQLite 回归验证管理员授权、disabled 目标可修改/archived 不可修改、非管理员拒绝、输入校验、无变化无审计、邮箱唯一冲突回滚、审计失败回滚。
 - Worker CI 增加专项步骤；资源生命周期完整迁移测试新增 0020，迁移索引同步到 0001–0020 共 21 个 SQL 文件。
 - 当前只完成 SQL 与回归；尚未接入正式 Rust Application/Worker PATCH route/UI，不视为账号资料更新端到端完成。
+
+
+### 10.79 2026-12-24 登录应用编排与 Session 签发 D1 适配器
+
+- 新增 `crates/identity-application/src/login.rs`：`LoginService` 按来源限流 → 账号限流 → 凭据查询 → `PasswordVerifier` → `LoginSessionIssuer` 顺序编排；覆盖未知账号 dummy verification、pending/强制改密 next action、错误密码不签发 Session、限流/存储 fail closed 等应用层测试。
+- 新增 `crates/identity-application/src/session_issue.rs`：`SessionIssueService` 校验用户 ID、认证版本和最大有效期，并通过 `SessionIssueRepository` 原子创建 Session 与审计。
+- 新增 `crates/task-worker/src/login_repository.rs`：使用 Cloudflare `CF-Connecting-IP`、独立 `AUTH_RATE_LIMIT_HMAC_KEY` 和 HMAC-SHA-256 摘要实现共享 D1 来源/账号限流、active/pending 凭据读取，并接入 `D1LoginSessionIssuer`。
+- `crates/task-worker/src/identity_repository.rs` 新增 Session 创建：调用 Topcoat Session API 获取 Cookie/TokenHash，只将 TokenHash 写入 D1；Session insert 与 `session.created` append-only 审计在同一 D1 Batch 执行，失败时清理本次 Cookie。Session 最大有效期当前为 30 天。
+- **仍未完成**：正式 `POST /api/auth/login` 路由尚未调用上述 LoginService；生产 `PasswordVerifier` / KDF 尚未实现，首次改密、密码重置和登录 UI 也未闭环。BLK-001/013 与 BLK-004 继续开放，不得以测试替身或弱 KDF 开放登录。
+- 当前 HEAD `5ac3aa32dac4b363f62a08a610ab29d418295830` 的 Product Worker Run #467（`51499820400`）和 Product Core Run #433（`51499820371`）显示 `action_required`，且 GitHub Jobs 列表为空；这是未获得执行批准/未运行检查，不是 CI 通过，也不是代码失败。须在 GitHub 对该 PR 检查执行批准后重新核验完整步骤。
+- 本次未运行远程 KDF、远程 D1、Cloudflare 部署或公网开放；PR #1 保持 Open + Draft。

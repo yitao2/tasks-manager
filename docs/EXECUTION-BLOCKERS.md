@@ -721,3 +721,13 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - SQL primitives 尚未接入 Session issue application port、D1 Adapter 或登录 route；生产 KDF/Token 生成/Cookie 签发仍未实现。BLK-001/013 与 BLK-004 不关闭。
 - 另有并行 migration 0018 `global_account_update_permission`；最新完整迁移清单为 0001–0019，共 20 个 SQL 文件。
 - 需由最新 Product Core/Worker 确认 migration 0019、Session issue query、完整 20 项 local D1 migration ledger。
+
+
+## 2026-12-24 登录与 Session 签发接入状态更新（HEAD 5ac3aa3）
+
+- `LoginService` 已有应用层编排，严格执行来源额度 → 账号额度 → 凭据查询 → 密码验证端口 → Session 签发端口；D1 登录仓储已实现可信来源 IP 解析、HMAC 限流摘要、共享额度预留和 active/pending 凭据读取。
+- `SessionIssueService` 与 `D1SessionRepository::create_session_atomic` 已接入；Topcoat Cookie/TokenHash 创建后，Session insert 与 `session.created` 审计同一 D1 Batch。Session 持久化失败会清理本次 Cookie。
+- **BLK-001 / BLK-013 未关闭**：生产 PasswordVerifier/KDF 尚不存在，Workers Free 的真实 CPU、内存、并发与失败率证据仍缺失；不得启用真实登录，不得降低 KDF 参数。
+- **BLK-004 未关闭**：`POST /api/auth/login` 尚未调用 LoginService，缺生产 KDF、登录 UI、首次改密/重置密码 API 和完整浏览器旅程。Session 签发适配器不等于登录端到端完成。
+- 当前 HEAD 的 Product Worker Run #467（`51499820400`）及 Product Core Run #433（`51499820371`）均为 `action_required`，Jobs 列表为空；最新 SHA 未取得实际构建/测试结果。须在 GitHub Actions 批准该 PR 检查执行后重新核验。
+- 不涉及远程 KDF、远程 D1、Worker 部署或公网开放；这些操作仍需对应单次授权。PR #1 继续保持 Open + Draft。

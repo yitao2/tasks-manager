@@ -1169,3 +1169,14 @@ Commit message：
 - 更新只涉及 display_name/email，不允许通过此 SQL 变更登录名、凭据、状态、manager 或任何 RBAC/成员关系。
 - 新增 6 项 SQLite 回归和 Worker CI 步骤，包含邮箱冲突和审计失败原子回滚。
 - 没有 Rust 文件变更；后续接入 Application/Worker handler 时仍需 Rustfmt + Core/Worker 浏览器 E2E。
+
+
+## 2026-12-24 执行记录：登录应用服务与 Session 签发适配器
+
+- 当前产品分支 HEAD：`5ac3aa32dac4b363f62a08a610ab29d418295830`（`feat: 接入登录 SessionIssuer D1 适配器`）。
+- 已实现 `LoginService` 的应用层登录编排；限流和凭据读取由 `D1LoginRepository` 提供，Session 签发端口由 `D1LoginSessionIssuer` 接入 `start_and_persist_session`。
+- `SessionIssueService` 校验签发参数与 30 天最大生命周期；D1 Batch 同步写入 Session 和 `session.created` 审计。Topcoat Cookie 创建后若 D1 持久化失败，会清理本次 Cookie。
+- 登录 HTTP route 和生产 PasswordVerifier/KDF 仍未实现；登录服务尚未被路由调用。不得通过假 verifier、弱 KDF 或模拟账号绕过 BLK-001/013。
+- 最新 PR 检查 Worker #467（`51499820400`）与 Core #433（`51499820371`）均为 `action_required`，Jobs 列表为空。当前 SHA 没有可引用的完整 CI 结果；需要在 GitHub Actions 对 PR 检查批准执行后复核。
+- BLK-035 账号归档策略不影响以上工作，继续暂缓其 API/UI，不阻塞登录其他实现；BLK-016、BLK-031 和远程操作授权边界保持原状。
+- 未执行远程 KDF、D1 migration/export/restore、Worker 部署或公网开放；PR #1 仍 Open + Draft。

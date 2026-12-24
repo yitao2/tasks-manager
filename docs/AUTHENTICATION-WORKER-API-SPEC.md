@@ -13,14 +13,17 @@
 - `SessionAuthenticationService`：校验 TokenHash、Session 撤销/过期、用户状态、认证版本和接口目的；pending 或 `force_password_reset=true` 的账号只能使用 `SessionPurpose::ChangePassword`。
 - `SessionLifecycleService` + D1 Adapter：已实现当前 Session 和用户全部活跃 Session 撤销，并在同一 D1 Batch 写入 `session.revoked` 审计。
 - `AccountCreationService` + `D1AccountCreationRepository`：已具备账号创建领域授权、初始凭据签发端口、用户/初始团队关系/角色/审计原子写入。
+- `login.rs`：已新增登录应用服务，固定编排来源限流 → 账号限流 → 凭据读取 → 密码验证端口 → Session 签发端口；未知/禁用/归档账号走 dummy verifier，外部认证失败语义统一。该服务仍未由正式 HTTP route 调用。
+- `login_repository.rs`：已接入 Cloudflare `CF-Connecting-IP` 规范化、独立 Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY` 的 HMAC-SHA-256 限流摘要、D1 原子额度预留和 active/pending 凭据读取，并实现 `LoginSessionIssuer` 适配器。该文件未提供生产密码 KDF。
+- `session_issue.rs` + `identity_repository.rs`：已接入 `SessionIssueService`、`SessionIssueRepository` 与 D1 Batch；Topcoat 创建 Cookie 后仅将 32 字节 TokenHash 和 Session 元数据持久化，并在同一 Batch 追加 `session.created`。持久化失败会尝试清理刚创建的 Cookie。Session 最大有效期当前为 30 天。
 - pending 账号创建语义：账号先以 `status=pending`、`force_password_reset=1` 创建；migration 0014 允许在同一 D1 Batch 预建其 active team membership 和层级角色。pending 用户仍只能通过 `SessionPurpose::ChangePassword`，不得调用 BusinessApi；首次改密成功并将账号激活后，已预建的团队关系才用于正常业务授权。已有 inactive membership 的重新加入仍要求用户 active，不因本次插入规则放宽而改变。
 - 已接入：正式 Worker `GET /api/auth/session`。它使用 `SessionPurpose::ChangePassword` 验证当前服务端 Cookie，允许 active 与 pending/强制改密 Session；随后从 D1 读取当前用户非敏感资料、账号状态和 Session 到期时间。返回 `ok/error/user/expires_at/next_action`，其中 `next_action` 为 `continue` 或 `change_password`；未认证返回 HTTP 401，身份存储不可用返回 HTTP 503。接口不返回 Token、TokenHash、凭据、权限明细，也不修改 Session。
 - 已接入：正式 Worker `POST /api/auth/logout`。使用 ChangePassword purpose 验证当前服务端 Session，通过 D1 Session 撤销与 `session.revoked` 审计的同一 Batch 完成登出，之后清理 Topcoat Cookie；无效/缺失 Session 幂等成功，认证或存储不可用时 fail closed。UI 顶部栏仅在 `GET /api/auth/session` 返回有效身份后显示登出入口。
 - 已接入：正式 Worker 管理员 `POST /api/admin/users/{user_id}/disable` 与 `/enable`。应用层和 D1 Batch 双重校验全局 `system:admin` 与最后 active system_admin 保护；状态更新、auth_version 递增、活跃 Session 撤销和 append-only 审计原子提交。管理员目录 UI 已提供确认后的操作；API 不暴露内部 auth_version 或 Token 数据。
 - 验收边界：正式 Worker `ui-smoke.sh` 覆盖匿名/有效/重复登出、Cookie/旧 Session 失效、管理员/成员权限差异、账号禁用/启用与最后管理员保护。Playwright Chromium 浏览器登出 E2E 和 100 用户并发 Session smoke 已加入当前分支；必须以最新 SHA Product Worker CI 的完整 Wrangler smoke 结果为准。
-- 缺失：生产凭据 KDF/验证器、登录与 Session 签发、首次/强制改密、密码重置、管理员/管理者账号创建 HTTP API、真实登录/首次改密 UI 与真实员工登录旅程；完整安全验收仍未完成。
+- 缺失：通过 Workers Free 门槛的生产密码 KDF/验证器、正式 `POST /api/auth/login` 路由（尚未调用 LoginService / D1LoginSessionIssuer）、首次/强制改密 API、密码重置 API、管理员/管理者账号创建 HTTP API、真实登录/首次改密 UI 与真实员工登录旅程；完整安全验收仍未完成。Session 签发应用服务与 D1 适配器已存在，但不等于登录 API 已可用。
 
-本 Spec 同时记录已接入 API 和其余待实现契约；登录/凭据验证/Session 签发/首次改密/密码重置/账号创建仍未接入正式 Worker，不得将现有 Session 查询、登出和账号状态管理描述为完整认证。
+本 Spec 同时记录已接入 API 和其余待实现契约。登录应用服务、共享限流/凭据 D1 仓储及 Session 签发 D1 适配器已有代码，但登录路由和生产密码验证器尚未接入；首次改密、密码重置、账号创建 HTTP API 也未形成完整闭环。不得将数据层与应用端口的存在描述为完整认证。
 
 ## 2. 路由与用途
 
@@ -111,14 +114,14 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 
 ### 4.1 Session 创建
 
-当前仓库只有 Session 查询与撤销端口；实现时需新增 Session 签发 application port/repository method 和 D1 adapter。签发步骤必须：
+当前仓库已新增 Session 签发 application port（`SessionIssueService` / `SessionIssueRepository`）和 D1 adapter（`D1SessionRepository`）。`start_and_persist_session` 使用 Topcoat 生成 Token/Cookie，再执行 Session 与审计原子持久化。签发步骤必须：
 
 - Token 使用密码学安全随机源，至少 256 bit 熵；TokenHash 格式与当前 `topcoat::session::token_hash` 一致，须通过依赖 API/集成测试确认。
 - D1 只存固定 32 字节 TokenHash；不能把原始 Token 保存在数据库或审计。
 - Session.auth_version 与创建时 users.auth_version 一致；后续 auth_version 改变立即使 Session 失效。
 - Session insert 和相应审计原子提交；Batch 任一语句失败不设置 Cookie。
 - D1 primitives 已新增：`auth_session_issue_insert.sql` 校验账号状态、expected auth_version、32-byte TokenHash 与配置提供的最大有效期；`auth_session_issue_audit.sql` 仅在前一条 insert 实际插入一行后写入 `session.created`。
-- Migration `0019_session_created_audit.sql` 已允许 `session.created` 并将其纳入 append-only 保护。当前 query 具备 SQLite 回归，但尚未接入 SessionIssue Application Port / D1 Adapter / HTTP login route。
+- Migration `0019_session_created_audit.sql` 已允许 `session.created` 并将其纳入 append-only 保护；SessionIssue Application Port、D1 Batch adapter 和 `D1LoginSessionIssuer` 已接入。仍缺正式 HTTP login route、生产密码验证器及登录浏览器旅程。
 - Session 生命周期必须有限，并由单一配置定义绝对过期/可选空闲过期；不得创建永不过期会话。具体时间值在实现阶段以统一配置冻结，不能散落在 handler 中。
 
 ### 4.2 当前会话查询
@@ -224,6 +227,6 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - BLK-001 / BLK-013：Workers Free 生产 KDF 的 CPU/内存/并发验证和批准。
 - BLK-004：正式 Worker 已接入 `GET /api/auth/session`、`POST /api/auth/logout` 和管理员账号禁用/启用路由；登录/Session 签发、首次改密、密码重置、账号创建及真实认证浏览器旅程仍未完成，不能作为真实员工系统开放。
 - BLK-008：账号创建/列表/禁用/重置与登录 UI 尚未接入。
-- 正式 Worker 已有 Session 查验与撤销适配器，但没有 Session 创建 adapter / 登录凭据验证 service；上述能力不可被描述为完成认证闭环。
+- 正式 Worker 已有 Session 查验、撤销和 Session 创建 D1 adapter；登录应用服务及 HMAC 限流/凭据读取仓储已实现，但未接入 HTTP login route，且生产密码 KDF/验证器仍未实现；上述能力不可被描述为完成认证闭环。
 - 当前无远程 KDF、远程 D1 migration、Cloudflare 部署、公网访问验收。
 
