@@ -1,5 +1,6 @@
-worker-product-check: assert browser security headers on Worker responses and static assets
-source: 83f92b0e2b1f24cbb38bc558a50bf2522f492b2c
-manual validation trigger: work-logs author/scope isolation, strict user_id rejection, responsive 390px browser regression; main 7c81d9f652fd
-manual validation trigger: route static asset requests through Worker SecurityHeaders; main CI
-manual validation trigger: align UI smoke with Worker-first security headers and exercise task creation transaction/API RBAC paths
+worker-product-check: verify mainline task-creation transaction/API RBAC, Work Logs author/Scope isolation, strict identity rejection, pagination, and responsive 390px browser behavior
+static-routing: run_worker_first matches all routes except /_topcoat/assets/*; hashed assets are asset-first
+static-headers: build copies public/_headers into .topcoat-cloudflare/dist/public/_headers; _headers applies six headers only to /_topcoat/assets/*
+dynamic-headers: all Worker-first routes receive the six SecurityHeaders from the Worker Layer
+header-smoke: CSS and JS each require six exact response-header values exactly once
+source: 7683081cedd420e1f94cf38625b0c94423d936ce

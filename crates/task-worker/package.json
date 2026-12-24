@@ -4,7 +4,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
-    "build": "topcoat-cloudflare build",
+    "build": "topcoat-cloudflare build && mkdir -p .topcoat-cloudflare/dist/public && cp public/_headers .topcoat-cloudflare/dist/public/_headers",
     "dev": "wrangler dev --local",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrations:list:local": "wrangler d1 migrations list DB --local"

@@ -9,12 +9,23 @@ home_file="$(mktemp)"
 
 worker_config="$(dirname "$0")/../wrangler.jsonc"
 worker_router="$(dirname "$0")/../src/app.rs"
-if ! grep -Eq '"run_worker_first"[[:space:]]*:[[:space:]]*true' "$worker_config"; then
-  echo "Static assets must pass through Worker-first routing so SecurityHeaders applies." >&2
+worker_package="$(dirname "$0")/../package.json"
+if ! grep -Fq '"!/_topcoat/assets/*"' "$worker_config"; then
+  echo "Hashed Topcoat assets must bypass Worker-first routing to avoid duplicate response headers." >&2
+  exit 1
+fi
+if ! grep -Fq 'cp public/_headers .topcoat-cloudflare/dist/public/_headers' "$worker_package"; then
+  echo "The build must copy the security _headers file into the actual Assets directory." >&2
   exit 1
 fi
 if ! grep -Fq '.layer(crate::security_headers::SecurityHeaders)' "$worker_router"; then
   echo "The Worker router must apply the SecurityHeaders layer." >&2
+  exit 1
+fi
+
+headers_asset_file=".topcoat-cloudflare/dist/public/_headers"
+if [[ ! -s "$headers_asset_file" ]]; then
+  echo "Static asset security headers were not copied into the deployed Assets directory: $headers_asset_file" >&2
   exit 1
 fi
 
