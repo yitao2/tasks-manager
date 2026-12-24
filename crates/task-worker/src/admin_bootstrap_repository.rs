@@ -58,12 +58,22 @@ impl AdminBootstrapRepository for D1AdminBootstrapRepository<'_> {
         now_ms: i64,
     ) -> Result<i64, AdminBootstrapRepositoryError> {
         if username.is_empty()
+            || username.trim() != username
             || username.len() > 128
             || username_normalized.is_empty()
             || username_normalized.len() > 128
+            || username.to_lowercase() != username_normalized
+            || username.chars().any(char::is_control)
             || display_name.is_empty()
-            || display_name.len() > 480
-            || email.is_some_and(|value| value.len() > 320)
+            || display_name.trim() != display_name
+            || display_name.chars().count() > 120
+            || display_name.chars().any(char::is_control)
+            || email.is_some_and(|value| {
+                value.is_empty()
+                    || value.trim() != value
+                    || value.len() > 320
+                    || value.chars().any(char::is_control)
+            })
             || password_hash.is_empty()
             || password_hash.len() > 4_096
             || now_ms < 0
