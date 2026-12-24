@@ -16,7 +16,11 @@ use crate::{
 use teamwork_identity_domain::SessionPurpose;
 use teamwork_task_application::{
     ProgressUpdateRequest, StatusChangeRequest, TaskApplicationError, TaskApplicationService,
-    edit::{EditTaskDetailsError, EditTaskDetailsRequest, TaskDetailsEditService},
+    TaskRepository, TaskRepositoryError,
+    edit::{
+        EditTaskDetailsError, EditTaskDetailsRequest, TaskDetailsEditPolicy,
+        TaskDetailsEditPolicyError, TaskDetailsEditService,
+    },
 };
 use teamwork_task_domain::{
     TaskListDueDateFilterError, TaskPriority, TaskStatus, validate_task_list_due_date_filter,
@@ -286,6 +290,471 @@ pub async fn edit_task_details(
 }
 
 /// 使用当前登录用户和任务 scope 更新任务状态。
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TaskCollaboratorsQuery {
+    task_id: i64,
+}
+
+/// 添加任务协作者请求体。
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddTaskCollaboratorBody {
+    /// 目标任务 ID。
+    pub task_id: i64,
+    /// 协作者用户 ID。
+    pub user_id: i64,
+    /// 协作角色：collaborator 或 observer。
+    pub role: String,
+}
+
+/// 移除任务协作者请求体。
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveTaskCollaboratorBody {
+    /// 目标任务 ID。
+    pub task_id: i64,
+    /// 协作者用户 ID。
+    pub user_id: i64,
+}
+
+/// 任务协作者视图。
+#[derive(Serialize)]
+pub struct TaskCollaboratorView {
+    /// 用户 ID。
+    pub user_id: i64,
+    /// 登录账号。
+    pub username: String,
+    /// 显示名称。
+    pub display_name: String,
+    /// 协作角色。
+    pub role: String,
+}
+
+/// 任务协作者列表响应。
+#[derive(Serialize)]
+pub struct TaskCollaboratorsResponse {
+    /// 请求是否成功。
+    pub ok: bool,
+    /// 稳定错误标识。
+    pub error: Option<&'static str>,
+    /// 当前任务有效协作者。
+    pub collaborators: Vec<TaskCollaboratorView>,
+}
+
+/// 协作者变更响应。
+#[derive(Serialize)]
+pub struct TaskCollaboratorMutationResponse {
+    /// 操作是否成功。
+    pub ok: bool,
+    /// 稳定错误标识。
+    pub error: Option<&'static str>,
+}
+
+/// 协作者列表查询行。
+#[derive(Deserialize)]
+struct TaskCollaboratorRow {
+    user_id: i64,
+    username: String,
+    display_name: String,
+    role: String,
+}
+
+/// 协作者资格查询行。
+#[derive(Deserialize)]
+struct TaskCollaboratorEligibilityRow {
+    eligible: i64,
+}
+
+fn task_collaborators_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<TaskCollaboratorsResponse>) {
+    (
+        status,
+        Json(TaskCollaboratorsResponse {
+            ok: false,
+            error: Some(error),
+            collaborators: Vec::new(),
+        }),
+    )
+}
+
+fn task_collaborator_mutation_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<TaskCollaboratorMutationResponse>) {
+    (
+        status,
+        Json(TaskCollaboratorMutationResponse {
+            ok: false,
+            error: Some(error),
+        }),
+    )
+}
+
+async fn load_manageable_task(
+    cx: &Cx,
+    actor_id: i64,
+    task_id: i64,
+) -> Result<std::result::Result<teamwork_task_domain::Task, (StatusCode, &'static str)>> {
+    if actor_id <= 0 || task_id <= 0 {
+        return Ok(Err((StatusCode::BAD_REQUEST, "invalid_task_id")));
+    }
+    let task = match D1TaskRepository::new(cx).find_task(task_id).await {
+        Ok(Some(task)) => task,
+        Ok(None) => return Ok(Err((StatusCode::NOT_FOUND, "task_not_found"))),
+        Err(TaskRepositoryError::Conflict) => {
+            return Ok(Err((StatusCode::NOT_FOUND, "task_not_found")));
+        }
+        Err(TaskRepositoryError::Unavailable) => {
+            return Ok(Err((
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            )));
+        }
+    };
+    if task.archived_at.is_some() {
+        return Ok(Err((StatusCode::CONFLICT, "task_archived")));
+    }
+    match D1TaskPolicy::new(cx)
+        .authorize_edit(actor_id, &task, task.assignee_id)
+        .await
+    {
+        Ok(_) => Ok(Ok(task)),
+        Err(TaskDetailsEditPolicyError::Denied) => {
+            Ok(Err((StatusCode::FORBIDDEN, "permission_denied")))
+        }
+        Err(TaskDetailsEditPolicyError::Unavailable) => Ok(Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            "authorization_unavailable",
+        ))),
+    }
+}
+
+async fn collaborator_is_eligible(
+    cx: &Cx,
+    task: &teamwork_task_domain::Task,
+    user_id: i64,
+) -> Result<bool> {
+    let db = SendWrapper::new(topcoat_cloudflare::env(cx).d1("DB")?);
+    let user_value = user_id.to_string();
+    let team_value = task.team_id.to_string();
+    let project_value = task.project_id.map(|value| value.to_string());
+    let user = D1Type::Text(user_value.as_str());
+    let team = D1Type::Text(team_value.as_str());
+    let project = optional_text(project_value.as_deref());
+    let row = db
+        .prepare(
+            "SELECT CASE WHEN u.id IS NOT NULL AND EXISTS(SELECT 1 FROM team_members tm JOIN teams t ON t.id = tm.team_id AND t.status = 'active' WHERE tm.team_id = ?2 AND tm.user_id = u.id AND tm.status = 'active') AND (?3 IS NULL OR EXISTS(SELECT 1 FROM project_members pm JOIN projects p ON p.id = pm.project_id AND p.team_id = ?2 AND p.status = 'active' WHERE pm.project_id = ?3 AND pm.user_id = u.id AND pm.status = 'active')) THEN 1 ELSE 0 END AS eligible FROM users u WHERE u.id = ?1 AND u.status = 'active' LIMIT 1",
+        )
+        .bind_refs([&user, &team, &project])
+        .map_err(|error| topcoat::Error::msg(error.to_string()))?
+        .first::<TaskCollaboratorEligibilityRow>(None)
+        .into_send()
+        .await
+        .map_err(|error| topcoat::Error::msg(error.to_string()))?;
+    Ok(row.is_some_and(|value| value.eligible == 1))
+}
+
+/// 查询任务当前有效协作者；仅允许具备该任务管理权限的用户查看管理目录。
+#[route(POST "/api/tasks/collaborators/query")]
+pub async fn query_task_collaborators(
+    cx: &Cx,
+    Json(input): Json<TaskCollaboratorsQuery>,
+) -> Result<(StatusCode, Json<TaskCollaboratorsResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok(task_collaborators_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(task_collaborators_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    let task = match load_manageable_task(cx, session.user_id, input.task_id).await? {
+        Ok(task) => task,
+        Err((status, error)) => return Ok(task_collaborators_error(status, error)),
+    };
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok(task_collaborators_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+    };
+    let task_value = task.id.to_string();
+    let team_value = task.team_id.to_string();
+    let project_value = task.project_id.map(|value| value.to_string());
+    let task_id = D1Type::Text(task_value.as_str());
+    let team_id = D1Type::Text(team_value.as_str());
+    let project_id = optional_text(project_value.as_deref());
+    let result = match db
+        .prepare(
+            "SELECT c.user_id, u.username, u.display_name, c.role FROM task_collaborators c JOIN users u ON u.id = c.user_id JOIN team_members tm ON tm.user_id = c.user_id AND tm.team_id = ?2 AND tm.status = 'active' AND EXISTS(SELECT 1 FROM teams t WHERE t.id = tm.team_id AND t.status = 'active') WHERE c.task_id = ?1 AND u.status = 'active' AND (?3 IS NULL OR EXISTS(SELECT 1 FROM project_members pm JOIN projects p ON p.id = pm.project_id AND p.team_id = ?2 AND p.status = 'active' WHERE pm.project_id = ?3 AND pm.user_id = c.user_id AND pm.status = 'active')) ORDER BY u.display_name COLLATE NOCASE, c.user_id",
+        )
+        .bind_refs([&task_id, &team_id, &project_id])
+    {
+        Ok(statement) => match statement.all().into_send().await {
+            Ok(result) => result,
+            Err(_) => {
+                return Ok(task_collaborators_error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "task_service_unavailable",
+                ));
+            }
+        },
+        Err(_) => {
+            return Ok(task_collaborators_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+    };
+    let collaborators = match result.results::<TaskCollaboratorRow>() {
+        Ok(rows) => rows
+            .into_iter()
+            .map(|row| TaskCollaboratorView {
+                user_id: row.user_id,
+                username: row.username,
+                display_name: row.display_name,
+                role: row.role,
+            })
+            .collect(),
+        Err(_) => {
+            return Ok(task_collaborators_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+    };
+    Ok((
+        StatusCode::OK,
+        Json(TaskCollaboratorsResponse {
+            ok: true,
+            error: None,
+            collaborators,
+        }),
+    ))
+}
+
+/// 将有效团队/项目成员添加为协作者或观察者，并记录审计。
+#[route(POST "/api/tasks/collaborators/add")]
+pub async fn add_task_collaborator(
+    cx: &Cx,
+    Json(input): Json<AddTaskCollaboratorBody>,
+) -> Result<(StatusCode, Json<TaskCollaboratorMutationResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    if input.user_id <= 0 || !matches!(input.role.as_str(), "collaborator" | "observer") {
+        return Ok(task_collaborator_mutation_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_collaborator",
+        ));
+    }
+    let task = match load_manageable_task(cx, session.user_id, input.task_id).await? {
+        Ok(task) => task,
+        Err((status, error)) => return Ok(task_collaborator_mutation_error(status, error)),
+    };
+    if input.user_id == task.creator_id || input.user_id == task.assignee_id {
+        return Ok(task_collaborator_mutation_error(
+            StatusCode::CONFLICT,
+            "user_already_has_task_role",
+        ));
+    }
+    let eligible = match collaborator_is_eligible(cx, &task, input.user_id).await {
+        Ok(value) => value,
+        Err(_) => {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+    };
+    if !eligible {
+        return Ok(task_collaborator_mutation_error(
+            StatusCode::FORBIDDEN,
+            "collaborator_outside_task_scope",
+        ));
+    }
+
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+    };
+    let task_value = task.id.to_string();
+    let user_value = input.user_id.to_string();
+    let actor_value = session.user_id.to_string();
+    let role_value = input.role.clone();
+    let created_value = now_ms().to_string();
+    let metadata_value = serde_json::json!({
+        "operation": "collaborator.add_or_role_updated",
+        "collaborator_id": input.user_id,
+        "role": input.role,
+    })
+    .to_string();
+    let summary_value = "更新任务协作者";
+    let task_id = D1Type::Text(task_value.as_str());
+    let user_id = D1Type::Text(user_value.as_str());
+    let actor_id = D1Type::Text(actor_value.as_str());
+    let role = D1Type::Text(role_value.as_str());
+    let created_at = D1Type::Text(created_value.as_str());
+    let metadata = D1Type::Text(metadata_value.as_str());
+    let summary = D1Type::Text(summary_value);
+    let audit_time = D1Type::Text(created_value.as_str());
+    let insert = db
+        .prepare(
+            "INSERT INTO task_collaborators (task_id, user_id, role, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(task_id, user_id) DO UPDATE SET role = excluded.role WHERE task_collaborators.role <> excluded.role",
+        )
+        .bind_refs([&task_id, &user_id, &role, &created_at])
+        .map_err(|error| topcoat::Error::msg(error.to_string()))?;
+    let audit = db
+        .prepare(
+            "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'task.updated', 'task', ?, ?, json(?), ? WHERE changes() = 1",
+        )
+        .bind_refs([&actor_id, &task_id, &summary, &metadata, &audit_time])
+        .map_err(|error| topcoat::Error::msg(error.to_string()))?;
+    let results = match db.batch(vec![insert, audit]).into_send().await {
+        Ok(results) => results,
+        Err(_) => {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+    };
+    if results.len() != 2 || results.iter().any(|result| !result.success()) {
+        return Ok(task_collaborator_mutation_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "task_service_unavailable",
+        ));
+    }
+    Ok((
+        StatusCode::OK,
+        Json(TaskCollaboratorMutationResponse {
+            ok: true,
+            error: None,
+        }),
+    ))
+}
+
+/// 移除任务协作者并记录审计；重复移除保持幂等。
+#[route(POST "/api/tasks/collaborators/remove")]
+pub async fn remove_task_collaborator(
+    cx: &Cx,
+    Json(input): Json<RemoveTaskCollaboratorBody>,
+) -> Result<(StatusCode, Json<TaskCollaboratorMutationResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    if input.user_id <= 0 {
+        return Ok(task_collaborator_mutation_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_collaborator",
+        ));
+    }
+    let task = match load_manageable_task(cx, session.user_id, input.task_id).await? {
+        Ok(task) => task,
+        Err((status, error)) => return Ok(task_collaborator_mutation_error(status, error)),
+    };
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+    };
+    let task_value = task.id.to_string();
+    let user_value = input.user_id.to_string();
+    let actor_value = session.user_id.to_string();
+    let metadata_value = serde_json::json!({
+        "operation": "collaborator.removed",
+        "collaborator_id": input.user_id,
+    })
+    .to_string();
+    let summary_value = "移除任务协作者";
+    let created_value = now_ms().to_string();
+    let task_id = D1Type::Text(task_value.as_str());
+    let user_id = D1Type::Text(user_value.as_str());
+    let actor_id = D1Type::Text(actor_value.as_str());
+    let metadata = D1Type::Text(metadata_value.as_str());
+    let summary = D1Type::Text(summary_value);
+    let created_at = D1Type::Text(created_value.as_str());
+    let delete = db
+        .prepare("DELETE FROM task_collaborators WHERE task_id = ? AND user_id = ?")
+        .bind_refs([&task_id, &user_id])
+        .map_err(|error| topcoat::Error::msg(error.to_string()))?;
+    let audit = db
+        .prepare(
+            "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'task.updated', 'task', ?, ?, json(?), ? WHERE changes() = 1",
+        )
+        .bind_refs([&actor_id, &task_id, &summary, &metadata, &created_at])
+        .map_err(|error| topcoat::Error::msg(error.to_string()))?;
+    let results = match db.batch(vec![delete, audit]).into_send().await {
+        Ok(results) => results,
+        Err(_) => {
+            return Ok(task_collaborator_mutation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "task_service_unavailable",
+            ));
+        }
+    };
+    if results.len() != 2 || results.iter().any(|result| !result.success()) {
+        return Ok(task_collaborator_mutation_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "task_service_unavailable",
+        ));
+    }
+    Ok((
+        StatusCode::OK,
+        Json(TaskCollaboratorMutationResponse {
+            ok: true,
+            error: None,
+        }),
+    ))
+}
+
 #[route(POST "/api/tasks/status")]
 pub async fn change_task_status(
     cx: &Cx,
