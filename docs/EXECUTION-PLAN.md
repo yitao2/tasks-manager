@@ -1180,3 +1180,11 @@ Commit message：
 - 最新 PR 检查 Worker #467（`51499820400`）与 Core #433（`51499820371`）均为 `action_required`，Jobs 列表为空。当前 SHA 没有可引用的完整 CI 结果；需要在 GitHub Actions 对 PR 检查批准执行后复核。
 - BLK-035 账号归档策略不影响以上工作，继续暂缓其 API/UI，不阻塞登录其他实现；BLK-016、BLK-031 和远程操作授权边界保持原状。
 - 未执行远程 KDF、D1 migration/export/restore、Worker 部署或公网开放；PR #1 仍 Open + Draft。
+
+
+## 2026-12-24 执行记录：登录应用层静态审查（BLK-036）
+
+- 在登录 HTTP route 接线前发现三项可独立修正的边界问题：空白用户名可能错误映射为存储不可用；损坏密码哈希未执行 dummy KDF；SessionIssuer 适配器丢失 Session issue Conflict 错误类别。
+- 推荐修复：空用户名走来源限流后 dummy verification + 统一认证失败；无效 hash 走 dummy verification；Session 创建将冲突和基础设施错误分开映射。
+- BLK-036 为 B2 技术项，不需要产品决策，不阻塞其他模块；必须在登录 API route 接入前修复并补回归。
+- 当前执行环境没有可用的 `cargo` / `rustfmt`；按既定 Rustfmt 约定，本次不直接修改任何 `.rs` 文件。后续在工具链可用环境修正并运行格式检查、Core tests/Clippy、Worker Wasm build/Clippy 和 D1 smoke。

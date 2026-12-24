@@ -731,3 +731,12 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - **BLK-004 未关闭**：`POST /api/auth/login` 尚未调用 LoginService，缺生产 KDF、登录 UI、首次改密/重置密码 API 和完整浏览器旅程。Session 签发适配器不等于登录端到端完成。
 - 当前 HEAD 的 Product Worker Run #467（`51499820400`）及 Product Core Run #433（`51499820371`）均为 `action_required`，Jobs 列表为空；最新 SHA 未取得实际构建/测试结果。须在 GitHub Actions 批准该 PR 检查执行后重新核验。
 - 不涉及远程 KDF、远程 D1、Worker 部署或公网开放；这些操作仍需对应单次授权。PR #1 继续保持 Open + Draft。
+
+
+### BLK-036：登录应用层边界与错误映射修正（B2，技术项）
+
+- **现状 A：空用户名错误分类**。当用户名经 trim/lowercase 后为空时，`LoginService` 仍调用账号限流；`D1LoginRepository` 的 HMAC digest 拒绝空 identity，应用层将其映射为 `StorageUnavailable`。预期应为来源限流后执行 dummy verification，返回统一认证失败，不返回 503。
+- **现状 B：损坏哈希时序差异**。真实凭据行的 `PasswordVerifier` 若返回 `InvalidEncoding`，当前 `LoginService` 直接返回认证失败，没有调用 stored_hash=None 的 dummy verifier；相较未知账号路径可能产生可观察时序差异。
+- **现状 C：Session 冲突错误丢失**。`D1LoginSessionIssuer` 将 `start_and_persist_session` 的所有错误都转换为 `LoginSessionIssueError::Unavailable`，包括 Session insert 因账号状态或 auth_version 已变化而产生的 Conflict。应区分 Conflict（对外统一认证失败）与 D1/Token/Cookie 运行时故障（服务不可用）。
+- **推荐修复**：增加三组应用层/适配器回归；空 username 和无效 hash 必须验证 dummy verifier 调用次数及 Session 不签发；Session Conflict 必须映射到 `AuthenticationFailed`，基础设施错误映射到 `StorageUnavailable`。
+- **解除条件**：Rustfmt、Core 单测/Clippy、Worker Wasm build/Clippy 通过；完成后才继续登录 HTTP route。该项不需要用户选择方案，不阻塞无关工作；当前无本地 cargo/rustfmt 工具链，因此暂不修改 Rust 文件。

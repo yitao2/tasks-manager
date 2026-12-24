@@ -230,3 +230,14 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 正式 Worker 已有 Session 查验、撤销和 Session 创建 D1 adapter；登录应用服务及 HMAC 限流/凭据读取仓储已实现，但未接入 HTTP login route，且生产密码 KDF/验证器仍未实现；上述能力不可被描述为完成认证闭环。
 - 当前无远程 KDF、远程 D1 migration、Cloudflare 部署、公网访问验收。
 
+
+
+## 10. 登录应用服务接入前置审查（BLK-036）
+
+正式登录路由接入前还必须覆盖以下应用层错误边界：
+
+1. 空白用户名经服务端规范化后，不得由于空限流键导致 `StorageUnavailable` / HTTP 503。必须在来源限流后运行 dummy verifier，返回与其他无效凭据相同的认证失败；不要为不存在的空账号键创建 D1 限流桶。
+2. 对存在但存储哈希编码损坏的账号，`PasswordVerifier::InvalidEncoding` 路径必须补做 dummy KDF，避免与未知账号的 dummy path 出现明显时序差异。dummy KDF 不可用时仍返回服务不可用。
+3. Session 创建时账号状态或 `auth_version` 发生并发变化属于认证冲突，应映射为统一认证失败；D1、Token/Cookie 运行时故障才映射为服务不可用。当前 `D1LoginSessionIssuer` 将两类错误折叠为 `Unavailable`，需要保留错误分类。
+
+上述修正尚未完成；当前登录 HTTP route 尚未接入，因此不得将其视为已暴露的生产接口。修正时应新增应用层单测，先完成 `cargo fmt --all`，再执行 Core 和 Worker 验收。

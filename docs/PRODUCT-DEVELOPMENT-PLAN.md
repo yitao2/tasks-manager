@@ -1251,3 +1251,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - **仍未完成**：正式 `POST /api/auth/login` 路由尚未调用上述 LoginService；生产 `PasswordVerifier` / KDF 尚未实现，首次改密、密码重置和登录 UI 也未闭环。BLK-001/013 与 BLK-004 继续开放，不得以测试替身或弱 KDF 开放登录。
 - 当前 HEAD `5ac3aa32dac4b363f62a08a610ab29d418295830` 的 Product Worker Run #467（`51499820400`）和 Product Core Run #433（`51499820371`）显示 `action_required`，且 GitHub Jobs 列表为空；这是未获得执行批准/未运行检查，不是 CI 通过，也不是代码失败。须在 GitHub 对该 PR 检查执行批准后重新核验完整步骤。
 - 本次未运行远程 KDF、远程 D1、Cloudflare 部署或公网开放；PR #1 保持 Open + Draft。
+
+
+### 10.80 2026-12-24 登录应用层静态审查：接入 HTTP route 前需修正的边界
+
+- 对 `LoginService`、`D1LoginRepository` 和 `D1LoginSessionIssuer` 做静态审查，登记 BLK-036（B2，非用户决策项）。
+- 空白用户名经 trim/lowercase 后成为空键；当前应用服务继续调用账号限流，HMAC digest 对空身份返回存储不可用，最终错误被映射为服务不可用。应在来源限流后对空用户名执行 dummy verification 并返回统一认证失败，而不是 503。
+- 当前密码 verifier 返回 `InvalidEncoding` 时，应用服务直接返回认证失败，没有补做 dummy KDF；损坏哈希路径可能比未知账号/错误密码更快。应在该路径执行 dummy verification，并保留 KDF runtime unavailable 的 fail-closed 错误。
+- `D1LoginSessionIssuer` 当前将 `start_and_persist_session` 的所有错误映射为 `Unavailable`，丢失账号状态/auth_version 并发变化的 Conflict 语义。应区分认证冲突与基础设施失败，前者统一认证失败，后者服务不可用。
+- 本项未修改 Rust 源码，未声称上述修正已完成；需补应用层回归测试，并在具备 Rust 2024 工具链的工作环境先执行 `cargo fmt --all`，再执行 Core/Worker CI。完成前不接入可实际签发 Session 的公开登录 route。
