@@ -236,6 +236,7 @@ class PasswordMutationQueryTests(unittest.TestCase):
             END
             """
         )
+        self.db.commit()
         with self.assertRaises(sqlite3.IntegrityError):
             with self.db:
                 self._run_admin_password_reset(
@@ -252,8 +253,8 @@ class PasswordMutationQueryTests(unittest.TestCase):
         self.assertEqual(
             self.db.execute(
                 "SELECT revoked_at FROM sessions WHERE user_id=3 AND id=70"
-            ).fetchone()[0],
-            None,
+            ).fetchone(),
+            (None,),
         )
         self.assertEqual(
             self.db.execute(
