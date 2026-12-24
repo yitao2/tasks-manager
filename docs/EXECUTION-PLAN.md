@@ -1134,3 +1134,13 @@ Commit message：
 - 修正 .github/workflows/product-core.yml：pull_request types 新增 synchronize。
 - 原触发规则不包含 synchronize，导致 PR #1 在持续提交时 Product Core 未对最新 SHA 自动复验；现在 PR 更新会自动执行 Rustfmt、workspace tests、Clippy 及 identity/task SQLite 回归。
 - 非 PR 普通 push 的触发范围不变；main push 仍按现有 paths 触发。此改动不改变 PR #1 Draft 状态。
+
+
+
+## 2026-12-24 执行记录：修复 migration 0015 引入后的 CI 测试前置断言
+
+- 对 SHA `8410695` 的 Worker Run #422 逐步检查后确认：Rustfmt、Wasm、Clippy、Age/D1 本地恢复、Topcoat 构建、SSR 与 Chromium smoke 均通过；资源生命周期 SQLite 测试因固定期待 15 个迁移文件而失败，仓库实际已有 16 个文件。
+- 已将资源生命周期测试改为校验已知迁移文件集合（含两个 0007 文件和 0015 登录限流文件）完整存在，并继续按文件名顺序执行全部迁移；这样未来新增迁移可自动加入回归。
+- 文档索引同步更新为当前 0001–0015 / 16 个 SQL 文件。
+- 当前提交仅修改 Python 回归和 Markdown 文档，没有修改 Rust 源码。修复后的最新 SHA 必须重新取得 Worker 与 Core CI 证据；不能将 SHA 8410695 的失败 run 当作修复后的验收结果。
+- 下一步：跟踪修复 SHA 的完整 Worker 流程，若后续步骤暴露独立失败则按日志修复；之后继续认证 HMAC/限流/Session 签发和改密工作，生产 KDF/远程资源授权门禁维持不变。

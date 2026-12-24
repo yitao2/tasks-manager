@@ -1128,3 +1128,15 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Product Core 原先只在 PR opened/reopened/ready_for_review 时运行；后续提交到 Draft PR 不会自动触发，导致较新代码树长期缺少 workspace tests/Clippy 的当前 SHA 证据。
 - 已将 pull_request 触发类型加入 synchronize。普通非 PR 分支 push 仍不会启动 Product Core；PR 代码发生同步时执行核心质量门禁。
 - 本次只改工作流和执行文档，不改 Rust 源码。预期当前 PR head 自动触发 Product Core；以实际 Actions run 和完整步骤结果为准。
+
+
+
+### 10.67 2026-12-24 Worker CI 迁移链回归断言修正
+
+- 当前产品分支验收 SHA：`84106952e6ab55ba3eb0ee8bf360db0e662692ce`。Product Core Run `51304656548` 成功；Product Worker Run `51304656501` 失败，Run #420（`51304009241`）也因同一问题失败，Run #421（`51304303390`）在队列中被取消。
+- Worker Run #422 已通过 Rustfmt、Worker Wasm build/Clippy、Age 真实加密与校验、Age + Wrangler 本地 D1 往返、Topcoat Worker build、SSR 与浏览器 smoke；失败只发生在团队/项目资源生命周期 SQLite 测试的迁移加载前置断言。
+- 根因：`test-organization-resource-lifecycle.py` 将迁移文件数量写死为 15；migration 0015 登录限流加入后，实际迁移文件为 16 个（包含两个不同文件名的 0007 迁移），测试在执行 SQL 前错误退出。该失败不是资源归档/恢复 SQL 或浏览器功能回归；之后 pending-account、登录限流、归档目录隔离和 migration ledger 步骤均因前置步骤失败而被跳过，不能视为通过。
+- 修复：资源生命周期测试不再用固定总数判断迁移完整性，而是明确要求现有 0001–0015 的 16 个迁移文件全部存在，再按文件名顺序加载目录中所有 SQL。后续新增 migration 会自动参与该测试，不再因新增文件只修改一个总数。
+- 同步更新文档索引的 migration 范围和总文件数。本次修正不改 Rust 源码、D1 migration 内容、API 或产品行为。
+- 本修复提交后的 Product Worker 与 Product Core 最新 SHA 验收仍须完成；在最新 Worker 的资源生命周期、账号创建、限流、归档目录隔离、全量 migrations/ledger 全部通过前，不恢复 BLK-022 的最新 SHA 全量验收状态。
+- 认证门禁没有变化：migration 0015 只提供限流持久化基础，正式 HMAC Worker Adapter、登录限流 Application Service、密码 KDF、Session 签发、首次改密、密码重置、账号创建 HTTP API/UI 仍未完成；生产 KDF 未通过 Workers Free 实测前不启用登录。

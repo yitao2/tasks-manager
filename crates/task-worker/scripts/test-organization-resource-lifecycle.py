@@ -9,6 +9,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / "migrations"
+REQUIRED_MIGRATION_FILES = frozenset(
+    {
+        "0001_identity.sql",
+        "0002_organization_rbac.sql",
+        "0003_task_domain.sql",
+        "0004_task_management_permissions.sql",
+        "0005_permission_delegations.sql",
+        "0006_task_event_delegator.sql",
+        "0007_delegation_window_reuse.sql",
+        "0007_permission_delegation_overlap.sql",
+        "0008_task_event_notifications.sql",
+        "0009_manager_change_events.sql",
+        "0010_organization_membership_management.sql",
+        "0011_audit_export.sql",
+        "0012_account_status_audit.sql",
+        "0013_organization_resource_lifecycle.sql",
+        "0014_pending_account_team_membership.sql",
+        "0015_auth_login_rate_limits.sql",
+    }
+)
 
 
 def assert_equal(actual: object, expected: object, message: str) -> None:
@@ -127,8 +147,12 @@ def seed_delegation(
 
 def apply_migrations(connection: sqlite3.Connection) -> None:
     migration_files = sorted(MIGRATIONS.glob("*.sql"))
-    if len(migration_files) != 15:
-        raise AssertionError(f"Expected 15 D1 migration files, found {len(migration_files)}")
+    present_migrations = {migration.name for migration in migration_files}
+    missing_migrations = sorted(REQUIRED_MIGRATION_FILES - present_migrations)
+    if missing_migrations:
+        raise AssertionError(
+            f"Missing required D1 migration files: {', '.join(missing_migrations)}"
+        )
     for migration in migration_files:
         connection.executescript(migration.read_text(encoding="utf-8"))
  

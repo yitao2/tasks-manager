@@ -690,3 +690,12 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 原 Product Core workflow 只监听 opened/reopened/ready_for_review，不监听 synchronize；PR #1 持续提交时 Worker CI 能自动运行，但 Product Core 可能停留在旧 SHA。
 - 已加入 synchronize 事件，并保留 main paths push 与 workflow_dispatch。当前 PR 的下一次同步将自动触发 Product Core。
 - 当前 head 的完整 workspace tests/Clippy 仍以新 Actions run 完成结果为准；不能沿用旧 SHA 状态。
+
+
+
+## 2026-12-24 当前 CI 状态补充
+
+- Product Core Run `51304656548` 对 SHA `8410695` 通过。
+- Product Worker Run #422 `51304656501` 对同一 SHA 失败在 `test-organization-resource-lifecycle.py`：测试仍写死要求 15 个 D1 migration 文件，但 migration 0015 已使实际文件数增至 16。此前 Rustfmt/Wasm/Clippy、Age + Wrangler 本地 D1 往返、Topcoat build、SSR 和浏览器 smoke 均成功；后续 D1 专项测试及全量 migration ledger 未执行。
+- 已修正该回归：从固定文件总数断言改为要求 0001–0015 的全部 16 个指定迁移文件存在，再加载 migration 目录下所有 SQL；后续新增迁移自动参与执行。文档索引同步到 0015。
+- 修复后 Worker/Core 新 SHA 尚待验收。BLK-022 最新 SHA 全量验收暂不关闭；BLK-001/013、BLK-004、BLK-016、BLK-031 和远程部署授权门禁状态不变。

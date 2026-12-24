@@ -61,6 +61,6 @@ npm run db:migrations:list:local
 npm run dev
 ``
 
-- D1 migrations：`crates/task-worker/migrations/` 下全部 `.sql` 按文件名顺序执行（当前包括 `0001`–`0014`；两个 `0007` 前缀文件也按 Wrangler ledger 实际顺序核验）。不要只手动应用前三项。
+- D1 migrations：`crates/task-worker/migrations/` 下全部 `.sql` 按文件名顺序执行（当前包括 `0001`–`0015`，共 16 个 SQL 文件；两个 `0007` 前缀文件也按 Wrangler ledger 实际顺序核验）。不要只手动应用前三项。
 - `wrangler.jsonc` 关闭 workers.dev 与 preview URL；以上命令只操作本地 Worker 和本地 D1。
 - 不要使用 `--remote`，除非已获得针对具体迁移/部署的单次明确授权。
