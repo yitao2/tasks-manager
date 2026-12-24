@@ -2889,6 +2889,8 @@ if (adminManagement) {
   const accountCreateDisplayName = document.querySelector("#account-create-display-name");
   const accountCreateEmail = document.querySelector("#account-create-email");
   const accountCreateTeam = document.querySelector("#account-create-team");
+  const accountCreateManagerField = document.querySelector("#account-create-manager-field");
+  const accountCreateManager = document.querySelector("#account-create-manager");
   const accountCreateRole = document.querySelector("#account-create-role");
   const accountCreateMessage = document.querySelector("#account-create-message");
   const accountCreateSubmit = document.querySelector("#account-create-submit");
@@ -4049,7 +4051,7 @@ if (adminManagement) {
     }
   }
 
-  function initializeAccountCreation() {
+  async function initializeAccountCreation() {
     if (!accountCreatePanel || !accountCreateForm) return;
     const admin = isSystemAdmin();
     const creatableTeams = admin
@@ -4074,6 +4076,33 @@ if (adminManagement) {
       accountCreateTeam.append(option);
     }
     accountCreateTeam.required = !admin;
+
+    if (admin) {
+      accountCreateManagerField.hidden = false;
+      accountCreateManager.replaceChildren();
+      const noManager = document.createElement("option");
+      noManager.value = "";
+      noManager.textContent = "无直属上级（顶层账号）";
+      accountCreateManager.append(noManager);
+      try {
+        const directory = await managementGet("/api/admin/users?status=active&limit=100");
+        for (const user of directory.users || []) {
+          const option = document.createElement("option");
+          option.value = String(user.id);
+          option.textContent = user.display_name + "（" + user.username + "，ID " + user.id + "）";
+          accountCreateManager.append(option);
+        }
+      } catch (error) {
+        managementStatus(
+          accountCreateMessage,
+          "直属上级候选列表暂时不可用：" + (error instanceof Error ? error.message : "未知错误"),
+          "warning",
+        );
+      }
+    } else {
+      accountCreateManagerField.hidden = true;
+      accountCreateManager.replaceChildren();
+    }
 
     function updateAccountRoleOptions() {
       const choices = admin
@@ -4123,6 +4152,9 @@ if (adminManagement) {
       display_name: accountCreateDisplayName.value.trim(),
       email: accountCreateEmail.value.trim() || null,
       team_id: teamId,
+      requested_manager_id: admin && accountCreateManager.value
+        ? Number(accountCreateManager.value)
+        : null,
       role: accountCreateRole.value,
     };
     if (!payload.username || !payload.display_name) {
@@ -4209,7 +4241,7 @@ if (adminManagement) {
 
     initializeAuditManagement();
     initializeUserDirectories();
-    initializeAccountCreation();
+    await initializeAccountCreation();
     await initializeMembershipManagement();
     refreshResourceOptions("team", roleScopeId);
     refreshResourceOptions("team", delegationScopeId);
