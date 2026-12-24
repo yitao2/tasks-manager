@@ -158,6 +158,7 @@ pub struct TaskHistoryQueryBody {
 
 /// 本人进度记录查询请求。
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct MyWorkLogQueryBody {
     before_id: Option<i64>,
     limit: Option<i64>,
@@ -734,5 +735,27 @@ fn optional_text(value: Option<&str>) -> D1Type<'_> {
     match value {
         Some(value) => D1Type::Text(value),
         None => D1Type::Null,
+    }
+}
+
+#[cfg(test)]
+mod my_work_logs_request_tests {
+    use super::MyWorkLogQueryBody;
+
+    #[test]
+    fn request_accepts_only_cursor_and_limit() {
+        let request =
+            serde_json::from_str::<MyWorkLogQueryBody>(r#"{"before_id":null,"limit":50}"#)
+                .expect("合法的分页查询字段应当通过反序列化");
+        assert_eq!(request.before_id, None);
+        assert_eq!(request.limit, Some(50));
+    }
+
+    #[test]
+    fn request_rejects_client_supplied_user_identity() {
+        let result = serde_json::from_str::<MyWorkLogQueryBody>(
+            r#"{"before_id":null,"limit":50,"user_id":910000001}"#,
+        );
+        assert!(result.is_err(), "客户端不得指定本人进展记录的查询身份");
     }
 }
