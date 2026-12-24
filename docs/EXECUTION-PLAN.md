@@ -1355,3 +1355,32 @@ Commit message：
 - Product Worker Run #51540396350（SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd`）失败于 SSR smoke 步骤 23。此前 Rustfmt、Wasm、Clippy、cargo-audit、npm audit、Age 加密及真实 Age + Wrangler 本地 D1 备份恢复均通过；100 个合成用户并发调用 4 个只读 API（400 请求）本地批次耗时 2.429 秒。失败日志显示 CSS 响应实际包含六项安全头且各一次，断言脚本错误地使用 `tr -d '\\\\r'`，没有去除 CRLF 回车，导致 `grep -x` 漏计。已修正为 `tr -d '\\r'`（仅删除 CR），并触发 Product Worker Run #51541895834，绑定最新 main SHA `b6a52be0592e58d00c7132927f478305f7b007d7`，当前排队。Run #51540396350 未执行后续浏览器 Smoke / 账号权限用例 / fresh D1 全量 migration ledger，因此不得标记 Worker 全量通过。
 - `docs/EMPLOYEE-QUICKSTART.md` 与 `docs/ADMINISTRATOR-GUIDE.md` 已补充协作者/观察者边界；二者仍为验收草稿，真实登录、员工试用与生产访问未完成。
 - 后续执行：先完成 Run #51541895834 的 Worker SSR/Chromium smoke、账号/权限用例和 fresh D1 全量 migration/ledger；有真实失败立即修复并重跑最新 main。随后继续生产认证不依赖 KDF 的 API/UI 前置、管理员/员工 UAT 与安全回归。生产 KDF、登录闭环、业务时区、账号归档策略及远程发布继续按各自安全/决策门禁处理。
+
+
+### 10.65 2026-12-24 认证与账号生命周期 API/UI 接线及集中待测清单
+
+**本轮已接入 main 的功能代码（不代表完整验收）**
+
+1. 正式 Worker 新增 `POST /api/auth/login`，调用 LoginService、共享 HMAC 限流、凭据查询和 Topcoat Session 签发适配器；登录成功资料来自已验证凭据快照，不额外二次查询。
+2. 正式 Worker 新增 `POST /api/auth/change-password`；ChangePassword Session 驱动首次/强制/主动改密，复用 D1 原子更新、审计、auth_version 递增和旧 Session 撤销。
+3. 正式 Worker 新增 `POST /api/admin/users/{user_id}/reset-password`；仅全局 system_admin 且持有 `user:reset_password:all`；最后一个 active system_admin 保护在 SQL 写入时再次检查。
+4. 正式 Worker 新增 `POST /api/admin/users`、`POST /api/manager/users`；账号主体、团队成员、角色和审计复用 AccountCreationService / D1AccountCreationRepository，操作者由 BusinessApi Session 解析。管理员可选择有效直属上级；管理者创建时服务端强制上级为当前操作者。
+5. UI 新增登录与首次/主动改密表单、Session 导航和顶部主动改密入口；账号管理页新增创建表单、角色/团队候选、管理员直属上级候选、密码重置操作与一次性密码显示/复制。
+6. 生产 KDF 仍由 `WorkerKdfGate` fail closed：验证、派生和初始凭据签发均返回 unavailable。在 BLK-001/013 关闭前，真实登录、账号初始凭据创建、改密和重置均不可用；不允许用模拟验证/弱哈希绕过。
+7. 团队级 `user:reset_password:team` 尚未授予任何角色；先保留为权限目录项，不擅自开放 manager reset 路由。
+
+**测试状态（必须保留直到集中验收完成）**
+
+- 本轮新增 Rust Worker routes、模块注册、D1 reset adapter、账号创建和改密 HTTP/UI 尚未统一执行 Rustfmt、Worker Wasm build、Clippy、依赖审计。
+- 新登录路由及登录表单、登录 Session 签发和限流路径尚未执行真实 Worker/Chromium 旅程。
+- 首次/主动改密的 HTTP route、Session purpose、SQL Batch 回滚、auth_version、旧 Session 撤销和重新登录尚未执行当前 SHA 集成验收。
+- 管理员 reset 的权限拒绝、最后管理员保护、archived target、并发版本冲突、审计失败整体回滚、旧 Session 撤销、一次性密码不重复显示尚未执行当前 SHA D1/Chromium 验收。
+- 管理员和团队管理者账号创建的越权/跨团队/越级、manager_id 强制、角色授权、pending team membership、username/email 并发唯一、account.created 审计回滚及首次登录旅程尚未执行当前 SHA 验收。
+- 会话导航、未认证页面重定向、pending 强制改密、普通用户主动改密入口和跨用户隔离尚未执行当前 SHA Chromium E2E。
+- 逐项清单、测试动作和 SHA/Run 记录模板见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。后续每项只有在对应代码 SHA 的测试通过后才关闭；修改源码后旧 SHA 结果作废。
+
+**继续队列**
+
+1. 按 Spec 补齐剩余账号管理生命周期能力、登录错误/响应边界和页面细节，不触发整套测试。
+2. 将本轮新代码收敛后，统一执行 backlog 的 Rustfmt/Core/Worker/D1/Chromium 回归并逐项修复。
+3. 在真实 Workers Free KDF benchmark 通过前保持 KDF gate 和生产登录关闭；远程测试、远程 D1 migration、部署和公网开放继续逐项授权。
