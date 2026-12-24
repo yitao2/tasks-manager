@@ -1,0 +1,94 @@
+# 认证与账号生命周期集中验收清单
+
+> 更新日期：2026-12-24
+> 状态：功能接线持续进行；以下新增 Worker/API/UI 代码尚未完成统一回归，不得标记为验收通过。
+> 主线：`main`
+> 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
+
+本文用于追踪“已写代码”与“已完整验收”的差异。只要对应测试尚未完成，功能状态就保持“已实现 / 待测试”或“受安全门禁阻塞”，不能表述为产品可用。
+
+## 1. 当前实现边界
+
+| 功能 | 当前代码状态 | 完整可用状态 |
+|---|---|---|
+| 登录应用服务、HMAC 共享限流、D1 凭据读取 | 已有应用服务与 D1 适配器；登录 HTTP 路由已接入 | 生产 PasswordVerifier 仍为 fail-closed KDF Gate；真实登录不可用 |
+| Session 签发 | Topcoat Token/Cookie、TokenHash D1 Batch 与创建审计已接线 | 新登录 API 与真实 KDF、Cookie 属性和并发旅程待统一验收 |
+| 当前 Session / 登出 | 已有 GET/POST 路由与 D1 撤销/审计 | 当前主线完整浏览器回归待复验 |
+| 首次 / 强制 / 主动改密 | Application、D1 Repository、POST 路由和页面已接线 | KDF Gate 阻止验证与派生；路由、SQL Batch、UI/E2E 待统一测试 |
+| 管理员密码重置 | Application、D1 Repository、POST 路由、目录操作与一次性密码展示已接线 | KDF Gate 阻止凭据签发；D1 原子回滚、最后管理员保护、一次性展示待 Worker/E2E 验收 |
+| 管理员创建账号 | AccountCreationService、D1 原子创建、POST 路由、创建表单和上级选择已接线 | KDF Gate 阻止初始凭据生成；越权、并发唯一性、事务回滚和浏览器流程待验收 |
+| 团队管理者创建直属下级 | POST 路由、服务端层级授权、团队选择和直属上级强制策略已接线 | 新 Worker API/UI 尚未做权限矩阵、跨团队和浏览器验收 |
+| 登录 / 改密页面导航 | 登录页、改密页、Session 驱动的前端导航及主动改密入口已接线 | SSR、Chromium、异常状态和多账号端到端测试待验收 |
+
+**KDF 安全门禁不是普通测试欠账。** `WorkerKdfGate` 当前对验证、哈希和初始凭据签发均返回 unavailable。此门禁用于阻止在真实 Workers Free CPU/内存/并发数据和算法批准前开放生产密码操作。不得以弱哈希、模拟验证或固定测试密码替代。
+
+## 2. 集中测试执行清单
+
+### AUTH-LOGIN：真实登录与 Session 签发
+
+- [ ] 在 KDF 选型获批后实现生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer，并使用平台 CSPRNG 生成 salt 和一次性密码。
+- [ ] 使用真实 Workers Free 资源证据完成算法正确性、参数上限、冷/热请求、1/2/5/10 并发、CPU、内存、P95 和失败率验收。
+- [ ] 登录 API：有效 active 用户、pending 用户、错误密码、未知用户、disabled、archived、损坏哈希、空白用户名、超长输入。
+- [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
+- [ ] 限流：只接受可信 `CF-Connecting-IP`；伪造 `X-Forwarded-For` 不影响桶；来源桶先于账号桶；并发额度不会超发；Secret 缺失/过短 fail closed。
+- [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
+- [ ] 竞争：读取凭据后 auth_version/账号状态变化不能签发 Session；Session Batch 或审计失败时 Cookie 清理成功且无半提交记录。
+- [ ] 浏览器：成功登录跳转、无效密码提示、限流提示、服务不可用提示、pending 用户强制改密跳转。
+
+### AUTH-CHANGE：首次、强制与主动改密
+
+- [ ] 当前 ChangePassword Session 可访问；匿名、过期、撤销、auth_version 不匹配和 disabled 账号拒绝。
+- [ ] 当前密码正确/错误；pending、force_password_reset、active 普通账号的状态迁移。
+- [ ] 新密码字节长度、最大输入、空白/控制字符策略和两次确认校验；边界按冻结密码策略验证。
+- [ ] 新 salt 不重复；哈希格式可解析、参数超限拒绝；错误密码不改变用户/Session。
+- [ ] guarded update、`password.changed` 审计、auth_version 递增、全部旧 Session 撤销属于同一个 D1 原子 Batch。
+- [ ] 更新/审计/撤销任一失败时全量回滚；并发改密只能有一个版本成功。
+- [ ] 成功后 Cookie 清理；旧 Session 立即失效；重新登录后获得 BusinessApi Session。
+- [ ] Chromium：首次登录必须改密、管理员重置后必须改密、已登录用户主动改密、成功后重新登录。
+
+### AUTH-RESET：管理员密码重置
+
+- [ ] 只有 active system_admin 且持有全局 `user:reset_password:all` 才可重置；普通成员、团队经理、主管、组长和代理权限均不能越权。
+- [ ] 目标不存在、归档账号、禁用账号、pending/active 账号及最后一个 active system_admin 边界。
+- [ ] 重置凭据为高熵一次性随机密码；哈希按批准算法签发；响应只返回一次明文密码。
+- [ ] guarded UPDATE 重验操作者权限、目标 status/auth_version 和最后管理员保护；更新、`password.reset` 审计、Session 撤销同一 Batch。
+- [ ] 无活跃 Session、存在多个 Session、并发重置、审计触发器故障和 Batch 中途故障回滚。
+- [ ] API 不返回密码哈希、Token、TokenHash、auth_version；目录和刷新页面后不能再次获取初始密码。
+- [ ] Chromium：重置按钮权限显隐、确认对话框、一次性密码显示/复制、重置后旧浏览器 Session 失效、目标用户首次改密。
+- [ ] 团队 Scope 的 `user:reset_password:team` 目前仅在权限目录注册、没有授予任何角色；在角色政策经产品 Spec/迁移明确批准前，不开放团队级重置接口。
+
+### ACCOUNT-CREATE：完整账号创建与首次登录
+
+- [ ] 系统管理员创建 member/team_leader/team_supervisor/team_manager；拒绝 system_admin 普通创建。
+- [ ] 管理员可选择 active 直属上级；拒绝不存在、disabled、archived 上级；验证汇报关系不能形成环。
+- [ ] 管理员团队角色创建要求 active team；顶层 member 可按规则不绑定团队。
+- [ ] team_manager 只能创建直属 team_supervisor；team_supervisor 只能创建直属 team_leader；team_leader 只能创建直属 member。
+- [ ] 管理者必须是目标团队 active 成员，并持有同 scope 的 create 与 role-assignment grants；不能跨团队、越级、改写 manager_id 或自我提权。
+- [ ] 创建用户、pending/force_password_reset、初始 team_members、初始 user_roles、`account.created` 审计同一 D1 Batch 原子提交。
+- [ ] 并发相同 username/email 唯一性、规范化用户名大小写、空白输入、事务审计失败回滚、pending 团队成员关系。
+- [ ] 初始密码仅在本次创建成功响应展示一次；日志、审计、后续目录/详情均无明文密码或哈希。
+- [ ] Chromium：管理员创建、直属管理者创建、无权限用户拒绝、团队/角色选项随授权变化、一次性密码复制、安全交付指引。
+- [ ] 首次登录后只能访问 ChangePassword API；完成改密后账号 active、force_password_reset=0、旧 Session 失效并重新登录。
+
+### UI / SECURITY：路由、导航与安全边界
+
+- [ ] 未登录访问所有业务页面及 API；页面导航重定向不能替代服务端 401/403。
+- [ ] 已登录用户访问 /login、pending 用户访问业务页、普通用户直接访问 /change-password 的导航行为。
+- [ ] Origin/CSRF：所有 POST/PATCH 写操作拒绝跨站来源；登录接口抵抗 login CSRF。
+- [ ] 页面无 SSR 私有数据泄露；错误响应不包含内部异常、SQL、密码、Token 或 KDF 参数。
+- [ ] Session 缺失、D1 unavailable、KDF unavailable、限流、重复提交、快速导航和 JS 加载失败行为。
+- [ ] 双用户 + 管理员 BrowserContext：账号创建、登录、改密、重置、禁用、旧 Session 撤销和跨用户隔离。
+- [ ] 最终执行完整 Rustfmt、Workspace Tests、Clippy、Wasm Worker build、依赖审计、全部 D1 migrations、Wrangler smoke、Chromium E2E 和备份恢复回归。
+
+## 3. 测试结果记录
+
+| 批次 | 代码 SHA | CI / Run | 覆盖范围 | 结果 | 关闭提交 |
+|---|---|---|---|---|---|
+| 集中验收前 | 待统一收敛 | 未运行 | 本文新增 Worker/API/UI 变更 | 待测试 | — |
+
+## 4. 关闭规则
+
+1. 只有相关测试在对应代码 SHA 上成功，才允许将条目标记为通过。
+2. 测试运行后又修改了相关实现，原测试证据对新 SHA 失效；必须重新执行受影响测试。
+3. KDF 真实资源门禁、远程测试授权和生产部署授权分别记录，不得以本地 CI 替代。
+4. 发现失败时先修复并补回归，再继续下一项；未完成项一直留在本文，不得因文档整理或阶段切换删除。
