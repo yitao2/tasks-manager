@@ -4408,6 +4408,7 @@ if (adminManagement) {
         option.textContent = label;
         accountCreateRole.append(option);
       }
+      accountCreateTeam.required = !admin || accountCreateRole.value !== "member";
       accountCreateSubmit.disabled = choices.length === 0;
       if (!admin && choices.length === 0) {
         managementStatus(accountCreateMessage, "所选团队没有可授予的直属下级角色权限。", "warning");
@@ -4415,6 +4416,9 @@ if (adminManagement) {
     }
 
     accountCreateTeam.addEventListener("change", updateAccountRoleOptions);
+    accountCreateRole.addEventListener("change", () => {
+      accountCreateTeam.required = !admin || accountCreateRole.value !== "member";
+    });
     updateAccountRoleOptions();
   }
 
