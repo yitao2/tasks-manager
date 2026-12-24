@@ -2,28 +2,31 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：Session 查询、登出和管理员账号禁用/启用 API 已接入；真实登录/Session 签发/首次改密仍受 BLK-001 / BLK-013 / BLK-004 门禁
+> 状态（2026-12-24）：登录/Session 查询与登出/改密/管理员重置/账号创建/首个管理员初始化 API 和对应页面已接线；生产 KDF 仍由 fail-closed 门禁阻止真实凭据操作，当前 SHA 完整 Worker/Chromium/D1 验收待执行
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
 
-当前正式 Worker 已具备部分认证基础设施，但尚未形成可供真实员工使用的认证闭环：
+正式 Worker 的认证与账号生命周期 API/UI 已完成主要接线，但尚未形成可供真实员工使用的认证闭环。以下为当前代码状态：
 
-- `identity_repository.rs`：D1 Session 按唯一 `token_hash` 查询，并在同一 JOIN 读取 Session、账号状态、`auth_version` 与 `force_password_reset`；`authenticate_current_session` 使用 Topcoat Session TokenHash 解析当前请求身份并调用 `SessionAuthenticationService`。
-- `SessionAuthenticationService`：校验 TokenHash、Session 撤销/过期、用户状态、认证版本和接口目的；pending 或 `force_password_reset=true` 的账号只能使用 `SessionPurpose::ChangePassword`。
-- `SessionLifecycleService` + D1 Adapter：已实现当前 Session 和用户全部活跃 Session 撤销，并在同一 D1 Batch 写入 `session.revoked` 审计。
-- `AccountCreationService` + `D1AccountCreationRepository`：已具备账号创建领域授权、初始凭据签发端口、用户/初始团队关系/角色/审计原子写入。
-- `login.rs`：已新增登录应用服务，固定编排来源限流 → 账号限流 → 凭据读取 → 密码验证端口 → Session 签发端口；未知/禁用/归档账号走 dummy verifier，外部认证失败语义统一。该服务仍未由正式 HTTP route 调用。
-- `login_repository.rs`：已接入 Cloudflare `CF-Connecting-IP` 规范化、独立 Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY` 的 HMAC-SHA-256 限流摘要、D1 原子额度预留和 active/pending 凭据读取，并实现 `LoginSessionIssuer` 适配器。该文件未提供生产密码 KDF。
-- `session_issue.rs` + `identity_repository.rs`：已接入 `SessionIssueService`、`SessionIssueRepository` 与 D1 Batch；Topcoat 创建 Cookie 后仅将 32 字节 TokenHash 和 Session 元数据持久化，并在同一 Batch 追加 `session.created`。持久化失败会尝试清理刚创建的 Cookie。Session 最大有效期当前为 30 天。
-- pending 账号创建语义：账号先以 `status=pending`、`force_password_reset=1` 创建；migration 0014 允许在同一 D1 Batch 预建其 active team membership 和层级角色。pending 用户仍只能通过 `SessionPurpose::ChangePassword`，不得调用 BusinessApi；首次改密成功并将账号激活后，已预建的团队关系才用于正常业务授权。已有 inactive membership 的重新加入仍要求用户 active，不因本次插入规则放宽而改变。
-- 已接入：正式 Worker `GET /api/auth/session`。它使用 `SessionPurpose::ChangePassword` 验证当前服务端 Cookie，允许 active 与 pending/强制改密 Session；随后从 D1 读取当前用户非敏感资料、账号状态和 Session 到期时间。返回 `ok/error/user/expires_at/next_action`，其中 `next_action` 为 `continue` 或 `change_password`；未认证返回 HTTP 401，身份存储不可用返回 HTTP 503。接口不返回 Token、TokenHash、凭据、权限明细，也不修改 Session。
-- 已接入：正式 Worker `POST /api/auth/logout`。使用 ChangePassword purpose 验证当前服务端 Session，通过 D1 Session 撤销与 `session.revoked` 审计的同一 Batch 完成登出，之后清理 Topcoat Cookie；无效/缺失 Session 幂等成功，认证或存储不可用时 fail closed。UI 顶部栏仅在 `GET /api/auth/session` 返回有效身份后显示登出入口。
-- 已接入：正式 Worker 管理员 `POST /api/admin/users/{user_id}/disable` 与 `/enable`。应用层和 D1 Batch 双重校验全局 `system:admin` 与最后 active system_admin 保护；状态更新、auth_version 递增、活跃 Session 撤销和 append-only 审计原子提交。管理员目录 UI 已提供确认后的操作；API 不暴露内部 auth_version 或 Token 数据。
-- 验收边界：正式 Worker `ui-smoke.sh` 覆盖匿名/有效/重复登出、Cookie/旧 Session 失效、管理员/成员权限差异、账号禁用/启用与最后管理员保护。Playwright Chromium 浏览器登出 E2E 和 100 用户并发 Session smoke 已加入当前分支；必须以最新 SHA Product Worker CI 的完整 Wrangler smoke 结果为准。
-- 缺失：通过 Workers Free 门槛的生产密码 KDF/验证器、正式 `POST /api/auth/login` 路由（尚未调用 LoginService / D1LoginSessionIssuer）、首次/强制改密 API、密码重置 API、管理员/管理者账号创建 HTTP API、真实登录/首次改密 UI 与真实员工登录旅程；完整安全验收仍未完成。Session 签发应用服务与 D1 适配器已存在，但不等于登录 API 已可用。
+- `identity_repository.rs`：D1 Session 按唯一 `token_hash` 查询，并在同一 JOIN 读取 Session、账号状态、`auth_version` 与 `force_password_reset`；`authenticate_current_session` 使用 Topcoat Session TokenHash 解析服务端身份并调用 SessionAuthenticationService。
+- Session Authentication / Lifecycle：校验 TokenHash、撤销/过期、用户状态、认证版本和接口用途；pending 或 `force_password_reset=true` 的账号只能调用 ChangePassword purpose。当前 Session 撤销、全部活跃 Session 撤销和审计原子写入已存在。
+- Session Issue：Topcoat 生成 Cookie/Token，仅持久化 32 字节 TokenHash、用户 ID、auth_version 和有限到期时间；Session 与 `session.created` audit 使用 D1 Batch 原子提交，写入失败尝试清理刚创建的 Cookie。当前最大绝对有效期为 30 天。
+- Login Application / D1：LoginService、可信 `CF-Connecting-IP`、独立 `AUTH_RATE_LIMIT_HMAC_KEY`、D1 共享限流、active/pending 凭据读取和 D1LoginSessionIssuer 已接入；LoginCredential 快照含成功响应所需的非敏感 username/display_name。
+- 登录 API：正式 Worker `POST /api/auth/login` 已接入 LoginService 与 D1 组件；当前注入 `WorkerKdfGate`，所以即使限流和凭据查询正常，也会在密码验证前 fail closed，不会签发真实 Session。
+- Session API：`GET /api/auth/session` 与 `POST /api/auth/logout` 已接入。Session 查询使用 ChangePassword purpose 以允许 pending 用户查看下一步；登出原子撤销当前 Session 并追加审计。
+- 改密 API：`POST /api/auth/change-password` 已接入 PasswordChangeService 与 D1PasswordChangeRepository；服务端使用 ChangePassword Session，成功后原子更新 password_hash、激活 pending 账号、清除强制改密标记、递增 auth_version、追加审计并撤销旧 Session。当前 KDF Gate 阻止验证和哈希。
+- 管理员重置 API：`POST /api/admin/users/{user_id}/reset-password` 已接入 PasswordResetService 与 D1PasswordResetRepository；全局 `user:reset_password:all` 和最后 active system_admin 保护在应用层/SQL 双重校验；明文初始密码仅成功响应返回一次。当前 KDF Gate 阻止初始凭据签发。
+- 账号创建 API：`POST /api/admin/users` 与 `POST /api/manager/users` 已接入 AccountCreationService / D1AccountCreationRepository；系统管理员可创建非 system_admin 账号并选择有效上级，团队管理者只能在授权团队创建直属下一层级。账号、pending 状态、成员关系、角色和审计同一 D1 Batch。当前 KDF Gate 阻止初始凭据签发。
+- 首个管理员初始化：`POST /api/auth/bootstrap` 与 `/setup` 页面已接入；Worker Secret `AUTH_BOOTSTRAP_TOKEN` 通过 HMAC Header 验证；只有 users 表为空才可原子创建 pending 首位管理员、global system_admin 和 account.created 审计。数据库出现任何用户后永久关闭。当前 KDF Gate 阻止凭据签发。
+- UI：`/login`、`/change-password`、`/setup`、账号创建表单、管理员账号重置按钮、一次性凭据显示/复制、Session 驱动导航和顶部主动改密入口已接线。
+- RBAC 约束：仅全局 system_admin 拥有当前开放的管理员重置权限。团队 `user:reset_password:team` 与 `user:disable:team` 目前只在权限字典注册，未授予任何团队角色，团队级 reset/disable 路由不开放。
+- Origin / cache：正式 Worker 已启用 Topcoat `OriginPolicy::new()`；动态 HTML/API 响应通过 SecurityHeaders 设置 `Cache-Control: no-store`。具体浏览器来源矩阵和响应头仍待当前 SHA 集成验收。
+- 当前明确阻塞：生产 PasswordVerifier、PasswordHashGenerator 和 InitialCredentialIssuer 仍是 fail-closed `WorkerKdfGate`。BLK-001/013 的 Workers Free CPU/内存/并发证据和算法批准完成前，不得开放真实密码登录、初始凭据创建、改密或重置。
+- 完整测试状态：新增路由、D1 adapters、初始化、OriginPolicy 和 UI 旅程尚未完成当前 SHA 的统一 Rustfmt/Core/Worker Wasm/Clippy/SQLite D1/ Wrangler/Chromium 验收；逐项检查见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
 
-本 Spec 同时记录已接入 API 和其余待实现契约。登录应用服务、共享限流/凭据 D1 仓储及 Session 签发 D1 适配器已有代码，但登录路由和生产密码验证器尚未接入；首次改密、密码重置、账号创建 HTTP API 也未形成完整闭环。不得将数据层与应用端口的存在描述为完整认证。
+本 Spec 定义的是 API 契约和当前实现边界。路由已注册不代表其密码路径可用，也不代表完整安全验收通过；不得把 KDF Gate、CI 旧 SHA 或静态 UI 当作真实员工认证。
+
 
 ## 2. 路由与用途
 
@@ -42,9 +45,9 @@
 | POST | `/api/manager/users` | BusinessApi + user:create:direct_report | 在授权团队创建直属下一层级账号 |
 | GET | `/api/manager/users` | BusinessApi + user:read:team | 当前管理范围内的账号分页 |
 | POST | `/api/admin/users/{id}/reset-password` | BusinessApi + 管理员授权 | 管理员重置密码 |
-| POST | `/api/manager/users/{id}/reset-password` | BusinessApi + user:reset_password:team | 在授权范围内重置直属下级密码 |
+| POST | `/api/manager/users/{id}/reset-password`（未开放） | BusinessApi + user:reset_password:team | 仅在未来显式授予团队重置权限后开放 |
 | POST | `/api/admin/users/{id}/disable` | BusinessApi + 管理员授权 | 禁用/启用账号 |
-| POST | `/api/manager/users/{id}/disable` | BusinessApi + user:disable:team | 在授权范围内禁用账号 |
+| POST | `/api/manager/users/{id}/disable`（未开放） | BusinessApi + user:disable:team | 仅在未来显式授予团队禁用权限后开放 |
 | POST | `/api/admin/users/{id}/change-manager` | BusinessApi + user:change_manager | 系统管理员调整直属上级 |
 
 管理类 API 复用现有领域/应用服务，不允许通过不同 URL 绕过 Scope 权限。具体的 admin lifecycle permissions（禁用、重置、读取）须作为明确的 permission keys 冻结并写入 RBAC migration；不能把 `user:create` 或 `user:read:all` 自动推导为禁用/重置权限。
