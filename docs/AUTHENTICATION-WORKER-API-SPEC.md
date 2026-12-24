@@ -225,9 +225,11 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 ## 9. 当前明确未完成项
 
 - BLK-001 / BLK-013：Workers Free 生产 KDF 的 CPU/内存/并发验证和批准。
-- BLK-004：正式 Worker 已接入 `GET /api/auth/session`、`POST /api/auth/logout` 和管理员账号禁用/启用路由；登录/Session 签发、首次改密、密码重置、账号创建及真实认证浏览器旅程仍未完成，不能作为真实员工系统开放。
-- BLK-008：账号创建/列表/禁用/重置与登录 UI 尚未接入。
-- 正式 Worker 已有 Session 查验、撤销和 Session 创建 D1 adapter；登录应用服务及 HMAC 限流/凭据读取仓储已实现，但未接入 HTTP login route，且生产密码 KDF/验证器仍未实现；上述能力不可被描述为完成认证闭环。
+- BLK-001 / BLK-013：Workers Free 生产 KDF 的 CPU/内存/并发验证和算法批准仍未完成。
+- 登录、首次/主动改密、管理员重置密码、管理员/团队管理者账号创建的正式 Worker API 路由和页面表单已接入 main；真实生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断，因此不是可用认证闭环。
+- Session 签发、Session 查询/登出、D1 账号创建/改密/重置仓储已有实现；本轮新增的 Worker 路由、UI 导航和一次性密码展示尚未完成统一 Worker/Chromium/D1 集成验收。
+- 团队级 `user:reset_password:team` 仍只是权限目录项，尚未授予团队角色；不得开放团队级密码重置。
+- 统一待测项和逐项关闭规则见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。当前不开放真实登录、账号凭据签发或公网访问。
 - 当前无远程 KDF、远程 D1 migration、Cloudflare 部署、公网访问验收。
 
 
@@ -285,3 +287,15 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 查询 SQL 以 `author_id = actor_id` 为第一作者约束，同时要求 active 账号、任务/团队仍 active，并根据 global admin、team Scope 或 project Scope 的读取授权决定是否显示当前仍可访问的历史记录；分页按进度记录 ID 倒序。
 - Rust 单测、SQLite 作者/Scope/cursor 测试和 Playwright 同任务多作者隔离旅程已接入主线。最终浏览器验证以 Product Worker 对 SHA `a5ccd63bd6403c4688c900f11bce9f6fff71ab09` 的完整运行结果为准。
 - 正式登录闭环仍未完成：`POST /api/auth/login`、生产 PasswordVerifier/KDF、首次/强制改密、密码重置 API 与真实登录 UI 不因工作进展查询页面而开放。
+
+
+## 2026-12-24 登录 / 改密 / 账号创建 / 管理员重置路由接线状态
+
+- `POST /api/auth/login` 已接入正式 Worker，复用 LoginService、D1 共享 HMAC 限流/凭据仓储和 Topcoat SessionIssuer；LoginCredential 快照同时提供成功响应所需的 username/display_name，避免 Session 签发后增加第二次资料读取。
+- `POST /api/auth/change-password` 已接入 ChangePassword Session；复用 PasswordChangeService 与 D1PasswordChangeRepository，成功后由原子 D1 Batch 递增 auth_version、追加 `password.changed`、撤销所有旧 Session，并清理当前 Cookie。
+- `POST /api/admin/users/{user_id}/reset-password` 已接入 PasswordResetService / D1PasswordResetRepository；应用层和 SQL 均检查全局 `user:reset_password:all`，SQL 保护最后一个 active system_admin。成功响应只返回一次性初始密码。
+- `POST /api/admin/users` 与 `POST /api/manager/users` 已接入 AccountCreationService / D1AccountCreationRepository；操作者 ID 来自 BusinessApi Session，manager/role 由服务端策略校验。管理员可选有效直属上级；团队管理者只能创建自己在目标团队中的直属下一层级账号。
+- 登录页、首次/主动改密页、账号创建表单、管理员目录重置按钮、一次性密码显示/复制和 Session 驱动的前端导航已接入。
+- `WorkerKdfGate` 当前对 verify/hash/initial credential issue 一律返回 unavailable。它是安全门禁占位实现，防止算法和 Workers Free 真实资源验证未批准时生成或验证生产密码；因此以上 API 已接线不等于凭据操作已经可用。
+- 本轮新增 API/页面/仓储接线尚未完成统一 Rustfmt/Worker Wasm/Clippy/SQLite D1 batch/完整 migration/Wrangler smoke/Chromium E2E；不得将旧 SHA CI 结果套用到当前代码。
+- 所有待测项目已逐项写入 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`，后续统一验收时记录 SHA、Actions Run、失败修复和关闭提交。
