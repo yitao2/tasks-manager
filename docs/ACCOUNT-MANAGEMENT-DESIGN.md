@@ -217,6 +217,7 @@ RBAC 表结构已冻结采用方案 A，详见 `docs/ACCOUNT-D1-SCHEMA-DRAFT.md`
 | GET | `/api/admin/users` | `user:read:all` | 全公司用户列表 |
 | GET | `/api/admin/users/:id` | `user:read:all` | 查看单个账号资料、团队/项目成员关系和角色授予历史；不返回凭据或 Session |
 | GET | `/api/manager/users` | `user:read:team` | 当前负责人管理范围内的用户 |
+| GET | `/api/manager/users/:id?team_id=...` | `user:read:team` + 直属下级 + 同团队成员 | 读取当前团队直属下级的受限详情，不返回邮箱、全局角色或其他团队关系 |
 | POST | `/api/manager/users` | `user:create:direct_report` + 层级角色授予权限 | 在授权团队创建直属下一层级账号 |
 | POST | `/api/admin/users` | `user:create` | 系统管理员创建账号 |
 | POST | `/api/admin/users/:id/change-manager` | `user:change_manager` | 修改直属上级 |
@@ -350,3 +351,13 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 - 明确不返回 password_hash、auth_version、Session/Token、KDF 参数或一次性初始密码；该详情接口不允许写入。
 - 账号目录仅对全局账号读取权限显示“查看详情”；管理员可展开查看，不把管理者的团队 Scope 读取权限升级为公司级详情权限。
 - API/页面已接线，当前 SHA 的 401/403/404、字段脱敏、D1 关联查询和浏览器旅程仍待集中验收。
+
+
+## 2026-12-24 团队管理者直属下级详情
+
+- 新增 `GET /api/manager/users/{user_id}?team_id=...`，要求 active BusinessApi Session、当前 team Scope 的 `user:read:team`、操作者在该团队 active membership，以及目标用户是操作者直属下级且在同一团队 active membership。
+- D1 查询在读取目标用户时再次检查上述关系，不能仅凭前置权限查询结果放行。
+- 返回范围仅包含当前授权团队成员关系、该团队所属项目成员关系，以及该团队/其项目 Scope 的角色授予历史。
+- 不返回 email、global role、其他团队成员关系、其他团队项目关系、password_hash、auth_version、Session/Token 或初始密码。
+- 管理者目录“查看详情”复用详情面板，但请求独立 manager endpoint；切换团队会重载目录，不能将一个团队的详情缓存并复用到另一个团队。
+- 当前 SHA 的跨团队/非直属/撤销权限/浏览器切换 Scope 测试待集中执行。
