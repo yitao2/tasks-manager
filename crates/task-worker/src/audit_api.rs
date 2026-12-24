@@ -23,13 +23,21 @@ const AUDIT_ACTIONS: &[&str] = &[
     "account.enabled",
     "account.archived",
     "password.reset",
+    "password.changed",
+    "session.created",
     "session.revoked",
     "role.granted",
     "role.revoked",
     "team.created",
+    "team.updated",
+    "team.archived",
+    "team.restored",
     "team.member_added",
     "team.member_removed",
     "project.created",
+    "project.updated",
+    "project.archived",
+    "project.restored",
     "project.member_added",
     "project.member_removed",
     "task.created",
@@ -679,6 +687,50 @@ mod tests {
             .expect("account.updated must be available as an audit action filter");
         assert_eq!(filters.action.as_deref(), Some("account.updated"));
         assert_eq!(limit, 200);
+    }
+
+    #[test]
+    fn every_persisted_audit_action_can_be_used_as_a_filter() {
+        let persisted_actions = [
+            "account.created",
+            "account.updated",
+            "account.disabled",
+            "account.enabled",
+            "account.archived",
+            "password.reset",
+            "password.changed",
+            "session.created",
+            "session.revoked",
+            "role.granted",
+            "role.revoked",
+            "team.created",
+            "team.updated",
+            "team.archived",
+            "team.restored",
+            "team.member_added",
+            "team.member_removed",
+            "project.created",
+            "project.updated",
+            "project.archived",
+            "project.restored",
+            "project.member_added",
+            "project.member_removed",
+            "task.created",
+            "task.updated",
+            "task.status_changed",
+            "task.progress_updated",
+            "audit.exported",
+        ];
+
+        for action in persisted_actions {
+            let query = AuditQuery {
+                action: Some(action.to_owned()),
+                ..AuditQuery::default()
+            };
+            let (filters, _) = validate_query(query, 200)
+                .unwrap_or_else(|error| panic!("审计动作 {action} 必须可筛选：{error}"));
+            assert_eq!(filters.action.as_deref(), Some(action));
+        }
     }
 
     #[test]
