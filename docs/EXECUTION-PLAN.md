@@ -1541,3 +1541,10 @@ Commit message：
 - 原测试将“成员收件箱必须为空”误当作通知隔离规则；前置任务流程可能已为成员生成自己的通知。真正验收边界应是成员看不到管理员专用通知，且不能标记管理员通知已读。
 - 已修改 smoke：先通过同一成员 Session 读取通知列表与未读数，使用 API 动态值检查 DOM；断言成员列表不包含管理员专用 notification_id/task_id；成员尝试读取管理员通知得到 `updated:false`；再次校验成员和管理员未读数量都未变化。页面超时会输出列表、API 数量、状态文本和 page errors。
 - 不修改通知生产逻辑；测试项保留在集中台账，等待最新 Worker Run 的 Chromium 与后续 D1 migrations/ledger 实际通过。
+
+
+## 2026-12-24 Worker 通知收件人隔离测试失败与修复
+
+- Worker Run `51568059003` 对 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 前 22 步通过；第 23 步 Chromium smoke 因成员通知页测试硬编码 `未读数量：0` 而超时。日志确认成员的通知 API 请求返回 HTTP 200，但原测试未输出实际 member unread count。
+- 当前将测试规则调整为：成员通知列表和 unread-count API 建立动态基线；成员列表不能出现管理员专用 notification_id/task_id；读取管理员通知必须得到 `updated:false`；跨用户请求前后双方未读数量保持不变。页面等待失败时打印 member notifications、unread_count、显示文本、状态和 page errors。
+- 修复提交 `722715d` 已触发 Worker Run `51570030067`。该 Run 前 20 项依赖、格式、Wasm 和备份步骤正在推进，正式 Worker build/Chromium/账号权限 D1/fresh migrations/ledger 尚待完成。

@@ -146,7 +146,8 @@
 | 通知 API/UI 诊断运行 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Product Worker `51561245929` | 同管理员 Session 的通知列表、未读数量和 DOM 显示 | **测试断言发现范围错误**：列表有 4 条真实未读通知，包含目标 fixture 两条和前置 smoke 任务两条；API 正确。后续 D1 用例与 migration ledger 未执行 | — |
 | 通知 fixture 范围修复 | `b47561ded4617456f2551165841e07de8aa830dd` | Product Worker `51563141465` | fixture task_id 的通知类型/已读隔离、动态未读基线、页面单条/批量已读 | 已触发并排队，尚未执行 | — |
 | 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID 82 重复分配修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
-| 账号详情 Worker 多角色验收 | 当前 SHA `45012816d0362915db6d16bed9f7247e9d89a608` | Worker `51568059003` | 账号详情管理员/管理者 Chromium 点击、Scope 越权、邮箱脱敏、账号详情权限复核、fresh D1 migration | 运行中；不得用取消的 `51567606990` 代替 | — |
+| Worker 成员通知隔离 smoke 失败记录 | `45012816d0362915db6d16bed9f7247e9d89a608` | Worker `51568059003` | Rustfmt/Wasm/Clippy、Rust/npm audit、Age/Wrangler 本地备份恢复、SSR/Chromium smoke | **第 23 步失败**：成员通知页断言固定要求 `未读数量：0`，等待 30 秒超时；成员 API 200，未读数实际值未在旧日志中输出。原因是测试错误假设成员收件箱为空，不是已确认的通知 API 缺陷 | `722715d`（测试修复） |
+| Worker 通知隔离与账号详情全量验收 | `722715d624440ba2cc92fa30fff8815abec7fc72` | Worker `51570030067` | 成员通知动态基线与管理员通知 ID 隔离、账号详情管理员/管理者 Chromium 点击、越权/脱敏、D1 事务和 fresh migration | 运行中；前置 Rustfmt/Wasm/Clippy、Rust/npm audit、Age/Wrangler 备份恢复均已通过；正式 Worker build 和后续 smoke 尚未结束 | — |
 
 ## 4. 关闭规则
 
