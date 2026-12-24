@@ -1,0 +1,245 @@
+diff --git a/crates/identity-application/src/login.rs b/crates/identity-application/src/login.rs
+--- a/crates/identity-application/src/login.rs
++++ b/crates/identity-application/src/login.rs
+@@ -258,7 +258,7 @@
+         }
+ 
+         let normalized_username = request.username.trim().to_lowercase();
+-        if normalized_username.len() > 128 {
++        if normalized_username.is_empty() || normalized_username.len() > 128 {
+             self.verify_dummy_password().await?;
+             return Err(LoginError::AuthenticationFailed);
+         }
+@@ -302,7 +302,9 @@
+             .await
+         {
+             Ok(valid) => valid,
+-            Err(PasswordVerificationError::InvalidEncoding) => false,
++            Err(PasswordVerificationError::InvalidEncoding) => {
++                return self.verify_dummy_password().await;
++            }
+             Err(PasswordVerificationError::Unavailable) => {
+                 return Err(LoginError::StorageUnavailable);
+             }
+@@ -600,6 +602,24 @@
+     }
+ 
+     #[test]
++    fn blank_username_uses_source_limit_then_dummy_verification() {
++        let service = service(true, true, Ok(None), Ok(false), Ok(()));
++
++        let mut invalid = request();
++        invalid.username = " \t ".to_owned();
++
++        assert_eq!(
++            block_on(service.login(invalid)),
++            Err(LoginError::AuthenticationFailed)
++        );
++        assert_eq!(*service.rate_limiter.calls.borrow(), vec!["source"]);
++        assert_eq!(service.credential_repository.calls.get(), 0);
++        assert_eq!(service.password_verifier.calls.get(), 1);
++        assert_eq!(*service.password_verifier.last_hash.borrow(), None);
++        assert!(service.session_issuer.calls.borrow().is_empty());
++    }
++
++    #[test]
+     fn pending_and_forced_reset_accounts_are_restricted_to_password_change() {
+         for record in [
+             credential(UserStatus::Pending, false),
+@@ -643,20 +663,38 @@
+ 
+     #[test]
+     fn incorrect_password_and_invalid_stored_hash_never_issue_a_session() {
+-        for verifier_result in [Ok(false), Err(PasswordVerificationError::InvalidEncoding)] {
+-            let service = service(
+-                true,
+-                true,
+-                Ok(Some(credential(UserStatus::Active, false))),
+-                verifier_result,
+-                Ok(()),
+-            );
+-            assert_eq!(
+-                block_on(service.login(request())),
+-                Err(LoginError::AuthenticationFailed)
+-            );
+-            assert!(service.session_issuer.calls.borrow().is_empty());
+-        }
++        let incorrect_password = service(
++            true,
++            true,
++            Ok(Some(credential(UserStatus::Active, false))),
++            Ok(false),
++            Ok(()),
++        );
++        assert_eq!(
++            block_on(incorrect_password.login(request())),
++            Err(LoginError::AuthenticationFailed)
++        );
++        assert_eq!(incorrect_password.password_verifier.calls.get(), 1);
++        assert_eq!(
++            *incorrect_password.password_verifier.last_hash.borrow(),
++            Some("versioned-test-hash".to_owned())
++        );
++        assert!(incorrect_password.session_issuer.calls.borrow().is_empty());
++
++        let invalid_stored_hash = service(
++            true,
++            true,
++            Ok(Some(credential(UserStatus::Active, false))),
++            Err(PasswordVerificationError::InvalidEncoding),
++            Ok(()),
++        );
++        assert_eq!(
++            block_on(invalid_stored_hash.login(request())),
++            Err(LoginError::AuthenticationFailed)
++        );
++        assert_eq!(invalid_stored_hash.password_verifier.calls.get(), 2);
++        assert_eq!(*invalid_stored_hash.password_verifier.last_hash.borrow(), None);
++        assert!(invalid_stored_hash.session_issuer.calls.borrow().is_empty());
+     }
+ 
+     #[test]
+diff --git a/crates/task-worker/src/identity_repository.rs b/crates/task-worker/src/identity_repository.rs
+--- a/crates/task-worker/src/identity_repository.rs
++++ b/crates/task-worker/src/identity_repository.rs
+@@ -10,8 +10,8 @@
+     AuthenticatedSession, SessionAuthenticationError, SessionAuthenticationService,
+     SessionRepository, SessionRepositoryError, SessionSnapshot,
+     session_issue::{
+-        SessionIssueCommand, SessionIssueRepository, SessionIssueRepositoryError,
+-        SessionIssueService,
++        SessionIssueCommand, SessionIssueError, SessionIssueRepository,
++        SessionIssueRepositoryError, SessionIssueService,
+     },
+     session_lifecycle::{SessionRevocationRepository, SessionRevocationRepositoryError},
+ };
+@@ -251,6 +251,18 @@
+     i64::try_from(millis).ok()
+ }
+ 
++/// 清理签发失败时刚创建的 Cookie；清理失败时必须按基础设施故障处理。
++async fn clear_failed_session_cookie(
++    cx: &Cx,
++    original_error: SessionIssueError,
++) -> SessionIssueError {
++    if topcoat::session::stop(cx).await.is_err() {
++        SessionIssueError::StorageUnavailable
++    } else {
++        original_error
++    }
++}
++
+ /// 在用户凭据已验证后创建 Topcoat Cookie，并原子持久化 Session 与创建审计。
+ ///
+ /// 仅能由认证入口在验证用户凭据后调用。D1 写入失败时会清除本次请求刚创建的 Cookie。
+@@ -258,23 +270,26 @@
+     cx: &Cx,
+     user_id: i64,
+     expected_auth_version: i64,
+-) -> Result<()> {
++) -> std::result::Result<(), SessionIssueError> {
+     if user_id <= 0 || expected_auth_version < 0 {
+-        return Err(topcoat::Error::msg("Session 用户标识或认证版本无效"));
++        return Err(SessionIssueError::InvalidIdentifier);
+     }
+ 
+     let mut service =
+-        SessionIssueService::new(D1SessionRepository::new(cx), SESSION_MAX_LIFETIME_MS)
+-            .map_err(|_| topcoat::Error::msg("Session 最大有效期配置无效"))?;
++        SessionIssueService::new(D1SessionRepository::new(cx), SESSION_MAX_LIFETIME_MS)?;
+ 
+-    let issued = topcoat::session::start(cx).await?;
++    let issued = topcoat::session::start(cx)
++        .await
++        .map_err(|_| SessionIssueError::StorageUnavailable)?;
+     let Some(created_at) = system_time_unix_millis(SystemTime::now()) else {
+-        topcoat::session::stop(cx).await?;
+-        return Err(topcoat::Error::msg("Session 创建时间无效"));
++        return Err(
++            clear_failed_session_cookie(cx, SessionIssueError::InvalidLifetime).await,
++        );
+     };
+     let Some(expires_at) = system_time_unix_millis(issued.expires_at) else {
+-        topcoat::session::stop(cx).await?;
+-        return Err(topcoat::Error::msg("Session 过期时间无效"));
++        return Err(
++            clear_failed_session_cookie(cx, SessionIssueError::InvalidLifetime).await,
++        );
+     };
+ 
+     let token_hash: [u8; 32] = *issued.token_hash;
+@@ -288,10 +303,7 @@
+ 
+     match service.issue(command).await {
+         Ok(()) => Ok(()),
+-        Err(_) => {
+-            topcoat::session::stop(cx).await?;
+-            Err(topcoat::Error::msg("登录会话持久化失败"))
+-        }
++        Err(error) => Err(clear_failed_session_cookie(cx, error).await),
+     }
+ }
+ 
+diff --git a/crates/task-worker/src/login_repository.rs b/crates/task-worker/src/login_repository.rs
+--- a/crates/task-worker/src/login_repository.rs
++++ b/crates/task-worker/src/login_repository.rs
+@@ -17,6 +17,7 @@
+     LoginRateLimitRepository, LoginRateLimitRepositoryError, LoginSessionIssueError,
+     LoginSessionIssuer,
+ };
++use teamwork_identity_application::session_issue::SessionIssueError;
+ use teamwork_identity_domain::UserStatus;
+ 
+ type HmacSha256 = Hmac<Sha256>;
+@@ -272,6 +273,15 @@
+     }
+ }
+ 
++fn map_session_issue_error(error: SessionIssueError) -> LoginSessionIssueError {
++    match error {
++        SessionIssueError::Conflict => LoginSessionIssueError::Conflict,
++        SessionIssueError::InvalidIdentifier
++        | SessionIssueError::InvalidLifetime
++        | SessionIssueError::StorageUnavailable => LoginSessionIssueError::Unavailable,
++    }
++}
++
+ impl LoginSessionIssuer for D1LoginSessionIssuer<'_> {
+     async fn issue_session(
+         &self,
+@@ -280,7 +290,7 @@
+     ) -> Result<(), LoginSessionIssueError> {
+         start_and_persist_session(self.cx, user_id, expected_auth_version)
+             .await
+-            .map_err(|_| LoginSessionIssueError::Unavailable)
++            .map_err(map_session_issue_error)
+     }
+ }
+ 
+@@ -289,6 +299,26 @@
+     use super::*;
+ 
+     #[test]
++    fn session_issue_conflict_is_preserved_but_runtime_failures_are_unavailable() {
++        assert_eq!(
++            map_session_issue_error(SessionIssueError::Conflict),
++            LoginSessionIssueError::Conflict
++        );
++        assert_eq!(
++            map_session_issue_error(SessionIssueError::StorageUnavailable),
++            LoginSessionIssueError::Unavailable
++        );
++        assert_eq!(
++            map_session_issue_error(SessionIssueError::InvalidIdentifier),
++            LoginSessionIssueError::Unavailable
++        );
++        assert_eq!(
++            map_session_issue_error(SessionIssueError::InvalidLifetime),
++            LoginSessionIssueError::Unavailable
++        );
++    }
++
++    #[test]
+     fn hmac_digest_is_stable_and_separates_rate_limit_dimensions() {
+         let secret = b"0123456789abcdef0123456789abcdef";
+         let source_a = rate_limit_digest(secret, "source", "203.0.113.7")
