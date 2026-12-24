@@ -1,1 +1,3 @@
 # Update this file when a completed change batch needs Product Core validation on main.
+
+# Triggered by the D1 text-flag comparison fix; rerun the current Core suite.

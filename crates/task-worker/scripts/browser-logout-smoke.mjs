@@ -89,8 +89,12 @@ try {
         && item.request().method() === "PATCH"),
       form.getByRole("button", { name: "保存资料" }).click(),
     ]);
-    assert.equal(patchResponse.status(), 200, "管理员资料 PATCH 必须成功");
     const patchBody = await patchResponse.json();
+    assert.equal(
+      patchResponse.status(),
+      200,
+      `管理员资料 PATCH 必须成功：${JSON.stringify(patchBody)}`,
+    );
     assert.deepEqual(patchBody, {
       ok: true,
       error: null,

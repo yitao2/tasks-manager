@@ -61,9 +61,9 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
         updated = self.db.execute(
             read_query("auth_admin_account_profile_update.sql"),
             (
-                int(update_display_name),
+                "1" if update_display_name else "0",
                 display_name or "",
-                int(update_email),
+                "1" if update_email else "0",
                 email or "",
                 now,
                 target_id,
@@ -76,8 +76,8 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
                 actor_id,
                 target_id,
                 now,
-                int(update_display_name),
-                int(update_email),
+                "1" if update_display_name else "0",
+                "1" if update_email else "0",
             ),
         ).rowcount
         return updated, audited
