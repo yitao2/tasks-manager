@@ -24,6 +24,18 @@ pub mod ui;
 /// 系统管理员账号禁用与启用 API。
 #[path = "account_status_api.rs"]
 pub mod account_status_api;
+/// 系统管理员与团队管理者账号创建 API。
+#[path = "account_creation_api.rs"]
+pub mod account_creation_api;
+/// 正式登录 HTTP API。
+#[path = "auth_login_api.rs"]
+pub mod auth_login_api;
+/// 首次登录、强制改密和主动改密 API。
+#[path = "password_change_api.rs"]
+pub mod password_change_api;
+/// 系统管理员密码重置 API。
+#[path = "password_reset_api.rs"]
+pub mod password_reset_api;
 /// 个人、团队和项目统计 API 路由。
 #[path = "analytics_api.rs"]
 pub mod analytics_api;
