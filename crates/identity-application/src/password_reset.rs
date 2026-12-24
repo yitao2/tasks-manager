@@ -1,11 +1,5 @@
 //! 管理员重置账号密码的应用服务。
 
-use std::{
-    cell::Cell,
-    future::Future,
-    task::{Context, Poll, Waker},
-};
-
 use crate::account_creation::{CredentialIssueError, InitialCredential, InitialCredentialIssuer};
 use teamwork_identity_domain::UserStatus;
 
@@ -181,7 +175,11 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
+    use std::{
+        cell::{Cell, RefCell},
+        future::Future,
+        task::{Context, Poll, Waker},
+    };
 
     struct FakeRepository {
         context: PasswordResetContext,
@@ -308,10 +306,10 @@ mod tests {
                 fail: false,
             },
         );
-        assert_eq!(
+        assert!(matches!(
             block_on(service.reset_password(9, 42, 2_000)),
             Err(PasswordResetError::Forbidden)
-        );
+        ));
         assert_eq!(service.credential_issuer.called.get(), 0);
         assert_eq!(service.repository.commit_calls.get(), 0);
     }
@@ -325,10 +323,10 @@ mod tests {
                 fail: false,
             },
         );
-        assert_eq!(
+        assert!(matches!(
             block_on(service.reset_password(9, 42, 2_000)),
             Err(PasswordResetError::ArchivedAccount)
-        );
+        ));
         assert_eq!(service.credential_issuer.called.get(), 0);
         assert_eq!(service.repository.commit_calls.get(), 0);
     }
@@ -344,10 +342,10 @@ mod tests {
                 fail: false,
             },
         );
-        assert_eq!(
+        assert!(matches!(
             block_on(service.reset_password(9, 42, 2_000)),
             Err(PasswordResetError::Conflict)
-        );
+        ));
         assert_eq!(service.credential_issuer.called.get(), 1);
     }
 }
