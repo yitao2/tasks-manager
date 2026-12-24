@@ -3437,7 +3437,7 @@ if (adminManagement) {
           button.className = "directory-action account-detail-open-button";
           button.textContent = "查看详情";
           button.addEventListener("click", () => {
-            void toggleAccountDetail(user, row, button);
+            void toggleAccountDetail(user, row, button, scopeType);
           });
           cell.append(button);
         }
@@ -3509,8 +3509,18 @@ if (adminManagement) {
     container.append(section);
   }
 
-  async function toggleAccountDetail(user, userRow, button) {
-    if (!hasDirectGlobalPermission("user:read:all")) return;
+  async function toggleAccountDetail(user, userRow, button, scopeType) {
+    const isAdminDirectory = scopeType === "admin";
+    const teamId = isAdminDirectory ? null : Number(managerUserDirectoryTeam.value);
+    if (isAdminDirectory) {
+      if (!hasDirectGlobalPermission("user:read:all")) return;
+    } else if (
+      !Number.isSafeInteger(teamId)
+      || teamId <= 0
+      || !permissionFor("user:read:team", "team", teamId)
+    ) {
+      return;
+    }
     const body = userRow.parentElement;
     const existing = body.querySelector(
       '.account-detail-row[data-user-id="' + String(user.id) + '"]',
@@ -3535,7 +3545,7 @@ if (adminManagement) {
     const panel = document.createElement("section");
     panel.className = "detail-card";
     const heading = document.createElement("h3");
-    heading.textContent = "账号详情：" + user.username;
+    heading.textContent = (isAdminDirectory ? "账号详情：" : "直属下级详情（当前团队范围）: ") + user.username;
     const status = document.createElement("p");
     status.className = "dashboard-message";
     status.setAttribute("role", "status");
@@ -3548,9 +3558,10 @@ if (adminManagement) {
     button.disabled = true;
 
     try {
-      const result = await managementGet(
-        "/api/admin/users/" + encodeURIComponent(user.id),
-      );
+      const endpoint = isAdminDirectory
+        ? "/api/admin/users/" + encodeURIComponent(user.id)
+        : "/api/manager/users/" + encodeURIComponent(user.id) + "?team_id=" + encodeURIComponent(teamId);
+      const result = await managementGet(endpoint);
       if (result.ok !== true || !result.user) {
         throw new Error(result.error || "账号详情响应格式无效。");
       }
@@ -3561,7 +3572,7 @@ if (adminManagement) {
         ["账号 ID", detail.id],
         ["登录用户名", detail.username],
         ["显示名称", detail.display_name],
-        ["联系邮箱", detail.email],
+        ...(isAdminDirectory ? [["联系邮箱", detail.email]] : []),
         ["账号状态", userStatusLabel(detail.status)],
         ["直属上级 ID", detail.manager_id],
         ["创建者 ID", detail.created_by],
@@ -3894,7 +3905,9 @@ if (adminManagement) {
         scopeType === "admin" && hasDirectGlobalPermission("user:disable:all"),
         scopeType === "admin" && hasDirectGlobalPermission("user:update:all"),
         scopeType === "admin" && hasDirectGlobalPermission("user:reset_password:all"),
-        scopeType === "admin" && hasDirectGlobalPermission("user:read:all"),
+        scopeType === "admin"
+          ? hasDirectGlobalPermission("user:read:all")
+          : permissionFor("user:read:team", "team", Number(managerUserDirectoryTeam.value)),
       );
       const nextCursor = Number(result.next_cursor_id);
       controls.setNextCursor(
