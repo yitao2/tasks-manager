@@ -1066,6 +1066,57 @@ try {
     assert.equal(managerTask.assignee_id, 940000004);
     assert.equal(managerTask.source, "manager_assigned");
 
+    // 管理员必须能在任务详情中完整管理协作者；每次提交都验证真实 API 响应和页面刷新结果。
+    await page.goto(new URL(`/tasks/${managerTask.id}`, baseUrl).href, {
+      waitUntil: "domcontentloaded",
+    });
+    await waitForTaskDetail(page);
+    const collaboratorPanel = page.locator("#task-collaborators-panel");
+    await collaboratorPanel.waitFor({ state: "visible" });
+    const collaboratorSelect = collaboratorPanel.locator('select[name="user_id"]');
+    await collaboratorSelect.locator('option[value="910000002"]').waitFor({ state: "attached" });
+    await collaboratorSelect.selectOption("910000002");
+    await collaboratorPanel.locator('select[name="role"]').selectOption("observer");
+    const [collaboratorAddResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === "/api/tasks/collaborators/add"
+        && item.request().method() === "POST"
+      ),
+      collaboratorPanel.getByRole("button", { name: "添加或更新角色" }).click(),
+    ]);
+    assert.equal(collaboratorAddResponse.status(), 200, "管理员必须能从详情页添加观察者");
+    await collaboratorPanel.locator(".directory-list-item").filter({
+      hasText: "观察者",
+    }).waitFor({ state: "visible" });
+
+    await collaboratorSelect.selectOption("910000002");
+    await collaboratorPanel.locator('select[name="role"]').selectOption("collaborator");
+    const [collaboratorRoleResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === "/api/tasks/collaborators/add"
+        && item.request().method() === "POST"
+      ),
+      collaboratorPanel.getByRole("button", { name: "添加或更新角色" }).click(),
+    ]);
+    assert.equal(collaboratorRoleResponse.status(), 200, "管理员必须能更新协作者角色");
+    await collaboratorPanel.locator(".directory-list-item").filter({
+      hasText: "协作者",
+    }).waitFor({ state: "visible" });
+
+    const [collaboratorRemoveResponse] = await Promise.all([
+      page.waitForResponse((item) =>
+        new URL(item.url()).pathname === "/api/tasks/collaborators/remove"
+        && item.request().method() === "POST"
+      ),
+      collaboratorPanel.locator(".directory-list-item")
+        .getByRole("button", { name: "移除" })
+        .click(),
+    ]);
+    assert.equal(collaboratorRemoveResponse.status(), 200, "管理员必须能从详情页移除协作者");
+    await collaboratorPanel.locator(".directory-empty")
+      .filter({ hasText: "当前没有其他协作者。" })
+      .waitFor({ state: "visible" });
+
     await taskMemberPage.goto(
       new URL(`/tasks/${managerTask.id}`, baseUrl).href,
       { waitUntil: "domcontentloaded" },
