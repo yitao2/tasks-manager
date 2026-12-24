@@ -588,6 +588,54 @@ a {
   opacity: 0.55;
 }
 
+.account-profile-editor-row > td {
+  padding: 12px;
+  background: #f8fafc;
+}
+
+.account-profile-editor {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e3e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.account-profile-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+
+.account-profile-clear-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.account-profile-editor-message {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .account-profile-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-profile-editor-actions,
+  .account-profile-editor-message {
+    grid-column: 1;
+  }
+}
+
 .directory-detail {
   margin-top: 12px;
   overflow-x: auto;
