@@ -2,6 +2,8 @@
 
 /// 全局浏览器安全响应头层。
 mod security_headers;
+/// KDF 发布门禁未通过时 fail-closed 的认证适配器。
+mod auth_kdf_gate;
 
 /// D1 账号创建与授权上下文仓储。
 pub mod account_repository;
