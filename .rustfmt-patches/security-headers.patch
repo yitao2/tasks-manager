@@ -1,0 +1,69 @@
+diff --git a/crates/task-worker/src/lib.rs b/crates/task-worker/src/lib.rs
+index 8f183ab885da080ec9f70003b388e91aa8c568f1..0000000000000000000000000000000000000000 100644
+--- a/crates/task-worker/src/lib.rs
++++ b/crates/task-worker/src/lib.rs
+@@ -1,5 +1,8 @@
+ //! TeamWork 正式 Cloudflare Worker 运行时入口。
+ 
++/// 全局浏览器安全响应头层。
++mod security_headers;
++
+ /// D1 账号创建与授权上下文仓储。
+ pub mod account_repository;
+ /// D1 账号禁用/启用与 Session 撤销原子仓储。
+diff --git a/crates/task-worker/src/app.rs b/crates/task-worker/src/app.rs
+index bd30d5326af92ae91e8ad93592fc2b11afe9d0fb..0000000000000000000000000000000000000000 100644
+--- a/crates/task-worker/src/app.rs
++++ b/crates/task-worker/src/app.rs
+@@ -75,6 +75,7 @@ pub fn router(assets: AssetConfig) -> Router {
+     module_router!()
+         .discover()
++        .layer(crate::security_headers::SecurityHeaders)
+         .cookies()
+         .sessions(SessionConfig::default())
+         .assets(assets)
+diff --git a/crates/task-worker/src/security_headers.rs b/crates/task-worker/src/security_headers.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000
+--- /dev/null
++++ b/crates/task-worker/src/security_headers.rs
+@@ -0,0 +1,37 @@
++//! 全局 HTTP 安全响应头。
++
++use topcoat::{
++    context::Cx,
++    router::{
++        Body, Layer, LayerFuture, Next, Path,
++        header::{HeaderName, HeaderValue},
++        response::response_headers,
++    },
++};
++
++/// 为所有请求添加浏览器安全响应头，包括未匹配路由的错误响应。
++pub(crate) struct SecurityHeaders;
++
++impl Layer for SecurityHeaders {
++    fn path(&self) -> Option<&Path> {
++        None
++    }
++
++    fn handle<'a>(&'a self, cx: &'a Cx, body: Body, next: Next<'a>) -> LayerFuture<'a> {
++        Box::pin(async move {
++            let headers = response_headers(cx);
++            for (name, value) in [
++                ("x-content-type-options", "nosniff"),
++                ("referrer-policy", "strict-origin-when-cross-origin"),
++                ("x-frame-options", "DENY"),
++                ("permissions-policy", "camera=(), microphone=(), geolocation=()"),
++                ("cross-origin-opener-policy", "same-origin"),
++                ("cross-origin-resource-policy", "same-origin"),
++            ] {
++                headers.append(
++                    HeaderName::from_static(name),
++                    HeaderValue::from_static(value),
++                );
++            }
++            next.run(cx, body).await
++        })
++    }
++}
