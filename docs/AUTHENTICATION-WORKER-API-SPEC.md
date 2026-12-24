@@ -356,3 +356,10 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 响应只返回该团队成员关系、该团队项目成员关系以及 team/project Scope 角色记录；邮箱、global roles、其他团队/项目关系和凭据字段均不返回。
 - 该路由不赋予任何新的写权限；`user:reset_password:team`、`user:disable:team` 仍未授予团队角色。
 - 管理者目录已有详情展开 UI；当前 SHA 的 scope isolation、越权、成员关系变更和浏览器交互待集中验收。
+
+
+## 2026-12-24 正式 Session 轮换状态（BLK-037）
+
+- 正式 Worker 当前支持 Session Token/Cookie 签发、仅存 TokenHash、30 天绝对到期、Session 验证、登出撤销、密码/账号变更后的旧 Session 撤销。
+- 当前没有独立原地 rotate API，也未实现 idle timeout。POC 历史并发轮换测试不代表正式 Worker 已实现该能力。
+- 在确定并发标签页、Cookie 响应乱序、旧 Token 宽限期和 D1 线性化策略前，不加入简单 rotate handler。决策方案记录于 `docs/EXECUTION-BLOCKERS.md` 的 BLK-037，推荐 V1 使用固定 30 天绝对期限，到期重新登录。
