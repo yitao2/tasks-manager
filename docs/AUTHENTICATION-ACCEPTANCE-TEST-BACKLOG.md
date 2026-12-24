@@ -39,6 +39,15 @@
 
 ### AUTH-LOGIN：真实登录与 Session 签发
 
+**Worker PBKDF2 候选适配器（未启用、未选型）**
+
+- [ ] `WorkerPbkdf2Candidate` 版本化哈希编码：固定 `pbkdf2-sha256/v=1/i=600000`、16-byte 随机 salt、32-byte derived key；拒绝算法/版本/迭代次数/盐长度/输出长度/十六进制格式不匹配。
+- [ ] Web Crypto 正确性：与独立参考向量一致；同密码不同 salt 得到不同哈希；同一 hash 正确密码验证成功、错误密码失败。
+- [ ] 常量时间比较、未知账号 dummy KDF、损坏存储哈希路径、空密码 dummy 输入及 KDF runtime failure 的错误分类。
+- [ ] CSPRNG：salt 与初始密码使用 Workers `crypto.getRandomValues`；初始密码熵、长度、随机性检查；明文不进入 D1、日志或审计。
+- [ ] Worker Wasm target 下 `js-sys` / Web Crypto ImportKey / deriveBits 的真实运行时兼容性；Wrangler 本地 smoke 只证明兼容性，不得把墙钟时间冒充 CPU time。
+- [ ] 只有获得明确授权后才执行 Workers Free 远程 benchmark；记录平台 CPU time、峰值内存、冷/热请求、1/2/5/10 并发、P95、失败率和 1102 事件。真实指标达到安全余量并经算法批准之前，不得把候选注入 API。
+
 - [ ] 在 KDF 选型获批后实现生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer，并使用平台 CSPRNG 生成 salt 和一次性密码。
 - [ ] 使用真实 Workers Free 资源证据完成算法正确性、参数上限、冷/热请求、1/2/5/10 并发、CPU、内存、P95 和失败率验收。
 - [ ] 登录 API：有效 active 用户、pending 用户、错误密码、未知用户、disabled、archived、损坏哈希、空白用户名、超长输入。
