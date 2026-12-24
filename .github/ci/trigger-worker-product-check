@@ -1,7 +1,6 @@
-worker-product-check: complete local Worker/Chromium/D1 verification after task collaborator authorization
-browser: manager adds observer, changes to collaborator, removes collaborator; observer reads task but cannot write; collaborator submits progress and moves task to blocked
-authorization: observer stays read-only; collaborator writes require active team/project membership and cannot submit review or reopen terminal task
-migration: project removal and team removal revoke task collaborators exactly once; append-only audit; failed audit rolls back membership, RBAC and delegations; rejoin does not restore old collaboration
+worker-product-check: verify final collaborator browser flow and current migration implementation
+browser: observer reads task but cannot submit progress or change status; collaborator starts todo task, submits progress, blocks task, and is removed by manager
+authorization: read visibility requires explicit collaborator/observer plus active team/project membership; only collaborator may make ordinary updates; terminal/review restrictions remain enforced
+migration: membership revocation deletes task collaboration and appends immutable audit in same statement; audit failure rolls back membership, RBAC and delegation changes; rejoin does not restore
 backup-restore: Age encryption plus isolated Wrangler local D1 export/restore/read-back
-source: cedcb6daa01adccb71c0fc573919a5452355590b
-manual validation trigger: verify latest task edit and collaborator UI/API against corrected membership audit tests
+source: b11e5a325a083a988917ad4a0f72b1f0585c271f
