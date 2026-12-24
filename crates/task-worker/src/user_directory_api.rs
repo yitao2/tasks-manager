@@ -580,7 +580,9 @@ pub async fn get_admin_user_detail(
         return Ok(user_detail_error(StatusCode::BAD_REQUEST, "invalid_user_id"));
     };
     let target_value = target_user_id.to_string();
+    let actor_value = session.user_id.to_string();
     let target = D1Type::Text(target_value.as_str());
+    let actor = D1Type::Text(actor_value.as_str());
     let db = match topcoat_cloudflare::env(cx).d1("DB") {
         Ok(db) => SendWrapper::new(db),
         Err(_) => {
@@ -593,9 +595,9 @@ pub async fn get_admin_user_detail(
 
     let user = match db
         .prepare(
-            "SELECT id, username, email, display_name, status, manager_id, created_by, created_at FROM users WHERE id = ?1 LIMIT 1",
+            "SELECT target.id, target.username, target.email, target.display_name, target.status, target.manager_id, target.created_by, target.created_at FROM users target WHERE target.id = ?1 AND EXISTS (SELECT 1 FROM users actor JOIN user_roles actor_role ON actor_role.user_id = actor.id AND actor_role.scope_type = 'global' AND actor_role.scope_id IS NULL AND actor_role.revoked_at IS NULL JOIN roles actor_role_definition ON actor_role_definition.id = actor_role.role_id JOIN role_permissions actor_permission ON actor_permission.role_id = actor_role_definition.id JOIN permissions permission_definition ON permission_definition.id = actor_permission.permission_id WHERE actor.id = ?2 AND actor.status = 'active' AND actor_role_definition.role_key = 'system_admin' AND permission_definition.permission_key = 'user:read:all') LIMIT 1",
         )
-        .bind_refs([&target])
+        .bind_refs([&target, &actor])
     {
         Ok(statement) => match statement.first::<UserAccountDetailRow>(None).into_send().await {
             Ok(Some(row)) => row,
