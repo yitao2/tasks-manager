@@ -1,7 +1,6 @@
-worker-product-check: rerun full Worker verification after restoring static asset security header ownership
-security-headers: hashed static assets use public/_headers exactly once; Worker Layer handles SSR/API/403/404 only
-browser: assert exactly one of each six security response headers on CSS/JS and SSR/API/403/404
-application: verify existing account/session, work-log, notification and collaboration browser journeys
-database: apply all migrations to a fresh local D1 and verify migration ledger
-backup-restore: Age encryption plus Wrangler local D1 export/restore/read-back
-source: 84aef1d77f5e1b90279648ddab6aa03eafe29e8e
+worker-product-check: verify session-bound password change D1 adapter and security header ownership
+security-headers: static assets use public/_headers exactly once; Worker Layer handles SSR/API/403/404
+password-change: build the D1 credential reader and atomic update/audit/session-revocation adapter with exact Session ID
+database: apply all migrations to a fresh local D1; run password-change SQL transaction regression tests
+browser: verify existing account/session, work-log, notification and collaboration journeys
+source: ef5a7c75f79f375df6dad1ee45b4513a899c021d
