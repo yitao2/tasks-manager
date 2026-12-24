@@ -620,22 +620,25 @@ mod tests {
     fn disabled_or_mismatched_credential_snapshots_use_dummy_verification() {
         let mut disabled = credential(UserStatus::Disabled, false);
         disabled.status = UserStatus::Disabled;
-        let service = service(true, true, Ok(Some(disabled)), Ok(false), Ok(()));
+        let disabled_service = service(true, true, Ok(Some(disabled)), Ok(false), Ok(()));
         assert_eq!(
-            block_on(service.login(request())),
+            block_on(disabled_service.login(request())),
             Err(LoginError::AuthenticationFailed)
         );
-        assert_eq!(*service.password_verifier.last_hash.borrow(), None);
-        assert!(service.session_issuer.calls.borrow().is_empty());
+        assert_eq!(*disabled_service.password_verifier.last_hash.borrow(), None);
+        assert!(disabled_service.session_issuer.calls.borrow().is_empty());
 
         let mut mismatched = credential(UserStatus::Active, false);
         mismatched.username_normalized = "another-user".to_owned();
-        let service = service(true, true, Ok(Some(mismatched)), Ok(false), Ok(()));
+        let mismatched_service = service(true, true, Ok(Some(mismatched)), Ok(false), Ok(()));
         assert_eq!(
-            block_on(service.login(request())),
+            block_on(mismatched_service.login(request())),
             Err(LoginError::AuthenticationFailed)
         );
-        assert_eq!(*service.password_verifier.last_hash.borrow(), None);
+        assert_eq!(
+            *mismatched_service.password_verifier.last_hash.borrow(),
+            None
+        );
     }
 
     #[test]
@@ -694,7 +697,7 @@ mod tests {
 
     #[test]
     fn credential_or_password_runtime_failure_fails_closed() {
-        let service = service(
+        let credential_failure_service = service(
             true,
             true,
             Err(LoginCredentialRepositoryError::Unavailable),
@@ -702,12 +705,12 @@ mod tests {
             Ok(()),
         );
         assert_eq!(
-            block_on(service.login(request())),
+            block_on(credential_failure_service.login(request())),
             Err(LoginError::StorageUnavailable)
         );
-        assert_eq!(service.password_verifier.calls.get(), 0);
+        assert_eq!(credential_failure_service.password_verifier.calls.get(), 0);
 
-        let service = service(
+        let verifier_failure_service = service(
             true,
             true,
             Ok(Some(credential(UserStatus::Active, false))),
@@ -715,10 +718,16 @@ mod tests {
             Ok(()),
         );
         assert_eq!(
-            block_on(service.login(request())),
+            block_on(verifier_failure_service.login(request())),
             Err(LoginError::StorageUnavailable)
         );
-        assert!(service.session_issuer.calls.borrow().is_empty());
+        assert!(
+            verifier_failure_service
+                .session_issuer
+                .calls
+                .borrow()
+                .is_empty()
+        );
     }
 
     #[test]
