@@ -158,3 +158,12 @@ Workers Web Crypto 原生支持 SubtleCrypto，适合验证原生密码学 API �
 6. 只有在远程测试路径和所需授权明确后，才部署私有 benchmark 版本；不开放公网入口。
 7. 根据证据形成算法决策 ADR，再冻结认证 Spec。
 
+
+
+## 2026-12-24 Worker PBKDF2 候选代码状态
+
+- 正式 Worker crate 新增隔离模块 `auth_kdf_pbkdf2_candidate.rs`，以 Web Crypto `SubtleCrypto` 实现 PBKDF2-HMAC-SHA256，固定 600,000 iterations、16-byte 随机 salt、32-byte derived key，并以版本化小写十六进制编码存储。
+- 哈希解析拒绝客户端/数据库指定的其他算法和工作因子；比较使用 `subtle::ConstantTimeEq`；未知账号执行固定 dummy salt 的相同派生；初始密码由 Workers CSPRNG 产生 24 随机字节后编码。
+- 该适配器只作为候选代码保留，未注入正式 LoginService / PasswordChangeService / AccountCreationService / PasswordResetService。所有正式认证 API 仍注入 fail-closed `WorkerKdfGate`。
+- 当前不把 PBKDF2 视为已选定生产算法。它在现有 Spec 中仍属于需要 FIPS/风险评估依据的候选；Workers Free 真实 CPU/内存/并发测试和正式决策未完成，禁止启用或降低参数。
+- 对应哈希格式、Web Crypto、dummy KDF、CSPRNG、Wasm Runtime 和 Workers Free 资源测试见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
