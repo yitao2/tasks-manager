@@ -45,6 +45,7 @@
 管理类 API 复用现有领域/应用服务，不允许通过不同 URL 绕过 Scope 权限。具体的 admin lifecycle permissions（禁用、重置、读取）须作为明确的 permission keys 冻结并写入 RBAC migration；不能把 `user:create` 或 `user:read:all` 自动推导为禁用/重置权限。
 
 Migration `0017_account_lifecycle_permissions.sql` 已建立以下独立权限键：
+Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`，仅授予 `system_admin`，与读取、创建、禁用、重置保持独立。
 - 全局：`user:disable:all`、`user:reset_password:all`，均授予 `system_admin`。
 - 团队 Scope：`user:update:team`、`user:disable:team`、`user:reset_password:team`，目前只注册字典，不授予任何团队角色。
 

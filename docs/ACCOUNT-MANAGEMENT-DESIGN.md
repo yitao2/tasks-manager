@@ -140,11 +140,12 @@
 
 ## 6. 权限标识与范围
 
-账号生命周期权限字典由 migration `0017_account_lifecycle_permissions.sql` 建立。权限键与 Scope 必须同时匹配，权限存在不代表角色已获得该权限。
+账号生命周期权限字典由 migration `0017_account_lifecycle_permissions.sql` 与 `0018_global_account_update_permission.sql` 建立。权限键与 Scope 必须同时匹配，权限存在不代表角色已获得该权限。
 
 | Permission | Scope | 用途 | 默认授权 |
 |---|---|---|---|
 | `user:read:all` | global | 读取全公司账号 | system_admin |
+| `user:update:all` | global | 修改全公司账号资料 | system_admin |
 | `user:read:team` | team | 读取授权团队账号 | 按现有团队管理角色策略 |
 | `user:create` | global | 系统级创建账号 | system_admin |
 | `user:create:direct_report` | team | 创建直属下一层级账号 | 按现有经理/主管/组长逐级策略 |

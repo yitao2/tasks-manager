@@ -1203,3 +1203,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 管理员重置 SQL 在 D1 内重新检查 active system_admin + `user:reset_password:all`，并保护最后一个 active system_admin；Session revoke 只在前一步 audit 成功后执行。
 - 新增 6 个 SQLite 回归，覆盖 pending 首次改密激活、Session 全撤销、版本冲突零副作用、disabled/archived 拒绝、显式管理员授权、最后管理员保护、审计失败事务回滚。
 - Worker CI 加入专项测试，Product Core 自动发现该测试。当前 SQL 已测试，但还没有正式 Worker Rust Adapter、KDF 验证器和 HTTP routes；不得将其标记为认证功能完成。
+
+
+### 10.75 2026-12-24 补齐全局账号资料更新权限
+
+- WBS ORG-01 要求管理员账号更新，原权限目录只有 `user:update:team`，没有单独的全局更新能力。
+- 新增 migration `0018_global_account_update_permission.sql`，注册 `user:update:all`（ID 36、global、不可委派），并只授予 `system_admin`。
+- 扩展账号生命周期权限 SQLite 回归：稳定 ID/Scope/delegable、全局 grant 精确集合、团队级 deny-by-default、employee 不继承任何管理权限。
+- 全量资源生命周期测试增加 0018 必需文件，索引更新为 19 个 SQL migration。
+- 此项只补齐 RBAC 权限目录与默认授权；管理员资料更新 HTTP API/Adapter 尚未接入，不能把权限字典当成更新功能已完成。

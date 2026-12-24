@@ -11,6 +11,7 @@ EXPECTED_PERMISSIONS = {
     "user:update:team": (33, "team"),
     "user:disable:team": (34, "team"),
     "user:reset_password:team": (35, "team"),
+    "user:update:all": (36, "global"),
 }
 
 
@@ -55,7 +56,8 @@ class AccountLifecyclePermissionMigrationTests(unittest.TestCase):
             JOIN permissions ON permissions.id = role_permissions.permission_id
             WHERE permissions.permission_key IN (
                 'user:disable:all',
-                'user:reset_password:all'
+                'user:reset_password:all',
+                'user:update:all'
             )
             ORDER BY roles.role_key, permissions.permission_key
             """
@@ -65,6 +67,7 @@ class AccountLifecyclePermissionMigrationTests(unittest.TestCase):
             [
                 ("system_admin", "user:disable:all"),
                 ("system_admin", "user:reset_password:all"),
+                ("system_admin", "user:update:all"),
             ],
         )
 
@@ -98,7 +101,8 @@ class AccountLifecyclePermissionMigrationTests(unittest.TestCase):
                   'user:reset_password:all',
                   'user:update:team',
                   'user:disable:team',
-                  'user:reset_password:team'
+                  'user:reset_password:team',
+                  'user:update:all'
               )
             """
         ).fetchall()
