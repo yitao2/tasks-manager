@@ -1,15 +1,14 @@
 diff --git a/crates/task-worker/src/task_read_api.rs b/crates/task-worker/src/task_read_api.rs
 --- a/crates/task-worker/src/task_read_api.rs
 +++ b/crates/task-worker/src/task_read_api.rs
-@@ -159,6 +159,7 @@
+@@ -159,5 +159,6 @@
  /// 本人进度记录查询请求。
  #[derive(Deserialize)]
 +#[serde(deny_unknown_fields)]
  struct MyWorkLogQueryBody {
      before_id: Option<i64>,
      limit: Option<i64>,
-@@ -738,1 +739,24 @@
- }
+@@ -739,0 +740,23 @@
 +
 +#[cfg(test)]
 +mod my_work_logs_request_tests {
