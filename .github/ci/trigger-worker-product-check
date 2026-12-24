@@ -6,3 +6,5 @@ security: single-source headers for static assets; Age and Wrangler local D1 bac
 source: fe4e7404d02378297ececce6ec2566d7a8c0e9d4
 rerun: diagnose notification unread-count browser assertion
 rerun: scope notification smoke assertions to fixture task and dynamic unread baseline
+detail: validate admin and team-manager account detail API/UI with multi-session Chromium scope, PII minimization and forbidden cases
+source: 4a43a38a90c4bf0786dcd6dc67f16bc330f848b0
