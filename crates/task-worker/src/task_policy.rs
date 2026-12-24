@@ -277,6 +277,7 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         );
         let is_collaborator = can_collaborator_update_task(
             task.status,
+            None,
             grants.is_collaborator,
             grants.is_team_member,
             grants.is_project_member,
@@ -318,6 +319,7 @@ impl TaskPolicy for D1TaskPolicy<'_> {
         );
         let is_collaborator = can_collaborator_update_task(
             task.status,
+            Some(target_status),
             grants.is_collaborator,
             grants.is_team_member,
             grants.is_project_member,
@@ -415,12 +417,16 @@ fn can_assignee_update_task(
 /// 判断显式任务协作者能否提交进展或执行普通状态流转；观察者和待验收任务保持只读。
 fn can_collaborator_update_task(
     status: TaskStatus,
+    target_status: Option<TaskStatus>,
     is_collaborator: i64,
     is_team_member: i64,
     is_project_member: i64,
     is_project_task: bool,
 ) -> bool {
-    status != TaskStatus::Review
+    !matches!(
+        status,
+        TaskStatus::Review | TaskStatus::Done | TaskStatus::Cancelled
+    ) && target_status != Some(TaskStatus::Review)
         && is_collaborator != 0
         && has_task_scope_membership(is_team_member, is_project_member, is_project_task)
 }
@@ -605,6 +611,7 @@ mod tests {
     fn collaborator_mutations_require_the_explicit_role_and_active_scope() {
         assert!(can_collaborator_update_task(
             TaskStatus::InProgress,
+            None,
             1,
             1,
             1,
@@ -612,6 +619,7 @@ mod tests {
         ));
         assert!(!can_collaborator_update_task(
             TaskStatus::InProgress,
+            None,
             0,
             1,
             1,
@@ -619,6 +627,7 @@ mod tests {
         ));
         assert!(!can_collaborator_update_task(
             TaskStatus::InProgress,
+            None,
             1,
             0,
             1,
@@ -626,6 +635,7 @@ mod tests {
         ));
         assert!(!can_collaborator_update_task(
             TaskStatus::InProgress,
+            None,
             1,
             1,
             0,
@@ -633,6 +643,7 @@ mod tests {
         ));
         assert!(can_collaborator_update_task(
             TaskStatus::InProgress,
+            None,
             1,
             1,
             0,
@@ -640,6 +651,38 @@ mod tests {
         ));
         assert!(!can_collaborator_update_task(
             TaskStatus::Review,
+            None,
+            1,
+            1,
+            1,
+            true,
+        ));
+    }
+
+    #[test]
+    fn collaborators_cannot_submit_for_review_or_reopen_terminal_tasks() {
+        for terminal in [TaskStatus::Done, TaskStatus::Cancelled] {
+            assert!(!can_collaborator_update_task(terminal, None, 1, 1, 1, true,));
+            assert!(!can_collaborator_update_task(
+                terminal,
+                Some(TaskStatus::InProgress),
+                1,
+                1,
+                1,
+                true,
+            ));
+        }
+        assert!(!can_collaborator_update_task(
+            TaskStatus::InProgress,
+            Some(TaskStatus::Review),
+            1,
+            1,
+            1,
+            true,
+        ));
+        assert!(can_collaborator_update_task(
+            TaskStatus::InProgress,
+            Some(TaskStatus::Blocked),
             1,
             1,
             1,
