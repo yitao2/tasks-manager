@@ -26,7 +26,8 @@
 - **任务协作闭环：** 已将 `collaborator` / `observer` 角色接入任务列表、详情、事件和进展历史 SQL；详情 API 返回当前参与角色。协作者可提交进度和普通状态操作，观察者只读；两者均不能编辑任务字段，协作者另不能取消、提交验收或重新打开终态任务。成员被移出团队/项目时，协作关系与 append-only 审计同事务撤销，重新加入不恢复。Core 回归已通过；最新 Worker/API/Chromium/D1 完整旅程待 Run `51541895834`。
 - **员工/管理员文档：** `docs/EMPLOYEE-QUICKSTART.md` 与 `docs/ADMINISTRATOR-GUIDE.md` 已补充协作者和观察者的操作边界；仍保持验收草稿，不代表真实员工账号或生产访问已经开放。
 - **本人工作进展：** `/work-logs`、`POST /api/work-logs/query` 已接入 main；以 Session actor 为身份来源，按作者、有效成员关系与资源 Scope 过滤，拒绝伪造 `user_id`。
-- **登录安全：** Session 查询/撤销、Session 签发数据层、登录应用服务和账号管理部分接口已实现；生产 PasswordVerifier/KDF、Workers Free 真实 CPU/内存/并发验证、正式登录 HTTP 路由、首次/强制改密、管理员密码重置、账号创建 HTTP API/UI 与完整真实登录旅程仍未完成。登录入口保持关闭。
+- **登录与账号生命周期：** 正式 Worker 已接入登录、Session 查询/登出、首次/主动改密、管理员密码重置、管理员/团队管理者创建账号 API；Topcoat 登录/改密页、账号创建表单、管理员重置按钮、一次性密码显示/复制及 Session 驱动导航已接线。账号创建支持管理员选择有效直属上级；团队管理者仅创建自己负责团队中的直属下一层级。**生产 PasswordVerifier/KDF 仍为 fail-closed `WorkerKdfGate`，因此真实登录、初始凭据创建、改密和重置目前均不可用，登录入口不开放。**
+- **认证待测台账：** 本轮新增 Worker API / D1 adapters / UI 导航尚未完成统一 Rustfmt、Wasm、Clippy、SQLite/D1 transaction、Wrangler smoke 和 Chromium 多账号 E2E；逐项测试计划见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。不得把“路由已接线”描述为“功能已验收”。
 - **尚需产品决策：** BLK-035 账号归档策略（推荐方案 A：终态归档并原子撤销成员关系/Scope 角色/代理；保留汇报和任务历史，归档不可恢复）；BLK-016 公司业务时区与时间趋势窗口（仅阻塞逾期、按时完成率和周期趋势，不阻塞已实现的基础统计）。
 - **尚需授权/外部实测：** BLK-001/013 Workers Free 生产 KDF benchmark；GitHub Actions Cloudflare Secret 存在性；远程 D1 migration、指定 commit 远程部署、生产容量/灾备演练与公网入口开放。远程操作仍需针对具体 commit、资源和动作明确授权，不以 CI 通过或历史授权替代。
 - **历史记录说明：** 下方带日期执行记录保留当时的决策和证据；若其描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节和最新执行队列为准，不要将历史快照当作当前状态。
