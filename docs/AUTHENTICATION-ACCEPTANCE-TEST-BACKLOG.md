@@ -28,6 +28,7 @@
 
 - [ ] 未配置 `AUTH_BOOTSTRAP_TOKEN`、Secret 过短、Header 缺失/错误、Header 过长时拒绝；响应不泄露 Secret 或内部值。
 - [ ] HMAC 验证使用常量时间比较；Secret 不进入请求体、响应、日志、审计或 D1。
+- [ ] D1 bootstrap adapter 独立拒绝 username/normalized_username 不一致、trim/control 字符异常、lowercase 后超长以及未规范化 email/display_name。
 - [ ] 空数据库正确创建首位管理员：`pending`、`force_password_reset=1`、global `system_admin` role、`account.created` 审计。
 - [ ] 只允许空 `users` 表初始化；即使数据库已有普通用户但不存在管理员，也不能通过 bootstrap 接管。
 - [ ] 两个并发 bootstrap 请求只能有一个成功；失败请求不能留下额外 users/user_roles/audit 记录。
@@ -91,6 +92,7 @@
 - [ ] 创建用户、pending/force_password_reset、初始 team_members、初始 user_roles、`account.created` 审计同一 D1 Batch 原子提交。
 - [ ] 并发相同 username/email 唯一性、规范化用户名大小写、空白输入、事务审计失败回滚、pending 团队成员关系。
 - [ ] 直接调用 AccountCreationService 时同样拒绝用户名空白/超 128 字节/控制字符、显示名空白/超 120 字符/控制字符、邮箱超 320 字节或控制字符；不依赖浏览器 maxlength。
+- [ ] D1 AccountRepository 二次拒绝未 trim 的 username/display_name/email，并拒绝 lowercase 规范化后超过 128 字节的用户名；Application 与 D1 的结果分类必须一致。
 - [ ] 初始密码仅在本次创建成功响应展示一次；日志、审计、后续目录/详情均无明文密码或哈希。
 - [ ] Chromium：管理员创建、直属管理者创建、无权限用户拒绝、团队/角色选项随授权变化、一次性密码复制、安全交付指引。
 - [ ] 首次登录后只能访问 ChangePassword API；完成改密后账号 active、force_password_reset=0、旧 Session 失效并重新登录。
