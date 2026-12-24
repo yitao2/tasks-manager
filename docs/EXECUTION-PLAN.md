@@ -1293,3 +1293,11 @@ Commit message：
 - Product Core 新增 `cargo audit --file Cargo.lock`，覆盖根目录 Domain/Application Workspace。
 - Product Worker 新增 `cargo audit --file Cargo.lock`，覆盖独立 Worker Wasm crate。
 - 两条流水线均固定安装 `cargo-audit 0.23.0`。已知 worker 0.8.7 引入的 chrono 未维护 warning 需要登记；未发现或未修复前不得随意升级 Adapter/Worker 兼容版本。
+
+
+## 2026-12-24 M4 浏览器 smoke about:blank 修复
+
+- Worker #508 的本地并发负载步骤成功：100 synthetic users × 4 APIs = 400 个请求；个人统计、mine_only 任务列表和通知未读数都通过非空数据/隔离断言。
+- UI smoke 最终失败原因：Playwright 新建 memberPage 后未先导航，同源相对 fetch 在 `about:blank` 中无法解析 `/api/admin/settings/status`。
+- 已将成员通知页导航提前到越权 API 检查之前，并移除后续重复导航。这样 fetch 发生在正常应用同源 document 中，保留了原有 403/通知隔离测试语义。
+- 本修复只改 JavaScript smoke，不涉及业务 Worker Rust 代码；最新 SHA 的完整 Worker smoke 仍须通过后才能关闭。

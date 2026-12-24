@@ -184,6 +184,13 @@ try {
     memberPage.on("pageerror", (error) => memberPageErrors.push(error.message));
     await seedSessionCookie(memberContext, memberPage, memberToken, "成员");
 
+    // 先导航到应用同源页面，确保相对 fetch URL 具有有效的 document base URL。
+    const memberPageResponse = await memberPage.goto(
+      new URL("/notifications", baseUrl).href,
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.equal(memberPageResponse?.status(), 200, "成员通知页面必须正常打开");
+
     const unauthorizedSettingsRead = await memberPage.evaluate(async () => {
       const response = await fetch("/api/admin/settings/status", {
         method: "GET",
@@ -207,11 +214,6 @@ try {
       "普通成员不能调用系统管理员账号资料更新接口");
     assert.equal(unauthorizedProfileUpdate.body.error, "permission_denied");
 
-    const memberPageResponse = await memberPage.goto(
-      new URL("/notifications", baseUrl).href,
-      { waitUntil: "domcontentloaded" },
-    );
-    assert.equal(memberPageResponse?.status(), 200, "成员通知页面必须正常打开");
     await memberPage.waitForFunction(() =>
       document.querySelector("#notification-unread-count")?.textContent?.trim() === "未读数量：0"
     );

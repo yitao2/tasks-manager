@@ -1388,3 +1388,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - Product Core 与 Worker CI 新增固定版本 `cargo-audit 0.23.0`，分别扫描正式 workspace 和 Worker 独立 Cargo.lock。
 - 认证 POC 原先的 RustSec/npm audit 不再被误认为正式业务 crate 的完整依赖审计；正式依赖扫描结果以当前 main 的 CI 为准。
+
+
+## 2026-12-24 M4 浏览器 smoke 同源基准修复
+
+- Worker #508 对 SHA `bb18b4e9` 的 400 个并发业务 API 请求全部通过，且 100 个用户均读到各自 1 条任务和 1 条未读通知。
+- 随后的浏览器权限 smoke 失败不是业务 API 拒绝，而是测试在新建的 Playwright `about:blank` 页面中直接执行相对 `fetch('/api/admin/settings/status')`；about:blank 没有应用同源 base URL，导致 URL parse 错误。
+- 修复：成员 Session 注入后先导航至同源 `/notifications` 页面，再执行管理员设置/资料越权 fetch；复用该页面完成通知收件人隔离验证，避免重复导航。
+- 最新主线必须重新运行完整 Worker 流程，才能关闭浏览器 smoke 缺陷。
