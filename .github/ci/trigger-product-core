@@ -1,3 +1,4 @@
-product-core: RustSec audit for formal Core workspace dependencies
-source: deab7bec31fce39373e54584f86fb0eac167a534
-manual validation trigger: regression fixture now applies migration 0010 for membership revocation actor columns; main CI
+product-core: validate collaborator/task scope queries and membership-trigger atomic rollback
+test: migration 0022 revokes collaborator links, writes append-only audit, and rolls back membership/RBAC/delegations on audit failure
+source: c78b3e6acae11436348546b92aa936a8e210ca24
+manual validation: corrected SQLite target_id integer assertions
