@@ -2729,6 +2729,19 @@ if (adminManagement) {
   const auditLoadMoreButton = document.querySelector("#audit-load-more");
   const auditExportButton = document.querySelector("#audit-export-button");
   const auditSearchButton = document.querySelector("#audit-search-button");
+  const accountCreatePanel = document.querySelector("#account-create-panel");
+  const accountCreateForm = document.querySelector("#account-create-form");
+  const accountCreateUsername = document.querySelector("#account-create-username");
+  const accountCreateDisplayName = document.querySelector("#account-create-display-name");
+  const accountCreateEmail = document.querySelector("#account-create-email");
+  const accountCreateTeam = document.querySelector("#account-create-team");
+  const accountCreateRole = document.querySelector("#account-create-role");
+  const accountCreateMessage = document.querySelector("#account-create-message");
+  const accountCreateSubmit = document.querySelector("#account-create-submit");
+  const oneTimeCredential = document.querySelector("#one-time-credential");
+  const oneTimeCredentialUsername = document.querySelector("#one-time-credential-username");
+  const oneTimeCredentialPassword = document.querySelector("#one-time-credential-password");
+  const oneTimeCredentialCopy = document.querySelector("#one-time-credential-copy");
 
   let teams = [];
   let projects = [];
@@ -2777,6 +2790,32 @@ if (adminManagement) {
     if (!response.ok || !result.ok) {
       const error = new Error(result.error || `请求失败（HTTP ${response.status}）`);
       error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+
+  async function managementPost(url, body) {
+    const response = await fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    let result;
+    try { result = await response.json(); }
+    catch { throw new Error("请求失败（HTTP " + response.status + "）"); }
+    if (!response.ok || !result.ok) {
+      const messages = {
+        password_kdf_unavailable: "生产密码 KDF 尚未完成 Workers Free 资源验收，账号凭据操作保持关闭。",
+        permission_denied: "当前账号没有执行此操作的权限。",
+        account_conflict: "用户名或邮箱已被使用，或账号正在被并发创建。",
+        user_not_found: "目标账号不存在。",
+        archived_account_immutable: "已归档账号不能重置密码。",
+      };
+      const error = new Error(messages[result.error] || result.error || ("请求失败（HTTP " + response.status + "）"));
+      error.status = response.status;
+      error.code = result.error;
       throw error;
     }
     return result;
@@ -3072,6 +3111,7 @@ if (adminManagement) {
     append,
     canManageStatus = false,
     canManageProfile = false,
+    canResetPassword = false,
   ) {
     let table = append ? container.querySelector("table") : null;
     if (!table) {
@@ -3080,7 +3120,7 @@ if (adminManagement) {
       table.className = "directory-table";
       const header = document.createElement("thead");
       const headerRow = document.createElement("tr");
-      const hasActions = canManageStatus || canManageProfile;
+      const hasActions = canManageStatus || canManageProfile || canResetPassword;
       const headers = ["用户 ID", "登录账号", "显示名称", "状态", "直属上级", "创建时间"];
       if (hasActions) headers.push("管理操作");
       for (const label of headers) {
@@ -3111,7 +3151,7 @@ if (adminManagement) {
         cell.textContent = String(value);
         row.append(cell);
       }
-      if (canManageStatus || canManageProfile) {
+      if (canManageStatus || canManageProfile || canResetPassword) {
         const cell = document.createElement("td");
         if (canManageStatus) {
           if (user.status === "active" || user.status === "pending" || user.status === "disabled") {
@@ -3136,6 +3176,16 @@ if (adminManagement) {
           });
           cell.append(button);
         }
+        if (canResetPassword && user.status !== "archived") {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "directory-action";
+          button.textContent = "重置密码";
+          button.addEventListener("click", () => {
+            void resetAccountPassword(user, button);
+          });
+          cell.append(button);
+        }
         if (cell.childElementCount === 0) cell.textContent = "不可操作";
         row.append(cell);
       }
@@ -3144,7 +3194,7 @@ if (adminManagement) {
     if (!append && users.length === 0) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = canManageStatus || canManageProfile ? 7 : 6;
+      cell.colSpan = canManageStatus || canManageProfile || canResetPassword ? 7 : 6;
       cell.textContent = "当前筛选条件没有账号记录。";
       row.append(cell);
       body.append(row);
@@ -3180,6 +3230,40 @@ if (adminManagement) {
       button.disabled = false;
     }
   }  
+
+  function showOneTimeCredential(username, password) {
+    if (!oneTimeCredential || !oneTimeCredentialUsername || !oneTimeCredentialPassword) return;
+    oneTimeCredentialUsername.textContent = username;
+    oneTimeCredentialPassword.textContent = password;
+    oneTimeCredential.hidden = false;
+    oneTimeCredential.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  async function resetAccountPassword(user, button) {
+    if (!hasDirectGlobalPermission("user:reset_password:all") || user.status === "archived") return;
+    if (!window.confirm("确认重置账号“" + user.username + "”的密码？所有旧会话将立即失效，新密码只显示一次。")) return;
+    button.disabled = true;
+    try {
+      const result = await managementPost(
+        "/api/admin/users/" + encodeURIComponent(user.id) + "/reset-password",
+        {},
+      );
+      showOneTimeCredential(user.username, result.initial_password);
+      managementStatus(
+        globalUserDirectoryMessage,
+        "账号“" + user.username + "”的密码已重置；请安全交付一次性初始密码。",
+        "success",
+      );
+    } catch (error) {
+      managementStatus(
+        globalUserDirectoryMessage,
+        error instanceof Error ? error.message : "重置账号密码失败。",
+        error?.status === 401 ? "warning" : "error",
+      );
+    } finally {
+      button.disabled = false;
+    }
+  }
 
   function openAccountProfileEditor(user, userRow) {
     if (!hasDirectGlobalPermission("user:update:all") || user.status === "archived") return;
@@ -3385,6 +3469,7 @@ if (adminManagement) {
         append,
         scopeType === "admin" && hasDirectGlobalPermission("user:disable:all"),
         scopeType === "admin" && hasDirectGlobalPermission("user:update:all"),
+        scopeType === "admin" && hasDirectGlobalPermission("user:reset_password:all"),
       );
       const nextCursor = Number(result.next_cursor_id);
       controls.setNextCursor(
@@ -3810,6 +3895,130 @@ if (adminManagement) {
     }
   }
 
+  function initializeAccountCreation() {
+    if (!accountCreatePanel || !accountCreateForm) return;
+    const admin = isSystemAdmin();
+    const creatableTeams = admin
+      ? teams
+      : teams.filter((team) =>
+          permissionFor("user:create:direct_report", "team", team.id)
+        );
+    accountCreatePanel.hidden = !admin && creatableTeams.length === 0;
+    if (accountCreatePanel.hidden) return;
+
+    accountCreateTeam.replaceChildren();
+    if (admin) {
+      const optional = document.createElement("option");
+      optional.value = "";
+      optional.textContent = "不加入团队（创建顶层账号）";
+      accountCreateTeam.append(optional);
+    }
+    for (const team of creatableTeams) {
+      const option = document.createElement("option");
+      option.value = String(team.id);
+      option.textContent = team.name;
+      accountCreateTeam.append(option);
+    }
+    accountCreateTeam.required = !admin;
+
+    function updateAccountRoleOptions() {
+      const choices = admin
+        ? [
+            ["member", "普通成员"],
+            ["team_leader", "团队组长"],
+            ["team_supervisor", "团队主管"],
+            ["team_manager", "团队经理"],
+          ]
+        : [
+            ["team_supervisor", "团队主管", "role:assign:team_supervisor"],
+            ["team_leader", "团队组长", "role:assign:team_leader"],
+            ["member", "普通成员", "role:assign:team_member"],
+          ].filter(([, , permission]) =>
+            permissionFor(permission, "team", Number(accountCreateTeam.value))
+          );
+      accountCreateRole.replaceChildren();
+      for (const [value, label] of choices) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        accountCreateRole.append(option);
+      }
+      accountCreateSubmit.disabled = choices.length === 0;
+      if (!admin && choices.length === 0) {
+        managementStatus(accountCreateMessage, "所选团队没有可授予的直属下级角色权限。", "warning");
+      }
+    }
+
+    accountCreateTeam.addEventListener("change", updateAccountRoleOptions);
+    updateAccountRoleOptions();
+  }
+
+  async function createAccount(event) {
+    event.preventDefault();
+    if (!accountCreateForm.reportValidity()) return;
+
+    const admin = isSystemAdmin();
+    const teamId = accountCreateTeam.value ? Number(accountCreateTeam.value) : null;
+    if (!admin && (!Number.isSafeInteger(teamId) || teamId <= 0)) {
+      managementStatus(accountCreateMessage, "请选择具有直属创建权限的团队。", "error");
+      return;
+    }
+
+    const payload = {
+      username: accountCreateUsername.value.trim(),
+      display_name: accountCreateDisplayName.value.trim(),
+      email: accountCreateEmail.value.trim() || null,
+      team_id: teamId,
+      role: accountCreateRole.value,
+    };
+    if (!payload.username || !payload.display_name) {
+      managementStatus(accountCreateMessage, "登录用户名和显示名称不能为空。", "error");
+      return;
+    }
+
+    accountCreateSubmit.disabled = true;
+    managementStatus(accountCreateMessage, "正在校验授权并创建账号…", "info");
+    if (oneTimeCredential) oneTimeCredential.hidden = true;
+    try {
+      const result = await managementPost(
+        admin ? "/api/admin/users" : "/api/manager/users",
+        payload,
+      );
+      showOneTimeCredential(result.username, result.initial_password);
+      managementStatus(
+        accountCreateMessage,
+        "账号“" + result.username + "”已创建。请立即安全交付一次性初始密码。",
+        "success",
+      );
+      accountCreateForm.reset();
+      accountCreateTeam.dispatchEvent(new Event("change"));
+      if (admin) await loadAccountDirectory("admin");
+      else await loadAccountDirectory("manager");
+    } catch (error) {
+      managementStatus(
+        accountCreateMessage,
+        error instanceof Error ? error.message : "账号创建失败。",
+        error?.status === 401 ? "warning" : "error",
+      );
+    } finally {
+      accountCreateSubmit.disabled = false;
+    }
+  }
+
+  if (accountCreateForm) {
+    accountCreateForm.addEventListener("submit", createAccount);
+  }
+  if (oneTimeCredentialCopy && oneTimeCredentialPassword) {
+    oneTimeCredentialCopy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(oneTimeCredentialPassword.textContent || "");
+        oneTimeCredentialCopy.textContent = "已复制";
+      } catch {
+        oneTimeCredentialCopy.textContent = "复制失败，请手动选择密码";
+      }
+    });
+  }
+
   async function initializeManagement() {
     const [permissionsState, teamsState, projectsState, delegationState] = await Promise.allSettled([
       managementGet("/api/me/permissions"),
@@ -3846,6 +4055,7 @@ if (adminManagement) {
 
     initializeAuditManagement();
     initializeUserDirectories();
+    initializeAccountCreation();
     await initializeMembershipManagement();
     refreshResourceOptions("team", roleScopeId);
     refreshResourceOptions("team", delegationScopeId);
