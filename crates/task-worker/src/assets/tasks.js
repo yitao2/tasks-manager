@@ -1,3 +1,93 @@
+// 首个管理员初始化依赖独立 Worker Secret；Secret 仅通过请求头传输，不写入请求体或日志。
+const adminBootstrapForm = document.querySelector("#admin-bootstrap-form");
+if (adminBootstrapForm) {
+  const tokenInput = document.querySelector("#admin-bootstrap-token");
+  const usernameInput = document.querySelector("#admin-bootstrap-username");
+  const displayNameInput = document.querySelector("#admin-bootstrap-display-name");
+  const emailInput = document.querySelector("#admin-bootstrap-email");
+  const submitButton = document.querySelector("#admin-bootstrap-submit");
+  const statusMessage = document.querySelector("#admin-bootstrap-message");
+  const credentialPanel = document.querySelector("#admin-bootstrap-credential");
+  const credentialUsername = document.querySelector("#admin-bootstrap-username-result");
+  const credentialPassword = document.querySelector("#admin-bootstrap-password-result");
+  const copyButton = document.querySelector("#admin-bootstrap-copy");
+
+  adminBootstrapForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!adminBootstrapForm.reportValidity()) return;
+    if (new TextEncoder().encode(tokenInput.value).length < 32) {
+      statusMessage.textContent = "初始化令牌必须至少包含 32 字节随机材料。";
+      statusMessage.dataset.state = "error";
+      tokenInput.focus();
+      return;
+    }
+
+    submitButton.disabled = true;
+    statusMessage.textContent = "正在验证一次性初始化令牌并创建首个管理员…";
+    statusMessage.dataset.state = "info";
+    if (credentialPanel) credentialPanel.hidden = true;
+    try {
+      const response = await fetch("/api/auth/bootstrap", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+          "X-TeamWork-Bootstrap-Token": tokenInput.value,
+        },
+        body: JSON.stringify({
+          username: usernameInput.value.trim(),
+          display_name: displayNameInput.value.trim(),
+          email: emailInput.value.trim() || null,
+        }),
+      });
+      tokenInput.value = "";
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error("初始化服务返回了无效响应。");
+      }
+      if (!response.ok || result.ok !== true) {
+        const messages = {
+          bootstrap_unauthorized: "初始化令牌不正确。",
+          bootstrap_secret_unavailable: "Worker 未配置有效的 AUTH_BOOTSTRAP_TOKEN Secret。",
+          already_initialized: "系统已经创建过账号，初始化入口已永久关闭。",
+          password_kdf_unavailable: "生产密码 KDF 尚未通过 Workers Free 资源验收，当前不能签发初始凭据。",
+          bootstrap_storage_unavailable: "初始化数据库暂时不可用，请检查服务端状态。",
+        };
+        const error = new Error(messages[result.error] || result.error || ("初始化失败（HTTP " + response.status + "）"));
+        error.status = response.status;
+        throw error;
+      }
+      credentialUsername.textContent = result.username;
+      credentialPassword.textContent = result.initial_password;
+      credentialPanel.hidden = false;
+      statusMessage.textContent = "首个系统管理员账号已创建。请立即保存一次性初始密码，并从安全渠道交付。";
+      statusMessage.dataset.state = "success";
+      usernameInput.disabled = true;
+      displayNameInput.disabled = true;
+      emailInput.disabled = true;
+      submitButton.disabled = true;
+    } catch (error) {
+      statusMessage.textContent = error instanceof Error ? error.message : "初始化失败，请检查配置后重试。";
+      statusMessage.dataset.state = error?.status === 401 ? "error" : "warning";
+      submitButton.disabled = false;
+    }
+  });
+
+  if (copyButton && credentialPassword) {
+    copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(credentialPassword.textContent || "");
+        copyButton.textContent = "已复制";
+      } catch {
+        copyButton.textContent = "复制失败，请手动选择密码";
+      }
+    });
+  }
+}
+
 // 登录与会话导航由服务端 Session 状态驱动，不根据 Cookie 是否存在推断身份。
 const loginForm = document.querySelector("#login-form");
 if (loginForm) {
@@ -122,6 +212,7 @@ if (changePasswordForm) {
 (async function enforceSessionNavigation() {
   const path = window.location.pathname;
   const onLoginPage = path === "/login";
+  const onSetupPage = path === "/setup";
   try {
     const response = await fetch("/api/auth/session", {
       method: "GET",
@@ -130,7 +221,7 @@ if (changePasswordForm) {
       cache: "no-store",
     });
     if (response.status === 401) {
-      if (!onLoginPage) window.location.replace("/login");
+      if (!onLoginPage && !onSetupPage) window.location.replace("/login");
       return;
     }
     if (!response.ok) return;
@@ -144,7 +235,7 @@ if (changePasswordForm) {
       window.location.replace("/change-password");
       return;
     }
-    if (onLoginPage) {
+    if (onLoginPage || onSetupPage) {
       window.location.replace(result.next_action === "change_password" ? "/change-password" : "/");
     }
   } catch {
