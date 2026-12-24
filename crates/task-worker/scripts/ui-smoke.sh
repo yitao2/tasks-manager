@@ -763,6 +763,13 @@ if [[ "$observer_task_detail_status" != "200" ]]; then
   exit 1
 fi
 
+node --input-type=commonjs - "$state_dir/observer-task-detail.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.task.collaboration_role, "observer", "详情 API 必须返回观察者角色");
+NODE
+
 observer_progress_status="$(curl --silent --output "$state_dir/observer-progress-denied.json" --write-out "%{http_code}" \
   --request POST \
   --header "Cookie: __Host-session=$member_session_token" \
@@ -804,6 +811,21 @@ if [[ "$collaborator_role_status" != "200" ]]; then
   cat "$state_dir/collaborator-role-updated.json"
   exit 1
 fi
+
+collaborator_task_detail_status="$(curl --silent --output "$state_dir/collaborator-task-detail.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$member_session_token" \
+  "$base_url/api/tasks/$assigned_task_id")"
+if [[ "$collaborator_task_detail_status" != "200" ]]; then
+  echo "Expected an eligible collaborator to read the task detail, received $collaborator_task_detail_status." >&2
+  cat "$state_dir/collaborator-task-detail.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/collaborator-task-detail.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.task.collaboration_role, "collaborator", "详情 API 必须返回协作者角色");
+NODE
 
 # 将观察者升级为协作者后，允许开始任务、提交进展并执行普通状态流转。
 collaborator_start_status="$(curl --silent --output "$state_dir/collaborator-start.json" --write-out "%{http_code}" \
@@ -1329,6 +1351,8 @@ grep -Fq 'membership-candidates' "$state_dir/js"
 grep -Fq '/api/teams/' "$state_dir/js"
 grep -Fq 'task-edit-panel' "$state_dir/js"
 grep -Fq 'task-collaborators-panel' "$state_dir/js"
+grep -Fq 'task.collaboration_role === "observer"' "$state_dir/js"
+grep -Fq 'task.collaboration_role === "collaborator"' "$state_dir/js"
 grep -Fq '/api/tasks/edit' "$state_dir/js"
 grep -Fq '/api/tasks/collaborators/query' "$state_dir/js"
 grep -Fq '/api/tasks/collaborators/add' "$state_dir/js"
