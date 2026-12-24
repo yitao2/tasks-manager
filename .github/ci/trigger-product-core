@@ -2,3 +2,4 @@ product-core: validate collaborator/task scope queries and membership-trigger at
 test: migration 0022 revokes collaborator links, writes append-only audit, and rolls back membership/RBAC/delegations on audit failure
 source: c78b3e6acae11436348546b92aa936a8e210ca24
 manual validation: corrected SQLite target_id integer assertions
+manual validation trigger: verify collaborator membership revocation audit assertions with SQLite integer affinity and team-scope cascades
