@@ -740,3 +740,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - **现状 C：Session 冲突错误丢失**。`D1LoginSessionIssuer` 将 `start_and_persist_session` 的所有错误都转换为 `LoginSessionIssueError::Unavailable`，包括 Session insert 因账号状态或 auth_version 已变化而产生的 Conflict。应区分 Conflict（对外统一认证失败）与 D1/Token/Cookie 运行时故障（服务不可用）。
 - **推荐修复**：增加三组应用层/适配器回归；空 username 和无效 hash 必须验证 dummy verifier 调用次数及 Session 不签发；Session Conflict 必须映射到 `AuthenticationFailed`，基础设施错误映射到 `StorageUnavailable`。
 - **解除条件**：Rustfmt、Core 单测/Clippy、Worker Wasm build/Clippy 通过；完成后才继续登录 HTTP route。该项不需要用户选择方案，不阻塞无关工作；当前无本地 cargo/rustfmt 工具链，因此暂不修改 Rust 文件。
+
+
+## 2026-12-24 主线切换后的状态校准
+
+- PR #1 已合并，状态为 Closed/Merged；合并提交 `82299f6052890515dd7948fa11667a508f2dd4e0`。此前“PR #1 Open + Draft / 保持 Draft”的记载均为历史快照，不再是当前状态。
+- `main` 是唯一日常开发主线；`feature/task-lifecycle-api` 已快进至合并提交，不再继续向其开发。普通任务直接提交到 `main`；高风险隔离分支必须短生命周期。
+- 最新合并前 SHA `978e9a39d9216248238107c275553d5945def818` 的 Product Core #442 / Product Worker #476 均为 `action_required` 且无 job；合并提交后的 push workflow 尚未取得实际运行记录。当前不得宣称最新主线的 Core/Worker 完整 CI 已通过。
+- 产品级未关闭事项继续包括 Workers Free 真实 KDF benchmark（BLK-001/013）、认证闭环（BLK-004）、业务时区与统计口径（BLK-016）、账号归档策略（BLK-035）、登录边界静态审查（BLK-036）、生产灾备与发布门禁（BLK-031）。非依赖工作不因单个阻塞项而停止。

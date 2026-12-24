@@ -1111,13 +1111,21 @@ Commit message：
 - Product Core 最近一次 Run `51276369101` 的 Rustfmt、workspace tests 和 Clippy 通过；SQLite 目录测试失败由测试夹具错误触发（测试直接创建 disabled user 的 active membership）。已修正为先创建 active membership 再禁用账号。最新 Worker 已通过该目录查询回归；当前代码树的 Product Core 全量复验仍待补齐。
 
 **下一队列（按依赖顺序执行）**
-1. 当前 head Worker 全量验收完成后，补齐当前代码树 Product Core 全量测试证据；必要时使用临时 validation PR，验证后关闭并清理分支。
-2. 认证：从 `AUTHENTICATION-WORKER-API-SPEC.md` 继续推进 Session 签发、凭据验证、共享限流与改密所需的非 KDF 契约、D1 原子存储和本地测试；不接入弱哈希或模拟认证。
-3. 完成不依赖公司时区选择的统计/审计权限与查询回归；BLK-016 仍保留为明确的业务口径决策。
-4. 继续本地备份/恢复脚本、manifest 和 Runbook 安全审查；生产 D1/Time Travel/外部介质/远程恢复逐项授权。
-5. PR #1 持续保持 Draft；未经单独授权不运行远程 KDF、不执行远程 D1 migration/export/restore、不部署、不开放 workers.dev/Preview/Custom Domain。
 
+1. **主线收敛已完成**：PR #1 已于 2026-12-24 合并到 `main`，合并提交为 `82299f6052890515dd7948fa11667a508f2dd4e0`。后续普通产品开发直接在 `main` 进行，不再向 `feature/task-lifecycle-api` 添加开发提交。
+2. **补齐合并后的 CI 证据**：合并前 SHA `978e9a39d9216248238107c275553d5945def818` 的 Product Core #442 与 Product Worker #476 均为 `action_required` 且没有 jobs；不是成功，也不是代码测试失败。合并提交后的 push run 查询暂未返回 workflow runs。必须在当前 `main` HEAD 上取得 Core 与 Worker 实际成功记录后，才能标记该代码树完整验收通过。
+3. **先修复 BLK-036 再接通正式登录路由**：修正空白用户名、损坏密码哈希的 dummy verification，以及 Session 签发 Conflict/Unavailable 错误映射，并补充应用层回归。
+4. **继续认证闭环**：实现生产 PasswordVerifier/KDF（先完成 Workers Free 单次授权 benchmark 与真实资源测量，不降低安全参数）、正式登录 API、首次/强制改密、管理员重置密码 API 和登录 UI；未达到安全门禁前保持登录入口关闭。
+5. **并行推进非阻塞工作**：继续账号资料 API/UI、管理后台、统计与审计；BLK-016 公司业务时区和趋势口径、BLK-035 账号归档策略分别作为明确业务决策跟踪，不阻塞其他独立功能。
+6. **生产操作继续独立授权**：远程 KDF、远程 D1 migration/export/restore、生产部署、公网入口及生产灾备演练均不得由代码合并授权替代。
 
+**日常分支与提交规则**
+
+- 普通功能、文档和常规缺陷修复，默认直接在 `main` 开发、验证和提交；不为普通任务创建 feature branch 或 PR。
+- 只有认证/密码学、破坏性数据库迁移、远程实验、部署等需要隔离的高风险变更，才使用短生命周期分支；完成针对性验证后立即合并，并清理分支。
+- 以一个完整、可理解的功能改动为提交粒度，不拆成大量单行文档提交；commit message 使用英文类型前缀 + 中文描述（如 `feat: 增加账号资料更新接口`）。
+- 每次修改 Rust 源文件，提交前先运行 `cargo fmt --all`；随后运行对应测试、Clippy、Worker Wasm build 和相关集成回归。
+- `main` 是持续开发主线，不等于生产环境。合并不自动触发生产部署，也不代表产品发布门禁已关闭。
 ## 2026-12-23 认证执行：登录前置共享限流 D1 基础
 
 - 新增 migration 0015 auth_login_rate_limits，以 account/source 维度和 32 字节 HMAC digest 存储窗口计数，不保存原始用户名或 IP。

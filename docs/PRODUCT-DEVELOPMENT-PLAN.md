@@ -1269,3 +1269,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 审计 metadata 只记录请求字段标记，不写入邮箱或显示名称等 PII。
 - SQLite 回归增加“缺省邮箱保留”和“空邮箱清除”场景；原有权限拒绝、归档目标拒绝、邮箱冲突和审计失败回滚继续保留。
 - 下一步接入 AccountProfileUpdateService、D1 Adapter 和 `PATCH /api/admin/users/{user_id}`，并完成真实 Worker smoke/UI。
+
+
+## 2026-12-24 主线收敛与管理员资料 API 接入
+
+- 长期开发分支 `feature/task-lifecycle-api` 的现有成果已通过 PR #1 合并进入 `main`；合并提交为 `82299f6052890515dd7948fa11667a508f2dd4e0`。旧分支已快进到同一提交，不再作为日常开发入口。
+- PR 最后一个功能提交 `978e9a39d9216248238107c275553d5945def818` 将管理员账号资料 PATCH handler 正式加入 `crates/task-worker/src/account_profile_api.rs`，并在 Worker app 路由模块中注册；不再只是 `.rustfmt-patches/` 下的补丁文件。该 API 仍需在当前 main 上完成 Worker 构建、路由 smoke、鉴权与 UI/E2E 验收。
+- 合并前 Product Core #442 与 Product Worker #476 对该 SHA 均为 `action_required`、jobs 为空；该状态不代表通过或失败。合并后的 main push workflow 尚未取得运行记录，因此最新主线仍需补齐真实 CI 证据。
+- 认证闭环仍未完成：正式 `POST /api/auth/login`、生产 PasswordVerifier/KDF、首次/强制改密、密码重置 API 和登录 UI 尚未闭环；BLK-036 的三项登录边界问题必须在接入真实登录路由前修复。
+- 从本记录起，普通功能直接在 `main` 开发；只有认证/密码学、破坏性迁移和远程部署实验等需要隔离的高风险任务使用短生命周期分支。具体操作规则见 `docs/EXECUTION-PLAN.md`。代码合并不构成生产发布授权。
