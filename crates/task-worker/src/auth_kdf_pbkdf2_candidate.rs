@@ -40,7 +40,10 @@ impl WorkerPbkdf2Candidate {
             .dyn_into::<Function>()
             .map_err(|_| ())?;
         let bytes = Uint8Array::new_with_length(u32::try_from(length).map_err(|_| ())?);
-        get_random_values.call1(&crypto, &bytes).map_err(|_| ())?;
+        let bytes_value: JsValue = bytes.clone().into();
+        get_random_values
+            .call1(&crypto, &bytes_value)
+            .map_err(|_| ())?;
         Ok(bytes.to_vec())
     }
 
