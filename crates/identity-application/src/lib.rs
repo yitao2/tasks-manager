@@ -19,6 +19,8 @@ pub mod membership_management;
 pub mod organization_resource_lifecycle;
 /// 角色授予与撤销应用用例。
 pub mod role_management;
+/// Session 签发与原子持久化应用服务。
+pub mod session_issue;
 /// Session 撤销与生命周期用例。
 pub mod session_lifecycle;
 

@@ -9,6 +9,10 @@ use worker::{
 use teamwork_identity_application::{
     AuthenticatedSession, SessionAuthenticationError, SessionAuthenticationService,
     SessionRepository, SessionRepositoryError, SessionSnapshot,
+    session_issue::{
+        SessionIssueCommand, SessionIssueRepository, SessionIssueRepositoryError,
+        SessionIssueService,
+    },
     session_lifecycle::{SessionRevocationRepository, SessionRevocationRepositoryError},
 };
 use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, UserStatus};
@@ -236,5 +240,137 @@ impl SessionRevocationRepository for D1SessionRepository<'_> {
             return Err(SessionRevocationRepositoryError::Unavailable);
         }
         u64::try_from(revoked).map_err(|_| SessionRevocationRepositoryError::Unavailable)
+    }
+}
+
+const SESSION_MAX_LIFETIME_MS: i64 = 30 * 24 * 60 * 60 * 1_000;
+
+/// 将系统时间转换为 UTC Unix 毫秒。
+fn system_time_unix_millis(value: SystemTime) -> Option<i64> {
+    let millis = value.duration_since(UNIX_EPOCH).ok()?.as_millis();
+    i64::try_from(millis).ok()
+}
+
+/// 在用户凭据已验证后创建 Topcoat Cookie，并原子持久化 Session 与创建审计。
+///
+/// 仅能由认证入口在验证用户凭据后调用。D1 写入失败时会清除本次请求刚创建的 Cookie。
+pub async fn start_and_persist_session(
+    cx: &Cx,
+    user_id: i64,
+    expected_auth_version: i64,
+) -> Result<()> {
+    if user_id <= 0 || expected_auth_version < 0 {
+        return Err(topcoat::Error::msg("Session 用户标识或认证版本无效"));
+    }
+
+    let mut service =
+        SessionIssueService::new(D1SessionRepository::new(cx), SESSION_MAX_LIFETIME_MS)
+            .map_err(|_| topcoat::Error::msg("Session 最大有效期配置无效"))?;
+
+    let issued = topcoat::session::start(cx).await?;
+    let Some(created_at) = system_time_unix_millis(SystemTime::now()) else {
+        topcoat::session::stop(cx).await?;
+        return Err(topcoat::Error::msg("Session 创建时间无效"));
+    };
+    let Some(expires_at) = system_time_unix_millis(issued.expires_at) else {
+        topcoat::session::stop(cx).await?;
+        return Err(topcoat::Error::msg("Session 过期时间无效"));
+    };
+
+    let token_hash: [u8; 32] = *issued.token_hash;
+    let command = SessionIssueCommand {
+        user_id,
+        expected_auth_version,
+        token_hash,
+        created_at,
+        expires_at,
+    };
+
+    match service.issue(command).await {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            topcoat::session::stop(cx).await?;
+            Err(topcoat::Error::msg("登录会话持久化失败"))
+        }
+    }
+}
+
+impl SessionIssueRepository for D1SessionRepository<'_> {
+    async fn create_session_atomic(
+        &mut self,
+        command: SessionIssueCommand,
+    ) -> Result<(), SessionIssueRepositoryError> {
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| SessionIssueRepositoryError::Unavailable)?,
+        );
+        let user_id_value = command.user_id.to_string();
+        let expected_version_value = command.expected_auth_version.to_string();
+        let created_at_value = command.created_at.to_string();
+        let expires_at_value = command.expires_at.to_string();
+        let max_lifetime_value = SESSION_MAX_LIFETIME_MS.to_string();
+
+        let token_hash = D1Type::Blob(&command.token_hash);
+        let user_id = D1Type::Text(user_id_value.as_str());
+        let expected_version = D1Type::Text(expected_version_value.as_str());
+        let created_at = D1Type::Text(created_at_value.as_str());
+        let expires_at = D1Type::Text(expires_at_value.as_str());
+        let max_lifetime = D1Type::Text(max_lifetime_value.as_str());
+
+        let insert = db
+            .prepare(
+                "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) SELECT id, ?1, auth_version, ?2, ?3 FROM users WHERE id = ?4 AND status IN ('pending', 'active') AND auth_version = ?5 AND length(?1) = 32 AND ?6 > 0 AND (?2 - ?3) > 0 AND (?2 - ?3) <= ?6",
+            )
+            .bind_refs([
+                &token_hash,
+                &expires_at,
+                &created_at,
+                &user_id,
+                &expected_version,
+                &max_lifetime,
+            ])
+            .map_err(|_| SessionIssueRepositoryError::Unavailable)?;
+
+        let audit = db
+            .prepare(
+                "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT session.user_id, 'session.created', 'session', session.id, '创建登录会话', json_object('auth_version', session.auth_version, 'expires_at', session.expires_at), session.created_at FROM sessions AS session WHERE session.user_id = ?1 AND session.token_hash = ?2 AND session.auth_version = ?3 AND session.created_at = ?4 AND session.expires_at = ?5 AND session.revoked_at IS NULL AND changes() = 1",
+            )
+            .bind_refs([
+                &user_id,
+                &token_hash,
+                &expected_version,
+                &created_at,
+                &expires_at,
+            ])
+            .map_err(|_| SessionIssueRepositoryError::Unavailable)?;
+
+        let results = db
+            .batch(vec![insert, audit])
+            .into_send()
+            .await
+            .map_err(|_| SessionIssueRepositoryError::Unavailable)?;
+        if results.len() != 2 || results.iter().any(|result| !result.success()) {
+            return Err(SessionIssueRepositoryError::Unavailable);
+        }
+
+        let inserted = results[0]
+            .meta()
+            .map_err(|_| SessionIssueRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        let audited = results[1]
+            .meta()
+            .map_err(|_| SessionIssueRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+
+        if inserted == 0 && audited == 0 {
+            return Err(SessionIssueRepositoryError::Conflict);
+        }
+        if inserted != 1 || audited != 1 {
+            return Err(SessionIssueRepositoryError::Unavailable);
+        }
+        Ok(())
     }
 }
