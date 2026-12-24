@@ -2,7 +2,7 @@
   "name": "teamwork-task-manager",
   "main": ".topcoat-cloudflare/dist/entry.ts",
   "build": {
-    "command": "npx --no-install topcoat-cloudflare build && mkdir -p .topcoat-cloudflare/dist/public && cp public/_headers .topcoat-cloudflare/dist/public/_headers",
+    "command": "npx --no-install topcoat-cloudflare build",
     "cwd": ".",
     "watch_dir": [
       "src",
@@ -31,10 +31,7 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": [
-      "/*",
-      "!/_topcoat/assets/*"
-    ]
+    "run_worker_first": true
   },
   "d1_databases": [
     {
