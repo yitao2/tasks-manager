@@ -228,7 +228,7 @@ if (changePasswordForm) {
 
     const result = await response.json();
     if (result.ok !== true) {
-      if (!onLoginPage) window.location.replace("/login");
+      if (!onLoginPage && !onSetupPage) window.location.replace("/login");
       return;
     }
     if (result.next_action === "change_password" && path !== "/change-password") {
