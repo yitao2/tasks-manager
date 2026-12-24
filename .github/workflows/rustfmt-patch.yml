@@ -101,7 +101,7 @@ jobs:
             {
               git diff --name-only --diff-filter=ACMRT
               git ls-files --others --exclude-standard
-            } | sort -u | grep -E '^crates/.+[.]rs || true
+            } | sort -u | grep -E '^crates/.+[.]rs$' || true
           )
           if (( ${#rust_files[@]} == 0 )); then
             echo "Patch did not change any Rust source files." >&2
