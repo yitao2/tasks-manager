@@ -45,6 +45,7 @@
 | GET | `/api/admin/users/{id}` | BusinessApi + user:read:all | 管理员读取单账号资料、成员关系和角色历史 |
 | POST | `/api/manager/users` | BusinessApi + user:create:direct_report | 在授权团队创建直属下一层级账号 |
 | GET | `/api/manager/users` | BusinessApi + user:read:team | 当前管理范围内的账号分页 |
+| GET | `/api/manager/users/{id}?team_id=...` | BusinessApi + user:read:team + 直属下级/团队成员约束 | 读取当前团队直属下级受限详情 |
 | POST | `/api/admin/users/{id}/reset-password` | BusinessApi + 管理员授权 | 管理员重置密码 |
 | POST | `/api/manager/users/{id}/reset-password`（未开放） | BusinessApi + user:reset_password:team | 仅在未来显式授予团队重置权限后开放 |
 | POST | `/api/admin/users/{id}/disable` | BusinessApi + 管理员授权 | 禁用/启用账号 |
@@ -346,3 +347,12 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 保留期为 7 天，高于账号限流 15 分钟和来源限流 5 分钟窗口；不存在原始用户名/IP，可清理的只有摘要值和窗口元数据。
 - 清理 Batch 或额度预留失败都返回基础设施不可用，登录服务 fail closed。
 - 当前 SHA 的 D1 Batch 查询行为、索引命中、保留边界和并发清理待测试。
+
+
+## 2026-12-24 团队管理者账号详情 API
+
+- 新增 `GET /api/manager/users/{user_id}?team_id={team_id}`；服务端必须检查 active BusinessApi Session、team Scope `user:read:team`、操作者与目标账号在该团队的 active membership、目标账号 `manager_id = actor_id`。
+- SQL 读取目标账号时再次执行全部关系守卫，不能只依赖先前 `has_team_user_read_permission` 查询。
+- 响应只返回该团队成员关系、该团队项目成员关系以及 team/project Scope 角色记录；邮箱、global roles、其他团队/项目关系和凭据字段均不返回。
+- 该路由不赋予任何新的写权限；`user:reset_password:team`、`user:disable:team` 仍未授予团队角色。
+- 管理者目录已有详情展开 UI；当前 SHA 的 scope isolation、越权、成员关系变更和浏览器交互待集中验收。
