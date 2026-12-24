@@ -190,7 +190,7 @@ if (changePasswordForm) {
         const messages = {
           current_password_invalid: "当前密码不正确。",
           new_password_policy_violation: "新密码不符合密码策略。",
-          password_kdf_unavailable: "生产密码 KDF 尚未完成 Workers Free 资源验收，改密入口保持关闭。",
+          password_change_unavailable: "密码修改服务暂时不可用；可能是生产 KDF 门禁或数据库服务未就绪。",
           password_change_conflict: "账号凭据或当前会话已变化，请重新登录后重试。",
           authentication_unavailable: "认证服务暂时不可用，请稍后重试。",
         };
