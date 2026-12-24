@@ -1533,3 +1533,11 @@ Commit message：
 - `a296ebc` 的 Worker Run `51567606990` 在 `cargo-audit` 安装阶段被后续 main push 取消；其后 browser smoke、账号/权限 SQL、fresh D1 migrations/ledger 均为 skipped，不计入 Worker 通过证据。
 - 静态审查另外发现账号详情按钮回调引用未传入的 `scopeType`，导致按钮点击 ReferenceError。已在 `4501281` 给 `renderUserDirectoryTable` 增加明确 `directoryScope` 参数，并从 `loadAccountDirectory(scopeType)` 传递 `admin/manager`。
 - 最新 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 的 Product Core Run `51568058982` 已全量通过（13/13 steps，含 8 项 manager detail scope SQL 和 140 项组织/RBAC/审计 migration 回归）；Product Worker Run `51568059003` 仍在 cargo-audit 步骤，前置 Rustfmt/Wasm/Clippy 已通过。只有 Worker Chromium 账号详情旅程和后续 D1 migrations/ledger 全部完成，才关闭 UI 详情相关待测项。
+
+
+## 2026-12-24 修复成员通知隔离 Smoke 的空收件箱假设
+
+- 最新 Worker Run `51568059003` 已通过前 22 个步骤，包括 Rustfmt、Wasm、Clippy、Rust/npm audit、Age 加密和真实 Wrangler 本地 D1 备份恢复；第 23 步 Chromium smoke 在 `browser-logout-smoke.mjs:338` 等待成员未读数量固定为 0 时超时。成员通知页面的通知列表与 unread-count API 均返回 200。
+- 原测试将“成员收件箱必须为空”误当作通知隔离规则；前置任务流程可能已为成员生成自己的通知。真正验收边界应是成员看不到管理员专用通知，且不能标记管理员通知已读。
+- 已修改 smoke：先通过同一成员 Session 读取通知列表与未读数，使用 API 动态值检查 DOM；断言成员列表不包含管理员专用 notification_id/task_id；成员尝试读取管理员通知得到 `updated:false`；再次校验成员和管理员未读数量都未变化。页面超时会输出列表、API 数量、状态文本和 page errors。
+- 不修改通知生产逻辑；测试项保留在集中台账，等待最新 Worker Run 的 Chromium 与后续 D1 migrations/ledger 实际通过。

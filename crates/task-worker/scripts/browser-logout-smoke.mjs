@@ -335,13 +335,47 @@ try {
     assert.equal(unauthorizedAccountDetailBody.user, null,
       "无权限详情响应不得返回任何账号资料");
 
-    await memberPage.waitForFunction(() =>
-      document.querySelector("#notification-unread-count")?.textContent?.trim() === "未读数量：0"
+    // 成员可能已有自己的通知；验证收件人隔离，不把“成员收件箱必须为空”当作产品规则。
+    const memberNotificationsResponse = await memberPage.request.get(
+      new URL("/api/notifications?limit=100", baseUrl).href,
     );
+    assert.equal(memberNotificationsResponse.status(), 200,
+      "成员只能读取自己的通知列表");
+    const memberNotificationsBody = await memberNotificationsResponse.json();
+    assert.equal(memberNotificationsBody.ok, true);
+    assert.ok(
+      memberNotificationsBody.notifications.every((notification) =>
+        notification.id !== foreignNotificationId
+        && notification.task_id !== notificationFixtureTaskId),
+      "成员通知列表不得包含管理员专用通知或其任务事件",
+    );
+    const memberUnreadCountResponse = await memberPage.request.get(
+      new URL("/api/notifications/unread-count", baseUrl).href,
+    );
+    assert.equal(memberUnreadCountResponse.status(), 200);
+    const memberUnreadCountBody = await memberUnreadCountResponse.json();
+    assert.equal(memberUnreadCountBody.ok, true);
+    const initialMemberUnreadCount = memberUnreadCountBody.unread_count;
+
+    try {
+      await memberPage.waitForFunction(
+        (expected) =>
+          document.querySelector("#notification-unread-count")?.textContent?.trim() === expected,
+        `未读数量：${initialMemberUnreadCount}`,
+        { timeout: 10_000 },
+      );
+    } catch (error) {
+      const displayedCount = await memberPage.locator("#notification-unread-count").textContent();
+      const notificationStatus = await memberPage.locator("#notification-message").innerText();
+      throw new Error(
+        `成员通知页未显示自身 API 未读数量；displayed=${JSON.stringify(displayedCount)}, status=${JSON.stringify(notificationStatus)}, pageErrors=${JSON.stringify(memberPageErrors)}, api=${JSON.stringify({ memberNotificationsBody, memberUnreadCountBody })}`,
+        { cause: error },
+      );
+    }
     assert.equal(
       await memberPage.locator("#notification-list .notification-item").count(),
-      0,
-      "成员不能看到仅发送给管理员的通知",
+      Math.min(memberNotificationsBody.notifications.length, 20),
+      "成员通知页必须只渲染其自己的分页通知列表",
     );
 
     const foreignRead = await memberPage.evaluate(async (notificationId) => {
@@ -449,8 +483,8 @@ try {
     });
     assert.deepEqual(memberUnreadCount, {
       status: 200,
-      body: { ok: true, error: null, unread_count: 0 },
-    });
+      body: { ok: true, error: null, unread_count: initialMemberUnreadCount },
+    }, "成员读取管理员专用通知不得改变成员自己的未读数量");
     assert.deepEqual(adminUnreadCount, {
       status: 200,
       body: { ok: true, error: null, unread_count: initialUnreadCount },

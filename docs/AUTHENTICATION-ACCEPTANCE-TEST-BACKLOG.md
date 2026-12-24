@@ -102,6 +102,7 @@
 - [ ] 管理者目录切换 Team Scope、展开/收起和快速切换账号时，详情请求使用当前 team_id，旧请求完成不能覆盖新 Scope 内容。
 - [ ] Worker Chromium：管理员对真实合成账号点击“查看详情”，验证详情 API 200、团队/项目/角色三段 UI、收起后 DOM 移除、邮箱清除后显示 null。
 - [ ] 账号目录渲染函数必须显式接收 `admin/manager` Scope 类型；点击“查看详情”不得引用未定义的外围变量，管理员请求必须走 `/api/admin/users/{id}`，团队管理者请求必须附当前 `team_id`。
+- [ ] 成员通知隔离用例必须以成员自身 `GET /api/notifications?limit=100` 与 unread-count API 作为动态基线；不得假定成员收件箱为 0。验证成员列表不含管理员专用 notification_id/task_id，尝试读取管理员通知返回 `updated:false`，且双方未读数量均不变化。
 - [ ] Worker Chromium：普通成员直接 GET 管理员详情返回 403 且 user=null；详情 JSON 字段白名单不包含密码哈希、auth_version、Session/Token 或 KDF 信息。
 - [ ] Worker Chromium：管理者选择当前授权团队后只对直属 active 下级显示详情入口；有效详情 API/UI 返回当前团队关系，邮箱为 null，角色只包含 team/project Scope。
 - [ ] Worker Chromium：同团队非直属下级详情返回 404、未授权团队 team_id 返回 403、缺少 team_id 返回 400；越权响应不返回账号资料。

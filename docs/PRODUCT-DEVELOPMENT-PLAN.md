@@ -20,6 +20,7 @@
 ## 当前执行状态（2026-12-24，优先于下方历史记录）
 
 - **最新代码/验收基线（2026-12-24）：** 当前产品代码 SHA 为 `45012816d0362915db6d16bed9f7247e9d89a608`（`fix: 修复账号详情目录 Scope 传递`）；随后仅有验收文档更新。Product Core Run `51568058982` 对该 SHA 全量通过（13/13 步骤）：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations；新增直属下级详情 Scope SQL 的 8 项测试通过，迁移回归总计 140 项通过。Product Worker Run `51568059003` 对同一 SHA 仍在依赖审计步骤，Rustfmt/Wasm/Clippy 已通过；后续 Age/Wrangler 备份恢复、SSR/Chromium、账号权限 D1 和 fresh migration/ledger 尚待完成。前一 Worker Run `51567606990` 在 cargo-audit 安装阶段因后续主线提交被取消，不计为通过。
+- **通知 Chromium 隔离测试状态：** Worker Run `51568059003` 在第 23 步因成员通知用例固定等待 `未读数量：0` 而超时；成员 Session 的通知列表与未读 API 均返回 200。该测试假设已修正为动态成员 inbox 基线，并验证管理员专用 notification_id/task_id 不可见、跨用户 read 返回 `updated:false`、双方未读数不变。最新 Worker 复验待执行。
 - **账号详情 UI 修复：** 静态审查发现 `renderUserDirectoryTable` 未接收 `scopeType`，点击“查看详情”会触发 ReferenceError；已在 `4501281` 显式传递 `admin/manager`，由最新 Worker Chromium smoke 负责验收。
 
 - **本轮 CI/代码基线补充（2026-12-24）：** 账号详情浏览器覆盖代码提交 `4a43a38a90c4bf0786dcd6dc67f16bc330f848b0`，触发标记提交 `2355e109fb019a43d7590f22016dc59f2c9584d7`；Product Worker Run `51564705830` 已启动，旧 Run `51563141465` 因同一 main workflow concurrency 被取消。随后权限竞态修复及 SQLite 测试将重新触发 Core/Worker 验收，不能用旧 SHA 结果替代修复后 SHA 的测试证据。

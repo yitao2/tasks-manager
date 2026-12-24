@@ -20,3 +20,6 @@ source: this-main-commit
 
 account-detail-ui-scope: Chromium clicks administrator and manager detail buttons, verifies correct scoped API endpoints and visible detail sections
 source: this-main-commit
+
+notification-isolation: member inbox may contain own notifications; validate dynamic API baseline and admin-only notification ID/task isolation, plus unchanged unread counts after forbidden read
+source: this-main-commit
