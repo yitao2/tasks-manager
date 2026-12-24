@@ -1440,3 +1440,11 @@ Commit message：
 - 不返回邮箱、global roles、其他团队/项目关系、password_hash、auth_version、Session/Token 或初始密码。
 - 管理者目录“查看详情”调用 manager endpoint；管理员继续调用 admin endpoint；前端按当前 team_id 发起请求。
 - 当前 SHA 的跨团队、非直属下级、撤销权限、切换 Scope 竞态与 Chromium 测试尚未运行；已加入集中测试 backlog。
+
+
+### 10.73 2026-12-24 WBS 状态校准与 Session 轮换语义缺口
+
+- `/login`、`/change-password`、`/setup` 已接入页面和 API，主计划 UI WBS 不再将 login 标记为“目标路由/尚未接入”。生产 KDF 仍 fail closed，因此真实登录不开放。
+- Session 当前具备高熵 Token 签发、仅存 TokenHash、有限 30 天绝对有效期、撤销和 auth_version 失效语义。
+- 主线没有独立 Session rotation API，也没有冻结空闲超时/轮换触发条件。将该项保留为语义待定/待实现，不在测试计划中假设轮换已通过；需先由 Auth Spec 明确触发与并发线性化策略，再实现和测试。
+- 对应条目已加入认证集中验收 backlog。
