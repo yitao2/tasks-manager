@@ -215,6 +215,7 @@ RBAC 表结构已冻结采用方案 A，详见 `docs/ACCOUNT-D1-SCHEMA-DRAFT.md`
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
 | GET | `/api/admin/users` | `user:read:all` | 全公司用户列表 |
+| GET | `/api/admin/users/:id` | `user:read:all` | 查看单个账号资料、团队/项目成员关系和角色授予历史；不返回凭据或 Session |
 | GET | `/api/manager/users` | `user:read:team` | 当前负责人管理范围内的用户 |
 | POST | `/api/manager/users` | `user:create:direct_report` + 层级角色授予权限 | 在授权团队创建直属下一层级账号 |
 | POST | `/api/admin/users` | `user:create` | 系统管理员创建账号 |
@@ -340,3 +341,12 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 - 显式清除邮箱时 Worker 传 SQL NULL。长度保护条件已加入 `?4 IS NULL OR length(?4) <= 320`，否则 NULL 会使 WHERE 条件变为 UNKNOWN 并导致更新 0 行。
 - 回归同时覆盖缺省邮箱保留、NULL 清除、空字符串清除、邮箱唯一冲突、审计失败原子回滚；审计 `requested_fields` 的 JSON 标志继续转换为 numeric values，不包含 PII。
 - 当前 Worker 完整浏览器验收待 Run `51510673590`，不得把 Core SQL 回归单独视为完整 UI 通过。
+
+
+## 2026-12-24 管理员账号详情接口
+
+- 新增正式 Worker `GET /api/admin/users/{user_id}`，仅接受具有全局 `user:read:all` 的 BusinessApi Session。
+- 返回字段：登录名、显示名称、邮箱、账号状态、直属上级 ID、创建者 ID、创建时间、团队/项目成员关系及角色授予/撤销记录。
+- 明确不返回 password_hash、auth_version、Session/Token、KDF 参数或一次性初始密码；该详情接口不允许写入。
+- 账号目录仅对全局账号读取权限显示“查看详情”；管理员可展开查看，不把管理者的团队 Scope 读取权限升级为公司级详情权限。
+- API/页面已接线，当前 SHA 的 401/403/404、字段脱敏、D1 关联查询和浏览器旅程仍待集中验收。
