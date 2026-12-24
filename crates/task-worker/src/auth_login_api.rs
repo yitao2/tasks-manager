@@ -6,10 +6,6 @@ use topcoat::{
     context::Cx,
     router::{StatusCode, content::Json, route},
 };
-use worker::{
-    d1::D1Type,
-    send::{IntoSendFuture, SendWrapper},
-};
 use teamwork_identity_application::login::{
     LoginError, LoginNextAction, LoginRequest, LoginService, LoginRateLimitPolicy,
 };
@@ -83,12 +79,6 @@ fn map_login_error(error: LoginError) -> (StatusCode, &'static str) {
     }
 }
 
-#[derive(Deserialize)]
-struct LoginUserRow {
-    username: String,
-    display_name: String,
-}
-
 /// 使用 D1 共享限流、服务端密码验证端口和 Topcoat Session 签发执行登录。
 ///
 /// 在 Workers Free KDF 资源验证获批前，WorkerKdfGate 会 fail closed 并返回 503；
@@ -139,40 +129,6 @@ pub async fn login(
         }
     };
 
-    // Session 已由应用服务成功签发后才读取非敏感展示字段。
-    let user_id_value = result.user_id.to_string();
-    let user_id = D1Type::Text(user_id_value.as_str());
-    let db = match topcoat_cloudflare::env(cx).d1("DB") {
-        Ok(db) => SendWrapper::new(db),
-        Err(_) => {
-            let _ = topcoat::session::stop(cx).await;
-            return Ok(error_response(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "authentication_unavailable",
-            ));
-        }
-    };
-    let user = db
-        .prepare(
-            "SELECT username, display_name FROM users WHERE id = ?1 AND status IN ('active', 'pending') LIMIT 1",
-        )
-        .bind_refs([&user_id])
-        .map_err(|_| topcoat::Error::msg("读取登录后用户展示资料失败"))?
-        .first::<LoginUserRow>(None)
-        .into_send()
-        .await;
-
-    let user = match user {
-        Ok(Some(value)) => value,
-        Ok(None) | Err(_) => {
-            let _ = topcoat::session::stop(cx).await;
-            return Ok(error_response(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "authentication_unavailable",
-            ));
-        }
-    };
-
     let next_action = match result.next_action {
         LoginNextAction::Continue => "continue",
         LoginNextAction::ChangePassword => "change_password",
@@ -185,8 +141,8 @@ pub async fn login(
             error: None,
             user: Some(LoginUserView {
                 id: result.user_id,
-                username: user.username,
-                display_name: user.display_name,
+                username: result.username,
+                display_name: result.display_name,
             }),
             next_action: Some(next_action),
         }),
