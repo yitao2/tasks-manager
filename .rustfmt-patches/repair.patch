@@ -8,7 +8,7 @@ diff --git a/crates/identity-application/src/admin_bootstrap.rs b/crates/identit
 +use crate::account_creation::{CredentialIssueError, InitialCredentialIssuer};
  
  /// 首个管理员初始化仓储错误。
-@@ -165,6 +165,7 @@
+@@ -165,5 +165,6 @@
  #[cfg(test)]
  mod tests {
      use super::*;
