@@ -54,7 +54,7 @@ pub enum RoleManagementError {
     StorageUnavailable,
 }
 
-/// 只允许按资源范围授予普通成员角色；管理角色必须由系统管理员授予。
+/// 按经理→主管→组长→成员的层级规则授予团队角色；经理角色仅由系统管理员授予。
 pub struct RoleManagementService<A, R> {
     authorization_repository: A,
     role_repository: R,
@@ -157,14 +157,23 @@ fn authorize_role_change(
                 || authorization
                     .has_permission("role:assign:team_member", ResourceScope::Team(team_id))
         }
+        ("team_leader", ResourceScope::Team(team_id)) => {
+            is_system_admin
+                || authorization
+                    .has_permission("role:assign:team_leader", ResourceScope::Team(team_id))
+        }
+        ("team_supervisor", ResourceScope::Team(team_id)) => {
+            is_system_admin
+                || authorization
+                    .has_permission("role:assign:team_supervisor", ResourceScope::Team(team_id))
+        }
+        ("team_manager", ResourceScope::Team(_)) => is_system_admin,
         ("project_member", ResourceScope::Project(project_id)) => {
             is_system_admin
                 || authorization
                     .has_permission("project:manage_members", ResourceScope::Project(project_id))
         }
-        ("team_leader", ResourceScope::Team(_)) | ("project_leader", ResourceScope::Project(_)) => {
-            is_system_admin
-        }
+        ("project_leader", ResourceScope::Project(_)) => is_system_admin,
         _ => false,
     };
     if allowed {
@@ -262,6 +271,26 @@ mod tests {
         }
     }
 
+    fn supervisor_authorization() -> AuthorizationSnapshot {
+        AuthorizationSnapshot {
+            user_id: 2,
+            permissions: vec![ScopedPermission {
+                permission_key: "role:assign:team_leader".to_owned(),
+                scope: ResourceScope::Team(10),
+            }],
+        }
+    }
+
+    fn manager_authorization() -> AuthorizationSnapshot {
+        AuthorizationSnapshot {
+            user_id: 2,
+            permissions: vec![ScopedPermission {
+                permission_key: "role:assign:team_supervisor".to_owned(),
+                scope: ResourceScope::Team(10),
+            }],
+        }
+    }
+
     fn admin_authorization() -> AuthorizationSnapshot {
         AuthorizationSnapshot {
             user_id: 1,
@@ -311,6 +340,41 @@ mod tests {
     }
 
     #[test]
+    fn supervisor_and_manager_can_only_grant_the_next_management_level() {
+        let mut supervisor = RoleManagementService::new(
+            FakeAuthorizationRepository {
+                snapshot: supervisor_authorization(),
+                unavailable: false,
+            },
+            FakeRoleRepository::default(),
+        );
+        assert_eq!(
+            block_on(supervisor.grant(2, 7, "team_leader", ResourceScope::Team(10), 100)),
+            Ok(())
+        );
+        assert_eq!(
+            block_on(supervisor.grant(2, 7, "team_supervisor", ResourceScope::Team(10), 100)),
+            Err(RoleManagementError::Forbidden)
+        );
+
+        let mut manager = RoleManagementService::new(
+            FakeAuthorizationRepository {
+                snapshot: manager_authorization(),
+                unavailable: false,
+            },
+            FakeRoleRepository::default(),
+        );
+        assert_eq!(
+            block_on(manager.grant(2, 7, "team_supervisor", ResourceScope::Team(10), 100)),
+            Ok(())
+        );
+        assert_eq!(
+            block_on(manager.grant(2, 7, "team_manager", ResourceScope::Team(10), 100)),
+            Err(RoleManagementError::Forbidden)
+        );
+    }
+
+    #[test]
     fn project_leader_scope_and_system_admin_role_allowlist_are_enforced() {
         let project_leader = AuthorizationSnapshot {
             user_id: 9,
@@ -344,6 +408,10 @@ mod tests {
         );
         assert_eq!(
             block_on(admin.grant(1, 7, "team_leader", ResourceScope::Team(10), 100)),
+            Ok(())
+        );
+        assert_eq!(
+            block_on(admin.grant(1, 7, "team_manager", ResourceScope::Team(10), 100)),
             Ok(())
         );
         assert_eq!(

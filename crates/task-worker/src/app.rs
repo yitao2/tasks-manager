@@ -12,16 +12,67 @@ use topcoat::{
     view::{View, view},
 };
 use web_time::{SystemTime, UNIX_EPOCH};
+use worker::{
+    d1::D1Type,
+    send::{IntoSendFuture, SendWrapper},
+};
+
+/// Topcoat 产品页面与基础应用壳。
+#[path = "ui.rs"]
+pub mod ui;
+
+/// 系统管理员账号禁用与启用 API。
+#[path = "account_status_api.rs"]
+pub mod account_status_api;
+/// 个人、团队和项目统计 API 路由。
+#[path = "analytics_api.rs"]
+pub mod analytics_api;
+/// 审计查询、脱敏与导出 API 路由。
+#[path = "audit_api.rs"]
+pub mod audit_api;
+/// 受限、可测试的 CSV 编码器。
+#[path = "csv.rs"]
+pub mod csv;
+/// 站内通知 API 路由。
+#[path = "notification_api.rs"]
+pub mod notification_api;
+/// 团队、项目、成员目录和直属上级 API 路由。
+#[path = "organization_api.rs"]
+pub mod organization_api;
+/// 团队与项目资源创建、编辑、归档和恢复 API。
+#[path = "organization_resource_api.rs"]
+pub mod organization_resource_api;
+/// 团队与项目资源生命周期 D1 原子仓储。
+#[path = "organization_resource_repository.rs"]
+pub mod organization_resource_repository;
+/// 系统设置、备份状态和运维 Runbook API。
+#[path = "settings_api.rs"]
+pub mod settings_api;
+/// 任务状态、进度和列表查询 API 路由。
+#[path = "task_api.rs"]
+pub mod task_api;
+/// 任务详情、事件与进度历史 API 路由。
+#[path = "task_read_api.rs"]
+pub mod task_read_api;
+/// 公司账号和直属下级账号目录 API。
+#[path = "user_directory_api.rs"]
+pub mod user_directory_api;
 
 use crate::{
     authorization_repository::D1AuthorizationRepository,
-    identity_repository::authenticate_current_session, role_repository::D1RoleManagementRepository,
+    delegation_repository::D1DelegationRepository,
+    identity_repository::{D1SessionRepository, authenticate_current_session},
+    role_repository::D1RoleManagementRepository,
 };
 use teamwork_identity_application::{
-    authorization::AuthorizationRepository,
+    authorization::EffectiveAuthorizationRepository,
+    delegation_management::{DelegationManagementError, DelegationManagementService},
     role_management::{RoleManagementError, RoleManagementService},
+    session_lifecycle::SessionLifecycleService,
 };
-use teamwork_identity_domain::{SessionPurpose, authorization::ResourceScope};
+use teamwork_identity_domain::{
+    SessionPurpose, authorization::ResourceScope, delegation::EffectivePermissionSource,
+};
 
 /// 构建正式 TeamWork Worker 路由器。
 pub fn router(assets: AssetConfig) -> Router {
@@ -45,6 +96,187 @@ pub async fn health(cx: &Cx) -> Result<impl View> {
             <body><main><h1>"ok"</h1></main></body>
         </html>
     })
+}
+
+/// 当前已认证会话对应的非敏感账号信息。
+#[derive(Serialize)]
+pub struct CurrentSessionUser {
+    /// 用户 ID。
+    pub id: i64,
+    /// 登录用户名。
+    pub username: String,
+    /// 用户显示名称。
+    pub display_name: String,
+    /// 账号生命周期状态。
+    pub status: String,
+    /// 是否必须先完成密码修改。
+    pub force_password_reset: bool,
+}
+
+/// 当前会话状态响应。
+#[derive(Serialize)]
+pub struct CurrentSessionResponse {
+    /// 当前请求是否已认证。
+    pub ok: bool,
+    /// 稳定错误标识；成功时为空。
+    pub error: Option<&'static str>,
+    /// 当前用户的非敏感资料；未认证时为空。
+    pub user: Option<CurrentSessionUser>,
+    /// Session 到期时间，UTC Unix 毫秒；未认证时为空。
+    pub expires_at: Option<i64>,
+    /// 前端下一步动作：continue 或 change_password。
+    pub next_action: Option<&'static str>,
+}
+
+fn current_session_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<CurrentSessionResponse>) {
+    (
+        status,
+        Json(CurrentSessionResponse {
+            ok: false,
+            error: Some(error),
+            user: None,
+            expires_at: None,
+            next_action: None,
+        }),
+    )
+}
+#[derive(Deserialize)]
+struct CurrentSessionRow {
+    user_id: i64,
+    username: String,
+    display_name: String,
+    status: String,
+    force_password_reset: i64,
+    expires_at: i64,
+}
+
+/// 返回当前有效 Session 的非敏感账号状态，不暴露 Token、TokenHash 或授权明细。
+#[route(GET "/api/auth/session")]
+pub async fn current_session(cx: &Cx) -> Result<(StatusCode, Json<CurrentSessionResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::ChangePassword).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok(current_session_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(current_session_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+
+    let user_id_value = session.user_id.to_string();
+    let session_id_value = session.session_id.to_string();
+    let now_value = now_ms().to_string();
+    let user_id = D1Type::Text(user_id_value.as_str());
+    let session_id = D1Type::Text(session_id_value.as_str());
+    let now = D1Type::Text(now_value.as_str());
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok(current_session_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "identity_storage_unavailable",
+            ));
+        }
+    };
+    let statement = match db
+        .prepare(
+            "SELECT u.id AS user_id, u.username, u.display_name, u.status, u.force_password_reset, s.expires_at FROM users u JOIN sessions s ON s.user_id = u.id WHERE u.id = ? AND s.id = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND s.auth_version = u.auth_version AND u.status IN ('active', 'pending') LIMIT 1",
+        )
+        .bind_refs([&user_id, &session_id, &now])
+    {
+        Ok(statement) => statement,
+        Err(_) => {
+            return Ok(current_session_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "identity_storage_unavailable",
+            ));
+        }
+    };
+    let row = match statement.first::<CurrentSessionRow>(None).into_send().await {
+        Ok(row) => row,
+        Err(_) => {
+            return Ok(current_session_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "identity_storage_unavailable",
+            ));
+        }
+    };
+    let Some(row) = row else {
+        return Ok(current_session_error(
+            StatusCode::UNAUTHORIZED,
+            "unauthenticated",
+        ));
+    };
+    let force_password_reset = row.force_password_reset != 0;
+    let next_action = if row.status == "pending" || force_password_reset {
+        "change_password"
+    } else if row.status == "active" {
+        "continue"
+    } else {
+        return Ok(current_session_error(
+            StatusCode::UNAUTHORIZED,
+            "unauthenticated",
+        ));
+    };
+
+    Ok((
+        StatusCode::OK,
+        Json(CurrentSessionResponse {
+            ok: true,
+            error: None,
+            user: Some(CurrentSessionUser {
+                id: row.user_id,
+                username: row.username,
+                display_name: row.display_name,
+                status: row.status,
+                force_password_reset,
+            }),
+            expires_at: Some(row.expires_at),
+            next_action: Some(next_action),
+        }),
+    ))
+}
+
+/// 登出当前 Session；无效或缺失的 Session 也按幂等成功处理。
+///
+/// 认证用途采用 ChangePassword，确保 pending/首次改密账号也可以安全退出。
+/// D1 撤销与审计成功后才清理浏览器 Cookie；D1 不可用时返回 503，不仅清除本地 Cookie。
+#[route(POST "/api/auth/logout")]
+pub async fn logout_current_session(cx: &Cx) -> Result<(StatusCode, Json<ApiResponse>)> {
+    match authenticate_current_session(cx, SessionPurpose::ChangePassword).await {
+        Ok(Some(session)) => {
+            let service = SessionLifecycleService::new(D1SessionRepository::new(cx));
+            if service
+                .revoke_current(session.user_id, session.session_id, now_ms())
+                .await
+                .is_err()
+            {
+                return Ok(api_error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "session_revocation_unavailable",
+                ));
+            }
+        }
+        Ok(None) => {}
+        Err(_) => {
+            return Ok(api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    }
+
+    topcoat::session::stop(cx).await?;
+    Ok(api_success())
 }
 
 /// 团队/项目角色授予或撤销请求。
@@ -78,6 +310,10 @@ pub struct PermissionView {
     pub scope_type: &'static str,
     /// 团队或项目 ID；全局权限为空。
     pub scope_id: Option<i64>,
+    /// 权限来源：direct 或 delegated。
+    pub source: &'static str,
+    /// 代理授予该权限的管理者 ID；直接权限为空。
+    pub delegator_id: Option<i64>,
 }
 
 /// 当前用户的有效权限列表。
@@ -210,7 +446,7 @@ pub async fn my_permissions(cx: &Cx) -> Result<(StatusCode, Json<PermissionList>
         }
     };
     let snapshot = match D1AuthorizationRepository::new(cx)
-        .load_authorization(session.user_id)
+        .load_effective_authorization(session.user_id)
         .await
     {
         Ok(snapshot) => snapshot,
@@ -232,10 +468,18 @@ pub async fn my_permissions(cx: &Cx) -> Result<(StatusCode, Json<PermissionList>
                 ResourceScope::Team(id) => ("team", Some(id)),
                 ResourceScope::Project(id) => ("project", Some(id)),
             };
+            let (source, delegator_id) = match permission.source {
+                EffectivePermissionSource::Direct => ("direct", None),
+                EffectivePermissionSource::Delegated { delegator_id } => {
+                    ("delegated", Some(delegator_id))
+                }
+            };
             PermissionView {
                 permission_key: permission.permission_key,
                 scope_type,
                 scope_id,
+                source,
+                delegator_id,
             }
         })
         .collect();
@@ -258,6 +502,287 @@ pub async fn revoke_role(
     Json(input): Json<RoleChangeRequest>,
 ) -> Result<(StatusCode, Json<ApiResponse>)> {
     change_role(cx, input, true).await
+}
+
+/// 单条代理授权记录的 API 视图。
+#[derive(Serialize)]
+pub struct DelegationView {
+    /// 代理授权记录 ID。
+    pub id: i64,
+    /// 被代理的管理者 ID。
+    pub delegator_id: i64,
+    /// 获得临时权限的代理人 ID。
+    pub delegatee_id: i64,
+    /// 被委派的权限标识。
+    pub permission_key: String,
+    /// 资源范围类型。
+    pub scope_type: &'static str,
+    /// 资源范围 ID。
+    pub scope_id: i64,
+    /// 生效时间，UTC Unix 毫秒。
+    pub starts_at: i64,
+    /// 到期时间，UTC Unix 毫秒。
+    pub expires_at: i64,
+    /// 撤销时间；未撤销时为空。
+    pub revoked_at: Option<i64>,
+    /// 创建时间，UTC Unix 毫秒。
+    pub created_at: i64,
+    /// 当前 Session 用户是否为该授权的被代理人（可撤销方）。
+    pub can_revoke: bool,
+    /// 当前时刻是否有效。
+    pub is_active: bool,
+}
+
+/// 当前用户参与的代理授权记录列表。
+#[derive(Serialize)]
+pub struct DelegationListResponse {
+    /// 当前用户作为被代理人或代理人的记录。
+    pub delegations: Vec<DelegationView>,
+}
+
+/// 列出当前用户作为被代理人或代理人的授权记录。
+#[route(GET "/api/delegations")]
+pub async fn list_delegations(cx: &Cx) -> Result<(StatusCode, Json<DelegationListResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok((
+                StatusCode::UNAUTHORIZED,
+                Json(DelegationListResponse {
+                    delegations: Vec::new(),
+                }),
+            ));
+        }
+        Err(_) => {
+            return Ok((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(DelegationListResponse {
+                    delegations: Vec::new(),
+                }),
+            ));
+        }
+    };
+
+    let service = DelegationManagementService::new(
+        D1AuthorizationRepository::new(cx),
+        D1DelegationRepository::new(cx),
+    );
+    match service.list(session.user_id).await {
+        Ok(records) => {
+            let now = now_ms();
+            let delegations = records
+                .into_iter()
+                .map(|record| {
+                    let (scope_type, scope_id) = match record.scope {
+                        ResourceScope::Team(id) => ("team", id),
+                        ResourceScope::Project(id) => ("project", id),
+                        ResourceScope::Global => ("global", 0),
+                    };
+                    DelegationView {
+                        id: record.id,
+                        delegator_id: record.delegator_id,
+                        delegatee_id: record.delegatee_id,
+                        permission_key: record.permission_key,
+                        scope_type,
+                        scope_id,
+                        starts_at: record.starts_at,
+                        expires_at: record.expires_at,
+                        revoked_at: record.revoked_at,
+                        created_at: record.created_at,
+                        can_revoke: session.user_id == record.delegator_id,
+                        is_active: record.revoked_at.is_none()
+                            && record.starts_at <= now
+                            && now < record.expires_at,
+                    }
+                })
+                .collect();
+            Ok((StatusCode::OK, Json(DelegationListResponse { delegations })))
+        }
+        Err(DelegationManagementError::InvalidIdentifier) => Ok((
+            StatusCode::BAD_REQUEST,
+            Json(DelegationListResponse {
+                delegations: Vec::new(),
+            }),
+        )),
+        Err(_) => Ok((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(DelegationListResponse {
+                delegations: Vec::new(),
+            }),
+        )),
+    }
+}
+
+/// 创建限时权限代理的请求体。
+#[derive(Deserialize)]
+pub struct CreateDelegationRequest {
+    /// 获得临时权限的代理人用户 ID。
+    pub delegatee_id: i64,
+    /// 被委派的权限稳定标识。
+    pub permission_key: String,
+    /// 资源范围类型：team 或 project。
+    pub scope_type: String,
+    /// 资源范围 ID。
+    pub scope_id: i64,
+    /// 权限开始生效时间，UTC Unix 毫秒。
+    pub starts_at: i64,
+    /// 权限到期时间，UTC Unix 毫秒。
+    pub expires_at: i64,
+}
+
+/// 撤销限时权限代理的请求体。
+#[derive(Deserialize)]
+pub struct RevokeDelegationRequest {
+    /// 待撤销的代理授权 ID。
+    pub delegation_id: i64,
+}
+
+/// 代理授权创建结果。
+#[derive(Serialize)]
+pub struct DelegationApiResponse {
+    /// 操作是否成功。
+    pub ok: bool,
+    /// 稳定错误标识；成功时为空。
+    pub error: Option<&'static str>,
+    /// 创建成功时返回的代理授权 ID。
+    pub delegation_id: Option<i64>,
+}
+
+fn delegation_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<DelegationApiResponse>) {
+    (
+        status,
+        Json(DelegationApiResponse {
+            ok: false,
+            error: Some(error),
+            delegation_id: None,
+        }),
+    )
+}
+
+/// 创建限时权限代理；代理人不能通过请求体改变权限范围或被代理人身份。
+#[route(POST "/api/delegations")]
+pub async fn create_delegation(
+    cx: &Cx,
+    Json(input): Json<CreateDelegationRequest>,
+) -> Result<(StatusCode, Json<DelegationApiResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok(delegation_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(delegation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    let scope = match input.scope_type.as_str() {
+        "team" => ResourceScope::Team(input.scope_id),
+        "project" => ResourceScope::Project(input.scope_id),
+        _ => return Ok(delegation_error(StatusCode::BAD_REQUEST, "invalid_scope")),
+    };
+    let mut service = DelegationManagementService::new(
+        D1AuthorizationRepository::new(cx),
+        D1DelegationRepository::new(cx),
+    );
+    let command = teamwork_identity_domain::delegation::CreateDelegationCommand {
+        delegator_id: session.user_id,
+        delegatee_id: input.delegatee_id,
+        permission_key: input.permission_key,
+        scope,
+        starts_at: input.starts_at,
+        expires_at: input.expires_at,
+    };
+    match service.create(command, now_ms()).await {
+        Ok(id) => Ok((
+            StatusCode::CREATED,
+            Json(DelegationApiResponse {
+                ok: true,
+                error: None,
+                delegation_id: Some(id),
+            }),
+        )),
+        Err(
+            DelegationManagementError::InvalidIdentifier | DelegationManagementError::Forbidden(_),
+        ) => Ok(delegation_error(
+            StatusCode::FORBIDDEN,
+            "delegation_not_allowed",
+        )),
+        Err(DelegationManagementError::Conflict) => Ok(delegation_error(
+            StatusCode::CONFLICT,
+            "delegation_conflict",
+        )),
+        Err(
+            DelegationManagementError::AuthorizationUnavailable
+            | DelegationManagementError::StorageUnavailable,
+        ) => Ok(delegation_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "delegation_unavailable",
+        )),
+    }
+}
+
+/// 撤销自己创建的代理授权，或由系统管理员执行撤销。
+#[route(POST "/api/delegations/revoke")]
+pub async fn revoke_delegation(
+    cx: &Cx,
+    Json(input): Json<RevokeDelegationRequest>,
+) -> Result<(StatusCode, Json<DelegationApiResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok(delegation_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(delegation_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    let mut service = DelegationManagementService::new(
+        D1AuthorizationRepository::new(cx),
+        D1DelegationRepository::new(cx),
+    );
+    match service
+        .revoke(session.user_id, input.delegation_id, now_ms())
+        .await
+    {
+        Ok(()) => Ok((
+            StatusCode::OK,
+            Json(DelegationApiResponse {
+                ok: true,
+                error: None,
+                delegation_id: Some(input.delegation_id),
+            }),
+        )),
+        Err(DelegationManagementError::InvalidIdentifier) => Ok(delegation_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_delegation_id",
+        )),
+        Err(DelegationManagementError::Conflict) => Ok(delegation_error(
+            StatusCode::FORBIDDEN,
+            "delegation_revoke_denied",
+        )),
+        Err(
+            DelegationManagementError::AuthorizationUnavailable
+            | DelegationManagementError::StorageUnavailable
+            | DelegationManagementError::Forbidden(_),
+        ) => Ok(delegation_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "delegation_unavailable",
+        )),
+    }
 }
 
 /// 任务创建请求体。
@@ -439,3 +964,6 @@ pub async fn create_task(
         }),
     ))
 }
+/// 系统管理员账号资料更新 API。
+#[path = "account_profile_api.rs"]
+pub mod account_profile_api;

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.98.1"
 publish = false
+license-file = "../../LICENSE"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -19,11 +20,6 @@ teamwork-task-domain = { path = "../../crates/task-domain" }
 teamwork-identity-application = { path = "../../crates/identity-application" }
 teamwork-identity-domain = { path = "../../crates/identity-domain" }
 web-time = "1"
-
-[features]
-default = []
-# 仅供隔离测试使用；生产构建不得启用此功能。
-poc-session-tests = []
 
 [workspace]
 resolver = "2"

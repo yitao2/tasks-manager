@@ -170,6 +170,7 @@ fn task_event(
         id: created_at,
         task_id,
         actor_id: 1,
+        delegator_id: None,
         event_type,
         field_name: None,
         old_value: None,

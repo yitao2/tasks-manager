@@ -11,11 +11,32 @@ use teamwork_task_domain::{
     derive_task_events, validate_progress, validate_transition,
 };
 
+/// 根据全局、团队和项目范围的有效授权判断是否允许重新打开任务。
+///
+/// 团队范围授权覆盖该团队内的项目任务；项目范围授权必须同时满足团队与项目成员关系。
+pub fn can_reopen_task_with_scoped_permissions(
+    is_system_admin: bool,
+    is_active_team_member: bool,
+    is_active_project_member: bool,
+    is_project_task: bool,
+    has_team_scope_permission: bool,
+    has_project_scope_permission: bool,
+) -> bool {
+    is_system_admin
+        || (is_active_team_member && has_team_scope_permission)
+        || (is_project_task
+            && is_active_team_member
+            && is_active_project_member
+            && has_project_scope_permission)
+}
+
 /// 状态变更授权结果。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StatusChangeGrant {
     /// 是否具有重新打开已完成或已取消任务的专门权限。
     pub can_reopen: bool,
+    /// 代理执行该状态变更时对应的被代理管理者 ID。
+    pub delegator_id: Option<i64>,
 }
 
 /// 任务状态变更请求。
@@ -104,7 +125,7 @@ pub trait TaskPolicy {
         &self,
         actor_id: i64,
         task: &Task,
-    ) -> Result<(), TaskPolicyError>;
+    ) -> Result<Option<i64>, TaskPolicyError>;
 
     /// 检查操作者是否可以将任务变更为目标状态。
     async fn authorize_status_change(
@@ -192,7 +213,8 @@ where
             .await
             .map_err(map_repository_error)?
             .ok_or(TaskApplicationError::NotFound)?;
-        self.policy
+        let delegator_id = self
+            .policy
             .authorize_progress_update(actor_id, &before)
             .await
             .map_err(map_policy_error)?;
@@ -231,8 +253,11 @@ where
                 .map(str::to_owned),
             created_at: now_ms,
         };
-        let events = derive_task_events(&before, &after, actor_id, now_ms, false, None)
+        let mut events = derive_task_events(&before, &after, actor_id, now_ms, false, None)
             .map_err(|_| TaskApplicationError::InvalidIdentifier)?;
+        for event in &mut events {
+            event.delegator_id = delegator_id;
+        }
 
         self.repository
             .commit_progress_update(request.expected_version, after, update, events)
@@ -318,7 +343,7 @@ where
             false
         };
 
-        let events = derive_task_events(
+        let mut events = derive_task_events(
             &before,
             &after,
             actor_id,
@@ -327,6 +352,9 @@ where
             request.reason,
         )
         .map_err(|_| TaskApplicationError::InvalidIdentifier)?;
+        for event in &mut events {
+            event.delegator_id = grant.delegator_id;
+        }
 
         self.repository
             .commit_status_change(request.expected_version, after, events)
@@ -357,6 +385,7 @@ mod tests {
     use super::{
         StatusChangeGrant, StatusChangeRequest, TaskApplicationError, TaskApplicationService,
         TaskPolicy, TaskPolicyError, TaskProgressRepository, TaskRepository, TaskRepositoryError,
+        can_reopen_task_with_scoped_permissions,
     };
     use teamwork_task_domain::{
         Task, TaskEventDraft, TaskEventType, TaskPriority, TaskSource, TaskStatus, TaskUpdateDraft,
@@ -373,8 +402,8 @@ mod tests {
             &self,
             _actor_id: i64,
             _task: &Task,
-        ) -> Result<(), TaskPolicyError> {
-            self.grant.map(|_| ())
+        ) -> Result<Option<i64>, TaskPolicyError> {
+            self.grant.map(|grant| grant.delegator_id)
         }
 
         async fn authorize_status_change(
@@ -517,10 +546,69 @@ mod tests {
     }
 
     #[test]
+    fn delegated_task_updates_keep_the_delegator_in_the_event() {
+        let mut progress_service = service(
+            task(TaskStatus::InProgress, 30),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: Some(9),
+            }),
+        );
+        block_on(progress_service.update_progress(
+            7,
+            super::ProgressUpdateRequest {
+                task_id: 7,
+                expected_version: 3,
+                progress: 40,
+                content: "代理更新进度",
+                blocker: None,
+                next_step: None,
+            },
+            600,
+        ))
+        .unwrap();
+        let progress_events = &progress_service
+            .repository
+            .progress_committed
+            .as_ref()
+            .unwrap()
+            .3;
+        assert!(
+            progress_events
+                .iter()
+                .all(|event| event.delegator_id == Some(9))
+        );
+
+        let mut status_service = service(
+            task(TaskStatus::InProgress, 30),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: Some(9),
+            }),
+        );
+        run_change_status(
+            &mut status_service,
+            7,
+            request(TaskStatus::Blocked, Some("代理阻塞")),
+            700,
+        )
+        .unwrap();
+        let status_events = &status_service.repository.committed.as_ref().unwrap().2;
+        assert!(
+            status_events
+                .iter()
+                .all(|event| event.delegator_id == Some(9))
+        );
+    }
+
+    #[test]
     fn progress_update_validates_authorization_content_and_domain_invariants() {
         let mut progress_service = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
         );
         let updated = block_on(progress_service.update_progress(
             1,
@@ -552,7 +640,10 @@ mod tests {
 
         let mut empty = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
         );
         assert_eq!(
             block_on(empty.update_progress(
@@ -572,7 +663,10 @@ mod tests {
 
         let mut todo = service(
             task(TaskStatus::Todo, 0),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
         );
         assert_eq!(
             block_on(todo.update_progress(
@@ -597,7 +691,10 @@ mod tests {
     fn status_change_commits_task_and_events_with_expected_version() {
         let mut service = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
         );
 
         let updated = run_change_status(&mut service, 1, request(TaskStatus::Blocked, None), 500)
@@ -624,7 +721,10 @@ mod tests {
     fn blocked_to_cancelled_records_unblock_before_cancelled_event() {
         let mut service = service(
             task(TaskStatus::Blocked, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
         );
 
         run_change_status(&mut service, 1, request(TaskStatus::Cancelled, None), 500)
@@ -648,7 +748,10 @@ mod tests {
     fn done_requires_full_progress_before_commit() {
         let mut service = service(
             task(TaskStatus::InProgress, 80),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
         );
 
         assert_eq!(
@@ -664,7 +767,10 @@ mod tests {
     fn reopen_requires_authorization_and_reason() {
         let mut denied = service(
             task(TaskStatus::Done, 100),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
         );
         assert_eq!(
             run_change_status(
@@ -681,7 +787,10 @@ mod tests {
 
         let mut missing_reason = service(
             task(TaskStatus::Done, 100),
-            Ok(StatusChangeGrant { can_reopen: true }),
+            Ok(StatusChangeGrant {
+                can_reopen: true,
+                delegator_id: None,
+            }),
         );
         assert_eq!(
             run_change_status(
@@ -698,10 +807,50 @@ mod tests {
     }
 
     #[test]
+    fn team_scope_reopen_permission_covers_project_tasks_in_the_same_team() {
+        assert!(can_reopen_task_with_scoped_permissions(
+            false, true, false, true, true, false
+        ));
+    }
+
+    #[test]
+    fn project_scope_reopen_requires_active_team_and_project_membership() {
+        assert!(can_reopen_task_with_scoped_permissions(
+            false, true, true, true, false, true
+        ));
+        assert!(!can_reopen_task_with_scoped_permissions(
+            false, true, false, true, false, true
+        ));
+        assert!(!can_reopen_task_with_scoped_permissions(
+            false, false, true, true, false, true
+        ));
+    }
+
+    #[test]
+    fn team_scope_reopen_permission_cannot_cross_team_membership() {
+        assert!(!can_reopen_task_with_scoped_permissions(
+            false, false, true, true, true, false
+        ));
+    }
+
+    #[test]
+    fn system_admin_can_reopen_without_resource_membership() {
+        assert!(can_reopen_task_with_scoped_permissions(
+            true, false, false, true, false, false
+        ));
+    }
+
+    #[test]
     fn cancelled_reopen_resets_progress_and_records_progress_event() {
         let mut cancelled = task(TaskStatus::Cancelled, 65);
         cancelled.requires_review = true;
-        let mut service = service(cancelled, Ok(StatusChangeGrant { can_reopen: true }));
+        let mut service = service(
+            cancelled,
+            Ok(StatusChangeGrant {
+                can_reopen: true,
+                delegator_id: None,
+            }),
+        );
 
         let updated = run_change_status(
             &mut service,
@@ -769,7 +918,10 @@ mod tests {
                 progress_committed: None,
             },
             FakePolicy {
-                grant: Ok(StatusChangeGrant { can_reopen: false }),
+                grant: Ok(StatusChangeGrant {
+                    can_reopen: false,
+                    delegator_id: None,
+                }),
             },
         );
 
@@ -793,7 +945,10 @@ mod tests {
                 progress_committed: None,
             },
             FakePolicy {
-                grant: Ok(StatusChangeGrant { can_reopen: false }),
+                grant: Ok(StatusChangeGrant {
+                    can_reopen: false,
+                    delegator_id: None,
+                }),
             },
         );
 
@@ -808,7 +963,10 @@ mod tests {
     fn optimistic_lock_conflict_is_returned_without_success() {
         let mut service = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
         );
         service.repository.commit_error = Some(TaskRepositoryError::Conflict);
 
@@ -823,7 +981,10 @@ mod tests {
     fn stale_version_is_rejected_before_authorization_or_commit() {
         let mut service = service(
             task(TaskStatus::InProgress, 30),
-            Ok(StatusChangeGrant { can_reopen: false }),
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
         );
         let mut stale_request = request(TaskStatus::Blocked, None);
         stale_request.expected_version = 2;
@@ -839,7 +1000,13 @@ mod tests {
     fn archived_task_cannot_be_changed() {
         let mut archived = task(TaskStatus::InProgress, 30);
         archived.archived_at = Some(200);
-        let mut service = service(archived, Ok(StatusChangeGrant { can_reopen: false }));
+        let mut service = service(
+            archived,
+            Ok(StatusChangeGrant {
+                can_reopen: false,
+                delegator_id: None,
+            }),
+        );
 
         assert_eq!(
             run_change_status(&mut service, 1, request(TaskStatus::Blocked, None), 500),
@@ -861,7 +1028,10 @@ mod tests {
                 progress_committed: None,
             },
             FakePolicy {
-                grant: Ok(StatusChangeGrant { can_reopen: false }),
+                grant: Ok(StatusChangeGrant {
+                    can_reopen: false,
+                    delegator_id: None,
+                }),
             },
         );
 

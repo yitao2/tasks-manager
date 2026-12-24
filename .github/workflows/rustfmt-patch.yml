@@ -1,0 +1,160 @@
+name: Rustfmt patch handoff
+
+on:
+  push:
+    branches: [feature/task-lifecycle-api]
+    paths:
+      - ".rustfmt-patches/*.patch"
+      - ".rustfmt-patches/commit-message.txt"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: rustfmt-patch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  format-and-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+          components: rustfmt
+
+      - name: Apply Rust-only patch, format, and amend the input commit
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          target_branch="feature/task-lifecycle-api"
+          if [[ "${GITHUB_REF_NAME}" != "${target_branch}" ]]; then
+            echo "Unexpected target branch: ${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+
+          mapfile -t input_paths < <(git diff-tree --no-commit-id --name-only -r "${GITHUB_SHA}")
+          if (( ${#input_paths[@]} == 0 )); then
+            echo "The input commit contains no files." >&2
+            exit 1
+          fi
+          for path in "${input_paths[@]}"; do
+            case "${path}" in
+              .rustfmt-patches/*.patch|.rustfmt-patches/commit-message.txt) ;;
+              *)
+                echo "Only .rustfmt-patches inputs are allowed: ${path}" >&2
+                exit 1
+                ;;
+            esac
+          done
+
+          message_file=".rustfmt-patches/commit-message.txt"
+          if [[ ! -s "${message_file}" ]]; then
+            echo "Missing commit message." >&2
+            exit 1
+          fi
+          commit_message="$(cat "${message_file}")"
+          if [[ "${commit_message}" == *$'\n'* ]] || [[ ! "${commit_message}" =~ ^(feat|fix|refactor|perf|test|docs|style|chore):[[:space:]].{1,120}$ ]]; then
+            echo "Invalid Conventional Commit message." >&2
+            exit 1
+          fi
+
+          shopt -s nullglob
+          patches=(.rustfmt-patches/*.patch)
+          if (( ${#patches[@]} == 0 )); then
+            echo "No Rust source patch found." >&2
+            exit 1
+          fi
+
+          for patch in "${patches[@]}"; do
+            if grep -q '^GIT binary patch' "${patch}"; then
+              echo "Binary patches are not accepted." >&2
+              exit 1
+            fi
+            mapfile -t headers < <(grep -E '^(---|[+][+][+]) ' "${patch}" || true)
+            if (( ${#headers[@]} == 0 )); then
+              echo "Patch has no file headers: ${patch}" >&2
+              exit 1
+            fi
+            for header in "${headers[@]}"; do
+              if [[ "${header}" == *"/../"* || "${header}" == *"../"* ]]; then
+                echo "Patch paths may not contain parent-directory segments: ${header}" >&2
+                exit 1
+              fi
+              case "${header}" in
+                "--- /dev/null"|"+++ /dev/null") ;;
+                "--- a/crates/"*.rs|"+++ b/crates/"*.rs) ;;
+                *)
+                  echo "Rustfmt handoff only accepts crates/**/*.rs: ${header}" >&2
+                  exit 1
+                  ;;
+              esac
+            done
+            git apply --check "${patch}"
+            git apply "${patch}"
+          done
+
+          mapfile -t rust_files < <(
+            {
+              git diff --name-only --diff-filter=ACMRT
+              git ls-files --others --exclude-standard
+            } | sort -u | grep -E '^crates/.+[.]rs$' || true
+          )
+          if (( ${#rust_files[@]} == 0 )); then
+            echo "Patch did not change any Rust source files." >&2
+            exit 1
+          fi
+
+          while IFS= read -r status_line; do
+            [[ -z "${status_line}" ]] && continue
+            path="${status_line:3}"
+            case "${path}" in
+              crates/*.rs|.rustfmt-patches/*) ;;
+              *)
+                echo "Patch changed a forbidden path: ${path}" >&2
+                exit 1
+                ;;
+            esac
+          done < <(git status --short)
+
+          rustfmt --edition 2024 "${rust_files[@]}"
+          cargo fmt --all -- --check
+
+          rm -rf .rustfmt-patches
+          git add -A -- crates .rustfmt-patches
+
+          mapfile -t staged_paths < <(git diff --cached --name-only)
+          found_rust=false
+          for path in "${staged_paths[@]}"; do
+            case "${path}" in
+              crates/*.rs) found_rust=true ;;
+              .rustfmt-patches/*) ;;
+              *)
+                echo "Refusing to stage a non-Rust source file: ${path}" >&2
+                exit 1
+                ;;
+            esac
+          done
+          if [[ "${found_rust}" != true ]]; then
+            echo "No Rust source file was staged." >&2
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --amend -m "${commit_message}"
+          git push --force-with-lease="refs/heads/${target_branch}:${GITHUB_SHA}" origin "HEAD:refs/heads/${target_branch}"
+
+      - name: Dispatch Product Core and Worker checks for the formatted SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run product-core.yml --ref feature/task-lifecycle-api
+          gh workflow run worker-product-check.yml --ref feature/task-lifecycle-api

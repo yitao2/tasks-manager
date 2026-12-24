@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-18
-> 状态：产品规则已冻结；代理授权与管理角色授予待实现
+> 状态：多层级角色、角色授予/撤销与代理授权已实现；当前 Worker 浏览器验收通过（Run 50787088635）
 > 适用范围：单公司内部，20–100 名用户，Cloudflare Workers + D1
 
 ## 1. 目标
@@ -41,15 +41,16 @@
 - 代理权限不得超过被代理人在相同 scope 下当前有效的可委派权限。
 - 代理不能转授、不能授予永久角色、不能执行系统管理员专属操作。
 - 到期或撤销立即失效；每次授权判断均校验有效期和当前用户状态。
-- 被代理人失去对应永久权限或成员资格时，代理授权随之失效。
+- 被代理人或代理执行者失去对应 Scope 的永久权限/成员资格时，相关代理记录必须永久撤销并保留事件；不能只依赖查询时过滤，否则其重新加入后可能重新生效。成员移除与级联撤销规则见 `ORGANIZATION-MEMBERSHIP-MANAGEMENT-SPEC.md`。
 - 代理执行的审计事件必须记录实际操作者与被代理主体。
 - 不自动向代理人发送其无权查看的任务或账号数据；代理权限必须经过资源 scope 过滤。
 
 ## 5. 任务 reopen 权限
 
 - 全局系统管理员拥有跨资源 reopen 能力。
-- 团队任务：要求当前用户在任务团队 scope 下拥有 `task:reopen`。
-- 项目任务：要求当前用户在项目 scope 下拥有 `task:reopen:project`。
+- 团队 scope 的 `task:reopen` 可重新打开该团队内的任务，包括归属该团队的项目任务；要求当前用户仍是该团队有效成员。
+- 项目 scope 的 `task:reopen:project` 可重新打开该项目内的任务；要求当前用户同时是团队和项目有效成员。
+- 两种授权同时存在时，优先记录更具体的 project scope 代理来源；团队 scope 权限不能跨团队使用。
 - 代理人只有在代理授权明确包含对应 reopen permission 且 scope 匹配时才可执行。
 - 所有路径仍须校验用户 active、资源 active、成员关系有效、任务状态允许 reopen。
 - 缺少权限时 fail closed；不得只检查角色名称或 manager_id。
@@ -78,3 +79,17 @@
 6. 完成 D1 Batch 原子性、撤销/过期并发和跨 scope 安全验收。
 
 远程 D1 migration、部署和公网开放仍受单独授权门禁约束。
+
+
+## 8.1 代理授权来源唯一性补充
+
+同一代理人、同一资源范围、同一权限在任意时间窗口内只允许一条未撤销的有效授权记录；即使两名不同管理者试图在重叠窗口委派相同权限，也必须拒绝。这样可以保证一次代理操作只有一个明确的 delegator 来源，任务事件审计不会因多条相同权限来源而出现不确定归属。前一授权到期后允许续期，历史记录保留。
+
+
+## 9. 当前验收状态（2026-12-22）
+
+- 多层级角色（team_manager → team_supervisor → team_leader → team_member）的授予/撤销、直属下级约束和越权拒绝已在 Product Worker Run 50787088635 的真实 Chromium + 本地 D1 Session smoke 通过。
+- Team/Project Scope 代理权限来源快照、代理撤销后有效权限立即失效、代理事件 actor/delegator/delegatee 记录通过同一 Worker smoke。
+- 任务 reopen 的 Team/Project Scope 权限、原因、事件和站内通知浏览器旅程通过。
+- 以上属于本地 Wrangler/合成账号验收，不等于生产登录、Workers Free KDF 或远程部署。
+- 团队/项目资源本身 CRUD 与 archive/restore 尚未实现，转由 ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md / BLK-033 跟踪；不能与本 Spec 已完成的成员/角色/代理能力混为一谈。

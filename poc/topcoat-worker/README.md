@@ -26,7 +26,7 @@
 - D1 SQL 导出、恢复到独立本地数据库和逐表数据比对。
 - Rust 格式检查与 Clippy。
 
-Session 测试通过模拟用户 ID 建立测试会话，仅用于验证会话生命周期与数据隔离。它不包含真实账号凭据校验，不能作为生产登录入口。
+Session 测试通过模拟用户 ID 建立测试会话，仅用于验证会话生命周期与数据隔离。测试路由采用独立编译期 cfg：只有在本地 POC CI 的构建、Clippy 和 Wrangler smoke 步骤显式设置 `TEAMWORK_POC_SESSION_TESTS=1` 时才编译；Phase 0 部署 job 不设置该标记，因此远程 POC Worker 构建不包含模拟身份路由。它不包含真实账号凭据校验，不能作为生产登录入口。
 
 ## 本地运行
 
@@ -94,6 +94,7 @@ CI 在本地 Wrangler 环境执行：
 6. 创建两个独立 Session，验证 Cookie 隔离和用户数据隔离。
 7. 验证 Token 轮换后旧 Token 失效、新 Token 有效。
 8. 验证退出撤销与过期会话拒绝访问。
+- 先使用有效 Session B 访问 GET `/test/session` 并断言用户身份，再将对应本地 D1 Session 的过期时间置零；随后对同一路由重放旧 Cookie，要求响应不再包含该用户身份。这样不引入与过期 Session 验收无关的额外路由探针。
 9. 验证两个 Session 的交错并发请求不会串用用户身份。
 10. 使用同一旧 Cookie 发起 20 路并发 Token 轮换，验证最多一个请求成功。
 11. 使用 Playwright Chromium 验证真实浏览器表单交互、Cookie 属性和 Session 用户隔离。

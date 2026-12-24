@@ -1,7 +1,8 @@
 -- Authorization-scoped task list query.
 -- Bind order: 1 actor_id, 2 team_id, 3 project_id, 4 assignee_id,
--- 5 status, 6 cursor_updated_at, 7 cursor_id, 8 limit.
--- The caller must validate paired cursor values.
+-- 5 mine_only, 6 status, 7 priority, 8 cursor_updated_at, 9 cursor_id, 10 limit,
+-- 11 due_date_from, 12 due_date_to.
+-- The caller must validate paired cursor values, due-date boundaries and the mine_only integer flag.
 SELECT t.id, t.task_no, t.title, t.team_id, t.project_id, t.creator_id,
        t.assignee_id, t.status, t.priority, t.progress, t.due_date,
        t.updated_at, t.version
@@ -14,7 +15,9 @@ WHERE t.archived_at IS NULL
   AND (?2 IS NULL OR t.team_id = ?2)
   AND (?3 IS NULL OR t.project_id = ?3)
   AND (?4 IS NULL OR t.assignee_id = ?4)
-  AND (?5 IS NULL OR t.status = ?5)
+  AND (?5 = 0 OR t.assignee_id = ?1 OR t.creator_id = ?1)
+  AND (?6 IS NULL OR t.status = ?6)
+  AND (?7 IS NULL OR t.priority = ?7)
   AND (
       EXISTS (
           SELECT 1
@@ -76,13 +79,15 @@ WHERE t.archived_at IS NULL
       )
   )
   AND (
-      ?6 IS NULL
-      OR t.updated_at < ?6
-      OR (t.updated_at = ?6 AND t.id < ?7)
+      ?8 IS NULL
+      OR t.updated_at < ?8
+      OR (t.updated_at = ?8 AND t.id < ?9)
   )
+  AND (?11 IS NULL OR t.due_date >= ?11)
+  AND (?12 IS NULL OR t.due_date <= ?12)
 ORDER BY t.updated_at DESC, t.id DESC
 LIMIT CASE
-    WHEN ?8 IS NULL OR ?8 < 1 THEN 50
-    WHEN ?8 > 100 THEN 100
-    ELSE ?8
+    WHEN ?10 IS NULL OR ?10 < 1 THEN 50
+    WHEN ?10 > 100 THEN 100
+    ELSE ?10
 END;

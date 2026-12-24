@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 publish = false
+license-file = "../../LICENSE"
 
 [dependencies]
 teamwork-task-domain = { path = "../task-domain" }

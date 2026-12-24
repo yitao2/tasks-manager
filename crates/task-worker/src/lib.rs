@@ -2,11 +2,24 @@
 
 /// D1 账号创建与授权上下文仓储。
 pub mod account_repository;
+/// D1 账号禁用/启用与 Session 撤销原子仓储。
+mod account_status_repository;
 mod app;
+
+/// 重导出 API 模块，同时使其实际定义位于 app Router 的发现树内。
+pub use app::{
+    analytics_api, audit_api, csv, notification_api, organization_api, task_api, task_read_api,
+};
 /// D1 统一 RBAC 权限查询仓储。
 pub mod authorization_repository;
+mod delegation_repository;
 /// D1 身份与 Session 访问适配器。
 pub mod identity_repository;
+/// 登录凭据与 HMAC 共享限流 D1 仓储。
+pub mod login_repository;
+pub mod manager_repository;
+/// D1 直属上级变更与审计仓储。
+mod membership_repository;
 /// D1 角色授予与撤销仓储。
 pub mod role_repository;
 /// D1 任务创建资源范围授权策略。

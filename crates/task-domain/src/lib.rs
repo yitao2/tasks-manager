@@ -315,6 +315,8 @@ pub struct TaskEvent {
     pub task_id: i64,
     /// 执行操作的用户 ID。
     pub actor_id: i64,
+    /// 代理执行时对应的被代理管理者 ID；直接执行时为空。
+    pub delegator_id: Option<i64>,
     /// 事件类型。
     pub event_type: TaskEventType,
     /// 发生变化的字段名称。
@@ -336,6 +338,8 @@ pub struct TaskEventDraft {
     pub task_id: i64,
     /// 执行操作的用户 ID。
     pub actor_id: i64,
+    /// 代理执行时对应的被代理管理者 ID；直接执行时为空。
+    pub delegator_id: Option<i64>,
     /// 事件类型。
     pub event_type: TaskEventType,
     /// 发生变化的字段名称。
@@ -383,6 +387,7 @@ pub fn derive_task_events(
         events.push(TaskEventDraft {
             task_id: after.id,
             actor_id,
+            delegator_id: None,
             event_type: TaskEventType::StatusChanged,
             field_name: Some("status".to_owned()),
             old_value: Some(before.status.as_str().to_owned()),
@@ -418,6 +423,7 @@ pub fn derive_task_events(
             events.push(TaskEventDraft {
                 task_id: after.id,
                 actor_id,
+                delegator_id: None,
                 event_type,
                 field_name: None,
                 old_value: None,
@@ -432,6 +438,7 @@ pub fn derive_task_events(
         events.push(TaskEventDraft {
             task_id: after.id,
             actor_id,
+            delegator_id: None,
             event_type: TaskEventType::Assigned,
             field_name: Some("assignee_id".to_owned()),
             old_value: Some(before.assignee_id.to_string()),
@@ -445,6 +452,7 @@ pub fn derive_task_events(
         events.push(TaskEventDraft {
             task_id: after.id,
             actor_id,
+            delegator_id: None,
             event_type: TaskEventType::ProgressUpdated,
             field_name: Some("progress".to_owned()),
             old_value: Some(before.progress.to_string()),
@@ -458,6 +466,7 @@ pub fn derive_task_events(
         events.push(TaskEventDraft {
             task_id: after.id,
             actor_id,
+            delegator_id: None,
             event_type: TaskEventType::DueDateChanged,
             field_name: Some("due_date".to_owned()),
             old_value: before.due_date.clone(),
@@ -827,6 +836,50 @@ pub enum DateError {
     OutOfRange,
 }
 
+/// 我的任务列表截止日期筛选范围。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TaskListDueDateFilter<'a> {
+    /// 闭区间下界；空字符串会被规范化为未指定。
+    pub from: Option<&'a str>,
+    /// 闭区间上界；空字符串会被规范化为未指定。
+    pub to: Option<&'a str>,
+}
+
+/// 我的任务列表截止日期筛选校验失败原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TaskListDueDateFilterError {
+    /// 任一非空边界不是有效的 YYYY-MM-DD 公历日期。
+    InvalidDate,
+    /// 下界晚于上界。
+    InvalidRange,
+}
+
+/// 校验并规范化我的任务列表截止日期筛选。
+///
+/// 边界独立可选，空字符串视为未设置；非空值必须是有效公历日期，
+/// 两端同时存在时要求下界不晚于上界。
+pub fn validate_task_list_due_date_filter<'a>(
+    from: Option<&'a str>,
+    to: Option<&'a str>,
+) -> Result<TaskListDueDateFilter<'a>, TaskListDueDateFilterError> {
+    let from = from.filter(|value| !value.is_empty());
+    let to = to.filter(|value| !value.is_empty());
+
+    if from
+        .into_iter()
+        .chain(to)
+        .any(|value| validate_iso_date(value).is_err())
+    {
+        return Err(TaskListDueDateFilterError::InvalidDate);
+    }
+
+    if from.zip(to).is_some_and(|(from, to)| from > to) {
+        return Err(TaskListDueDateFilterError::InvalidRange);
+    }
+
+    Ok(TaskListDueDateFilter { from, to })
+}
+
 /// 任务创建字段校验失败原因。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TaskDraftError {
@@ -861,7 +914,9 @@ pub enum ProgressError {
 #[cfg(test)]
 mod tests {
     use super::{
-        ProgressError, TaskStatus, TransitionError, validate_progress, validate_transition,
+        ProgressError, TaskListDueDateFilter, TaskListDueDateFilterError, TaskStatus,
+        TransitionError, validate_progress, validate_task_list_due_date_filter,
+        validate_transition,
     };
 
     #[test]
@@ -1035,6 +1090,51 @@ mod tests {
         assert_eq!(
             validate_iso_date("2025-4-30"),
             Err(DateError::InvalidFormat)
+        );
+    }
+
+    #[test]
+    fn validates_task_list_due_date_filter_boundaries() {
+        assert_eq!(
+            validate_task_list_due_date_filter(None, None),
+            Ok(TaskListDueDateFilter {
+                from: None,
+                to: None,
+            })
+        );
+        assert_eq!(
+            validate_task_list_due_date_filter(Some(""), Some("")),
+            Ok(TaskListDueDateFilter {
+                from: None,
+                to: None,
+            })
+        );
+        assert_eq!(
+            validate_task_list_due_date_filter(Some("2024-02-29"), Some("2024-02-29")),
+            Ok(TaskListDueDateFilter {
+                from: Some("2024-02-29"),
+                to: Some("2024-02-29"),
+            })
+        );
+        assert_eq!(
+            validate_task_list_due_date_filter(Some("2025-02-29"), None),
+            Err(TaskListDueDateFilterError::InvalidDate)
+        );
+        assert_eq!(
+            validate_task_list_due_date_filter(None, Some("2026-02-30")),
+            Err(TaskListDueDateFilterError::InvalidDate)
+        );
+        assert_eq!(
+            validate_task_list_due_date_filter(Some(" 2026-12-01"), None),
+            Err(TaskListDueDateFilterError::InvalidDate)
+        );
+        assert_eq!(
+            validate_task_list_due_date_filter(Some("2026-12-01T00:00:00Z"), None),
+            Err(TaskListDueDateFilterError::InvalidDate)
+        );
+        assert_eq!(
+            validate_task_list_due_date_filter(Some("2026-12-11"), Some("2026-12-10")),
+            Err(TaskListDueDateFilterError::InvalidRange)
         );
     }
 

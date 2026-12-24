@@ -1268,7 +1268,10 @@ version = "0.1.0"
 name = "teamwork-worker"
 version = "0.1.0"
 dependencies = [
+ "hmac",
+ "sha2 0.10.9",
  "serde",
+ "serde_json",
  "teamwork-identity-application",
  "teamwork-identity-domain",
  "teamwork-task-application",

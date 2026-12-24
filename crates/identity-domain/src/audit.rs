@@ -37,6 +37,8 @@ pub enum AuditAction {
     TaskStatusChanged,
     /// 更新任务进度。
     TaskProgressUpdated,
+    /// 导出审计记录或统计数据。
+    AuditExported,
 }
 
 impl AuditAction {
@@ -60,6 +62,7 @@ impl AuditAction {
             Self::TaskUpdated => "task.updated",
             Self::TaskStatusChanged => "task.status_changed",
             Self::TaskProgressUpdated => "task.progress_updated",
+            Self::AuditExported => "audit.exported",
         }
     }
 }

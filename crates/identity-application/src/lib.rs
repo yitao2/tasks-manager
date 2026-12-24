@@ -6,10 +6,23 @@ use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, val
 
 /// 账号创建应用用例与凭据签发端口。
 pub mod account_creation;
+/// 账号禁用与启用的应用服务。
+pub mod account_status_management;
 /// RBAC 授权查询应用服务。
 pub mod authorization;
+/// 限时权限代理的创建与撤销用例。
+pub mod delegation_management;
+/// 登录应用服务与共享限流编排。
+pub mod login;
+/// 直属上级变更应用用例。
+pub mod manager_management;
+/// 团队与项目成员关系管理用例。
+pub mod membership_management;
+pub mod organization_resource_lifecycle;
 /// 角色授予与撤销应用用例。
 pub mod role_management;
+/// Session 签发与原子持久化应用服务。
+pub mod session_issue;
 /// Session 撤销与生命周期用例。
 pub mod session_lifecycle;
 

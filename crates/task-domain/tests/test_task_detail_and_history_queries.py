@@ -1,0 +1,145 @@
+from pathlib import Path
+import sqlite3
+import unittest
+
+
+MIGRATIONS = Path(__file__).parents[2] / "task-worker" / "migrations"
+QUERIES = Path(__file__).parents[1] / "queries"
+
+
+class TaskDetailAndHistoryQueryTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        for migration in (
+            "0001_identity.sql",
+            "0002_organization_rbac.sql",
+            "0003_task_domain.sql",
+            "0004_task_management_permissions.sql",
+            "0005_permission_delegations.sql",
+            "0006_task_event_delegator.sql",
+            "0007_delegation_window_reuse.sql",
+            "0007_permission_delegation_overlap.sql",
+            "0008_task_event_notifications.sql",
+            "0009_manager_change_events.sql",
+        ):
+            self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
+        self.db.executemany(
+            """
+            INSERT INTO users (
+                id, username, username_normalized, display_name, password_hash,
+                status, force_password_reset, auth_version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'test-hash', 'active', 0, 0, 100, 100)
+            """,
+            [
+                (1, "admin", "admin", "管理员"),
+                (2, "manager", "manager", "团队经理"),
+                (3, "member", "member", "团队成员"),
+                (4, "outsider", "outsider", "外部成员"),
+            ],
+        )
+        self.db.executemany(
+            "INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at) VALUES (?, ?, ?, 1, 100, 100)",
+            [(10, "team-a", "团队 A"), (20, "team-b", "团队 B")],
+        )
+        self.db.executemany(
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (?, ?, 100)",
+            [(10, 1), (10, 2), (10, 3), (20, 4)],
+        )
+        self.db.executemany(
+            "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) VALUES (?, 10, ?, ?, 1, 100, 100)",
+            [(100, "project-a", "项目 A"), (101, "project-b", "项目 B")],
+        )
+        self.db.executemany(
+            "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (?, ?, 100)",
+            [(100, 1), (100, 3), (101, 2), (101, 3)],
+        )
+        self.db.executemany(
+            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (?, ?, ?, ?, 1, 100)",
+            [
+                (1, 1, "global", None),
+                (2, 7, "team", 10),
+                (3, 6, "project", 100),
+                (4, 4, "team", 20),
+            ],
+        )
+        self.db.execute(
+            """
+            INSERT INTO tasks (
+                id, task_no, title, description, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, estimate_minutes,
+                requires_review, version, created_at, updated_at
+            ) VALUES (1, 'A-1', '任务详情', '任务描述', 10, 100, 2, 3,
+                      'manager_assigned', 'in_progress', 'high', 25, 120, 1, 2, 100, 200)
+            """
+        )
+        self.db.execute(
+            """
+            INSERT INTO tasks (
+                id, task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, requires_review, version, created_at, updated_at
+            ) VALUES (2, 'B-1', '项目 B 任务', 10, 101, 2, 3,
+                      'manager_assigned', 'todo', 'normal', 0, 0, 1, 100, 100)
+            """
+        )
+        self.db.executemany(
+            """
+            INSERT INTO task_events (
+                id, task_id, actor_id, event_type, field_name, old_value, new_value,
+                reason, created_at, delegator_id
+            ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (1, 2, "task.created", None, None, None, None, 100, None),
+                (2, 3, "task.progress_updated", "progress", "0", "25", None, 200, 2),
+            ],
+        )
+        self.db.execute(
+            """
+            INSERT INTO task_updates (
+                id, task_id, author_id, progress_before, progress_after,
+                content, blocker, next_step, created_at
+            ) VALUES (1, 1, 3, 0, 25, '完成第一阶段', NULL, '继续第二阶段', 200)
+            """
+        )
+
+    def tearDown(self):
+        self.db.close()
+
+    def query(self, name, params):
+        return self.db.execute((QUERIES / name).read_text(encoding="utf-8"), params)
+
+    def test_task_detail_is_visible_to_team_manager_and_project_member(self):
+        manager = self.query("task_detail.sql", (2, 1)).fetchone()
+        member = self.query("task_detail.sql", (3, 1)).fetchone()
+        self.assertEqual(manager[0:3], (1, "A-1", "任务详情"))
+        self.assertEqual(manager[7], "项目 A")
+        self.assertEqual(member[0:3], (1, "A-1", "任务详情"))
+        self.assertEqual(member[11], "团队成员")
+
+    def test_project_member_cannot_read_another_project_even_when_assigned(self):
+        self.assertIsNone(self.query("task_detail.sql", (3, 2)).fetchone())
+        manager = self.query("task_detail.sql", (2, 2)).fetchone()
+        self.assertEqual(manager[0:3], (2, "B-1", "项目 B 任务"))
+
+    def test_task_detail_hides_tasks_outside_authorized_scope(self):
+        self.assertIsNone(self.query("task_detail.sql", (4, 1)).fetchone())
+
+    def test_event_history_preserves_actor_and_delegator_provenance(self):
+        rows = self.query("task_events.sql", (2, 1, None, 50)).fetchall()
+        self.assertEqual([row[0] for row in rows], [2, 1])
+        self.assertEqual(rows[0][9:], (2, "团队经理"))
+
+    def test_event_history_cursor_and_scope_are_enforced(self):
+        rows = self.query("task_events.sql", (3, 1, 2, 50)).fetchall()
+        self.assertEqual([row[0] for row in rows], [1])
+        self.assertEqual(self.query("task_events.sql", (4, 1, None, 50)).fetchall(), [])
+
+    def test_progress_history_returns_content_and_rejects_outsiders(self):
+        rows = self.query("task_updates.sql", (3, 1, None, 50)).fetchall()
+        self.assertEqual(rows[0][5:8], ("完成第一阶段", None, "继续第二阶段"))
+        self.assertEqual(self.query("task_updates.sql", (4, 1, None, 50)).fetchall(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

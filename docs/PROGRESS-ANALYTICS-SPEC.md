@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：待评审冻结
+> 状态：个人/团队/项目统计与 CSV 已通过当前 Worker 浏览器验收；逾期/趋势/按时完成/阻塞时长仍因公司业务时区和窗口口径待冻结而延后
 > 依据：`docs/TASK-PROJECT-DOMAIN-SPEC.md`
 
 ## 1. 统计原则
@@ -159,3 +159,30 @@
 - “临近截止日期”的默认展示窗口。
 - task.completed_first / task.completed_again 的事件生成规则由服务层保证，并由唯一约束防重复。
 - 趋势统计的默认周期（日/周/月）与最大查询范围。
+
+
+## 11. 正式 Worker 当前实现状态（2026-12-18）
+
+已接入正式 Worker 的三个统计入口：
+- `GET /api/analytics/personal`：当前用户负责或参与且有权读取的任务状态汇总。
+- `GET /api/teams/{team_id}/analytics/workload`：授权团队成员的未完成任务数量、状态分布和预计工时。
+- `GET /api/projects/{project_id}/analytics/progress`：项目任务数量完成比例、工时覆盖率和工时加权进度。
+
+以上查询在 SQL 层执行当前用户、成员关系和 RBAC scope 过滤。当前未实现逾期统计、业务日历窗口、完成趋势、按时完成率和阻塞时长 API；这些依赖业务时区、趋势周期等尚未冻结的统计口径，不得使用服务器 UTC 日期冒充公司业务时区。
+
+
+## 12. 最新 CI 证据（2026-12-18）
+
+- Product Core Run `50259830379`：success。
+- Rustfmt Auto Fix Run `50259830455`：success。
+- Product Worker Run `50259830469`：success，包含正式 Worker Wasm、Clippy、Topcoat artifact、0001–0009 D1 migrations 与 ledger。
+- 时间敏感指标仍因业务时区和默认窗口未冻结而延后。
+
+
+## 13. 当前统计与导出验收状态（2026-12-22）
+
+- 当前产品统计 API 已接入个人状态汇总、团队成员工作量和项目进度；个人/团队/项目 CSV 导出入口已在 /reports 实现。
+- Product Core Run 50783188081 成功；Product Worker Run 50787088635 22/22 步骤成功。
+- Playwright 浏览器在本地 Worker Session 下实际下载个人、团队、项目三类 CSV，校验文件名、UTF-8 BOM、稳定列顺序和数据行；审计 CSV 下载另由 BLK-030 验收。
+- 100 个合成用户并发 Session 本地 smoke 通过；这不是 Workers Free 远程容量、CPU 或 KDF 测试。
+- 业务时区、默认趋势周期、最大查询范围尚未冻结。逾期、完成趋势、按时完成率、阻塞时长仍未实现；不以运行环境 UTC、操作者东京时区或浏览器本地时区代替公司业务时区。

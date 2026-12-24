@@ -1,0 +1,123 @@
+from pathlib import Path
+import sqlite3
+import unittest
+
+
+MIGRATIONS = Path(__file__).parents[2] / "task-worker" / "migrations"
+QUERIES = Path(__file__).parents[1] / "queries"
+
+
+class AnalyticsQueryTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        for migration in (
+            "0001_identity.sql",
+            "0002_organization_rbac.sql",
+            "0003_task_domain.sql",
+            "0004_task_management_permissions.sql",
+            "0005_permission_delegations.sql",
+            "0006_task_event_delegator.sql",
+            "0007_delegation_window_reuse.sql",
+            "0007_permission_delegation_overlap.sql",
+            "0008_task_event_notifications.sql",
+            "0009_manager_change_events.sql",
+        ):
+            self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
+        self.db.executemany(
+            """
+            INSERT INTO users (
+                id, username, username_normalized, display_name, password_hash,
+                status, force_password_reset, auth_version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 'test-hash', 'active', 0, 0, 100, 100)
+            """,
+            [
+                (1, "admin", "admin", "管理员"),
+                (2, "manager", "manager", "团队经理"),
+                (3, "member", "member", "团队成员"),
+                (4, "outsider", "outsider", "外部成员"),
+            ],
+        )
+        self.db.executemany(
+            "INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at) VALUES (?, ?, ?, 1, 100, 100)",
+            [(10, "team-a", "团队 A"), (20, "team-b", "团队 B")],
+        )
+        self.db.executemany(
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (?, ?, 100)",
+            [(10, 1), (10, 2), (10, 3), (20, 4)],
+        )
+        self.db.execute(
+            "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) VALUES (100, 10, 'project-a', '项目 A', 1, 100, 100)"
+        )
+        self.db.executemany(
+            "INSERT INTO project_members (project_id, user_id, joined_at) VALUES (100, ?, 100)",
+            [(1,), (2,), (3,)],
+        )
+        self.db.executemany(
+            "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (?, ?, ?, ?, 1, 100)",
+            [
+                (1, 1, "global", None),
+                (2, 7, "team", 10),
+                (3, 4, "team", 10),
+                (4, 4, "team", 20),
+                (2, 5, "project", 100),
+            ],
+        )
+        self.db.executemany(
+            """
+            INSERT INTO tasks (
+                id, task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, estimate_minutes,
+                requires_review, version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'manager_assigned', ?, 'normal', ?, ?, 0, 1, 100, 100)
+            """,
+            [
+                (1, "A-1", "待办", 10, 100, 2, 3, "todo", 0, 60),
+                (2, "A-2", "进行中", 10, 100, 2, 3, "in_progress", 50, 120),
+                (3, "A-3", "已完成", 10, 100, 2, 3, "done", 100, 60),
+                (4, "B-1", "团队 B", 20, None, 4, 4, "in_progress", 20, 30),
+            ],
+        )
+        self.db.commit()
+
+    def tearDown(self):
+        self.db.close()
+
+    def query(self, name, params):
+        return self.db.execute((QUERIES / name).read_text(encoding="utf-8"), params)
+
+    def test_personal_summary_only_counts_assigned_or_collaborative_visible_tasks(self):
+        self.db.execute(
+            "INSERT INTO task_collaborators (task_id, user_id, role, created_at) VALUES (1, 2, 'observer', 100)"
+        )
+        row = self.query("personal_task_summary.sql", (3,)).fetchone()
+        self.assertEqual(row, (3, 1, 1, 0, 0, 1))
+        manager_row = self.query("personal_task_summary.sql", (2,)).fetchone()
+        self.assertEqual(manager_row, (1, 1, 0, 0, 0, 0))
+
+    def test_personal_summary_returns_zero_counts_when_no_tasks_are_visible(self):
+        self.assertEqual(
+            self.query("personal_task_summary.sql", (1,)).fetchone(),
+            (0, 0, 0, 0, 0, 0),
+        )
+
+    def test_team_workload_is_scope_filtered_and_includes_zero_task_members(self):
+        rows = self.query("team_member_workload.sql", (2, 10, None)).fetchall()
+        self.assertEqual(
+            rows,
+            [
+                (10, "团队 A", 1, "管理员", 0, 0, 0, 0, 0, 0, 0),
+                (10, "团队 A", 2, "团队经理", 0, 0, 0, 0, 0, 0, 0),
+                (10, "团队 A", 3, "团队成员", 2, 180, 2, 1, 1, 0, 0),
+            ],
+        )
+        self.assertEqual(self.query("team_member_workload.sql", (4, 10, None)).fetchall(), [])
+
+    def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
+        row = self.query("project_progress.sql", (2, 100)).fetchone()
+        self.assertEqual(row, (100, "项目 A", 10, "团队 A", 3, 1, 0, 3, 240, 12000))
+        self.assertIsNone(self.query("project_progress.sql", (4, 100)).fetchone())
+
+
+if __name__ == "__main__":
+    unittest.main()

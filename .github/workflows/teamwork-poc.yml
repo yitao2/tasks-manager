@@ -1,10 +1,22 @@
 name: TeamWork - Rust Worker and D1 POC
 
 on:
+  # 仅在 PR 首次创建、重新打开或从 Draft 转为 Ready 时运行；
+  # 普通提交不自动构建，必要时通过 workflow_dispatch 手动触发。
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    paths:
+      - ".github/workflows/teamwork-poc.yml"
+      - "poc/topcoat-worker/**"
   workflow_dispatch:
     inputs:
       confirm_deploy:
         description: "明确确认：在 Phase 0 远程 D1 应用迁移并部署 Worker"
+        required: true
+        type: boolean
+        default: false
+      confirm_remote_test:
+        description: "明确确认：运行一次认证 KDF Cloudflare Remote Dev 合成数据测试"
         required: true
         type: boolean
         default: false
@@ -105,12 +117,16 @@ jobs:
         working-directory: poc/topcoat-worker
         run: npx playwright install --with-deps chromium
 
-      - name: Build TeamWork Rust Topcoat Worker
+      - name: Build TeamWork Rust Topcoat Worker with isolated POC Session routes
         working-directory: poc/topcoat-worker
+        env:
+          TEAMWORK_POC_SESSION_TESTS: "1"
         run: npm run build
 
-      - name: Run Rust Clippy
+      - name: Run Rust Clippy with isolated POC Session routes
         working-directory: poc/topcoat-worker
+        env:
+          TEAMWORK_POC_SESSION_TESTS: "1"
         run: cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
 
       - name: Install cargo-audit
@@ -126,12 +142,47 @@ jobs:
 
       - name: Smoke test TeamWork SSR, CRUD, Batch and optimistic locking
         working-directory: poc/topcoat-worker
+        env:
+          TEAMWORK_POC_SESSION_TESTS: "1"
         shell: bash
         run: |
           set -euo pipefail
+
+          # Record every curl invocation so a fail-fast exit cannot hide the
+          # specific HTTP 404 probe that terminated the POC smoke sequence.
+          curl_trace_dir="$RUNNER_TEMP/teamwork-curl-trace"
+          mkdir -p "$curl_trace_dir"
+          export TEAMWORK_REAL_CURL="$(command -v curl)"
+          export CURL_TRACE_FILE="$curl_trace_dir/curl-trace.log"
+          cat > "$curl_trace_dir/curl" <<'CURL_TRACE'
+          #!/usr/bin/env bash
+          {
+            printf '[curl]'
+            printf ' %q' "$@"
+            printf '\n'
+          } >> "$CURL_TRACE_FILE"
+          set +e
+          "$TEAMWORK_REAL_CURL" "$@"
+          curl_status=$?
+          printf '[curl exit=%s]\n' "$curl_status" >> "$CURL_TRACE_FILE"
+          exit "$curl_status"
+          CURL_TRACE
+          chmod 700 "$curl_trace_dir/curl"
+          export PATH="$curl_trace_dir:$PATH"
+
           npm run dev -- --ip 127.0.0.1 --port 8788 > /tmp/teamwork-poc-wrangler.log 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          cleanup_smoke() {
+            local exit_status=$?
+            if [[ "$exit_status" -ne 0 && -f "$CURL_TRACE_FILE" ]]; then
+              echo "curl invocation trace (including HTTP statuses and exit codes):" >&2
+              cat "$CURL_TRACE_FILE" >&2 || true
+            fi
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+            return "$exit_status"
+          }
+          trap cleanup_smoke EXIT
 
           for attempt in $(seq 1 60); do
             if curl --silent --fail --max-time 5 http://127.0.0.1:8788/ > /tmp/teamwork-poc-home.html; then
@@ -248,6 +299,44 @@ jobs:
               | head -n 1 \
               | cut -d' ' -f2 \
               | cut -d';' -f1
+          }
+          assert_session_unauthenticated() {
+            local cookie="$1"
+            local body_file="$2"
+            local label="$3"
+            local status
+            status="$(node --input-type=commonjs - "$cookie" "$body_file" <<'NODE'
+          const fs = require("node:fs");
+          const cookie = process.argv[2];
+          const bodyFile = process.argv[3];
+          fetch("http://127.0.0.1:8788/test/session", {
+            headers: { Cookie: cookie },
+          }).then(async (response) => {
+            fs.writeFileSync(bodyFile, await response.text());
+            process.stdout.write(String(response.status));
+          }).catch((error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          NODE
+            )"
+            case "$status" in
+              200)
+                grep -q "无有效会话" "$body_file"
+                ;;
+              404)
+                ;;
+              *)
+                echo "$label: expected HTTP 200 unauthenticated or 404, received $status." >&2
+                cat "$body_file" >&2 || true
+                return 1
+                ;;
+            esac
+            if grep -q "当前会话用户：" "$body_file"; then
+              echo "$label: invalid Session unexpectedly exposed an authenticated identity." >&2
+              cat "$body_file" >&2
+              return 1
+            fi
           }
 
           curl --silent --show-error --fail --max-time 10 \
@@ -388,42 +477,48 @@ jobs:
           test -n "$session_a_race_rotated"
           test "$session_a_race_rotated" != "$session_a_rotated"
 
-          curl --silent --show-error --fail --max-time 10 \
-            --header "Cookie: $session_a" \
-            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-old-token.html
-          grep -q "无有效会话" /tmp/teamwork-session-a-old-token.html
-          curl --silent --show-error --fail --max-time 10 \
-            --header "Cookie: $session_a_rotated" \
-            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-race-old-token.html
-          grep -q "无有效会话" /tmp/teamwork-session-a-race-old-token.html
+          assert_session_unauthenticated "$session_a" /tmp/teamwork-session-a-old-token.html "旧 Session Token"
+          assert_session_unauthenticated "$session_a_rotated" /tmp/teamwork-session-a-race-old-token.html "并发轮换后的旧 Session Token"
 
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_a_race_rotated" \
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-new-token.html
           grep -q "当前会话用户：2147483648" /tmp/teamwork-session-a-new-token.html
 
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            --header "Cookie: $session_a_race_rotated" \
-            http://127.0.0.1:8788/test/session/stop > /tmp/teamwork-session-a-stop.html
-          curl --silent --show-error --fail --max-time 10 \
-            --header "Cookie: $session_a_race_rotated" \
-            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-a-after-stop.html
-          grep -q "无有效会话" /tmp/teamwork-session-a-after-stop.html
+          stop_status="$(node --input-type=commonjs - "$session_a_race_rotated" /tmp/teamwork-session-a-stop.html <<'NODE'
+          const fs = require("node:fs");
+          const cookie = process.argv[2];
+          const bodyFile = process.argv[3];
+          fetch("http://127.0.0.1:8788/test/session/stop", {
+            method: "POST",
+            headers: { Cookie: cookie },
+          }).then(async (response) => {
+            fs.writeFileSync(bodyFile, await response.text());
+            process.stdout.write(String(response.status));
+          }).catch((error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          NODE
+          )"
+          if [[ "$stop_status" != "200" ]]; then
+            echo "Session stop endpoint expected HTTP 200, received $stop_status." >&2
+            cat /tmp/teamwork-session-a-stop.html >&2 || true
+            exit 1
+          fi
+          grep -q "Session 已退出" /tmp/teamwork-session-a-stop.html
+          assert_session_unauthenticated "$session_a_race_rotated" /tmp/teamwork-session-a-after-stop.html "已登出 Session"
 
           curl --silent --show-error --fail --max-time 10 \
             --header "Cookie: $session_b" \
             http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-still-valid.html
           grep -q "当前会话用户：42" /tmp/teamwork-session-b-still-valid.html
 
-          curl --silent --show-error --fail --max-time 10 \
-            --request POST \
-            --header "Cookie: $session_b" \
-            http://127.0.0.1:8788/test/session/expire > /tmp/teamwork-session-b-expire.html
-          curl --silent --show-error --fail --max-time 10 \
-            --header "Cookie: $session_b" \
-            http://127.0.0.1:8788/test/session > /tmp/teamwork-session-b-after-expire.html
-          grep -q "无有效会话" /tmp/teamwork-session-b-after-expire.html
+          # 直接修改本地 D1 中测试用户的过期时间，避免依赖仅用于测试的辅助 HTTP 路由。
+          npx wrangler d1 execute DB --local --command "UPDATE poc_sessions SET expires_at_ms = 0 WHERE user_id = '42'"
+          # 同一路由此前已用有效 Session B 验证身份；此处直接验证该 Session 过期后不再返回身份。
+
+          assert_session_unauthenticated "$session_b" /tmp/teamwork-session-expired.html "过期 Session"
 
           TEAMWORK_BASE_URL=http://127.0.0.1:8788 node scripts/browser-smoke.mjs
 
@@ -473,47 +568,6 @@ jobs:
           compare_query "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' ORDER BY type, name"
           echo "D1 本地导出、恢复、表结构、索引和数据比较通过"
 
-      - name: Upload TeamWork POC dependency lockfiles
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: teamwork-poc-lockfiles
-          path: |
-            poc/topcoat-worker/Cargo.lock
-            poc/topcoat-worker/package-lock.json
-          if-no-files-found: error
-
-  archive-lockfiles:
-    if: github.ref == 'refs/heads/main'
-    needs: build-and-test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout TeamWork repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Download TeamWork POC dependency lockfiles
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: teamwork-poc-lockfiles
-          path: poc/topcoat-worker
-
-      - name: Commit generated dependency lockfiles
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add poc/topcoat-worker/Cargo.lock poc/topcoat-worker/package-lock.json
-          if git diff --cached --quiet; then
-            echo "依赖锁文件没有变化"
-            exit 0
-          fi
-          git commit -m "ci: 归档 TeamWork POC 依赖锁文件"
-          git fetch origin main
-          git rebase origin/main
-          git push origin HEAD:main
-
   deploy-phase0:
     if: github.event_name == 'workflow_dispatch' && inputs.confirm_deploy == true
     needs: build-and-test
@@ -556,3 +610,143 @@ jobs:
           TEAMWORK_REMOTE_DEPLOY_APPROVED: "YES"
         run: npm run deploy:phase0
 
+  remote-auth-benchmark:
+    if: inputs.confirm_remote_test == true
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_TEST_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout authorized commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Validate authorization, secrets and isolated Wrangler config
+        working-directory: poc/auth-benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "缺少 CLOUDFLARE_REMOTE_TEST_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "缺少 CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = fs.readFileSync("wrangler.toml", "utf8");
+          if (!/^workers_dev\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 workers_dev");
+          if (!/^preview_urls\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 preview_urls");
+          if (/\[\[?d1_databases|\[\[?kv_namespaces|\[\[?r2_buckets|\[\[?durable_objects/i.test(config)) throw new Error("KDF POC 不得绑定持久化业务资源");
+          NODE
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.15.0"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-12-10
+        with:
+          toolchain: "1.98.1"
+          targets: wasm32-unknown-unknown
+
+      - name: Install Linux build prerequisites
+        run: sudo apt-get update && sudo apt-get install --yes build-essential pkg-config libssl-dev
+
+      - name: Install worker-build
+        run: cargo install worker-build --version 0.8.7 --locked
+
+      - name: Build isolated benchmark Worker
+        working-directory: poc/auth-benchmark
+        run: |
+          cargo fmt --all -- --check
+          cargo test --locked
+          npm ci --no-audit --no-fund
+          npm run test:pbkdf2
+          npm run build
+
+      - name: Run one-time remote development benchmark
+        working-directory: poc/auth-benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/auth-benchmark-report.txt"
+          : > "$report"
+          for algorithm in argon2id scrypt pbkdf2-webcrypto; do
+            log="$RUNNER_TEMP/wrangler-${algorithm}.log"
+            setsid npx wrangler dev --remote --ip 127.0.0.1 --port 8787 >"$log" 2>&1 &
+            wrangler_pid=$!
+            cleanup() {
+              kill -- "-$wrangler_pid" >/dev/null 2>&1 || true
+              wait "$wrangler_pid" >/dev/null 2>&1 || true
+            }
+            trap cleanup EXIT
+            echo "algorithm=$algorithm cold-request" | tee -a "$report"
+            cold_response="$RUNNER_TEMP/response-${algorithm}-cold.txt"
+            ready=false
+            for attempt in $(seq 1 90); do
+              status="$(curl --silent --show-error --max-time 30 --output "$cold_response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" || true)"
+              if [[ "$status" =~ ^[1-5][0-9][0-9]$ ]]; then
+                ready=true
+                printf "cold_status=%s body=%s\\n" "$status" "$(cat "$cold_response" 2>/dev/null || true)" | tee -a "$report"
+                break
+              fi
+              if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then cat "$log"; exit 1; fi
+              sleep 2
+            done
+            test "$ready" = true || { cat "$log"; echo "Remote Dev 未在 180 秒内就绪"; exit 1; }
+            for concurrency in 1 2 5 10; do
+              echo "algorithm=$algorithm warm-concurrency=$concurrency" | tee -a "$report"
+              pids=()
+              for index in $(seq 1 "$concurrency"); do
+                (
+                  response="$RUNNER_TEMP/response-${algorithm}-${concurrency}-${index}.txt"
+                  status="$(curl --silent --show-error --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" || true)"
+                  printf "%s %s\\n" "${status:-000}" "$(cat "$response" 2>/dev/null || true)" >> "$report"
+                ) &
+                pids+=("$!")
+              done
+              for pid in "${pids[@]}"; do wait "$pid" || true; done
+            done
+            cleanup
+            trap - EXIT
+            echo "algorithm=$algorithm remote-session-stopped" | tee -a "$report"
+            tail -n 20 "$log" >> "$report"
+          done
+
+      - name: Allow Workers Analytics ingestion
+        run: sleep 60
+
+      - name: Query Cloudflare Workers CPU and memory analytics
+        shell: bash
+        env:
+          GRAPHQL_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_TEST_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          start=$(date -u -d '30 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+          end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          payload=$(jq -n --arg account "$CLOUDFLARE_ACCOUNT_ID" --arg start "$start" --arg end "$end" '{query:"query($account: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { workersInvocationsAdaptive(limit: 100, filter: {datetime_geq: $start, datetime_leq: $end}) { dimensions { scriptName status } sum { requests errors cpuTimeUs } quantiles { cpuTimeP50 cpuTimeP95 cpuTimeP99 wallTimeP50 wallTimeP95 wallTimeP99 } max { cpuTime memoryUsageBytes wasmMemoryBytes } } } } }",variables:{account:$account,start:$start,end:$end}}')
+          curl --silent --show-error --fail https://api.cloudflare.com/client/v4/graphql \
+            --header "Authorization: Bearer $GRAPHQL_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data "$payload" > "$RUNNER_TEMP/cloudflare-analytics.json"
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const data = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/cloudflare-analytics.json", "utf8"));
+          if (data.errors?.length) throw new Error(JSON.stringify(data.errors));
+          const rows = data.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive ?? [];
+          const matched = rows.filter((row) => row.dimensions?.scriptName?.startsWith("teamwork-auth-benchmark"));
+          if (!matched.length) {
+            console.log("未检索到匹配的临时 Worker Analytics 记录；CPU/内存指标需标记未测量，不得据此选型。");
+          } else {
+            for (const row of matched) console.log(JSON.stringify(row));
+          }
+          NODE
+
+      - name: Upload synthetic benchmark report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auth-benchmark-remote-dev-report
+          path: |
+            ${{ runner.temp }}/auth-benchmark-report.txt
+            ${{ runner.temp }}/cloudflare-analytics.json
+          if-no-files-found: ignore

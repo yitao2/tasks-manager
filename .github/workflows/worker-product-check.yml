@@ -14,6 +14,7 @@ on:
       - "crates/task-worker/migrations/**"
       - ".github/workflows/worker-product-check.yml"
   pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
     paths:
       - "crates/task-worker/**"
       - "crates/task-application/**"
@@ -57,8 +58,48 @@ jobs:
           node-version: "24"
       - name: Install pinned Worker tooling
         run: npm install --no-audit --no-fund
+      - name: Install Playwright Chromium for authenticated UI smoke
+        run: |
+          npm install --no-save --package-lock=false playwright@1.66.0
+          npx playwright install --with-deps chromium
+      - name: Test encrypted D1 backup guard script with mocked Wrangler and age
+        run: bash scripts/test-backup-d1.sh
+      - name: Install Age for real cryptographic integration test
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+      - name: Test real Age encryption, verification and isolated local restore
+        run: bash scripts/test-backup-d1-age.sh
+      - name: Test real Age and Wrangler local D1 backup/restore round-trip
+        run: bash scripts/test-backup-d1-wrangler-age.sh
+      - name: Test isolated local D1 restore rehearsal with mocked Wrangler and age
+        run: bash scripts/test-restore-d1-local.sh
       - name: Build Topcoat Cloudflare Worker artifact
         run: npm run build
+      - name: Test local D1 restore using real Wrangler and mocked Age
+        run: bash scripts/test-restore-d1-wrangler-local.sh
+      - name: Smoke test Topcoat SSR routes and assets with local Wrangler
+        run: bash scripts/ui-smoke.sh
+      - name: Test team/project archive, restore and D1 atomic rollback
+        run: python3 scripts/test-organization-resource-lifecycle.py
+      - name: Verify pending-account team membership and D1 account creation Batch
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_creation_repository.py' -v
+      - name: Verify atomic D1 login rate-limit reservations and concurrent quota enforcement
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_rate_limit.py' -v
+      - name: Verify eligible account credential lookup and uniform missing-account result
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_credential_lookup.py' -v
+      - name: Verify administrator account profile update and audit transaction
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_account_profile_update_queries.py' -v
+      - name: Verify password-change audit action and append-only D1 migration
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_password_changed_audit_migration.py' -v
+      - name: Verify explicit account lifecycle RBAC permission catalog and deny-by-default grants
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_lifecycle_permissions_migration.py' -v
+      - name: Verify password-change and administrator-reset D1 transaction queries
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_password_mutation_queries.py' -v
+      - name: Verify Session issuance and session.created D1 atomicity
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_session_issue_queries.py' -v
+      - name: Verify archived project directory visibility and team cascade Scope isolation
+        run: python3 -m unittest discover -s ../task-domain/tests -p 'test_organization_directory_queries.py' -v
       - name: Apply all D1 migrations to a fresh local database
         run: npm run db:migrate:local
       - name: Verify local D1 migration ledger

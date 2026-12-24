@@ -9,11 +9,14 @@ on:
       - "crates/**"
       - ".github/workflows/product-core.yml"
   pull_request:
+    # PR 代码同步时运行；不对非 PR 分支的普通 push 自动运行，避免无关构建。
+    types: [opened, reopened, ready_for_review, synchronize]
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/**"
       - ".github/workflows/product-core.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,5 +42,5 @@ jobs:
       - name: Verify identity and Session D1 schema
         run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_identity_migration.py' -v
 
-      - name: Verify organization and normalized RBAC D1 schema
-        run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_organization_*.py' -v
+      - name: Verify organization, RBAC and audit D1 migrations
+        run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_*.py' -v

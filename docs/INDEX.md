@@ -12,18 +12,25 @@
 ## 账号、认证与组织
 
 - [账号管理设计](ACCOUNT-MANAGEMENT-DESIGN.md)
+- [组织多层级与代理管理 Spec](ORGANIZATION-HIERARCHY-SPEC.md)
+- [组织成员关系管理 Spec](ORGANIZATION-MEMBERSHIP-MANAGEMENT-SPEC.md)
+- [团队与项目资源生命周期 Spec](ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md)
 - [账号管理独立测试 Spec](ACCOUNT-MANAGEMENT-TEST-SPEC.md)
 - [账号/RBAC D1 Schema 草案](ACCOUNT-D1-SCHEMA-DRAFT.md)
 - [认证 KDF 验证计划](PHASE-0-AUTHENTICATION-POC.md)
 - [认证与 Session 测试 Spec](AUTHENTICATION-TEST-SPEC.md)
+- [正式 Worker 认证与账号生命周期 API Spec](AUTHENTICATION-WORKER-API-SPEC.md)
 - [KDF Workers 远程验证 Runbook](AUTH-KDF-WORKERS-RUNBOOK.md)
 
 ## 任务、项目与通知
 
 - [任务/项目领域 Spec](TASK-PROJECT-DOMAIN-SPEC.md)
+- [任务列表截止日期筛选 Spec](TASK-LIST-DUE-DATE-FILTER-SPEC.md)
 - [任务/项目 D1 Schema](TASK-PROJECT-D1-SCHEMA.md)
 - [进度统计 Spec](PROGRESS-ANALYTICS-SPEC.md)
 - [进度统计独立测试 Spec](PROGRESS-ANALYTICS-TEST-SPEC.md)
+- [统计与审计 CSV 导出 Spec](ANALYTICS-AND-AUDIT-EXPORT-SPEC.md)
+- [系统设置与 D1 备份恢复 Spec](ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md)
 - [站内通知 Spec](NOTIFICATION-SPEC.md)
 - [站内通知独立测试 Spec](NOTIFICATION-TEST-SPEC.md)
 
@@ -46,6 +53,8 @@
 
 工作目录：`crates/task-worker`
 
+- Rust 工具链不可用的环境可提交 `.rustfmt-patches/*.patch` + `commit-message.txt`；受限的 Rustfmt handoff 工作流只接受 `crates/**/*.rs`，在 GitHub Actions 中运行 Rustfmt 后才 amend 为正式 Rust commit，并手动派发 Product Core/Worker 验收。
+
 ```bash
 npm install
 npm run build
@@ -54,6 +63,6 @@ npm run db:migrations:list:local
 npm run dev
 ``
 
-- D1 migration 顺序：`migrations/0001_identity.sql` → `0002_organization_rbac.sql` → `0003_task_domain.sql`。
+- D1 migrations：`crates/task-worker/migrations/` 下全部 `.sql` 按文件名顺序执行（当前包括 `0001`–`0020`，共 21 个 SQL 文件；两个 `0007` 前缀文件也按 Wrangler ledger 实际顺序核验）。不要只手动应用前三项。
 - `wrangler.jsonc` 关闭 workers.dev 与 preview URL；以上命令只操作本地 Worker 和本地 D1。
 - 不要使用 `--remote`，除非已获得针对具体迁移/部署的单次明确授权。

@@ -11,7 +11,7 @@
       "migrations"
     ]
   },
-  "compatibility_date": "2026-12-18",
+  "compatibility_date": "2026-10-03",
   "compatibility_flags": [
     "no_nodejs_compat",
     "no_nodejs_compat_v2",

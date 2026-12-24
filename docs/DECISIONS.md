@@ -208,7 +208,7 @@
 - 日期：2026-12-17
 - 状态：已采用
 - 决策：第一版使用 TeamWork 自身用户名/密码认证和 D1 Session；不依赖 Cloudflare Access / Zero Trust，不开放公开注册。
-- 账号创建：系统管理员可创建全公司账号；获得 `user:create:direct_report` 权限的团队负责人，只能在自己负责的有效团队内创建直属普通成员；创建者由服务端写入 `manager_id`。项目负责人不能仅凭项目角色创建登录账号。
+- 账号创建：系统管理员可创建全公司账号并为顶层账号留空直属上级；有效团队内按 `经理 → 直属主管 → 直属组长 → 直属普通成员` 逐级创建下一层直属下级，服务端固定 `manager_id` 为创建者，不接受调用方指定其他上级。项目负责人不能仅凭项目角色创建登录账号。
 - 初始凭据：管理员/授权上级创建账号时生成一次性初始凭据；首次登录强制修改；第一版忘记密码由管理员/授权人员重置，不做邮件自助找回。
 - 安全边界：Session Token 高熵随机生成，D1 只保存 TokenHash；Cookie 使用 HttpOnly、Secure、SameSite=Lax；禁用用户和密码重置必须使旧 Session 失效；CSRF、Origin、限流、审计和资源 scope 为发布门禁。
 - 原因：目标用户 20–100 人，Access Free 50 用户限制不满足全部规模，Access 对外使用流程也增加员工使用成本；第一版优先无新增席位费用的应用内认证。
@@ -224,7 +224,7 @@
 - 审计结构：audit_logs 保存 actor_id、action、target_type、target_id、summary、metadata_json 和 created_at；action 与 target_type 使用白名单约束，metadata_json 必须是有效 JSON。
 - 安全边界：metadata_json 只允许写入明确 allowlist 的业务元数据；禁止密码、初始凭据、原始 Session Token、TokenHash、Cookie、密码哈希和密钥进入审计记录或日志。
 - 已实现：任务创建的 task.created 事件、audit_logs 和主管分配通知在同一 Batch 写入；Session 撤销与 session.revoked 审计在同一 Batch 写入。SQLite 测试验证事件/审计失败时任务或 Session 撤销整体回滚。
-- 未完成：账号创建 D1 仓储尚未实现；完成 RBAC schema 决策后，账号、团队成员关系、角色授予与 account.created audit 必须纳入同一原子批次。
+- 账号创建基础已实现：`AccountCreationService` 负责服务端角色层级授权与直属上级固定；`D1AccountCreationRepository` 在同一 D1 Batch 写入 pending 用户、employee 基础角色、初始团队成员关系、团队 scoped 角色和 `account.created` 审计，并在 SQL 层再次校验操作者状态、SystemAdmin 特权、团队/成员状态、直属 manager 与父级角色/授权。新增 Python SQLite 回归直接提取并执行该仓储的真实 prepared SQL，覆盖系统管理员创建无上级顶层经理、经理→主管→组长→成员逐级创建、禁止越级/改写 manager_id，以及审计失败整体回滚。当前仍缺真实 KDF 生产凭据发行器与 Worker HTTP 创建账号 API 接入；这些继续受 BLK-001/013 与 BLK-004 门禁约束，SQLite 回归不能代替真实 Wrangler/Workers E2E。
 
 
 ## DEC-0020：采用统一 RBAC 关联表作为唯一授权事实来源
@@ -242,3 +242,19 @@
 - 初始系统角色：system_admin、employee、team_leader、team_member、project_leader、project_member。角色权限采用 migration seed；第一版不提供自定义角色 UI。
 - 验证：`crates/task-worker/migrations/0002_organization_rbac.sql` 与 `test_organization_rbac_migration.py` 覆盖唯一事实来源、Scope 一致性、有效成员前置条件、唯一活动授予、撤销后重授、成员关系独立及多团队成员。
 - 安全边界：远程 D1 migration 仍需单次明确授权；本决策不授权部署、公网开放或远程数据库变更。
+
+
+## DEC-0021：团队与项目归档采用方案 A（永久终止旧 Scope 授权）
+
+- 日期：2026-12-23
+- 状态：用户已决策；按方案 A 实施中。
+- 用户决策：选择方案 A。
+- 决策内容：
+  - 项目归档时，将项目标记 archived，并终止该项目所有 active project_members；通过既有成员生命周期触发器永久撤销该 Project Scope 下的 user_roles 以及涉及这些成员的 permission_delegations，追加 delegation.revoked 事件和成员移除审计。
+  - 团队归档时，级联将全部 active 子项目标记 archived，再终止团队 active team_members；复用现有 team_members 级联触发器终止所有子项目成员，并永久撤销 Team/Project Scope 角色与代理。
+  - 所有资源状态、成员状态、角色/代理撤销、delegation events 和审计必须在单一 D1 Batch 中原子提交；任一操作失败整体回滚。
+  - 恢复只恢复资源本身，不恢复旧成员、角色、代理。Project 需单独恢复；Team restore 不自动恢复子项目。
+  - Team restore 需 system_admin 指定新的 active 初始 team_manager，并在同一 Batch 新建该经理的 team_members 和 team_manager user_role；该操作是新授权，不能复活历史授权。
+  - team_key、project_key 和 project.team_id 创建后不可修改；更新名称/说明使用 expected_version 乐观锁。
+- 原因：与现有“成员移除后永久撤销 Scope 授权，重新加入不恢复旧授权”保持一致，避免归档较长时间后恢复资源时旧权限意外复活。
+- 安全边界：本决策不授权远程 D1 migration、生产数据操作、Cloudflare 部署或公网开放；这些仍须按 BLK-005 单独授权。

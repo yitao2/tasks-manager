@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.98.1"
 publish = false
+license-file = "../../LICENSE"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -13,7 +14,10 @@ topcoat = { version = "=0.9.0", default-features = false, features = ["router", 
 topcoat-cloudflare = "=0.2.0"
 worker = { version = "=0.8.7", features = ["http", "d1"] }
 wasm-bindgen = "0.2"
+hmac = "=0.12.1"
+sha2 = "=0.10.9"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 teamwork-task-application = { path = "../task-application" }
 teamwork-task-domain = { path = "../task-domain" }
 teamwork-identity-application = { path = "../identity-application" }
