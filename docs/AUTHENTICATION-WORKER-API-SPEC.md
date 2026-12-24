@@ -153,7 +153,8 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 
 `POST /api/auth/change-password` 必须使用 ChangePassword Session；请求至少包含 `current_password` 与 `new_password`。服务端重新验证当前密码，并校验新密码长度/输入上限和密码策略，然后：
 
-1. 使用当前批准 KDF 和新随机 salt 派生新哈希。
+1. 新密码至少 12 字节且不超过 1,024 字节；Application Service 和 Worker HTTP Handler 必须使用相同边界，不依赖前端限制。
+2. 使用当前批准 KDF 和新随机 salt 派生新哈希。
 2. 以用户当前 auth_version/status/force_password_reset 为条件执行更新，防止并发重置覆盖。
 3. 将用户状态设为 active、`force_password_reset=0`，更新 password_hash 并递增 auth_version。
 4. 撤销该用户全部旧 Session；若实现选择保留当前 Session，必须基于新 auth_version 原子创建新 Session 并轮换 Cookie，否则安全且简单的默认方案是撤销全部 Session 并要求用户重新登录。
