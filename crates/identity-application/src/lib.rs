@@ -8,6 +8,8 @@ use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, val
 pub mod account_creation;
 /// 账号禁用与启用的应用服务。
 pub mod account_status_management;
+/// 首个系统管理员的一次性初始化用例。
+pub mod admin_bootstrap;
 /// RBAC 授权查询应用服务。
 pub mod authorization;
 /// 限时权限代理的创建与撤销用例。
