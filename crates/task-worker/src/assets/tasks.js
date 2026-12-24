@@ -1,3 +1,157 @@
+// 登录与会话导航由服务端 Session 状态驱动，不根据 Cookie 是否存在推断身份。
+const loginForm = document.querySelector("#login-form");
+if (loginForm) {
+  const usernameInput = document.querySelector("#login-username");
+  const passwordInput = document.querySelector("#login-password");
+  const submitButton = document.querySelector("#login-submit");
+  const statusMessage = document.querySelector("#login-message");
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!loginForm.reportValidity()) return;
+
+    submitButton.disabled = true;
+    statusMessage.textContent = "正在验证账号凭据…";
+    statusMessage.dataset.state = "info";
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({
+          username: usernameInput.value.trim(),
+          password: passwordInput.value,
+        }),
+      });
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error("登录服务返回了无效响应。");
+      }
+      if (!response.ok || result.ok !== true) {
+        const messages = {
+          invalid_credentials: "账号或密码错误。",
+          login_rate_limited: "登录尝试过于频繁，请稍后再试。",
+          password_kdf_unavailable: "生产密码 KDF 尚未完成 Workers Free 资源验收，登录入口保持关闭。",
+          authentication_unavailable: "认证服务暂时不可用，请稍后重试。",
+        };
+        const error = new Error(messages[result.error] || result.error || ("登录失败（HTTP " + response.status + "）"));
+        error.status = response.status;
+        throw error;
+      }
+      passwordInput.value = "";
+      window.location.assign(result.next_action === "change_password" ? "/change-password" : "/");
+    } catch (error) {
+      statusMessage.textContent = error instanceof Error ? error.message : "登录失败，请重试。";
+      statusMessage.dataset.state = error?.status === 401 ? "error" : "warning";
+      submitButton.disabled = false;
+    }
+  });
+}
+
+// 首次登录与主动改密共用同一入口；Session actor 与 Session ID 均由服务端解析。
+const changePasswordForm = document.querySelector("#change-password-form");
+if (changePasswordForm) {
+  const currentPasswordInput = document.querySelector("#change-password-current");
+  const newPasswordInput = document.querySelector("#change-password-new");
+  const confirmPasswordInput = document.querySelector("#change-password-confirm");
+  const submitButton = document.querySelector("#change-password-submit");
+  const statusMessage = document.querySelector("#change-password-message");
+
+  changePasswordForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!changePasswordForm.reportValidity()) return;
+    if (newPasswordInput.value !== confirmPasswordInput.value) {
+      statusMessage.textContent = "两次输入的新密码不一致。";
+      statusMessage.dataset.state = "error";
+      confirmPasswordInput.focus();
+      return;
+    }
+    if (new TextEncoder().encode(newPasswordInput.value).length < 12) {
+      statusMessage.textContent = "新密码至少需要 12 字节。";
+      statusMessage.dataset.state = "error";
+      newPasswordInput.focus();
+      return;
+    }
+
+    submitButton.disabled = true;
+    statusMessage.textContent = "正在验证当前密码并更新凭据…";
+    statusMessage.dataset.state = "info";
+    try {
+      const response = await fetch("/api/auth/change-password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({
+          current_password: currentPasswordInput.value,
+          new_password: newPasswordInput.value,
+        }),
+      });
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error("密码服务返回了无效响应。");
+      }
+      if (!response.ok || result.ok !== true) {
+        const messages = {
+          current_password_invalid: "当前密码不正确。",
+          new_password_policy_violation: "新密码不符合密码策略。",
+          password_kdf_unavailable: "生产密码 KDF 尚未完成 Workers Free 资源验收，改密入口保持关闭。",
+          password_change_conflict: "账号凭据或当前会话已变化，请重新登录后重试。",
+          authentication_unavailable: "认证服务暂时不可用，请稍后重试。",
+        };
+        throw new Error(messages[result.error] || result.error || ("修改密码失败（HTTP " + response.status + "）"));
+      }
+      currentPasswordInput.value = "";
+      newPasswordInput.value = "";
+      confirmPasswordInput.value = "";
+      statusMessage.textContent = "密码已修改，旧会话已撤销。请使用新密码重新登录。";
+      statusMessage.dataset.state = "success";
+      window.location.assign("/login");
+    } catch (error) {
+      statusMessage.textContent = error instanceof Error ? error.message : "修改密码失败，请重试。";
+      statusMessage.dataset.state = "warning";
+      submitButton.disabled = false;
+    }
+  });
+}
+
+// 页面导航仅使用当前服务器认证响应；KDF 门禁不会被前端导航逻辑绕过。
+(async function enforceSessionNavigation() {
+  const path = window.location.pathname;
+  const onLoginPage = path === "/login";
+  try {
+    const response = await fetch("/api/auth/session", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    });
+    if (response.status === 401) {
+      if (!onLoginPage) window.location.replace("/login");
+      return;
+    }
+    if (!response.ok) return;
+
+    const result = await response.json();
+    if (result.ok !== true) {
+      if (!onLoginPage) window.location.replace("/login");
+      return;
+    }
+    if (result.next_action === "change_password" && path !== "/change-password") {
+      window.location.replace("/change-password");
+      return;
+    }
+    if (onLoginPage) {
+      window.location.replace(result.next_action === "change_password" ? "/change-password" : "/");
+    }
+  } catch {
+    // 认证状态查询不可用时不猜测身份；业务 API 自身继续 fail closed。
+  }
+})();
+
 const logoutButton = document.querySelector("#logout-button");
 const logoutMessage = document.querySelector("#logout-message");
 
