@@ -1,4 +1,6 @@
-# Phase 0：Cloudflare 远程当前状态
+# Phase 0：Cloudflare 远程状态快照（历史记录）
+
+> **历史快照说明（2026-12-24）**：本文主体记录的是 2026-12-18 的 Cloudflare 账户/Worker 配置与远程环境只读核查结果，不代表当前产品功能完成度、当前 CI 状态或当前生产部署状态。当前产品唯一主线为 `docs/PRODUCT-DEVELOPMENT-PLAN.md`；近期执行与最新 CI 以 `docs/EXECUTION-PLAN.md` 为准，未关闭的产品决策/技术门禁以 `docs/EXECUTION-BLOCKERS.md` 为准。PR #1 已于 2026-12-24 合并，`main` 是唯一日常开发主线。未重新核验的 2026-12-18 Cloudflare Dashboard 状态不得推断为今天仍然有效。
 
 > 核查日期：2026-12-18（持续更新）  
 > 状态：Worker 私有部署成功；身份认证方案已切换为应用内账号；远程功能验收未完成。

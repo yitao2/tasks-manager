@@ -1340,3 +1340,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 按路由记录 p50、p95、max 和总批次耗时，并逐一校验响应成功、身份隔离和字段结构。
 - 该测试仅是 Wrangler 本地 Worker + 本地 D1 的负载基线，用于发现应用/查询回归；它不证明 Cloudflare 生产 CPU、D1 并发能力、20–100 人线上容量，也不替代 KDF benchmark。
 - 需要当前主线 Product Worker 完整执行该测试后，才能将本地并发回归标记为通过。
+
+
+## 2026-12-24 README 与远程状态文档时效校正
+
+- README 已从过时的“Phase 0 认证与业务领域基础建设中”更新为 V1 核心功能集成后、安全/可靠性/交付验收阶段。
+- 明确列出 M1 生产认证闭环、M3 公司统计口径、M4 生产资源/容量/异地灾备、M5 内部员工试用尚未完成的边界。
+- `docs/PHASE-0-CURRENT-STATUS.md` 已标记为 2026-12-18 Cloudflare 远程状态历史快照，并指向当前产品计划、执行计划与阻塞台账；不再用旧快照充当当前项目状态。
+- 当前基线提交 `bb18b4e9eb4ef8ce467992b7692716a5e29c5036` 的 Product Core #472 已通过；Product Worker #508 已排队，新的 100 用户 × 4 只读 API 本地负载 smoke 尚未执行完成。
