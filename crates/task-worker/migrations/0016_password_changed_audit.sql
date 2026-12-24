@@ -9,6 +9,8 @@ DROP TRIGGER IF EXISTS project_members_audit_insert;
 DROP TRIGGER IF EXISTS project_members_audit_rejoin;
 DROP TRIGGER IF EXISTS project_members_revoke_scope_authorizations;
 DROP TRIGGER IF EXISTS team_members_revoke_scope_authorizations;
+DROP TRIGGER IF EXISTS projects_archive_cascades_memberships;
+DROP TRIGGER IF EXISTS teams_archive_cascades_resources;
 
 CREATE TABLE audit_logs_rebuilt (
     id INTEGER PRIMARY KEY,
@@ -278,6 +280,62 @@ BEGIN
             )
         ),
         NEW.left_at
+    );
+END;
+
+CREATE TRIGGER projects_archive_cascades_memberships
+AFTER UPDATE OF status ON projects
+WHEN OLD.status = 'active' AND NEW.status = 'archived'
+BEGIN
+    UPDATE project_members
+    SET status = 'inactive', left_at = NEW.updated_at, left_by = NEW.archived_by
+    WHERE project_id = NEW.id AND status = 'active';
+
+    INSERT INTO audit_logs (
+        actor_id, action, target_type, target_id, summary, metadata_json, created_at
+    )
+    VALUES (
+        NEW.archived_by, 'project.archived', 'project', NEW.id, '归档项目',
+        json_object('team_id', NEW.team_id, 'version', NEW.version), NEW.updated_at
+    );
+END;
+
+CREATE TRIGGER teams_archive_cascades_resources
+AFTER UPDATE OF status ON teams
+WHEN OLD.status = 'active' AND NEW.status = 'archived'
+BEGIN
+    UPDATE projects
+    SET status = 'archived',
+        archived_by = NEW.archived_by,
+        updated_at = NEW.updated_at,
+        version = version + 1
+    WHERE team_id = NEW.id AND status = 'active';
+
+    UPDATE team_members
+    SET status = 'inactive',
+        left_at = NEW.updated_at,
+        left_by = NEW.archived_by
+    WHERE team_id = NEW.id AND status = 'active';
+
+    INSERT INTO audit_logs (
+        actor_id, action, target_type, target_id, summary, metadata_json, created_at
+    )
+    VALUES (
+        NEW.archived_by, 'team.archived', 'team', NEW.id, '归档团队',
+        json_object(
+            'archived_project_count', (
+                SELECT COUNT(*) FROM projects
+                WHERE team_id = NEW.id
+                  AND status = 'archived'
+                  AND archived_by = NEW.archived_by
+                  AND updated_at = NEW.updated_at
+            ),
+            'active_team_members_remaining', (
+                SELECT COUNT(*) FROM team_members
+                WHERE team_id = NEW.id AND status = 'active'
+            )
+        ),
+        NEW.updated_at
     );
 END;
 

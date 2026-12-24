@@ -109,6 +109,19 @@ class PasswordChangedAuditMigrationTests(unittest.TestCase):
             [("team.member_added", "team", 10)],
         )
 
+        trigger_names = {
+            row[0]
+            for row in self.db.execute(
+                "SELECT name FROM sqlite_master WHERE type='trigger'"
+            )
+        }
+        self.assertTrue(
+            {
+                "projects_archive_cascades_memberships",
+                "teams_archive_cascades_resources",
+            }.issubset(trigger_names)
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

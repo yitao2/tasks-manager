@@ -1158,3 +1158,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Migration 0016 现先删除 audit_logs 保护触发器及 6 个团队/项目成员审计和 Scope 撤销触发器，再重建表和索引，随后逐条恢复与 migration 0013 相同的 6 个成员触发器，并创建包含密码事件的 append-only 保护。
 - 保留的回归会实际插入 team_members，验证成员审计触发器在 audit_logs 重建后仍能写入；同时验证 password.changed/reset action 与更新/删除限制。
 - SHA `d7a6db6` 的 Product Core #390 已因上述触发器依赖失败；JSON 测试夹具的转义已在 SHA `a82982e` 修正。后续以同时包含这两项修复的最新 SHA CI 结果为准。
+
+
+### 10.70 2026-12-24 migration 0016 恢复资源归档审计触发器
+
+- 最新 Product Core 检查进一步确认：除成员关系触发器外，`projects_archive_cascades_memberships` 与 `teams_archive_cascades_resources` 也写入 audit_logs；未在重建前移除会产生 `no such table: main.audit_logs`。
+- Migration 0016 现在对所有 8 个依赖 audit_logs 的团队/项目触发器先 DROP，再重建 audit_logs 和索引，最后从已验收 migration 0013 逐条恢复 6 个成员/Scope 撤销触发器和 2 个资源归档级联触发器。
+- 专项迁移测试增加资源归档触发器存在性断言；现有完整资源生命周期回归还会执行项目/团队归档和级联操作，验证归档审计正常写入。
+- Migration 0014/0015 未定义额外引用 audit_logs 的触发器；迁移 0013 的依赖触发器集合已完整扫描。
