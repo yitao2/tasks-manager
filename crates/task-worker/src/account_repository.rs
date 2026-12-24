@@ -139,11 +139,11 @@ impl AccountCreationRepository for D1AccountCreationRepository<'_> {
         account: NewAccount,
     ) -> Result<i64, AccountRepositoryError> {
         if account.username.trim().is_empty()
-            || account.username.trim() != account.username
+            || account.username.as_str() != account.username.trim()
             || account.username.len() > 128
             || account.username.chars().any(char::is_control)
             || account.display_name.trim().is_empty()
-            || account.display_name.trim() != account.display_name
+            || account.display_name.as_str() != account.display_name.trim()
             || account.display_name.chars().count() > 120
             || account.display_name.chars().any(char::is_control)
             || account.email.as_deref().is_some_and(|value| {
@@ -171,9 +171,12 @@ impl AccountCreationRepository for D1AccountCreationRepository<'_> {
                 .d1("DB")
                 .map_err(|_| AccountRepositoryError::Unavailable)?,
         );
-        let normalized = account.username.trim().to_lowercase();
+        let normalized_username = account.username.trim().to_lowercase();
+        if normalized_username.len() > 128 {
+            return Err(AccountRepositoryError::Unavailable);
+        }
         let username = D1Type::Text(account.username.as_str());
-        let normalized = D1Type::Text(normalized.as_str());
+        let normalized = D1Type::Text(normalized_username.as_str());
         let email = optional_text(account.email.as_deref());
         let display_name = D1Type::Text(account.display_name.as_str());
         let password_hash = D1Type::Text(account.password_hash.as_str());
