@@ -160,6 +160,8 @@ struct LoginRateLimitReservationRow {
 #[derive(Deserialize)]
 struct LoginCredentialRow {
     id: i64,
+    username: String,
+    display_name: String,
     username_normalized: String,
     password_hash: String,
     status: String,
@@ -224,7 +226,7 @@ impl LoginCredentialRepository for D1LoginRepository<'_> {
         let username = D1Type::Text(normalized_username);
         let row = db
             .prepare(
-                "SELECT id, username_normalized, password_hash, status, force_password_reset, auth_version FROM users WHERE username_normalized = ?1 AND status IN ('pending', 'active') LIMIT 1",
+                "SELECT id, username, display_name, username_normalized, password_hash, status, force_password_reset, auth_version FROM users WHERE username_normalized = ?1 AND status IN ('pending', 'active') LIMIT 1",
             )
             .bind_refs([&username])
             .map_err(|_| LoginCredentialRepositoryError::Unavailable)?
@@ -252,6 +254,8 @@ impl LoginCredentialRepository for D1LoginRepository<'_> {
 
         Ok(Some(LoginCredential {
             user_id: row.id,
+            username: row.username,
+            display_name: row.display_name,
             username_normalized: row.username_normalized,
             password_hash: row.password_hash,
             status,
