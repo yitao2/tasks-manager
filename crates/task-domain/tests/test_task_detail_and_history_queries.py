@@ -143,7 +143,7 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
 
     def test_progress_history_returns_content_and_rejects_outsiders(self):
         rows = self.query("task_updates.sql", (3, 1, None, 50)).fetchall()
-        self.assertEqual(rows[0][5:8], ("完成第一阶段", None, "继续第二阶段"))
+        self.assertEqual(rows[0][5:8], ("补齐测试用例", None, "整理验收材料"))
         self.assertEqual(self.query("task_updates.sql", (4, 1, None, 50)).fetchall(), [])
 
     def test_my_work_logs_are_authored_by_actor_and_scope_filtered(self):
