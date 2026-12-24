@@ -9,7 +9,7 @@ SET
 WHERE target.id = ?6
   AND target.status IN ('pending', 'active', 'disabled')
   AND (CAST(?1 AS INTEGER) = 0 OR (length(trim(?2)) > 0 AND length(?2) <= 120))
-  AND (CAST(?3 AS INTEGER) = 0 OR length(?4) <= 320)
+  AND (CAST(?3 AS INTEGER) = 0 OR ?4 IS NULL OR length(?4) <= 320)
   AND (CAST(?1 AS INTEGER) = 1 OR CAST(?3 AS INTEGER) = 1)
   AND (
       (CAST(?1 AS INTEGER) = 1 AND target.display_name IS NOT ?2)

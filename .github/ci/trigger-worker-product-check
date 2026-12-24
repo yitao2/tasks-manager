@@ -1,1 +1,2 @@
-# Re-run full Worker after account.updated audit list and CSV browser E2E.
+worker-product-check: account profile PATCH explicit NULL email regression fix
+main-base: c9a2cda3f070c9cf058e48ffda374c729cda692d

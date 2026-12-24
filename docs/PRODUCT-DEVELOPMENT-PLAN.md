@@ -1318,3 +1318,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 两份文档均明确标记为验收草稿，未把正式登录、初始账号创建、首次改密、密码重置、生产备份恢复或员工试用描述为已完成。
 - 手册已经列出各自正式发布前的待办检查项，并加入 `docs/INDEX.md`。
 - **M5 未关闭**：仍需生产认证与账号发放、真实员工浏览器旅程、管理员验收、小范围试用和反馈修订；手册不能替代 M4 安全/容量/灾备门禁。
+
+
+## 2026-12-24 管理员账号资料清除邮箱 PATCH 修复
+
+- 最新正式 Worker #502（SHA c182b4cde4cc4a52bd6c1329893b8c8037086be8）在浏览器 smoke 末尾失败：资料显示名称/设置邮箱 PATCH 返回 200，但 UI 的“清除邮箱”请求返回 409。
+- 根因：Worker 在清除邮箱时将绑定值传为 SQL NULL；auth_admin_account_profile_update.sql 原长度约束仅允许长度不超过 320 的非空参数，length(NULL) 为 NULL，导致 UPDATE WHERE 不命中并映射为冲突。
+- 修复：UPDATE 校验明确允许显式 NULL 邮箱参数；SQLite 测试 helper 不再把真实 NULL 擅自转换为空字符串，并分别覆盖 NULL 与空字符串清除语义。
+- Worker 浏览器旅程已包含“修改显示名称 → 设置邮箱 → 清除邮箱”，该回归通过后再关闭此项。当前新 SHA 仍需 Product Core、Worker 完整验收，不引用旧 SHA 结果。

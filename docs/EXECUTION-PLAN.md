@@ -1235,3 +1235,10 @@ Commit message：
 - 手册如实记录当前功能和限制：账号创建/登录/首次改密/密码重置尚未闭环；账号归档策略 BLK-035 待决策；业务时区/趋势窗口 BLK-016 待确认；生产灾备、容量和发布仍需独立验证/授权。
 - 最新主线 SHA：`97207539dad3d3ebfa47327182e9dd0de46ed6d8`。Product Core #469（Run `51509248522`）已成功；Worker #502（Run `51508251317`，SHA `c182b4c`）仍在 SSR/UI smoke；当前 main SHA 的 Worker #504（Run `51509248517`）排队等待同一 workflow 的串行执行。以最终 run steps 为准。
 - 下一步继续处理不依赖 BLK-001/013、BLK-004、BLK-016、BLK-031、BLK-035 的 M4 安全/可靠性与测试缺口；待 CI 完整通过后同步最新验收记录。
+
+## 2026-12-24 M4 回归修复：账号资料显式清除邮箱
+
+- Worker #502 在最终账号资料 PATCH smoke 中失败；通过请求日志与 SQL 参数审查确认是 NULL 邮箱参数的长度约束不兼容，不是 Wrangler server 启动故障。
+- 已修正 SQL 为：仅当邮箱字段未更新时跳过校验；显式 NULL 表示清除邮箱并允许 UPDATE；非空邮箱仍受 320 字符约束。SQLite 回归现在使用与真实 D1 Worker 一致的 NULL bind，并保留空字符串兼容测试。
+- 已修改 .github/ci/trigger-worker-product-check 触发完整 Worker 验收，并由 crates/** 变更触发 Product Core。当前 main 先前状态 c9a2cda3f070c9cf058e48ffda374c729cda692d；本修复提交后的 CI 结果以新 SHA 的 Actions 为准。
+- 注意：Worker #504 对更早 SHA d9311184f1d2a1d392a521054fabee78567d5551 被取消，不能作为通过证据。

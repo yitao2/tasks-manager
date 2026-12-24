@@ -64,7 +64,7 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
                 "1" if update_display_name else "0",
                 display_name or "",
                 "1" if update_email else "0",
-                email or "",
+                email if update_email and email is None else (email or ""),
                 now,
                 target_id,
                 actor_id,
@@ -161,7 +161,7 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
             0,
         )
 
-    def test_missing_email_preserves_value_and_empty_email_clears_it(self):
+    def test_missing_email_preserves_value_and_explicit_null_or_empty_email_clears_it(self):
         with self.db:
             self.assertEqual(
                 self._update(1, 2, display_name="只修改名称"),
@@ -172,6 +172,19 @@ class AdminAccountProfileUpdateQueryTests(unittest.TestCase):
             "target@example.test",
         )
 
+        # Worker 的 clear-email 表单将显式清除值绑定为 SQL NULL，而不是空字符串。
+        with self.db:
+            self.assertEqual(
+                self._update(1, 2, email=None, update_email=True),
+                (1, 1),
+            )
+        self.assertIsNone(
+            self.db.execute("SELECT email FROM users WHERE id=2").fetchone()[0]
+        )
+
+        # 空字符串也是被支持的显式清除表示，不应被当成缺省字段。
+        self.db.execute("UPDATE users SET email='target@example.test' WHERE id=2")
+        self.db.commit()
         with self.db:
             self.assertEqual(
                 self._update(1, 2, email="", update_email=True),
