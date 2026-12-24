@@ -745,7 +745,8 @@ pub async fn get_admin_user_detail(
     };
 
     // 团队、项目和角色记录分开读取；发送响应前再次检查系统管理员权限仍然有效。
-    match super::audit_api::has_global_audit_permission(cx, session.user_id, "user:read:all").await {
+    match super::audit_api::has_global_audit_permission(cx, session.user_id, "user:read:all").await
+    {
         Ok(true) => {}
         Ok(false) => {
             return Ok(user_detail_error(
@@ -1006,10 +1007,7 @@ pub async fn get_manager_user_detail(
     match has_active_manager_user_detail_scope(cx, session.user_id, target_user_id, team_id).await {
         Ok(true) => {}
         Ok(false) => {
-            return Ok(user_detail_error(
-                StatusCode::NOT_FOUND,
-                "user_not_found",
-            ));
+            return Ok(user_detail_error(StatusCode::NOT_FOUND, "user_not_found"));
         }
         Err(_) => {
             return Ok(user_detail_error(
