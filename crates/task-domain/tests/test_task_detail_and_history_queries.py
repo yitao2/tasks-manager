@@ -127,13 +127,16 @@ class TaskDetailAndHistoryQueryTests(unittest.TestCase):
         member = self.query("task_detail.sql", (3, 1)).fetchone()
         self.assertEqual(manager[0:3], (1, "A-1", "任务详情"))
         self.assertEqual(manager[7], "项目 A")
+        self.assertIsNone(manager[-1])
         self.assertEqual(member[0:3], (1, "A-1", "任务详情"))
         self.assertEqual(member[11], "团队成员")
+        self.assertIsNone(member[-1])
 
     def test_collaborator_and_observer_can_read_task_detail_and_history_without_broad_rbac(self):
-        for actor_id in (5, 6):
+        for actor_id, expected_role in ((5, "collaborator"), (6, "observer")):
             detail = self.query("task_detail.sql", (actor_id, 1)).fetchone()
             self.assertEqual(detail[0:3], (1, "A-1", "任务详情"))
+            self.assertEqual(detail[-1], expected_role)
             self.assertEqual(
                 [row[0] for row in self.query("task_events.sql", (actor_id, 1, None, 50)).fetchall()],
                 [2, 1],

@@ -1405,6 +1405,9 @@ if (taskDetail) {
         ["进度", `${task.progress}%`],
         ["负责人", task.assignee_name],
         ["创建人", task.creator_name],
+        ["参与角色", task.collaboration_role === "collaborator"
+          ? "协作者"
+          : task.collaboration_role === "observer" ? "观察者" : "—"],
         ["团队", task.team_name],
         ["项目", task.project_name ?? "未关联项目"],
         ["开始日期", task.start_date],
@@ -1495,7 +1498,12 @@ if (taskDetail) {
           progressButton.disabled = false;
         }
       });
-      progressPanel.append(progressHeading, progressMessage, progressForm);
+      if (task.collaboration_role === "observer") {
+        progressMessage.textContent = "你当前是任务观察者，只能查看任务和历史记录，不能提交进展。";
+        progressPanel.append(progressHeading, progressMessage);
+      } else {
+        progressPanel.append(progressHeading, progressMessage, progressForm);
+      }
 
       taskDetail.insertBefore(progressPanel, taskDetail.querySelector(".detail-columns"));
 
@@ -1558,7 +1566,20 @@ if (taskDetail) {
         || hasGrant("task:reopen", "team", task.team_id)
         || (task.project_id != null
           && hasGrant("task:reopen:project", "project", task.project_id));
-      const transitions = {
+      const collaboratorTransitions = {
+        todo: [["in_progress", "开始执行"]],
+        in_progress: [
+          ["blocked", "标记阻塞"],
+          ...(!task.requires_review ? [["done", "完成任务"]] : []),
+        ],
+        blocked: [["in_progress", "解除阻塞"]],
+        review: [],
+        done: [],
+        cancelled: [],
+      };
+      const transitions = task.collaboration_role === "collaborator"
+        ? collaboratorTransitions
+        : {
         todo: [["in_progress", "开始执行"], ["cancelled", "取消任务"]],
         in_progress: [
           ["blocked", "标记阻塞"],
@@ -1591,10 +1612,17 @@ if (taskDetail) {
         reasonInput.required = needsReason();
       });
       reasonInput.required = needsReason();
-      if (availableTransitions.length === 0) {
+      if (task.collaboration_role === "observer") {
+        statusMessage.textContent = "你当前是任务观察者，只能查看任务和历史记录，不能变更状态。";
+        statusMessage.dataset.state = "info";
+        statusPanel.append(statusHeading, statusMessage);
+        taskDetail.insertBefore(statusPanel, taskDetail.querySelector(".detail-columns"));
+      } else if (availableTransitions.length === 0) {
         statusMessage.textContent = "当前状态没有可用的状态操作，或当前账号缺少对应授权。";
         statusMessage.dataset.state = "info";
         statusButton.disabled = true;
+        statusPanel.append(statusHeading, statusMessage, statusForm);
+        taskDetail.insertBefore(statusPanel, taskDetail.querySelector(".detail-columns"));
       } else {
         statusMessage.textContent = "可用操作已按当前状态和权限快照筛选；提交时服务端仍会重新校验。";
       }
@@ -1628,8 +1656,10 @@ if (taskDetail) {
         }
       });
 
-      statusPanel.append(statusHeading, statusMessage, statusForm);
-      taskDetail.insertBefore(statusPanel, taskDetail.querySelector(".detail-columns"));
+      if (task.collaboration_role !== "observer" && availableTransitions.length > 0) {
+        statusPanel.append(statusHeading, statusMessage, statusForm);
+        taskDetail.insertBefore(statusPanel, taskDetail.querySelector(".detail-columns"));
+      }
 
       // 管理者和团队任务管理者可以编辑任务字段；所有写入仍由服务端 RBAC 复核。
       taskDetail.querySelector("#task-edit-panel")?.remove();
