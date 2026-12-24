@@ -879,7 +879,7 @@ for asset_kind in css js; do
   asset_path="$(cat "$state_dir/$asset_kind-url")"
   asset_url="$(node -p 'new URL(process.argv[1], process.argv[2]).href' "$asset_path" "$base_url")"
   echo "Fetching SSR $asset_kind asset: $asset_url" >&2
-  curl --silent --show-error --fail "$asset_url" -o "$state_dir/$asset_kind"
+  curl --silent --show-error --fail --dump-header "$state_dir/$asset_kind-headers" "$asset_url" -o "$state_dir/$asset_kind"
   if [[ ! -f "$state_dir/$asset_kind" || ! -s "$state_dir/$asset_kind" ]]; then
     echo "Expected a non-empty $asset_kind asset from SSR." >&2
     echo "Asset path: $asset_path" >&2
@@ -890,6 +890,28 @@ for asset_kind in css js; do
     exit 1
   fi
 done
+
+assert_static_security_headers() {
+  local headers_file="$1"
+  local context="$2"
+  local expected
+  for expected in \
+    'X-Content-Type-Options: nosniff' \
+    'Referrer-Policy: strict-origin-when-cross-origin' \
+    'X-Frame-Options: DENY' \
+    'Permissions-Policy: camera=(), microphone=(), geolocation=()' \
+    'Cross-Origin-Opener-Policy: same-origin' \
+    'Cross-Origin-Resource-Policy: same-origin'; do
+    if ! grep -Fqi "$expected" "$headers_file"; then
+      echo "$context missing security header: $expected" >&2
+      cat "$headers_file" >&2
+      exit 1
+    fi
+  done
+}
+assert_static_security_headers "$state_dir/css-headers" "CSS asset"
+assert_static_security_headers "$state_dir/js-headers" "JavaScript asset"
+
 # 只有 SSR 引用的 JS 资源下载完成后，才能对实际服务资产执行静态断言。
 grep -Fq 'endpoint: "/api/admin/users"' "$state_dir/js"
 grep -Fq 'endpoint: "/api/manager/users"' "$state_dir/js"

@@ -28,6 +28,25 @@ async function seedSessionCookie(context, page, token, identity) {
   );
 }
 
+const expectedSecurityHeaders = Object.freeze({
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "x-frame-options": "DENY",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "cross-origin-opener-policy": "same-origin",
+  "cross-origin-resource-policy": "same-origin",
+});
+
+function assertSecurityHeaders(headers, context) {
+  for (const [name, value] of Object.entries(expectedSecurityHeaders)) {
+    assert.equal(
+      headers[name],
+      value,
+      `${context} 必须返回 ${name}: ${value}`,
+    );
+  }
+}
+
 const browser = await chromium.launch({
   headless: true,
   args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
@@ -47,6 +66,17 @@ try {
     waitUntil: "domcontentloaded",
   });
   assert.equal(response?.status(), 200, "管理员账号页面必须正常打开");
+  assertSecurityHeaders(response.headers(), "管理员 SSR 页面");
+  const cssAssetUrl = await page.locator('link[rel="stylesheet"]').first().getAttribute("href");
+  assert.ok(cssAssetUrl, "SSR 页面必须引用 CSS 静态资源");
+  const cssAssetResponse = await page.request.get(new URL(cssAssetUrl, baseUrl).href);
+  assert.equal(cssAssetResponse.status(), 200, "CSS 静态资源必须正常返回");
+  assertSecurityHeaders(cssAssetResponse.headers(), "CSS 静态资源");
+  const missingRouteResponse = await page.request.get(
+    new URL("/__security_headers_smoke_not_found__", baseUrl).href,
+  );
+  assert.equal(missingRouteResponse.status(), 404, "未知路由必须返回 404");
+  assertSecurityHeaders(missingRouteResponse.headers(), "404 路由响应");
   await page.locator("#logout-button").waitFor({ state: "visible" });
   assert.equal(
     (await page.locator("#logout-button").innerText()).trim(),
@@ -196,11 +226,18 @@ try {
         method: "GET",
         credentials: "same-origin",
       });
-      return { status: response.status, body: await response.json() };
+      return {
+        status: response.status,
+        body: await response.json(),
+        securityHeaders: Object.fromEntries(
+          [...["x-content-type-options","referrer-policy","x-frame-options","permissions-policy","cross-origin-opener-policy","cross-origin-resource-policy"]].map((name) => [name, response.headers.get(name)]),
+        ),
+      };
     });
     assert.equal(unauthorizedSettingsRead.status, 403,
       "普通成员不能读取系统管理员设置和运行状态");
     assert.equal(unauthorizedSettingsRead.body.error, "permission_denied");
+    assertSecurityHeaders(unauthorizedSettingsRead.securityHeaders, "API 403 响应");
 
     const unauthorizedProfileUpdate = await memberPage.evaluate(async (userId) => {
       const response = await fetch(`/api/admin/users/${userId}`, {

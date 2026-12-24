@@ -1403,3 +1403,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新增 `docs/FAQ-AND-INCIDENT-RUNBOOK.md`，覆盖员工常见问题、管理员账号资料/状态、团队/项目生命周期、Worker 5xx、D1/migration、备份恢复与安全事件处置。
 - 明确 S0–S3 事故分级、证据记录要求、禁止泄露的敏感信息、远程操作单次授权边界和事故恢复验证标准。
 - 文档标记为验收草稿；真实登录、生产部署、员工事故演练、容量和生产/异地灾备门禁未完成前，不转正式操作手册。
+
+
+## 2026-12-24 M4 浏览器安全响应头覆盖
+
+- Worker 路由层 `SecurityHeaders` 已为 SSR、API、未匹配路由响应添加 `X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options`、`Permissions-Policy`、`Cross-Origin-Opener-Policy`、`Cross-Origin-Resource-Policy`。
+- 新增正式 Worker `public/_headers`，由 Topcoat Cloudflare adapter 合并到静态资源目录，覆盖绕过 Worker 路由层的 CSS/JS 静态资产。
+- Playwright 回归现在检查管理员 SSR 页、CSS 静态资源、成员权限拒绝（403）和未知路由（404）；本地 Wrangler smoke 检查 CSS/JS 响应头。
+- 暂未设置 CSP：需先验证 Topcoat runtime inline/bootstrap 脚本所需 nonce/hash 策略，不能贸然使用 `default-src 'self'` 导致功能被阻断。HSTS 留待正式 HTTPS 域名确定后配置。
+- 本项最终以当前 main 的 Worker Wasm/SSR/Chromium smoke 全量结果关闭；尚未部署生产。

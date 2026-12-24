@@ -1,2 +1,2 @@
-worker-product-check: verify same-origin browser smoke and full M4 checks
-source: 62522f9231f651e98f58af28b4a4e7d19560883f
+worker-product-check: assert browser security headers on Worker responses and static assets
+source: 83f92b0e2b1f24cbb38bc558a50bf2522f492b2c

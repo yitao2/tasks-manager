@@ -1314,3 +1314,11 @@ Commit message：
 - KDF Plan 与 Runbook 已统一为：用户于 2026-12-18 授权一次性合成 Remote Dev benchmark，截至当前尚未运行。
 - 原 feature 分支已合并，Actions 手动执行必须选择 `main`；只设置 `confirm_remote_test=true`、`confirm_deploy=false`，并确认两个专用 Secrets。
 - 当前连接不能执行 workflow_dispatch；不代替用户触发，不尝试其他远程方式。BLK-001/013 继续开放，真实 CPU/memory/concurrency 未测量。
+
+
+## 2026-12-24 M4 安全响应头双层验收
+
+- Worker 层已通过 pathless Topcoat `Layer` 为动态/SSR/API/404 响应统一添加六项浏览器安全头。
+- 正式静态资源通过 `crates/task-worker/public/_headers` 追加同样六项，Topcoat adapter build 会合并自定义 `public/_headers` 与生成的静态资源头文件。
+- 新增浏览器断言：管理员 SSR 页、CSS、普通成员 403、404 都必须具备全部六项头；本地 UI smoke 下载 CSS/JS 并验证静态资产响应头。
+- CSP/HSTS 未贸然加入：CSP 等 Topcoat runtime inline script 策略确认后再定；HSTS 等正式 HTTPS 自定义域名确定后配置。
