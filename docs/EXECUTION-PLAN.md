@@ -1113,10 +1113,10 @@ Commit message：
 **下一队列（按依赖顺序执行）**
 
 1. **主线收敛已完成**：PR #1 已于 2026-12-24 合并到 `main`，合并提交为 `82299f6052890515dd7948fa11667a508f2dd4e0`。普通产品开发持续直接在 `main` 进行；旧开发分支不再作为开发入口。
-2. **当前主线验收**：当前格式化后的主线 SHA 为 `a02d9e3421845b7aac7869109b3a8e41f8e6d426`。Product Core #458（Run `51505181004`）已通过 Rustfmt、Workspace Tests、Clippy 和 D1 migration/SQL 回归；Product Worker #493（Run `51505186110`）尚在队列中，完整 Wasm/Topcoat/SSR/浏览器/Age+D1/migration 验收通过前，不标记当前代码树 Worker 全量通过。
+2. **当前主线验收**：当前 Worker/UI smoke 代码 SHA 为 `db2e6f3b88ecab0b3564165ce1df6a09404f8ef4`。Product Core #459（Run `51505570039`）已通过 Rustfmt、Workspace Tests、Clippy 和 D1 migration/SQL 回归；Product Worker #494（Run `51505570099`）仍处于 pending，完整 Wasm/Topcoat/SSR/浏览器/Age+D1/migration 验收通过前，不标记该代码树 Worker 全量通过。Product Worker 基线 #478（Run `51502533924`）已在合并代码上通过全部 29 个步骤，包含真实 Age 加密和 Wrangler local D1 备份/恢复往返；但它不能替代当前 SHA 的 Worker 检查。
 3. **BLK-036 实现已完成，等待 Worker 最终验证**：空白用户名 dummy verification、损坏哈希 dummy KDF、Session Conflict/Unavailable 分类和应用层回归已修改；Rustfmt handoff #22（Run `51505125672`）成功，Core #458 通过。待最新 Worker 完整验收通过后关闭 BLK-036，再接正式登录路由。
 4. **继续认证闭环，但不绕过 KDF 门禁**：实现生产 PasswordVerifier/KDF 前，先完成 Workers Free 单次授权 benchmark 与实际资源测量，不降低安全参数；登录 API、首次/强制改密、密码重置 API 和真实登录 UI 在验证完成前保持关闭。
-5. **并行推进非阻塞工作**：管理员账号资料 PATCH API、编辑 UI 和浏览器回归已加入；账号禁用/启用改为运行时与 D1 写入均校验专用全局 `user:disable:all`，新增 SQL/SQLite 回归。两项的最新 Worker 全量验收仍待完成。继续处理不依赖 KDF 和业务口径的管理、统计、审计及备份改进；BLK-016 与 BLK-035 不阻塞无关工作。
+5. **并行推进非阻塞工作**：管理员账号资料 PATCH API/UI 与浏览器 E2E 已加入；禁用/启用改为运行时与 D1 写入均校验专用全局 `user:disable:all`；系统设置页新增管理员只读 GET 和普通成员 403 的真实浏览器验证。以上 Worker 端改动仍等待当前 Worker #494 全量验收。继续处理不依赖 KDF 和业务口径的管理、统计、审计及备份改进；BLK-016 与 BLK-035 不阻塞无关工作。
 6. **生产操作继续独立授权**：远程 KDF、远程 D1 migration/export/restore、生产部署、公网入口及生产灾备演练均不得由代码合并或 CI 通过替代授权。
 
 **日常分支与提交规则**

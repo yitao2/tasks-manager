@@ -1287,3 +1287,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 管理员资料管理：正式 `PATCH /api/admin/users/{user_id}` 已接入，限制为 `display_name/email` 字段级 PATCH，并在同一 D1 Batch 追加不含 PII 的 `account.updated` 审计。管理员账号目录新增“编辑资料”表单，支持设置/清除邮箱；普通成员越权请求返回 403。浏览器 E2E 和本地 D1 审计/PII 断言已加入 Worker smoke，仍待当前 Worker 运行结果。
 - 账号禁用/启用权限一致性：`D1AccountStatusRepository` 的上下文读取和原子更新现改为独立 SQL 文件，均要求 active `system_admin` 且持有 `user:disable:all`；保留最后一个 active system_admin 保护。新增 SQLite 回归覆盖专用权限撤销/授予、操作者失效和最后管理员保护。格式化后 Worker 验收仍待执行。
 - 认证发布门禁不变：生产 PasswordVerifier/KDF、正式 `POST /api/auth/login`、首次/强制改密、密码重置 HTTP API 和真实登录 UI 尚未闭环；BLK-001/013、BLK-004 继续开放。没有执行远程 KDF、远程 D1、生产部署或公网开放。
+
+## 2026-12-24 最新 Worker Smoke 覆盖补充
+
+- 当前新增的管理员设置浏览器验收已进入 `crates/task-worker/scripts/browser-logout-smoke.mjs`：系统管理员可读取系统状态、备份登记状态与 Runbook 三个 GET API；页面只显示刷新按钮；页面请求列表严格断言三个接口均为 GET；普通成员访问系统状态 API 必须返回 403 `permission_denied`。
+- 该测试不触发备份、恢复、D1 SQL 写入、远程 migration、Time Travel restore、Worker 部署或公网操作；`manifest_registered=false` 只表示应用侧无 manifest registry 记录，不代表外部受控介质中不存在备份。
+- 最新代码 SHA `db2e6f3b88ecab0b3564165ce1df6a09404f8ef4` 的 Product Core #459（Run `51505570039`）成功；Product Worker #494（Run `51505570099`）尚待执行。
+- 合并基线 Product Worker #478（Run `51502533924`）已通过 29/29 步骤，包括真实 Age 密码学验证、Age + Wrangler local D1 备份恢复和全部本地 migration ledger；当前最新提交仍须通过自己的 Worker smoke，不能跨 SHA 替代验收。

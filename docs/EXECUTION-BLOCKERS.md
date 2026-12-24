@@ -757,3 +757,12 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 管理员账号资料 PATCH API、编辑 UI、管理员成功/普通成员拒绝浏览器 E2E 和审计不含 PII 检查已加入 Worker smoke；当前仍待 Worker 验收。
 - 账号状态管理已开始消费专用权限 `user:disable:all`：读取上下文与原子状态更新均在 D1 层重新检查 active system_admin + 专用 grant；SQLite 回归已加入 Core/Worker 测试发现。等待当前 Worker 结果。
 - BLK-001/013（生产 KDF 实测）、BLK-004（认证闭环）、BLK-016（公司业务时区/趋势口径）、BLK-035（账号归档策略）、BLK-031（生产灾备/容量）仍开放。远程 KDF、远程 D1、部署和公网入口继续按单次授权控制。
+
+## 2026-12-24 最新 Worker Smoke 验收状态
+
+- 最新产品/浏览器 smoke SHA：`db2e6f3b88ecab0b3564165ce1df6a09404f8ef4`。
+- Product Core #459（Run `51505570039`）成功；Product Worker #494（Run `51505570099`）仍为 pending，尚未生成 job。
+- 新增系统设置页面权限回归：系统管理员三项只读 GET 成功、页面无远程写按钮，普通成员读取管理员设置 API 返回 403；浏览器测试已提交，待 Worker #494 实际执行。
+- 账号资料编辑、`user:disable:all` 专用权限、BLK-036 修复仍都要以当前 Worker 结果确认；不以 Core 通过替代 Worker Wasm / Wrangler / 浏览器验收。
+- 合并基线 Worker #478 已通过 29/29 步骤并验证真实 Age + Wrangler local D1 往返；这只作为历史基线证据，不替代当前 SHA。
+- BLK-001/013、BLK-004、BLK-016、BLK-031、BLK-035 的业务/发布门禁继续开放或待决策；本轮未执行远程 KDF、远程 D1、生产部署或公网开放。
