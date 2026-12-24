@@ -274,6 +274,60 @@ try {
       "成员尝试读取管理员通知必须返回不泄露存在性的幂等结果",
     );
 
+    // 本人进展页面只读取 Session actor 的记录；请求体伪造其他 user_id 不能切换查询身份。
+    const workLogsPageResponse = await memberPage.goto(
+      new URL("/work-logs", baseUrl).href,
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.equal(workLogsPageResponse?.status(), 200,
+      "普通成员必须能够打开本人进展记录页面");
+    await memberPage.waitForFunction(() =>
+      document.querySelector("#work-logs-message")?.dataset.state === "success"
+    );
+    const workLogItems = memberPage.locator("#work-logs-list .history-item");
+    assert.equal(await workLogItems.count(), 1,
+      "本人进展页面只能显示当前成员本人提交的记录");
+    const ownWorkLogText = await workLogItems.first().innerText();
+    assert.ok(ownWorkLogText.includes("本人进展记录测试内容"));
+    assert.ok(ownWorkLogText.includes("等待外部依赖"));
+    assert.ok(ownWorkLogText.includes("完成最终验收"));
+    assert.ok(!ownWorkLogText.includes("其他作者的进度记录"),
+      "本人进展页面不得泄露同一任务的其他作者记录");
+    assert.equal(
+      await workLogItems.first().locator("a").getAttribute("href"),
+      "/tasks/940000101",
+      "本人进展记录必须链接到其所属任务详情",
+    );
+
+    const forgedWorkLogsQuery = await memberPage.evaluate(async (forgedUserId) => {
+      const response = await fetch("/api/work-logs/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          before_id: null,
+          limit: 50,
+          user_id: forgedUserId,
+        }),
+      });
+      return { status: response.status, body: await response.json() };
+    }, 910000001);
+    assert.equal(forgedWorkLogsQuery.status, 200);
+    assert.equal(forgedWorkLogsQuery.body.ok, true);
+    assert.deepEqual(
+      forgedWorkLogsQuery.body.logs.map((log) => ({
+        id: log.id,
+        task_id: log.task_id,
+        content: log.content,
+      })),
+      [{
+        id: 940000102,
+        task_id: 940000101,
+        content: "本人进展记录测试内容",
+      }],
+      "伪造 user_id 参数不得改变 Session actor，也不得返回其他作者的工作记录",
+    );
+
     const memberUnreadCount = await memberPage.evaluate(async () => {
       const response = await fetch("/api/notifications/unread-count");
       return { status: response.status, body: await response.json() };
