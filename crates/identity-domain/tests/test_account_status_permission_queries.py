@@ -79,7 +79,7 @@ class AccountStatusPermissionQueryTests(unittest.TestCase):
         result = self.db.execute(self.update_sql, parameters)
         self.assertEqual(result.rowcount, 0)
         self.assertEqual(
-            self.db.execute("SELECT status, auth_version FROM users WHERE id = 2").fetchone(),
+            tuple(self.db.execute("SELECT status, auth_version FROM users WHERE id = 2").fetchone()),
             ("active", 0),
         )
 
