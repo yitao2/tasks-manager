@@ -361,3 +361,8 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 - 不返回 email、global role、其他团队成员关系、其他团队项目关系、password_hash、auth_version、Session/Token 或初始密码。
 - 管理者目录“查看详情”复用详情面板，但请求独立 manager endpoint；切换团队会重载目录，不能将一个团队的详情缓存并复用到另一个团队。
 - 当前 SHA 的跨团队/非直属/撤销权限/浏览器切换 Scope 测试待集中执行。
+
+
+### 管理员详情权限重查
+
+`GET /api/admin/users/{user_id}` 在前置权限检查后，读取目标账号的 SELECT 还需重新检查 active system_admin 和全局 `user:read:all`，避免权限变更竞争窗口。团队管理者详情则在目标账号 SELECT 中重复检查 team membership、直属上级和团队读取权限。
