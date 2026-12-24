@@ -192,19 +192,48 @@ try {
   );
   assert.equal(notificationPageResponse?.status(), 200, "站内通知页面必须正常打开");
   await page.locator("#notification-list .notification-item").first().waitFor({ state: "visible" });
-  await page.waitForFunction(() =>
-    document.querySelector("#notification-unread-count")?.textContent?.trim() === "未读数量：2"
-  );
-  assert.equal(await page.locator("#notification-list .notification-item").count(), 2);
 
-  // 先读取管理员通知 ID，再用完全独立的成员 Session 验证收件人隔离。
+  // 先读取服务端列表和未读数量，确保浏览器断言基于同一管理员 Session 的真实数据。
   const adminNotificationResponse = await page.request.get(
     new URL("/api/notifications?limit=20", baseUrl).href,
   );
   assert.equal(adminNotificationResponse.status(), 200);
   const adminNotificationBody = await adminNotificationResponse.json();
   assert.equal(adminNotificationBody.ok, true);
-  assert.equal(adminNotificationBody.notifications.length, 2);
+  assert.equal(adminNotificationBody.notifications.length, 2,
+    `管理员应收到两个 TaskEvent 通知：${JSON.stringify(adminNotificationBody)}`);
+  const unreadNotifications = adminNotificationBody.notifications.filter(
+    (notification) => notification.read_at == null,
+  );
+  assert.equal(unreadNotifications.length, 2,
+    "进展更新和阻塞事件生成的两条通知都应初始未读");
+
+  const unreadCountResponse = await page.request.get(
+    new URL("/api/notifications/unread-count", baseUrl).href,
+  );
+  assert.equal(unreadCountResponse.status(), 200);
+  const unreadCountBody = await unreadCountResponse.json();
+  assert.equal(unreadCountBody.ok, true);
+  assert.equal(unreadCountBody.unread_count, unreadNotifications.length,
+    `未读数量 API 必须与列表中的未读记录一致：${JSON.stringify({ unreadCountBody, notifications: adminNotificationBody.notifications })}`);
+
+  try {
+    await page.waitForFunction(
+      (expected) => document.querySelector("#notification-unread-count")?.textContent?.trim() === expected,
+      `未读数量：${unreadCountBody.unread_count}`,
+      { timeout: 5_000 },
+    );
+  } catch (error) {
+    const displayedCount = await page.locator("#notification-unread-count").textContent();
+    const notificationStatus = await page.locator("#notification-message").innerText();
+    throw new Error(
+      `通知页未显示服务端未读数量；displayed=${JSON.stringify(displayedCount)}, status=${JSON.stringify(notificationStatus)}, pageErrors=${JSON.stringify(pageErrors)}, api=${JSON.stringify(unreadCountBody)}`,
+      { cause: error },
+    );
+  }
+  assert.equal(await page.locator("#notification-list .notification-item").count(), 2);
+
+  // 用管理员通知 ID 再以完全独立的成员 Session 验证收件人隔离。
   const foreignNotificationId = adminNotificationBody.notifications[0].id;
 
   const memberContext = await browser.newContext();
