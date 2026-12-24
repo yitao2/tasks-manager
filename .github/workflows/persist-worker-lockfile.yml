@@ -85,6 +85,7 @@ jobs:
           node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "${lockfile}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "${lockfile}"
-          git commit -m "chore: 锁定 Worker npm 依赖版本"
+          printf '\nlockfile persisted from Worker run %s; rerun npm ci against committed lockfile\n' "${RUN_ID}" >> .github/ci/trigger-worker-product-check
+          git add "${lockfile}" .github/ci/trigger-worker-product-check
+          git commit -m "chore: 锁定 Worker npm 依赖版本并触发复验"
           git push origin HEAD:refs/heads/main
