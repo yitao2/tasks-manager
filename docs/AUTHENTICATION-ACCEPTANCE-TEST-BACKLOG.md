@@ -24,6 +24,19 @@
 
 ## 2. 集中测试执行清单
 
+### AUTH-BOOTSTRAP：首个系统管理员初始化
+
+- [ ] 未配置 `AUTH_BOOTSTRAP_TOKEN`、Secret 过短、Header 缺失/错误、Header 过长时拒绝；响应不泄露 Secret 或内部值。
+- [ ] HMAC 验证使用常量时间比较；Secret 不进入请求体、响应、日志、审计或 D1。
+- [ ] 空数据库正确创建首位管理员：`pending`、`force_password_reset=1`、global `system_admin` role、`account.created` 审计。
+- [ ] 只允许空 `users` 表初始化；即使数据库已有普通用户但不存在管理员，也不能通过 bootstrap 接管。
+- [ ] 两个并发 bootstrap 请求只能有一个成功；失败请求不能留下额外 users/user_roles/audit 记录。
+- [ ] user INSERT、system_admin role grant 或 audit 写入任一失败时，整批回滚，空库状态保持不变。
+- [ ] 初始化成功后的重复请求返回稳定 `already_initialized`；清除或重新设置 Worker Secret 不能重置数据库初始化状态。
+- [ ] `/setup` 页面不构成公开注册：无 Secret 无法创建账号；成功后一次性密码只显示一次且可复制。
+- [ ] 首个管理员登录后只能进入改密流程；首次改密后可访问 BusinessApi，旧 Session 撤销。
+- [ ] 初始化成功后按运维手册删除 `AUTH_BOOTSTRAP_TOKEN` Worker Secret；KDF Gate 未关闭前此流程必须返回 503 且不得写库。
+
 ### AUTH-LOGIN：真实登录与 Session 签发
 
 - [ ] 在 KDF 选型获批后实现生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer，并使用平台 CSPRNG 生成 salt 和一次性密码。
