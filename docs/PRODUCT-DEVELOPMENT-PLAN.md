@@ -34,7 +34,7 @@
 - **Session 轮换：** 当前正式 Worker 实现 30 天绝对过期、TokenHash 持久化、认证校验、登出/批量撤销与 auth_version 失效；原地轮换和并发 Cookie 语义尚未实现，登记为 BLK-037，推荐 V1 采用固定有效期、到期重新登录。
 - **请求来源与缓存保护：** 正式 Worker Router 已显式启用 Topcoat `OriginPolicy::new()`；动态 API/HTML 由安全响应头层设置 `Cache-Control: no-store`。跨站/同源/无 Origin 的非浏览器请求边界和真实响应头尚待集中验收。
 - **认证待测台账：** 本轮新增 Worker API / D1 adapters / UI 导航尚未完成统一 Rustfmt、Wasm、Clippy、SQLite/D1 transaction、Wrangler smoke 和 Chromium 多账号 E2E；逐项测试计划见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。不得把“路由已接线”描述为“功能已验收”。
-- **尚需产品决策：** BLK-035 账号归档策略（推荐方案 A：终态归档并原子撤销成员关系/Scope 角色/代理；保留汇报和任务历史，归档不可恢复）；BLK-016 公司业务时区与时间趋势窗口（仅阻塞逾期、按时完成率和周期趋势，不阻塞已实现的基础统计）。
+- **尚需产品决策：** BLK-035 账号归档策略（推荐方案 A：终态归档并原子撤销成员关系/Scope 角色/代理；保留汇报和任务历史，归档不可恢复）；BLK-016 公司业务时区与时间趋势窗口（仅阻塞逾期、按时完成率和周期趋势）；BLK-037 Session 原地轮换并发语义（推荐 V1 固定 30 天绝对有效期，到期重新登录，不做静默轮换）。
 - **尚需授权/外部实测：** BLK-001/013 Workers Free 生产 KDF benchmark；GitHub Actions Cloudflare Secret 存在性；远程 D1 migration、指定 commit 远程部署、生产容量/灾备演练与公网入口开放。远程操作仍需针对具体 commit、资源和动作明确授权，不以 CI 通过或历史授权替代。
 - **历史记录说明：** 下方带日期执行记录保留当时的决策和证据；若其描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节和最新执行队列为准，不要将历史快照当作当前状态。
 
