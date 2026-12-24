@@ -1,5 +1,4 @@
-product-core: verify password change application service with session-bound atomic mutation
-tests: invalid session ID rejected before lookup; wrong password never hashes; expected auth_version and authenticated session ID are passed to atomic repository
-sql: password change guarded update requires exact active unexpired session owned by the user with matching auth_version
-source: 5a59d98fc05eef42c6c33adf91c8681c02d3f559
-manual validation: current mainline password-change transaction and session race regression
+product-core: verify password change and administrator reset application services
+tests: current-session binding, wrong-password behavior, unauthorized reset denial, archived-account protection and one-time credential semantics
+sql: password change and admin reset guarded transactions with append-only audit and Session revocation
+source: aab5cb7b5b93abd71c6ae9c64cb9f1547832f9a7
