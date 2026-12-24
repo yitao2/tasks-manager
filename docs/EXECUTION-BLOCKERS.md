@@ -748,3 +748,12 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - `main` 是唯一日常开发主线；`feature/task-lifecycle-api` 已快进至合并提交，不再继续向其开发。普通任务直接提交到 `main`；高风险隔离分支必须短生命周期。
 - 最新合并前 SHA `978e9a39d9216248238107c275553d5945def818` 的 Product Core #442 / Product Worker #476 均为 `action_required` 且无 job；合并提交后的 push workflow 尚未取得实际运行记录。当前不得宣称最新主线的 Core/Worker 完整 CI 已通过。
 - 产品级未关闭事项继续包括 Workers Free 真实 KDF benchmark（BLK-001/013）、认证闭环（BLK-004）、业务时区与统计口径（BLK-016）、账号归档策略（BLK-035）、登录边界静态审查（BLK-036）、生产灾备与发布门禁（BLK-031）。非依赖工作不因单个阻塞项而停止。
+
+## 2026-12-24 最新主线代码与验收状态
+
+- 当前格式化后主线 SHA：`a02d9e3421845b7aac7869109b3a8e41f8e6d426`。
+- Product Core #458（Run `51505181004`）成功；Rustfmt handoff #22（Run `51505125672`）成功。Product Worker #493（Run `51505186110`）在该记录时仍排队，不能把它标记为通过。
+- BLK-036 的三项实现和应用层回归已修改，Core 通过；**等待最新 Worker Wasm/Clippy/SSR/浏览器/D1 全量结果后才关闭**。
+- 管理员账号资料 PATCH API、编辑 UI、管理员成功/普通成员拒绝浏览器 E2E 和审计不含 PII 检查已加入 Worker smoke；当前仍待 Worker 验收。
+- 账号状态管理已开始消费专用权限 `user:disable:all`：读取上下文与原子状态更新均在 D1 层重新检查 active system_admin + 专用 grant；SQLite 回归已加入 Core/Worker 测试发现。等待当前 Worker 结果。
+- BLK-001/013（生产 KDF 实测）、BLK-004（认证闭环）、BLK-016（公司业务时区/趋势口径）、BLK-035（账号归档策略）、BLK-031（生产灾备/容量）仍开放。远程 KDF、远程 D1、部署和公网入口继续按单次授权控制。

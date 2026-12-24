@@ -318,3 +318,12 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 - D1 仓储的原子写入包含 pending user、team_members、global employee role、team scoped role、account.created audit；D1 guard 会再次校验 actor active、目标 team active、manager active、当前角色/权限及直接上级关系。团队经理/主管角色 ID 与逐级授予权限来自 migration 0005，基础 team_leader/team_member 角色来自 migration 0002。
 - 现有应用层单测使用 FakeRepository/FakeCredentialIssuer，不等于真实 D1 事务集成测试。正式 Worker 尚未把 `AccountCreationService` 注册为 `POST /api/admin/users` / `POST /api/manager/users`；生产 `InitialCredentialIssuer` 也必须等待 BLK-001/013 的 KDF/Workers CPU 证据，因此账号创建入口继续 fail-closed。
 - 只读管理员/直属下级目录 API 已连接正式 Worker；重置密码、禁用/启用 application ports 与仓储尚未实现。目录完成不等于完整账号生命周期完成。
+
+
+## 2026-12-24 账号资料 API/UI 与状态权限实现更新
+
+- 管理员账号资料更新不再停留在 SQL primitive 阶段：正式 `PATCH /api/admin/users/{user_id}` handler 已注册到 Worker；账号目录 UI 已加入管理员资料编辑表单，支持 display_name 修改、邮箱设置和显式清除邮箱。
+- PATCH 不允许更新 username、密码、状态、manager、RBAC 或成员关系；缺省字段保持不变，成功写入与 `account.updated` 审计使用同一 D1 Batch，审计不保存 PII。普通成员无 `user:update:all` 权限。
+- 真实浏览器 E2E、审计元数据与本地 D1 read-back 已加入 Worker smoke；截至本次记录，最新 Worker #493 尚待完整执行，不提前标记端到端验收通过。
+- 账号禁用/启用仓储现在在上下文读取和原子 UPDATE 两处均要求 active `system_admin` + 专用全局 `user:disable:all`；不可仅凭旧 `system:admin` grant 通过。对应 SQL 文件和 SQLite 回归已加入。
+- 账号创建、首次/强制改密和密码重置入口仍未开放，生产初始凭据/KDF 必须先通过 Workers Free KDF 门禁；不因目录、资料更新或状态管理入口已经接入而放宽。

@@ -1278,3 +1278,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 合并前 Product Core #442 与 Product Worker #476 对该 SHA 均为 `action_required`、jobs 为空；该状态不代表通过或失败。合并后的 main push workflow 尚未取得运行记录，因此最新主线仍需补齐真实 CI 证据。
 - 认证闭环仍未完成：正式 `POST /api/auth/login`、生产 PasswordVerifier/KDF、首次/强制改密、密码重置 API 和登录 UI 尚未闭环；BLK-036 的三项登录边界问题必须在接入真实登录路由前修复。
 - 从本记录起，普通功能直接在 `main` 开发；只有认证/密码学、破坏性迁移和远程部署实验等需要隔离的高风险任务使用短生命周期分支。具体操作规则见 `docs/EXECUTION-PLAN.md`。代码合并不构成生产发布授权。
+
+## 2026-12-24 持续开发更新：BLK-036、账号资料管理和专用禁用权限
+
+- 主线保持 `main`；当前格式化后 SHA 为 `a02d9e3421845b7aac7869109b3a8e41f8e6d426`。未创建新的长期 feature branch。
+- **BLK-036 修复已进入 Rust 源码**：空白用户名在来源限流后执行 dummy verification 并统一返回认证失败；已存在凭据但哈希编码损坏时执行 dummy KDF，dummy runtime 不可用仍 fail closed；D1 Session issue 的 Conflict 与基础设施错误保留不同分类。补充 blank username、无效 stored hash、dummy verifier unavailable 和 Session error mapping 回归。
+- Rustfmt handoff #22（Run `51505125672`）成功，Runner 实际执行 Rustfmt 和 `cargo fmt --all -- --check`，并将格式化 Rust 修改提交至主线。Product Core #458（Run `51505181004`）成功：Rustfmt、workspace tests、Clippy、任务/身份/D1 migrations 和 SQLite 查询回归均通过。Product Worker #493（Run `51505186110`）当时仍处于队列状态；Worker 全量通过前不关闭 BLK-036。
+- 管理员资料管理：正式 `PATCH /api/admin/users/{user_id}` 已接入，限制为 `display_name/email` 字段级 PATCH，并在同一 D1 Batch 追加不含 PII 的 `account.updated` 审计。管理员账号目录新增“编辑资料”表单，支持设置/清除邮箱；普通成员越权请求返回 403。浏览器 E2E 和本地 D1 审计/PII 断言已加入 Worker smoke，仍待当前 Worker 运行结果。
+- 账号禁用/启用权限一致性：`D1AccountStatusRepository` 的上下文读取和原子更新现改为独立 SQL 文件，均要求 active `system_admin` 且持有 `user:disable:all`；保留最后一个 active system_admin 保护。新增 SQLite 回归覆盖专用权限撤销/授予、操作者失效和最后管理员保护。格式化后 Worker 验收仍待执行。
+- 认证发布门禁不变：生产 PasswordVerifier/KDF、正式 `POST /api/auth/login`、首次/强制改密、密码重置 HTTP API 和真实登录 UI 尚未闭环；BLK-001/013、BLK-004 继续开放。没有执行远程 KDF、远程 D1、生产部署或公网开放。

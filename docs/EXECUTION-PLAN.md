@@ -1112,12 +1112,12 @@ Commit message：
 
 **下一队列（按依赖顺序执行）**
 
-1. **主线收敛已完成**：PR #1 已于 2026-12-24 合并到 `main`，合并提交为 `82299f6052890515dd7948fa11667a508f2dd4e0`。后续普通产品开发直接在 `main` 进行，不再向 `feature/task-lifecycle-api` 添加开发提交。
-2. **补齐合并后的 CI 证据**：合并前 SHA `978e9a39d9216248238107c275553d5945def818` 的 Product Core #442 与 Product Worker #476 均为 `action_required` 且没有 jobs；不是成功，也不是代码测试失败。合并提交后的 push run 查询暂未返回 workflow runs。必须在当前 `main` HEAD 上取得 Core 与 Worker 实际成功记录后，才能标记该代码树完整验收通过。
-3. **先修复 BLK-036 再接通正式登录路由**：修正空白用户名、损坏密码哈希的 dummy verification，以及 Session 签发 Conflict/Unavailable 错误映射，并补充应用层回归。
-4. **继续认证闭环**：实现生产 PasswordVerifier/KDF（先完成 Workers Free 单次授权 benchmark 与真实资源测量，不降低安全参数）、正式登录 API、首次/强制改密、管理员重置密码 API 和登录 UI；未达到安全门禁前保持登录入口关闭。
-5. **并行推进非阻塞工作**：继续账号资料 API/UI、管理后台、统计与审计；BLK-016 公司业务时区和趋势口径、BLK-035 账号归档策略分别作为明确业务决策跟踪，不阻塞其他独立功能。
-6. **生产操作继续独立授权**：远程 KDF、远程 D1 migration/export/restore、生产部署、公网入口及生产灾备演练均不得由代码合并授权替代。
+1. **主线收敛已完成**：PR #1 已于 2026-12-24 合并到 `main`，合并提交为 `82299f6052890515dd7948fa11667a508f2dd4e0`。普通产品开发持续直接在 `main` 进行；旧开发分支不再作为开发入口。
+2. **当前主线验收**：当前格式化后的主线 SHA 为 `a02d9e3421845b7aac7869109b3a8e41f8e6d426`。Product Core #458（Run `51505181004`）已通过 Rustfmt、Workspace Tests、Clippy 和 D1 migration/SQL 回归；Product Worker #493（Run `51505186110`）尚在队列中，完整 Wasm/Topcoat/SSR/浏览器/Age+D1/migration 验收通过前，不标记当前代码树 Worker 全量通过。
+3. **BLK-036 实现已完成，等待 Worker 最终验证**：空白用户名 dummy verification、损坏哈希 dummy KDF、Session Conflict/Unavailable 分类和应用层回归已修改；Rustfmt handoff #22（Run `51505125672`）成功，Core #458 通过。待最新 Worker 完整验收通过后关闭 BLK-036，再接正式登录路由。
+4. **继续认证闭环，但不绕过 KDF 门禁**：实现生产 PasswordVerifier/KDF 前，先完成 Workers Free 单次授权 benchmark 与实际资源测量，不降低安全参数；登录 API、首次/强制改密、密码重置 API 和真实登录 UI 在验证完成前保持关闭。
+5. **并行推进非阻塞工作**：管理员账号资料 PATCH API、编辑 UI 和浏览器回归已加入；账号禁用/启用改为运行时与 D1 写入均校验专用全局 `user:disable:all`，新增 SQL/SQLite 回归。两项的最新 Worker 全量验收仍待完成。继续处理不依赖 KDF 和业务口径的管理、统计、审计及备份改进；BLK-016 与 BLK-035 不阻塞无关工作。
+6. **生产操作继续独立授权**：远程 KDF、远程 D1 migration/export/restore、生产部署、公网入口及生产灾备演练均不得由代码合并或 CI 通过替代授权。
 
 **日常分支与提交规则**
 

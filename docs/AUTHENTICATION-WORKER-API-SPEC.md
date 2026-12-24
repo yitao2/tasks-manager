@@ -240,4 +240,12 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 2. 对存在但存储哈希编码损坏的账号，`PasswordVerifier::InvalidEncoding` 路径必须补做 dummy KDF，避免与未知账号的 dummy path 出现明显时序差异。dummy KDF 不可用时仍返回服务不可用。
 3. Session 创建时账号状态或 `auth_version` 发生并发变化属于认证冲突，应映射为统一认证失败；D1、Token/Cookie 运行时故障才映射为服务不可用。当前 `D1LoginSessionIssuer` 将两类错误折叠为 `Unavailable`，需要保留错误分类。
 
-上述修正尚未完成；当前登录 HTTP route 尚未接入，因此不得将其视为已暴露的生产接口。修正时应新增应用层单测，先完成 `cargo fmt --all`，再执行 Core 和 Worker 验收。
+上述 BLK-036 修正已进入 Rust 源码并增加应用层回归：空白用户名与损坏哈希均执行 dummy verification；Session Conflict 与基础设施错误保留不同分类。Rustfmt handoff #22 和 Product Core #458 已通过；最新 Product Worker #493 仍待完整验收。Worker 通过后关闭 BLK-036。正式登录 HTTP route 仍未接入，生产 KDF 与认证发布门禁保持关闭。
+
+
+## 2026-12-24 账号资料 PATCH API / UI 接入校准
+
+- 正式 Worker 已包含 `PATCH /api/admin/users/{user_id}`，只修改 `display_name/email`；未提供的字段保持原值，`email: ""` 清除邮箱；要求 BusinessApi Session、active system_admin 与全局 `user:update:all`。
+- 更新与 `account.updated` 审计在同一 D1 Batch；审计 metadata 只记录 requested field names，不写入邮箱、显示名称等 PII。
+- 全公司账号目录已加入管理员“编辑资料”表单；普通成员无权限。浏览器 smoke 覆盖管理员资料更新、邮箱清除和成员 403，Worker 还需对当前 SHA 完成实际 E2E 验收。
+- 生产 login/password reset/account creation 路由仍受 BLK-001/013 与 BLK-004 门禁约束，不因账号资料 PATCH 完成而开放。
