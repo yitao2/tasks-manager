@@ -1230,3 +1230,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - disabled、archived 和未知用户名统一返回无记录；Application 层必须对无记录路径运行同成本 dummy KDF，并对外返回统一认证失败，避免账号存在性泄露。限流必须先于凭据查询和 KDF。
 - 新增 SQLite 回归验证 active/pending 可读、disabled/archived/unknown 无记录、查询只接受已规范化精确键；Worker CI 加入专项测试。
 - 该查询尚未接入 Rust Authentication Service，不提供密码验证，也不解除 BLK-001/013 的 Workers Free KDF 门禁。
+
+
+### 10.78 2026-12-24 管理员账号资料更新 D1 事务
+
+- 新增 migration `0020_account_updated_audit.sql`，允许 `account.updated` 并纳入 audit_logs append-only；migration 重建时保留 migration 0013/0019 的成员、Scope 与归档级联触发器。
+- 新增 `auth_admin_account_profile_update.sql`：仅 active system_admin 且具有 `user:update:all` 可修改目标账号 display_name/email；拒绝 archived、空显示名称、空邮箱和无变化请求。用户名、密码、状态、直属上级、角色/成员关系与 auth_version 不在此更新范围。
+- 新增 `auth_admin_account_profile_update_audit.sql`：仅在 guarded update 实际更新一行后追加 `account.updated`；metadata 只记录字段名，不记录邮箱等个人资料。
+- 新增 SQLite 回归验证管理员授权、disabled 目标可修改/archived 不可修改、非管理员拒绝、输入校验、无变化无审计、邮箱唯一冲突回滚、审计失败回滚。
+- Worker CI 增加专项步骤；资源生命周期完整迁移测试新增 0020，迁移索引同步到 0001–0020 共 21 个 SQL 文件。
+- 当前只完成 SQL 与回归；尚未接入正式 Rust Application/Worker PATCH route/UI，不视为账号资料更新端到端完成。

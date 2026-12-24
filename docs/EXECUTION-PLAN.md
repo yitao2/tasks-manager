@@ -1160,3 +1160,12 @@ Commit message：
 - 新增 exact normalized username credential lookup，仅查询 active/pending 用户，不向认证应用暴露 disabled/archived/不存在账号的凭据行。
 - 新增 SQLite 测试覆盖状态过滤、pending 强制改密标识和规范化键精确匹配；Worker CI 新增独立执行步骤。
 - 该查询处于 KDF 之前，但仍必须在账号/来源共享限流之后；无结果路径需同成本 dummy KDF 并保持统一外部失败。
+
+
+## 2026-12-24 执行记录：管理员账号资料更新 D1 primitive
+
+- 依据 migration 0018 已新增的 `user:update:all`，新增资料更新 guarded SQL 和 `account.updated` audit SQL。
+- Migration 0020 新增 `account.updated` action 并保持 append-only；更新前置校验 active system_admin、明确 permission grant、目标非 archived、display_name/email 合法。
+- 更新只涉及 display_name/email，不允许通过此 SQL 变更登录名、凭据、状态、manager 或任何 RBAC/成员关系。
+- 新增 6 项 SQLite 回归和 Worker CI 步骤，包含邮箱冲突和审计失败原子回滚。
+- 没有 Rust 文件变更；后续接入 Application/Worker handler 时仍需 Rustfmt + Core/Worker 浏览器 E2E。

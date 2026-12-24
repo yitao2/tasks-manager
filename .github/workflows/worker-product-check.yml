@@ -88,6 +88,8 @@ jobs:
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_rate_limit.py' -v
       - name: Verify eligible account credential lookup and uniform missing-account result
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_credential_lookup.py' -v
+      - name: Verify administrator account profile update and audit transaction
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_account_profile_update_queries.py' -v
       - name: Verify password-change audit action and append-only D1 migration
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_password_changed_audit_migration.py' -v
       - name: Verify explicit account lifecycle RBAC permission catalog and deny-by-default grants

@@ -33,6 +33,7 @@
 | POST | `/api/auth/logout` | ChangePassword | 撤销当前 Session，允许 pending 用户退出 |
 | POST | `/api/auth/change-password` | ChangePassword | 首次登录/重置后改密 |
 | POST | `/api/admin/users` | BusinessApi + user:create | 系统管理员创建账号 |
+| PATCH | `/api/admin/users/{id}` | BusinessApi + user:update:all | 系统管理员修改账号显示名称/邮箱 |
 | GET | `/api/admin/users` | BusinessApi + user:read:all | 全公司账号分页 |
 | POST | `/api/manager/users` | BusinessApi + user:create:direct_report | 在授权团队创建直属下一层级账号 |
 | GET | `/api/manager/users` | BusinessApi + user:read:team | 当前管理范围内的账号分页 |
@@ -190,6 +191,14 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 禁用必须验证目标管理 Scope 和最后一个系统管理员保护。
 - 禁用、归档、重置密码均须递增 auth_version 并撤销所有旧 Session；更新 users 和 audit_logs 同一 Batch 原子提交。
 - 启用不恢复旧 Session；是否自动清除 `force_password_reset` 必须由明确管理操作决定，不能默认跳过首次改密。
+
+### 6.4 系统管理员账号资料更新
+
+- `PATCH /api/admin/users/{id}` 只允许修改 `display_name` 与可选 `email`，必须使用 BusinessApi Session 并持有全局 `user:update:all`。
+- D1 SQL 在同一语句中重新校验 active system_admin、权限 grant、目标非 archived、显示名称非空；邮箱唯一约束由 D1 index 强制。
+- 成功后追加 `account.updated` 审计，metadata 仅记录变更字段名，不复制邮箱等个人资料；更新与审计必须处于同一 Batch。
+- 不允许该端点改变 username/password_hash/status/manager_id/auth_version/user_roles/team_members/project_members；账号状态和汇报关系必须走各自专用用例。
+- Migration `0020_account_updated_audit.sql` 新增 append-only 的 `account.updated` action；SQL primitives 已有 SQLite 回归，尚未接入正式 Rust Application/Worker route/UI。
 
 ## 7. 路由中间件与 UI 行为
 
