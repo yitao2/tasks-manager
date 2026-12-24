@@ -1186,3 +1186,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Migration 0017 的五个账号生命周期权限键已通过 SQLite/Core/Worker 回归：全局禁用/重置权限授予 system_admin；团队级资料修改/禁用/重置权限仅进入目录，未授予团队管理角色，维持默认拒绝。
 - 当前 CI 只证明本地/CI 行为，不等于生产 KDF、远程 D1、部署、公网入口或员工试用完成。PR #1 仍 Open + Draft；本次没有合并或部署。
 - 账号 `archived` 状态仍缺少正式生命周期 API 和关系处理策略，见 BLK-035。其他不依赖该决策的工作继续推进。
+
+
+### 10.73 2026-12-24 账号角色授予权限矩阵文档校准
+
+- 对照 migration 0002/0005 后，账号管理设计文档补回已有的三层角色授予权限及其实际持有者：team_manager → team_supervisor、team_supervisor → team_leader、team_leader → team_member。
+- 这些是既有 RBAC 授权链，不属于 migration 0017 新增权限；新增的账号资料修改/禁用/重置团队权限仍默认未授予。
+- 本次仅修正文档权限矩阵，不改变数据库 grant 或 API 行为。

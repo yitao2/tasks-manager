@@ -154,8 +154,11 @@
 | `user:disable:team` | team | 禁用/启用授权管理范围内的直属下级账号 | 暂不授予任何团队角色 |
 | `user:reset_password:team` | team | 重置授权管理范围内的直属下级账号密码 | 暂不授予任何团队角色 |
 | `user:change_manager` | global | 修改直属上级 | system_admin |
+| `role:assign:team_supervisor` | team | 授予直属主管角色 | team_manager |
+| `role:assign:team_leader` | team | 授予直属组长角色 | team_supervisor |
+| `role:assign:team_member` | team | 授予普通成员角色 | team_leader |
 
-`user:update:team`、`user:disable:team`、`user:reset_password:team` 当前仅进入权限字典，未授予 team_manager、team_supervisor 或 team_leader。不得从账号创建权限或账号读取权限推导出资料修改、禁用或重置权。后续如需开放团队级账号管理，必须先冻结管理层级矩阵，再显式写入 role_permissions 并补充跨团队/非直属/最后管理员保护测试。
+`user:update:team`、`user:disable:team`、`user:reset_password:team` 当前仅进入权限字典，未授予 team_manager、team_supervisor 或 team_leader。 角色授予权限则沿用既有逐级链：team_manager 仅授予 team_supervisor，team_supervisor 仅授予 team_leader，team_leader 仅授予 team_member；不得跨层级授予。不得从账号创建权限或账号读取权限推导出资料修改、禁用或重置权。后续如需开放团队级账号管理，必须先冻结管理层级矩阵，再显式写入 role_permissions 并补充跨团队/非直属/最后管理员保护测试。
 
 权限检查必须同时检查动作和资源范围。例如，拥有 `user:create:direct_report` 并不意味着可以在任意团队创建用户。路由仍须从服务端 Session 解析 actor，并在 D1 查询/事务中重新检查 Scope 与关系状态。
 
