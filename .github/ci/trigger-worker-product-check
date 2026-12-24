@@ -1,7 +1,8 @@
-worker-product-check: verify mainline task-creation transaction/API RBAC, Work Logs author/Scope isolation, strict identity rejection, pagination, and responsive 390px browser behavior
-static-routing: run_worker_first matches all routes except /_topcoat/assets/*; hashed assets are asset-first
-static-headers: build copies public/_headers into .topcoat-cloudflare/dist/public/_headers; _headers applies six headers only to /_topcoat/assets/*
-dynamic-headers: all Worker-first routes receive the six SecurityHeaders from the Worker Layer
-header-smoke: CSS and JS each require six exact response-header values exactly once
-source: 7683081cedd420e1f94cf38625b0c94423d936ce
-manual validation trigger: task edit form and RBAC/version/audit end-to-end smoke
+worker-product-check: verify task creation/edit/progress/status/collaborator APIs, task detail UI, manager/assignee RBAC and audit atomicity
+collaborator-ui: exercise add, role update, remove, eligible team/project candidates, stale membership rejection, and cross-user 403 in Chromium
+work-logs: verify author isolation, team/project Scope, strict request DTO, and stable cursor pagination
+security-headers: verify six headers on SSR, API, 403, 404 and static assets without duplicates
+backup-restore: real Age encryption plus isolated Wrangler local D1 export/restore/read-back
+database: apply every migration to a fresh local D1 database and verify migration ledger
+source: 22d8b450cc45659df42016c88491adfc26186a69
+manual validation trigger: latest mainline task collaborator API/UI and RBAC audit regression
