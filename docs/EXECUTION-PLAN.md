@@ -1409,3 +1409,10 @@ Commit message：
 - 使用 Workers Web Crypto 和 CSPRNG；常量时间派生值比较；未知账号 dummy KDF；初始密码为 24-byte CSPRNG 随机材料编码值。
 - 该模块被显式注册但隔离于正式 API，API 仍注入 fail-closed `WorkerKdfGate`。这不是算法选择，也不代表 Workers Free 能运行在安全余量内。
 - PBKDF2 候选的格式/正确性/安全边界/Wasm/Web Crypto/Workers CPU 内存与并发验证完整清单已经加入 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`；当前未执行测试。
+
+
+### 10.69 2026-12-24 认证与账号写路由请求体限制
+
+- 正式 Worker 为 `/api/auth`、`/api/admin/users` 和 `/api/manager/users` 增加 Topcoat 8 KiB path-scoped BodyLimit；不影响其他业务 API。
+- 这与 Application/D1 层字段校验共同构成输入边界；超大 JSON 应在反序列化前由 extractor 返回 413。
+- 8 KiB 边界、413 响应、正常边界请求和路由范围隔离已加入认证集中验收清单，当前尚未执行。
