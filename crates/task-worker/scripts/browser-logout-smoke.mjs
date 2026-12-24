@@ -299,7 +299,7 @@ try {
       "本人进展记录必须链接到其所属任务详情",
     );
 
-    const forgedWorkLogsQuery = await memberPage.evaluate(async (forgedUserId) => {
+    const forgedWorkLogsStatus = await memberPage.evaluate(async (forgedUserId) => {
       const response = await fetch("/api/work-logs/query", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -310,23 +310,10 @@ try {
           user_id: forgedUserId,
         }),
       });
-      return { status: response.status, body: await response.json() };
+      return response.status;
     }, 910000001);
-    assert.equal(forgedWorkLogsQuery.status, 200);
-    assert.equal(forgedWorkLogsQuery.body.ok, true);
-    assert.deepEqual(
-      forgedWorkLogsQuery.body.logs.map((log) => ({
-        id: log.id,
-        task_id: log.task_id,
-        content: log.content,
-      })),
-      [{
-        id: 940000102,
-        task_id: 940000101,
-        content: "本人进展记录测试内容",
-      }],
-      "伪造 user_id 参数不得改变 Session actor，也不得返回其他作者的工作记录",
-    );
+    assert.equal(forgedWorkLogsStatus, 400,
+      "本人进展查询必须拒绝客户端伪造 user_id 字段");
 
     const memberUnreadCount = await memberPage.evaluate(async () => {
       const response = await fetch("/api/notifications/unread-count");
