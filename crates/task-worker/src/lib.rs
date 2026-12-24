@@ -15,6 +15,8 @@ pub mod authorization_repository;
 mod delegation_repository;
 /// D1 身份与 Session 访问适配器。
 pub mod identity_repository;
+/// 登录凭据与 HMAC 共享限流 D1 仓储。
+pub mod login_repository;
 pub mod manager_repository;
 /// D1 直属上级变更与审计仓储。
 mod membership_repository;
