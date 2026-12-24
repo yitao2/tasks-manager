@@ -1396,3 +1396,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 随后的浏览器权限 smoke 失败不是业务 API 拒绝，而是测试在新建的 Playwright `about:blank` 页面中直接执行相对 `fetch('/api/admin/settings/status')`；about:blank 没有应用同源 base URL，导致 URL parse 错误。
 - 修复：成员 Session 注入后先导航至同源 `/notifications` 页面，再执行管理员设置/资料越权 fetch；复用该页面完成通知收件人隔离验证，避免重复导航。
 - 最新主线必须重新运行完整 Worker 流程，才能关闭浏览器 smoke 缺陷。
+
+
+## 2026-12-24 M5 FAQ 与故障处理 Runbook 草稿
+
+- 新增 `docs/FAQ-AND-INCIDENT-RUNBOOK.md`，覆盖员工常见问题、管理员账号资料/状态、团队/项目生命周期、Worker 5xx、D1/migration、备份恢复与安全事件处置。
+- 明确 S0–S3 事故分级、证据记录要求、禁止泄露的敏感信息、远程操作单次授权边界和事故恢复验证标准。
+- 文档标记为验收草稿；真实登录、生产部署、员工事故演练、容量和生产/异地灾备门禁未完成前，不转正式操作手册。

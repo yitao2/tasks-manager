@@ -27,6 +27,7 @@
 
 - [管理员操作手册（验收草稿）](ADMINISTRATOR-GUIDE.md)
 - [员工快速上手手册（验收草稿）](EMPLOYEE-QUICKSTART.md)
+- [常见问题与故障处理 Runbook（验收草稿）](FAQ-AND-INCIDENT-RUNBOOK.md)
 
 ## 任务、项目与通知
 

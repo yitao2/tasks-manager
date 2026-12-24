@@ -1301,3 +1301,10 @@ Commit message：
 - UI smoke 最终失败原因：Playwright 新建 memberPage 后未先导航，同源相对 fetch 在 `about:blank` 中无法解析 `/api/admin/settings/status`。
 - 已将成员通知页导航提前到越权 API 检查之前，并移除后续重复导航。这样 fetch 发生在正常应用同源 document 中，保留了原有 403/通知隔离测试语义。
 - 本修复只改 JavaScript smoke，不涉及业务 Worker Rust 代码；最新 SHA 的完整 Worker smoke 仍须通过后才能关闭。
+
+
+## 2026-12-24 M5 故障处理交付物
+
+- 新增 FAQ/Incident Runbook 草稿，并纳入文档索引；它与管理员/员工手册共同构成 M5 文档初稿。
+- Runbook 明确事故分级、排障证据、凭据/PII 保护、Worker/D1/migration/备份恢复操作边界、远程单次授权和关闭标准。
+- 未执行生产恢复或部署演练；未来必须在真实生产流程获批后补齐演练记录再转正式版。
