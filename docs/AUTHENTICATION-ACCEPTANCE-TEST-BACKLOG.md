@@ -110,6 +110,7 @@
 - [ ] D1 AccountRepository 二次拒绝未 trim 的 username/display_name/email，并拒绝 lowercase 规范化后超过 128 字节的用户名；Application 与 D1 的结果分类必须一致。
 - [ ] 初始密码仅在本次创建成功响应展示一次；日志、审计、后续目录/详情均无明文密码或哈希。
 - [ ] Chromium：管理员创建、直属管理者创建、无权限用户拒绝、团队/角色选项随授权变化、一次性密码复制、安全交付指引。
+- [ ] 管理员选择 member 时允许不选团队；选择 team_leader/team_supervisor/team_manager 时团队字段必须变为 required；重置表单后 required 状态恢复正确。
 - [ ] 首次登录后只能访问 ChangePassword API；完成改密后账号 active、force_password_reset=0、旧 Session 失效并重新登录。
 
 ### UI / SECURITY：路由、导航与安全边界
