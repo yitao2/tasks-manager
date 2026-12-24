@@ -4,9 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/**"
+      - ".github/ci/trigger-product-core"
       - ".github/workflows/product-core.yml"
   pull_request:
     # PR 代码同步时运行；不对非 PR 分支的普通 push 自动运行，避免无关构建。

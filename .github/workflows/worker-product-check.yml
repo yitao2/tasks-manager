@@ -4,14 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "crates/task-worker/**"
-      - "crates/task-application/**"
-      - "crates/task-domain/**"
-      - "crates/identity-application/**"
-      - "crates/identity-domain/**"
-      - "crates/task-worker/package.json"
-      - "crates/task-worker/wrangler.jsonc"
-      - "crates/task-worker/migrations/**"
+      - ".github/ci/trigger-worker-product-check"
       - ".github/workflows/worker-product-check.yml"
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]

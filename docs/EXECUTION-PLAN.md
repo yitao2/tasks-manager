@@ -1204,3 +1204,12 @@ Commit message：
 - 更新 SQL 增加字段存在标记，邮箱/显示名分别做长度和非空保护；D1 audit metadata 只记录 requested_fields，不包含 PII。
 - SQLite 回归覆盖字段缺省保留、清除邮箱、重复邮箱冲突回滚和审计失败回滚。
 - HTTP API/应用服务尚未接入；此提交只调整已存在的数据层实现。
+
+
+## 2026-12-24 CI 触发策略调整
+
+- 普通提交到 `main` 不再自动运行 Product Core / Product Worker 的完整构建；避免每个小提交重复占用 GitHub Runner。
+- 完整验收使用两种明确触发方式：GitHub Actions 页面手动执行 `workflow_dispatch`；或在一个完整功能变更批次后更新 `.github/ci/trigger-product-core` / `.github/ci/trigger-worker-product-check` 标记文件，分别触发对应检查。
+- Rust 源码通过 `.rustfmt-patches/*.patch` handoff 时，Runner 仍会执行 Rustfmt，并在格式化提交后自动派发 Product Core 与 Product Worker。
+- Auth Benchmark POC 改为手动触发，不随普通 main push 自动运行；本地 CI 构建/依赖审计不等同于已执行 Workers Remote Dev KDF benchmark。
+- PR 检查仍保留。该调整不降低验收标准，只把执行时机从每次 push 改为按逻辑变更批次或人工需要触发。
