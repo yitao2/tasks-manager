@@ -2,7 +2,7 @@ name: Rustfmt patch handoff
 
 on:
   push:
-    branches: [feature/task-lifecycle-api]
+    branches: [main]
     paths:
       - ".rustfmt-patches/*.patch"
       - ".rustfmt-patches/commit-message.txt"
@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          target_branch="feature/task-lifecycle-api"
+          target_branch="main"
           if [[ "${GITHUB_REF_NAME}" != "${target_branch}" ]]; then
             echo "Unexpected target branch: ${GITHUB_REF_NAME}" >&2
             exit 1
@@ -149,12 +149,12 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --amend -m "${commit_message}"
-          git push --force-with-lease="refs/heads/${target_branch}:${GITHUB_SHA}" origin "HEAD:refs/heads/${target_branch}"
+          git commit -m "${commit_message}"
+          git push origin "HEAD:refs/heads/${target_branch}"
 
       - name: Dispatch Product Core and Worker checks for the formatted SHA
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh workflow run product-core.yml --ref feature/task-lifecycle-api
-          gh workflow run worker-product-check.yml --ref feature/task-lifecycle-api
+          gh workflow run product-core.yml --ref main
+          gh workflow run worker-product-check.yml --ref main
