@@ -1,0 +1,24 @@
+diff --git a/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs b/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
+--- a/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
++++ b/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
+@@ -146,10 +146,13 @@
+         }
+ 
+         let mut output = [0_u8; N];
+-        for (index, pair) in bytes.chunks_exact(2).enumerate() {
++        let (pairs, remainder) = bytes.as_chunks::<2>();
++        if !remainder.is_empty() {
++            return None;
++        }
++        for (index, pair) in pairs.iter().enumerate() {
+             let high = Self::hex_nibble(pair[0])?;
+             let low = Self::hex_nibble(pair[1])?;
+             output[index] = (high << 4) | low;
+@@ -227,5 +230,5 @@
+         let actual = Self::derive(password, &salt)
+             .await
+             .map_err(|_| PasswordVerificationError::Unavailable)?;
+-        Ok(bool::from((&actual[..]).ct_eq(&expected[..])))
++        Ok(bool::from(actual[..].ct_eq(&expected[..])))
+     }
+ }
