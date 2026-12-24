@@ -32,7 +32,7 @@ class PasswordChangedAuditMigrationTests(unittest.TestCase):
             """
             INSERT INTO audit_logs (
                 id, actor_id, action, target_type, target_id, summary, metadata_json, created_at
-            ) VALUES (7, 1, 'account.created', 'user', 2, '创建账号', '{\"user_id\":2}', 150)
+            ) VALUES (7, 1, 'account.created', 'user', 2, '创建账号', '{"user_id":2}', 150)
             """
         )
         self.db.commit()
@@ -47,7 +47,7 @@ class PasswordChangedAuditMigrationTests(unittest.TestCase):
                 "SELECT id, actor_id, action, target_type, target_id, summary, metadata_json, created_at "
                 "FROM audit_logs"
             ).fetchall(),
-            [(7, 1, "account.created", "user", 2, "创建账号", '{\"user_id\":2}', 150)],
+            [(7, 1, "account.created", "user", 2, "创建账号", '{"user_id":2}', 150)],
         )
         indexes = {
             row[0]
