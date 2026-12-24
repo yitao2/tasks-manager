@@ -14,7 +14,10 @@ topcoat = { version = "=0.9.0", default-features = false, features = ["router", 
 topcoat-cloudflare = "=0.2.0"
 worker = { version = "=0.8.7", features = ["http", "d1"] }
 wasm-bindgen = "0.2"
+js-sys = "0.3"
+wasm-bindgen-futures = "0.4"
 hmac = "=0.12.1"
+subtle = "=2.6.1"
 sha2 = "=0.10.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
