@@ -1,2 +1,2 @@
-worker-product-check: RustSec audit for formal Worker dependencies
-source: deab7bec31fce39373e54584f86fb0eac167a534
+worker-product-check: verify same-origin browser smoke and full M4 checks
+source: 62522f9231f651e98f58af28b4a4e7d19560883f
