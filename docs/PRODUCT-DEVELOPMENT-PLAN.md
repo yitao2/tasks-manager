@@ -1374,3 +1374,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 正式 Worker npm 依赖从无 lockfile + `npm install --no-audit` 改为 Node 24.15.0 / npm 12.1.0、首次生成 lockfile artifact、`npm ci` 和 `npm audit --audit-level=high`。
 - 将认证 POC 已验证的 Wrangler 4.142.0 传递依赖 overrides（sharp 0.35.5、undici 7.30.4、ws 8.23.0）同步到正式 Worker package.json。
 - 首次 CI 生成的 `worker-package-lockfile` artifact 需在审计通过后进入仓库；在锁文件提交前，不宣称安装已完全可复现。
+
+
+## 2026-12-24 M4 本地并发测试数据真实性补强
+
+- 每个容量测试账号现在加入一个本地合成团队，并获得 team_member Scope 的 task:read 权限；每个账号被分配一条独立的进行中任务。
+- 插入真实 task.assigned 事件，由 migration 0008 的通知 trigger 自动生成对应未读通知，不直接伪造 notifications 结果。
+- 个人统计必须返回 1 条本人进行中任务；mine_only 列表必须且只能返回当前用户自己的 task_id；未读通知数量必须为 1。
+- 负载测试仍只在 Wrangler 本地 D1 使用合成数据，不能替代 Cloudflare 生产 CPU、D1、KDF 或实际 20–100 用户远程容量测试。

@@ -40,7 +40,42 @@ for (let index = 0; index < userCount; index += 1) {
     "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
       userId + ", X'" + tokenHash + "', 0, " + expiresAt + ", " + now + ")",
   );
-  sessions.push({ userId, username, token });
+  sessions.push({ userId, username, token, taskId: 920300001 + index });
+}
+
+// 准备一组真实 Scope 授权和业务数据，避免统计、任务列表和通知 API 只测空结果。
+const teamId = 920900001;
+sql.push(
+  "INSERT INTO teams (id, team_key, name, status, created_by, created_at, updated_at) VALUES (" +
+    teamId + ", " + sqlText("capacity-load-smoke-" + now) + ", " +
+    sqlText("百用户本地容量测试团队") + ", 'active', 910000001, " + now + ", " + now + ")",
+);
+
+for (let index = 0; index < userCount; index += 1) {
+  const session = sessions[index];
+  const suffix = String(index + 1).padStart(3, "0");
+  const membershipId = 920100001 + index;
+  const userRoleId = 920200001 + index;
+  const taskId = session.taskId;
+  sql.push(
+    "INSERT INTO team_members (id, team_id, user_id, status, joined_at, left_at) VALUES (" +
+      membershipId + ", " + teamId + ", " + session.userId + ", 'active', " + now + ", NULL)",
+  );
+  sql.push(
+    "INSERT INTO user_roles (id, user_id, role_id, scope_type, scope_id, granted_by, created_at, revoked_at) VALUES (" +
+      userRoleId + ", " + session.userId + ", 4, 'team', " + teamId + ", 910000001, " + now + ", NULL)",
+  );
+  sql.push(
+    "INSERT INTO tasks (id, task_no, title, description, team_id, project_id, creator_id, assignee_id, source, status, priority, progress, estimate_minutes, requires_review, version, created_at, updated_at) VALUES (" +
+      taskId + ", " + sqlText("LOAD-" + suffix) + ", " + sqlText("容量测试任务 " + suffix) + ", " +
+      sqlText("仅用于 Wrangler 本地并发测试的合成任务") + ", " + teamId + ", NULL, 910000001, " +
+      session.userId + ", 'manager_assigned', 'in_progress', 'normal', 35, 60, 0, 1, " + now + ", " + now + ")",
+  );
+  // task.assigned 事件通过正式 D1 trigger 为该用户生成一条未读站内通知。
+  sql.push(
+    "INSERT INTO task_events (task_id, actor_id, event_type, field_name, old_value, new_value, created_at) VALUES (" +
+      taskId + ", 910000001, 'task.assigned', 'assignee_id', NULL, " + sqlText(String(session.userId)) + ", " + now + ")",
+  );
 }
 
 const fixturePath = join(stateDir, "session-load-fixtures.sql");
@@ -88,6 +123,8 @@ const routeDefinitions = [
       ]) {
         assert.ok(Number.isSafeInteger(body.summary[key]), `个人统计字段 ${key} 必须为整数`);
       }
+      assert.equal(body.summary.total_task_count, 1, "每个合成用户必须能读取自己的任务");
+      assert.equal(body.summary.in_progress_count, 1);
     },
   },
   {
@@ -104,6 +141,9 @@ const routeDefinitions = [
     },
     validate(body, session) {
       assert.ok(Array.isArray(body.tasks));
+      assert.equal(body.tasks.length, 1, "每个合成用户必须读取到一条本人任务");
+      assert.equal(body.tasks[0].id, session.taskId);
+      assert.equal(body.tasks[0].status, "in_progress");
       assert.ok(body.tasks.every((task) =>
         task.assignee_id === session.userId || task.creator_id === session.userId
       ), "mine_only 结果不得包含其他用户的任务");
@@ -114,7 +154,7 @@ const routeDefinitions = [
     path: "/api/notifications/unread-count",
     validate(body) {
       assert.ok(Number.isSafeInteger(body.unread_count));
-      assert.ok(body.unread_count >= 0);
+      assert.equal(body.unread_count, 1, "每个合成用户必须只有一条本人未读通知");
     },
   },
 ];

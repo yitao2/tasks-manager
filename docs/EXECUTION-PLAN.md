@@ -1278,3 +1278,11 @@ Commit message：
 - 正式 Worker 先前仅 pin 了两个 direct dependency，但没有 package-lock.json；CI 使用 `npm install --no-audit`，未做正式 Worker 的 npm audit。
 - 已对齐仓库已验证的 Node.js 24.15.0 / npm 12.1.0，并应用已通过认证 POC 审计的 Wrangler 传递依赖 overrides（sharp/undici/ws）。
 - Worker CI 现在首次生成并上传 `worker-package-lockfile` artifact，使用 `npm ci`，执行 `npm audit --audit-level=high`；审计结果需由最新 Worker run 确认。通过后从 artifact 将 package-lock.json 提交至主线，建立后续锁定安装基线。
+
+
+## 2026-12-24 本地 100 用户负载 fixture 补强
+
+- 扩展测试 fixture：100 个合成 active 用户加入同一个隔离测试团队，每人分配 team_member 角色和一条独立进行中任务。
+- 通过实际插入 `task.assigned` task_event 触发 migration 0008 通知 trigger，为每人生成一条真实未读站内通知；不直接插入 notifications 表来伪造结果。
+- API 断言强化：个人统计恰有 1 条本人进行中任务；mine_only 列表恰好返回自己的 task ID；未读通知数恰为 1。该测试将同时验证有数据的 SQL 路径与跨用户隔离。
+- 所有 fixture 均使用本地 Wrangler D1 和 synthetic IDs，不连接远程数据库，也不声称线上容量结论。
