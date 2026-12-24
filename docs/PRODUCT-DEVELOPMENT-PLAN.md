@@ -31,6 +31,7 @@
 - **管理员账号详情：** 已接入 `GET /api/admin/users/{user_id}` 和账号目录详情展开；限全局 `user:read:all`，展示基础资料、团队/项目成员关系及角色历史，不返回凭据或 Session。当前 SHA 的 API/浏览器验收待补。
 - **团队管理者直属下级详情：** 已接入 `GET /api/manager/users/{user_id}?team_id=...`；只允许当前有权限团队内的直属 active 下级，响应隐藏邮箱、global role 和其他团队/项目关系。当前 SHA 的跨团队/非直属/浏览器 Scope 验收待补。
 - **KDF 生产门禁：** 正式 Worker 仍使用 fail-closed `WorkerKdfGate`。另有隔离的 Web Crypto PBKDF2-HMAC-SHA256 候选实现（固定 600,000 iterations）用于后续评估，尚未启用、尚未选型；Workers Free 真实 CPU/内存/并发证据和算法批准仍然阻塞真实登录/凭据操作。
+- **Session 轮换：** 当前正式 Worker 实现 30 天绝对过期、TokenHash 持久化、认证校验、登出/批量撤销与 auth_version 失效；原地轮换和并发 Cookie 语义尚未实现，登记为 BLK-037，推荐 V1 采用固定有效期、到期重新登录。
 - **请求来源与缓存保护：** 正式 Worker Router 已显式启用 Topcoat `OriginPolicy::new()`；动态 API/HTML 由安全响应头层设置 `Cache-Control: no-store`。跨站/同源/无 Origin 的非浏览器请求边界和真实响应头尚待集中验收。
 - **认证待测台账：** 本轮新增 Worker API / D1 adapters / UI 导航尚未完成统一 Rustfmt、Wasm、Clippy、SQLite/D1 transaction、Wrangler smoke 和 Chromium 多账号 E2E；逐项测试计划见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。不得把“路由已接线”描述为“功能已验收”。
 - **尚需产品决策：** BLK-035 账号归档策略（推荐方案 A：终态归档并原子撤销成员关系/Scope 角色/代理；保留汇报和任务历史，归档不可恢复）；BLK-016 公司业务时区与时间趋势窗口（仅阻塞逾期、按时完成率和周期趋势，不阻塞已实现的基础统计）。
