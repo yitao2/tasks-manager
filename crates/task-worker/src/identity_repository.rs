@@ -10,8 +10,8 @@ use teamwork_identity_application::{
     AuthenticatedSession, SessionAuthenticationError, SessionAuthenticationService,
     SessionRepository, SessionRepositoryError, SessionSnapshot,
     session_issue::{
-        SessionIssueCommand, SessionIssueRepository, SessionIssueRepositoryError,
-        SessionIssueService,
+        SessionIssueCommand, SessionIssueError, SessionIssueRepository,
+        SessionIssueRepositoryError, SessionIssueService,
     },
     session_lifecycle::{SessionRevocationRepository, SessionRevocationRepositoryError},
 };
@@ -251,6 +251,18 @@ fn system_time_unix_millis(value: SystemTime) -> Option<i64> {
     i64::try_from(millis).ok()
 }
 
+/// 清理签发失败时刚创建的 Cookie；清理失败时必须按基础设施故障处理。
+async fn clear_failed_session_cookie(
+    cx: &Cx,
+    original_error: SessionIssueError,
+) -> SessionIssueError {
+    if topcoat::session::stop(cx).await.is_err() {
+        SessionIssueError::StorageUnavailable
+    } else {
+        original_error
+    }
+}
+
 /// 在用户凭据已验证后创建 Topcoat Cookie，并原子持久化 Session 与创建审计。
 ///
 /// 仅能由认证入口在验证用户凭据后调用。D1 写入失败时会清除本次请求刚创建的 Cookie。
@@ -258,23 +270,22 @@ pub async fn start_and_persist_session(
     cx: &Cx,
     user_id: i64,
     expected_auth_version: i64,
-) -> Result<()> {
+) -> std::result::Result<(), SessionIssueError> {
     if user_id <= 0 || expected_auth_version < 0 {
-        return Err(topcoat::Error::msg("Session 用户标识或认证版本无效"));
+        return Err(SessionIssueError::InvalidIdentifier);
     }
 
     let mut service =
-        SessionIssueService::new(D1SessionRepository::new(cx), SESSION_MAX_LIFETIME_MS)
-            .map_err(|_| topcoat::Error::msg("Session 最大有效期配置无效"))?;
+        SessionIssueService::new(D1SessionRepository::new(cx), SESSION_MAX_LIFETIME_MS)?;
 
-    let issued = topcoat::session::start(cx).await?;
+    let issued = topcoat::session::start(cx)
+        .await
+        .map_err(|_| SessionIssueError::StorageUnavailable)?;
     let Some(created_at) = system_time_unix_millis(SystemTime::now()) else {
-        topcoat::session::stop(cx).await?;
-        return Err(topcoat::Error::msg("Session 创建时间无效"));
+        return Err(clear_failed_session_cookie(cx, SessionIssueError::InvalidLifetime).await);
     };
     let Some(expires_at) = system_time_unix_millis(issued.expires_at) else {
-        topcoat::session::stop(cx).await?;
-        return Err(topcoat::Error::msg("Session 过期时间无效"));
+        return Err(clear_failed_session_cookie(cx, SessionIssueError::InvalidLifetime).await);
     };
 
     let token_hash: [u8; 32] = *issued.token_hash;
@@ -288,10 +299,7 @@ pub async fn start_and_persist_session(
 
     match service.issue(command).await {
         Ok(()) => Ok(()),
-        Err(_) => {
-            topcoat::session::stop(cx).await?;
-            Err(topcoat::Error::msg("登录会话持久化失败"))
-        }
+        Err(error) => Err(clear_failed_session_cookie(cx, error).await),
     }
 }
 

@@ -258,7 +258,7 @@ where
         }
 
         let normalized_username = request.username.trim().to_lowercase();
-        if normalized_username.len() > 128 {
+        if normalized_username.is_empty() || normalized_username.len() > 128 {
             self.verify_dummy_password().await?;
             return Err(LoginError::AuthenticationFailed);
         }
@@ -302,7 +302,9 @@ where
             .await
         {
             Ok(valid) => valid,
-            Err(PasswordVerificationError::InvalidEncoding) => false,
+            Err(PasswordVerificationError::InvalidEncoding) => {
+                return self.verify_dummy_password().await;
+            }
             Err(PasswordVerificationError::Unavailable) => {
                 return Err(LoginError::StorageUnavailable);
             }
@@ -600,6 +602,24 @@ mod tests {
     }
 
     #[test]
+    fn blank_username_uses_source_limit_then_dummy_verification() {
+        let service = service(true, true, Ok(None), Ok(false), Ok(()));
+
+        let mut invalid = request();
+        invalid.username = " \t ".to_owned();
+
+        assert_eq!(
+            block_on(service.login(invalid)),
+            Err(LoginError::AuthenticationFailed)
+        );
+        assert_eq!(*service.rate_limiter.calls.borrow(), vec!["source"]);
+        assert_eq!(service.credential_repository.calls.get(), 0);
+        assert_eq!(service.password_verifier.calls.get(), 1);
+        assert_eq!(*service.password_verifier.last_hash.borrow(), None);
+        assert!(service.session_issuer.calls.borrow().is_empty());
+    }
+
+    #[test]
     fn pending_and_forced_reset_accounts_are_restricted_to_password_change() {
         for record in [
             credential(UserStatus::Pending, false),
@@ -643,20 +663,41 @@ mod tests {
 
     #[test]
     fn incorrect_password_and_invalid_stored_hash_never_issue_a_session() {
-        for verifier_result in [Ok(false), Err(PasswordVerificationError::InvalidEncoding)] {
-            let service = service(
-                true,
-                true,
-                Ok(Some(credential(UserStatus::Active, false))),
-                verifier_result,
-                Ok(()),
-            );
-            assert_eq!(
-                block_on(service.login(request())),
-                Err(LoginError::AuthenticationFailed)
-            );
-            assert!(service.session_issuer.calls.borrow().is_empty());
-        }
+        let incorrect_password = service(
+            true,
+            true,
+            Ok(Some(credential(UserStatus::Active, false))),
+            Ok(false),
+            Ok(()),
+        );
+        assert_eq!(
+            block_on(incorrect_password.login(request())),
+            Err(LoginError::AuthenticationFailed)
+        );
+        assert_eq!(incorrect_password.password_verifier.calls.get(), 1);
+        assert_eq!(
+            *incorrect_password.password_verifier.last_hash.borrow(),
+            Some("versioned-test-hash".to_owned())
+        );
+        assert!(incorrect_password.session_issuer.calls.borrow().is_empty());
+
+        let invalid_stored_hash = service(
+            true,
+            true,
+            Ok(Some(credential(UserStatus::Active, false))),
+            Err(PasswordVerificationError::InvalidEncoding),
+            Ok(()),
+        );
+        assert_eq!(
+            block_on(invalid_stored_hash.login(request())),
+            Err(LoginError::AuthenticationFailed)
+        );
+        assert_eq!(invalid_stored_hash.password_verifier.calls.get(), 2);
+        assert_eq!(
+            *invalid_stored_hash.password_verifier.last_hash.borrow(),
+            None
+        );
+        assert!(invalid_stored_hash.session_issuer.calls.borrow().is_empty());
     }
 
     #[test]

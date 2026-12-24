@@ -17,6 +17,7 @@ use teamwork_identity_application::login::{
     LoginRateLimitRepository, LoginRateLimitRepositoryError, LoginSessionIssueError,
     LoginSessionIssuer,
 };
+use teamwork_identity_application::session_issue::SessionIssueError;
 use teamwork_identity_domain::UserStatus;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -272,6 +273,15 @@ impl<'a> D1LoginSessionIssuer<'a> {
     }
 }
 
+fn map_session_issue_error(error: SessionIssueError) -> LoginSessionIssueError {
+    match error {
+        SessionIssueError::Conflict => LoginSessionIssueError::Conflict,
+        SessionIssueError::InvalidIdentifier
+        | SessionIssueError::InvalidLifetime
+        | SessionIssueError::StorageUnavailable => LoginSessionIssueError::Unavailable,
+    }
+}
+
 impl LoginSessionIssuer for D1LoginSessionIssuer<'_> {
     async fn issue_session(
         &self,
@@ -280,13 +290,33 @@ impl LoginSessionIssuer for D1LoginSessionIssuer<'_> {
     ) -> Result<(), LoginSessionIssueError> {
         start_and_persist_session(self.cx, user_id, expected_auth_version)
             .await
-            .map_err(|_| LoginSessionIssueError::Unavailable)
+            .map_err(map_session_issue_error)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_issue_conflict_is_preserved_but_runtime_failures_are_unavailable() {
+        assert_eq!(
+            map_session_issue_error(SessionIssueError::Conflict),
+            LoginSessionIssueError::Conflict
+        );
+        assert_eq!(
+            map_session_issue_error(SessionIssueError::StorageUnavailable),
+            LoginSessionIssueError::Unavailable
+        );
+        assert_eq!(
+            map_session_issue_error(SessionIssueError::InvalidIdentifier),
+            LoginSessionIssueError::Unavailable
+        );
+        assert_eq!(
+            map_session_issue_error(SessionIssueError::InvalidLifetime),
+            LoginSessionIssueError::Unavailable
+        );
+    }
 
     #[test]
     fn hmac_digest_is_stable_and_separates_rate_limit_dimensions() {
