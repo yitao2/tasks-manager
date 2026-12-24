@@ -30,6 +30,9 @@ pub mod account_creation_api;
 /// 正式登录 HTTP API。
 #[path = "auth_login_api.rs"]
 pub mod auth_login_api;
+/// 首个系统管理员初始化 API。
+#[path = "admin_bootstrap_api.rs"]
+pub mod admin_bootstrap_api;
 /// 首次登录、强制改密和主动改密 API。
 #[path = "password_change_api.rs"]
 pub mod password_change_api;
