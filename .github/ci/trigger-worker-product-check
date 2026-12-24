@@ -1,7 +1,7 @@
-worker-product-check: validate role-aware task detail and actual observer/collaborator browser rendering
-browser-role-smoke: observer has read-only task detail without progress/status forms; collaborator has progress form and only start-task transition on todo; no task edit form
-API-role-smoke: detail response must return observer/collaborator role under active team/project membership
-collaborator-flow: observer writes denied; promotion to collaborator allows start/progress/block; manager removes collaborator and audit records remain correct
-migration: membership revocation is atomic, append-only and does not resurrect collaboration on rejoin
+worker-product-check: validate latest task collaboration UI and authorization regressions
+browser-role-smoke: observer detail read-only; collaborator task detail has only safe transitions and no edit form
+collaborator-flow: observer cannot write; collaborator starts task, submits progress, blocks it, then manager removes it
+server-negative-smoke: collaborator direct API attempts to transition to cancelled or review must return 403 and must not advance version or append invalid events
+migration: team/project membership revocation is atomic, append-only and does not restore collaboration on rejoin
 backup-restore: Age encryption plus isolated Wrangler local D1 export/restore/read-back
-source: 4edf397532dd61bd9d16802dff53138f378704b3
+source: 9b3d0bdb315ed260010edf33db9a568c0edb33f3
