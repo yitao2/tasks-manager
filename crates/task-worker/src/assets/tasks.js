@@ -2606,7 +2606,13 @@ if (adminManagement) {
     })[status] || status;
   }
 
-  function renderUserDirectoryTable(container, users, append, canManageStatus = false) {
+  function renderUserDirectoryTable(
+    container,
+    users,
+    append,
+    canManageStatus = false,
+    canManageProfile = false,
+  ) {
     let table = append ? container.querySelector("table") : null;
     if (!table) {
       container.replaceChildren();
@@ -2614,8 +2620,9 @@ if (adminManagement) {
       table.className = "directory-table";
       const header = document.createElement("thead");
       const headerRow = document.createElement("tr");
+      const hasActions = canManageStatus || canManageProfile;
       const headers = ["用户 ID", "登录账号", "显示名称", "状态", "直属上级", "创建时间"];
-      if (canManageStatus) headers.push("管理操作");
+      if (hasActions) headers.push("管理操作");
       for (const label of headers) {
         const cell = document.createElement("th");
         cell.textContent = label;
@@ -2644,21 +2651,32 @@ if (adminManagement) {
         cell.textContent = String(value);
         row.append(cell);
       }
-      if (canManageStatus) {
+      if (canManageStatus || canManageProfile) {
         const cell = document.createElement("td");
-        if (user.status === "active" || user.status === "pending" || user.status === "disabled") {
-          const action = user.status === "disabled" ? "enable" : "disable";
+        if (canManageStatus) {
+          if (user.status === "active" || user.status === "pending" || user.status === "disabled") {
+            const action = user.status === "disabled" ? "enable" : "disable";
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "directory-action";
+            button.textContent = action === "enable" ? "启用账号" : "禁用账号";
+            button.addEventListener("click", () => {
+              void changeAccountStatus(user, action, button);
+            });
+            cell.append(button);
+          }
+        }
+        if (canManageProfile && user.status !== "archived") {
           const button = document.createElement("button");
           button.type = "button";
-          button.className = "directory-action";
-          button.textContent = action === "enable" ? "启用账号" : "禁用账号";
+          button.className = "directory-action account-profile-edit-button";
+          button.textContent = "编辑资料";
           button.addEventListener("click", () => {
-            void changeAccountStatus(user, action, button);
+            openAccountProfileEditor(user, row);
           });
           cell.append(button);
-        } else {
-          cell.textContent = "不可操作";
         }
+        if (cell.childElementCount === 0) cell.textContent = "不可操作";
         row.append(cell);
       }
       body.append(row);
@@ -2666,7 +2684,7 @@ if (adminManagement) {
     if (!append && users.length === 0) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = canManageStatus ? 7 : 6;
+      cell.colSpan = canManageStatus || canManageProfile ? 7 : 6;
       cell.textContent = "当前筛选条件没有账号记录。";
       row.append(cell);
       body.append(row);
@@ -2701,6 +2719,142 @@ if (adminManagement) {
     } finally {
       button.disabled = false;
     }
+  }  
+
+  function openAccountProfileEditor(user, userRow) {
+    if (!hasDirectGlobalPermission("user:update:all") || user.status === "archived") return;
+
+    const body = userRow.parentElement;
+    for (const existing of body.querySelectorAll(".account-profile-editor-row")) {
+      existing.remove();
+    }
+
+    const editorRow = document.createElement("tr");
+    editorRow.className = "account-profile-editor-row";
+    editorRow.dataset.userId = String(user.id);
+    const cell = document.createElement("td");
+    cell.colSpan = 7;
+
+    const form = document.createElement("form");
+    form.className = "task-create-form account-profile-editor";
+    form.dataset.accountProfileUserId = String(user.id);
+
+    const displayNameLabel = document.createElement("label");
+    displayNameLabel.className = "task-form-field";
+    const displayNameText = document.createElement("span");
+    displayNameText.textContent = "显示名称";
+    const displayNameInput = document.createElement("input");
+    displayNameInput.type = "text";
+    displayNameInput.name = "display_name";
+    displayNameInput.maxLength = 120;
+    displayNameInput.required = true;
+    displayNameInput.value = user.display_name;
+    displayNameLabel.append(displayNameText, displayNameInput);
+
+    const emailLabel = document.createElement("label");
+    emailLabel.className = "task-form-field";
+    const emailText = document.createElement("span");
+    emailText.textContent = "邮箱（可选）";
+    const emailInput = document.createElement("input");
+    emailInput.type = "email";
+    emailInput.name = "email";
+    emailInput.maxLength = 320;
+    emailInput.autocomplete = "off";
+    emailInput.placeholder = "留空表示不修改";
+    emailLabel.append(emailText, emailInput);
+
+    const actions = document.createElement("div");
+    actions.className = "account-profile-editor-actions";
+    const clearLabel = document.createElement("label");
+    clearLabel.className = "account-profile-clear-email";
+    const clearEmail = document.createElement("input");
+    clearEmail.type = "checkbox";
+    clearEmail.name = "clear_email";
+    const clearText = document.createElement("span");
+    clearText.textContent = "清除现有邮箱";
+    clearLabel.append(clearEmail, clearText);
+
+    const saveButton = document.createElement("button");
+    saveButton.type = "submit";
+    saveButton.className = "directory-action";
+    saveButton.textContent = "保存资料";
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "directory-action";
+    cancelButton.textContent = "取消";
+    cancelButton.addEventListener("click", () => editorRow.remove());
+
+    actions.append(clearLabel, saveButton, cancelButton);
+
+    const message = document.createElement("p");
+    message.className = "dashboard-message account-profile-editor-message";
+    message.setAttribute("role", "status");
+    message.setAttribute("aria-live", "polite");
+
+    clearEmail.addEventListener("change", () => {
+      emailInput.disabled = clearEmail.checked;
+      if (clearEmail.checked) emailInput.value = "";
+    });
+
+    form.append(displayNameLabel, emailLabel, actions, message);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      if (!hasDirectGlobalPermission("user:update:all")) {
+        managementStatus(message, "当前账号已不具有资料更新权限，请刷新页面。", "warning");
+        return;
+      }
+
+      const nextDisplayName = displayNameInput.value.trim();
+      if (!nextDisplayName || nextDisplayName.length > 120) {
+        managementStatus(message, "显示名称不能为空且不能超过 120 个字符。", "error");
+        return;
+      }
+
+      const payload = {};
+      if (nextDisplayName !== user.display_name) payload.display_name = nextDisplayName;
+      const nextEmail = emailInput.value.trim();
+      if (clearEmail.checked) {
+        payload.email = "";
+      } else if (nextEmail) {
+        payload.email = nextEmail;
+      }
+      if (Object.keys(payload).length === 0) {
+        managementStatus(message, "没有检测到需要保存的资料变化。", "info");
+        return;
+      }
+
+      saveButton.disabled = true;
+      cancelButton.disabled = true;
+      managementStatus(message, "正在保存账号资料…", "info");
+      try {
+        await managementPatch(
+          `/api/admin/users/${encodeURIComponent(user.id)}`,
+          payload,
+        );
+        editorRow.remove();
+        await loadAccountDirectory("admin");
+        managementStatus(
+          globalUserDirectoryMessage,
+          `账号“${user.username}”的资料已更新。`,
+          "success",
+        );
+      } catch (error) {
+        managementStatus(
+          message,
+          error instanceof Error ? error.message : "更新账号资料失败。",
+          error?.status === 401 ? "warning" : "error",
+        );
+      } finally {
+        saveButton.disabled = false;
+        cancelButton.disabled = false;
+      }
+    });
+
+    cell.append(form);
+    editorRow.append(cell);
+    userRow.after(editorRow);
   }
 
   function accountDirectoryControls(scopeType) {
@@ -2770,6 +2924,7 @@ if (adminManagement) {
         users,
         append,
         scopeType === "admin" && hasDirectGlobalPermission("system:admin"),
+        scopeType === "admin" && hasDirectGlobalPermission("user:update:all"),
       );
       const nextCursor = Number(result.next_cursor_id);
       controls.setNextCursor(
