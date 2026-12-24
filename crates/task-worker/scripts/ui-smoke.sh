@@ -683,6 +683,100 @@ if [[ "$stale_edit_status" != "409" ]]; then
   exit 1
 fi
 
+
+# 普通成员不能查看或修改任务协作者。
+member_collaborator_query_status="$(curl --silent --output "$state_dir/member-collaborators-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$browser_member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"task_id":${assigned_task_id}}' \
+  "$base_url/api/tasks/collaborators/query")"
+if [[ "$member_collaborator_query_status" != "403" ]]; then
+  echo "Expected a regular member to be denied collaborator management, received $member_collaborator_query_status." >&2
+  cat "$state_dir/member-collaborators-denied.json"
+  exit 1
+fi
+
+member_collaborator_add_status="$(curl --silent --output "$state_dir/member-collaborator-add-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$browser_member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"task_id":${assigned_task_id},"user_id":910000002,"role":"observer"}' \
+  "$base_url/api/tasks/collaborators/add")"
+if [[ "$member_collaborator_add_status" != "403" ]]; then
+  echo "Expected a regular member to be denied collaborator creation, received $member_collaborator_add_status." >&2
+  cat "$state_dir/member-collaborator-add-denied.json"
+  exit 1
+fi
+
+# 管理员添加观察者、调整为协作者、查询并移除；每次真实变更均有审计。
+collaborator_add_status="$(curl --silent --output "$state_dir/collaborator-added.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"task_id":${assigned_task_id},"user_id":910000002,"role":"observer"}' \
+  "$base_url/api/tasks/collaborators/add")"
+if [[ "$collaborator_add_status" != "200" ]]; then
+  echo "Expected administrator to add an eligible observer, received $collaborator_add_status." >&2
+  cat "$state_dir/collaborator-added.json"
+  exit 1
+fi
+
+collaborator_observer_query_status="$(curl --silent --output "$state_dir/collaborators-observer.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Content-Type: application/json" \
+  --data '{"task_id":${assigned_task_id}}' \
+  "$base_url/api/tasks/collaborators/query")"
+if [[ "$collaborator_observer_query_status" != "200" ]]; then
+  echo "Expected administrator collaborator query to succeed, received $collaborator_observer_query_status." >&2
+  cat "$state_dir/collaborators-observer.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/collaborators-observer.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.collaborators.length, 1);
+assert.equal(body.collaborators[0].user_id, 910000002);
+assert.equal(body.collaborators[0].role, "observer");
+NODE
+
+collaborator_role_status="$(curl --silent --output "$state_dir/collaborator-role-updated.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"task_id":${assigned_task_id},"user_id":910000002,"role":"collaborator"}' \
+  "$base_url/api/tasks/collaborators/add")"
+if [[ "$collaborator_role_status" != "200" ]]; then
+  echo "Expected administrator to update collaborator role, received $collaborator_role_status." >&2
+  cat "$state_dir/collaborator-role-updated.json"
+  exit 1
+fi
+
+collaborator_remove_status="$(curl --silent --output "$state_dir/collaborator-removed.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"task_id":${assigned_task_id},"user_id":910000002}' \
+  "$base_url/api/tasks/collaborators/remove")"
+if [[ "$collaborator_remove_status" != "200" ]]; then
+  echo "Expected administrator to remove collaborator, received $collaborator_remove_status." >&2
+  cat "$state_dir/collaborator-removed.json"
+  exit 1
+fi
+
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT
     (SELECT COUNT(*) FROM tasks WHERE title='smoke-self-created-task' AND source='self_created' AND creator_id=940000004 AND assignee_id=940000004 AND requires_review=0) AS self_task_count,
@@ -692,10 +786,12 @@ npx wrangler d1 execute DB --local --persist-to "$state_dir" \
     (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND source='manager_assigned' AND creator_id=910000001 AND assignee_id=940000004 AND requires_review=1 AND priority='urgent' AND estimate_minutes=45) AS assigned_task_count,
     (SELECT COUNT(*) FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND e.event_type='task.created') AS assigned_event_count,
     (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.created') AS assigned_audit_count,
-    (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND n.recipient_id=940000004 AND n.notification_type='task_assigned') AS assigned_notification_count" \
-      (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND version=2) AS edited_task_count,
-    (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.updated') AS edit_audit_count,
---json > "$state_dir/task-creation-d1.json"
+    (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND n.recipient_id=940000004 AND n.notification_type='task_assigned') AS assigned_notification_count,
+    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND version=2) AS edited_task_count,
+    (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.updated' AND json_extract(a.metadata_json, '$.fields') IS NOT NULL) AS edit_audit_count,
+    (SELECT COUNT(*) FROM task_collaborators WHERE task_id = ${assigned_task_id}) AS collaborator_count,
+    (SELECT COUNT(*) FROM audit_logs a WHERE a.target_type='task' AND a.target_id=${assigned_task_id} AND a.action='task.updated' AND json_extract(a.metadata_json, '$.operation') IN ('collaborator.add_or_role_updated','collaborator.removed')) AS collaborator_audit_count" \
+  --json > "$state_dir/task-creation-d1.json"
 node --input-type=commonjs - "$state_dir/task-creation-d1.json" <<'NODE'
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -715,12 +811,13 @@ const expected = {
   assigned_notification_count: 1,
   edited_task_count: 1,
   edit_audit_count: 1,
+  collaborator_count: 0,
+  collaborator_audit_count: 3,
 };
 for (const [key, value] of Object.entries(expected)) {
-  assert.equal(Number(row[key]), value, key + " must preserve atomic task creation semantics");
+  assert.equal(Number(row[key]), value, key + " must preserve task/collaborator transaction semantics");
 }
 NODE
-
 member_admin_directory_status="$(curl --silent --output "$state_dir/member-admin-directory.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$member_session_token" \
   "$base_url/api/admin/users?limit=10")"
