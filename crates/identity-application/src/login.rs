@@ -169,7 +169,7 @@ pub enum LoginNextAction {
 }
 
 /// 登录成功结果。
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LoginResult {
     /// 已通过凭据验证的用户 ID。
     pub user_id: i64,
@@ -552,6 +552,8 @@ mod tests {
             block_on(service.login(request())),
             Ok(LoginResult {
                 user_id: 7,
+                username: "staff-7".to_owned(),
+                display_name: "测试成员".to_owned(),
                 next_action: LoginNextAction::Continue,
             })
         );
@@ -651,6 +653,8 @@ mod tests {
                 block_on(service.login(request())),
                 Ok(LoginResult {
                     user_id: 7,
+                    username: "staff-7".to_owned(),
+                    display_name: "测试成员".to_owned(),
                     next_action: LoginNextAction::ChangePassword,
                 })
             );
