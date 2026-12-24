@@ -68,6 +68,8 @@ pub trait TaskDetailsEditRepository {
     /// 原子提交任务字段、派生事件和审计记录。
     async fn commit_details_edit(
         &mut self,
+        actor_id: i64,
+        delegator_id: Option<i64>,
         expected_version: i64,
         updated_task: Task,
         events: Vec<TaskEventDraft>,
@@ -237,7 +239,14 @@ where
         }
 
         self.repository
-            .commit_details_edit(request.expected_version, after, events, changed_fields)
+            .commit_details_edit(
+                actor_id,
+                grant.delegator_id,
+                request.expected_version,
+                after,
+                events,
+                changed_fields,
+            )
             .await
             .map_err(map_repository_error)
     }

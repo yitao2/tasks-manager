@@ -6,7 +6,9 @@ use worker::{
 };
 
 use teamwork_task_application::creation::{NewTask, TaskCreationRepository};
-use teamwork_task_application::{TaskProgressRepository, TaskRepository, TaskRepositoryError};
+use teamwork_task_application::{
+    TaskProgressRepository, TaskRepository, TaskRepositoryError, edit::TaskDetailsEditRepository,
+};
 use teamwork_task_domain::{
     Task, TaskEventDraft, TaskPriority, TaskSchedule, TaskSource, TaskStatus, TaskUpdateDraft,
     validate_iso_date, validate_progress, validate_task_schedule,
@@ -541,5 +543,150 @@ fn optional_text(value: Option<&str>) -> D1Type<'_> {
     match value {
         Some(value) => D1Type::Text(value),
         None => D1Type::Null,
+    }
+}
+
+impl TaskDetailsEditRepository for D1TaskRepository<'_> {
+    async fn commit_details_edit(
+        &mut self,
+        actor_id: i64,
+        delegator_id: Option<i64>,
+        expected_version: i64,
+        updated_task: Task,
+        events: Vec<TaskEventDraft>,
+        changed_fields: Vec<String>,
+    ) -> Result<Task, TaskRepositoryError> {
+        if actor_id <= 0 || events.is_empty() || changed_fields.is_empty() {
+            return Err(TaskRepositoryError::Unavailable);
+        }
+
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| TaskRepositoryError::Unavailable)?,
+        );
+
+        let title = D1Type::Text(updated_task.title.as_str());
+        let description = optional_text(updated_task.description.as_deref());
+        let assignee_value = updated_task.assignee_id.to_string();
+        let assignee = D1Type::Text(assignee_value.as_str());
+        let priority = D1Type::Text(updated_task.priority.as_str());
+        let start_date = optional_text(updated_task.start_date.as_deref());
+        let due_date = optional_text(updated_task.due_date.as_deref());
+        let estimate_value = updated_task.estimate_minutes.map(|value| value.to_string());
+        let estimate = optional_text(estimate_value.as_deref());
+        let updated_at_value = updated_task.updated_at.to_string();
+        let updated_at = D1Type::Text(updated_at_value.as_str());
+        let task_id_value = updated_task.id.to_string();
+        let task_id = D1Type::Text(task_id_value.as_str());
+        let expected_version_value = expected_version.to_string();
+        let expected_version = D1Type::Text(expected_version_value.as_str());
+
+        let update = db
+            .prepare(
+                "UPDATE tasks SET title = ?, description = ?, assignee_id = ?, priority = ?, start_date = ?, due_date = ?, estimate_minutes = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ? AND archived_at IS NULL",
+            )
+            .bind_refs([
+                &title,
+                &description,
+                &assignee,
+                &priority,
+                &start_date,
+                &due_date,
+                &estimate,
+                &updated_at,
+                &task_id,
+                &expected_version,
+            ])
+            .map_err(|_| TaskRepositoryError::Unavailable)?;
+
+        let event_insert = db.prepare(
+            "INSERT INTO task_events (task_id, actor_id, delegator_id, event_type, field_name, old_value, new_value, reason, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1",
+        );
+        let mut statements = Vec::with_capacity(events.len() + 2);
+        statements.push(update);
+
+        for event in &events {
+            let event_task_id_value = event.task_id.to_string();
+            let event_task_id = D1Type::Text(event_task_id_value.as_str());
+            let event_actor_id_value = event.actor_id.to_string();
+            let event_actor_id = D1Type::Text(event_actor_id_value.as_str());
+            let event_delegator_id_value = event.delegator_id.map(|value| value.to_string());
+            let event_delegator_id = optional_text(event_delegator_id_value.as_deref());
+            let event_type = D1Type::Text(event.event_type.as_str());
+            let field_name = optional_text(event.field_name.as_deref());
+            let old_value = optional_text(event.old_value.as_deref());
+            let new_value = optional_text(event.new_value.as_deref());
+            let reason = optional_text(event.reason.as_deref());
+            let event_created_at_value = event.created_at.to_string();
+            let event_created_at = D1Type::Text(event_created_at_value.as_str());
+
+            statements.push(
+                event_insert
+                    .bind_refs([
+                        &event_task_id,
+                        &event_actor_id,
+                        &event_delegator_id,
+                        &event_type,
+                        &field_name,
+                        &old_value,
+                        &new_value,
+                        &reason,
+                        &event_created_at,
+                    ])
+                    .map_err(|_| TaskRepositoryError::Unavailable)?,
+            );
+        }
+        drop(event_insert);
+
+        let metadata_value = serde_json::json!({
+            "fields": changed_fields,
+            "delegator_id": delegator_id,
+        })
+        .to_string();
+        let metadata = D1Type::Text(metadata_value.as_str());
+        let actor_value = actor_id.to_string();
+        let actor = D1Type::Text(actor_value.as_str());
+        let audit_task_id_value = updated_task.id.to_string();
+        let audit_task_id = D1Type::Text(audit_task_id_value.as_str());
+        let audit_created_at_value = updated_task.updated_at.to_string();
+        let audit_created_at = D1Type::Text(audit_created_at_value.as_str());
+        let audit = db
+            .prepare(
+                "INSERT INTO audit_logs (actor_id, action, target_type, target_id, summary, metadata_json, created_at) SELECT ?, 'task.updated', 'task', ?, '更新任务字段', json(?), ? WHERE changes() = 1",
+            )
+            .bind_refs([&actor, &audit_task_id, &metadata, &audit_created_at])
+            .map_err(|_| TaskRepositoryError::Unavailable)?;
+        statements.push(audit);
+
+        let results = db
+            .batch(statements)
+            .into_send()
+            .await
+            .map_err(|_| TaskRepositoryError::Unavailable)?;
+        if results.len() != events.len() + 2 || results.iter().any(|result| !result.success()) {
+            return Err(TaskRepositoryError::Unavailable);
+        }
+
+        let changed = results[0]
+            .meta()
+            .map_err(|_| TaskRepositoryError::Unavailable)?
+            .and_then(|meta| meta.changes)
+            .unwrap_or_default();
+        if changed != 1 {
+            return Err(TaskRepositoryError::Conflict);
+        }
+        for result in results.iter().skip(1) {
+            let inserted = result
+                .meta()
+                .map_err(|_| TaskRepositoryError::Unavailable)?
+                .and_then(|meta| meta.changes)
+                .unwrap_or_default();
+            if inserted != 1 {
+                return Err(TaskRepositoryError::Unavailable);
+            }
+        }
+
+        Ok(updated_task)
     }
 }
