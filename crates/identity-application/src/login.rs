@@ -40,6 +40,10 @@ pub trait LoginRateLimitRepository {
 pub struct LoginCredential {
     /// 用户主键。
     pub user_id: i64,
+    /// 用户登录名，仅用于成功响应。
+    pub username: String,
+    /// 用户显示名称，仅用于成功响应。
+    pub display_name: String,
     /// 数据库中的规范化用户名。
     pub username_normalized: String,
     /// 带算法与参数版本的密码哈希编码。
@@ -169,6 +173,10 @@ pub enum LoginNextAction {
 pub struct LoginResult {
     /// 已通过凭据验证的用户 ID。
     pub user_id: i64,
+    /// 登录名；只在 Session 签发成功后返回。
+    pub username: String,
+    /// 用户显示名称；只在 Session 签发成功后返回。
+    pub display_name: String,
     /// 登录后允许进入的下一步。
     pub next_action: LoginNextAction,
 }
@@ -337,6 +345,8 @@ where
 
         Ok(LoginResult {
             user_id: record.user_id,
+            username: record.username.clone(),
+            display_name: record.display_name.clone(),
             next_action,
         })
     }
@@ -459,6 +469,8 @@ mod tests {
     fn credential(status: UserStatus, force_password_reset: bool) -> LoginCredential {
         LoginCredential {
             user_id: 7,
+            username: "staff-7".to_owned(),
+            display_name: "测试成员".to_owned(),
             username_normalized: "staff-7".to_owned(),
             password_hash: "versioned-test-hash".to_owned(),
             status,
