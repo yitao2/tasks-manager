@@ -769,7 +769,7 @@ const fs = require("node:fs");
 const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 assert.equal(body.task.collaboration_role, "observer", "详情 API 必须返回观察者角色");
 NODE
-node "$(dirname "$0")/task-collaboration-ui-smoke.mjs" "$base_url" "$member_session_token" "$assigned_task_id" observer
+node "$(dirname "$0")/task-collaboration-ui-smoke.mjs" "http://localhost:${port}" "$member_session_token" "$assigned_task_id" observer
 
 observer_progress_status="$(curl --silent --output "$state_dir/observer-progress-denied.json" --write-out "%{http_code}" \
   --request POST \
@@ -827,7 +827,7 @@ const fs = require("node:fs");
 const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 assert.equal(body.task.collaboration_role, "collaborator", "详情 API 必须返回协作者角色");
 NODE
-node "$(dirname "$0")/task-collaboration-ui-smoke.mjs" "$base_url" "$member_session_token" "$assigned_task_id" collaborator
+node "$(dirname "$0")/task-collaboration-ui-smoke.mjs" "http://localhost:${port}" "$member_session_token" "$assigned_task_id" collaborator
 
 # 将观察者升级为协作者后，允许开始任务、提交进展并执行普通状态流转。
 collaborator_start_status="$(curl --silent --output "$state_dir/collaborator-start.json" --write-out "%{http_code}" \
