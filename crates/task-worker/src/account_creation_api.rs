@@ -1,22 +1,18 @@
 //! 管理员与团队管理者账号创建 HTTP API。
 
 use serde::{Deserialize, Serialize};
+use teamwork_identity_application::account_creation::{
+    AccountCreationService, CreateAccountError, CreateAccountRequest,
+};
+use teamwork_identity_domain::{SessionPurpose, account::AccountRole};
 use topcoat::{
     Result,
     context::Cx,
     router::{StatusCode, content::Json, route},
 };
-use teamwork_identity_application::account_creation::{
-    AccountCreationService, CreateAccountError, CreateAccountRequest,
-};
-use teamwork_identity_domain::{
-    SessionPurpose,
-    account::AccountRole,
-};
 
 use crate::{
-    account_repository::D1AccountCreationRepository,
-    auth_kdf_gate::WorkerKdfGate,
+    account_repository::D1AccountCreationRepository, auth_kdf_gate::WorkerKdfGate,
     identity_repository::authenticate_current_session,
 };
 
@@ -84,7 +80,9 @@ fn role_key(role: AccountRole) -> &'static str {
 
 fn account_error(error: CreateAccountError) -> (StatusCode, &'static str) {
     match error {
-        CreateAccountError::InvalidIdentifier => (StatusCode::BAD_REQUEST, "invalid_account_request"),
+        CreateAccountError::InvalidIdentifier => {
+            (StatusCode::BAD_REQUEST, "invalid_account_request")
+        }
         CreateAccountError::InvalidAuthorizationContext => {
             (StatusCode::SERVICE_UNAVAILABLE, "authorization_unavailable")
         }
@@ -93,9 +91,10 @@ fn account_error(error: CreateAccountError) -> (StatusCode, &'static str) {
             (StatusCode::SERVICE_UNAVAILABLE, "password_kdf_unavailable")
         }
         CreateAccountError::Conflict => (StatusCode::CONFLICT, "account_conflict"),
-        CreateAccountError::StorageUnavailable => {
-            (StatusCode::SERVICE_UNAVAILABLE, "account_storage_unavailable")
-        }
+        CreateAccountError::StorageUnavailable => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "account_storage_unavailable",
+        ),
     }
 }
 
@@ -135,13 +134,14 @@ async fn create_account(
     };
 
     let Some(role) = role_from_request(&body.role) else {
-        return Ok(error_response(StatusCode::BAD_REQUEST, "unsupported_account_role"));
+        return Ok(error_response(
+            StatusCode::BAD_REQUEST,
+            "unsupported_account_role",
+        ));
     };
 
-    let mut service = AccountCreationService::new(
-        D1AccountCreationRepository::new(cx),
-        WorkerKdfGate,
-    );
+    let mut service =
+        AccountCreationService::new(D1AccountCreationRepository::new(cx), WorkerKdfGate);
     let request = CreateAccountRequest {
         username: body.username,
         display_name: body.display_name,

@@ -3,19 +3,16 @@
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
+use teamwork_identity_application::admin_bootstrap::{
+    AdminBootstrapError, AdminBootstrapRequest, AdminBootstrapService,
+};
 use topcoat::{
     Result,
     context::Cx,
     router::{StatusCode, content::Json, route},
 };
-use teamwork_identity_application::admin_bootstrap::{
-    AdminBootstrapError, AdminBootstrapRequest, AdminBootstrapService,
-};
 
-use crate::{
-    admin_bootstrap_repository::D1AdminBootstrapRepository,
-    auth_kdf_gate::WorkerKdfGate,
-};
+use crate::{admin_bootstrap_repository::D1AdminBootstrapRepository, auth_kdf_gate::WorkerKdfGate};
 
 type HmacSha256 = Hmac<Sha256>;
 const BOOTSTRAP_SECRET_BINDING: &str = "AUTH_BOOTSTRAP_TOKEN";
@@ -102,15 +99,14 @@ fn map_error(error: AdminBootstrapError) -> (StatusCode, &'static str) {
         AdminBootstrapError::InvalidRequest => {
             (StatusCode::BAD_REQUEST, "invalid_bootstrap_request")
         }
-        AdminBootstrapError::AlreadyInitialized => {
-            (StatusCode::CONFLICT, "already_initialized")
-        }
+        AdminBootstrapError::AlreadyInitialized => (StatusCode::CONFLICT, "already_initialized"),
         AdminBootstrapError::CredentialUnavailable => {
             (StatusCode::SERVICE_UNAVAILABLE, "password_kdf_unavailable")
         }
-        AdminBootstrapError::StorageUnavailable => {
-            (StatusCode::SERVICE_UNAVAILABLE, "bootstrap_storage_unavailable")
-        }
+        AdminBootstrapError::StorageUnavailable => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "bootstrap_storage_unavailable",
+        ),
     }
 }
 
@@ -145,10 +141,8 @@ pub async fn bootstrap_first_admin(
         ));
     }
 
-    let mut service = AdminBootstrapService::new(
-        D1AdminBootstrapRepository::new(cx),
-        WorkerKdfGate,
-    );
+    let mut service =
+        AdminBootstrapService::new(D1AdminBootstrapRepository::new(cx), WorkerKdfGate);
     match service
         .initialize(
             AdminBootstrapRequest {

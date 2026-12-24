@@ -1,19 +1,16 @@
 //! 系统管理员重置账号密码 HTTP API。
 
 use serde::Serialize;
+use teamwork_identity_application::password_reset::{PasswordResetError, PasswordResetService};
+use teamwork_identity_domain::SessionPurpose;
 use topcoat::{
     Result,
     context::Cx,
     router::{StatusCode, content::Json, raw_path_params, route},
 };
-use teamwork_identity_application::password_reset::{
-    PasswordResetError, PasswordResetService,
-};
-use teamwork_identity_domain::SessionPurpose;
 
 use crate::{
-    auth_kdf_gate::WorkerKdfGate,
-    identity_repository::authenticate_current_session,
+    auth_kdf_gate::WorkerKdfGate, identity_repository::authenticate_current_session,
     password_reset_repository::D1PasswordResetRepository,
 };
 
@@ -61,16 +58,15 @@ fn map_error(error: PasswordResetError) -> (StatusCode, &'static str) {
         PasswordResetError::InvalidRequest => (StatusCode::BAD_REQUEST, "invalid_user_id"),
         PasswordResetError::Forbidden => (StatusCode::FORBIDDEN, "permission_denied"),
         PasswordResetError::TargetNotFound => (StatusCode::NOT_FOUND, "user_not_found"),
-        PasswordResetError::ArchivedAccount => {
-            (StatusCode::CONFLICT, "archived_account_immutable")
-        }
+        PasswordResetError::ArchivedAccount => (StatusCode::CONFLICT, "archived_account_immutable"),
         PasswordResetError::CredentialUnavailable => {
             (StatusCode::SERVICE_UNAVAILABLE, "password_kdf_unavailable")
         }
         PasswordResetError::Conflict => (StatusCode::CONFLICT, "account_state_conflict"),
-        PasswordResetError::StorageUnavailable => {
-            (StatusCode::SERVICE_UNAVAILABLE, "password_reset_unavailable")
-        }
+        PasswordResetError::StorageUnavailable => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "password_reset_unavailable",
+        ),
     }
 }
 
@@ -108,10 +104,7 @@ pub async fn reset_admin_user_password(
         ));
     };
 
-    let mut service = PasswordResetService::new(
-        D1PasswordResetRepository::new(cx),
-        WorkerKdfGate,
-    );
+    let mut service = PasswordResetService::new(D1PasswordResetRepository::new(cx), WorkerKdfGate);
     match service
         .reset_password(session.user_id, target_user_id, now_ms())
         .await

@@ -1,6 +1,6 @@
 //! 首个系统管理员初始化用例。
 
-use crate::account_creation::{CredentialIssueError, InitialCredential, InitialCredentialIssuer};
+use crate::account_creation::{CredentialIssueError, InitialCredentialIssuer};
 
 /// 首个管理员初始化仓储错误。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -165,6 +165,7 @@ fn map_repository_error(error: AdminBootstrapRepositoryError) -> AdminBootstrapE
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::account_creation::InitialCredential;
     use std::{
         cell::{Cell, RefCell},
         future::Future,

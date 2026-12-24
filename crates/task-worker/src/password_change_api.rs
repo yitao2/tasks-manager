@@ -1,19 +1,18 @@
 //! 首次登录、管理员重置后和用户主动修改密码 HTTP API。
 
 use serde::{Deserialize, Serialize};
+use teamwork_identity_application::password_change::{
+    PasswordChangeError, PasswordChangeRequest, PasswordChangeService,
+};
+use teamwork_identity_domain::SessionPurpose;
 use topcoat::{
     Result,
     context::Cx,
     router::{StatusCode, content::Json, route},
 };
-use teamwork_identity_application::password_change::{
-    PasswordChangeError, PasswordChangeRequest, PasswordChangeService,
-};
-use teamwork_identity_domain::SessionPurpose;
 
 use crate::{
-    auth_kdf_gate::WorkerKdfGate,
-    identity_repository::authenticate_current_session,
+    auth_kdf_gate::WorkerKdfGate, identity_repository::authenticate_current_session,
     password_change_repository::D1PasswordChangeRepository,
 };
 
@@ -61,12 +60,11 @@ fn map_error(error: PasswordChangeError) -> (StatusCode, &'static str) {
         PasswordChangeError::AuthenticationFailed => {
             (StatusCode::UNAUTHORIZED, "current_password_invalid")
         }
-        PasswordChangeError::StorageUnavailable => {
-            (StatusCode::SERVICE_UNAVAILABLE, "password_change_unavailable")
-        }
-        PasswordChangeError::Conflict => {
-            (StatusCode::CONFLICT, "password_change_conflict")
-        }
+        PasswordChangeError::StorageUnavailable => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "password_change_unavailable",
+        ),
+        PasswordChangeError::Conflict => (StatusCode::CONFLICT, "password_change_conflict"),
     }
 }
 

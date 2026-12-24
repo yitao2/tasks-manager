@@ -1,19 +1,19 @@
 //! TeamWork 正式 Cloudflare Worker 运行时入口。
 
-/// 全局浏览器安全响应头层。
-mod security_headers;
 /// KDF 发布门禁未通过时 fail-closed 的认证适配器。
 mod auth_kdf_gate;
 /// 固定参数 Web Crypto PBKDF2 候选实现；未通过资源验收前不得注入生产路由。
 #[allow(dead_code)]
 mod auth_kdf_pbkdf2_candidate;
+/// 全局浏览器安全响应头层。
+mod security_headers;
 
-/// 首个系统管理员初始化的 D1 原子仓储。
-pub mod admin_bootstrap_repository;
 /// D1 账号创建与授权上下文仓储。
 pub mod account_repository;
 /// D1 账号禁用/启用与 Session 撤销原子仓储。
 mod account_status_repository;
+/// 首个系统管理员初始化的 D1 原子仓储。
+pub mod admin_bootstrap_repository;
 mod app;
 
 /// 重导出 API 模块，同时使其实际定义位于 app Router 的发现树内。

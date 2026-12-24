@@ -1,13 +1,13 @@
 //! 正式 Worker 登录 HTTP API。
 
 use serde::{Deserialize, Serialize};
+use teamwork_identity_application::login::{
+    LoginError, LoginNextAction, LoginRateLimitPolicy, LoginRequest, LoginService,
+};
 use topcoat::{
     Result,
     context::Cx,
     router::{StatusCode, content::Json, route},
-};
-use teamwork_identity_application::login::{
-    LoginError, LoginNextAction, LoginRequest, LoginService, LoginRateLimitPolicy,
 };
 
 use crate::{
@@ -49,10 +49,7 @@ pub struct LoginApiResponse {
     pub next_action: Option<&'static str>,
 }
 
-fn error_response(
-    status: StatusCode,
-    error: &'static str,
-) -> (StatusCode, Json<LoginApiResponse>) {
+fn error_response(status: StatusCode, error: &'static str) -> (StatusCode, Json<LoginApiResponse>) {
     (
         status,
         Json(LoginApiResponse {
@@ -69,13 +66,12 @@ fn map_login_error(error: LoginError) -> (StatusCode, &'static str) {
         LoginError::InvalidConfiguration | LoginError::InvalidRequest => {
             (StatusCode::BAD_REQUEST, "invalid_login_request")
         }
-        LoginError::AuthenticationFailed => {
-            (StatusCode::UNAUTHORIZED, "invalid_credentials")
-        }
+        LoginError::AuthenticationFailed => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
         LoginError::RateLimited => (StatusCode::TOO_MANY_REQUESTS, "login_rate_limited"),
-        LoginError::StorageUnavailable => {
-            (StatusCode::SERVICE_UNAVAILABLE, "authentication_unavailable")
-        }
+        LoginError::StorageUnavailable => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "authentication_unavailable",
+        ),
     }
 }
 

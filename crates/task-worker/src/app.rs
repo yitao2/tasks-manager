@@ -1,12 +1,13 @@
 use serde::{Deserialize, Serialize};
+
 use topcoat::{
     Result,
     asset::{AssetConfig, RouterBuilderAssetExt},
     context::Cx,
     cookie::RouterBuilderCookieExt,
     router::{
-        BodyLimit, OriginPolicy, Router, RouterBuilderDiscoverExt, StatusCode,
-        content::Json, module_router, page, route,
+        BodyLimit, OriginPolicy, Router, RouterBuilderDiscoverExt, StatusCode, content::Json,
+        module_router, page, route,
     },
     runtime::RouterBuilderRuntimeExt,
     session::{RouterBuilderSessionExt, SessionConfig},
@@ -22,30 +23,24 @@ use worker::{
 #[path = "ui.rs"]
 pub mod ui;
 
-/// 系统管理员账号禁用与启用 API。
-#[path = "account_status_api.rs"]
-pub mod account_status_api;
 /// 系统管理员与团队管理者账号创建 API。
 #[path = "account_creation_api.rs"]
 pub mod account_creation_api;
-/// 正式登录 HTTP API。
-#[path = "auth_login_api.rs"]
-pub mod auth_login_api;
+/// 系统管理员账号禁用与启用 API。
+#[path = "account_status_api.rs"]
+pub mod account_status_api;
 /// 首个系统管理员初始化 API。
 #[path = "admin_bootstrap_api.rs"]
 pub mod admin_bootstrap_api;
-/// 首次登录、强制改密和主动改密 API。
-#[path = "password_change_api.rs"]
-pub mod password_change_api;
-/// 系统管理员密码重置 API。
-#[path = "password_reset_api.rs"]
-pub mod password_reset_api;
 /// 个人、团队和项目统计 API 路由。
 #[path = "analytics_api.rs"]
 pub mod analytics_api;
 /// 审计查询、脱敏与导出 API 路由。
 #[path = "audit_api.rs"]
 pub mod audit_api;
+/// 正式登录 HTTP API。
+#[path = "auth_login_api.rs"]
+pub mod auth_login_api;
 /// 受限、可测试的 CSV 编码器。
 #[path = "csv.rs"]
 pub mod csv;
@@ -61,6 +56,12 @@ pub mod organization_resource_api;
 /// 团队与项目资源生命周期 D1 原子仓储。
 #[path = "organization_resource_repository.rs"]
 pub mod organization_resource_repository;
+/// 首次登录、强制改密和主动改密 API。
+#[path = "password_change_api.rs"]
+pub mod password_change_api;
+/// 系统管理员密码重置 API。
+#[path = "password_reset_api.rs"]
+pub mod password_reset_api;
 /// 系统设置、备份状态和运维 Runbook API。
 #[path = "settings_api.rs"]
 pub mod settings_api;

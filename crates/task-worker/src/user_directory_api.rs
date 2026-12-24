@@ -391,7 +391,6 @@ pub async fn list_manager_users(cx: &Cx) -> Result<(StatusCode, Json<UserDirecto
     Ok(page_response(rows, filters.page_size))
 }
 
-
 /// 用户详情中的团队成员关系。
 #[derive(Debug, Serialize)]
 pub struct UserTeamMembershipDetail {
@@ -553,7 +552,10 @@ pub async fn get_admin_user_detail(
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
         Ok(Some(session)) => session,
         Ok(None) => {
-            return Ok(user_detail_error(StatusCode::UNAUTHORIZED, "unauthenticated"));
+            return Ok(user_detail_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
         }
         Err(_) => {
             return Ok(user_detail_error(
@@ -563,10 +565,14 @@ pub async fn get_admin_user_detail(
         }
     };
 
-    match super::audit_api::has_global_audit_permission(cx, session.user_id, "user:read:all").await {
+    match super::audit_api::has_global_audit_permission(cx, session.user_id, "user:read:all").await
+    {
         Ok(true) => {}
         Ok(false) => {
-            return Ok(user_detail_error(StatusCode::FORBIDDEN, "permission_denied"));
+            return Ok(user_detail_error(
+                StatusCode::FORBIDDEN,
+                "permission_denied",
+            ));
         }
         Err(_) => {
             return Ok(user_detail_error(
@@ -577,7 +583,10 @@ pub async fn get_admin_user_detail(
     }
 
     let Some(target_user_id) = requested_user_id(cx) else {
-        return Ok(user_detail_error(StatusCode::BAD_REQUEST, "invalid_user_id"));
+        return Ok(user_detail_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_user_id",
+        ));
     };
     let target_value = target_user_id.to_string();
     let actor_value = session.user_id.to_string();
@@ -763,7 +772,6 @@ pub async fn get_admin_user_detail(
     ))
 }
 
-
 /// 团队管理者读取自己授权团队内直属下级的详情。
 ///
 /// 不返回邮箱、全局角色和其他团队/项目关系；team_id 必须明确提供并由服务端重新检查。
@@ -774,7 +782,10 @@ pub async fn get_manager_user_detail(
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
         Ok(Some(session)) => session,
         Ok(None) => {
-            return Ok(user_detail_error(StatusCode::UNAUTHORIZED, "unauthenticated"));
+            return Ok(user_detail_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
         }
         Err(_) => {
             return Ok(user_detail_error(
@@ -785,17 +796,26 @@ pub async fn get_manager_user_detail(
     };
 
     let Some(target_user_id) = requested_user_id(cx) else {
-        return Ok(user_detail_error(StatusCode::BAD_REQUEST, "invalid_user_id"));
+        return Ok(user_detail_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_user_id",
+        ));
     };
     let query = query_params::<ManagerUserDirectoryQuery>(cx)?;
     let Some(team_id) = query.team_id.filter(|value| *value > 0) else {
-        return Ok(user_detail_error(StatusCode::BAD_REQUEST, "invalid_team_id"));
+        return Ok(user_detail_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_team_id",
+        ));
     };
 
     match has_team_user_read_permission(cx, session.user_id, team_id).await {
         Ok(true) => {}
         Ok(false) => {
-            return Ok(user_detail_error(StatusCode::FORBIDDEN, "permission_denied"));
+            return Ok(user_detail_error(
+                StatusCode::FORBIDDEN,
+                "permission_denied",
+            ));
         }
         Err(_) => {
             return Ok(user_detail_error(

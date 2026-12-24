@@ -157,9 +157,7 @@ impl AdminBootstrapRepository for D1AdminBootstrapRepository<'_> {
     }
 }
 
-fn changes(
-    result: &worker::d1::D1Result,
-) -> Result<u64, AdminBootstrapRepositoryError> {
+fn changes(result: &worker::d1::D1Result) -> Result<u64, AdminBootstrapRepositoryError> {
     result
         .meta()
         .map_err(|_| AdminBootstrapRepositoryError::Unavailable)?
