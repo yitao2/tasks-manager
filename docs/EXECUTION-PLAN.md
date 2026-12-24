@@ -1401,3 +1401,11 @@ Commit message：
 - Topcoat 默认拒绝不受信任的浏览器状态变更来源，same-origin 与直接导航通过；没有 Origin 和 Fetch Metadata 的非浏览器请求按默认策略放行，仍必须通过应用层 Session/RBAC 校验。
 - Worker SecurityHeaders 为动态 HTML/API 响应增加 `Cache-Control: no-store`，静态 Assets 保持 `public/_headers` 的独立响应策略。
 - 待补测试已写入 `AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`，覆盖跨站写操作、同源、Sec-Fetch-Site、无 Origin/Fetch Metadata、WebSocket Origin 和缓存头。
+
+
+### 10.68 2026-12-24 Web Crypto PBKDF2 候选适配器
+
+- 新增 `auth_kdf_pbkdf2_candidate.rs`，固定 PBKDF2-HMAC-SHA256 / 600,000 iterations / 16-byte random salt / 32-byte derived key；哈希格式带版本与参数，解析时拒绝参数注入或未知版本。
+- 使用 Workers Web Crypto 和 CSPRNG；常量时间派生值比较；未知账号 dummy KDF；初始密码为 24-byte CSPRNG 随机材料编码值。
+- 该模块被显式注册但隔离于正式 API，API 仍注入 fail-closed `WorkerKdfGate`。这不是算法选择，也不代表 Workers Free 能运行在安全余量内。
+- PBKDF2 候选的格式/正确性/安全边界/Wasm/Web Crypto/Workers CPU 内存与并发验证完整清单已经加入 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`；当前未执行测试。
