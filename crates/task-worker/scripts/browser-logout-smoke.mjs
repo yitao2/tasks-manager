@@ -336,6 +336,8 @@ try {
       "窄屏仍应显示主要导航入口");
     assert.ok(mobileWorkLogsLayout.documentWidth <= 390,
       "本人进展记录页面不得产生整页横向滚动");
+    assert.ok(Number.isFinite(mobileWorkLogsLayout.listRight),
+      "移动端本人进展列表必须真实渲染");
     assert.ok(mobileWorkLogsLayout.listRight <= 390,
       "本人进展列表不得超出移动端视口");
 
