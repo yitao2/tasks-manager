@@ -1222,3 +1222,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新增 SQLite 回归：active/pending 签发成功、disabled/archived/stale-version 拒绝、TokenHash 长度/重复、过期与最大期限限制、审计失败回滚、审计 append-only。
 - Worker CI 接入专项测试；资源生命周期测试要求 0018 全局账号资料更新权限迁移和 0019 Session 审计迁移；迁移索引更新到 0001–0019 共 20 个 SQL 文件。
 - 当前只完成 SQL 与数据库回归；尚无 SessionIssue Application Port、D1 Adapter、Token/Cookie 签发实现或 Login HTTP route，不能视为登录已实现。
+
+
+### 10.77 2026-12-24 登录凭据读取 SQL 与账号状态统一查询结果
+
+- 新增 `auth_login_credential_lookup.sql`，只查询 exact normalized username 且 status 为 active/pending 的内部凭据快照（user id、normalized username、password_hash、状态、force_password_reset、auth_version）。
+- disabled、archived 和未知用户名统一返回无记录；Application 层必须对无记录路径运行同成本 dummy KDF，并对外返回统一认证失败，避免账号存在性泄露。限流必须先于凭据查询和 KDF。
+- 新增 SQLite 回归验证 active/pending 可读、disabled/archived/unknown 无记录、查询只接受已规范化精确键；Worker CI 加入专项测试。
+- 该查询尚未接入 Rust Authentication Service，不提供密码验证，也不解除 BLK-001/013 的 Workers Free KDF 门禁。

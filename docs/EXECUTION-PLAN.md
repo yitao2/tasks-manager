@@ -1153,3 +1153,10 @@ Commit message：
 - 新增 Session insert 与审计 SQL：对 status、auth_version、TokenHash 长度、expires_at 与应用配置最大生命周期进行 guarded insert；audit 仅在 insert changes()=1 后写入。
 - 新增 SQLite 测试覆盖 active/pending、disabled/archived、stale auth_version、TokenHash 长度和重复、非法生命周期、审计失败回滚、append-only。
 - Worker CI 和全量 migration 必需集合/索引同步更新；没有 Rust 文件变更。
+
+
+## 2026-12-24 执行记录：登录凭据读取 SQL
+
+- 新增 exact normalized username credential lookup，仅查询 active/pending 用户，不向认证应用暴露 disabled/archived/不存在账号的凭据行。
+- 新增 SQLite 测试覆盖状态过滤、pending 强制改密标识和规范化键精确匹配；Worker CI 新增独立执行步骤。
+- 该查询处于 KDF 之前，但仍必须在账号/来源共享限流之后；无结果路径需同成本 dummy KDF 并保持统一外部失败。

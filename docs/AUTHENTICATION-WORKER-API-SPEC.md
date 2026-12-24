@@ -67,6 +67,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 服务端必须：
 
 1. 规范化用户名（trim + 明确的大小写策略），按 `username_normalized` 唯一索引查询；不得在错误信息中区分“账号不存在”和“密码错误”。
+   - 当前新增 `auth_login_credential_lookup.sql`：仅返回 active/pending 账号的内部凭据快照；disabled/archived/未知账号均无记录，不能将查询结果或账号状态透传客户端。缺少记录时由认证服务执行与真实哈希验证等成本的 dummy verifier，再返回统一认证失败；来源/账号限流仍必须先于本查询和 KDF。
 2. 在执行昂贵 KDF 验证前执行共享、可并发正确的账号/来源限流。不能只使用 Worker isolate 内存计数。
 3. 对 active / pending 用户按存储哈希中的算法标识和参数验证密码；disabled / archived 账号直接拒绝，但对外返回与错误密码相同的认证失败响应。
 4. 校验 KDF 编码格式、参数上限和密码字节长度；损坏或超限的哈希按安全错误拒绝，不能按数据库参数执行无限资源消耗。
