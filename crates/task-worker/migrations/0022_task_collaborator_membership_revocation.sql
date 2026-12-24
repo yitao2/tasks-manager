@@ -22,16 +22,29 @@ BEGIN
     FROM task_collaborators c
     JOIN tasks t ON t.id = c.task_id
     WHERE c.user_id = NEW.user_id
-      AND t.project_id = NEW.project_id;
+      AND t.project_id = NEW.project_id
+      AND EXISTS (
+          SELECT 1 FROM team_members tm
+          WHERE tm.team_id = t.team_id
+            AND tm.user_id = NEW.user_id
+            AND tm.status = 'active'
+      );
 
     DELETE FROM task_collaborators
     WHERE user_id = NEW.user_id
-      AND task_id IN (SELECT id FROM tasks WHERE project_id = NEW.project_id);
+      AND task_id IN (
+          SELECT t.id
+          FROM tasks t
+          JOIN projects p ON p.id = t.project_id
+          JOIN team_members tm ON tm.team_id = t.team_id
+            AND tm.user_id = NEW.user_id AND tm.status = 'active'
+          WHERE t.project_id = NEW.project_id
+      );
 END;
 
--- A team removal runs the project-membership cascade first. This second trigger
--- therefore revokes the remaining team-only collaboration links in the same
--- outer transaction and does not duplicate project-scope audit entries.
+-- A team removal may cascade project memberships as well. The project trigger
+-- checks that team membership is still active, so a team removal is handled only
+-- here and all task links are revoked exactly once regardless of trigger order.
 CREATE TRIGGER team_members_revoke_task_collaborators
 AFTER UPDATE OF status ON team_members
 WHEN OLD.status = 'active' AND NEW.status = 'inactive'

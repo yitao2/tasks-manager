@@ -856,8 +856,8 @@ class OrganizationMembershipMigrationTests(unittest.TestCase):
         self.assertEqual(
             sorted(audit, key=lambda row: int(row[0])),
             [
-                (str(task_ids["COLLAB-TEAM-PROJECT-A"]), "project"),
-                (str(task_ids["COLLAB-TEAM-PROJECT-B"]), "project"),
+                (str(task_ids["COLLAB-TEAM-PROJECT-A"]), "team"),
+                (str(task_ids["COLLAB-TEAM-PROJECT-B"]), "team"),
                 (str(task_ids["COLLAB-TEAM-ONLY"]), "team"),
             ],
         )
