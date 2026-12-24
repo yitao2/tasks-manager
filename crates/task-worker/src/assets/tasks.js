@@ -3366,6 +3366,7 @@ if (adminManagement) {
     canManageStatus = false,
     canManageProfile = false,
     canResetPassword = false,
+    canViewDetail = false,
   ) {
     let table = append ? container.querySelector("table") : null;
     if (!table) {
@@ -3374,7 +3375,7 @@ if (adminManagement) {
       table.className = "directory-table";
       const header = document.createElement("thead");
       const headerRow = document.createElement("tr");
-      const hasActions = canManageStatus || canManageProfile || canResetPassword;
+      const hasActions = canManageStatus || canManageProfile || canResetPassword || canViewDetail;
       const headers = ["用户 ID", "登录账号", "显示名称", "状态", "直属上级", "创建时间"];
       if (hasActions) headers.push("管理操作");
       for (const label of headers) {
@@ -3405,7 +3406,7 @@ if (adminManagement) {
         cell.textContent = String(value);
         row.append(cell);
       }
-      if (canManageStatus || canManageProfile || canResetPassword) {
+      if (canManageStatus || canManageProfile || canResetPassword || canViewDetail) {
         const cell = document.createElement("td");
         if (canManageStatus) {
           if (user.status === "active" || user.status === "pending" || user.status === "disabled") {
@@ -3430,6 +3431,16 @@ if (adminManagement) {
           });
           cell.append(button);
         }
+        if (canViewDetail) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "directory-action";
+          button.textContent = "查看详情";
+          button.addEventListener("click", () => {
+            void toggleAccountDetail(user, row, button);
+          });
+          cell.append(button);
+        }
         if (canResetPassword && user.status !== "archived") {
           const button = document.createElement("button");
           button.type = "button";
@@ -3448,10 +3459,164 @@ if (adminManagement) {
     if (!append && users.length === 0) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = canManageStatus || canManageProfile || canResetPassword ? 7 : 6;
+      cell.colSpan = canManageStatus || canManageProfile || canResetPassword || canViewDetail ? 7 : 6;
       cell.textContent = "当前筛选条件没有账号记录。";
       row.append(cell);
       body.append(row);
+    }
+  }
+
+  function appendAccountDetailSection(container, heading, records, fields, emptyLabel) {
+    const section = document.createElement("section");
+    section.className = "account-detail-section";
+    const title = document.createElement("h4");
+    title.textContent = heading;
+    section.append(title);
+    if (!Array.isArray(records) || records.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "directory-hint";
+      empty.textContent = emptyLabel;
+      section.append(empty);
+      container.append(section);
+      return;
+    }
+
+    const table = document.createElement("table");
+    table.className = "directory-table";
+    const thead = document.createElement("thead");
+    const header = document.createElement("tr");
+    for (const [, label] of fields) {
+      const cell = document.createElement("th");
+      cell.textContent = label;
+      header.append(cell);
+    }
+    thead.append(header);
+    table.append(thead);
+    const tbody = document.createElement("tbody");
+    for (const record of records) {
+      const row = document.createElement("tr");
+      for (const [key] of fields) {
+        const cell = document.createElement("td");
+        cell.textContent = record[key] == null || record[key] === ""
+          ? "—"
+          : String(record[key]);
+        row.append(cell);
+      }
+      tbody.append(row);
+    }
+    table.append(tbody);
+    section.append(table);
+    container.append(section);
+  }
+
+  async function toggleAccountDetail(user, userRow, button) {
+    if (!hasDirectGlobalPermission("user:read:all")) return;
+    const body = userRow.parentElement;
+    const existing = body.querySelector(
+      '.account-detail-row[data-user-id="' + String(user.id) + '"]',
+    );
+    if (existing) {
+      existing.remove();
+      button.textContent = "查看详情";
+      return;
+    }
+    for (const row of body.querySelectorAll(".account-detail-row")) row.remove();
+
+    const detailRow = document.createElement("tr");
+    detailRow.className = "account-detail-row";
+    detailRow.dataset.userId = String(user.id);
+    const cell = document.createElement("td");
+    cell.colSpan = 7;
+    const panel = document.createElement("section");
+    panel.className = "detail-card";
+    const heading = document.createElement("h3");
+    heading.textContent = "账号详情：" + user.username;
+    const status = document.createElement("p");
+    status.className = "dashboard-message";
+    status.setAttribute("role", "status");
+    status.textContent = "正在读取账号资料、成员关系与角色记录…";
+    panel.append(heading, status);
+    cell.append(panel);
+    detailRow.append(cell);
+    userRow.after(detailRow);
+    button.textContent = "收起详情";
+    button.disabled = true;
+
+    try {
+      const result = await managementGet(
+        "/api/admin/users/" + encodeURIComponent(user.id),
+      );
+      if (result.ok !== true || !result.user) {
+        throw new Error(result.error || "账号详情响应格式无效。");
+      }
+      const detail = result.user;
+      const summary = document.createElement("dl");
+      summary.className = "directory-summary";
+      const definitions = [
+        ["账号 ID", detail.id],
+        ["登录用户名", detail.username],
+        ["显示名称", detail.display_name],
+        ["联系邮箱", detail.email],
+        ["账号状态", userStatusLabel(detail.status)],
+        ["直属上级 ID", detail.manager_id],
+        ["创建者 ID", detail.created_by],
+        ["创建时间", new Date(Number(detail.created_at)).toLocaleString("zh-CN", { hour12: false })],
+      ];
+      for (const [label, value] of definitions) {
+        const term = document.createElement("dt");
+        term.textContent = label;
+        const description = document.createElement("dd");
+        description.textContent = value == null || value === "" ? "—" : String(value);
+        summary.append(term, description);
+      }
+      panel.insertBefore(summary, status);
+      appendAccountDetailSection(
+        panel,
+        "团队成员关系",
+        (detail.teams || []).map((item) => ({
+          team_id: item.team_id,
+          team_name: item.team_name,
+          status: item.status,
+          joined_at: new Date(Number(item.joined_at)).toLocaleString("zh-CN", { hour12: false }),
+          left_at: item.left_at == null ? "当前有效" : new Date(Number(item.left_at)).toLocaleString("zh-CN", { hour12: false }),
+        })),
+        [["team_id", "团队 ID"], ["team_name", "团队名称"], ["status", "关系状态"], ["joined_at", "加入时间"], ["left_at", "移出时间"]],
+        "没有团队成员关系记录。",
+      );
+      appendAccountDetailSection(
+        panel,
+        "项目成员关系",
+        (detail.projects || []).map((item) => ({
+          project_id: item.project_id,
+          project_name: item.project_name,
+          team_id: item.team_id,
+          status: item.status,
+          joined_at: new Date(Number(item.joined_at)).toLocaleString("zh-CN", { hour12: false }),
+          left_at: item.left_at == null ? "当前有效" : new Date(Number(item.left_at)).toLocaleString("zh-CN", { hour12: false }),
+        })),
+        [["project_id", "项目 ID"], ["project_name", "项目名称"], ["team_id", "所属团队"], ["status", "关系状态"], ["joined_at", "加入时间"], ["left_at", "移出时间"]],
+        "没有项目成员关系记录。",
+      );
+      appendAccountDetailSection(
+        panel,
+        "角色授予与撤销记录",
+        (detail.roles || []).map((item) => ({
+          role_key: item.role_key,
+          role_name: item.role_name,
+          scope_type: item.scope_type,
+          scope_id: item.scope_id,
+          granted_at: new Date(Number(item.granted_at)).toLocaleString("zh-CN", { hour12: false }),
+          revoked_at: item.revoked_at == null ? "当前有效" : new Date(Number(item.revoked_at)).toLocaleString("zh-CN", { hour12: false }),
+        })),
+        [["role_name", "角色"], ["role_key", "角色标识"], ["scope_type", "范围类型"], ["scope_id", "范围 ID"], ["granted_at", "授予时间"], ["revoked_at", "撤销时间"]],
+        "没有角色授予记录。",
+      );
+      status.remove();
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "账号详情暂时不可用。";
+      status.dataset.state = error?.status === 401 ? "warning" : "error";
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -3724,6 +3889,7 @@ if (adminManagement) {
         scopeType === "admin" && hasDirectGlobalPermission("user:disable:all"),
         scopeType === "admin" && hasDirectGlobalPermission("user:update:all"),
         scopeType === "admin" && hasDirectGlobalPermission("user:reset_password:all"),
+        scopeType === "admin" && hasDirectGlobalPermission("user:read:all"),
       );
       const nextCursor = Number(result.next_cursor_id);
       controls.setNextCursor(
