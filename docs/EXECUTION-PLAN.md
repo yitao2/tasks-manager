@@ -1424,3 +1424,10 @@ Commit message：
 - 新增管理员账号目录“查看详情”展开/收起；仅管理员全局权限显示，团队 Scope 权限不隐式提升。
 - 详情 API 不返回 password_hash、auth_version、Session/Token、KDF 参数或一次性初始密码。
 - 详情查询关联 SQL、权限/404/脱敏、多表关系和浏览器 UI 尚未完成统一测试；逐项列入 `AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
+
+
+### 10.71 2026-12-24 登录限流桶保留与清理
+
+- `D1LoginRepository::reserve_source` 在同一 D1 Batch 中先删除 `updated_at` 早于 7 天保留窗口的 source/account HMAC 摘要桶，再执行来源额度原子预留。
+- 7 天保留期高于当前最大 15 分钟窗口；不需要 Worker Cron/常驻任务，也不保存原始身份数据。
+- D1 清理失败或预留失败均 fail closed；索引范围、过期边界和并发行为列入集中验收清单，当前未测试。
