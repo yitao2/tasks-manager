@@ -1,0 +1,90 @@
+name: Persist audited Worker npm lockfile
+
+on:
+  workflow_run:
+    workflows: ["TeamWork - Product Worker"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: persist-worker-lockfile-main
+  cancel-in-progress: false
+
+jobs:
+  persist:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.workflow_id == 458756850
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout current main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download lockfile from the successful Worker run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPOSITORY: ${{ github.repository }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          destination="${RUNNER_TEMP}/worker-lockfile"
+          mkdir -p "${destination}"
+          gh run download "${RUN_ID}" \
+            --repo "${REPOSITORY}" \
+            --name worker-package-lockfile \
+            --dir "${destination}"
+          test -s "${destination}/package-lock.json"
+
+      - name: Validate the audited lockfile against current package metadata
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          node --input-type=commonjs - "${RUNNER_TEMP}/worker-lockfile/package-lock.json" \
+            "crates/task-worker/package.json" <<'NODE'
+          const assert = require("node:assert/strict");
+          const fs = require("node:fs");
+          const lock = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const manifest = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+          assert.equal(lock.lockfileVersion, 3, "npm lockfileVersion must be 3");
+          assert.equal(lock.name, manifest.name, "Lockfile name must match package.json");
+          assert.deepEqual(
+            lock.packages?.[""]?.devDependencies,
+            manifest.devDependencies,
+            "Lockfile root dependencies must match the current Worker package.json",
+          );
+          NODE
+
+      - name: Commit the audited lockfile when it is not already present
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          lockfile="crates/task-worker/package-lock.json"
+          source="${RUNNER_TEMP}/worker-lockfile/package-lock.json"
+          if [[ -f "${lockfile}" ]]; then
+            if cmp -s "${source}" "${lockfile}"; then
+              echo "The audited Worker lockfile is already committed."
+              exit 0
+            fi
+            echo "The committed lockfile differs from the audited artifact; refusing to overwrite it automatically." >&2
+            exit 1
+          fi
+
+          cp "${source}" "${lockfile}"
+          node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "${lockfile}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${lockfile}"
+          git commit -m "chore: 锁定 Worker npm 依赖版本"
+          git push origin HEAD:refs/heads/main
