@@ -35,6 +35,11 @@ jobs:
       - name: Run product core Clippy
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.23.0 --locked
+      - name: Audit product core Rust dependencies
+        run: cargo audit --file Cargo.lock
+
       - name: Verify task creation D1 transaction semantics
         run: python3 -m unittest discover -s crates/task-domain/tests -p 'test_*.py' -v
 

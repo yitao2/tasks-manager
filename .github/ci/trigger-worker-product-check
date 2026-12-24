@@ -1,2 +1,2 @@
-worker-product-check: 400-request populated business API load test plus npm supply-chain audit
-source: 34a5b26302d79e1aef65a0b763faf6e7c3232b0c
+worker-product-check: RustSec audit for formal Worker dependencies
+source: deab7bec31fce39373e54584f86fb0eac167a534

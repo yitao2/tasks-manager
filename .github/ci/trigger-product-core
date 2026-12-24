@@ -1,4 +1,2 @@
-product-core: explicit full verification after account profile NULL-email fix
-source: cb789173e2e11cdcb4a2ca1d2665427179439aad
-
-# Re-run Core after explicit SQL NULL email clear regression fix.
+product-core: RustSec audit for formal Core workspace dependencies
+source: deab7bec31fce39373e54584f86fb0eac167a534

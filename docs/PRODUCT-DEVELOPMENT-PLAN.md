@@ -1382,3 +1382,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 插入真实 task.assigned 事件，由 migration 0008 的通知 trigger 自动生成对应未读通知，不直接伪造 notifications 结果。
 - 个人统计必须返回 1 条本人进行中任务；mine_only 列表必须且只能返回当前用户自己的 task_id；未读通知数量必须为 1。
 - 负载测试仍只在 Wrangler 本地 D1 使用合成数据，不能替代 Cloudflare 生产 CPU、D1、KDF 或实际 20–100 用户远程容量测试。
+
+
+## 2026-12-24 M4 正式 Rust 依赖审计门禁
+
+- Product Core 与 Worker CI 新增固定版本 `cargo-audit 0.23.0`，分别扫描正式 workspace 和 Worker 独立 Cargo.lock。
+- 认证 POC 原先的 RustSec/npm audit 不再被误认为正式业务 crate 的完整依赖审计；正式依赖扫描结果以当前 main 的 CI 为准。

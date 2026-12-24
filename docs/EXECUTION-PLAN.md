@@ -1286,3 +1286,10 @@ Commit message：
 - 通过实际插入 `task.assigned` task_event 触发 migration 0008 通知 trigger，为每人生成一条真实未读站内通知；不直接插入 notifications 表来伪造结果。
 - API 断言强化：个人统计恰有 1 条本人进行中任务；mine_only 列表恰好返回自己的 task ID；未读通知数恰为 1。该测试将同时验证有数据的 SQL 路径与跨用户隔离。
 - 所有 fixture 均使用本地 Wrangler D1 和 synthetic IDs，不连接远程数据库，也不声称线上容量结论。
+
+
+## 2026-12-24 M4 RustSec 审计接入
+
+- Product Core 新增 `cargo audit --file Cargo.lock`，覆盖根目录 Domain/Application Workspace。
+- Product Worker 新增 `cargo audit --file Cargo.lock`，覆盖独立 Worker Wasm crate。
+- 两条流水线均固定安装 `cargo-audit 0.23.0`。已知 worker 0.8.7 引入的 chrono 未维护 warning 需要登记；未发现或未修复前不得随意升级 Adapter/Worker 兼容版本。
