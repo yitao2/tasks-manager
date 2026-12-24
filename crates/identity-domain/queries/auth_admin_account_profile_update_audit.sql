@@ -11,7 +11,10 @@ SELECT
     '管理员更新用户资料',
     json_object(
         'requested_fields',
-        json_object('display_name', ?4, 'email', ?5)
+        json_object(
+            'display_name', CAST(?4 AS INTEGER),
+            'email', CAST(?5 AS INTEGER)
+        )
     ),
     ?3
 WHERE changes() = 1;
