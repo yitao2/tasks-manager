@@ -1431,3 +1431,12 @@ Commit message：
 - `D1LoginRepository::reserve_source` 在同一 D1 Batch 中先删除 `updated_at` 早于 7 天保留窗口的 source/account HMAC 摘要桶，再执行来源额度原子预留。
 - 7 天保留期高于当前最大 15 分钟窗口；不需要 Worker Cron/常驻任务，也不保存原始身份数据。
 - D1 清理失败或预留失败均 fail closed；索引范围、过期边界和并发行为列入集中验收清单，当前未测试。
+
+
+### 10.72 2026-12-24 团队管理者直属下级详情 API/UI
+
+- 新增 `GET /api/manager/users/{user_id}?team_id=...`；要求 active BusinessApi Session、同团队 `user:read:team`、actor 与 target 的 active membership，以及 target.manager_id = actor.id。
+- SQL 读取目标账号时再次校验权限、同团队关系与直属上级关系；详情只包含当前团队、该团队项目和对应 Scope 角色记录。
+- 不返回邮箱、global roles、其他团队/项目关系、password_hash、auth_version、Session/Token 或初始密码。
+- 管理者目录“查看详情”调用 manager endpoint；管理员继续调用 admin endpoint；前端按当前 team_id 发起请求。
+- 当前 SHA 的跨团队、非直属下级、撤销权限、切换 Scope 竞态与 Chromium 测试尚未运行；已加入集中测试 backlog。
