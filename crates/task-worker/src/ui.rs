@@ -149,6 +149,14 @@ fn render_page(
                                     <span class="status-dot"></span>
                                     "认证验收进行中"
                                 </span>
+                                <a
+                                    id="change-password-link"
+                                    class="session-logout-button"
+                                    href="/change-password"
+                                    hidden=""
+                                >
+                                    "修改密码"
+                                </a>
                                 <button
                                     type="button"
                                     id="logout-button"
