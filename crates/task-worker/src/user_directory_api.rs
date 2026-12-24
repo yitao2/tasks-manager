@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use topcoat::{
     Result,
     context::Cx,
-    router::{StatusCode, content::Json, query_params, route},
+    router::{StatusCode, content::Json, query_params, raw_path_params, route},
 };
 use worker::{
     d1::D1Type,
@@ -389,4 +389,374 @@ pub async fn list_manager_users(cx: &Cx) -> Result<(StatusCode, Json<UserDirecto
         }
     };
     Ok(page_response(rows, filters.page_size))
+}
+
+
+/// 用户详情中的团队成员关系。
+#[derive(Debug, Serialize)]
+pub struct UserTeamMembershipDetail {
+    /// 团队 ID。
+    pub team_id: i64,
+    /// 团队名称。
+    pub team_name: String,
+    /// 成员关系状态。
+    pub status: String,
+    /// 加入时间，UTC Unix 毫秒。
+    pub joined_at: i64,
+    /// 移出时间；当前仍为成员时为空。
+    pub left_at: Option<i64>,
+}
+
+/// 用户详情中的项目成员关系。
+#[derive(Debug, Serialize)]
+pub struct UserProjectMembershipDetail {
+    /// 项目 ID。
+    pub project_id: i64,
+    /// 项目名称。
+    pub project_name: String,
+    /// 所属团队 ID。
+    pub team_id: i64,
+    /// 项目成员关系状态。
+    pub status: String,
+    /// 加入时间，UTC Unix 毫秒。
+    pub joined_at: i64,
+    /// 移出时间；当前仍为成员时为空。
+    pub left_at: Option<i64>,
+}
+
+/// 用户详情中的角色授予记录；不包含权限 Secret 或 Session 信息。
+#[derive(Debug, Serialize)]
+pub struct UserRoleAssignmentDetail {
+    /// 角色稳定标识。
+    pub role_key: String,
+    /// 角色显示名称。
+    pub role_name: String,
+    /// 资源范围类型。
+    pub scope_type: String,
+    /// 资源范围 ID；全局角色为空。
+    pub scope_id: Option<i64>,
+    /// 授予时间，UTC Unix 毫秒。
+    pub granted_at: i64,
+    /// 撤销时间；仍有效时为空。
+    pub revoked_at: Option<i64>,
+}
+
+/// 系统管理员可见的非敏感用户详情。
+#[derive(Debug, Serialize)]
+pub struct UserAccountDetail {
+    /// 用户 ID。
+    pub id: i64,
+    /// 登录用户名。
+    pub username: String,
+    /// 联系邮箱；仅全局账号读取权限可见。
+    pub email: Option<String>,
+    /// 用户显示名称。
+    pub display_name: String,
+    /// 账号生命周期状态。
+    pub status: String,
+    /// 直属上级用户 ID。
+    pub manager_id: Option<i64>,
+    /// 创建该账号的用户 ID；首位管理员初始化时为空。
+    pub created_by: Option<i64>,
+    /// 账号创建时间，UTC Unix 毫秒。
+    pub created_at: i64,
+    /// 团队成员关系（包含历史关系）。
+    pub teams: Vec<UserTeamMembershipDetail>,
+    /// 项目成员关系（包含历史关系）。
+    pub projects: Vec<UserProjectMembershipDetail>,
+    /// 角色授予记录（包含已撤销记录）。
+    pub roles: Vec<UserRoleAssignmentDetail>,
+}
+
+/// 用户详情 API 响应。
+#[derive(Debug, Serialize)]
+pub struct UserAccountDetailResponse {
+    /// 操作是否成功。
+    pub ok: bool,
+    /// 稳定错误标识。
+    pub error: Option<&'static str>,
+    /// 账号详情；失败时为空。
+    pub user: Option<UserAccountDetail>,
+}
+
+#[derive(Deserialize)]
+struct UserAccountDetailRow {
+    id: i64,
+    username: String,
+    email: Option<String>,
+    display_name: String,
+    status: String,
+    manager_id: Option<i64>,
+    created_by: Option<i64>,
+    created_at: i64,
+}
+
+#[derive(Deserialize)]
+struct UserTeamMembershipRow {
+    team_id: i64,
+    team_name: String,
+    status: String,
+    joined_at: i64,
+    left_at: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct UserProjectMembershipRow {
+    project_id: i64,
+    project_name: String,
+    team_id: i64,
+    status: String,
+    joined_at: i64,
+    left_at: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct UserRoleAssignmentRow {
+    role_key: String,
+    role_name: String,
+    scope_type: String,
+    scope_id: Option<i64>,
+    granted_at: i64,
+    revoked_at: Option<i64>,
+}
+
+fn user_detail_error(
+    status: StatusCode,
+    error: &'static str,
+) -> (StatusCode, Json<UserAccountDetailResponse>) {
+    (
+        status,
+        Json(UserAccountDetailResponse {
+            ok: false,
+            error: Some(error),
+            user: None,
+        }),
+    )
+}
+
+fn requested_user_id(cx: &Cx) -> Option<i64> {
+    raw_path_params(cx).find_map(|(parameter, value)| {
+        (parameter == "user_id")
+            .then(|| value.as_str().parse::<i64>().ok())
+            .flatten()
+            .filter(|value| *value > 0)
+    })
+}
+
+/// 系统管理员读取单个账号的资料、组织关系和角色记录。
+///
+/// 仅要求全局 user:read:all；不返回 password_hash、auth_version、Session 或一次性密码。
+#[route(GET "/api/admin/users/{user_id}")]
+pub async fn get_admin_user_detail(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<UserAccountDetailResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok(user_detail_error(StatusCode::UNAUTHORIZED, "unauthenticated"));
+        }
+        Err(_) => {
+            return Ok(user_detail_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+
+    match super::audit_api::has_global_audit_permission(cx, session.user_id, "user:read:all").await {
+        Ok(true) => {}
+        Ok(false) => {
+            return Ok(user_detail_error(StatusCode::FORBIDDEN, "permission_denied"));
+        }
+        Err(_) => {
+            return Ok(user_detail_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "user_detail_unavailable",
+            ));
+        }
+    }
+
+    let Some(target_user_id) = requested_user_id(cx) else {
+        return Ok(user_detail_error(StatusCode::BAD_REQUEST, "invalid_user_id"));
+    };
+    let target_value = target_user_id.to_string();
+    let target = D1Type::Text(target_value.as_str());
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok(user_detail_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "user_detail_unavailable",
+            ));
+        }
+    };
+
+    let user = match db
+        .prepare(
+            "SELECT id, username, email, display_name, status, manager_id, created_by, created_at FROM users WHERE id = ?1 LIMIT 1",
+        )
+        .bind_refs([&target])
+    {
+        Ok(statement) => match statement.first::<UserAccountDetailRow>(None).into_send().await {
+            Ok(Some(row)) => row,
+            Ok(None) => {
+                return Ok(user_detail_error(StatusCode::NOT_FOUND, "user_not_found"));
+            }
+            Err(_) => {
+                return Ok(user_detail_error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "user_detail_unavailable",
+                ));
+            }
+        },
+        Err(_) => {
+            return Ok(user_detail_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "user_detail_unavailable",
+            ));
+        }
+    };
+
+    let team_rows = match db
+        .prepare(
+            "SELECT tm.team_id, t.name AS team_name, tm.status, tm.joined_at, tm.left_at FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = ?1 ORDER BY tm.team_id",
+        )
+        .bind_refs([&target])
+    {
+        Ok(statement) => match statement.all().into_send().await {
+            Ok(result) => match result.results::<UserTeamMembershipRow>() {
+                Ok(rows) => rows,
+                Err(_) => {
+                    return Ok(user_detail_error(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "user_detail_unavailable",
+                    ));
+                }
+            },
+            Err(_) => {
+                return Ok(user_detail_error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "user_detail_unavailable",
+                ));
+            }
+        },
+        Err(_) => {
+            return Ok(user_detail_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "user_detail_unavailable",
+            ));
+        }
+    };
+
+    let project_rows = match db
+        .prepare(
+            "SELECT pm.project_id, p.name AS project_name, p.team_id, pm.status, pm.joined_at, pm.left_at FROM project_members pm JOIN projects p ON p.id = pm.project_id WHERE pm.user_id = ?1 ORDER BY pm.project_id",
+        )
+        .bind_refs([&target])
+    {
+        Ok(statement) => match statement.all().into_send().await {
+            Ok(result) => match result.results::<UserProjectMembershipRow>() {
+                Ok(rows) => rows,
+                Err(_) => {
+                    return Ok(user_detail_error(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "user_detail_unavailable",
+                    ));
+                }
+            },
+            Err(_) => {
+                return Ok(user_detail_error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "user_detail_unavailable",
+                ));
+            }
+        },
+        Err(_) => {
+            return Ok(user_detail_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "user_detail_unavailable",
+            ));
+        }
+    };
+
+    let role_rows = match db
+        .prepare(
+            "SELECT r.role_key, r.name AS role_name, ur.scope_type, ur.scope_id, ur.created_at AS granted_at, ur.revoked_at FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?1 ORDER BY ur.created_at, ur.id",
+        )
+        .bind_refs([&target])
+    {
+        Ok(statement) => match statement.all().into_send().await {
+            Ok(result) => match result.results::<UserRoleAssignmentRow>() {
+                Ok(rows) => rows,
+                Err(_) => {
+                    return Ok(user_detail_error(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "user_detail_unavailable",
+                    ));
+                }
+            },
+            Err(_) => {
+                return Ok(user_detail_error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "user_detail_unavailable",
+                ));
+            }
+        },
+        Err(_) => {
+            return Ok(user_detail_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "user_detail_unavailable",
+            ));
+        }
+    };
+
+    Ok((
+        StatusCode::OK,
+        Json(UserAccountDetailResponse {
+            ok: true,
+            error: None,
+            user: Some(UserAccountDetail {
+                id: user.id,
+                username: user.username,
+                email: user.email,
+                display_name: user.display_name,
+                status: user.status,
+                manager_id: user.manager_id,
+                created_by: user.created_by,
+                created_at: user.created_at,
+                teams: team_rows
+                    .into_iter()
+                    .map(|row| UserTeamMembershipDetail {
+                        team_id: row.team_id,
+                        team_name: row.team_name,
+                        status: row.status,
+                        joined_at: row.joined_at,
+                        left_at: row.left_at,
+                    })
+                    .collect(),
+                projects: project_rows
+                    .into_iter()
+                    .map(|row| UserProjectMembershipDetail {
+                        project_id: row.project_id,
+                        project_name: row.project_name,
+                        team_id: row.team_id,
+                        status: row.status,
+                        joined_at: row.joined_at,
+                        left_at: row.left_at,
+                    })
+                    .collect(),
+                roles: role_rows
+                    .into_iter()
+                    .map(|row| UserRoleAssignmentDetail {
+                        role_key: row.role_key,
+                        role_name: row.role_name,
+                        scope_type: row.scope_type,
+                        scope_id: row.scope_id,
+                        granted_at: row.granted_at,
+                        revoked_at: row.revoked_at,
+                    })
+                    .collect(),
+            }),
+        }),
+    ))
 }
