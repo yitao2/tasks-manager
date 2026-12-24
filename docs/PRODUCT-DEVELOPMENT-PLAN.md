@@ -1367,3 +1367,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 已在 `auth_admin_account_profile_update.sql` 增加 `?4 IS NULL OR length(?4) <= 320`，允许显式 NULL 清除；字段标志继续显式 CAST 为 INTEGER。
 - `test_missing_email_preserves_value_and_explicit_null_or_empty_email_clears_it` 同时覆盖 SQL NULL 和空字符串清除，模拟真实 Worker D1 参数类型。
 - 当前主线 SHA `2b3980215e91387c5f7b63d4240de8771a640bf4` 包含该修复；对应最新 Worker Run `51510673590` 尚排队。旧 Worker Run `51509810306` 正在对较早 SHA 执行 SSR/browser smoke，不能替代本修复的验证。
+
+ 
+## 2026-12-24 M4 正式 Worker npm 供应链门禁
+
+- 正式 Worker npm 依赖从无 lockfile + `npm install --no-audit` 改为 Node 24.15.0 / npm 12.1.0、首次生成 lockfile artifact、`npm ci` 和 `npm audit --audit-level=high`。
+- 将认证 POC 已验证的 Wrangler 4.142.0 传递依赖 overrides（sharp 0.35.5、undici 7.30.4、ws 8.23.0）同步到正式 Worker package.json。
+- 首次 CI 生成的 `worker-package-lockfile` artifact 需在审计通过后进入仓库；在锁文件提交前，不宣称安装已完全可复现。

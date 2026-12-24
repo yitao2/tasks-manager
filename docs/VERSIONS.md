@@ -190,3 +190,9 @@ TeamWork 决策：
 - 本地 CI 不调用远程 D1 API；当前远程 D1 的实际存在性和远程行为尚未由本地 CI 验证。
 - 官方配置说明：https://developers.cloudflare.com/workers/wrangler/configuration/
 - D1 创建说明：https://developers.cloudflare.com/d1/get-started/
+
+## 2026-12-24 正式 Worker npm 依赖基线
+
+- 正式 Worker 使用 Node.js 24.15.0、npm 12.1.0，与已验证的认证 POC 工具链保持一致。
+- Wrangler 固定 4.142.0，Topcoat Cloudflare Adapter 固定 0.2.0；依赖覆盖固定为 `sharp 0.35.5`、`undici 7.30.4`、`ws 8.23.0`，对应认证 POC 已通过的高危传递依赖修复。
+- 正式 Worker CI 生成 npm package-lock（首次用于 bootstrap artifact），使用 `npm ci` 安装并执行 `npm audit --audit-level=high`。首个审计成功后，将 CI artifact 中的 lockfile 提交入仓库，后续不再动态生成。

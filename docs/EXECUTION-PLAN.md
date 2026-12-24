@@ -1271,3 +1271,10 @@ Commit message：
 - Worker Run `51509810306`（SHA `97207539dad3d3ebfa47327182e9dd0de46ed6d8`）仍在执行 SSR/browser smoke，16 个步骤成功，当前无失败结论。
 - Worker Run `51510673590`（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）已排队，包含邮箱 SQL NULL 清除修复和完整审计动作筛选 E2E；完成前不关闭 Worker 端到端门禁。
 - Core 超时 20 分钟、Worker 超时 40 分钟；普通 push 不自动执行完整 Core/Worker，使用 `workflow_dispatch` 或显式 marker 文件触发；Rustfmt handoff 仍自动派发。
+
+ 
+## 2026-12-24 M4 正式 Worker npm 依赖审计
+
+- 正式 Worker 先前仅 pin 了两个 direct dependency，但没有 package-lock.json；CI 使用 `npm install --no-audit`，未做正式 Worker 的 npm audit。
+- 已对齐仓库已验证的 Node.js 24.15.0 / npm 12.1.0，并应用已通过认证 POC 审计的 Wrangler 传递依赖 overrides（sharp/undici/ws）。
+- Worker CI 现在首次生成并上传 `worker-package-lockfile` artifact，使用 `npm ci`，执行 `npm audit --audit-level=high`；审计结果需由最新 Worker run 确认。通过后从 artifact 将 package-lock.json 提交至主线，建立后续锁定安装基线。
