@@ -174,10 +174,25 @@ where
         request: CreateAccountRequest,
         now_ms: i64,
     ) -> Result<CreatedAccount, CreateAccountError> {
+        let username = request.username.trim();
+        let display_name = request.display_name.trim();
+        let email = request
+            .email
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+
         if actor_id <= 0
             || request.team_id.is_some_and(|id| id <= 0)
             || request.requested_manager_id.is_some_and(|id| id <= 0)
             || now_ms < 0
+            || username.is_empty()
+            || username.len() > 128
+            || username.chars().any(char::is_control)
+            || display_name.is_empty()
+            || display_name.chars().count() > 120
+            || display_name.chars().any(char::is_control)
+            || email.is_some_and(|value| value.len() > 320 || value.chars().any(char::is_control))
         {
             return Err(CreateAccountError::InvalidIdentifier);
         }
@@ -192,8 +207,8 @@ where
         }
 
         let command = CreateAccountCommand {
-            username: request.username.trim().to_owned(),
-            display_name: request.display_name.trim().to_owned(),
+            username: username.to_owned(),
+            display_name: display_name.to_owned(),
             team_id: request.team_id,
             requested_manager_id: request.requested_manager_id,
             requested_role: request.requested_role,
@@ -213,10 +228,7 @@ where
             .map_err(|_| CreateAccountError::CredentialUnavailable)?;
         let username = command.username;
         let display_name = command.display_name;
-        let email = request
-            .email
-            .map(|value| value.trim().to_owned())
-            .filter(|value| !value.is_empty());
+        let email = email.map(str::to_owned);
         let team_id = decision.team_id;
         let manager_id = decision.manager_id;
         let role = decision.role;
