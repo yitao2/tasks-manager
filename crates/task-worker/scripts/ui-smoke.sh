@@ -1374,7 +1374,7 @@ assert_static_security_headers() {
     'Cross-Origin-Opener-Policy: same-origin' \
     'Cross-Origin-Resource-Policy: same-origin'; do
     local header_count
-    header_count="$(tr -d '\\r' < "$headers_file" | grep -Ficx "$expected" || true)"
+    header_count="$(tr -d '\r' < "$headers_file" | grep -Ficx "$expected" || true)"
     if [[ "$header_count" != "1" ]]; then
       echo "$context expected exactly one $expected header, received $header_count exact matches." >&2
       cat "$headers_file" >&2
