@@ -164,6 +164,11 @@ struct MyWorkLogQueryBody {
     limit: Option<i64>,
 }
 
+fn valid_my_work_logs_query(input: &MyWorkLogQueryBody) -> bool {
+    !input.before_id.is_some_and(|id| id <= 0)
+        && !input.limit.is_some_and(|limit| !(1..=100).contains(&limit))
+}
+
 /// 单条任务事件历史。
 #[derive(Debug, Serialize)]
 pub struct TaskEventView {
@@ -674,9 +679,7 @@ pub async fn query_my_work_logs(
         Ok(user_id) => user_id,
         Err((status, error)) => return Ok(my_work_logs_error(status, error)),
     };
-    if input.before_id.is_some_and(|id| id <= 0)
-        || input.limit.is_some_and(|limit| !(1..=100).contains(&limit))
-    {
+    if !valid_my_work_logs_query(&input) {
         return Ok(my_work_logs_error(
             StatusCode::BAD_REQUEST,
             "invalid_work_logs_query",
@@ -757,5 +760,38 @@ mod my_work_logs_request_tests {
             r#"{"before_id":null,"limit":50,"user_id":910000001}"#,
         );
         assert!(result.is_err(), "客户端不得指定本人进展记录的查询身份");
+    }
+}
+
+#[cfg(test)]
+mod my_work_logs_pagination_tests {
+    use super::{MyWorkLogQueryBody, valid_my_work_logs_query};
+
+    #[test]
+    fn cursor_and_page_size_boundaries_are_enforced() {
+        assert!(valid_my_work_logs_query(&MyWorkLogQueryBody {
+            before_id: None,
+            limit: None
+        }));
+        assert!(valid_my_work_logs_query(&MyWorkLogQueryBody {
+            before_id: Some(i64::MAX),
+            limit: Some(100)
+        }));
+        assert!(!valid_my_work_logs_query(&MyWorkLogQueryBody {
+            before_id: Some(0),
+            limit: Some(50)
+        }));
+        assert!(!valid_my_work_logs_query(&MyWorkLogQueryBody {
+            before_id: Some(-1),
+            limit: Some(50)
+        }));
+        assert!(!valid_my_work_logs_query(&MyWorkLogQueryBody {
+            before_id: None,
+            limit: Some(0)
+        }));
+        assert!(!valid_my_work_logs_query(&MyWorkLogQueryBody {
+            before_id: None,
+            limit: Some(101)
+        }));
     }
 }
