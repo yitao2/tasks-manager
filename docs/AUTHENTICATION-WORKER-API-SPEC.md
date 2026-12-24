@@ -42,6 +42,7 @@
 | POST | `/api/admin/users` | BusinessApi + user:create | 系统管理员创建账号 |
 | PATCH | `/api/admin/users/{id}` | BusinessApi + user:update:all | 系统管理员修改账号显示名称/邮箱 |
 | GET | `/api/admin/users` | BusinessApi + user:read:all | 全公司账号分页 |
+| GET | `/api/admin/users/{id}` | BusinessApi + user:read:all | 管理员读取单账号资料、成员关系和角色历史 |
 | POST | `/api/manager/users` | BusinessApi + user:create:direct_report | 在授权团队创建直属下一层级账号 |
 | GET | `/api/manager/users` | BusinessApi + user:read:team | 当前管理范围内的账号分页 |
 | POST | `/api/admin/users/{id}/reset-password` | BusinessApi + 管理员授权 | 管理员重置密码 |
@@ -328,3 +329,12 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 
 - 正式 Worker 对 `/api/auth`、`/api/admin/users`、`/api/manager/users` 分别配置 Topcoat `BodyLimit::max(8 * 1024)`，仅覆盖对应身份/账号路由前缀；默认 2 MiB 限制仍作用于其他未覆盖路由。
 - 超限请求由 Topcoat buffering extractor 拒绝并返回 413；API 自身仍执行字段长度、格式、Session 和 RBAC 校验。当前 8 KiB 选择是基于账号字段契约的应用上限，需通过集成测试验证边界。
+
+
+## 2026-12-24 管理员账号详情 API
+
+- `GET /api/admin/users/{user_id}` 只允许持有全局 `user:read:all` 的 active BusinessApi Session。
+- 返回基础非敏感账号资料、团队/项目成员关系和角色授予/撤销历史，邮箱仅在该全局权限下返回。
+- 不返回 password_hash、auth_version、Session/Token、KDF 参数或初始密码。
+- 团队 Scope `user:read:team` 不隐式升级为全局详情权限；当前不开放团队级详情端点。
+- 路由与账号目录展开 UI 已接线，当前 SHA 的权限/脱敏/D1/Chromium 回归待集中验收。
