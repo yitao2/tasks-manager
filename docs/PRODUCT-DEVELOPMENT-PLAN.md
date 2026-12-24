@@ -1412,3 +1412,14 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Playwright 回归现在检查管理员 SSR 页、CSS 静态资源、成员权限拒绝（403）和未知路由（404）；本地 Wrangler smoke 检查 CSS/JS 响应头。
 - 暂未设置 CSP：需先验证 Topcoat runtime inline/bootstrap 脚本所需 nonce/hash 策略，不能贸然使用 `default-src 'self'` 导致功能被阻断。HSTS 留待正式 HTTPS 域名确定后配置。
 - 本项最终以当前 main 的 Worker Wasm/SSR/Chromium smoke 全量结果关闭；尚未部署生产。
+
+
+## 2026-12-24 主线持续执行记录：安全响应头、认证边界与供应链收敛
+
+- **当前代码修复**：Worker #51513740182 曾在 CSS 静态资源 smoke 发现 X-Content-Type-Options 被重复追加（实际 nosniff, nosniff）。根因是静态资源 _headers 与全局 Worker Layer 双重写入。现已修改 crates/task-worker/src/security_headers.rs：对 /_topcoat/assets/ 静态路径跳过 Worker Layer，由 public/_headers 统一处理；SSR、API、403、404 仍走 Worker Layer，浏览器断言继续要求六项头各出现一次。
+- **Rustfmt 结果**：受限 Rustfmt handoff Run 51523454393 成功，实际执行 rustfmt --edition 2024 与 cargo fmt --all -- --check，提交正式 Rust commit a546fbf5b15295699d2da41616d03e3bd68b8141。该 SHA 的 Product Core Run 51523513877 已通过 Rustfmt、workspace tests、Clippy、cargo-audit 和 D1/SQLite 回归。
+- **Worker 最新验收**：Product Worker Run 51523517570 针对相同代码 SHA 正在执行；已通过 Rustfmt、Worker Wasm build、Wasm Clippy，当前步骤为首次安装 cargo-audit 0.23.0。尚未取得 SSR/Chromium、Age + Wrangler local D1、完整 migration ledger 的最终结果，不得提前关闭 M4/BLK-036 的 Worker 验收门禁。
+- **npm lockfile**：Worker CI 已生成 worker-package-lockfile artifact，npm ci 和 npm audit --audit-level=high 已通过对应历史运行的依赖步骤。新增 .github/workflows/persist-worker-lockfile.yml：仅在 main 分支 Product Worker 全量成功后下载该 run 的 artifact，校验 lockfileVersion、包名和 root dependencies 与当前 package.json 一致，再以最小范围权限提交 crates/task-worker/package-lock.json。该锁文件尚未提交；需等待成功 Worker run 触发归档工作流并复核提交。
+- **自动化主线治理**：清除所有 active workflow 对 feature/task-lifecycle-api 的触发、checkout、push 和 dispatch 引用。旧资源修复自动化现统一操作 main；Auth Benchmark push 触发也只监听 main。
+- **M5 文档修正**：员工快速上手手册的工作台链接已由不存在的 /dashboard 修正为实际首页 /。认证 Spec 已同步管理员资料 PATCH 的正式 Worker/UI 接入状态和 BLK-036 当前实现边界。
+- **安全与发布边界**：未执行远程 KDF、远程 D1、生产部署、公开入口或付费资源变更。KDF Remote Dev 一次性授权仍待仓库所有者在 GitHub Actions 手动运行 teamwork-poc.yml（confirm_remote_test=true、confirm_deploy=false）；本连接没有 workflow_dispatch 操作，不伪称已运行。

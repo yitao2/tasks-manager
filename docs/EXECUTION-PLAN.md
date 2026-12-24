@@ -1322,3 +1322,13 @@ Commit message：
 - 正式静态资源通过 `crates/task-worker/public/_headers` 追加同样六项，Topcoat adapter build 会合并自定义 `public/_headers` 与生成的静态资源头文件。
 - 新增浏览器断言：管理员 SSR 页、CSS、普通成员 403、404 都必须具备全部六项头；本地 UI smoke 下载 CSS/JS 并验证静态资产响应头。
 - CSP/HSTS 未贸然加入：CSP 等 Topcoat runtime inline script 策略确认后再定；HSTS 等正式 HTTPS 自定义域名确定后配置。
+
+
+## 2026-12-24 当前 main 执行记录：Worker 安全头修复与依赖收敛
+
+- Rust 代码修改经 Rustfmt handoff Run 51523454393 成功格式化并提交，SHA a546fbf5b15295699d2da41616d03e3bd68b8141。Core Run 51523513877 已通过；Worker Run 51523517570 仍在执行，当前步骤 Install cargo-audit，不得引用旧 SHA 的 Worker 成功结果替代。
+- Worker #515137 的 CSS 安全头重复问题已由全局 Layer 跳过静态 /_topcoat/assets/ 修复；最终以 Worker Chromium smoke 为准。
+- 已增加 main-only 的 npm lockfile 归档工作流。其触发条件是 main 的 Product Worker 完整成功，且下载的 artifact 与当前 package.json 根依赖一致；锁文件提交后会触发一次新的 Worker 验收，验证 npm ci 使用仓库锁文件。
+- 活跃工作流中旧开发分支引用已清理；.github/workflows/format-organization-resource-fix.yml 的 push、checkout、push target 和验收 ref 均已切换到 main；auth-benchmark.yml 也只监听 main。
+- 员工快速上手文档路径已对齐 Worker UI 的实际首页路由 /；认证 Spec 已校准账号资料 PATCH 与 BLK-036 当前实现。
+- 后续执行顺序：①完成当前 Worker 全量检查并修复剩余失败；②确认自动锁文件提交和锁定安装复验；③继续正式认证闭环中不依赖 KDF 的 D1/API/测试前置；④推进管理员/员工使用手册 UAT 准备；⑤保持 BLK-016、BLK-035 和生产远程授权项为显式门禁，继续执行其他不依赖事项。

@@ -803,3 +803,13 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Worker Run `51511641133`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）仍在执行，已成功完成 6 个步骤，当前处于 `Install cargo-audit`；Worker Run `51511865165`（SHA `16719683c48c27f6f1006705db6265a3c0e6cf45`）排队中。
 - Worker #515106（SHA `bb18b4e9eb4ef8ce467992b7692716a5e29c5036`）失败原因已定位：普通成员浏览器页尚未导航到同源页面便执行相对 URL fetch；当前 main 已将导航移至越权 GET/PATCH 前。最新 Worker 会验证该修正。
 - BLK-036 的 Core 证据统一引用 Run `51511641034`；不再使用历史的错误编号或占位符。Worker 通过后才关闭 BLK-036。
+
+
+## 2026-12-24 最新主线验收补充
+
+- 当前认证与安全响应头代码 SHA：a546fbf5b15295699d2da41616d03e3bd68b8141；Rustfmt handoff Run 51523454393 成功，Product Core Run 51523513877 成功。
+- Product Worker Run 51523517570 仍在运行；已通过 Rustfmt、Wasm build、Wasm Clippy，当前处于 cargo-audit 安装。静态资源安全头重复的修复尚未通过最新 Worker/Chromium smoke，因此 M4 端到端门禁仍打开。
+- BLK-036 的三项应用服务缺陷已修复并通过 Core：空白 username、损坏 stored hash 的 dummy KDF、Session Conflict/Unavailable 分类。仅剩本次 Worker 完整验收，不再把三项代码修复本身列为未实现。
+- Worker npm lockfile artifact 已有，npm audit 通过；新增归档工作流仅在成功 Worker run 后提交 lockfile，尚未有成功归档结果。
+- active workflow 不再引用旧 feature 分支；所有日常普通开发仍直接在 main。
+- 仍开放：BLK-001/013 Workers Free 真实 KDF CPU/内存/并发验证（一次性远程 benchmark 授权已存在但尚待 GitHub 手动触发）；BLK-004 正式登录/首次改密/重置/账号创建闭环；BLK-016 公司业务时区和趋势窗口；BLK-031 生产及异地灾备/容量；BLK-035 账号归档策略决策。以上不阻塞无依赖的本地实现和文档/测试工作。
