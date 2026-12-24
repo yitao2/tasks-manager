@@ -322,3 +322,9 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 不配置任何第三方 trusted origin，不对登录、改密、bootstrap、账号管理或其他写路由设置 Origin exemption。
 - 动态页面/API 的 Worker 安全响应头层已增加 `Cache-Control: no-store`；Cloudflare Assets 静态文件继续由 `public/_headers` 提供各自缓存/安全策略。
 - 统一验收仍需验证跨站 POST/PATCH/DELETE、same-origin POST、Sec-Fetch-Site、无 Origin/Fetch Metadata 的非浏览器请求、WebSocket Origin 和真实浏览器响应头；代码接入不代表已通过。
+
+
+## 2026-12-24 认证与账号写路由请求体限制
+
+- 正式 Worker 对 `/api/auth`、`/api/admin/users`、`/api/manager/users` 分别配置 Topcoat `BodyLimit::max(8 * 1024)`，仅覆盖对应身份/账号路由前缀；默认 2 MiB 限制仍作用于其他未覆盖路由。
+- 超限请求由 Topcoat buffering extractor 拒绝并返回 413；API 自身仍执行字段长度、格式、Session 和 RBAC 校验。当前 8 KiB 选择是基于账号字段契约的应用上限，需通过集成测试验证边界。
