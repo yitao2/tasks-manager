@@ -822,3 +822,29 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Core Run `51526786445` 已通过 Rustfmt、workspace tests、Core Clippy，cargo-audit 尚在运行；Product Worker Run `51526790209` 排队，尚无完整 worker/browser/migration 结论。该 feature 的代码实现已合入 main，Worker E2E 门禁保持开启。
 - 安全响应头策略已更正为 Worker Layer 单一来源；静态资源 public/_headers 文件已删除，旧的 Layer 静态路径跳过分支已撤销。过去文档中“public/_headers 处理静态资源”及“跳过静态资源 Worker Layer”的记录是已被验证推翻的历史方案，不再是当前状态。
 - 账号归档 BLK-035、业务统计口径 BLK-016、生产 KDF/正式认证 BLK-001/013/004、生产/异地 DR/容量 BLK-031 仍分别保持决策/安全/生产授权门禁。未进行远程 KDF、远程 D1、部署或公网开放。
+
+
+### BLK-037：正式 Worker Session 轮换语义与并发 Cookie 竞争
+
+- 等级：B1（认证生命周期设计阻塞；不阻塞当前登录/改密/账号管理 API 接线）
+- 阶段：P0-D / AUTH-04
+- 现状：
+  - 正式 Worker 已具备高熵 Session Token 签发、仅存 TokenHash、30 天绝对过期、Session 查验、当前/批量撤销，以及凭据变更时 auth_version 递增并撤销旧 Session。
+  - 当前正式 Worker 尚无 Session rotation API，也没有空闲超时/自动续期规则。
+  - POC 曾验证旧 Token、并发轮换和撤销行为，但 POC 路由不是正式 Worker；不能把历史 POC 轮换测试当作正式 Session 实现。
+- 关键风险：多浏览器标签页可能同时使用同一个旧 Cookie 请求轮换。若先创建新 Cookie 再做 D1 CAS，失败响应可能覆盖/清理另一个标签页已成功写入的 Cookie；若保留旧 Session 又可能形成多个并行有效 Token。必须先明确可线性化的并发策略，再实现。
+- 方案 A：显式轮换 + 有限 grace window
+  - 达到配置阈值（例如 Session 剩余 7 天）时创建新 TokenHash，并通过 D1 原子状态标记旧 Session 已轮换。
+  - 对并发标签页定义唯一赢家、旧 Token 宽限期、重复请求的响应/Cookie 行为及审计；需要 schema migration 和专门的 Rotation Repository。
+  - 优点：支持长时间保持登录，并控制旧 Token 暴露时间；缺点：实现复杂，必须处理并发响应乱序与宽限期重放。
+- 方案 B：V1 使用固定绝对有效期，不提供原地轮换（推荐作为当前最小安全方案）
+  - 维持 30 天绝对到期、不滑动续期；需要重新登录才会获得新 Token。
+  - 登出、禁用、改密、管理员重置继续撤销所有旧 Session；auth_version 不匹配立即拒绝。
+  - 优点：状态机简单、避免多标签页轮换 Cookie 竞争，符合内部工具的可维护性；缺点：Session 到期后用户需要重新登录。
+- 方案 C：短空闲期限 + 固定绝对期限，不原地轮换
+  - 增加 last_seen_at 的原子更新和空闲超时（例如 12 小时）并保留 30 天绝对期限；需要定义读请求更新频率、D1 写放大和并发 last_seen_at。
+  - 优点：可限制长时间遗留的 Session；缺点：几乎所有请求都增加写操作或需节流，D1 Free 配额与一致性成本更高。
+- 推荐：在没有额外业务要求前，V1 采用方案 B；将“轮换”视为登录重新认证时签发新 Token，而不做同一浏览器 Cookie 的静默原地替换。若需要长时间免登录或空闲超时，再进入方案 A/C。
+- 用户需要决策：是否接受 V1 固定 30 天绝对有效期、无原地轮换（方案 B）。在决策前，不新增 rotate route，不伪造“轮换已完成”。
+- 当前不阻塞：登录应用服务、Session 查询/登出、密码变更、账号创建/重置、账号详情和其他任务/组织功能继续开发。
+- 相关集中测试项：`docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 的 AUTH-LOGIN Session 生命周期矩阵；决策后补充相应的并发旋转/到期/撤销验收。
