@@ -12,6 +12,8 @@ pub mod account_status_management;
 pub mod authorization;
 /// 限时权限代理的创建与撤销用例。
 pub mod delegation_management;
+/// 登录应用服务与共享限流编排。
+pub mod login;
 /// 直属上级变更应用用例。
 pub mod manager_management;
 /// 团队与项目成员关系管理用例。
