@@ -71,10 +71,7 @@ impl PasswordChangeCredentialRepository for D1PasswordChangeRepository<'_> {
         row.map(|row| {
             let status = parse_changeable_status(&row.status)
                 .ok_or(PasswordChangeCredentialError::Unavailable)?;
-            if row.user_id != user_id
-                || row.auth_version < 0
-                || row.password_hash.trim().is_empty()
-            {
+            if row.user_id != user_id || row.auth_version < 0 || row.password_hash.trim().is_empty() {
                 return Err(PasswordChangeCredentialError::Unavailable);
             }
 
@@ -129,13 +126,7 @@ impl PasswordChangeRepository for D1PasswordChangeRepository<'_> {
             .prepare(include_str!(
                 "../../identity-domain/queries/auth_password_change_update.sql"
             ))
-            .bind_refs([
-                &password_hash,
-                &now,
-                &user,
-                &expected_version,
-                &session,
-            ])
+            .bind_refs([&password_hash, &now, &user, &expected_version, &session])
             .map_err(|_| PasswordChangeRepositoryError::Unavailable)?;
 
         // 审计仅在密码更新成功后写入；审计失败会回滚整个 D1 Batch。
