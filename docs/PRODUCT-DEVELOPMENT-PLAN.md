@@ -20,15 +20,16 @@
 ## 当前执行状态（2026-12-24，优先于下方历史记录）
 
 - **唯一日常开发主线：** `main`。PR #1 已于 2026-12-24 合并，merge commit 为 `82299f6052890515dd7948fa11667a508f2dd4e0`。普通功能直接在 `main` 开发；高风险认证/密码学、破坏性迁移和远程操作才使用短生命周期分支。
-- **当前产品阶段：** 核心业务能力已接入，仍处于认证安全、浏览器验收、数据一致性、灾备和交付阶段；不能视为已完成员工试用或生产发布。
-- **当前 main HEAD：** `5ba81e235cee2873eda02dd01941636cd9da1e71`。其中最近一次产品代码完整 Core 成功记录为 Product Core Run `51511641034`（head SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）；其后提交主要用于开发台账/文档校准。不得把文档提交 SHA 与测试执行 SHA 混为一谈。
-- **Worker 验收：** Product Worker Run `51511641133`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）仍在执行，已完成 Rustfmt/Wasm build/Clippy、Playwright 和工具安装等前置步骤，当前执行依赖审计阶段；Product Worker Run `51511865165`（SHA `16719683c48c27f6f1006705db6265a3c0e6cf45`）处于队列等待状态。当前代码树 Worker/SSR/Chromium/D1/migration 全量通过前，不标记 Worker 验收完成。
-- **浏览器测试失败修复：** 旧 Worker #515106 在普通成员测试尚未导航到同源页面时执行相对 URL fetch，导致 E2E 失败；当前 main 已将成员页面导航提前，再执行设置/资料 API 的 403 越权请求。该修复待最新 Worker 验证。
-- **登录安全：** BLK-036 三项应用层边界修复已完成 Rustfmt 和 Core 测试；待最新 Worker 全量验证后关闭。生产 KDF、正式登录 HTTP 路由、首次/强制改密和密码重置仍未完成，登录入口保持关闭。
-- **管理后台：** 管理员资料 PATCH/UI、专用禁用权限、完整审计动作筛选和只读系统设置回归已接入。资料 PATCH 已修复文本标志类型比较和邮箱 SQL NULL 清除；浏览器 E2E 覆盖资料修改/邮箱清除、成员 403、`account.updated` 审计筛选与 CSV 导出，仍待最新 Worker 完整验收。
-- **已完成的历史阻塞项：** BLK-024（mine_only）、BLK-025（priority）和 BLK-032（due-date range）已关闭，不得再计入未实现功能。
+- **当前 main HEAD：** `eb69573910f8579cf4a6295ea8957d315d60cf32`（包含最近的执行台账文档更新）；最近一次已完成产品代码 Core 验收 SHA 为 `a5ccd63bd6403c4688c900f11bce9f6fff71ab09`。
+- **Product Core：** Run `51526786445` 对 SHA `a5ccd63` 已通过 Rustfmt、workspace tests、Clippy、cargo-audit 和任务/身份/组织/RBAC D1 回归。
+- **Product Worker：** 当前 SHA 对应 Run `51526790209` 已触发但仍在队列中。上一轮 Worker Run `51525553792` 使用旧 SHA `66eddb4`，不能替代当前代码树验收；必须等当前 SHA 的 Wasm、SSR、Chromium、Age/Wrangler 本地 D1、权限、备份和 migration ledger 全部完成后才能关闭 Worker 门禁。
+- **已接入的本人工作进展：** `/work-logs` 和 `POST /api/work-logs/query` 已进入 main；Rustfmt handoff Run `51526718206` 成功，实际 Rustfmt 与 `cargo fmt --all -- --check` 通过。Core 单测覆盖合法分页与拒绝伪造 user_id，SQLite/浏览器测试覆盖作者隔离、Scope 和 cursor；完整 Worker/Chromium 结果待 Run `51526790209`。
+- **安全响应头：** 静态 `public/_headers` 与 Worker Layer 的双写方案已撤销，改为 Worker `SecurityHeaders` 单一来源统一覆盖静态资源、SSR、API、403 和 404。此修复尚待当前 Worker Chromium smoke 验证。
+- **登录安全：** BLK-036 三项应用层边界修复已实现并通过 Core；Worker 全量验证通过后关闭。生产 KDF、正式登录 HTTP 路由、首次/强制改密和密码重置仍未完成，登录入口保持关闭。
+- **管理后台：** 管理员资料 PATCH/UI、专用禁用权限、审计动作筛选和只读系统设置已接入；资料修改/邮箱显式清除、成员 403、`account.updated` 审计筛选与 CSV 浏览器回归以当前 Worker 结果为准。
+- **已关闭的历史阻塞项：** BLK-024（mine_only）、BLK-025（priority）和 BLK-032（due-date range）已关闭，不得再计入未实现功能。
 - **仍需用户决策/授权：** BLK-016（公司业务时区与趋势口径）、BLK-035（账号归档策略）；Workers Free 生产 KDF benchmark、远程 D1、生产部署和公网入口仍按单次授权边界执行。
-- **历史记录说明：** 本文件下方带日期的执行记录用于保留当时决策和证据；若其描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节与最新执行队列为准，不要将历史快照当作当前状态。
+- **历史记录说明：** 下方带日期执行记录保留当时的决策和证据；若其描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节和最新执行队列为准，不要将历史快照当作当前状态。
 ---
 
 ## 1. 产品目标与交付边界
@@ -160,19 +161,17 @@ UI 不得直接访问 D1，也不得自行决定角色或资源权限。Domain �
 
 | 页面/路由 | 交付内容 | 关键验收 |
 |---|---|---|
-| /login | 登录、错误提示、限流反馈 | 失败不泄露账号存在性 |
-| /dashboard | 个人工作台摘要 | 仅显示当前用户授权数据 |
+| /login（目标路由，认证未开放） | 登录、错误提示、限流反馈 | 失败不泄露账号存在性 |
+| / | 个人工作台摘要 | 仅显示当前用户授权数据 |
 | /my-tasks | 我的任务列表 | 状态/优先级/截止日期筛选，稳定分页 |
-| /teams | 授权团队入口和团队任务 | 仅展示有效成员团队 |
-| /projects | 项目列表 | 仅列出有权访问项目 |
-| /projects/{id} | 项目详情、成员、任务、进度 | 成员管理按项目权限控制 |
-| /tasks/{id} | 任务详情、进展时间线、事件历史 | 所有写操作服务端复核权限 |
-| /work-logs | 我的进展记录 | 不暴露其他团队记录 |
-| /reports/me | 个人统计 | 指标定义和时间范围可见 |
-| /reports/team | 团队统计 | 验证授权团队 |
+| /teams | 授权团队入口、团队成员和任务 | 仅展示有效成员团队 |
+| /projects | 授权项目列表、成员和项目进度 | 仅列出有权访问项目 |
+| /tasks/{task_id} | 任务详情、进展时间线、事件历史 | 所有写操作服务端复核权限 |
+| /work-logs | 本人进展记录 | 只显示本人作者记录并执行当前 Scope 校验 |
+| /notifications | 站内通知中心 | 收件人隔离、已读操作幂等 |
+| /reports | 个人/团队/项目统计汇总 | 指标定义和时间范围可见 |
 | /admin/users | 用户管理 | 管理员全局管理；团队负责人仅管理授权直属下级 |
-| /admin/teams | 团队/成员管理 | 角色与成员关系分别操作 |
-| /admin/settings | 系统配置、导出、备份入口 | 仅管理员；危险操作二次确认 |
+| /admin/settings | 系统配置与备份登记只读视图 | 仅管理员；不执行远程危险操作 |
 
 统一后台壳：左侧导航、顶部栏、内容区。先完成桌面端可用布局，再做窄屏适配。第一版提供列表和简化状态看板，不把复杂拖拽作为发布条件。所有表单覆盖加载、成功、校验失败、服务端失败、权限拒绝和重复提交状态。
 
