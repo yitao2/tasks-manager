@@ -2,7 +2,7 @@
   "name": "teamwork-task-manager",
   "main": ".topcoat-cloudflare/dist/entry.ts",
   "build": {
-    "command": "npx --no-install topcoat-cloudflare build",
+    "command": "npx --no-install topcoat-cloudflare build && mkdir -p .topcoat-cloudflare/dist/public && cp public/_headers .topcoat-cloudflare/dist/public/_headers",
     "cwd": ".",
     "watch_dir": [
       "src",
