@@ -619,17 +619,83 @@ assert.equal(body.task.creator_id, 910000001);
 assert.equal(body.task.assignee_id, 940000004);
 NODE
 
+
+assigned_task_id="$(node -e 'const fs=require("node:fs");process.stdout.write(String(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).task.id))' "$state_dir/assigned-task-created.json")"
+
+# 普通成员不得编辑团队任务字段，即使不改变负责人也不能越权修改。
+cat > "$state_dir/member-task-edit.json" <<JSON
+{"task_id":${assigned_task_id},"expected_version":1,"title":"forbidden edit","description":null,"assignee_id":940000004,"priority":"high","start_date":null,"due_date":null,"estimate_minutes":60}
+JSON
+member_edit_status="$(curl --silent --output "$state_dir/member-task-edit-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$browser_member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data-binary @"$state_dir/member-task-edit.json" \
+  "$base_url/api/tasks/edit")"
+if [[ "$member_edit_status" != "403" ]]; then
+  echo "Expected a regular member to be denied task field editing, received $member_edit_status." >&2
+  cat "$state_dir/member-task-edit-denied.json"
+  exit 1
+fi
+
+# 系统管理员编辑字段；更新和审计在同一 D1 Batch 中提交，版本递增。
+cat > "$state_dir/admin-task-edit.json" <<JSON
+{"task_id":${assigned_task_id},"expected_version":1,"title":"smoke-manager-assigned-task-edited","description":"updated by admin","assignee_id":940000004,"priority":"urgent","start_date":null,"due_date":null,"estimate_minutes":45}
+JSON
+admin_edit_status="$(curl --silent --output "$state_dir/admin-task-edited.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data-binary @"$state_dir/admin-task-edit.json" \
+  "$base_url/api/tasks/edit")"
+if [[ "$admin_edit_status" != "200" ]]; then
+  echo "Expected admin task field editing to succeed, received $admin_edit_status." >&2
+  cat "$state_dir/admin-task-edited.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/admin-task-edited.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.task.version, 2);
+NODE
+
+# 旧版本写入必须返回 409，不能覆盖管理员刚才的修改。
+cat > "$state_dir/stale-task-edit.json" <<JSON
+{"task_id":${assigned_task_id},"expected_version":1,"title":"stale overwrite","description":null,"assignee_id":940000004,"priority":"low","start_date":null,"due_date":null,"estimate_minutes":30}
+JSON
+stale_edit_status="$(curl --silent --output "$state_dir/stale-task-edit-response.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data-binary @"$state_dir/stale-task-edit.json" \
+  "$base_url/api/tasks/edit")"
+if [[ "$stale_edit_status" != "409" ]]; then
+  echo "Expected stale task edit to be rejected with 409, received $stale_edit_status." >&2
+  cat "$state_dir/stale-task-edit-response.json"
+  exit 1
+fi
+
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT
     (SELECT COUNT(*) FROM tasks WHERE title='smoke-self-created-task' AND source='self_created' AND creator_id=940000004 AND assignee_id=940000004 AND requires_review=0) AS self_task_count,
     (SELECT COUNT(*) FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.title='smoke-self-created-task' AND e.event_type='task.created') AS self_event_count,
     (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-self-created-task' AND a.action='task.created') AS self_audit_count,
     (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-self-created-task') AS self_notification_count,
-    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task' AND source='manager_assigned' AND creator_id=910000001 AND assignee_id=940000004 AND requires_review=1) AS assigned_task_count,
-    (SELECT COUNT(*) FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.title='smoke-manager-assigned-task' AND e.event_type='task.created') AS assigned_event_count,
-    (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task' AND a.action='task.created') AS assigned_audit_count,
-    (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-manager-assigned-task' AND n.recipient_id=940000004 AND n.notification_type='task_assigned') AS assigned_notification_count" \
-  --json > "$state_dir/task-creation-d1.json"
+    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND source='manager_assigned' AND creator_id=910000001 AND assignee_id=940000004 AND requires_review=1 AND priority='urgent' AND estimate_minutes=45) AS assigned_task_count,
+    (SELECT COUNT(*) FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND e.event_type='task.created') AS assigned_event_count,
+    (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.created') AS assigned_audit_count,
+    (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND n.recipient_id=940000004 AND n.notification_type='task_assigned') AS assigned_notification_count" \
+      (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND version=2) AS edited_task_count,
+    (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.updated') AS edit_audit_count,
+--json > "$state_dir/task-creation-d1.json"
 node --input-type=commonjs - "$state_dir/task-creation-d1.json" <<'NODE'
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -647,6 +713,8 @@ const expected = {
   assigned_event_count: 1,
   assigned_audit_count: 1,
   assigned_notification_count: 1,
+  edited_task_count: 1,
+  edit_audit_count: 1,
 };
 for (const [key, value] of Object.entries(expected)) {
   assert.equal(Number(row[key]), value, key + " must preserve atomic task creation semantics");
