@@ -54,7 +54,7 @@ try {
   );
 
   // 管理员可通过账号目录编辑显示名称/邮箱；邮箱不出现在目录 GET 响应中。
-  const profileUserId = 910000004;
+  const profileUserId = 940000004;
   const profileUsername = "smoke-browser-member";
   const profileDisplayName = "通知隔离测试成员-资料更新";
   const profileRow = () => page.locator("#global-user-directory-list tbody tr")
@@ -198,7 +198,7 @@ try {
         body: JSON.stringify({ display_name: "不允许的越权修改" }),
       });
       return { status: response.status, body: await response.json() };
-    }, 910000004);
+    }, 940000004);
     assert.equal(unauthorizedProfileUpdate.status, 403,
       "普通成员不能调用系统管理员账号资料更新接口");
     assert.equal(unauthorizedProfileUpdate.body.error, "permission_denied");
@@ -921,11 +921,11 @@ try {
     await page.goto(new URL("/my-tasks", baseUrl).href, { waitUntil: "domcontentloaded" });
     const managerTask = await createTaskFromUi(
       page,
-      910000004,
+      940000004,
       "Browser Smoke 主管分配任务",
     );
     assert.equal(managerTask.creator_id, 910000001);
-    assert.equal(managerTask.assignee_id, 910000004);
+    assert.equal(managerTask.assignee_id, 940000004);
     assert.equal(managerTask.source, "manager_assigned");
 
     await taskMemberPage.goto(
@@ -1019,8 +1019,8 @@ try {
       null,
       "Browser Smoke 成员自主创建任务",
     );
-    assert.equal(selfTask.creator_id, 910000004);
-    assert.equal(selfTask.assignee_id, 910000004);
+    assert.equal(selfTask.creator_id, 940000004);
+    assert.equal(selfTask.assignee_id, 940000004);
     assert.equal(selfTask.source, "self_created");
     const memberNotificationsAfterSelfCreate = await taskMemberPage.request.get(
       new URL("/api/notifications?limit=50", baseUrl).href,
