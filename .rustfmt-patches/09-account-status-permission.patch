@@ -30,16 +30,14 @@ diff --git a/crates/task-worker/src/account_status_repository.rs b/crates/task-w
 diff --git a/crates/identity-application/src/account_status_management.rs b/crates/identity-application/src/account_status_management.rs
 --- a/crates/identity-application/src/account_status_management.rs
 +++ b/crates/identity-application/src/account_status_management.rs
-@@ -31,9 +31,9 @@
+@@ -31,8 +31,8 @@
  /// 账号状态读取与原子变更持久化端口。
  ///
  /// 实现必须在同一 D1 Batch 中条件更新 users.status/auth_version、撤销目标用户全部活跃
 -/// Session，并追加 account.disabled/account.enabled 审计记录。必须重新检查操作者仍持有
 -/// system:admin、目标旧 auth_version/status 仍匹配，以及最后一个系统管理员保护。
--#[allow(async_fn_in_trait)]
 +/// Session，并追加 account.disabled/account.enabled 审计记录。必须重新检查操作者仍为 active
 +/// system_admin 且持有全局 `user:disable:all`，目标旧 auth_version/status 仍匹配，并保护最后一个 active 系统管理员。
-+
+ #[allow(async_fn_in_trait)]
  pub trait AccountStatusRepository {
      /// 读取操作者、目标账号和 active 系统管理员数量的一致性快照。
-     async fn load_context(
