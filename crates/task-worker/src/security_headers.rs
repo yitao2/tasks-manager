@@ -37,6 +37,8 @@ impl Layer for SecurityHeaders {
                 ),
                 ("cross-origin-opener-policy", "same-origin"),
                 ("cross-origin-resource-policy", "same-origin"),
+                // 页面与 API 可能包含用户资料、Session 状态或一次性凭据，禁止浏览器/CDN 缓存。
+                ("cache-control", "no-store"),
             ] {
                 headers.append(
                     HeaderName::from_static(name),
