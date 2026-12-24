@@ -146,6 +146,7 @@ impl WorkerPbkdf2Candidate {
         }
 
         let mut output = [0_u8; N];
+        // 长度已按 N * 2 校验；仍拒绝残余字节，避免后续调整时静默忽略尾部。
         let (pairs, remainder) = bytes.as_chunks::<2>();
         if !remainder.is_empty() {
             return None;
