@@ -165,8 +165,6 @@ fn parse_status(value: &str) -> Option<TaskStatus> {
     }
 }
 
-/// 使用当前登录用户和任务 scope 更新任务状态。
-
 fn edit_task_priority(value: &str) -> Option<TaskPriority> {
     match value {
         "urgent" => Some(TaskPriority::Urgent),
@@ -287,6 +285,7 @@ pub async fn edit_task_details(
     }
 }
 
+/// 使用当前登录用户和任务 scope 更新任务状态。
 #[route(POST "/api/tasks/status")]
 pub async fn change_task_status(
     cx: &Cx,

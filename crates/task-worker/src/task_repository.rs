@@ -556,7 +556,7 @@ impl TaskDetailsEditRepository for D1TaskRepository<'_> {
         events: Vec<TaskEventDraft>,
         changed_fields: Vec<String>,
     ) -> Result<Task, TaskRepositoryError> {
-        if actor_id <= 0 || events.is_empty() || changed_fields.is_empty() {
+        if actor_id <= 0 || changed_fields.is_empty() {
             return Err(TaskRepositoryError::Unavailable);
         }
 
