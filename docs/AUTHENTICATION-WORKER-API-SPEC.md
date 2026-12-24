@@ -103,7 +103,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 当前已提交 D1 共享固定窗口预留方案：auth_login_rate_limits 以 (dimension, key_digest) 为主键，key_digest 为 HMAC-SHA-256；不保存原始用户名或 IP。单条 UPSERT + RETURNING 原子完成额度检查与递增，无返回行表示额度耗尽；窗口到期时在同一语句内重置。
 - 必须先预留来源额度，再预留账号额度；来源额度耗尽时不触碰账号桶。D1 不可用、摘要密钥缺失/格式错误时 fail closed，返回通用服务不可用。
 - HMAC 使用独立 Worker Secret AUTH_RATE_LIMIT_HMAC_KEY（至少 32 字节随机材料），采用版本域分离 teamwork-auth-rate-limit:v1。缺失时不得退化为明文、普通 SHA-256 或进程内计数；密钥不得进入 Vars、日志、审计或响应。
-- 来源地址只从 Cloudflare 提供的可信 CF-Connecting-IP 获取，不采信客户端自行提交的 X-Forwarded-For。账号键使用与 username_normalized 相同的 trim + lowercase 规范化。
+- 来源地址只从 Cloudflare 提供的可信 CF-Connecting-IP 获取，不采信客户端自行提交的 X-Forwarded-For。账号键使用与 username_normalized 相同的 trim + lowercase 规范化。 空白用户名经规范化后为空值：来源限流仍必须先执行；随后在不创建空账号限流桶的情况下运行 dummy verification，并返回统一认证失败，不能因为空键摘要失败而泄露为 HTTP 503。该边界已由 BLK-036 应用层回归覆盖。
 - 初始限额暂定为 account：8 次 / 15 分钟；source：200 次 / 5 分钟。它们是待负载/误伤验证的起始参数；成功与失败登录尝试都消耗额度。
 - 通过 updated_at 索引进行过期桶清理；清理保留期必须大于所有限流窗口。当前已加入 SQLite 并发、边界和清理回归；真实 D1 运行时并发与 Cloudflare 请求头取值仍待 Worker Adapter/本地 Wrangler smoke 验收。
 - D1 / KDF 不可用返回一般服务不可用，不泄露账号是否存在。
@@ -201,7 +201,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - D1 SQL 在同一语句中重新校验 active system_admin、权限 grant、目标非 archived、显示名称非空；邮箱唯一约束由 D1 index 强制。 字段缺省表示不修改；`email: ""` 表示清除邮箱。
 - 成功后追加 `account.updated` 审计，metadata 仅记录变更字段名，不复制邮箱等个人资料；更新与审计必须处于同一 Batch。
 - 不允许该端点改变 username/password_hash/status/manager_id/auth_version/user_roles/team_members/project_members；账号状态和汇报关系必须走各自专用用例。
-- Migration `0020_account_updated_audit.sql` 新增 append-only 的 `account.updated` action；SQL primitives 已有 SQLite 回归，尚未接入正式 Rust Application/Worker route/UI。
+- Migration `0020_account_updated_audit.sql` 新增 append-only 的 `account.updated` action；SQL primitives 已有 SQLite 回归，正式 Worker 已接入 `PATCH /api/admin/users/{user_id}`，管理员账号目录也已接入资料编辑表单。服务端仅允许 `display_name/email` PATCH，字段缺省保持原值，显式 NULL/空邮箱表示清除；更新与审计同一 D1 Batch。当前最新 Worker 完整 E2E 仍以对应 Actions 结果为准。
 
 ## 7. 路由中间件与 UI 行为
 
@@ -269,3 +269,11 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - Product Worker Run `51511641133`（SHA `b70f18903e9d62c3495e86e401bf87199b90a8e2`）正在执行，Worker Run `51511865165` 为最新排队轮次；浏览器、SSR、本地 D1、migration 全量验收仍须等待最新 Worker 结果。
 - 旧 Worker #515106 的失败是普通成员浏览器页尚未导航到同源地址时执行相对 URL `fetch`。当前 main 已先导航到页面，再执行 settings/profile 权限 403 测试；不得把旧 SHA 失败误判为当前修复后结果。
 - 生产 `POST /api/auth/login`、生产 KDF、首次/强制改密、密码重置 API 和真实登录 UI 仍未闭环；登录入口保持关闭。
+
+
+## 2026-12-24 主线认证与安全响应头复验状态
+
+- BLK-036 三项登录应用层边界问题已实现：空白用户名在来源限流后执行 dummy verification、不预留空账号桶；损坏凭据编码路径执行 dummy KDF；Session 冲突与基础设施失败保留不同错误分类。Rustfmt handoff Run \`51523454393\` 成功，形成正式 Rust commit \`a546fbf5b15295699d2da41616d03e3bd68b8141\`；该提交的 Product Core Run \`51523513877\` 已成功。
+- \`SecurityHeaders\` 已调整为不重复处理 \`/_topcoat/assets/\` 静态资源；这些文件由 \`public/_headers\` 提供六项安全头，SSR、API、403、404 仍由 Worker Layer 统一处理。目的是避免浏览器观察到 \`nosniff, nosniff\` 这类重复响应头。
+- 对应 Product Worker Run \`51523517570\` 已通过 Rustfmt、Worker Wasm build、Wasm Clippy；首次运行 \`cargo-audit 0.23.0\` 的安装仍在执行，尚未取得完整 Worker/SSR/Chromium/D1/migration 结论。
+- 代码仍未开放正式登录路由：生产 PasswordVerifier/KDF、\`POST /api/auth/login\`、首次改密、管理员密码重置 API 和真实登录 UI 未闭环。Workers Free 的远程 CPU/内存/并发测量属于已单次授权但尚未执行的独立门禁；不得降低 KDF 参数。
