@@ -609,9 +609,45 @@ fn render_page(
                                     </form>
                                     <p id="manager-change-message" class="dashboard-message" role="status" aria-live="polite"></p>
                                 </section>
-                                <section class="detail-card">
-                                    <h2>"账号创建"</h2>
-                                    <p class="directory-hint">"账号创建、初始凭据签发和首次改密尚未开放。必须先完成 Workers KDF 资源验证与正式认证路由，不使用模拟身份、明文密码或临时弱哈希绕过门禁。"</p>
+                                <section id="account-create-panel" class="detail-card" hidden="hidden">
+                                    <h2>"创建账号"</h2>
+                                    <p class="directory-hint">"系统管理员可全局创建非系统管理员账号；具有直属创建权限的团队管理者只能在授权团队创建直属下一层级账号。初始密码仅在本次成功响应显示一次。"</p>
+                                    <form id="account-create-form" class="task-create-form">
+                                        <label class="task-form-field">
+                                            <span>"登录用户名"</span>
+                                            <input id="account-create-username" name="username" type="text" maxlength="128" autocomplete="off" required="required">
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"显示名称"</span>
+                                            <input id="account-create-display-name" name="display_name" type="text" maxlength="120" required="required">
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"联系邮箱（可选）"</span>
+                                            <input id="account-create-email" name="email" type="email" maxlength="320" autocomplete="off">
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"所属团队"</span>
+                                            <select id="account-create-team"></select>
+                                        </label>
+                                        <label class="task-form-field">
+                                            <span>"账号角色"</span>
+                                            <select id="account-create-role" required="required">
+                                                <option value="member">"普通成员"</option>
+                                                <option value="team_leader">"团队组长"</option>
+                                                <option value="team_supervisor">"团队主管"</option>
+                                                <option value="team_manager">"团队经理"</option>
+                                            </select>
+                                        </label>
+                                        <button id="account-create-submit" type="submit">"创建账号"</button>
+                                    </form>
+                                    <p id="account-create-message" class="dashboard-message" role="status" aria-live="polite"></p>
+                                    <section id="one-time-credential" class="detail-card" hidden="hidden">
+                                        <h3>"一次性初始密码"</h3>
+                                        <p class="directory-hint">"请通过安全渠道交付给新成员。此密码不会再次从系统读取；用户首次登录后必须修改密码。"</p>
+                                        <p><strong id="one-time-credential-username"></strong></p>
+                                        <code id="one-time-credential-password"></code>
+                                        <button id="one-time-credential-copy" class="directory-action" type="button">"复制初始密码"</button>
+                                    </section>
                                 </section>
                                 <section id="audit-management" class="detail-card" hidden="hidden">
                                     <h2>"管理审计"</h2>
