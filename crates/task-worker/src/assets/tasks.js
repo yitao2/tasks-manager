@@ -154,6 +154,7 @@ if (changePasswordForm) {
 
 const logoutButton = document.querySelector("#logout-button");
 const logoutMessage = document.querySelector("#logout-message");
+const changePasswordLink = document.querySelector("#change-password-link");
 
 if (logoutButton && logoutMessage) {
   let logoutInFlight = false;
@@ -169,9 +170,13 @@ if (logoutButton && logoutMessage) {
 
       const result = await response.json();
       logoutButton.hidden = result.ok !== true;
+      if (changePasswordLink) {
+        changePasswordLink.hidden = result.ok !== true || result.next_action === "change_password";
+      }
     } catch {
       // Session 状态查询失败时保持隐藏；不根据 Cookie 是否存在推断身份。
       logoutButton.hidden = true;
+      if (changePasswordLink) changePasswordLink.hidden = true;
     }
   }
 
