@@ -1352,6 +1352,6 @@ Commit message：
 - 新增 migration `0022_task_collaborator_membership_revocation.sql`：项目成员移除撤销对应项目任务协作；团队成员移除撤销该团队所有任务协作。撤销与 append-only 审计在同一事务；审计失败时成员关系、RBAC、代理和协作关系全部回滚；重新加入不恢复历史协作。
 - 新增回归：任务列表/详情/事件/进展 Scope、移出团队/项目即时失效、审计不可篡改与失败回滚、浏览器添加观察者/升级协作者/移除、观察者读但不写、协作者普通状态流程与越权编辑/取消/验收拒绝。
 - Rustfmt handoff #51539714672 成功；Product Core Run #51539774077 对 SHA `0ed013e61e969fa33c1656dfe32437c782997670` 全量通过 Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session 和组织/RBAC/audit migration 回归。
-- 最新 Product Worker Run #51540396350 绑定 SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd`，仍在执行。已通过 Rustfmt、正式 Worker Wasm build 和 Clippy；当前停在 cargo-audit 安装，后续 npm audit、Age/Wrangler backup/restore、Topcoat SSR、Chromium、完整 D1 migration/ledger 尚未形成结果。不得把该运行记录为通过。
+- Product Worker Run #51540396350（SHA `9a2e63ab9d55617548f936f91a8666bf02602fbd`）失败于 SSR smoke 步骤 23。此前 Rustfmt、Wasm、Clippy、cargo-audit、npm audit、Age 加密及真实 Age + Wrangler 本地 D1 备份恢复均通过；100 个合成用户并发调用 4 个只读 API（400 请求）本地批次耗时 2.429 秒。失败日志显示 CSS 响应实际包含六项安全头且各一次，断言脚本错误地使用 `tr -d '\\\\r'`，没有去除 CRLF 回车，导致 `grep -x` 漏计。已修正为 `tr -d '\\r'`（仅删除 CR），并触发 Product Worker Run #51541895834，绑定最新 main SHA `b6a52be0592e58d00c7132927f478305f7b007d7`，当前排队。Run #51540396350 未执行后续浏览器 Smoke / 账号权限用例 / fresh D1 全量 migration ledger，因此不得标记 Worker 全量通过。
 - `docs/EMPLOYEE-QUICKSTART.md` 与 `docs/ADMINISTRATOR-GUIDE.md` 已补充协作者/观察者边界；二者仍为验收草稿，真实登录、员工试用与生产访问未完成。
-- 后续执行：先完成 Run #51540396350 的全部 Worker 步骤并修复实际失败；再按当前 SHA 复核全部迁移、浏览器权限、备份恢复和资产响应头。生产 KDF、登录闭环、业务时区、账号归档策略及远程发布继续按各自安全/决策门禁处理。
+- 后续执行：先完成 Run #51541895834 的 Worker SSR/Chromium smoke、账号/权限用例和 fresh D1 全量 migration/ledger；有真实失败立即修复并重跑最新 main。随后继续生产认证不依赖 KDF 的 API/UI 前置、管理员/员工 UAT 与安全回归。生产 KDF、登录闭环、业务时区、账号归档策略及远程发布继续按各自安全/决策门禁处理。
