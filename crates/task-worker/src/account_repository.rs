@@ -138,6 +138,27 @@ impl AccountCreationRepository for D1AccountCreationRepository<'_> {
         &mut self,
         account: NewAccount,
     ) -> Result<i64, AccountRepositoryError> {
+        if account.username.trim().is_empty()
+            || account.username.trim() != account.username
+            || account.username.len() > 128
+            || account.username.chars().any(char::is_control)
+            || account.display_name.trim().is_empty()
+            || account.display_name.trim() != account.display_name
+            || account.display_name.chars().count() > 120
+            || account.display_name.chars().any(char::is_control)
+            || account.email.as_deref().is_some_and(|value| {
+                value.trim().is_empty() || value.len() > 320 || value.chars().any(char::is_control)
+            })
+            || account.manager_id.is_some_and(|value| value <= 0)
+            || account.team_id.is_some_and(|value| value <= 0)
+            || account.password_hash.is_empty()
+            || account.password_hash.len() > 4_096
+            || account.created_by <= 0
+            || account.created_at < 0
+        {
+            return Err(AccountRepositoryError::Unavailable);
+        }
+
         let role_key = match account.role {
             AccountRole::Member => "member",
             AccountRole::TeamLeader => "team_leader",
@@ -150,7 +171,7 @@ impl AccountCreationRepository for D1AccountCreationRepository<'_> {
                 .d1("DB")
                 .map_err(|_| AccountRepositoryError::Unavailable)?,
         );
-        let normalized = account.username.to_lowercase();
+        let normalized = account.username.trim().to_lowercase();
         let username = D1Type::Text(account.username.as_str());
         let normalized = D1Type::Text(normalized.as_str());
         let email = optional_text(account.email.as_deref());
