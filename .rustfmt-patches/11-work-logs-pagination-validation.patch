@@ -13,7 +13,7 @@ diff --git a/crates/task-worker/src/task_read_api.rs b/crates/task-worker/src/ta
 +}
 +
  /// 单条任务事件历史。
-@@ -677,9 +682,7 @@
+@@ -677,6 +682,4 @@
 -    if input.before_id.is_some_and(|id| id <= 0)
 -        || input.limit.is_some_and(|limit| !(1..=100).contains(&limit))
 -    {
@@ -21,7 +21,7 @@ diff --git a/crates/task-worker/src/task_read_api.rs b/crates/task-worker/src/ta
          return Ok(my_work_logs_error(
              StatusCode::BAD_REQUEST,
              "invalid_work_logs_query",
-@@ -761,1 +761,17 @@
+@@ -761,1 +764,16 @@
  }
 +
 +#[cfg(test)]
