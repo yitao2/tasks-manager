@@ -1,0 +1,388 @@
+diff --git a/crates/task-worker/src/login_repository.rs b/crates/task-worker/src/login_repository.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/task-worker/src/login_repository.rs
+@@ -0,0 +1,316 @@
++//! Worker 登录限流、凭据读取与 Session 签发适配器。
++
++use hmac::{Hmac, Mac};
++use serde::Deserialize;
++use sha2::Sha256;
++use std::net::IpAddr;
++use topcoat::{context::Cx, router::request::headers};
++use worker::{
++    d1::D1Type,
++    send::{IntoSendFuture, SendWrapper},
++};
++
++use teamwork_identity_application::login::{
++    LoginCredential, LoginCredentialRepository, LoginCredentialRepositoryError,
++    LoginRateLimitRepository, LoginRateLimitRepositoryError, LoginSessionIssueError,
++    LoginSessionIssuer,
++};
++use teamwork_identity_domain::UserStatus;
++
++use crate::identity_repository::start_and_persist_session;
++
++type HmacSha256 = Hmac<Sha256>;
++
++const LOGIN_RATE_LIMIT_RESERVE_SQL: &str =
++    include_str!("../../identity-domain/queries/auth_login_rate_limit_reserve.sql");
++const LOGIN_CREDENTIAL_LOOKUP_SQL: &str =
++    include_str!("../../identity-domain/queries/auth_login_credential_lookup.sql");
++
++const RATE_LIMIT_HMAC_SECRET_NAME: &str = "AUTH_RATE_LIMIT_HMAC_KEY";
++const RATE_LIMIT_HMAC_DOMAIN: &[u8] = b"teamwork-auth-rate-limit:v1";
++const MAX_RATE_LIMIT_KEY_BYTES: usize = 128;
++
++#[derive(Deserialize)]
++struct RateLimitReservationRow {
++    #[serde(rename = "attempt_count")]
++    _attempt_count: i64,
++    #[serde(rename = "window_started_at")]
++    _window_started_at: i64,
++}
++
++#[derive(Deserialize)]
++struct LoginCredentialRow {
++    id: i64,
++    username_normalized: String,
++    password_hash: String,
++    status: String,
++    force_password_reset: i64,
++    auth_version: i64,
++}
++
++/// 将数据库账号状态映射到身份领域状态。
++fn parse_login_user_status(value: &str) -> Result<UserStatus, LoginCredentialRepositoryError> {
++    match value {
++        "pending" => Ok(UserStatus::Pending),
++        "active" => Ok(UserStatus::Active),
++        "disabled" => Ok(UserStatus::Disabled),
++        "archived" => Ok(UserStatus::Archived),
++        _ => Err(LoginCredentialRepositoryError::Unavailable),
++    }
++}
++
++/// 使用独立 Secret 对维度与身份键生成域分离的 HMAC-SHA-256 摘要。
++///
++/// 摘要中不包含可逆编码；D1 只保存固定 32 字节摘要，不保存原始用户名或来源地址。
++fn login_rate_limit_digest(
++    secret: &str,
++    dimension: &str,
++    key: &str,
++) -> Result<[u8; 32], LoginRateLimitRepositoryError> {
++    if secret.as_bytes().len() < 32
++        || secret.bytes().all(|byte| byte.is_ascii_whitespace())
++        || !matches!(dimension, "source" | "account")
++        || key.is_empty()
++        || key.len() > MAX_RATE_LIMIT_KEY_BYTES
++    {
++        return Err(LoginRateLimitRepositoryError::Unavailable);
++    }
++
++    let mut mac = HmacSha256::new_from_slice(secret.as_bytes())
++        .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?;
++    mac.update(RATE_LIMIT_HMAC_DOMAIN);
++    mac.update(&[0]);
++    mac.update(dimension.as_bytes());
++    mac.update(&[0]);
++    mac.update(key.as_bytes());
++
++    let digest = mac.finalize().into_bytes();
++    let mut output = [0_u8; 32];
++    output.copy_from_slice(&digest);
++    Ok(output)
++}
++
++/// 从 Cloudflare 注入的 CF-Connecting-IP 取得来源键并规范化 IP 地址。
++///
++/// 不读取请求体或 X-Forwarded-For；缺失或无效值按存储不可用处理并 fail closed。
++pub fn trusted_cf_connecting_ip(
++    cx: &Cx,
++) -> Result<String, LoginRateLimitRepositoryError> {
++    let value = headers(cx)
++        .get("cf-connecting-ip")
++        .and_then(|header| header.to_str().ok())
++        .map(str::trim)
++        .filter(|value| !value.is_empty() && value.len() <= MAX_RATE_LIMIT_KEY_BYTES)
++        .ok_or(LoginRateLimitRepositoryError::Unavailable)?;
++
++    let address = value
++        .parse::<IpAddr>()
++        .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?;
++    Ok(address.to_string())
++}
++
++/// 持有当前 Worker 请求上下文的 D1 登录仓储。
++///
++/// 同一适配器实现共享限流与凭据读取；两者仍由 Application 层按固定顺序调用。
++pub struct D1LoginRepository<'a> {
++    cx: &'a Cx,
++}
++
++impl<'a> D1LoginRepository<'a> {
++    /// 使用当前请求上下文创建登录仓储。
++    pub fn new(cx: &'a Cx) -> Self {
++        Self { cx }
++    }
++
++    /// 为单一限流维度预留一次共享 D1 额度。
++    async fn reserve(
++        &self,
++        dimension: &'static str,
++        key: &str,
++        now_ms: i64,
++        window_ms: i64,
++        maximum_attempts: u32,
++    ) -> Result<bool, LoginRateLimitRepositoryError> {
++        if now_ms < 0
++            || window_ms <= 0
++            || maximum_attempts == 0
++            || key.trim().is_empty()
++            || key.len() > MAX_RATE_LIMIT_KEY_BYTES
++        {
++            return Err(LoginRateLimitRepositoryError::Unavailable);
++        }
++
++        let secret = topcoat_cloudflare::env(self.cx)
++            .secret(RATE_LIMIT_HMAC_SECRET_NAME)
++            .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?
++            .to_string();
++        let digest = login_rate_limit_digest(&secret, dimension, key)?;
++
++        let db = SendWrapper::new(
++            topcoat_cloudflare::env(self.cx)
++                .d1("DB")
++                .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?,
++        );
++        let dimension = D1Type::Text(dimension);
++        let digest = D1Type::Blob(&digest);
++        let now_value = now_ms.to_string();
++        let window_value = window_ms.to_string();
++        let maximum_value = maximum_attempts.to_string();
++        let now = D1Type::Text(now_value.as_str());
++        let window = D1Type::Text(window_value.as_str());
++        let maximum = D1Type::Text(maximum_value.as_str());
++
++        let row = db
++            .prepare(LOGIN_RATE_LIMIT_RESERVE_SQL)
++            .bind_refs([&dimension, &digest, &now, &window, &maximum])
++            .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?
++            .first::<RateLimitReservationRow>(None)
++            .into_send()
++            .await
++            .map_err(|_| LoginRateLimitRepositoryError::Unavailable)?;
++
++        Ok(row.is_some())
++    }
++}
++
++impl LoginRateLimitRepository for D1LoginRepository<'_> {
++    async fn reserve_source(
++        &self,
++        trusted_source_key: &str,
++        now_ms: i64,
++        window_ms: i64,
++        maximum_attempts: u32,
++    ) -> Result<bool, LoginRateLimitRepositoryError> {
++        self.reserve(
++            "source",
++            trusted_source_key,
++            now_ms,
++            window_ms,
++            maximum_attempts,
++        )
++        .await
++    }
++
++    async fn reserve_account(
++        &self,
++        normalized_username: &str,
++        now_ms: i64,
++        window_ms: i64,
++        maximum_attempts: u32,
++    ) -> Result<bool, LoginRateLimitRepositoryError> {
++        self.reserve(
++            "account",
++            normalized_username,
++            now_ms,
++            window_ms,
++            maximum_attempts,
++        )
++        .await
++    }
++}
++
++impl LoginCredentialRepository for D1LoginRepository<'_> {
++    async fn find_eligible_credential(
++        &self,
++        normalized_username: &str,
++    ) -> Result<Option<LoginCredential>, LoginCredentialRepositoryError> {
++        if normalized_username.trim().is_empty()
++            || normalized_username.trim() != normalized_username
++            || normalized_username.len() > MAX_RATE_LIMIT_KEY_BYTES
++        {
++            return Err(LoginCredentialRepositoryError::Unavailable);
++        }
++
++        let db = SendWrapper::new(
++            topcoat_cloudflare::env(self.cx)
++                .d1("DB")
++                .map_err(|_| LoginCredentialRepositoryError::Unavailable)?,
++        );
++        let username = D1Type::Text(normalized_username);
++        let row = db
++            .prepare(LOGIN_CREDENTIAL_LOOKUP_SQL)
++            .bind_refs([&username])
++            .map_err(|_| LoginCredentialRepositoryError::Unavailable)?
++            .first::<LoginCredentialRow>(None)
++            .into_send()
++            .await
++            .map_err(|_| LoginCredentialRepositoryError::Unavailable)?;
++
++        row.map(|row| {
++            if row.id <= 0 || row.auth_version < 0 || !matches!(row.force_password_reset, 0 | 1) {
++                return Err(LoginCredentialRepositoryError::Unavailable);
++            }
++
++            Ok(LoginCredential {
++                user_id: row.id,
++                username_normalized: row.username_normalized,
++                password_hash: row.password_hash,
++                status: parse_login_user_status(&row.status)?,
++                force_password_reset: row.force_password_reset == 1,
++                auth_version: row.auth_version,
++            })
++        })
++        .transpose()
++    }
++}
++
++/// 将登录 Application 的 SessionIssuer 端口适配到已验收的 Topcoat/D1 Session 签发流程。
++pub struct D1LoginSessionIssuer<'a> {
++    cx: &'a Cx,
++}
++
++impl<'a> D1LoginSessionIssuer<'a> {
++    /// 使用当前 Worker 请求上下文创建 Session 签发器。
++    pub fn new(cx: &'a Cx) -> Self {
++        Self { cx }
++    }
++}
++
++impl LoginSessionIssuer for D1LoginSessionIssuer<'_> {
++    async fn issue_session(
++        &self,
++        user_id: i64,
++        expected_auth_version: i64,
++    ) -> Result<(), LoginSessionIssueError> {
++        start_and_persist_session(self.cx, user_id, expected_auth_version)
++            .await
++            .map_err(|_| LoginSessionIssueError::Unavailable)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const TEST_SECRET: &str = "0123456789abcdef0123456789abcdef";
++
++    #[test]
++    fn rate_limit_digest_is_stable_for_same_dimension_and_key() {
++        let first = login_rate_limit_digest(TEST_SECRET, "source", "203.0.113.7")
++            .expect("valid test secret should derive a digest");
++        let second = login_rate_limit_digest(TEST_SECRET, "source", "203.0.113.7")
++            .expect("same input should derive a digest");
++        assert_eq!(first, second);
++    }
++
++    #[test]
++    fn rate_limit_digest_separates_dimensions_and_identity_keys() {
++        let source = login_rate_limit_digest(TEST_SECRET, "source", "staff-7")
++            .expect("source digest");
++        let account = login_rate_limit_digest(TEST_SECRET, "account", "staff-7")
++            .expect("account digest");
++        let another_account =
++            login_rate_limit_digest(TEST_SECRET, "account", "staff-8").expect("account digest");
++
++        assert_ne!(source, account);
++        assert_ne!(account, another_account);
++    }
++
++    #[test]
++    fn rate_limit_digest_rejects_missing_or_invalid_secret_and_key() {
++        assert!(login_rate_limit_digest("too-short", "source", "203.0.113.7").is_err());
++        assert!(login_rate_limit_digest(TEST_SECRET, "invalid", "203.0.113.7").is_err());
++        assert!(login_rate_limit_digest(TEST_SECRET, "source", "").is_err());
++        assert!(login_rate_limit_digest(TEST_SECRET, "source", " ").is_err());
++    }
++}
+
+diff --git a/crates/task-worker/src/lib.rs b/crates/task-worker/src/lib.rs
+--- a/crates/task-worker/src/lib.rs
++++ b/crates/task-worker/src/lib.rs
+@@ -1,30 +1,32 @@
+-//! TeamWork 正式 Cloudflare Worker 运行时入口。
+-
+-/// D1 账号创建与授权上下文仓储。
+-pub mod account_repository;
+-/// D1 账号禁用/启用与 Session 撤销原子仓储。
+-mod account_status_repository;
+-mod app;
+-
+-/// 重导出 API 模块，同时使其实际定义位于 app Router 的发现树内。
+-pub use app::{
+-    analytics_api, audit_api, csv, notification_api, organization_api, task_api, task_read_api,
+-};
+-/// D1 统一 RBAC 权限查询仓储。
+-pub mod authorization_repository;
+-mod delegation_repository;
+-/// D1 身份与 Session 访问适配器。
+-pub mod identity_repository;
+-/// 登录凭据与 HMAC 共享限流 D1 仓储。
+-pub mod login_repository;
+-pub mod manager_repository;
+-/// D1 直属上级变更与审计仓储。
+-mod membership_repository;
+-/// D1 角色授予与撤销仓储。
+-pub mod role_repository;
+-/// D1 任务创建资源范围授权策略。
+-pub mod task_policy;
+-/// D1 任务仓储适配器。
+-pub mod task_repository;
+-
+-topcoat_cloudflare::entrypoint!(app::router);
++//! TeamWork 正式 Cloudflare Worker 运行时入口。
++
++/// D1 账号创建与授权上下文仓储。
++pub mod account_repository;
++/// D1 账号禁用/启用与 Session 撤销原子仓储。
++mod account_status_repository;
++mod app;
++
++/// 重导出 API 模块，同时使其实际定义位于 app Router 的发现树内。
++pub use app::{
++    analytics_api, audit_api, csv, notification_api, organization_api, task_api, task_read_api,
++};
++/// D1 统一 RBAC 权限查询仓储。
++pub mod authorization_repository;
++mod delegation_repository;
++/// D1 身份与 Session 访问适配器。
++pub mod identity_repository;
++/// D1 登录限流、凭据读取与 Session 签发适配器。
++pub mod login_repository;
++/// 登录凭据与 HMAC 共享限流 D1 仓储。
++pub mod login_repository;
++pub mod manager_repository;
++/// D1 直属上级变更与审计仓储。
++mod membership_repository;
++/// D1 角色授予与撤销仓储。
++pub mod role_repository;
++/// D1 任务创建资源范围授权策略。
++pub mod task_policy;
++/// D1 任务仓储适配器。
++pub mod task_repository;
++
++topcoat_cloudflare::entrypoint!(app::router);
