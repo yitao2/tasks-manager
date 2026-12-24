@@ -1,7 +1,6 @@
-worker-product-check: validate formatted session-bound password-change D1 repository and full Worker journeys
+worker-product-check: verify both password lifecycle D1 adapters on the formal Worker target
 rust: Rustfmt, wasm32 build, Clippy and cargo-audit
-database: test exact-session password-change update/audit/session-revocation batch and fresh full migration ledger
-browser: existing auth/session/account directory, notification, work-log and task collaboration smoke
-security: one response header source for static CSS/JS; Worker Layer for SSR/API/403/404
-backup: Age encryption with isolated Wrangler local D1 export/restore/read-back
-source: 4b09490abc004ea4c994a2b6b76979faf46b1c15
+database: password change exact-session guard and admin reset permission/last-admin guard, audit and Session revocation
+smoke: all migrations, auth/session/account directory, task collaboration, notifications, work logs, SSR/Chromium
+security: static CSS/JS headers single source; SSR/API/403/404 headers; Age and Wrangler local D1 restore
+source: aab5cb7b5b93abd71c6ae9c64cb9f1547832f9a7
