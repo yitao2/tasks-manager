@@ -34,3 +34,4 @@ admin-detail-race: run SQLite permission-revocation query regression with fresh 
 admin-detail-permission: validate response-time global permission recheck against real D1 migrations
 load-smoke: run 100 synthetic users x 4 authenticated read-only APIs against the isolated local D1 Worker and assert per-user Scope isolation
 admin-detail-scope-test-fixture: rerun the corrected administrator detail permission scope regression
+load-smoke-membership-audit: seed the 100 synthetic team memberships with joined_by so migration audit triggers are exercised
