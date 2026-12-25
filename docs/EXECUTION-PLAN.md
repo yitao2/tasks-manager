@@ -1709,7 +1709,7 @@ Commit message：
 
 ## 2026-12-25 当前 Worker 安全矩阵验收追踪（SHA 3507536）
 
-- Worker Run `51721299824` 对当前测试 SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4` 执行完整 Product Worker workflow。最新查询为 18/41 步骤成功：Rustfmt、Worker Wasm build/Clippy、RustSec audit、锁定 npm 安装/audit、Playwright Chromium 安装、备份 Mock、真实 Age 加密/验证/隔离恢复均通过；第 19 步正在执行真实 Age + Wrangler 本地 D1 备份/恢复往返，没有记录到失败步骤。
+- Worker Run `51721299824` 对当前测试 SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4` 执行完整 Product Worker workflow。最新查询为 20/41 步骤成功：Rustfmt、Worker Wasm build/Clippy、RustSec audit、锁定 npm 安装/audit、Playwright Chromium 安装、备份 Mock、真实 Age 加密/验证/隔离恢复及 Age + Wrangler 本地 D1 备份/恢复往返均通过；第 21 步正在构建 Topcoat Worker artifact，没有记录到失败步骤。
 - 本次改动未修改 Rust/SQL 业务代码，只扩展 `auth-http-security-smoke.mjs` 并同步验收台账。新增动态 401/403 响应 no-store/安全头矩阵，以及 `/api/auth`、`/api/admin/users`、`/api/manager/users` 8192/8193 字节限制和普通通知路由不受局部限制的回归。
 - 当前新增 HTTP 矩阵必须在 Worker Step 23 的 local Wrangler smoke 中实际通过，后续组织/账号/Session/Bootstrap D1 专项、fresh migrations 和 ledger 也必须完成；只有 workflow 完整成功才可关闭。取消的旧 Run `51719465117`、`51720824628` 不计为通过或失败证据。
 - 下一步按最新 Worker 结果推进：若失败，读取对应 job log，区分测试断言与产品行为并修复；若成功，更新 AUTH backlog 与本文件的精确 SHA/Run 记录，再继续不依赖 BLK-016/035/037 的工作。生产 KDF、远程 D1、部署、公网与生产灾备仍维持既有授权门禁。
