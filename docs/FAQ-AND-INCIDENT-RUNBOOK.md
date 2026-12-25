@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 本系统仍未关闭生产认证、生产 KDF、正式账号发放、生产容量和异地灾备门禁。Product Core Run `51709769069` 对 Rust 修复 SHA `91722b9` 正在复验；Worker Run `51708573784` 在 Origin 403 的 Cache-Control 精确值断言失败，根因为 SecurityHeaders 错误分支 append 重复值，已在 `91722b9` 改为 insert。最新 Worker Run `51709883348` 对 SHA `2d54acf` 已排队，等待全量 SSR/Chromium、备份恢复和 D1/migration 验收。本文仍未经过生产部署或真实员工事故演练。本文用于本地验收和未来内部试运行准备；不得将示例步骤视为已经批准的生产操作。
+> 本系统仍未关闭生产认证、生产 KDF、正式账号发放、生产容量和异地灾备门禁。修复 SHA `90b8d7c` 已通过 Rustfmt handoff；Core Run `51710649767` 与 Worker Run `51710652443` 正在执行，Rust/Wasm 格式与编译前置步骤已通过，后续依赖审计、备份恢复、SSR/Chromium 和 D1 migration ledger 待完成。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
 
 ## 1. 适用范围与安全原则
 

@@ -1613,3 +1613,15 @@ Commit message：
 - **锁文件归档：** `.github/workflows/persist-worker-lockfile.yml` 已补齐 `RUN_ID` 环境变量，并允许仅在成功的 main Product Worker `push` 或 `workflow_dispatch` 后归档经审计 artifact；尚无成功 Worker 触发完成归档。成功后仍需核对 `package-lock.json` 是否已提交，并由随后的 Worker push 运行验证锁定安装。
 - **继续执行顺序：** 完成 SHA `2d54acf` 的最新 Worker 全量 41 步、处理后续缺陷并重跑；Core 完成当前 Rust SHA 全量回归；成功 Worker 后核对 lockfile 归档；再继续 AUTH backlog 中剩余 Bootstrap、Session、Origin/WebSocket（仅当 V1 有 WebSocket 路由）、账号详情竞态等项。所有功能的测试 SHA、Run、结果和未测项必须同步验收台账。
 - **安全边界：** 未执行 Workers Free 远程 KDF、远程 D1 migration、Cloudflare Worker 部署、公网入口开放、生产数据写入或付费资源创建；没有读取或输出 Secret。
+
+## 2026-12-25 当前执行记录：错误响应 Cache-Control 来源收敛
+
+- **修复代码 SHA：** `90b8d7c81fcbfce8077f7173edd369172c712fcf`，当前开发仍在 `main`。
+- **前一轮失败：** Worker `51708573784` 在 Chromium 安全 smoke 中复现管理员 API 403 响应 `Cache-Control: private, no-store, no-store`。后续提交 `91722b9` 尝试调用 Topcoat `ResponseHeaders::insert`，Worker Wasm 编译以 E0599 失败；这两个状态均作为失败历史保留，不得视为已修复。
+- **正确根因：** Topcoat 0.9 的 `ResponseHeaders` 只有 `append/extend`，本来就用于最终错误响应。重复 Cache-Control 的第二个来源是 `audit_api::error_response` 的 `private, no-store`，随后 `SecurityHeaders` 又为错误响应追加 `no-store`。
+- **当前修复：** `SecurityHeaders` 错误分支恢复使用 `ResponseHeaders::append`；共享 JSON 错误响应不再额外设置 Cache-Control。成功响应仍保持自身 `private, no-store`，安全中间件在最终响应上覆盖为单一 `no-store`。Rustfmt handoff Run `51710587532` 成功，实际格式化并提交正式 Rust 代码。
+- **当前 Core：** Run `51710649767` 对 SHA `90b8d7c` 正在执行；Rustfmt、Workspace Tests、Clippy 已通过，cargo-audit 安装进行中，D1/SQLite 回归未结束。
+- **当前 Worker：** Run `51710652443` 对 SHA `90b8d7c` 正在执行；Rustfmt、Wasm build、Wasm Clippy 已通过，cargo-audit 安装进行中；接下来还需依赖审计、备份恢复、Topcoat/SSR/Chromium、Bootstrap 与账号 D1 专项、全量 migration ledger。
+- **新增 HTTP 测试：** Bootstrap 缺失 Secret 请求的 fail-closed、响应脱敏和 no-store 断言已放入当前浏览器 smoke；Worker 完整执行后才记录为通过。
+- **锁文件归档：** `.github/workflows/persist-worker-lockfile.yml` 已修复 RUN_ID 环境变量，并允许 main 上成功的 Product Worker push / workflow_dispatch 运行触发归档；此前因 Worker 验收失败而未运行归档。当前 Worker 成功后必须确认 `package-lock.json` 已提交，并通过随后的 Worker run 验证 locked `npm ci`。
+- **继续队列：** 完成上述 Core/Worker 全量验收；然后关闭剩余 AUTH backlog 非 KDF 测试；生产 KDF、远程 D1、部署、公网入口、真实容量/灾备维持独立授权门禁。

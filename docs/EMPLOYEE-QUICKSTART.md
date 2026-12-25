@@ -4,7 +4,7 @@
 > 目标读者：普通成员、任务负责人、协作人员。
 > 编写日期：2026-12-25。
 >
-> 登录/改密/账号创建的 API 与页面已接线，但生产 KDF 仍由 fail-closed Gate 阻断，真实凭据发放和员工登录尚不可用。Product Core Run `51709769069` 对 Rust 修复 SHA `91722b9` 正在复验；Worker Run `51708573784` 在 Origin 403 的 Cache-Control 精确值断言失败，修复提交 `91722b9` 已完成 Rustfmt handoff。最新 Worker Run `51709883348` 对 SHA `2d54acf` 已排队，包含 Bootstrap 未授权 HTTP 和安全边界 smoke。本文仍为 UAT 准备稿，不能作为真实员工登录或任务操作指南。本文仍为 UAT 准备稿，正式开放前必须补充内部访问地址、登录说明、真实页面截图和试用反馈。
+> 登录/改密/账号创建的 API 与页面已接线，但生产 KDF 仍由 fail-closed Gate 阻断，真实凭据发放和员工登录尚不可用。修复 SHA `90b8d7c` 已通过 Rustfmt handoff；Core Run `51710649767` 与 Worker Run `51710652443` 正在执行，完整 SSR/Chromium、D1 和 migration ledger 尚未取得结果。本文仍为 UAT 准备稿，不能作为真实员工登录或任务操作指南；正式开放前还需补充内部访问地址、登录说明、真实页面截图和试用反馈。
 
 ## 1. 系统用途
 

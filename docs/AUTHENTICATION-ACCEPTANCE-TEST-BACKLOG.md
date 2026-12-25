@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-25
-> 状态：Product Core Run `51706628922` 已对 SHA `0549cea` 全量通过（149 项 D1/SQLite 回归）；新增管理员详情响应前权限复核 3/3 通过。最新 Product Worker Run `51706628890` 正在执行 Worker Wasm/依赖审计/本地浏览器与 D1 验收；生产密码 KDF 仍 fail-closed。
+> 状态（2026-12-25）：修复 SHA `90b8d7c` 已通过 Rustfmt handoff；当前 Product Core Run `51710649767` 与 Product Worker Run `51710652443` 正在执行。Core 的 Rustfmt/Workspace Tests/Clippy 已通过；Worker 的 Rustfmt/Wasm/Clippy 已通过；两者均在 cargo-audit 安装阶段。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -159,9 +159,10 @@
 | Worker 旧通知 fixture 范围错误 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Worker `51561245929` | 通知列表与未读数量 API/UI 一致性 | **发现旧断言错误**：管理员通知列表包含多个真实前置任务事件；生产通知数据正确。后续由 `b47561d` 和 `722715d` 修正测试基线。 | `b47561d` / `722715d` |
 | 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID fixture 冲突修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
 
-| Origin 拒绝响应 Cache-Control 重复值复现 | `ce37f02df51cb0b431faa62e86c69e6769276e05` | Worker `51708573784` | Origin/CSRF 浏览器 smoke 第 23 步 | **失败已定位**：403 响应实际为 `private, no-store, no-store`；错误分支使用 append。正式修复提交 `91722b9` 改为 insert，需新 SHA 复验。 | `91722b9` |
-| SecurityHeaders Origin 错误分支缓存头修复 | `91722b98f98b41c63fc024f904ca54b85c472f82` | Rustfmt handoff `51709679529`；Core `51709769069`；Worker `51709772656` | Rustfmt 实际格式化、Origin 错误响应头替换 | Rustfmt handoff **成功**；Core 与 Worker 产品验收仍运行中，不能据此关闭 Origin/no-store 浏览器矩阵。 | `91722b9` |
-| Bootstrap 缺失 Secret HTTP 安全边界 | `2d54acfc90f8faba00d7514dd21cef8280715852` | Worker `51709883348` | 无 Secret/无 Header、401/503、无初始凭据泄露、no-store | **待执行**；已加入 Chromium smoke，不能标为通过。 | 待验证 |
+| Origin 拒绝响应 Cache-Control 重复值复现 | `ce37f02df51cb0b431faa62e86c69e6769276e05` | Worker `51708573784` | Origin/CSRF 浏览器 smoke 第 23 步 | **失败已定位**：403 响应实际为 `private, no-store, no-store`；原因是业务错误响应和外层安全层重复设置。 | `90b8d7c`（修复后待验） |
+| 旧方案误用 ResponseHeaders::insert | `91722b98f98b41c63fc024f904ca54b85c472f82` | Worker `51709883348` | 正式 Worker Wasm 编译 | **失败**：Topcoat ResponseHeaders 不提供 insert；已撤销该错误实现，保留为失败历史。 | `90b8d7c` |
+| 当前 SecurityHeaders / error_response Cache-Control 收敛 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Rustfmt `51710587532`；Core `51710649767`；Worker `51710652443` | 正式错误响应 Cache-Control 唯一来源、Wasm/Chromium 精确值 | Rustfmt handoff **成功**；Core/Worker 正在执行，后续 Chromium 结果待确认。 | `90b8d7c` |
+| Bootstrap 缺失 Secret HTTP 安全边界 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Worker `51710652443` | 无 Secret/无 Header、401/503、无初始凭据泄露、no-store | **待执行**；用例已在当前 smoke 中，不能标为通过。 | 待验证 |
 
 ## 4. 关闭规则
 

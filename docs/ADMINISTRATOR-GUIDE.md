@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。Product Core Run `51709769069` 对 Rust 修复 SHA `91722b9` 正在执行（Rustfmt/Workspace tests/Clippy 已通过，后续审计和迁移回归待完成）；Worker Run `51708573784` 已在第 23 步复现 Origin 403 Cache-Control 重复值，修复提交 `91722b9` 已合入。最新 Worker Run `51709883348` 对 SHA `2d54acf` 已排队，包含缓存头、跨站请求、8 KiB BodyLimit、Bootstrap 未授权响应和账号详情竞态 smoke。本文仍为验收草稿，不能用于生产账号发放。本文不得用于向真实员工发放账号或执行生产数据操作。
+> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前正式 Rust 修复 SHA `90b8d7c` 已通过 Rustfmt handoff；Core Run `51710649767` 与 Worker Run `51710652443` 正在执行，分别已通过 Rustfmt/测试/Clippy 与 Rustfmt/Wasm/Clippy，后续依赖审计、Chromium、D1 和迁移 ledger 待完成。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
 
 ## 1. 管理职责与授权原则
 

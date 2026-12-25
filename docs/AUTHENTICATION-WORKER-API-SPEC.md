@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态（2026-12-25）：登录/Session 查询与登出/改密/管理员重置/账号创建/首个管理员初始化 API 和页面已接线；生产 KDF 仍由 fail-closed 门禁阻止真实凭据操作。Worker `51708573784` 曾在 Origin 403 响应的 Cache-Control 重复值断言失败，Rust 修复 `91722b9` 已通过 Rustfmt handoff，Core/Worker 复验仍在执行；最新 Worker `51709883348` 还增加 Bootstrap 缺失 Secret 的 HTTP fail-closed 检查。
+> 状态（2026-12-25）：登录/Session 查询与登出/改密/管理员重置/账号创建/首个管理员初始化 API/UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。缓存头重复值根因已在 `90b8d7c` 修复：Topcoat 错误响应头只能 append，因此共享 `audit_api::error_response` 不再重复设置 `private, no-store`。Rustfmt Run `51710587532` 成功；Core `51710649767`、Worker `51710652443` 正在对该 SHA 执行完整验收。
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
