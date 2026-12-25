@@ -23,8 +23,8 @@ diff --git a/crates/task-worker/src/analytics_api.rs b/crates/task-worker/src/an
  };
  
 @@ -898,5 +898,280 @@
-    Ok(response)
-}
+     Ok(response)
+ }
  
 +/// 个人时间窗口统计查询参数。
 +#[derive(Clone, Default)]
