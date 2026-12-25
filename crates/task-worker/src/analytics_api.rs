@@ -1537,7 +1537,6 @@ pub async fn project_temporal_analytics(
     query_scoped_temporal_analytics(cx, session.user_id, "project", project_id, query).await
 }
 
-
 /// 将时间统计 JSON 结果导出为同窗口、同粒度的 CSV；数据查询复用同一 API 计算路径。
 async fn temporal_analytics_csv(
     cx: &Cx,
@@ -1565,10 +1564,16 @@ async fn temporal_analytics_csv(
         );
     }
     let Some(window) = payload.window.as_ref() else {
-        return csv_failure(StatusCode::SERVICE_UNAVAILABLE, "analytics_service_unavailable");
+        return csv_failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "analytics_service_unavailable",
+        );
     };
     let Some(summary) = payload.summary.as_ref() else {
-        return csv_failure(StatusCode::SERVICE_UNAVAILABLE, "analytics_service_unavailable");
+        return csv_failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "analytics_service_unavailable",
+        );
     };
     let granularity = payload
         .trend
@@ -1746,6 +1751,7 @@ pub async fn export_project_temporal_analytics_csv(cx: &Cx) -> Result<Response> 
 }
 
 #[cfg(test)]
+/// 时间统计 JSON 与 CSV 路径行为的单元测试。
 mod analytics_tests {
     use super::*;
 
