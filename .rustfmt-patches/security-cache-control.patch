@@ -1,0 +1,7 @@
+diff --git a/crates/task-worker/src/security_headers.rs b/crates/task-worker/src/security_headers.rs
+index e5fbf0e1e04d0487af7da78549abb1cdeff9d9ed..e5fbf0e1e04d0487af7da78549abb1cdeff9d9ed 100644
+--- a/crates/task-worker/src/security_headers.rs
++++ b/crates/task-worker/src/security_headers.rs
+@@ -71 +71 @@
+-                        headers.append(
++                        headers.insert(
