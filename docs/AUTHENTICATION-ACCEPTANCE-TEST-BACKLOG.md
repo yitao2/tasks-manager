@@ -25,6 +25,7 @@
 ## 2. 集中测试执行清单
 
 ### AUTH-BOOTSTRAP：首个系统管理员初始化
+- [ ] Worker 本地 HTTP 对未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 的 Bootstrap 请求 fail closed；验证 401/503 错误码、响应不返回 user_id/username/initial_password，且 Cache-Control 为单一 no-store（已加入 Chromium smoke，等待 Run `51709883348`）。
 
 - [ ] 未配置 `AUTH_BOOTSTRAP_TOKEN`、Secret 过短、Header 缺失/错误、Header 过长时拒绝；响应不泄露 Secret 或内部值。
 - [ ] HMAC 验证使用常量时间比较；Secret 不进入请求体、响应、日志、审计或 D1。
@@ -157,6 +158,11 @@
 | Worker 成员通知隔离 smoke 失败记录 | `45012816d0362915db6d16bed9f7247e9d89a608` | Worker `51568059003` | Rustfmt/Wasm/Clippy、Rust/npm audit、Age/Wrangler 本地备份恢复、SSR/Chromium smoke | **第 23 步失败**：成员通知页误假设未读数量必须为 0；成员 API 返回 200。此记录保留作为已修复的测试失败历史，不代表当前状态。 | `722715d`（修复并通过） |
 | Worker 旧通知 fixture 范围错误 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Worker `51561245929` | 通知列表与未读数量 API/UI 一致性 | **发现旧断言错误**：管理员通知列表包含多个真实前置任务事件；生产通知数据正确。后续由 `b47561d` 和 `722715d` 修正测试基线。 | `b47561d` / `722715d` |
 | 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID fixture 冲突修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
+
+| Origin 拒绝响应 Cache-Control 重复值复现 | `ce37f02df51cb0b431faa62e86c69e6769276e05` | Worker `51708573784` | Origin/CSRF 浏览器 smoke 第 23 步 | **失败已定位**：403 响应实际为 `private, no-store, no-store`；错误分支使用 append。正式修复提交 `91722b9` 改为 insert，需新 SHA 复验。 | `91722b9` |
+| SecurityHeaders Origin 错误分支缓存头修复 | `91722b98f98b41c63fc024f904ca54b85c472f82` | Rustfmt handoff `51709679529`；Core `51709769069`；Worker `51709772656` | Rustfmt 实际格式化、Origin 错误响应头替换 | Rustfmt handoff **成功**；Core 与 Worker 产品验收仍运行中，不能据此关闭 Origin/no-store 浏览器矩阵。 | `91722b9` |
+| Bootstrap 缺失 Secret HTTP 安全边界 | `2d54acfc90f8faba00d7514dd21cef8280715852` | Worker `51709883348` | 无 Secret/无 Header、401/503、无初始凭据泄露、no-store | **待执行**；已加入 Chromium smoke，不能标为通过。 | 待验证 |
+
 ## 4. 关闭规则
 
 1. 只有相关测试在对应代码 SHA 上成功，才允许将条目标记为通过。
