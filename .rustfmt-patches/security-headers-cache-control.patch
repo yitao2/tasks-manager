@@ -1,0 +1,82 @@
+diff --git a/crates/task-worker/src/security_headers.rs b/crates/task-worker/src/security_headers.rs
+--- a/crates/task-worker/src/security_headers.rs
++++ b/crates/task-worker/src/security_headers.rs
+@@ -26,28 +26,56 @@
+                 return next.run(cx, body).await;
+             }
+ 
+-            // 将响应头写入请求级槽位；由 Topcoat 在最终响应上统一应用，
+-            // 因此同样覆盖 OriginLayer 的 403 和未匹配路由响应。
+-            let headers = response_headers(cx);
+-            for (name, value) in [
+-                ("x-content-type-options", "nosniff"),
+-                ("referrer-policy", "strict-origin-when-cross-origin"),
+-                ("x-frame-options", "DENY"),
+-                (
+-                    "permissions-policy",
+-                    "camera=(), microphone=(), geolocation=()",
+-                ),
+-                ("cross-origin-opener-policy", "same-origin"),
+-                ("cross-origin-resource-policy", "same-origin"),
+-                // 页面与 API 可能包含用户资料、Session 状态或一次性凭据，禁止浏览器/CDN 缓存。
+-                ("cache-control", "no-store"),
+-            ] {
+-                headers.append(
+-                    HeaderName::from_static(name),
+-                    HeaderValue::from_static(value),
+-                );
+-            }
+-            next.run(cx, body).await
++            let result = next.run(cx, body).await;
++            match result {
++                Ok(mut response) => {
++                    // 成功响应已经生成，可直接替换 Session 等下游 Layer 设置的
++                    // Cache-Control，避免出现 private, no-store, no-store。
++                    let headers = response.headers_mut();
++                    for (name, value) in [
++                        ("x-content-type-options", "nosniff"),
++                        ("referrer-policy", "strict-origin-when-cross-origin"),
++                        ("x-frame-options", "DENY"),
++                        (
++                            "permissions-policy",
++                            "camera=(), microphone=(), geolocation=()",
++                        ),
++                        ("cross-origin-opener-policy", "same-origin"),
++                        ("cross-origin-resource-policy", "same-origin"),
++                        // 页面与 API 可能包含用户资料、Session 状态或一次性凭据，禁止浏览器/CDN 缓存。
++                        ("cache-control", "no-store"),
++                    ] {
++                        headers.insert(
++                            HeaderName::from_static(name),
++                            HeaderValue::from_static(value),
++                        );
++                    }
++                    Ok(response)
++                }
++                Err(error) => {
++                    // Topcoat 在 Layer 链外把错误转换为 4xx/5xx；
++                    // 使用响应头槽位，确保错误响应也获得相同的安全策略。
++                    let headers = response_headers(cx);
++                    for (name, value) in [
++                        ("x-content-type-options", "nosniff"),
++                        ("referrer-policy", "strict-origin-when-cross-origin"),
++                        ("x-frame-options", "DENY"),
++                        (
++                            "permissions-policy",
++                            "camera=(), microphone=(), geolocation=()",
++                        ),
++                        ("cross-origin-opener-policy", "same-origin"),
++                        ("cross-origin-resource-policy", "same-origin"),
++                        ("cache-control", "no-store"),
++                    ] {
++                        headers.append(
++                            HeaderName::from_static(name),
++                            HeaderValue::from_static(value),
++                        );
++                    }
++                    Err(error)
++                }
++            }
+         })
+     }
+ }
