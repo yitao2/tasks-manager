@@ -177,7 +177,6 @@ const protectedApiRoutes = [
   "/api/admin/audit",
   "/api/admin/audit.csv",
   "/api/admin/users",
-  "/api/admin/users/1/archive",
   "/api/auth/session",
   "/api/manager/users?team_id=1",
   "/api/admin/settings/status",
@@ -193,6 +192,21 @@ const protectedApiRoutes = [
 for (const path of protectedApiRoutes) {
   await checkDynamicSecurityResponse("未认证动态 API " + path, path, {}, 401);
 }
+
+await checkDynamicSecurityResponse(
+  "匿名账号归档 POST API",
+  "/api/admin/users/1/archive",
+  {
+    method: "POST",
+    headers: {
+      "origin": baseUrl.origin,
+      "sec-fetch-site": "same-origin",
+      "content-type": "application/json",
+    },
+    body: "{}",
+  },
+  401,
+);
 
 const dynamicPageRoutes = [
   "/my-tasks",
