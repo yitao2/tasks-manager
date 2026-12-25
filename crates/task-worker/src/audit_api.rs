@@ -149,7 +149,6 @@ pub(super) fn error_response(status: StatusCode, error: &'static str) -> Result<
     Response::builder()
         .status(status)
         .header("Content-Type", "application/json; charset=utf-8")
-        .header("Cache-Control", "private, no-store")
         .body(Body::from(body))
         .map_err(|_| topcoat::Error::msg("API 错误响应构建失败"))
 }
