@@ -1198,10 +1198,10 @@ async fn query_scoped_temporal_analytics(
     actor_id: i64,
     scope_type: &'static str,
     scope_id: i64,
-    query: PersonalTemporalAnalyticsQuery,
+    query: &PersonalTemporalAnalyticsQuery,
 ) -> Result<(StatusCode, Json<PersonalTemporalAnalyticsResponse>)> {
     let now = now_ms();
-    let window = match resolve_personal_temporal_window(&query, now) {
+    let window = match resolve_personal_temporal_window(query, now) {
         Ok(window) => window,
         Err(_) => {
             return Ok(personal_temporal_failure(
