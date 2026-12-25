@@ -2,19 +2,9 @@ diff --git a/crates/task-worker/src/app.rs b/crates/task-worker/src/app.rs
 index 79ef847..0000000 100644
 --- a/crates/task-worker/src/app.rs
 +++ b/crates/task-worker/src/app.rs
-@@ -1,4 +1,5 @@
+@@ -1,1 +1,2 @@
  use serde::{Deserialize, Serialize};
 +use std::time::Duration;
- 
- use topcoat::{
-@@ -18,2 +19,5 @@
-     send::{IntoSendFuture, SendWrapper},
- };
- 
-+/// V1 Session 固定绝对有效期：30 天；不通过请求刷新或原地轮换。
-+const SESSION_LIFETIME: Duration = Duration::from_secs(30 * 24 * 60 * 60);
-+
- /// Topcoat 产品页面与基础应用壳。
-@@ -110,1 +114,1 @@
+@@ -110,1 +111,1 @@
 -        .sessions(SessionConfig::default())
-+        .sessions(SessionConfig::builder().lifetime(SESSION_LIFETIME).build())
++        .sessions(SessionConfig::builder().lifetime(Duration::from_secs(30 * 24 * 60 * 60)).build())
