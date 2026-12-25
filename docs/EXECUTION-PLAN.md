@@ -1667,3 +1667,13 @@ Commit message：
 - 新增本地 HTTP 安全测试提交 `0e95467538079475f82797757a8efc065c8c2ba0`：`auth-http-security-smoke.mjs` 使用每次运行由 CSPRNG 生成的短期合成 `AUTH_BOOTSTRAP_TOKEN` 和独立 `AUTH_RATE_LIMIT_HMAC_KEY`，经 Wrangler `--env-file` 仅注入本地 Worker；覆盖 Bootstrap Header 缺失/过短/错误/超长/正确 HMAC，以及不同 `X-Forwarded-For` 对可信来源桶的隔离性；同时断言 KDF Gate 仍 fail closed、无 Cookie/凭据泄露、D1 限流桶只存 HMAC 摘要。所有 Secret 存放在临时目录，cleanup 删除。
 - 当前 Product Worker Run `51716632704` 正在对 `0e95467` 执行完整验收。以上新增用例只有该 SHA 的 Worker smoke 成功后才能关闭。
 - 不变的发布门禁：真实 Workers Free KDF CPU/内存/并发与算法批准、BLK-016 公司统计时区、BLK-035 账号归档决策、BLK-037 Session 期限/轮换决策、BLK-031 生产容量与异地灾备；远程 D1、部署、公网仍需单次明确授权。
+
+
+## 2026-12-25 Bootstrap HMAC 与登录可信来源 HTTP 验收通过
+
+- Product Worker Run `51716632704` 对测试 SHA `0e95467538079475f82797757a8efc065c8c2ba0` 全量成功：42 个执行步骤（包括 setup/post/cleanup）全部成功；39 项主检查无失败。
+- Step 23 本地 Wrangler/Chromium smoke 日志明确确认 `Bootstrap Header HMAC matrix and trusted CF-Connecting-IP/X-Forwarded-For isolation smoke passed.`。Bootstrap 缺失/短/错误/超长 Header 均拒绝，正确 HMAC 仅进入已初始化判断；响应不包含初始凭据、Cookie 或 Secret，且 no-store。
+- 登录 HTTP 测试携带不同 XFF，仍只有一个 CF-Connecting-IP 来源摘要桶、两个独立账号摘要桶；KDF Gate 返回 503 且不签发 Session。随后组织/账号/Session 专项、Fresh D1 migrations 和 migration ledger 全部成功。
+- 本轮临时 Secret 每次由 CSPRNG 生成，权限 0600，仅经 Wrangler `--env-file` 注入本地 Worker，退出后随临时目录删除；无远程 Cloudflare 操作。
+- 下一批继续：限流 Secret 缺失/过短 HTTP 配置矩阵；将 no-store/Origin 测试扩展到更多敏感路由；继续不依赖 KDF 的剩余验收。
+- 不变开放项：BLK-001/013 真实生产 KDF 测量与算法审批；BLK-016 业务时区/趋势窗口；BLK-035 账号归档；BLK-037 Session 轮换；BLK-031 生产容量与异地灾备。远程 D1、部署、公网仍需单次明确授权。

@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-25
-> 状态（2026-12-25）：Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 全量通过（13/13）。Product Worker Run `51713682995` 对 SHA `82f8795` 全量通过；Worker Run `51715010758` 已对仓库内 `package-lock.json` 执行 `npm ci` 并全量通过，归档 no-op Run `51716333639` 成功。新增 Bootstrap HMAC Header 正反向矩阵与可信 `CF-Connecting-IP` 来源隔离测试，正在 Worker Run `51716632704` 验收。生产密码 KDF 仍 fail-closed。
+> 状态（2026-12-25）：Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 全量通过（13/13）。Product Worker Run `51713682995` 与锁文件复验 Run `51715010758` 均全量通过；Persist no-op Run `51716333639` 验证归档防循环。新增 Bootstrap Header HMAC 与可信来源 HTTP 矩阵已由 Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）全量通过。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -27,9 +27,9 @@
 ### AUTH-BOOTSTRAP：首个系统管理员初始化
 - [x] Worker 本地 HTTP 对未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 的 Bootstrap 请求 fail closed：Worker `51710652443` 对 SHA `90b8d7c` 实测 503，错误码 `bootstrap_secret_unavailable`，响应未返回 user_id/username/initial_password 且 Cache-Control 为单一 no-store；该子测试在后续竞态测试脚本错误前已通过。
 
-- [ ] Bootstrap HTTP Header HMAC：本地临时合成 Secret 下，缺失/过短/错误/513 字节 Header 均返回 401 `bootstrap_unauthorized`；正确 HMAC 应进入应用服务并因 smoke D1 已含合成用户返回 409 `already_initialized`。全部响应要求 `no-store`，不得返回一次性凭据、Cookie 或 Secret。待当前 Worker HTTP smoke 通过后关闭。
+- [x] Bootstrap HTTP Header HMAC 正反向矩阵：本地 CSPRNG 临时 Secret 下，缺失/过短/错误/513 字节 Header 均返回 401 `bootstrap_unauthorized`；正确 HMAC 返回 409 `already_initialized`，证明请求通过 HMAC 后进入应用服务，而本地 D1 已有合成用户时不能重复初始化。各路径均返回单一 `Cache-Control: no-store`，无 user_id/username/initial_password、无 Session Cookie、无 Secret/Token 回显。Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）综合 HTTP smoke 通过。
 - [x] 缺失配置 Secret 的 Bootstrap 路由安全边界：Worker `51710652443` 的前置 smoke 实测缺失 Secret 返回 503、无凭据字段、单一 no-store；该轮后续因无关测试脚本 ReferenceError 失败。当前新矩阵用于补齐配置 Secret 时的 Header/HMAC 正反向验证。
-- [ ] HMAC 验证使用常量时间比较；Secret 不进入请求体、响应、日志、审计或 D1。
+- [x] Bootstrap HMAC 使用 Rust `Mac::verify_slice()` 验证标签；Worker HTTP smoke 覆盖正确/错误/缺失/越界 Header、响应无 Secret 回显及 no-store。另将 Secret 在日志、审计、D1 中的全路径审查作为单独安全检查继续保留。
 - [ ] D1 bootstrap adapter 独立拒绝 username/normalized_username 不一致、trim/control 字符异常、lowercase 后超长以及未规范化 email/display_name。
 - [ ] 空数据库正确创建首位管理员：`pending`、`force_password_reset=1`、global `system_admin` role、`account.created` 审计。
 - [ ] 只允许空 `users` 表初始化；即使数据库已有普通用户但不存在管理员，也不能通过 bootstrap 接管。
@@ -58,8 +58,8 @@
 - [ ] 登录 API：有效 active 用户、pending 用户、错误密码、未知用户、disabled、archived、损坏哈希、空白用户名、超长输入。
 - [x] 请求体大小：Worker Chromium smoke 对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 分别发送超过 8 KiB 的请求并断言 413；恰好 8 KiB 不返回 413；普通 `/api/work-logs/query` 超过 8 KiB 不被该窄范围限制误伤。Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
-- [ ] 登录限流 HTTP 来源隔离：两次本地合成登录请求分别携带不同 `X-Forwarded-For`；预期只产生一个可信 `CF-Connecting-IP` 来源桶（attempt_count=2），两个规范化账号分别产生独立账号桶（各 1 次）；KDF Gate 仍必须返回 503 且不签发 Session。待 Worker HTTP smoke 通过后关闭。
-- [ ] 限流 Secret 缺失/过短的 HTTP 路由响应边界；D1 仓储与纯函数层已有 Secret 长度拒绝回归。
+- [x] 登录限流 HTTP 来源隔离：两次本地合成登录请求携带不同 `X-Forwarded-For`，但 D1 只有一个可信 `CF-Connecting-IP` 来源摘要桶（attempt_count=2）；两个规范化账号产生独立 account 摘要桶（各 1 次）。KDF Gate 返回 503，未签发 Cookie、未回显密码/Secret。Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）综合 HTTP smoke 通过。
+- [ ] 限流 Secret 缺失/过短的 HTTP 路由响应边界；D1 仓储与纯函数层已有 Secret 长度拒绝回归，尚未在单独本地 Worker HTTP 实例中验证缺失/过短配置。
 - [ ] 来源额度预留时，同一 D1 Batch 清理 `updated_at` 早于 7 天保留窗口的 source/account HMAC 桶；7 天大于所有限流窗口；删除或预留任一步失败均 fail closed。
 - [x] D1 登录限流仓储回归：覆盖额度边界/重置、source/account 桶独立、时间回拨、7 天过期清理、HMAC 域分离、存储摘要脱敏、参数拒绝和并发不超发。Product Core Run `51704561156` 全量 `test_*.py` 回归通过；该组测试不等同于 Worker HTTP 层对 `CF-Connecting-IP` 与伪造 `X-Forwarded-For` 的真实请求验收。
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
@@ -167,6 +167,7 @@
 | npm lockfile 首次归档 | `652352637e0fb81fded9415f4e35b782315b519c` | Persist workflow `51714862517` | 从 Worker 成功 artifact 下载并校验 lockfileVersion/name/root devDependencies，提交 `crates/task-worker/package-lock.json` | **归档任务全步骤成功**；锁文件已提交 | `6523526` |
 | 已提交 npm lockfile 可复现安装 | `cdf32481fe5d6a76d813cd4e2c3b4bb7fd61b8bc` | Product Worker `51715010758` | 从 main checkout 锁文件执行 npm 12.1.0 `npm ci`、npm audit、Topcoat build、Chromium、全部 D1/migration smoke | **42/42 执行步骤成功；npm ci、npm audit、全量 Worker 检查均通过** | `cdf3248` |
 | lockfile 归档防循环分支 | `e75633ca64f02717f6bb331acf081937d22d1de2` | Persist workflow `51716333639` | 检查成功 Worker artifact；与仓库 lockfile 完全一致时不再 commit/dispatch | **成功；changed=false 分支触发，未产生重复 Worker 派发** | `05e7bf5` |
+| Bootstrap HMAC 与登录可信来源 HTTP 回归 | `0e95467538079475f82797757a8efc065c8c2ba0` | Product Worker `51716632704` | 本地临时 HMAC Secret；Bootstrap Header 缺失/短/错/超长/正确；登录伪造 XFF、D1 source/account digest 分桶、KDF fail-closed 与 no-store/无 Cookie | **HTTP 矩阵通过；日志明确输出 `Bootstrap Header HMAC matrix and trusted CF-Connecting-IP/X-Forwarded-For isolation smoke passed.`；Worker 全量 42 步成功、39 项主检查无失败** | `0e95467` |
 | Origin 拒绝响应 Cache-Control 重复值复现 | `ce37f02df51cb0b431faa62e86c69e6769276e05` | Worker `51708573784` | Origin/CSRF 浏览器 smoke 第 23 步 | **失败已定位**：403 响应实际为 `private, no-store, no-store`；原因是业务错误响应和外层安全层重复设置。 | `90b8d7c`（修复后待验） |
 | 旧方案误用 ResponseHeaders::insert | `91722b98f98b41c63fc024f904ca54b85c472f82` | Worker `51709883348` | 正式 Worker Wasm 编译 | **失败**：Topcoat ResponseHeaders 不提供 insert；已撤销该错误实现，保留为失败历史。 | `90b8d7c` |
 | 当前 SecurityHeaders / error_response Cache-Control 收敛 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Rustfmt `51710587532`；Core `51710649767`；Worker `51710652443` | 正式错误响应 Cache-Control 唯一来源、Wasm/Chromium 精确值 | Rustfmt handoff **成功**；Core 13/13 **通过**；Worker smoke 在后续 fixture 冲突处失败，前置 no-store 子断言运行未报错；完整矩阵仍待新 run。 | `90b8d7c` |
@@ -198,3 +199,12 @@
 - Bootstrap 测试预期：缺失、短、错误、513 字节 Header → 401 `bootstrap_unauthorized`；正确 HMAC → 因 D1 已含合成用户返回 409 `already_initialized`。各路径要求 no-store、无初始凭据、无 Session Cookie、无 Secret 回显。
 - 登录来源测试预期：两次请求分别使用不同 `X-Forwarded-For`，真实来源只取 Worker 提供的 `CF-Connecting-IP`；D1 应只出现一个 source 摘要桶且 attempt_count=2，两个 account 摘要桶各为 1；KDF Gate 仍返回 503 且不签发 Cookie。
 - Worker Run `51716632704` 正在执行。通过前以上测试均保持未关闭。
+
+
+## 2026-12-25 Bootstrap HMAC 与登录可信来源 HTTP 验收（通过）
+
+- Product Worker Run `51716632704` 对 SHA `0e95467538079475f82797757a8efc065c8c2ba0` 最终 `success`；42 个执行步骤（含 setup/post/cleanup）全部成功，39 项主检查没有失败。
+- Step 23 的真实 Wrangler/Chromium smoke 日志明确输出：`Bootstrap Header HMAC matrix and trusted CF-Connecting-IP/X-Forwarded-For isolation smoke passed.` 随后 Topcoat SSR、浏览器 Session E2E、成员生命周期、代理授权和 100 用户 × 4 只读 API 本地负载也通过。
+- Fresh D1 migrations apply 和 migration ledger（步骤 38、39）均成功；Age + Wrangler 本地 D1 备份/恢复与完整 Worker build 通过。
+- Bootstrap Header 正反向与登录来源隔离两个 HTTP 项关闭；限流 Secret 缺失/过短的独立 HTTP Worker 配置矩阵、完整账号枚举和真实密码登录旅程仍待补测或 KDF 门禁。
+- 本轮 Secret 由 CI 本地 CSPRNG 临时生成，权限 0600，仅注入 Wrangler local Worker 临时 env 文件，测试后随 state_dir 清理；未进入仓库、artifact 或远程 Cloudflare。

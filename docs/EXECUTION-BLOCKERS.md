@@ -28,7 +28,7 @@
 - Product Worker Run `51713682995` 对 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量通过 42 个执行步骤（含 setup/post/cleanup）；39 项主检查无失败。包含 Rust/Wasm/Clippy/依赖审计、Age + Wrangler 本地备份恢复、SSR/Chromium、账号与组织 D1 专项、100 用户 × 4 API 本地合成并发、全部 migration ledger。
 - 该 Worker run 已实际覆盖 Bootstrap D1 Batch、登录限流、凭据查询、账号资料/状态、密码与 Session 查询、账号详情 Scope/权限撤销、归档资源可见性，以及新增的 Origin/CSRF/no-store/8 KiB BodyLimit smoke。生产 KDF 不在该运行可验证范围。
 - npm lockfile 已由 Persist Run `51714862517` 归档并提交。Worker Run `51715010758` 已实际验证仓库锁文件版 `npm ci` + npm audit，并完成全量 Worker/D1/Chromium 验收；Persist Run `51716333639` 识别锁文件完全一致后正常跳过派发，供应链门禁已关闭。one-shot dispatch 修复为 `05e7bf5`。
-- 新增 Bootstrap HTTP Header HMAC 与登录 `CF-Connecting-IP` / `X-Forwarded-For` 隔离测试提交 `0e95467`；Worker Run `51716632704` 正在验证，尚未关闭这些 HTTP 验收项。
+- 新增 Bootstrap HTTP Header HMAC 与登录 `CF-Connecting-IP` / `X-Forwarded-For` 隔离测试提交 `0e95467`；Product Worker Run `51716632704` 已全量通过，42 个执行步骤全部成功（39 项主检查无失败）。HMAC 正反向与登录来源分桶 HTTP 项已关闭；限流 Secret 缺失/过短 HTTP 配置仍待补测。生产 KDF 门禁不受此次本地测试影响。
 - **不变的开放项：** BLK-001/013 真实 Workers Free KDF CPU/内存/并发及算法批准；BLK-016 公司业务统计时区/窗口；BLK-035 账号归档策略；BLK-037 Session 轮换语义；BLK-031 生产容量与异地灾备。远程 D1、部署、公网入口仍需要单次明确授权。
 
 ### BLK-001：Workers Free 密码 KDF 真实资源验证未完成
@@ -885,3 +885,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 用户需要决策：是否接受 V1 固定 30 天绝对有效期、无原地轮换（方案 B）。在决策前，不新增 rotate route，不伪造“轮换已完成”。
 - 当前不阻塞：登录应用服务、Session 查询/登出、密码变更、账号创建/重置、账号详情和其他任务/组织功能继续开发。
 - 相关集中测试项：`docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 的 AUTH-LOGIN Session 生命周期矩阵；决策后补充相应的并发旋转/到期/撤销验收。
+
+
+## 2026-12-25 Bootstrap HMAC 与可信登录来源 HTTP 回归通过
+
+- Product Worker Run `51716632704` 对 SHA `0e95467538079475f82797757a8efc065c8c2ba0` 全量通过（42 个执行步骤、39 项主检查，无失败）。
+- Step 23 明确通过 Bootstrap HMAC Header 缺失/过短/错误/超长/正确场景；正确值进入应用服务并因现有本地用户得到 `already_initialized`。测试未产生用户/Session/凭据。
+- 登录限流来源测试使用不同 `X-Forwarded-For` 值，D1 只生成一个可信来源 digest 桶、两个账号 digest 桶，attempt_count 与预期一致；KDF Gate 仍 fail closed。
+- 这关闭了 BLK-001/013 之外的 Bootstrap HTTP HMAC 与来源可信度验证欠账；真实 KDF CPU/内存/并发、账号归档、统计时区、Session 轮换以及远程发布门禁仍开放。

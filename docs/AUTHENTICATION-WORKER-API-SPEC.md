@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态（2026-12-25）：正式认证/账号 API 与 UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 13/13 全量通过。Product Worker Run `51713682995` 对 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量通过（42 个执行步骤含 setup/cleanup，39 项主检查无失败），包括本地 Wrangler、Chromium Origin/no-store/BodyLimit、账号/Session/Bootstrap D1 和全部 migration ledger。`package-lock.json` 已由 Persist Run `51714862517` 归档；Product Worker Run `51715010758` 已用仓库锁文件成功执行 `npm ci`、npm audit 和完整 Worker/D1/Chromium 验收，Persist Run `51716333639` 又验证了锁文件相同后的 no-op 防循环分支。提交 `0e95467` 新增 Bootstrap HMAC 与可信登录来源 HTTP 测试，Worker Run `51716632704` 正在验收。真实密码登录仍受 KDF Gate 阻断。
+> 状态（2026-12-25）：正式认证/账号 API 与 UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 13/13 全量通过。Product Worker Run `51713682995` 和仓库锁文件复验 Run `51715010758` 全量通过；Persist no-op Run `51716333639` 验证归档防循环。最新 Worker Run `51716632704` 对 SHA `0e95467` 全量通过（42 步全成功、39 项主检查无失败），并通过 Bootstrap HMAC 正反向、可信 CF-Connecting-IP 来源桶和 XFF 伪造隔离的真实本地 HTTP smoke。真实密码登录、改密与凭据发放仍受 KDF Gate 阻断。
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
