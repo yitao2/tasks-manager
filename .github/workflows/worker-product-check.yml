@@ -1,279 +1,139 @@
-diff --git a/.github/workflows/worker-product-check.yml b/.github/workflows/worker-product-check.yml
---- a/.github/workflows/worker-product-check.yml
-+++ b/.github/workflows/worker-product-check.yml
-@@ -1,136 +1,139 @@
--name: TeamWork - Product Worker
--
--on:
--  push:
--    branches: [main]
--    paths:
--      - ".github/ci/trigger-worker-product-check"
--      - ".github/workflows/worker-product-check.yml"
--  pull_request:
--    types: [opened, reopened, ready_for_review, synchronize]
--    paths:
--      - "crates/task-worker/**"
--      - "crates/task-application/**"
--      - "crates/task-domain/**"
--      - "crates/identity-application/**"
--      - "crates/identity-domain/**"
--      - "crates/task-worker/package.json"
--      - "crates/task-worker/wrangler.jsonc"
--      - "crates/task-worker/migrations/**"
--      - ".github/workflows/worker-product-check.yml"
--  workflow_dispatch:
--
--permissions:
--  contents: read
--
--concurrency:
--  group: product-worker-${{ github.ref }}
--  cancel-in-progress: true
--
--jobs:
--  check:
--    runs-on: ubuntu-latest
--    timeout-minutes: 40
--    defaults:
--      run:
--        working-directory: crates/task-worker
--    steps:
--      - uses: actions/checkout@v4
--      - uses: dtolnay/rust-toolchain@stable
--        with:
--          toolchain: "1.98.1"
--          targets: wasm32-unknown-unknown
--          components: rustfmt, clippy
--      - name: Check formatting
--        run: cargo fmt --all -- --check
--      - name: Check formal Worker Wasm build
--        run: cargo check --locked --target wasm32-unknown-unknown
--      - name: Run formal Worker Wasm Clippy
--        run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
--
--      - name: Install cargo-audit
--        run: cargo install cargo-audit --version 0.23.0 --locked
--      - name: Audit formal Worker Rust dependencies
--        run: cargo audit --file Cargo.lock
--      - uses: actions/setup-node@v4
--        with:
--          node-version: "24.15.0"
--      - name: Verify pinned npm package manager
--        run: |
--          npm_version="$(npx --yes npm@12.1.0 --version)"
--          test "$npm_version" = "12.1.0"
--
--      - name: Generate Worker npm lockfile when missing
--        run: |
--          if [ ! -f package-lock.json ]; then
--            npx --yes npm@12.1.0 install --package-lock-only --ignore-scripts --no-audit --no-fund
--          fi
--          test -s package-lock.json
--
--      - name: Upload Worker npm lockfile for repository bootstrap
--        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
--        with:
--          name: worker-package-lockfile
--          path: crates/task-worker/package-lock.json
--          if-no-files-found: error
--          retention-days: 7
--
--      - name: Install locked Worker tooling
--        run: npx --yes npm@12.1.0 ci --no-audit --no-fund
--
--      - name: Audit Worker npm dependencies
--        run: npx --yes npm@12.1.0 audit --audit-level=high
--      - name: Install Playwright Chromium for authenticated UI smoke
--        run: |
--          npx --yes npm@12.1.0 install --no-save --package-lock=false playwright@1.66.0
--          npx playwright install --with-deps chromium
--      - name: Test encrypted D1 backup guard script with mocked Wrangler and age
--        run: bash scripts/test-backup-d1.sh
--      - name: Install Age for real cryptographic integration test
--        run: |
--          sudo apt-get update
--          sudo apt-get install --yes age
--      - name: Test real Age encryption, verification and isolated local restore
--        run: bash scripts/test-backup-d1-age.sh
--      - name: Test real Age and Wrangler local D1 backup/restore round-trip
--        run: bash scripts/test-backup-d1-wrangler-age.sh
--      - name: Test isolated local D1 restore rehearsal with mocked Wrangler and age
--        run: bash scripts/test-restore-d1-local.sh
--      - name: Build Topcoat Cloudflare Worker artifact
--        run: npm run build
--      - name: Test local D1 restore using real Wrangler and mocked Age
--        run: bash scripts/test-restore-d1-wrangler-local.sh
--      - name: Smoke test Topcoat SSR routes and assets with local Wrangler
--        run: bash scripts/ui-smoke.sh
--      - name: Test team/project archive, restore and D1 atomic rollback
--        run: python3 scripts/test-organization-resource-lifecycle.py
--      - name: Verify pending-account team membership and D1 account creation Batch
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_creation_repository.py' -v
--      - name: Verify first-admin bootstrap D1 Batch, concurrency and rollback
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_bootstrap_repository.py' -v
--      - name: Verify atomic D1 login rate-limit reservations and concurrent quota enforcement
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_rate_limit.py' -v
--      - name: Verify eligible account credential lookup and uniform missing-account result
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_credential_lookup.py' -v
--      - name: Verify administrator account profile update and audit transaction
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_account_profile_update_queries.py' -v
--      - name: Verify password-change audit action and append-only D1 migration
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_password_changed_audit_migration.py' -v
--      - name: Verify explicit account lifecycle RBAC permission catalog and deny-by-default grants
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_lifecycle_permissions_migration.py' -v
--      - name: Verify account status context and atomic updates require user:disable:all
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_status_permission_queries.py' -v
--      - name: Verify password-change and administrator-reset D1 transaction queries
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_password_mutation_queries.py' -v
--      - name: Verify Session issuance and session.created D1 atomicity
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_session_issue_queries.py' -v
--      - name: Verify manager account detail scope is revalidated before response
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_manager_user_detail_scope.py' -v
--      - name: Verify administrator detail permission revocation before response
--        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_user_detail_scope.py' -v
--      - name: Verify archived project directory visibility and team cascade Scope isolation
--        run: python3 -m unittest discover -s ../task-domain/tests -p 'test_organization_directory_queries.py' -v
--      - name: Apply all D1 migrations to a fresh local database
--        run: npm run db:migrate:local
--      - name: Verify local D1 migration ledger
--        run: npm run db:migrations:list:local
-+name: TeamWork - Product Worker
-+
-+on:
-+  push:
-+    branches: [main]
-+    paths:
-+      - ".github/ci/trigger-worker-product-check"
-+      - ".github/workflows/worker-product-check.yml"
-+  pull_request:
-+    types: [opened, reopened, ready_for_review, synchronize]
-+    paths:
-+      - "crates/task-worker/**"
-+      - "crates/task-application/**"
-+      - "crates/task-domain/**"
-+      - "crates/identity-application/**"
-+      - "crates/identity-domain/**"
-+      - "crates/task-worker/package.json"
-+      - "crates/task-worker/wrangler.jsonc"
-+      - "crates/task-worker/migrations/**"
-+      - ".github/workflows/worker-product-check.yml"
-+  workflow_dispatch:
-+
-+permissions:
-+  contents: read
-+
-+concurrency:
-+  group: product-worker-${{ github.ref }}
-+  cancel-in-progress: true
-+
-+jobs:
-+  check:
-+    runs-on: ubuntu-latest
-+    timeout-minutes: 40
-+    defaults:
-+      run:
-+        working-directory: crates/task-worker
-+    steps:
-+      - uses: actions/checkout@v4
-+      - uses: dtolnay/rust-toolchain@stable
-+        with:
-+          toolchain: "1.98.1"
-+          targets: wasm32-unknown-unknown
-+          components: rustfmt, clippy
-+      - name: Check formatting
-+        run: cargo fmt --all -- --check
-+      - name: Check formal Worker Wasm build
-+        run: cargo check --locked --target wasm32-unknown-unknown
-+      - name: Run formal Worker Wasm Clippy
-+        run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
-+
-+      - name: Run native Worker adapter unit tests
-+        run: cargo test --locked --lib
-+
-+      - name: Install cargo-audit
-+        run: cargo install cargo-audit --version 0.23.0 --locked
-+      - name: Audit formal Worker Rust dependencies
-+        run: cargo audit --file Cargo.lock
-+      - uses: actions/setup-node@v4
-+        with:
-+          node-version: "24.15.0"
-+      - name: Verify pinned npm package manager
-+        run: |
-+          npm_version="$(npx --yes npm@12.1.0 --version)"
-+          test "$npm_version" = "12.1.0"
-+
-+      - name: Generate Worker npm lockfile when missing
-+        run: |
-+          if [ ! -f package-lock.json ]; then
-+            npx --yes npm@12.1.0 install --package-lock-only --ignore-scripts --no-audit --no-fund
-+          fi
-+          test -s package-lock.json
-+
-+      - name: Upload Worker npm lockfile for repository bootstrap
-+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-+        with:
-+          name: worker-package-lockfile
-+          path: crates/task-worker/package-lock.json
-+          if-no-files-found: error
-+          retention-days: 7
-+
-+      - name: Install locked Worker tooling
-+        run: npx --yes npm@12.1.0 ci --no-audit --no-fund
-+
-+      - name: Audit Worker npm dependencies
-+        run: npx --yes npm@12.1.0 audit --audit-level=high
-+      - name: Install Playwright Chromium for authenticated UI smoke
-+        run: |
-+          npx --yes npm@12.1.0 install --no-save --package-lock=false playwright@1.66.0
-+          npx playwright install --with-deps chromium
-+      - name: Test encrypted D1 backup guard script with mocked Wrangler and age
-+        run: bash scripts/test-backup-d1.sh
-+      - name: Install Age for real cryptographic integration test
-+        run: |
-+          sudo apt-get update
-+          sudo apt-get install --yes age
-+      - name: Test real Age encryption, verification and isolated local restore
-+        run: bash scripts/test-backup-d1-age.sh
-+      - name: Test real Age and Wrangler local D1 backup/restore round-trip
-+        run: bash scripts/test-backup-d1-wrangler-age.sh
-+      - name: Test isolated local D1 restore rehearsal with mocked Wrangler and age
-+        run: bash scripts/test-restore-d1-local.sh
-+      - name: Build Topcoat Cloudflare Worker artifact
-+        run: npm run build
-+      - name: Test local D1 restore using real Wrangler and mocked Age
-+        run: bash scripts/test-restore-d1-wrangler-local.sh
-+      - name: Smoke test Topcoat SSR routes and assets with local Wrangler
-+        run: bash scripts/ui-smoke.sh
-+      - name: Test team/project archive, restore and D1 atomic rollback
-+        run: python3 scripts/test-organization-resource-lifecycle.py
-+      - name: Verify pending-account team membership and D1 account creation Batch
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_creation_repository.py' -v
-+      - name: Verify first-admin bootstrap D1 Batch, concurrency and rollback
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_bootstrap_repository.py' -v
-+      - name: Verify atomic D1 login rate-limit reservations and concurrent quota enforcement
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_rate_limit.py' -v
-+      - name: Verify eligible account credential lookup and uniform missing-account result
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_credential_lookup.py' -v
-+      - name: Verify administrator account profile update and audit transaction
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_account_profile_update_queries.py' -v
-+      - name: Verify password-change audit action and append-only D1 migration
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_password_changed_audit_migration.py' -v
-+      - name: Verify explicit account lifecycle RBAC permission catalog and deny-by-default grants
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_lifecycle_permissions_migration.py' -v
-+      - name: Verify account status context and atomic updates require user:disable:all
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_status_permission_queries.py' -v
-+      - name: Verify password-change and administrator-reset D1 transaction queries
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_password_mutation_queries.py' -v
-+      - name: Verify Session issuance and session.created D1 atomicity
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_session_issue_queries.py' -v
-+      - name: Verify manager account detail scope is revalidated before response
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_manager_user_detail_scope.py' -v
-+      - name: Verify administrator detail permission revocation before response
-+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_user_detail_scope.py' -v
-+      - name: Verify archived project directory visibility and team cascade Scope isolation
-+        run: python3 -m unittest discover -s ../task-domain/tests -p 'test_organization_directory_queries.py' -v
-+      - name: Apply all D1 migrations to a fresh local database
-+        run: npm run db:migrate:local
-+      - name: Verify local D1 migration ledger
-+        run: npm run db:migrations:list:local
+name: TeamWork - Product Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/ci/trigger-worker-product-check"
+      - ".github/workflows/worker-product-check.yml"
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+    paths:
+      - "crates/task-worker/**"
+      - "crates/task-application/**"
+      - "crates/task-domain/**"
+      - "crates/identity-application/**"
+      - "crates/identity-domain/**"
+      - "crates/task-worker/package.json"
+      - "crates/task-worker/wrangler.jsonc"
+      - "crates/task-worker/migrations/**"
+      - ".github/workflows/worker-product-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: product-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: crates/task-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+          targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Check formal Worker Wasm build
+        run: cargo check --locked --target wasm32-unknown-unknown
+      - name: Run formal Worker Wasm Clippy
+        run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
+
+      - name: Run native Worker adapter unit tests
+        run: cargo test --locked --lib
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.23.0 --locked
+      - name: Audit formal Worker Rust dependencies
+        run: cargo audit --file Cargo.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.15.0"
+      - name: Verify pinned npm package manager
+        run: |
+          npm_version="$(npx --yes npm@12.1.0 --version)"
+          test "$npm_version" = "12.1.0"
+
+      - name: Generate Worker npm lockfile when missing
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npx --yes npm@12.1.0 install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+          test -s package-lock.json
+
+      - name: Upload Worker npm lockfile for repository bootstrap
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worker-package-lockfile
+          path: crates/task-worker/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Install locked Worker tooling
+        run: npx --yes npm@12.1.0 ci --no-audit --no-fund
+
+      - name: Audit Worker npm dependencies
+        run: npx --yes npm@12.1.0 audit --audit-level=high
+      - name: Install Playwright Chromium for authenticated UI smoke
+        run: |
+          npx --yes npm@12.1.0 install --no-save --package-lock=false playwright@1.66.0
+          npx playwright install --with-deps chromium
+      - name: Test encrypted D1 backup guard script with mocked Wrangler and age
+        run: bash scripts/test-backup-d1.sh
+      - name: Install Age for real cryptographic integration test
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+      - name: Test real Age encryption, verification and isolated local restore
+        run: bash scripts/test-backup-d1-age.sh
+      - name: Test real Age and Wrangler local D1 backup/restore round-trip
+        run: bash scripts/test-backup-d1-wrangler-age.sh
+      - name: Test isolated local D1 restore rehearsal with mocked Wrangler and age
+        run: bash scripts/test-restore-d1-local.sh
+      - name: Build Topcoat Cloudflare Worker artifact
+        run: npm run build
+      - name: Test local D1 restore using real Wrangler and mocked Age
+        run: bash scripts/test-restore-d1-wrangler-local.sh
+      - name: Smoke test Topcoat SSR routes and assets with local Wrangler
+        run: bash scripts/ui-smoke.sh
+      - name: Test team/project archive, restore and D1 atomic rollback
+        run: python3 scripts/test-organization-resource-lifecycle.py
+      - name: Verify pending-account team membership and D1 account creation Batch
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_creation_repository.py' -v
+      - name: Verify first-admin bootstrap D1 Batch, concurrency and rollback
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_bootstrap_repository.py' -v
+      - name: Verify atomic D1 login rate-limit reservations and concurrent quota enforcement
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_rate_limit.py' -v
+      - name: Verify eligible account credential lookup and uniform missing-account result
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_login_credential_lookup.py' -v
+      - name: Verify administrator account profile update and audit transaction
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_account_profile_update_queries.py' -v
+      - name: Verify password-change audit action and append-only D1 migration
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_password_changed_audit_migration.py' -v
+      - name: Verify explicit account lifecycle RBAC permission catalog and deny-by-default grants
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_lifecycle_permissions_migration.py' -v
+      - name: Verify account status context and atomic updates require user:disable:all
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_status_permission_queries.py' -v
+      - name: Verify password-change and administrator-reset D1 transaction queries
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_password_mutation_queries.py' -v
+      - name: Verify Session issuance and session.created D1 atomicity
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_session_issue_queries.py' -v
+      - name: Verify manager account detail scope is revalidated before response
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_manager_user_detail_scope.py' -v
+      - name: Verify administrator detail permission revocation before response
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_user_detail_scope.py' -v
+      - name: Verify archived project directory visibility and team cascade Scope isolation
+        run: python3 -m unittest discover -s ../task-domain/tests -p 'test_organization_directory_queries.py' -v
+      - name: Apply all D1 migrations to a fresh local database
+        run: npm run db:migrate:local
+      - name: Verify local D1 migration ledger
+        run: npm run db:migrations:list:local
