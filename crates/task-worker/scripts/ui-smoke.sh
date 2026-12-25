@@ -426,9 +426,9 @@ for api_path in \
   /api/projects/1/members \
   /api/projects/1/membership-candidates \
   /api/analytics/personal \
-  /api/analytics/personal/time.csv?days=30&granularity=day \
-  /api/teams/1/analytics/time.csv?days=30&granularity=day \
-  /api/projects/1/analytics/time.csv?days=30&granularity=day \
+  '/api/analytics/personal/time.csv?days=30&granularity=day' \
+  '/api/teams/1/analytics/time.csv?days=30&granularity=day' \
+  '/api/projects/1/analytics/time.csv?days=30&granularity=day' \
   /api/teams/1/analytics/time?days=30 \
   /api/projects/1/analytics/time?days=30 \
   /api/analytics/personal.csv \
