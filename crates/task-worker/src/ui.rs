@@ -1028,6 +1028,7 @@ pub async fn admin_settings(cx: &Cx) -> Result<impl View> {
 }
 
 /// 个人、团队和项目统计分析页面。
+/// 时间范围由页面控件驱动个人时间敏感统计 API。
 #[page("/reports")]
 pub async fn reports(cx: &Cx) -> Result<impl View> {
     Ok(render_page(

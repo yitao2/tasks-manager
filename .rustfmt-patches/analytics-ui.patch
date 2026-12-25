@@ -1,7 +1,0 @@
-diff --git a/crates/task-worker/src/ui.rs b/crates/task-worker/src/ui.rs
---- a/crates/task-worker/src/ui.rs
-+++ b/crates/task-worker/src/ui.rs
-@@ -1030,2 +1030,3 @@
- /// 个人、团队和项目统计分析页面。
-+/// 时间范围由页面控件驱动个人时间敏感统计 API。
- #[page("/reports")]
