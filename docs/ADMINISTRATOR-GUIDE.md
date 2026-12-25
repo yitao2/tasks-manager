@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前正式 Rust 修复 SHA `90b8d7c` 已通过 Rustfmt handoff；Core Run `51710649767` 与 Worker Run `51710652443` 正在执行，分别已通过 Rustfmt/测试/Clippy 与 Rustfmt/Wasm/Clippy，后续依赖审计、Chromium、D1 和迁移 ledger 待完成。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
+> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前正式 Rust 修复 SHA `90b8d7c` 已通过 Core Run `51710649767` 的 13/13 全量验收。Worker Run `51710652443` 前 22 个业务步骤通过，第 23 步因浏览器竞态测试脚本引用未定义变量失败；测试修复 `44a2c6a` 已触发新 Worker Run `51712187937`，当前 20/41 步骤通过，正在构建正式 Worker artifact。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
 
 ## 1. 管理职责与授权原则
 
