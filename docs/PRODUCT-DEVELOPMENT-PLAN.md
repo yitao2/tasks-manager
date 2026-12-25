@@ -19,18 +19,20 @@
 
 ## 当前执行状态（2026-12-25，优先于下方历史记录）
 
-- **主线：** 所有产品开发继续在 `main`。最近完整 Worker 本地验收测试 SHA 为 `0e95467538079475f82797757a8efc065c8c2ba0`（Run `51716632704`）；已提交 npm 锁文件 `652352637e0fb81fded9415f4e35b782315b519c`，仓库锁文件 `npm ci` 与归档 no-op 防循环均已通过。当前限流 Secret 缺失/过短 HTTP 测试修复 SHA `4b3dca6e72a574f760f6ec74f408651e0bf343b5`，Run `51719465117` 正在复验。
-- **Product Core：** Run `51710649767` 对正式 Rust SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 全量通过，13/13。
-- **Product Worker：** Run `51713682995` 对 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量成功，42 个执行步骤（含 setup/post/cleanup）全部通过，39 项主检查无失败。覆盖 Rustfmt、Wasm/Clippy、Rust/npm audit、Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、账号与组织专项 D1、100 个合成用户 × 4 个只读 API 的 400 请求本地隔离测试、fresh migration ledger。
-- **最新 Product Worker：** Run `51716632704` 对 HTTP 安全测试 SHA `0e95467538079475f82797757a8efc065c8c2ba0` 全量成功，42 个执行步骤（含 setup/post/cleanup）全部通过、39 项主检查无失败。新增 Bootstrap HMAC Header 正反向矩阵、`CF-Connecting-IP`/`X-Forwarded-For` 来源隔离、no-store/无 Cookie/无 Secret 泄露断言均通过；同时再次通过 Worker build、Chromium、Age/Wrangler 本地备份恢复、账号/组织 D1 专项和全部 migration ledger。
-- **此前 Worker 测试缺陷：** Run `51710652443` 的 `staleDetailRequest` 未定义已修复；Run `51712187937` 的容量 fixture 重复执行已修复。两项均在 Run `51713682995` 完整复验成功；没有放宽生产权限或修改生产身份边界来迎合测试。
-- **安全浏览器矩阵：** 已实测同源 POST、跨站登录 POST/账号资料 PATCH/项目成员 DELETE 拒绝、无 Origin/Fetch Metadata 的非浏览器请求默认行为、动态响应 no-store、身份/账号 API 8 KiB 限制及业务 API 隔离；具体通过项见认证验收台账。
-- **npm 供应链：** Worker Run `51715010758` 对已提交 `crates/task-worker/package-lock.json` 实际执行 `npm ci`、npm audit、Topcoat artifact、Chromium 和全量 D1/migration 验收，42 个步骤（含 setup/cleanup）全部成功。Persist Run `51716333639` 检查到锁文件与 artifact 完全一致后正常结束，没有再次 dispatch，防循环分支已实测通过。首次归档 Run `51714862517` 与 one-shot dispatch 修复 `05e7bf5` 均保留历史记录。
-- **M5 文档：** 员工快速上手、管理员操作手册和事故 Runbook 的重复警告与易过期 CI 状态已清理，统一引用执行台账；提交 `7cf6e45dfcaee8bbd540fccca7b7f317dc03e309`。三个文档仍为验收草稿，未经过生产/UAT。
-- **KDF / 正式认证：** `WorkerKdfGate` 仍 fail closed；真实密码验证、登录成功、初始凭据签发、改密和重置不可用。Workers Free 真实 CPU/内存/并发测量未执行，不得用本地耗时、Wasm 编译或 Wrangler local smoke 替代。
-- **待决策与独立发布门禁：** BLK-016 公司业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 期限与轮换语义仍待用户决策；BLK-031 生产容量、外部备份介质、Time Travel/远程恢复未完成。远程 KDF、远程 D1、Cloudflare 部署、公网访问仍需针对准确 commit 和具体动作的单次明确授权。
-- **下一步：** 继续关闭不依赖 KDF 的认证验收欠账（限流 Secret 缺失/过短 HTTP 配置、完整 Origin/no-store 全路径矩阵和会话边界）；并继续推进任务/组织/统计 WBS 中不受 BLK-016/035/037 决策阻塞的项目。生产 KDF、统计时间口径、账号归档、Session 轮换和远程部署/灾备门禁继续保持开放。
-- **历史记录：** 下方历史段保留此前失败和修复过程；与本节冲突时以本节和 `docs/EXECUTION-PLAN.md` 最新记录为准。
+- **主线与最新测试基线：** 仅在 `main` 开发；当前产品/测试提交为 `3507536cb592ea55fa2dee5eceb94f8b17b2abd4`。本次只改本地 HTTP smoke 与验收文档，没有修改 Rust 业务逻辑、生产 API、D1 migration 或 Cloudflare 远程资源。
+- **Product Worker 当前复验：** Run `51721299824` 正在验证 SHA `3507536`。最近一次状态为 40 步执行序列中前 6 步成功：Rustfmt、正式 Worker Wasm build、Wasm Clippy 已通过；第 7 步正在安装 `cargo-audit`，尚未进入 npm audit、备份恢复、Topcoat artifact、Chromium 和 D1/migration 专项。未全量成功前不关闭验收项。
+- **本轮新增安全测试：** `auth-http-security-smoke.mjs` 增加动态 API 401/403 错误响应矩阵（Session、管理员目录、任务详情、跨站通知写入、同源未认证通知写入），逐项检查精确 `Cache-Control: no-store`、六项安全响应头、无 `Set-Cookie` 和无临时 Secret/合成密码回显。
+- **请求体大小门禁：** 当前 Worker app 对 `/api/auth`、`/api/admin/users`、`/api/manager/users` 分别设置 path-scoped 8 KiB BodyLimit。新增 8192/8193 字节 HTTP 边界：边界请求预期进入匿名认证并返回 401，超限请求返回 413；`/api/notifications/read` 的 8193 字节请求预期进入认证层返回 401，验证普通业务路由未被误套身份路由限制。上述响应同时检查安全头/no-store 与敏感信息不回显，等待 Run `51721299824` 实测。
+- **先前验收证据：** Product Worker Run `51713682995`（SHA `82f8795`）完整通过 42 个执行步骤（含 setup/post/cleanup），覆盖此前 Worker、Chromium、D1、备份恢复、组织/账号专项及 100 用户 × 4 只读 API 本地并发测试；Run `51716632704`（SHA `0e95467`）再次全量通过 Bootstrap HMAC 与可信来源测试。这些是各自 SHA 的历史通过证据，不能替代本轮新增测试。
+- **被取消的运行：** Worker Run `51719465117`、`51720824628` 因后续 main push 的并发取消策略停止；取消不代表通过或代码测试失败。当前有效目标是 Run `51721299824`。
+- **Product Core：** Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 全量通过 13/13。自该 Rust SHA 后，本轮只增加 JS smoke/文档，没有修改 Rust/SQL；仍以本轮 Worker 对当前测试树的全量验收为准。
+- **npm 供应链：** Run `51715010758` 已对仓库锁文件执行 `npm ci`、npm audit 和完整 Worker 验收；Persist Run `51716333639` 验证锁文件归档 no-op 防循环。当前 Worker 会重新执行锁定安装与 npm audit。
+- **M5 文档：** 管理员操作手册、员工快速上手、FAQ/事故 Runbook 和内部试用计划均已存在，但仍为验收/准备草稿，未经过生产操作演练或真实员工 UAT。管理员、员工手册与事故 Runbook 明确当前 KDF/认证和生产访问不可用。
+- **KDF / 正式认证：** `WorkerKdfGate` 继续 fail closed；真实密码验证、登录成功、初始凭据签发、改密和重置不可用。Workers Free 真实 CPU/内存/并发测量及算法审批未完成；不得用本地耗时、Wasm 编译或 Wrangler local smoke 替代。
+- **待决策与独立发布门禁：** BLK-016 公司业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 期限与轮换语义仍待决策；BLK-031 生产容量、独立备份介质、Time Travel/远程恢复未完成。远程 KDF、远程 D1、Cloudflare 部署、公网入口和付费资源操作仍需针对准确 commit/资源/动作的单次明确授权。
+- **下一步：** 完成本轮 Worker 40 步验收；遇到实际失败按根因修复并重新触发当前 SHA 对应的全量验收。全绿后更新 AUTH backlog 结果，随后继续逐项处理不依赖 BLK-016/035/037 的剩余交付和 M5 文档准备。任何未实测项继续保留为待测，不以旧 SHA 结果关闭。
+
+
 ---
 
 

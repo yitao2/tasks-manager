@@ -1706,3 +1706,10 @@ Commit message：
 - 旧 SHA 的 8 KiB/413 验收记录不能继承到当前脚本：检查 `ui-smoke.sh` 与 `auth-http-security-smoke.mjs` 后确认没有对应请求体断言。
 - 已补回三组 Path-scoped BodyLimit 实际 HTTP 边界：8192 字节接受到认证层、8193 字节返回 413；并验证普通通知业务路由 8193 字节未被误套身份路由限制。
 - 所有响应检查 no-store、安全响应头及无 Cookie/Secret 泄露。通过条件为专用 marker 对应 Worker Run 在准确 HEAD 上全量成功。
+
+## 2026-12-25 当前 Worker 安全矩阵验收追踪（SHA 3507536）
+
+- Worker Run `51721299824` 对当前测试 SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4` 执行完整 Product Worker workflow。最近一次查询为 6/40 步骤成功，Rustfmt、Worker Wasm build、Wasm Clippy 已通过，第 7 步 `cargo-audit` 安装仍在进行；没有记录到失败步骤。
+- 本次改动未修改 Rust/SQL 业务代码，只扩展 `auth-http-security-smoke.mjs` 并同步验收台账。新增动态 401/403 响应 no-store/安全头矩阵，以及 `/api/auth`、`/api/admin/users`、`/api/manager/users` 8192/8193 字节限制和普通通知路由不受局部限制的回归。
+- 当前新增 HTTP 矩阵必须在 Worker Step 23 的 local Wrangler smoke 中实际通过，后续组织/账号/Session/Bootstrap D1 专项、fresh migrations 和 ledger 也必须完成；只有 workflow 完整成功才可关闭。取消的旧 Run `51719465117`、`51720824628` 不计为通过或失败证据。
+- 下一步按最新 Worker 结果推进：若失败，读取对应 job log，区分测试断言与产品行为并修复；若成功，更新 AUTH backlog 与本文件的精确 SHA/Run 记录，再继续不依赖 BLK-016/035/037 的工作。生产 KDF、远程 D1、部署、公网与生产灾备仍维持既有授权门禁。
