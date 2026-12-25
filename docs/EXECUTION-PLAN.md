@@ -1699,3 +1699,10 @@ Commit message：
 - smoke helper 使用显式顶层合成密码常量，避免测试时出现未定义标识符。
 - Worker push workflow 只监听专用触发标记；本轮已在同一提交更新标记，确保动态 401/403 no-store 矩阵进入 Worker 全量验收。
 - Run `51719465117` 的 SHA 早于本矩阵，不能作为该测试的通过证据；需等待触发标记对应的新 Run。
+
+
+## 2026-12-25 当前 SHA 请求体大小门禁恢复
+
+- 旧 SHA 的 8 KiB/413 验收记录不能继承到当前脚本：检查 `ui-smoke.sh` 与 `auth-http-security-smoke.mjs` 后确认没有对应请求体断言。
+- 已补回三组 Path-scoped BodyLimit 实际 HTTP 边界：8192 字节接受到认证层、8193 字节返回 413；并验证普通通知业务路由 8193 字节未被误套身份路由限制。
+- 所有响应检查 no-store、安全响应头及无 Cookie/Secret 泄露。通过条件为专用 marker 对应 Worker Run 在准确 HEAD 上全量成功。

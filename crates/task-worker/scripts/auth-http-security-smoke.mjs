@@ -163,6 +163,100 @@ await checkDynamicSecurityResponse(
   },
   401,
 );
+function fixedSizeJson(payload, targetBytes) {
+  const json = JSON.stringify(payload);
+  const currentBytes = Buffer.byteLength(json, "utf8");
+  assert.ok(currentBytes <= targetBytes, "测试 JSON 基础负载不得超过目标字节数");
+  return json + " ".repeat(targetBytes - currentBytes);
+}
+
+async function checkBodyLimit(label, path, body, expectedStatus) {
+  assert.equal(Buffer.byteLength(body, "utf8") === body.length, true,
+    label + " 测试负载只允许 ASCII，以确保字节长度可精确核对");
+  const response = await fetch(new URL(path, baseUrl), {
+    method: "POST",
+    headers: {
+      "origin": baseUrl.origin,
+      "sec-fetch-site": "same-origin",
+      "content-type": "application/json",
+    },
+    body,
+  });
+  const raw = await response.text();
+  assert.equal(response.status, expectedStatus, label + " HTTP 状态不符合预期");
+  assert.equal(response.headers.get("cache-control"), "no-store",
+    label + " 必须返回 Cache-Control: no-store");
+  for (const [name, value] of protectedResponseHeaders) {
+    assert.equal(response.headers.get(name), value,
+      label + " 必须返回 " + name + ": " + value);
+  }
+  assert.equal(response.headers.get("set-cookie"), null,
+    label + " 不得签发或清理 Session Cookie");
+  assert.ok(!raw.includes(secrets.bootstrap), label + " 不得泄露 Bootstrap Secret");
+  assert.ok(!raw.includes(secrets.rate_limit), label + " 不得泄露登录限流 Secret");
+  assert.ok(!raw.includes(syntheticPassword), label + " 不得泄露合成密码");
+}
+
+const bodyLimit = 8 * 1024;
+const bodyLimitOver = bodyLimit + 1;
+const bootstrapBoundaryBody = fixedSizeJson({
+  username: "body-limit-boundary-bootstrap",
+  display_name: "Body Limit Boundary",
+  email: null,
+}, bodyLimit);
+const adminBoundaryBody = fixedSizeJson({
+  username: "body-limit-boundary-admin",
+  display_name: "Body Limit Boundary",
+  email: null,
+  team_id: null,
+  requested_manager_id: null,
+  role: "member",
+}, bodyLimit);
+const managerBoundaryBody = fixedSizeJson({
+  username: "body-limit-boundary-manager",
+  display_name: "Body Limit Boundary",
+  email: null,
+  team_id: 1,
+  requested_manager_id: null,
+  role: "member",
+}, bodyLimit);
+const loginOversizeBody = fixedSizeJson({
+  username: "body-limit-oversize-login",
+  password: syntheticPassword,
+}, bodyLimitOver);
+const adminOversizeBody = fixedSizeJson({
+  username: "body-limit-oversize-admin",
+  display_name: "Body Limit Oversize",
+  email: null,
+  team_id: null,
+  requested_manager_id: null,
+  role: "member",
+}, bodyLimitOver);
+const managerOversizeBody = fixedSizeJson({
+  username: "body-limit-oversize-manager",
+  display_name: "Body Limit Oversize",
+  email: null,
+  team_id: 1,
+  requested_manager_id: null,
+  role: "member",
+}, bodyLimitOver);
+const unscopedOversizeBody = fixedSizeJson({ notification_id: 1 }, bodyLimitOver);
+
+assert.equal(Buffer.byteLength(bootstrapBoundaryBody, "utf8"), bodyLimit);
+assert.equal(Buffer.byteLength(adminBoundaryBody, "utf8"), bodyLimit);
+assert.equal(Buffer.byteLength(managerBoundaryBody, "utf8"), bodyLimit);
+assert.equal(Buffer.byteLength(loginOversizeBody, "utf8"), bodyLimitOver);
+assert.equal(Buffer.byteLength(adminOversizeBody, "utf8"), bodyLimitOver);
+assert.equal(Buffer.byteLength(managerOversizeBody, "utf8"), bodyLimitOver);
+assert.equal(Buffer.byteLength(unscopedOversizeBody, "utf8"), bodyLimitOver);
+
+await checkBodyLimit("认证初始化恰好 8 KiB", "/api/auth/bootstrap", bootstrapBoundaryBody, 401);
+await checkBodyLimit("管理员账号创建恰好 8 KiB", "/api/admin/users", adminBoundaryBody, 401);
+await checkBodyLimit("团队管理者账号创建恰好 8 KiB", "/api/manager/users", managerBoundaryBody, 401);
+await checkBodyLimit("登录请求超过 8 KiB", "/api/auth/login", loginOversizeBody, 413);
+await checkBodyLimit("管理员账号创建超过 8 KiB", "/api/admin/users", adminOversizeBody, 413);
+await checkBodyLimit("团队管理者账号创建超过 8 KiB", "/api/manager/users", managerOversizeBody, 413);
+await checkBodyLimit("普通通知 API 不受身份路由 8 KiB 限制", "/api/notifications/read", unscopedOversizeBody, 401);
 process.stdout.write(
-  "Bootstrap HMAC, trusted login source, and dynamic no-store security response smoke passed.\n",
+  "Bootstrap HMAC, trusted login source, dynamic no-store security and 8 KiB scoped body-limit smoke passed.\n",
 );

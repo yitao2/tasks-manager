@@ -45,3 +45,4 @@ ci: 使用已提交 package-lock.json 复验 npm ci 与完整 Worker
 ci: 验收 Bootstrap HMAC 与可信登录来源 HTTP 边界
 ci: 验收限流 Secret 缺失与过短时 HTTP fail-closed
 ci: 修复限流 Secret smoke 临时文件参数传递并复验auth-http-security-no-store-matrix
+body-limit-8k-boundary-matrix

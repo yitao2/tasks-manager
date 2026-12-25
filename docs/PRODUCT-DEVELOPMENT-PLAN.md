@@ -1461,3 +1461,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 ## 2026-12-25 动态 API 安全矩阵验收触发校准
 
 - 测试脚本变量作用域已修正，并更新 Worker 显式 CI 触发标记；Run `51719465117` 不覆盖该新增矩阵，必须以新提交 HEAD 对应的 Worker 全量结果为准。
+
+
+## 2026-12-25 8 KiB BodyLimit 当前 SHA 复验恢复
+
+- 针对 `/api/auth`、`/api/admin/users`、`/api/manager/users` 恢复 8192/8193 字节 HTTP 边界用例，并验证 `/api/notifications/read` 不受身份路由的局部 BodyLimit 影响。
+- 历史 Worker 通过记录仅支持当时 SHA，不作为当前提交验收证据；新增用例等待本次完整 Product Worker CI。

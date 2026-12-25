@@ -236,3 +236,11 @@
 
 - 首次测试提交包含 smoke 新断言，但 Worker push workflow 只监听专用触发标记，单独修改脚本不会生成 Worker run；因此不能把之前运行中的 Run `51719465117` 计作本矩阵证据。
 - 已补齐顶层合成密码常量引用，并在同一提交加入 Worker 专用触发标记。后续只以触发标记提交对应的 Worker Run 对准确 HEAD 的结果关闭此项。
+
+
+## 2026-12-25 身份接口 8 KiB 请求体边界矩阵补回（待 CI）
+
+- 复核发现历史 SHA `51710652443` 曾有 8 KiB / 413 验收记录，但当前 main 的 `ui-smoke.sh` 与认证 HTTP smoke 已不包含请求体边界断言；旧 SHA 结果不能代替当前代码证据。
+- 已在当前 `auth-http-security-smoke.mjs` 加入三类受限路由：`/api/auth`、`/api/admin/users`、`/api/manager/users`。各自恰好 8192 字节的合法 JSON 必须进入 Handler 并被匿名认证拒绝（401），8193 字节请求必须由 BodyLimit 拒绝（413）。
+- 对未配置身份路由 BodyLimit 的 `/api/notifications/read` 发送 8193 字节合法 JSON，预期到达认证层返回 401，而不是错误地返回 413，以验证限制仅作用于指定前缀。
+- 所有边界/超限响应均校验 no-store、六项安全响应头、无 Set-Cookie 和无 Secret/密码回显；当前等待本次 SHA 的完整 Worker CI。
