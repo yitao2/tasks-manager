@@ -175,8 +175,13 @@ class AccountArchiveQueryTests(unittest.TestCase):
         cursors = []
         try:
             for filename, parameters in ordered:
+                # 与 Worker D1 Adapter 一致：数值参数以文本绑定，SQL 必须显式处理类型。
+                text_parameters = tuple(str(value) for value in parameters)
                 cursors.append(
-                    self.connection.execute((QUERIES / filename).read_text(encoding="utf-8"), parameters)
+                    self.connection.execute(
+                        (QUERIES / filename).read_text(encoding="utf-8"),
+                        text_parameters,
+                    )
                 )
             self.connection.commit()
         except Exception:
@@ -250,6 +255,23 @@ class AccountArchiveQueryTests(unittest.TestCase):
         self.assertEqual(
             self.connection.execute(
                 "SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_type = 'user' AND target_id = 2"
+            ).fetchone()[0],
+            1,
+        )
+        archive_metadata = self.connection.execute(
+            "SELECT metadata_json FROM audit_logs WHERE action = 'account.archived' AND target_id = 2"
+        ).fetchone()[0]
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT json_type(?, '$.new_auth_version')",
+                (archive_metadata,),
+            ).fetchone()[0],
+            "integer",
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT json_extract(?, '$.new_auth_version')",
+                (archive_metadata,),
             ).fetchone()[0],
             1,
         )
