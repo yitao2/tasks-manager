@@ -1,0 +1,7 @@
+diff --git a/crates/task-worker/src/analytics_api.rs b/crates/task-worker/src/analytics_api.rs
+--- a/crates/task-worker/src/analytics_api.rs
++++ b/crates/task-worker/src/analytics_api.rs
+@@ -1718,2 +1718,3 @@
+ /// 导出与团队时间统计 API 使用同一成员/权限 Scope、窗口和趋势粒度的 CSV。
++/// 审计操作者 ID 与被导出的团队范围 ID 分开记录。
+ #[route(GET "/api/teams/{team_id}/analytics/time.csv")]
