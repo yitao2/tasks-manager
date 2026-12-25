@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态（2026-12-25）：正式认证/账号 API 与 UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。Rust SHA `90b8d7c` 的 Core Run `51710649767` 13/13 全量通过。Worker Run `51710652443` 和 `51712187937` 分别因测试脚本缺陷（详情竞态变量未声明、容量 fixture 重复调用）在第 23 步失败；相应修复已提交 `44a2c6a`、`08d25cb`，最新 Worker Run `51713682995` 对 SHA `82f8795` 已启动，当前 6/40 步骤通过，正在执行 cargo-audit。Bootstrap 缺失 Secret 和前置 HTTP Origin/no-store/BodyLimit 子用例已通过。
+> 状态（2026-12-25）：正式认证/账号 API 与 UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 13/13 全量通过。Product Worker Run `51713682995` 对 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量通过（42 个执行步骤含 setup/cleanup，39 项主检查无失败），包括本地 Wrangler、Chromium Origin/no-store/BodyLimit、账号/Session/Bootstrap D1 和全部 migration ledger。`package-lock.json` 已由 Persist Run `51714862517` 归档；Worker Run `51715010758` 正在验证从仓库 checkout 锁文件后的 `npm ci`。真实密码登录仍受 KDF Gate 阻断。
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
@@ -23,7 +23,7 @@
 - RBAC 约束：仅全局 system_admin 拥有当前开放的管理员重置权限。团队 `user:reset_password:team` 与 `user:disable:team` 目前只在权限字典注册，未授予任何团队角色，团队级 reset/disable 路由不开放。
 - Origin / cache：正式 Worker 用 `OriginLayer::new(OriginPolicy::new())` 执行 Topcoat 0.9.0 默认来源策略，并将 `SecurityHeaders` 放在最外层自定义 Layer；未放宽 trusted origin，也不提供 Origin exemption。动态 HTML/API、404 和 Origin 拒绝响应要求 `Cache-Control: no-store`。重复值根因为共享 `audit_api::error_response` 先设置 `private, no-store`，外层又追加 `no-store`；`90b8d7c` 已让错误响应由最外层安全层统一设置缓存策略，保留 Topcoat 支持的 `ResponseHeaders::append`。静态 `/_topcoat/assets/*` 的六项安全头由 `public/_headers` 处理，Worker Layer 跳过该静态路径。
 - 当前明确阻塞：生产 PasswordVerifier、PasswordHashGenerator 和 InitialCredentialIssuer 仍是 fail-closed `WorkerKdfGate`。BLK-001/013 的 Workers Free CPU/内存/并发证据和算法批准完成前，不得开放真实密码登录、初始凭据创建、改密或重置。
-- 完整测试状态：旧 Core/Worker 历史运行只作为对应旧 SHA 的证据。当前修复后的 Product Core Run `51709769069` 针对 Rust SHA `91722b9` 正在执行；最新 Worker Run `51709883348` 针对 smoke/trigger SHA `2d54acf` 已排队，覆盖 Origin Cache-Control 修复、跨站 POST/PATCH/DELETE、8 KiB BodyLimit、账号详情竞态及 Bootstrap 缺失 Secret 拒绝。以上测试未完成前不得将其标记通过。逐项结果见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
+- 完整测试状态：Product Worker Run `51713682995` 已对本地合成 Session 与 D1 路径完成全量验收，实际通过 Origin/CSRF 代表性矩阵、动态响应 no-store、8 KiB BodyLimit、管理员/管理者账号详情、详情旧响应竞态、账号/Session/Bootstrap D1 专项和全部 migration ledger。该证据不覆盖真实登录、初始凭据签发、真实密码改密/重置或真实员工双用户旅程；这些继续受 `WorkerKdfGate` 阻断。锁文件版 `npm ci` 以 Worker Run `51715010758` 为独立复验项，逐项结果见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
 
 本 Spec 定义的是 API 契约和当前实现边界。路由已注册不代表其密码路径可用，也不代表完整安全验收通过；不得把 KDF Gate、CI 旧 SHA 或静态 UI 当作真实员工认证。
 
