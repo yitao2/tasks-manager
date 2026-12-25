@@ -300,6 +300,94 @@ class AnalyticsQueryTests(unittest.TestCase):
         )
         self.assertEqual([row[0] for row in rows], [1, 2, 3])
 
+    def _insert_trend_events(self, start):
+        day = 86_400_000
+        self.db.executemany(
+            """
+            INSERT INTO task_events (
+                task_id, actor_id, event_type, created_at
+            ) VALUES (?, 2, ?, ?)
+            """,
+            [
+                (1, "task.created", start + 10),
+                (2, "task.created", start + 4 * day + 10),
+                (4, "task.created", start + day + 10),
+                (3, "task.completed_first", start + 5 * day + 10),
+                (3, "task.completed_again", start + 6 * day + 10),
+            ],
+        )
+
+    def test_personal_trends_fill_empty_buckets_and_follow_shanghai_calendar(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        self._insert_trend_events(start)
+
+        daily = self.query(
+            "personal_task_time_trends.sql",
+            (3, start, end, "day"),
+        ).fetchall()
+        self.assertEqual(len(daily), 30)
+        self.assertEqual(daily[0], ("day", "2026-11-26", 1, 0, 0))
+        self.assertEqual(daily[4], ("day", "2026-11-30", 1, 0, 0))
+        self.assertEqual(daily[5], ("day", "2026-12-01", 0, 1, 0))
+        self.assertEqual(daily[6], ("day", "2026-12-02", 0, 0, 1))
+        self.assertEqual(daily[1], ("day", "2026-11-27", 0, 0, 0))
+
+        weekly = self.query(
+            "personal_task_time_trends.sql",
+            (3, start, end, "week"),
+        ).fetchall()
+        self.assertEqual(
+            weekly,
+            [
+                ("week", "2026-11-23", 1, 0, 0),
+                ("week", "2026-11-30", 1, 1, 1),
+                ("week", "2026-12-07", 0, 0, 0),
+                ("week", "2026-12-14", 0, 0, 0),
+                ("week", "2026-12-21", 0, 0, 0),
+            ],
+        )
+
+        monthly = self.query(
+            "personal_task_time_trends.sql",
+            (3, start, end, "month"),
+        ).fetchall()
+        self.assertEqual(
+            monthly,
+            [
+                ("month", "2026-11-01", 2, 0, 0),
+                ("month", "2026-12-01", 0, 1, 1),
+            ],
+        )
+
+    def test_scope_trends_apply_authorized_team_and_project_filters(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        self._insert_trend_events(start)
+
+        team = self.query(
+            "scope_task_time_trends.sql",
+            (2, "team", 10, start, end, "week"),
+        ).fetchall()
+        self.assertEqual(team[0], ("week", "2026-11-23", 1, 0, 0))
+        self.assertEqual(team[1], ("week", "2026-11-30", 1, 1, 1))
+        self.assertEqual(len(team), 5)
+
+        project = self.query(
+            "scope_task_time_trends.sql",
+            (2, "project", 100, start, end, "month"),
+        ).fetchall()
+        self.assertEqual(project[0], ("month", "2026-11-01", 2, 0, 0))
+        self.assertEqual(project[1], ("month", "2026-12-01", 0, 1, 1))
+
+        self.assertEqual(
+            self.query(
+                "scope_task_time_trends.sql",
+                (4, "team", 10, start, end, "day"),
+            ).fetchall(),
+            [],
+        )
+
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
         row = self.query("project_progress.sql", (2, 100)).fetchone()
         self.assertEqual(row, (100, "项目 A", 10, "团队 A", 4, 2, 0, 4, 270, 15000))

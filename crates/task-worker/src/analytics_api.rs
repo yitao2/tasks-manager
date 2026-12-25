@@ -914,6 +914,8 @@ struct PersonalTemporalAnalyticsQuery {
     end_date: Option<String>,
     /// 快捷窗口，只允许 7、30 或 90 个上海自然日。
     days: Option<u16>,
+    /// 趋势粒度：day、week 或 month；默认 day。
+    granularity: Option<String>,
 }
 
 /// 个人时间统计窗口元数据。
@@ -952,7 +954,22 @@ pub struct PersonalTemporalAnalyticsSummary {
     pub blocked_duration_ms: i64,
 }
 
-/// 个人时间敏感统计 API 响应。
+/// 统计窗口内的新增与首次/重复完成趋势桶。
+#[derive(Debug, Serialize)]
+pub struct AnalyticsTrendBucket {
+    /// 趋势粒度：day、week 或 month。
+    pub granularity: String,
+    /// 上海自然日、自然周周一或自然月第一天。
+    pub bucket_start: String,
+    /// 本桶创建任务数。
+    pub created_task_count: i64,
+    /// 本桶首次完成任务数。
+    pub first_completed_task_count: i64,
+    /// 本桶重复完成次数。
+    pub repeated_completed_task_count: i64,
+}
+
+/// 个人/团队/项目时间敏感统计 API 响应。
 #[derive(Debug, Serialize)]
 pub struct PersonalTemporalAnalyticsResponse {
     /// 请求是否成功。
@@ -961,8 +978,19 @@ pub struct PersonalTemporalAnalyticsResponse {
     pub error: Option<&'static str>,
     /// 已校验统计窗口。
     pub window: Option<AnalyticsWindowView>,
-    /// 个人时间统计数据。
+    /// 时间敏感指标汇总。
     pub summary: Option<PersonalTemporalAnalyticsSummary>,
+    /// 按所选上海日历粒度返回趋势，空期也保留零值桶。
+    pub trend: Vec<AnalyticsTrendBucket>,
+}
+
+#[derive(Deserialize)]
+struct AnalyticsTrendRow {
+    granularity: String,
+    bucket_start: String,
+    created_task_count: i64,
+    first_completed_task_count: i64,
+    repeated_completed_task_count: i64,
 }
 
 #[derive(Deserialize)]
@@ -994,6 +1022,7 @@ fn personal_temporal_failure(
             error: Some(error),
             window: None,
             summary: None,
+            trend: Vec::new(),
         }),
     )
 }
@@ -1017,6 +1046,18 @@ fn resolve_personal_temporal_window(
             }
             BusinessWindow::trailing_days(now, days)
         }
+        _ => Err(AnalyticsWindowError::InvalidRange),
+    }
+}
+
+/// 校验趋势粒度；未知值拒绝请求，避免静默改变时间聚合口径。
+fn resolve_analytics_granularity(
+    query: &PersonalTemporalAnalyticsQuery,
+) -> std::result::Result<&'static str, AnalyticsWindowError> {
+    match query.granularity.as_deref().unwrap_or("day") {
+        "day" => Ok("day"),
+        "week" => Ok("week"),
+        "month" => Ok("month"),
         _ => Err(AnalyticsWindowError::InvalidRange),
     }
 }
@@ -1098,6 +1139,40 @@ pub async fn personal_temporal_analytics(
         ));
     };
 
+    let granularity = match resolve_analytics_granularity(query) {
+        Ok(granularity) => granularity,
+        Err(_) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::BAD_REQUEST,
+                "invalid_analytics_granularity",
+            ));
+        }
+    };
+    let granularity_value = D1Type::Text(granularity);
+    let trend_result = db
+        .prepare(include_str!(
+            "../../task-domain/queries/personal_task_time_trends.sql"
+        ))
+        .bind_refs([&actor, &start, &end, &granularity_value])
+        .map_err(|_| topcoat::Error::msg("个人时间趋势查询准备失败"))?
+        .all()
+        .into_send()
+        .await
+        .map_err(|_| topcoat::Error::msg("个人时间趋势查询失败"))?;
+    let trend_rows = trend_result
+        .results::<AnalyticsTrendRow>()
+        .map_err(|_| topcoat::Error::msg("个人时间趋势结果解析失败"))?;
+    let trend = trend_rows
+        .into_iter()
+        .map(|row| AnalyticsTrendBucket {
+            granularity: row.granularity,
+            bucket_start: row.bucket_start,
+            created_task_count: row.created_task_count,
+            first_completed_task_count: row.first_completed_task_count,
+            repeated_completed_task_count: row.repeated_completed_task_count,
+        })
+        .collect();
+
     // 当前窗口内的阻塞时长截止到本次查询时刻；历史窗口截止到选择的结束边界。
     let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
     let cutoff_value = blocked_cutoff.to_string();
@@ -1176,6 +1251,7 @@ pub async fn personal_temporal_analytics(
                 on_time_completion_percent,
                 blocked_duration_ms,
             }),
+            trend,
         }),
     ))
 }
@@ -1270,6 +1346,47 @@ async fn query_scoped_temporal_analytics(
         ));
     }
 
+    let granularity = match resolve_analytics_granularity(query) {
+        Ok(granularity) => granularity,
+        Err(_) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::BAD_REQUEST,
+                "invalid_analytics_granularity",
+            ));
+        }
+    };
+    let granularity_value = D1Type::Text(granularity);
+    let trend_result = db
+        .prepare(include_str!(
+            "../../task-domain/queries/scope_task_time_trends.sql"
+        ))
+        .bind_refs([
+            &actor,
+            &scope_type_value,
+            &scope,
+            &start,
+            &end,
+            &granularity_value,
+        ])
+        .map_err(|_| topcoat::Error::msg("范围时间趋势查询准备失败"))?
+        .all()
+        .into_send()
+        .await
+        .map_err(|_| topcoat::Error::msg("范围时间趋势查询失败"))?;
+    let trend_rows = trend_result
+        .results::<AnalyticsTrendRow>()
+        .map_err(|_| topcoat::Error::msg("范围时间趋势结果解析失败"))?;
+    let trend = trend_rows
+        .into_iter()
+        .map(|row| AnalyticsTrendBucket {
+            granularity: row.granularity,
+            bucket_start: row.bucket_start,
+            created_task_count: row.created_task_count,
+            first_completed_task_count: row.first_completed_task_count,
+            repeated_completed_task_count: row.repeated_completed_task_count,
+        })
+        .collect();
+
     // 当前窗口的阻塞时长截止于查询时刻，历史窗口截止于所选窗口的排他结束边界。
     let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
     let cutoff_value = blocked_cutoff.to_string();
@@ -1348,6 +1465,7 @@ async fn query_scoped_temporal_analytics(
                 on_time_completion_percent,
                 blocked_duration_ms,
             }),
+            trend,
         }),
     ))
 }
@@ -1421,6 +1539,21 @@ pub async fn project_temporal_analytics(
 #[cfg(test)]
 mod analytics_tests {
     use super::*;
+
+    #[test]
+    fn analytics_granularity_defaults_to_daily_and_rejects_unknown_values() {
+        let mut query = PersonalTemporalAnalyticsQuery::default();
+        assert_eq!(resolve_analytics_granularity(&query), Ok("day"));
+        query.granularity = Some("week".to_owned());
+        assert_eq!(resolve_analytics_granularity(&query), Ok("week"));
+        query.granularity = Some("month".to_owned());
+        assert_eq!(resolve_analytics_granularity(&query), Ok("month"));
+        query.granularity = Some("quarter".to_owned());
+        assert_eq!(
+            resolve_analytics_granularity(&query),
+            Err(AnalyticsWindowError::InvalidRange)
+        );
+    }
 
     #[test]
     fn optional_percentages_use_fixed_two_decimal_places() {
