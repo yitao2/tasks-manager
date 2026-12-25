@@ -1,0 +1,6 @@
+diff --git a/crates/task-worker/src/analytics_api.rs b/crates/task-worker/src/analytics_api.rs
+--- a/crates/task-worker/src/analytics_api.rs
++++ b/crates/task-worker/src/analytics_api.rs
+@@ -1185,1 +1185,2 @@
+     scope_access_count: i64,
++    /// SQL 已完成授权校验的范围数量。
