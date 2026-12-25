@@ -107,7 +107,11 @@ pub fn router(assets: AssetConfig) -> Router {
         .origin_policy(OriginPolicy::dangerous_disable())
         .layer(OriginLayer::new(OriginPolicy::new()))
         .cookies()
-        .sessions(SessionConfig::default())
+        .sessions(
+            SessionConfig::builder()
+                .lifetime(std::time::Duration::from_secs(30 * 24 * 60 * 60))
+                .build(),
+        )
         .assets(assets)
         .runtime()
         .layer(crate::security_headers::SecurityHeaders)
