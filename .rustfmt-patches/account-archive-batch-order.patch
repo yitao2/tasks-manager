@@ -2,6 +2,7 @@ diff --git a/crates/task-worker/src/account_archive_repository.rs b/crates/task-
 index 900520d..0000000 100644
 --- a/crates/task-worker/src/account_archive_repository.rs
 +++ b/crates/task-worker/src/account_archive_repository.rs
-@@ -2,1 +2,2 @@
+@@ -1,2 +1,3 @@
+ //! 归档 D1 查询将整数参数按文本绑定时，必须在表达式比较中显式转换类型。
  use serde::Deserialize;
 +// D1 批次中的 SQL 顺序与结果索引检查必须保持同步。
