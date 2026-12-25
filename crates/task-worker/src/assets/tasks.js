@@ -2635,6 +2635,7 @@ if (reportsRoot) {
   trendGranularitySelect?.addEventListener("change", () => void loadReports());
   teamCsvScope?.addEventListener("change", () => {
     if (teamCsvButton) teamCsvButton.disabled = !teamCsvScope.value;
+    if (teamTimeCsvButton) teamTimeCsvButton.disabled = !teamCsvScope.value;
   });
   teamCsvButton?.addEventListener("click", () => {
     const teamId = Number(teamCsvScope?.value);
@@ -2654,6 +2655,7 @@ if (reportsRoot) {
   });
   projectCsvScope?.addEventListener("change", () => {
     if (projectCsvButton) projectCsvButton.disabled = !projectCsvScope.value;
+    if (projectTimeCsvButton) projectTimeCsvButton.disabled = !projectCsvScope.value;
   });
   projectCsvButton?.addEventListener("click", () => {
     const projectId = Number(projectCsvScope?.value);
@@ -2875,6 +2877,7 @@ if (reportsRoot) {
       const teams = teamsOutcome.value.teams;
       fillReportScopeOptions(teamCsvScope, teams, (team) => team.name);
       if (teamCsvButton) teamCsvButton.disabled = teams.length === 0 || !teamCsvScope?.value;
+      if (teamTimeCsvButton) teamTimeCsvButton.disabled = teams.length === 0 || !teamCsvScope?.value;
       const [teamResults, teamTimeResults] = await Promise.all([
         Promise.allSettled(teams.map(async (team) => ({
           team,
@@ -2977,6 +2980,7 @@ if (reportsRoot) {
       const projects = projectsOutcome.value.projects;
       fillReportScopeOptions(projectCsvScope, projects, (project) => project.name);
       if (projectCsvButton) projectCsvButton.disabled = projects.length === 0 || !projectCsvScope?.value;
+      if (projectTimeCsvButton) projectTimeCsvButton.disabled = projects.length === 0 || !projectCsvScope?.value;
       const [projectResults, projectTimeResults] = await Promise.all([
         Promise.allSettled(projects.map(async (project) => ({
           project,

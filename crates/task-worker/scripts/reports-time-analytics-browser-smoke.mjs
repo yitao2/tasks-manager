@@ -56,10 +56,14 @@ try {
   assert.equal(personalCsvResponse.status(), 200, "个人时间统计 CSV 必须成功");
   assert.match(personalCsvResponse.headers()["content-disposition"] || "", /personal-time-analytics/);
   const personalCsvText = await personalCsvResponse.text();
-  assert.ok(personalCsvText.startsWith("\\uFEFF"), "CSV 必须包含 UTF-8 BOM");
+  assert.ok(personalCsvText.startsWith("\uFEFF"), "CSV 必须包含 UTF-8 BOM");
   assert.match(personalCsvText, /scope_type,scope_id,generated_at,window_start_date,window_end_date,window_span_days,granularity,row_type,bucket_start/);
   assert.match(personalCsvText, /user,.*summary/);
   assert.match(personalCsvText, /user,.*trend/);
+  const personalDownloadPromise = page.waitForEvent("download");
+  await page.locator("#reports-personal-time-csv").click();
+  const personalDownload = await personalDownloadPromise;
+  assert.match(personalDownload.suggestedFilename(), /^personal-time-analytics-/);
   assert.equal(initialAnalyticsResponse.headers()["cache-control"], "no-store",
     "个人时间统计响应不得被共享缓存");
   const initialBody = await initialAnalyticsResponse.json();
@@ -121,9 +125,16 @@ try {
     );
     assert.equal(csvResponse.status(), 200, "团队时间统计 CSV 必须成功");
     const teamCsv = await csvResponse.text();
-    assert.ok(teamCsv.startsWith("\\uFEFF"));
+    assert.ok(teamCsv.startsWith("\uFEFF"));
     assert.match(teamCsv, /team,.*summary/);
     assert.match(teamCsv, /team,.*trend/);
+    await page.locator("#reports-team-csv-scope").selectOption(String(teamId));
+    const teamDownloadPromise = page.waitForEvent("download");
+    await page.locator("#reports-team-time-csv").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#reports-team-time-csv").isEnabled(), true);
+    await page.locator("#reports-team-time-csv").click();
+    const teamDownload = await teamDownloadPromise;
+    assert.match(teamDownload.suggestedFilename(), /^team-time-analytics-/);
     const response = await context.request.get(
       new URL(`/api/teams/${teamId}/analytics/time?days=30&granularity=day`, baseUrl).href,
     );
@@ -156,9 +167,16 @@ try {
     );
     assert.equal(csvResponse.status(), 200, "项目时间统计 CSV 必须成功");
     const projectCsv = await csvResponse.text();
-    assert.ok(projectCsv.startsWith("\\uFEFF"));
+    assert.ok(projectCsv.startsWith("\uFEFF"));
     assert.match(projectCsv, /project,.*summary/);
     assert.match(projectCsv, /project,.*trend/);
+    await page.locator("#reports-project-csv-scope").selectOption(String(projectId));
+    const projectDownloadPromise = page.waitForEvent("download");
+    await page.locator("#reports-project-time-csv").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#reports-project-time-csv").isEnabled(), true);
+    await page.locator("#reports-project-time-csv").click();
+    const projectDownload = await projectDownloadPromise;
+    assert.match(projectDownload.suggestedFilename(), /^project-time-analytics-/);
     const response = await context.request.get(
       new URL(`/api/projects/${projectId}/analytics/time?days=30&granularity=day`, baseUrl).href,
     );
