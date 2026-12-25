@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  actions: read
+  actions: write
   contents: write
 
 concurrency:
@@ -67,6 +67,7 @@ jobs:
           NODE
 
       - name: Commit the audited lockfile when it is not already present
+        id: persist_lockfile
         env:
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUNNER_TEMP: ${{ runner.temp }}
@@ -77,6 +78,7 @@ jobs:
           if [[ -f "${lockfile}" ]]; then
             if cmp -s "${source}" "${lockfile}"; then
               echo "The audited Worker lockfile is already committed."
+              echo "changed=false" >> "${GITHUB_OUTPUT}"
               exit 0
             fi
             echo "The committed lockfile differs from the audited artifact; refusing to overwrite it automatically." >&2
@@ -91,3 +93,13 @@ jobs:
           git add "${lockfile}" .github/ci/trigger-worker-product-check
           git commit -m "chore: 锁定 Worker npm 依赖版本并触发复验"
           git push origin HEAD:refs/heads/main
+          echo "changed=true" >> "${GITHUB_OUTPUT}"
+
+      # GITHUB_TOKEN pushes do not start another ordinary push workflow.
+      # Dispatch exactly once after the first committed lockfile; an identical
+      # artifact must not create an endless Worker -> archive -> Worker loop.
+      - name: Re-run Worker validation against the committed npm lockfile
+        if: steps.persist_lockfile.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run worker-product-check.yml --ref main --repo "${GITHUB_REPOSITORY}"
