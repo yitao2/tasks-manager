@@ -19,3 +19,5 @@ admin-detail-race: verify the exact Worker global detail-permission query denies
 admin-detail-permission: include revoked_by actor in audit-triggered revocation regression
 admin-detail-scope-test-fixture: validate Team Scope with a dedicated non-admin actor and preserve global user:read:all isolation
 admin-detail-scope: validate team user:read:team via exact team scope while keeping global response authorization denied
+
+account-archive-atomicity: verify late collaborator-audit failure rolls back account, Session, membership, role and delegation changes; rerun current main identity migrations and tests

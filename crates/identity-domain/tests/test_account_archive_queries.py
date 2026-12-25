@@ -254,6 +254,19 @@ class AccountArchiveQueryTests(unittest.TestCase):
         )
         self.assertEqual(
             self.connection.execute(
+                """
+                SELECT COUNT(*) FROM audit_logs
+                WHERE action = 'task.updated'
+                  AND target_id = 500
+                  AND json_extract(metadata_json, '$.operation') =
+                      'collaborator.revoked_by_account_archival'
+                  AND CAST(json_extract(metadata_json, '$.collaborator_id') AS INTEGER) = 2
+                """
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
                 "SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_type = 'user' AND target_id = 2"
             ).fetchone()[0],
             1,
@@ -373,6 +386,68 @@ class AccountArchiveQueryTests(unittest.TestCase):
         self.assertEqual(
             self.connection.execute("SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id = 2 OR delegatee_id = 2) AND revoked_at IS NULL").fetchone()[0],
             4,
+        )
+
+
+    def test_task_collaborator_audit_failure_rolls_back_entire_archive_batch(self):
+        self.connection.execute(
+            """
+            CREATE TRIGGER reject_task_collaborator_archive_audit
+            BEFORE INSERT ON audit_logs
+            WHEN NEW.action = 'task.updated'
+             AND json_extract(NEW.metadata_json, '$.operation') =
+                 'collaborator.revoked_by_account_archival'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced collaborator archival audit failure');
+            END
+            """
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self._run_archive_batch()
+
+        self.assertEqual(
+            tuple(
+                self.connection.execute(
+                    "SELECT status, auth_version FROM users WHERE id = 2"
+                ).fetchone()
+            ),
+            ("disabled", 0),
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM sessions WHERE user_id = 2 AND revoked_at IS NULL"
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM team_members WHERE user_id = 2 AND status = 'active'"
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM project_members WHERE user_id = 2 AND status = 'active'"
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id = 2 OR delegatee_id = 2) AND revoked_at IS NULL"
+            ).fetchone()[0],
+            4,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM task_collaborators WHERE user_id = 2"
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_id = 2"
+            ).fetchone()[0],
+            0,
         )
 
     def test_account_archive_audit_is_append_only(self):

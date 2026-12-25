@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：待评审冻结
+> 状态：账号规则已冻结；账号终态归档（BLK-035 方案 A）已于 2026-12-25 确认，自动化测试与 Worker/UI 验收持续补齐
 > 依据：`docs/ACCOUNT-MANAGEMENT-DESIGN.md`
 
 ## 1. 测试约束
@@ -94,6 +94,23 @@
 8. 普通团队负责人不能因为创建账号而自动获得 disable/reset 权限。
 9. 若显式授予 disable/reset 权限，必须限制在该负责人的授权团队/下级范围。
 10. 最后一个 active 系统管理员不得被禁用、归档或降权。
+
+
+### 7.1 账号终态归档（BLK-035，用户确认方案 A）
+
+归档是不可逆终态操作，不是禁用的别名。必须使用已禁用的合成账号和隔离 D1 验证以下行为：
+
+1. 只有 active 且具备全局 `user:archive:all` 的 system_admin 可以归档；匿名、普通成员、无该权限的管理员和非 active 操作者均拒绝。
+2. 目标账号必须为 `disabled`；`pending`、`active` 和已 `archived` 的账号不得归档。重复归档返回稳定冲突且不得追加第二条归档审计。
+3. 目标仍有 active 直属下级时拒绝；只有所有 active 直属下级先被重新指定有效上级后才允许归档。归档 D1 写入必须重新检查该条件，避免预检查与提交之间的竞态。
+4. 归档最后一名 active system_admin 必须拒绝；归档提交后仍至少有一名 active system_admin。
+5. 成功时在单一 D1 原子批次中：状态改为 archived、auth_version 加一、全部活跃 Session 撤销、active team_members/project_members 结束、全部 Team/Project Scope 角色撤销、该用户作为 delegator 或 delegatee 的 active delegation 撤销并追加 delegation events。
+6. 任务协作者关系随账号归档终止；每条被移除的关系必须写入 `task.updated` 审计，标记 `collaborator.revoked_by_account_archival`。
+7. 保留任务本体、任务事件、原任务创建者/负责人 ID、原 manager_id 和既有审计；归档不得物理删除或改写历史任务。
+8. 在归档 Batch 的账号审计、关系撤销、代理事件或协作者审计任一环节注入失败，必须验证所有此前写入回滚，账号仍为 disabled、Session/成员关系/代理/协作者仍保持原状态。
+9. 已归档账号不能重新启用；不得提供普通 unarchive/restore API，也不得重新激活旧成员、角色或代理授权。
+
+当前自动化覆盖基线：领域策略测试 7 项；真实 D1 SQL/SQLite 事务回归在本文件配套的 `test_account_archive_queries.py` 中执行。正式 Worker 管理页面操作、带有效 Session 的成功归档旅程、并发修改/归档竞争和 Chromium 端到端回归仍需单独验收，不能由 SQL 单测替代。
 
 ## 8. 并发、事务与审计
 

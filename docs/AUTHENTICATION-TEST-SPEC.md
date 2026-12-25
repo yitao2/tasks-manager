@@ -3,7 +3,7 @@
 > 文档类型：安全行为测试规范
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：待评审冻结
+> 状态：认证安全门禁持续验收；V1 Session 生命周期规则已于 2026-12-25 冻结
 > 依据：`docs/PHASE-0-AUTHENTICATION-POC.md`、`docs/ACCOUNT-MANAGEMENT-DESIGN.md`
 
 ## 1. 测试原则
@@ -51,9 +51,12 @@
 7. 用户禁用后，所有旧 Session 立即失效。
 8. auth_version 递增后旧 Session 失效。
 9. pending 或 force_password_reset=true 的用户访问普通业务 API 必须拒绝，但访问专用 ChangePassword API 应允许；其他管理/任务 API 不得误列入白名单。
-10. Session 轮换后旧 Token 不可继续使用。
-11. 并发登出/撤销与业务请求竞争时，撤销完成后的请求必须拒绝；对竞争窗口的线性化语义需通过集成测试明确。
-12. Session 查询按 token_hash 唯一索引查找，不能扫描全表。
+10. Session 从签发时刻起固定 30 天绝对有效期；expires_at_ms <= now_ms 时立即失效，边界前有效、边界时刻及之后无效。
+11. 普通请求不得延长 expires_at_ms；V1 不设置空闲超时、不滑动续期、不执行静默 refresh 或原地 Token/Cookie rotation，也不维护 last_seen_at。
+12. 过期后重新登录必须创建新的 Session 和新的 TokenHash；这属于新的认证，不是旧 Session 轮换。
+13. 登出、禁用/归档账号、密码变更和管理员重置后，相关旧 Session 立即失效；auth_version 不匹配必须拒绝。
+14. 并发登出/撤销与业务请求竞争时，撤销完成后的请求必须拒绝；对竞争窗口的线性化语义需通过集成测试明确。
+15. Session 查询按 token_hash 唯一索引查找，不能扫描全表。
 
 ## 5. CSRF、Origin 与 Cookie
 

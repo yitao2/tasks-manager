@@ -1,7 +1,7 @@
 # TeamWork 执行阻塞与决策台账
 
 > 更新日期：2026-12-25
-> 最近决策：2026-12-18 用户确认多层级组织/代理/reopen 方向；2026-12-24 状态核对确认 BLK-001/013、016、035、037 仍开放
+> 最近决策：2026-12-25 用户确认 BLK-016 统计时区/窗口、BLK-035 账号终态归档方案 A、BLK-037 Session 固定 30 天方案 B
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
@@ -754,7 +754,9 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
   7. 归档不可逆，不提供 unarchive/恢复 API，不复活旧成员、角色或代理授权。
 - 权限：仅全局 system_admin 的账号生命周期管理权限可执行；请求需进行 CSRF/Origin、并发版本和当前状态复核。
 - 验收：状态前置、Session 即时失效、成员及双向代理撤销、直属下级未重分配拒绝、最后管理员保护、历史保留、任一写入失败整体回滚、重复请求边界。
-- 状态：决策已关闭；归档 Application/D1 Adapter/API/UI、必要 migration 评估和完整测试待完成。
+- 当前代码：账号归档 Domain/Policy、Application Service、D1 Repository 的十语句原子 Batch、`POST /api/admin/users/{user_id}/archive` API、`0023_account_archival.sql` migration 已在 main；SQL/SQLite 回归已覆盖状态前置、成员/角色/双向代理撤销、历史保留、直属下级保护、审计失败回滚、追加式审计与重复归档。最近一次 Core Run 在 Row/tuple 断言上失败，已由 `9f360acf` 修正；当前 main 需要重新取得 Core/Worker 结果。
+- 尚未关闭：管理员账号目录的归档交互 UI、带真实本地 Session 的成功归档 Chromium 旅程、并发归档/直属下级变更竞争、各批次后续语句失败时的全量回滚验收。
+- 状态：产品决策已关闭；服务端核心实现已提交，最终 UI/E2E 与当前 SHA CI 验收仍待完成。
 
 ## 2026-12-24 Session 签发数据层进展
 
