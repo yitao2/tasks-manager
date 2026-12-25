@@ -5,7 +5,7 @@ SET status = 'archived',
 WHERE id = ?3
   AND status = 'disabled'
   AND auth_version = ?4
-  AND ?1 = ?4 + 1
+  AND CAST(?1 AS INTEGER) = CAST(?4 AS INTEGER) + 1
   AND EXISTS (
       SELECT 1
       FROM users actor

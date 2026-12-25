@@ -10,8 +10,8 @@ SELECT
     json_object(
         'previous_status', 'disabled',
         'new_status', 'archived',
-        'previous_auth_version', ?3,
-        'new_auth_version', ?4,
+        'previous_auth_version', CAST(?3 AS INTEGER),
+        'new_auth_version', CAST(?4 AS INTEGER),
         'active_session_count', (
             SELECT COUNT(*) FROM sessions
             WHERE user_id = ?2 AND revoked_at IS NULL
