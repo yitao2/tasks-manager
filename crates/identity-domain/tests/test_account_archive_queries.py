@@ -153,6 +153,7 @@ class AccountArchiveQueryTests(unittest.TestCase):
         self.connection.execute(
             "UPDATE users SET status = 'disabled' WHERE id = 2"
         )
+        self.connection.commit()
 
     def _run_archive_batch(self, actor_id=1, target_id=2, now=500, expected_auth_version=0):
         new_version = expected_auth_version + 1
@@ -168,6 +169,8 @@ class AccountArchiveQueryTests(unittest.TestCase):
             ("account_archive_task_collaborator_audit.sql", (actor_id, now, target_id, new_version)),
             ("account_archive_remove_task_collaborators.sql", (target_id, actor_id, now, new_version)),
         )
+        # 将测试准备数据提交后，再模拟一个独立的原子 D1 Batch。
+        self.connection.commit()
         self.connection.execute("BEGIN")
         cursors = []
         try:
@@ -277,7 +280,10 @@ class AccountArchiveQueryTests(unittest.TestCase):
         )
 
     def test_active_direct_reports_block_archival_without_partial_changes(self):
+        # 先建立合法汇报链，再禁用经理；禁用不会改写历史 manager_id。
+        self.connection.execute("UPDATE users SET status = 'active' WHERE id = 2")
         self._seed_user(4, "active-report", "active", manager_id=2)
+        self.connection.execute("UPDATE users SET status = 'disabled' WHERE id = 2")
         cursors = self._run_archive_batch()
         self.assertEqual(cursors[0].rowcount, 0)
         self.assertEqual(
