@@ -16,3 +16,4 @@ source: this-main-commit
 bootstrap: verify first-admin empty-database gate, atomic role/audit batch rollback and concurrent winner
 source: this-main-commit
 admin-detail-race: verify the exact Worker global detail-permission query denies revoked and disabled administrators
+admin-detail-permission: include revoked_by actor in audit-triggered revocation regression
