@@ -20,7 +20,7 @@
 ## 当前执行状态（2026-12-25，优先于下方历史记录）
 
 - **主线与最新测试基线：** 仅在 `main` 开发；当前产品/测试提交为 `3507536cb592ea55fa2dee5eceb94f8b17b2abd4`。本次只改本地 HTTP smoke 与验收文档，没有修改 Rust 业务逻辑、生产 API、D1 migration 或 Cloudflare 远程资源。
-- **Product Worker 当前复验：** Run `51721299824` 正在验证 SHA `3507536`。最近一次状态为 40 步执行序列中前 6 步成功：Rustfmt、正式 Worker Wasm build、Wasm Clippy 已通过；第 7 步正在安装 `cargo-audit`，尚未进入 npm audit、备份恢复、Topcoat artifact、Chromium 和 D1/migration 专项。未全量成功前不关闭验收项。
+- **Product Worker 当前复验：** Run `51721299824` 正在验证 SHA `3507536`。最近一次状态为 41 步执行序列中前 18 步成功：Rustfmt、正式 Worker Wasm build、Wasm Clippy 已通过；第 19 步正在执行真实 Age + Wrangler 本地 D1 备份/恢复往返；RustSec audit、锁定 npm 安装/audit 和真实 Age 隔离恢复已通过，Topcoat artifact、Chromium 和后续 D1/migration 专项仍待执行。未全量成功前不关闭验收项。
 - **本轮新增安全测试：** `auth-http-security-smoke.mjs` 增加动态 API 401/403 错误响应矩阵（Session、管理员目录、任务详情、跨站通知写入、同源未认证通知写入），逐项检查精确 `Cache-Control: no-store`、六项安全响应头、无 `Set-Cookie` 和无临时 Secret/合成密码回显。
 - **请求体大小门禁：** 当前 Worker app 对 `/api/auth`、`/api/admin/users`、`/api/manager/users` 分别设置 path-scoped 8 KiB BodyLimit。新增 8192/8193 字节 HTTP 边界：边界请求预期进入匿名认证并返回 401，超限请求返回 413；`/api/notifications/read` 的 8193 字节请求预期进入认证层返回 401，验证普通业务路由未被误套身份路由限制。上述响应同时检查安全头/no-store 与敏感信息不回显，等待 Run `51721299824` 实测。
 - **先前验收证据：** Product Worker Run `51713682995`（SHA `82f8795`）完整通过 42 个执行步骤（含 setup/post/cleanup），覆盖此前 Worker、Chromium、D1、备份恢复、组织/账号专项及 100 用户 × 4 只读 API 本地并发测试；Run `51716632704`（SHA `0e95467`）再次全量通过 Bootstrap HMAC 与可信来源测试。这些是各自 SHA 的历史通过证据，不能替代本轮新增测试。
