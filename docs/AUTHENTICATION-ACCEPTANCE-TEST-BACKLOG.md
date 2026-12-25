@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
-> 更新日期：2026-12-24
-> 状态：认证与账号 API/UI 已完成一轮 Core + Worker 集中验收；生产密码 KDF 仍 fail-closed。剩余未测项和 KDF/产品决策阻塞继续逐条维护。
+> 更新日期：2026-12-25
+> 状态：认证与账号 API/UI 已完成一轮 Core + Worker 集中验收；Bootstrap D1 Batch 原子性/并发回归已由 Core 实测通过；最新 Worker 安全响应与目录竞态回归仍在验收中。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -37,6 +37,7 @@
 - [ ] `/setup` 页面不构成公开注册：无 Secret 无法创建账号；成功后一次性密码只显示一次且可复制。
 - [ ] 首个管理员登录后只能进入改密流程；首次改密后可访问 BusinessApi，旧 Session 撤销。
 - [ ] 初始化成功后按运维手册删除 `AUTH_BOOTSTRAP_TOKEN` Worker Secret；KDF Gate 未关闭前此流程必须返回 503 且不得写库。
+- [x] D1 Bootstrap Repository 原子批次/并发回归：直接提取正式 Rust 仓储 SQL 并应用全部正式 migration，覆盖空库创建、既有普通用户阻止接管、重复执行无第二组记录、角色写入失败回滚、审计写入失败回滚及两个并发初始化只有一个成功。Product Core Run `51704561156`（SHA `81a19545b20ac53abb255012469fe75e7e3aaccc`）实际通过 6/6 项；此证据仅覆盖 SQLite/D1 SQL 语义，不覆盖 HTTP Secret/HMAC 或真实凭据签发。
 
 ### AUTH-LOGIN：真实登录与 Session 签发
 
@@ -140,6 +141,7 @@
 
 | 批次 | 代码 SHA | CI / Run | 覆盖范围 | 结果 | 关闭提交 |
 |---|---|---|---|---|---|
+| Bootstrap D1 Repository 原子性/并发回归 | `81a19545b20ac53abb255012469fe75e7e3aaccc` | Product Core `51704561156` | 正式 Rust 仓储 SQL、全量正式 migrations、空库/已有用户/重复调用、角色失败回滚、审计失败回滚、并发唯一胜出 | **6/6 项通过**；不覆盖 HTTP Secret/HMAC 和生产 KDF | `81a1954` |
 | Product Core 最新主线验收 | `45012816d0362915db6d16bed9f7247e9d89a608` | Product Core `51568058982` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations（含 manager detail scope 8 项测试） | **全量通过，13/13 步骤成功；迁移测试 140 项通过** | `4501281` |
 | Product Worker 认证/账号集中验收 | `722715d624440ba2cc92fa30fff8815abec7fc72` | Product Worker `51570030067` | Rustfmt、Wasm/Clippy、Rust/npm audit、Age 加密备份恢复、Topcoat build、SSR/Chromium、账号/权限 D1、fresh D1 migrations/ledger | **全量通过，40/40 主验收步骤成功；Chromium 与 fresh D1 migration ledger 通过** | `722715d` |
 | BLK-036 登录应用层错误边界回归 | `45012816d0362915db6d16bed9f7247e9d89a608` | Product Core `51568058982` + Worker `51570030067` | 空白用户名/损坏哈希 dummy verification、Session Conflict/Unavailable 分类；Worker Wasm、Chromium、D1 migrations/ledger | **实现边界和 Worker 运行时验收通过；BLK-036 已关闭**（不解除 KDF Gate） | `4501281` / `722715d` |
