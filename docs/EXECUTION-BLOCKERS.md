@@ -15,22 +15,27 @@
 ## 当前卡点
 
 当前仍需集中跟踪的产品/安全决策：
-- **BLK-001/013**：Workers Free 生产 KDF 真实 CPU/内存/并发验证；正式凭据操作保持 fail closed。
-- **BLK-035**：账号归档生命周期与关系撤销策略；推荐方案 A。
-- **BLK-016**：公司业务时区与趋势统计窗口；仅阻塞时间趋势/逾期类指标。
-- **BLK-037**：正式 Worker Session 原地轮换与多标签页并发 Cookie 语义；推荐 V1 固定 30 天绝对有效期、不做原地轮换。
+- BLK-001/013：Workers Free 生产 KDF 真实 CPU/内存/并发验证；正式凭据操作保持 fail closed。这仍是当前认证安全门禁。
+- BLK-005：真实远程部署、公网入口、远程 D1 和付费资源操作，继续按准确 commit/资源/动作逐次授权。
+- BLK-031：生产备份介质、Time Travel、远程恢复与容量验收仍未完成，不属于待定产品规则。
 
-上述卡点不阻塞其他无依赖功能继续开发；具体方案、影响和退出条件见各自条目。
+2026-12-25 已确认并冻结的产品规则：
+- BLK-035 采用方案 A：账号先禁用再终态归档；归档原子撤销 Session、团队/项目成员关系、Team/Project Scope 角色及该用户双向代理授权；保留任务/审计和汇报历史；先调整仍在职直属下级；不得归档最后一名有效系统管理员；归档不可恢复。
+- BLK-037 采用方案 B：Session 固定 30 天绝对有效期，不滑动续期、不做原地轮换；到期重新登录。
+- BLK-016 采用推荐口径：业务时区 Asia/Shanghai、当地零点日期边界、周一起始、默认最近 30 天、快捷 7/30/90 天、最大 365 天、时间区间左闭右开。
 
-## 2026-12-25 最新本地 CI 验收校准
+决策状态与实施状态分开维护：上述三项不再等待用户选择，但代码、迁移、测试和验收仍须完成。
 
-- Product Core Run `51727066674` 对 SHA `1b9b32d86f382954a75da9477c176d3928049a1a` 全量通过 13/13：Rustfmt、Workspace Tests、Clippy、RustSec audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations。
-- Product Worker Run `51727069526` 对同一 SHA 全量成功：43/43 执行步骤全部通过，0 项失败。除既有 Wasm/Clippy、Rust/npm audit、Age/Wrangler 本地 D1 备份恢复、Topcoat/Chromium、组织/账号/Session D1、100 用户 × 4 API 本地并发、fresh migrations/ledger 外，新增 Step 7 `cargo test --locked --lib`，实际运行 Worker crate 原生测试 34/34 通过。
-- 原生单测覆盖 `account_repository::tests`、`admin_bootstrap_repository::tests` 和统计 CSV 百分比格式测试；对应 AccountCreation/Bootstrap application tests 由 Product Core Workspace Tests 执行通过。原先根 Workspace 排除 Worker crate 导致这些仓储测试仅被 Clippy 编译、不被执行的问题已通过专用 Worker native test step 解决。
-- Worker Step 24 明确输出动态 HTTP 安全 smoke 成功标记：Bootstrap HMAC、可信登录来源、401/403 no-store/安全头、8 KiB scoped BodyLimit 和普通业务 API 隔离；另有缺失/过短限流 Secret 返回 503 且无 Cookie/凭据输出的独立标记。账号创建/Bootstrap D1、组织资源回滚、Session/权限专项与全部 migrations/ledger 均通过。
-- 本轮测试仅使用本地 Wrangler、隔离 D1 和合成数据；不构成生产 KDF、Workers Free CPU/内存/并发、生产 D1、异地灾备、部署、公网开放或员工 UAT 证据。
-- **不变的开放项：** BLK-001/013 真实 Workers Free KDF CPU/内存/并发与算法审批；BLK-016 公司业务时区/统计窗口；BLK-035 账号归档策略；BLK-037 Session 轮换语义；BLK-031 生产容量、独立密文介质与远程恢复。远程 D1、部署、公网入口、付费资源仍须单次授权。
+## 2026-12-25 最新本地 CI 验收校准与产品决策确认
 
+- 当前 main HEAD：e530c13ca5b5621af86ebae2e6689ba4af1bdf1d。该提交仅扩展认证 HTTP Smoke 和 Worker CI 触发标记，没有修改 Rust/SQL 产品源码。
+- Product Core Run 51727066674 对产品 Rust/SQL 基线 SHA 1b9b32d86f382954a75da9477c176d3928049a1a 全量通过 13/13；该 SHA 之后至当前 HEAD 未修改 Rust/SQL 产品源码，因此该结果覆盖当前产品 Rust/SQL 源码，但不是对精确 HEAD e530c13 执行的 Core 检查。
+- Product Worker Run 51729259851 对精确 SHA e530c13ca5b5621af86ebae2e6689ba4af1bdf1d 全量通过 43/43 步骤，0 项失败，覆盖 Wasm/Clippy、Rust/npm audit、锁定 npm 安装、本地 Age + Wrangler D1 备份恢复、Topcoat artifact、SSR/Chromium、账号/组织/Session D1、100 用户 × 4 API 本地并发、fresh migrations 与 ledger。
+- Worker 原生 cargo test --locked --lib 实际执行 34/34 通过；Product Core 13/13 通过。
+- HTTP 安全 Smoke 代表性覆盖 23 个动态 API 和 8 个动态页面的匿名响应矩阵，并验证 no-store、安全响应头及不泄露 Cookie/Secret/合成密码；不代表所有路径、CDN 和一次性凭据流程均已完成验收。
+- 本轮仅使用本地 Wrangler、隔离 D1 和合成数据；不构成生产 KDF、Workers Free CPU/内存/并发、生产 D1、异地灾备、部署、公网开放或员工 UAT 证据。
+- 未关闭的主要技术/发布门禁：BLK-001/013 真实 Workers Free KDF CPU/内存/并发与算法审批；BLK-004 真实员工认证闭环仍受 KDF Gate 阻断；BLK-031 生产备份介质、Time Travel/远程恢复与容量验收。远程 D1、部署、公网入口、付费资源仍须单次授权。
+- 已确认的产品决策：BLK-016（Asia/Shanghai 等统计口径）、BLK-035（方案 A 终态归档）、BLK-037（方案 B 固定 30 天 Session、不原地轮换）。三项决策已关闭，代码/迁移/测试验收仍待完成。
 
 ### BLK-001：Workers Free 密码 KDF 真实资源验证未完成
 
@@ -236,17 +241,18 @@
 - 组织管理实现下一步：新增 team_manager/team_supervisor 角色与 role:assign 权限，扩展账号创建授权上下文、D1 创建守卫和角色管理 API；验证直属汇报链与逐级授予，不能因 manager_id 自动继承权限。
 
 
-### BLK-016：统计业务时区与趋势窗口口径（延后决策，不阻塞已完成的基础统计）
+### BLK-016：统计业务时区与趋势窗口口径（决策已确认，时间敏感指标待实现）
 
-- 等级：B1（仅阻塞逾期/按时完成/周期趋势统计）
-- 阶段：P0-G
-- 现状：个人状态汇总、团队成员工作量和项目进度已接入正式 Worker API；工作台、团队和项目页面已有基础指标接入。`/reports` 已接入个人/团队/项目基础统计页面，当前实现等待最新 PR head 的 CI 验证。统计 Spec 仍未冻结公司业务时区、默认趋势周期和最大查询窗口。
-- 影响：不能正确定义“今日逾期”、按时完成日末边界、周/月趋势分桶。当前 API 不返回这些指标。
-- 可继续工作：先实现不依赖业务时区的个人状态、团队工作量和项目进度聚合页面；时间趋势与逾期指标继续等待业务时区口径冻结。
-- 方案：待用户确认公司业务时区和默认统计窗口后，补齐逾期、首次完成趋势、按时完成率和阻塞时长查询。
-- 推荐：不猜测时区；先完成无时区歧义的状态/工作量/项目进度页面。
-- 用户决策：暂不需要；到实现时间敏感指标前集中提供选项。
-
+- 等级：B1（实现/测试工作项，不再需要用户选择）
+- 个人状态、团队成员工作量、项目进度已有正式 Worker API 与基础页面；逾期、按时完成率、周期趋势及阻塞时长仍需按本条口径补齐。
+- 用户决策（2026-12-25）：采用推荐方案。
+  - 业务时区固定为 IANA Asia/Shanghai；所有事件时间戳继续以 UTC instant 存储。
+  - “今日”及日期边界按上海当地 00:00 计算；周一为自然周起始日。
+  - 默认趋势窗口最近 30 天；快捷窗口为 7/30/90 天；最大查询跨度 365 天。
+  - 统计查询统一使用左闭右开区间 [start, end)；包含结束日期的 UI 日期范围，其排他结束点为下一自然日上海 00:00，再转换为 UTC。
+  - 日/周/月 bucket 先按上海本地日历边界计算，再转换为 UTC；禁止使用 Worker 环境本地时区。
+- 验收覆盖上海当地零点前后、UTC/上海跨日、周日/周一切换、月末/年末、闰日、365 天边界、相邻窗口无重叠和分桶一致性。
+- 状态：决策已关闭；实现与独立测试待完成。
 
 ### BLK-017：直属上级变更 API 与 D1 审计验证（已解决）
 
@@ -733,13 +739,22 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 当前分支 PR #1 仍 Open + Draft，未合并、未部署。生产 KDF / Remote Dev、生产 D1、生产/异地灾备和公网开放仍未执行。
 - Migration 0017：`user:disable:all`、`user:reset_password:all` 授予 system_admin；`user:update:team`、`user:disable:team`、`user:reset_password:team` 不授予任何团队角色。经理/主管/组长的账号修改、禁用和重置仍默认拒绝；不能从创建直属下级权限推导这些权限。
 
-### BLK-035：账号归档生命周期与关系撤销策略待决策
+### BLK-035：账号归档生命周期与关系撤销策略（决策已确认，功能待实现）
 
-- 现状：users.status 已包含 `archived`；领域层禁止 archived 用户重新启用；audit_logs action 已允许 `account.archived`。但没有正式归档 API，也没有定义归档时团队/项目成员关系、Team/Project Scope 角色、代理授权、直属下级和任务历史如何处理。
-- 推荐方案 A（终态归档）：只允许先禁用再归档；原子递增 `auth_version`、撤销全部 Session、停用该用户的全部团队/项目成员关系、撤销其 Team/Project Scope 角色及代理授权；保留 manager_id、任务创建/负责人/事件和审计历史用于追溯；归档前要求管理员先为仍 active 的直属下级重新指定直属上级；不得归档最后一个 active system_admin；归档不可恢复。
-- 备选方案 B（仅账号封存）：只将用户标记 archived 并撤销 Session，保留历史成员/角色/代理行；所有授权查询必须统一排除 archived 用户。此方案改动较少，但留下大量 active 关联行，后续恢复/统计/管理边界更复杂，不推荐。
-- 需要产品确认：采用 A，还是 B。该决策只阻塞用户归档 API / UI 和相关迁移，不阻塞登录 KDF、首次改密、密码重置、账号创建等其他工作。
-
+- 等级：B1（账号生命周期实现与验收，不再需要用户选择）
+- 基础：users.status 已包含 archived；领域层禁止 archived 用户重新启用；审计 action 已允许 account.archived。正式归档 API/UI 和原子关系撤销流程仍待实现。
+- 用户决策（2026-12-25）：采用方案 A——终态归档；方案 B 不采用。
+- 冻结规则：
+  1. 仅允许先将账号置为 disabled，再执行归档；pending/active 账号不得直接归档。
+  2. 单一 D1 原子批次将用户设为 archived、递增 auth_version、撤销全部活跃 Session、终止其全部 active team_members/project_members。
+  3. 同一事务撤销该用户作为委派人或被委派人的全部 active Team/Project Scope permission_delegations；追加 delegation event 与 account.archived 审计。任一写入失败必须整体回滚。
+  4. 保留任务记录、任务负责人/创建者 ID、task_events、audit_logs 和归档用户原有 manager_id；不得物理删除或改写历史任务/审计。
+  5. 归档前若该账号仍有 active 直属下级，必须先将每个下级重新指定给有效直属上级；归档事务再次校验不存在 active direct reports。
+  6. 不得归档最后一名有效 system_admin；归档后至少仍有一名 active system_admin。
+  7. 归档不可逆，不提供 unarchive/恢复 API，不复活旧成员、角色或代理授权。
+- 权限：仅全局 system_admin 的账号生命周期管理权限可执行；请求需进行 CSRF/Origin、并发版本和当前状态复核。
+- 验收：状态前置、Session 即时失效、成员及双向代理撤销、直属下级未重分配拒绝、最后管理员保护、历史保留、任一写入失败整体回滚、重复请求边界。
+- 状态：决策已关闭；归档 Application/D1 Adapter/API/UI、必要 migration 评估和完整测试待完成。
 
 ## 2026-12-24 Session 签发数据层进展
 
@@ -862,31 +877,15 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Worker Run `51570030067`（浏览器 smoke SHA `722715d624440ba2cc92fa30fff8815abec7fc72`）40/40 主验收步骤通过，包括正式 Wasm 构建、Worker artifact、Chromium、账号相关 D1 查询、fresh D1 migrations 与 ledger。
 - 关闭范围仅是 BLK-036 定义的应用层错误语义和运行时验收。生产 KDF 选型/实测、真实登录成功流程、首次改密和管理员重置的明文凭据签发仍受 BLK-001/013 门禁约束。
 
-### BLK-037：正式 Worker Session 轮换语义与并发 Cookie 竞争
+### BLK-037：正式 Worker Session 生命周期（方案已确认，V1 不做原地轮换）
 
-- 等级：B1（认证生命周期设计阻塞；不阻塞当前登录/改密/账号管理 API 接线）
-- 阶段：P0-D / AUTH-04
-- 现状：
-  - 正式 Worker 已具备高熵 Session Token 签发、仅存 TokenHash、30 天绝对过期、Session 查验、当前/批量撤销，以及凭据变更时 auth_version 递增并撤销旧 Session。
-  - 当前正式 Worker 尚无 Session rotation API，也没有空闲超时/自动续期规则。
-  - POC 曾验证旧 Token、并发轮换和撤销行为，但 POC 路由不是正式 Worker；不能把历史 POC 轮换测试当作正式 Session 实现。
-- 关键风险：多浏览器标签页可能同时使用同一个旧 Cookie 请求轮换。若先创建新 Cookie 再做 D1 CAS，失败响应可能覆盖/清理另一个标签页已成功写入的 Cookie；若保留旧 Session 又可能形成多个并行有效 Token。必须先明确可线性化的并发策略，再实现。
-- 方案 A：显式轮换 + 有限 grace window
-  - 达到配置阈值（例如 Session 剩余 7 天）时创建新 TokenHash，并通过 D1 原子状态标记旧 Session 已轮换。
-  - 对并发标签页定义唯一赢家、旧 Token 宽限期、重复请求的响应/Cookie 行为及审计；需要 schema migration 和专门的 Rotation Repository。
-  - 优点：支持长时间保持登录，并控制旧 Token 暴露时间；缺点：实现复杂，必须处理并发响应乱序与宽限期重放。
-- 方案 B：V1 使用固定绝对有效期，不提供原地轮换（推荐作为当前最小安全方案）
-  - 维持 30 天绝对到期、不滑动续期；需要重新登录才会获得新 Token。
-  - 登出、禁用、改密、管理员重置继续撤销所有旧 Session；auth_version 不匹配立即拒绝。
-  - 优点：状态机简单、避免多标签页轮换 Cookie 竞争，符合内部工具的可维护性；缺点：Session 到期后用户需要重新登录。
-- 方案 C：短空闲期限 + 固定绝对期限，不原地轮换
-  - 增加 last_seen_at 的原子更新和空闲超时（例如 12 小时）并保留 30 天绝对期限；需要定义读请求更新频率、D1 写放大和并发 last_seen_at。
-  - 优点：可限制长时间遗留的 Session；缺点：几乎所有请求都增加写操作或需节流，D1 Free 配额与一致性成本更高。
-- 推荐：在没有额外业务要求前，V1 采用方案 B；将“轮换”视为登录重新认证时签发新 Token，而不做同一浏览器 Cookie 的静默原地替换。若需要长时间免登录或空闲超时，再进入方案 A/C。
-- 用户需要决策：是否接受 V1 固定 30 天绝对有效期、无原地轮换（方案 B）。在决策前，不新增 rotate route，不伪造“轮换已完成”。
-- 当前不阻塞：登录应用服务、Session 查询/登出、密码变更、账号创建/重置、账号详情和其他任务/组织功能继续开发。
-- 相关集中测试项：`docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 的 AUTH-LOGIN Session 生命周期矩阵；决策后补充相应的并发旋转/到期/撤销验收。
-
+- 等级：B1（Session 固定期限验收；不再是产品决策阻塞）
+- 正式 Worker 已具备高熵 Session Token 签发、仅存 TokenHash、30 天绝对过期、Session 查验及撤销；当前没有原地 rotation API。
+- 用户决策（2026-12-25）：采用方案 B。V1 固定 30 天绝对有效期，无空闲超时、无滑动续期、无原地 Token/Cookie 轮换。
+- Session 到期后要求重新登录并签发新 Session；重新登录属于新认证，不是旧 Session 的静默轮换。
+- 登出、账号禁用/归档、密码变更和管理员重置必须撤销相关旧 Session；auth_version 不匹配或 expires_at_ms <= now 时拒绝。
+- 不新增 rotate/refresh route，不实现 last_seen_at 写放大；多标签页无需参与轮换竞争协议。
+- 状态：决策已关闭；需核对签发期限与过期边界测试，确保正式 Worker 行为与方案 B 一致。
 
 ## 2026-12-25 Bootstrap HMAC 与可信登录来源 HTTP 回归通过
 

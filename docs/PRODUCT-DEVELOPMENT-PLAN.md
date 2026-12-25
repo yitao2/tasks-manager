@@ -19,16 +19,16 @@
 
 ## 当前执行状态（2026-12-25，优先于下方历史记录）
 
-- **主线与最新测试基线：** 仅在 `main` 开发；当前产品/测试 SHA 为 `1b9b32d86f382954a75da9477c176d3928049a1a`。本轮补齐账号创建/首个管理员 Bootstrap 字段边界测试、D1 仓储错误分类，并为 Worker crate 增加原生单测执行门禁；未修改生产 KDF、远程 Cloudflare 资源或数据库 migration。
-- **Product Core：** Run `51727066674` 对 SHA `1b9b32d` 全量通过 13/13：Rustfmt、Workspace Tests、Clippy、RustSec audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations。
-- **Product Worker：** Run `51727069526` 对同一 SHA 全量通过 43/43 步骤，0 失败。覆盖 Worker Wasm/Clippy、Rust/npm audit、锁定 npm 安装、Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、认证/账号/组织/Session D1 专项、100 用户 × 4 API 本地并发、fresh D1 migrations 与 ledger。
+- **主线与最新测试基线：** 仅在 main 开发；当前 HEAD 为 e530c13ca5b5621af86ebae2e6689ba4af1bdf1d。该提交仅扩展认证 HTTP Smoke 和 Worker CI 触发标记，没有修改 Rust/SQL 产品源码；当前产品 Rust/SQL 测试基线仍是 1b9b32d86f382954a75da9477c176d3928049a1a。
+- **Product Core：** Run 51727066674 对未变更的产品 Rust/SQL 基线 1b9b32d 全量通过 13/13；该结果覆盖当前产品 Rust/SQL 源码，但不是对精确 HEAD e530c13 运行的 Core 检查。
+- **Product Worker：** Run 51729259851 对精确 HEAD e530c13 全量通过 43/43 步骤，0 失败，覆盖 Worker Wasm/Clippy、Rust/npm audit、锁定 npm 安装、本地 D1 备份恢复、Topcoat/SSR/Chromium、认证/账号/组织/Session D1、100 用户 × 4 API 本地并发和 fresh migrations/ledger。
 - **Worker 原生单测门禁：** `.github/workflows/worker-product-check.yml` 已增加 `cargo test --locked --lib`，解决根 Cargo workspace 排除 `crates/task-worker` 导致其 `#[cfg(test)]` 未被根 Workspace Tests 执行的问题。当前 Worker Step 7 原生单测实际通过 34/34，包含 AccountRepository、BootstrapRepository 字段守卫和统计百分比 CSV 格式用例。
 - **账号创建 / Bootstrap 输入边界：** AccountCreationService 在凭据签发前拒绝无效用户名、Unicode lowercase 扩展超限、显示名/邮箱边界和控制字符；D1 AccountRepository 二次校验后通过 `InvalidInput` 映射为 `InvalidIdentifier`。Bootstrap Application 验证非法输入不读取数据库/不调用凭据签发器，D1 Repository 纯校验覆盖 normalized username 和字段边界。
 - **HTTP 安全矩阵：** Step 24 再次通过动态 API 401/403 no-store/六项安全响应头、无 Cookie/Secret 回显、path-scoped 8 KiB 请求体边界、普通通知路由范围隔离、Bootstrap HMAC 与可信来源验证，以及登录限流 Secret 缺失/过短时 fail closed。
 - **M5 文档：** 管理员操作手册、员工快速上手、FAQ/事故 Runbook 和内部试用计划仍为验收/准备草稿，未经过生产操作演练或真实员工 UAT；当前不能用于真实员工账号发放。
 - **KDF / 正式认证：** `WorkerKdfGate` 继续 fail closed；真实密码验证、登录成功、初始凭据签发、改密和重置不可用。Workers Free 真实 CPU/内存/并发测量及算法审批未完成；不得用本地耗时、Wasm 编译或 Wrangler local smoke 替代。
-- **待决策与独立发布门禁：** BLK-016 公司业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 期限与轮换语义仍待决策；BLK-031 生产容量、独立备份介质、Time Travel/远程恢复未完成。远程 KDF、远程 D1、Cloudflare 部署、公网入口和付费资源操作仍需针对准确 commit/资源/动作的单次明确授权。
-- **下一步：** 继续扩展认证敏感动态路由的 no-store/Origin 验收，推进不依赖 BLK-001/013、016、035、037 的剩余任务/组织/账号交付项，并完善 M5 隔离 UAT 准备。未实测项目继续保留待测；任何本地 CI 通过都不等于生产可用。
+- **已确认产品决策：** BLK-035 采用终态归档方案 A；BLK-037 采用固定 30 天绝对期限、不滑动续期、不原地轮换方案 B；BLK-016 冻结为 Asia/Shanghai、上海当地零点、周一起始、默认 30 天趋势、7/30/90 天快捷、365 天最大跨度、左闭右开区间。三项不再等待用户决策，具体实现与测试仍待完成。
+- **下一步：** 按已冻结规则推进账号终态归档 API/D1 原子事务与验收、Session 固定期限边界测试、业务时区统计查询及趋势/逾期指标；并继续 KDF 门禁之外的认证安全、权限边界、M5 运维文档和隔离 UAT 准备。
 
 
 ---

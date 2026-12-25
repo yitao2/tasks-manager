@@ -122,7 +122,7 @@
 - `pending`：账号已创建，等待首次登录/修改初始密码。
 - `active`：正常使用。
 - `disabled`：已禁用，不能登录，所有现有会话即时失效。
-- `archived`：已归档，保留历史关联，不可登录。
+- `archived`：已归档，不可登录且不可恢复；终止当前成员关系与授权，但保留任务、审计及汇报历史。
 
 创建账号流程：
 1. 操作者通过认证中间件取得服务端身份。
@@ -366,3 +366,19 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 ### 管理员详情权限重查
 
 `GET /api/admin/users/{user_id}` 在前置权限检查后，读取目标账号的 SELECT 还需重新检查 active system_admin 和全局 `user:read:all`，避免权限变更竞争窗口。团队管理者详情则在目标账号 SELECT 中重复检查 team membership、直属上级和团队读取权限。
+
+## 2026-12-25 账号终态归档规则（用户确认 BLK-035 方案 A）
+
+archived 是不可逆终态，不等同于禁用，也不保留任何可重新生效的当前组织授权。
+
+1. 账号必须先为 disabled；pending/active 账号直接归档必须拒绝。
+2. 归档使用单一 D1 Batch 原子提交：设置 status=archived、递增 auth_version、撤销所有活跃 Session、结束该用户全部 active team_members/project_members。
+3. 同一 Batch 撤销该用户作为 delegator 或 delegatee 的全部 active permission_delegations，并追加对应不可变 delegation events 和 account.archived audit。审计或任一关系撤销失败时整批回滚。
+4. 撤销该用户全部 Team/Project Scope 的 active user_roles；不得保留可在未来自动复活的有效角色。
+5. 必须先为该账号仍 active 的直属下级重新指定有效直属上级；归档仓储再次验证不存在 active direct reports，防止检查与写入之间的竞态。
+6. 不得归档最后一名 active system_admin；归档完成后至少保留一名 active system_admin。
+7. 保留任务、task_events、audit_logs、任务创建者/负责人 ID、原有 manager_id 等历史事实；不删除或改写历史业务数据。
+8. 不提供归档撤销/恢复 API。误归档只能经独立、受审计的数据修复流程处理。
+9. 管理页面需区分 disabled 与 archived；归档后用户不能登录，不能作为成员、角色持有人或代理关系任一方重新参与授权。
+
+最低测试矩阵：状态前置与并发冲突；Session 全部失效；团队/项目成员关系终止；双向代理授权撤销和事件；直属下级未迁移拒绝；最后管理员保护；任务和审计历史保持；中途审计/关系写入故障时原子回滚。
