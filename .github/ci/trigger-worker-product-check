@@ -36,3 +36,4 @@ load-smoke: run 100 synthetic users x 4 authenticated read-only APIs against the
 admin-detail-scope-test-fixture: rerun the corrected administrator detail permission scope regression
 load-smoke-membership-audit: seed the 100 synthetic team memberships with joined_by so migration audit triggers are exercised
 admin-detail-scope: rerun corrected exact team/global scope isolation regression
+ci: 验收 Bootstrap 未授权响应与凭据脱敏边界
