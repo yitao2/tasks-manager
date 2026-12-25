@@ -853,10 +853,17 @@ fn render_page(
                                                 <option value="30" selected="selected">"最近 30 天"</option>
                                                 <option value="90">"最近 90 天"</option>
                                             </select>
+                                            <label for="reports-trend-granularity">"趋势粒度"</label>
+                                            <select id="reports-trend-granularity">
+                                                <option value="day" selected="selected">"按日"</option>
+                                                <option value="week">"按周"</option>
+                                                <option value="month">"按月"</option>
+                                            </select>
                                         </div>
                                     </div>
                                     <p id="reports-personal-time-window" class="directory-hint"></p>
                                     <div id="reports-personal-time-summary" class="metric-grid"></div>
+                                    <div id="reports-personal-time-trend" class="reports-grid"></div>
                                 </section>
                                 <section class="reports-section">
                                     <div class="reports-heading-row">

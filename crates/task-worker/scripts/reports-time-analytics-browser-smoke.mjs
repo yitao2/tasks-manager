@@ -39,6 +39,7 @@ try {
     const url = new URL(response.url());
     return url.pathname === "/api/analytics/personal/time"
       && url.searchParams.get("days") === "30"
+      && url.searchParams.get("granularity") === "day"
       && response.request().method() === "GET";
   });
   const pageResponse = await page.goto(new URL("/reports", baseUrl).href, {
@@ -56,6 +57,9 @@ try {
   assert.equal(initialBody.window.span_days, 30, "默认统计窗口必须包含最近 30 个上海自然日");
   assert.match(initialBody.window.start_date, /^\d{4}-\d{2}-\d{2}$/);
   assert.match(initialBody.window.end_date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(initialBody.trend.length, 30, "每日趋势必须包含窗口内全部 30 个上海自然日");
+  assert.ok(initialBody.trend.every((bucket) => bucket.granularity === "day"));
+  assert.equal(initialBody.trend[0].bucket_start, initialBody.window.start_date);
   for (const field of [
     "overdue_task_count",
     "created_task_count",
@@ -96,12 +100,13 @@ try {
       scopeAnalyticsRequests.some((requestUrl) => {
         const url = new URL(requestUrl);
         return url.pathname === `/api/teams/${teamId}/analytics/time`
-          && url.searchParams.get("days") === "30";
+          && url.searchParams.get("days") === "30"
+          && url.searchParams.get("granularity") === "day";
       }),
       "报表页面必须加载所选默认窗口的团队时间统计",
     );
     const response = await context.request.get(
-      new URL(`/api/teams/${teamId}/analytics/time?days=30`, baseUrl).href,
+      new URL(`/api/teams/${teamId}/analytics/time?days=30&granularity=day`, baseUrl).href,
     );
     assert.equal(response.status(), 200, "团队时间统计 API 必须成功");
     assert.equal(response.headers()["cache-control"], "no-store");
@@ -110,6 +115,7 @@ try {
     assert.equal(body.window.span_days, 30);
     assert.ok(Number.isSafeInteger(body.summary.overdue_task_count));
     assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
+    assert.ok(body.trend.length > 0 && body.trend.every((bucket) => bucket.granularity === "day"));
   }
 
   if (projects.length > 0) {
@@ -121,12 +127,13 @@ try {
       scopeAnalyticsRequests.some((requestUrl) => {
         const url = new URL(requestUrl);
         return url.pathname === `/api/projects/${projectId}/analytics/time`
-          && url.searchParams.get("days") === "30";
+          && url.searchParams.get("days") === "30"
+          && url.searchParams.get("granularity") === "day";
       }),
       "报表页面必须加载所选默认窗口的项目时间统计",
     );
     const response = await context.request.get(
-      new URL(`/api/projects/${projectId}/analytics/time?days=30`, baseUrl).href,
+      new URL(`/api/projects/${projectId}/analytics/time?days=30&granularity=day`, baseUrl).href,
     );
     assert.equal(response.status(), 200, "项目时间统计 API 必须成功");
     assert.equal(response.headers()["cache-control"], "no-store");
@@ -135,6 +142,7 @@ try {
     assert.equal(body.window.span_days, 30);
     assert.ok(Number.isSafeInteger(body.summary.overdue_task_count));
     assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
+    assert.ok(body.trend.length > 0 && body.trend.every((bucket) => bucket.granularity === "day"));
   }
 
   const periodSelect = page.locator("#reports-personal-window");
@@ -170,6 +178,49 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("#reports-personal-time-window")?.textContent?.includes("7 个上海自然日"),
   );
+
+  const granularitySelect = page.locator("#reports-trend-granularity");
+  assert.deepEqual(await granularitySelect.locator("option").evaluateAll(
+    (options) => options.map((option) => option.value),
+  ), ["day", "week", "month"], "趋势粒度必须提供日/周/月");
+  const weeklyAnalyticsPromise = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/analytics/personal/time"
+      && url.searchParams.get("days") === "7"
+      && url.searchParams.get("granularity") === "week"
+      && response.request().method() === "GET";
+  });
+  await granularitySelect.selectOption("week");
+  const weeklyResponse = await weeklyAnalyticsPromise;
+  assert.equal(weeklyResponse.status(), 200, "周趋势 API 必须成功");
+  const weeklyBody = await weeklyResponse.json();
+  assert.ok(weeklyBody.trend.length > 0);
+  assert.ok(weeklyBody.trend.every((bucket) => bucket.granularity === "week"));
+  assert.ok(weeklyBody.trend.every((bucket) =>
+    new Date(`${bucket.bucket_start}T00:00:00Z`).getUTCDay() === 1,
+  ), "周趋势必须以周一作为桶起始日");
+
+  const monthlyAnalyticsPromise = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/analytics/personal/time"
+      && url.searchParams.get("days") === "7"
+      && url.searchParams.get("granularity") === "month"
+      && response.request().method() === "GET";
+  });
+  await granularitySelect.selectOption("month");
+  const monthlyResponse = await monthlyAnalyticsPromise;
+  assert.equal(monthlyResponse.status(), 200, "月趋势 API 必须成功");
+  const monthlyBody = await monthlyResponse.json();
+  assert.ok(monthlyBody.trend.length > 0);
+  assert.ok(monthlyBody.trend.every((bucket) => bucket.granularity === "month"));
+  assert.ok(monthlyBody.trend.every((bucket) => bucket.bucket_start.endsWith("-01")),
+    "月趋势必须使用自然月第一天作为桶起始日");
+
+  const invalidGranularityResponse = await context.request.get(
+    new URL("/api/analytics/personal/time?days=7&granularity=quarter", baseUrl).href,
+  );
+  assert.equal(invalidGranularityResponse.status(), 400,
+    "未知趋势粒度必须返回 400，而不是静默降级");
   assert.deepEqual(pageErrors, [], "统计页面不应产生未处理的 JavaScript 异常");
 
   await context.close();

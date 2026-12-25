@@ -2573,8 +2573,10 @@ if (reportsRoot) {
   const reportsMessage = document.querySelector("#reports-message");
   const personalContainer = document.querySelector("#reports-personal-summary");
   const personalTimeContainer = document.querySelector("#reports-personal-time-summary");
+  const personalTrendContainer = document.querySelector("#reports-personal-time-trend");
   const personalTimeWindowLabel = document.querySelector("#reports-personal-time-window");
   const personalWindowSelect = document.querySelector("#reports-personal-window");
+  const trendGranularitySelect = document.querySelector("#reports-trend-granularity");
   const teamContainer = document.querySelector("#reports-team-summary");
   const projectContainer = document.querySelector("#reports-project-summary");
   const personalCsvButton = document.querySelector("#reports-personal-csv");
@@ -2619,6 +2621,7 @@ if (reportsRoot) {
     beginCsvDownload("/api/analytics/personal.csv");
   });
   personalWindowSelect?.addEventListener("change", () => void loadReports());
+  trendGranularitySelect?.addEventListener("change", () => void loadReports());
   teamCsvScope?.addEventListener("change", () => {
     if (teamCsvButton) teamCsvButton.disabled = !teamCsvScope.value;
   });
@@ -2724,6 +2727,15 @@ if (reportsRoot) {
     return hours > 0 ? `${hours} 小时 ${minutes} 分钟` : `${minutes} 分钟`;
   }
 
+  function reportTrendRows(trend) {
+    return (Array.isArray(trend) ? trend : []).map((bucket) => [
+      bucket.bucket_start,
+      bucket.created_task_count,
+      bucket.first_completed_task_count,
+      bucket.repeated_completed_task_count,
+    ]);
+  }
+
   function reportTemporalRows(summary) {
     return [
       ["当前逾期", summary.overdue_task_count],
@@ -2751,14 +2763,17 @@ if (reportsRoot) {
     reportsMessage.dataset.state = "info";
     personalContainer.replaceChildren();
     personalTimeContainer?.replaceChildren();
+    personalTrendContainer?.replaceChildren();
     if (personalTimeWindowLabel) personalTimeWindowLabel.textContent = "";
     teamContainer.replaceChildren();
     projectContainer.replaceChildren();
 
     const selectedDays = personalWindowSelect?.value || "30";
+    const selectedGranularity = trendGranularitySelect?.value || "day";
+    const timeWindowQuery = `days=${encodeURIComponent(selectedDays)}&granularity=${encodeURIComponent(selectedGranularity)}`;
     const [personalOutcome, personalTimeOutcome, teamsOutcome, projectsOutcome] = await Promise.allSettled([
       requestDirectoryJson("/api/analytics/personal"),
-      requestDirectoryJson(`/api/analytics/personal/time?days=${encodeURIComponent(selectedDays)}`),
+      requestDirectoryJson(`/api/analytics/personal/time?${timeWindowQuery}`),
       requestDirectoryJson("/api/teams"),
       requestDirectoryJson("/api/projects"),
     ]);
@@ -2792,8 +2807,9 @@ if (reportsRoot) {
       && personalTimeContainer) {
       const temporal = personalTimeOutcome.value.summary;
       const window = personalTimeOutcome.value.window;
+      const granularityLabels = { day: "按日", week: "按周（周一起始）", month: "按月" };
       personalTimeWindowLabel.textContent =
-        `统计窗口：${window.start_date} 至 ${window.end_date}（${window.span_days} 个上海自然日）`;
+        `统计窗口：${window.start_date} 至 ${window.end_date}（${window.span_days} 个上海自然日，${granularityLabels[selectedGranularity] || selectedGranularity}）`;
       personalTimeContainer.replaceChildren(
         reportMetric("当前逾期", temporal.overdue_task_count),
         reportMetric("窗口新增任务", temporal.created_task_count),
@@ -2811,6 +2827,10 @@ if (reportsRoot) {
         ),
         reportMetric("累计阻塞时长", reportDuration(temporal.blocked_duration_ms)),
       );
+      personalTrendContainer?.replaceChildren(reportTable(
+        ["周期开始", "新增任务", "首次完成", "重复完成"],
+        reportTrendRows(personalTimeOutcome.value.trend),
+      ));
     } else {
       hasErrors = true;
       const reason = personalTimeOutcome.status === "rejected"
@@ -2836,7 +2856,7 @@ if (reportsRoot) {
           ),
         }))),
         Promise.allSettled(teams.map((team) => requestDirectoryJson(
-          `/api/teams/${encodeURIComponent(team.id)}/analytics/time?days=${encodeURIComponent(selectedDays)}`,
+          `/api/teams/${encodeURIComponent(team.id)}/analytics/time?${timeWindowQuery}`,
         ))),
       ]);
       if (!isCurrent()) return;
@@ -2877,6 +2897,10 @@ if (reportsRoot) {
             `时间窗口：${timeOutcome.value.window.start_date} 至 ${timeOutcome.value.window.end_date}（上海自然日）`;
           card.append(timeWindow);
           card.append(reportTable(["团队时间指标", "数值"], reportTemporalRows(timeOutcome.value.summary)));
+          card.append(reportTable(
+            ["周期开始", "新增任务", "首次完成", "重复完成"],
+            reportTrendRows(timeOutcome.value.trend),
+          ));
         } else {
           hasErrors = true;
           const timeError = document.createElement("p");
@@ -2934,7 +2958,7 @@ if (reportsRoot) {
           ),
         }))),
         Promise.allSettled(projects.map((project) => requestDirectoryJson(
-          `/api/projects/${encodeURIComponent(project.id)}/analytics/time?days=${encodeURIComponent(selectedDays)}`,
+          `/api/projects/${encodeURIComponent(project.id)}/analytics/time?${timeWindowQuery}`,
         ))),
       ]);
       if (!isCurrent()) return;
@@ -2990,6 +3014,10 @@ if (reportsRoot) {
             `时间窗口：${timeOutcome.value.window.start_date} 至 ${timeOutcome.value.window.end_date}（上海自然日）`;
           card.append(timeWindow);
           card.append(reportTable(["项目时间指标", "数值"], reportTemporalRows(timeOutcome.value.summary)));
+          card.append(reportTable(
+            ["周期开始", "新增任务", "首次完成", "重复完成"],
+            reportTrendRows(timeOutcome.value.trend),
+          ));
         } else {
           hasErrors = true;
           const timeError = document.createElement("p");
