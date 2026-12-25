@@ -67,20 +67,16 @@
 - 方案 B：如缺失，由用户在 GitHub Secrets 页面自行添加；不得在聊天中粘贴凭据。
 - 推荐：先检查存在性；只有远程部署被明确批准时才补齐。
 
-### BLK-004：当前 POC 模拟身份 Session 路由不能用于生产
+### BLK-004：POC 模拟身份与正式认证运行时隔离（生产凭据操作仍受 KDF 门禁）
 
 - 等级：B0（公网发布门禁）
 - 阶段：P0-D / P0-H
-- 现状：模拟用户 ID Session 路由由独立编译期 `poc_session_tests` cfg 隔离；只有本地 CI 的构建/Clippy/Smoke 显式设置 `TEAMWORK_POC_SESSION_TESTS=1` 才编入，Phase 0 部署步骤不设置该标记。正式 Worker 已接入 D1 Session 查询/验证、当前 Session 撤销适配器、`GET /api/auth/session`、`POST /api/auth/logout`、账号禁用/启用 D1 原子仓储和管理员 API；账号状态 UI 已接入管理员目录。上述新增路由尚需最新 Worker Wasm/Clippy/Wrangler smoke 完整通过。正式 Worker 仍没有登录、Session 签发、首次改密、密码重置与账号创建路由，也没有真实认证页面。
-- 明确能力边界：Session 查询/撤销不等于 Session 签发；账号创建应用服务 + D1 仓储不等于可对外创建账号，因初始凭据签发端口仍没有生产 KDF 实现。当前没有正式的密码凭据验证器、共享登录限流或完整账号生命周期 API。
-- 影响：当前 Worker 代码仍不能作为真实用户生产系统开放；POC 模拟 Session 绝不能用于正式认证，任何登录/管理界面不得使用假用户或测试 Session。
-- 实施规格：新增 [正式 Worker 认证与账号生命周期 API Spec](AUTHENTICATION-WORKER-API-SPEC.md)，定义 login/session/logout/change-password、管理员/管理者账号创建与目录、密码重置、禁用/启用、Origin/CSRF、限流、Session 原子签发、一次性初始密码、审计和 E2E 门禁。
-- 依赖门禁：生产密码算法与参数必须先满足 BLK-001 / BLK-013 的 Workers Free CPU/内存/并发验证；没有官方 CPU 指标不能以本地墙钟耗时代替。此门禁未关闭前，不能启用生产密码验证或开放账号创建接口。
-- 可继续工作：认证 HTTP/API 接入设计、Session 签发端口与 D1 adapter 设计、无 KDF 依赖的测试结构、账号目录/状态管理设计、真实 UI 静态骨架与安全测试规划。
-- 方案：生产构建不得启用模拟 Session 测试编译开关；当前已通过 `TEAMWORK_POC_SESSION_TESTS=1` 的仅限本地 CI cfg 分离模拟身份路由，部署 job 不设置此变量。正式 Worker 已接入 logout 与管理员账号禁用/启用，但仍须先完成 KDF 与 Session 签发，再接入 login/change-password/password-reset/account-create；所有业务 API 继续统一使用服务端 Session 身份。
-- 推荐：保留编译隔离作为纵深防御，公网开关维持关闭；任何部分完成均不得标记为认证闭环。
-- 用户决策：无新增产品决策；远程 KDF、D1、部署和公网操作仍需各自单次明确授权。
-
+- 现状：POC 模拟用户 ID Session 路由由独立编译期 `poc_session_tests` cfg 隔离，仅本地 POC CI 显式设置 `TEAMWORK_POC_SESSION_TESTS=1` 时编入；正式 Worker 默认构建不得包含模拟身份路由。
+- 正式实现：登录、Session 签发/查询/登出、首次/主动改密、管理员重置、管理员/管理者账号创建、首位管理员 Bootstrap 的 API/UI 已接线；D1 Session、账号生命周期、RBAC、审计和限流适配器已有实现。当前代码与测试 SHA `90b8d7c` 的 Product Core Run `51710649767` 已 13/13 全量通过；Product Worker Run `51710652443` 前 20/41 步骤通过，剩余 SSR/Chromium 与 D1 ledger 尚待完成。
+- 明确能力边界：生产 PasswordVerifier、PasswordHashGenerator、InitialCredentialIssuer 仍使用 fail-closed `WorkerKdfGate`。因此真实登录成功、初始凭据签发、改密和重置不可用；Session API/账号创建路由接线不等于员工认证已可用。
+- 影响：不得将 POC 模拟 Session 用于生产；不得通过 mock、固定密码或降低 KDF 参数打开真实凭据操作。当前未部署、未开放公网。
+- 依赖门禁：生产 KDF 需先满足 BLK-001/013 的 Workers Free CPU/内存/并发测量与算法批准；远程测量需对准确 commit 取得单次授权。
+- 可继续工作：非 KDF 的登录限流、Session/RBAC SQL、安全响应、Origin/CSRF、目录隔离、D1 事务和本地浏览器验收继续推进；不得因 KDF 阻塞而暂停无依赖功能。
 ### BLK-005：真实远程部署/公网开放需要单独授权
 
 - 等级：B0
@@ -527,7 +523,7 @@
 
 - 等级：B1（可运维性与灾备缺口，不需要用户决策）
 - 对照：产品主计划 `/admin/settings` 要求管理员系统配置、导出和备份入口；最终验收要求 D1 导出、恢复到新库、关键关系与抽样数据一致。
-- 当前证据：正式 Worker UI 未注册 `/admin/settings`，Worker API 没有系统状态/备份 manifest/runbook 页面所需接口，也没有导入/恢复演练登记和恢复验证工具。
+- 当前实现：正式 Worker 已注册 `/admin/settings`，并提供只读 `GET /api/admin/settings/status`、`GET /api/admin/backup/status`、`GET /api/admin/backup/runbook`。页面不执行远程 D1 export/import/restore、不读取 Cloudflare Secret；未登记外部密文 manifest 时明确返回 `not_registered`。仓库已有 `backup-d1.sh`、`verify-d1-backup.sh`、`restore-d1-local.sh` 和 mock/真实 Age + Wrangler `--local` 联测。
 - 官方能力核查（2026-12-19）：Cloudflare D1 Time Travel 在 Workers Free 保留最近 7 天、可恢复到任意分钟；自动启用，不额外收费，但要求 D1 使用 production storage backend。旧 alpha backend 仍走 legacy snapshot backup。见 [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)。本仓库沿用 Wrangler，官方命令为 `wrangler d1 info <DB>`、`wrangler d1 time-travel info <DB>` 和 `wrangler d1 export <DB> --remote --output <FILE>`；导出期间会阻塞其他数据库请求。REST Export 需要 D1 Write 权限并需持续 polling；见 [D1 Import/Export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) 与 [D1 Export API](https://developers.cloudflare.com/api/d1/methods/export/)。
 - 已完成：新增 `crates/task-worker/scripts/backup-d1.sh`，拒绝 alpha backend/缺少 bookmark，先导出到受限临时目录，再加密并解密 SHA-256 校验，只有验证成功才保留密文与 manifest；拒绝把私钥或备份输出放入 Git 仓库，且在创建备份目录前拒绝把私钥放入备份输出目录。新增 `verify-d1-backup.sh`，可核对密文 SHA-256/字节数并流式解密核验明文 SHA-256，不落地明文；拒绝仓库内密文/manifest/私钥，并要求私钥与密文分离存储；manifest 必须严格匹配 12 个字段白名单，拒绝未知、重复、缺失或非规范字段。新增 `test-backup-d1.sh`，覆盖 production 成功控制流、alpha 和无 bookmark fail-closed、加密校验失败清理、独立核验器篡改检测、未知/重复 manifest 字段、manifest 落位失败时删除孤立密文、备份目录与私钥路径拒绝及文件名格式；已接入 Worker Product CI。
 - CI 证据：commit `4ab255e` 的 Product Worker Run `50453635477` 已通过正式 Worker Rustfmt、Wasm、Clippy、artifact build、mock 备份/恢复回归、真实 Wrangler 本地 D1 restore read-back、Topcoat SSR/API smoke、全量本地 migration 和 migration ledger。该 run 不属于当前 POC liveness 修复的 `48eef03` SHA。
@@ -535,7 +531,7 @@
 - 恢复边界：Time Travel restore 是破坏性原地覆盖，会取消正在执行的查询/事务；生产恢复必须在独立 CLI 维护窗口执行，事先记录当前 bookmark，由操作者/复核者确认，恢复后核对 migration ledger、身份/组织/任务/通知/审计关系。SQL 备份优先导入独立 D1 做验证；切换生产绑定、创建远程 D1、远程 migration 和部署分别需要单独授权。
 - 实施规格：`docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
 - 最新本地集成证据：Run #331（SHA `6c5dd0e`）的步骤 12/13 均成功：真实 Age identity 加密/解密与篡改/错误身份验证通过；真实 Wrangler `--local` D1 导出、Age 加密、解密并恢复到另一隔离本地 D1，比较 15 类表（fixture、users、teams、team_members、projects、project_members、user_roles、tasks、task_collaborators、task_updates、task_events、notifications、sessions、audit_logs、manager_change_events），并检查预期行数、通知收件人及 Session 哈希。Run #332 正在当前 SHA `5ec647b` 重跑全流程。生产 D1 backend、Time Travel bookmark、外部密文介质登记和远程恢复仍未执行。
-- 状态：`/admin/settings` 只读 UI、系统状态 API、备份登记状态 API 和 Runbook API 已实现。加密导出、独立核验和隔离恢复脚本已接入 CI；Run #331 已通过真实 Age + Wrangler 本地 D1 的 15 类业务数据往返恢复，但其后续 Worker SSR/browser Smoke 在登出测试时序失败，导致该 run 的全新 migration/ledger 两步跳过。最新 SHA 的 Run #332 必须完整通过，才更新当前 head 验收；生产 backend、Time Travel、外部独立介质和远程恢复仍未完成。
+- 状态：`/admin/settings` 只读 UI/API、加密导出、独立核验和本地恢复脚本均已实现。Run #331 的真实 Age + Wrangler `--local` 15 类数据往返恢复为历史证据；当前 Worker Run `51710652443` 对 SHA `90b8d7c` 已通过前 20/41 步骤，正在构建 Topcoat artifact，后续仍需 SSR/Chromium 和全量 migration/ledger，成功前不关闭当前 Worker 验收。生产 backend/Time Travel、外部独立密文介质登记和远程恢复仍未执行。
 
 ### BLK-032：我的任务列表截止日期筛选（已实现，Product Core / Worker CI 通过）
 

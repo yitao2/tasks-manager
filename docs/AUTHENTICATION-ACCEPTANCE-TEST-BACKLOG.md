@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-25
-> 状态（2026-12-25）：修复 SHA `90b8d7c` 已通过 Rustfmt handoff；当前 Product Core Run `51710649767` 与 Product Worker Run `51710652443` 正在执行。Core 的 Rustfmt/Workspace Tests/Clippy 已通过；Worker 的 Rustfmt/Wasm/Clippy 已通过；两者均在 cargo-audit 安装阶段。生产密码 KDF 仍 fail-closed。
+> 状态（2026-12-25）：Product Core Run `51710649767` 对 SHA `90b8d7c` 已全量通过（13/13）；Product Worker Run `51710652443` 对同一 SHA 已通过前 20/41 步骤、无失败，正在构建正式 Worker artifact。Origin/CSRF/no-store、Bootstrap HTTP 和账号详情竞态浏览器用例等待后续 smoke；生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -137,7 +137,8 @@
 
 - [ ] 未登录访问所有业务页面及 API；页面导航重定向不能替代服务端 401/403。
 - [ ] 已登录用户访问 /login、pending 用户访问业务页、普通用户直接访问 /change-password 的导航行为。
-- [ ] Origin/CSRF：Topcoat `OriginPolicy::new()` 默认拒绝不受信任的浏览器状态变更来源；验证跨站 POST/PATCH/DELETE、same-origin、Sec-Fetch-Site、直接导航和 WebSocket 握手。
+- [ ] Origin/CSRF（HTTP）：Topcoat `OriginPolicy::new()` 默认拒绝不受信任的浏览器状态变更来源；验证跨站 POST/PATCH/DELETE、same-origin POST、Sec-Fetch-Site、直接导航及无 Origin/Fetch Metadata 的非浏览器请求。
+- [x] WebSocket Origin 握手：V1 不适用；产品主计划 1.3 明确排除 WebSocket/SSE 实时协作，当前正式 Worker 没有 WebSocket 路由。未来若产品范围加入 WebSocket，再补握手来源矩阵；当前 HTTP 写请求 Origin/CSRF 验收仍是必测。
 - [ ] OriginPolicy 的默认例外边界：无 Origin 且无 Fetch Metadata 的非浏览器请求按 Topcoat 默认策略允许；确认认证和授权仍 fail closed，不将此行为误记为“必须有 Origin”。
 - [ ] 动态 API/HTML 均返回且仅返回符合预期的 `Cache-Control: no-store`；一次性初始密码、Session 状态和个人资料不得被浏览器/CDN 缓存；静态 Assets 仍由 `public/_headers` 策略控制。
 - [ ] 页面无 SSR 私有数据泄露；错误响应不包含内部异常、SQL、密码、Token 或 KDF 参数。
@@ -161,7 +162,7 @@
 
 | Origin 拒绝响应 Cache-Control 重复值复现 | `ce37f02df51cb0b431faa62e86c69e6769276e05` | Worker `51708573784` | Origin/CSRF 浏览器 smoke 第 23 步 | **失败已定位**：403 响应实际为 `private, no-store, no-store`；原因是业务错误响应和外层安全层重复设置。 | `90b8d7c`（修复后待验） |
 | 旧方案误用 ResponseHeaders::insert | `91722b98f98b41c63fc024f904ca54b85c472f82` | Worker `51709883348` | 正式 Worker Wasm 编译 | **失败**：Topcoat ResponseHeaders 不提供 insert；已撤销该错误实现，保留为失败历史。 | `90b8d7c` |
-| 当前 SecurityHeaders / error_response Cache-Control 收敛 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Rustfmt `51710587532`；Core `51710649767`；Worker `51710652443` | 正式错误响应 Cache-Control 唯一来源、Wasm/Chromium 精确值 | Rustfmt handoff **成功**；Core/Worker 正在执行，后续 Chromium 结果待确认。 | `90b8d7c` |
+| 当前 SecurityHeaders / error_response Cache-Control 收敛 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Rustfmt `51710587532`；Core `51710649767`；Worker `51710652443` | 正式错误响应 Cache-Control 唯一来源、Wasm/Chromium 精确值 | Rustfmt handoff **成功**；Core 13/13 **通过**；Worker 20/41 **进行中**，Chromium 精确值尚待第 23 步验证。 | `90b8d7c` |
 | Bootstrap 缺失 Secret HTTP 安全边界 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Worker `51710652443` | 无 Secret/无 Header、401/503、无初始凭据泄露、no-store | **待执行**；用例已在当前 smoke 中，不能标为通过。 | 待验证 |
 
 ## 4. 关闭规则

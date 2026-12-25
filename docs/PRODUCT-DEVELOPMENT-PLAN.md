@@ -19,22 +19,22 @@
 
 ## 当前执行状态（2026-12-25，优先于下方历史记录）
 
-- **主线和代码基线：** 日常产品开发只在 `main`。当前正式 Rust 修复 SHA 为 `90b8d7c81fcbfce8077f7173edd369172c712fcf`。该 SHA 的 Rust 修改经过 Rustfmt handoff Run `51710587532`，实际 Rustfmt 与 `cargo fmt --all -- --check` 均成功；handoff 临时补丁文件已清理。
-- **本轮修复的根因与边界：** 旧 Worker Run `51708573784` 的 API 403 响应出现 `private, no-store, no-store`。Topcoat `ResponseHeaders` 仅支持追加；原重复来源是 `audit_api::error_response` 自行写入 `private, no-store`，外层 `SecurityHeaders` 又为错误响应追加 `no-store`。当前 `90b8d7c` 恢复受支持的 `ResponseHeaders::append`，并移除共享 JSON 错误响应的冗余 Cache-Control；成功响应已有的私有缓存头不变，由安全中间件在实际响应上统一覆盖为 `no-store`。
-- **Product Core：** Run `51710649767` 针对 SHA `90b8d7c` 正在执行。Rustfmt、Workspace Tests、Clippy 已通过；目前在安装 `cargo-audit`，依赖审计和 D1/SQLite 步骤尚未结束。不得提前标记 Core 全绿。
-- **Product Worker：** Run `51710652443` 针对 SHA `90b8d7c` 正在执行。Rustfmt、正式 Worker Wasm build、Wasm Clippy 已通过；目前在安装 `cargo-audit`。之后仍需 Rust/npm 审计、Age/Wrangler 本地备份恢复、Topcoat artifact、SSR/Chromium、组织资源事务、Bootstrap/账号/Session D1 专项、fresh migrations 和 ledger。不得提前标记 Worker 全量验收。
-- **Origin / CSRF / Cache-Control：** 正式 Worker 使用 Topcoat `OriginLayer::new(OriginPolicy::new())` 默认来源策略；最外层 `SecurityHeaders` 为动态响应、404 和策略拒绝响应设置安全头与 `no-store`。静态 `/_topcoat/assets/*` 由 `public/_headers` 提供安全头，Worker Layer 跳过该静态路径。当前 smoke 覆盖同源 POST、跨站登录 POST/资料 PATCH/项目成员 DELETE、无 Origin/Fetch Metadata 非浏览器请求，以及动态响应的精确 Cache-Control 检查；本轮最终以 Run `51710652443` 的 Chromium 结果为准。
-- **认证请求体边界：** `/api/auth`、`/api/admin/users`、`/api/manager/users` 使用 8 KiB BodyLimit；smoke 覆盖超限 413、精确 8 KiB 边界和普通业务 API 不受窄范围限制，等待当前 Worker 实际执行。
-- **Bootstrap HTTP：** 本地 smoke 增加无初始化 Secret/无 Header 请求 `POST /api/auth/bootstrap`，验证 fail closed、401/503 稳定错误码、不返回 user_id/username/initial_password，并检查 no-store。此用例等待当前 Worker Chromium 执行；它不替代有效 HMAC、错误 Secret、长度边界和生产 KDF 成功路径。
-- **Bootstrap D1 原子性：** 已有 6 项 Repository SQLite 回归覆盖空库创建、已有用户禁止接管、重复调用无副作用、角色失败回滚、审计失败回滚和并发唯一胜出。它不代表 HTTP Secret/HMAC 或真实凭据签发已验收。
-- **账号详情权限与前端竞态：** 管理员详情在关联查询后复核全局权限；团队管理者详情复核 actor/target/team/直属关系/Scope；请求代次保护用于防止旧请求覆盖新详情。Core SQL 回归和 Worker Chromium 最终结果以当前 SHA 运行记录为准。
-- **M4 本地负载与备份：** 100 个合成用户 × 4 类只读 API 的 400 请求本地并发用例已接入 Worker smoke。真实 Age 加密/验证、Age + Wrangler `--local` D1 round-trip 和隔离恢复脚本已有前序 SHA 证据，但本轮必须在新 SHA 重跑。以上不能替代 Cloudflare 线上容量、CPU/D1 配额或生产异地灾备证据。
-- **KDF 与认证发布门禁：** `WorkerKdfGate` 仍 fail closed，真实密码登录和凭据签发不可用。Workers Free 真实 CPU/内存/并发测量尚未执行；本地耗时、Wasm 编译和 Wrangler 本地 smoke 均不能替代。不得降低安全参数。
-- **待决策事项：** BLK-016 公司业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 绝对/空闲时长与轮换语义仍需产品决策；仅暂停依赖它们的部分，其他工作继续。
-- **单独授权门禁：** 真实 KDF Remote Dev、Cloudflare Secret 存在性检查、远程 D1 migration、指定 SHA Worker 部署、公网入口开放、线上容量和生产/异地灾备演练，均需针对本次确切目标和动作的单次授权。未执行任何此类远程动作。
-- **M5：** 管理员手册、员工快速上手、FAQ/Incident Runbook 和内部试用计划均为验收准备稿。当前仅允许隔离合成账号验收；真实员工试用与真实账号发放尚未启动。
-- **当前下一步：** 完成 Core Run `51710649767` 与 Worker Run `51710652443` 的全量验收，失败则按根因修复并复验；Worker 成功后验证审计过的 npm lockfile 归档及后续 `npm ci` 可复现性；然后继续 AUTH backlog 中 Bootstrap/Origin/Session/目录竞态的剩余测试，并逐项记录 SHA、Run、结果和修复提交。
-- **历史记录说明：** 下方历史段保留失败诊断和修复过程；与本节冲突时以本节和最新 `EXECUTION-PLAN.md` 为准。
+- **主线与代码基线：** 当前开发只在 `main`；正式 Rust 修复 SHA 为 `90b8d7c81fcbfce8077f7173edd369172c712fcf`。该 SHA 的 Rust 修改经过 Rustfmt handoff Run `51710587532`，实际 Rustfmt 与 `cargo fmt --all -- --check` 均成功，临时补丁已清理。
+- **Cache-Control 缺陷：** 旧 Worker Run `51708573784` 曾发现 API 403 返回 `private, no-store, no-store`。正确根因是共享 `audit_api::error_response` 和最外层安全层重复设置缓存策略；当前 `90b8d7c` 已移除错误响应辅助器的冗余缓存头，并让 `SecurityHeaders` 统一处理错误响应。没有使用 Topcoat 不支持的 `ResponseHeaders::insert`，也没有放宽 `no-store` 断言。
+- **Product Core：** Run `51710649767` 对 SHA `90b8d7c` 已全量成功，13/13 步骤通过：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务 D1 事务、身份/Session Schema、组织/RBAC/审计 migrations。
+- **Product Worker：** Run `51710652443` 对 SHA `90b8d7c` 仍在执行；当前 20/41 步骤成功、无失败，正在执行第 21 步正式 Topcoat Worker artifact build。前 20 步已包含 Rust/Wasm 格式与编译、Rust/npm 依赖审计、Playwright Chromium 安装、真实 Age 加密/解密验证、Age + Wrangler 本地 D1 round-trip 和隔离恢复脚本测试。之后仍需 SSR/Chromium、组织资源事务、Bootstrap/账号/Session D1 专项、全部 fresh migrations 和 ledger；未取得全量成功前不关闭 M4 Worker 门禁。
+- **Origin / CSRF / Cache-Control：** 正式 Worker 使用 Topcoat `OriginLayer::new(OriginPolicy::new())` 默认来源策略；动态响应、404 和策略拒绝响应由最外层 `SecurityHeaders` 设置安全头与唯一 `no-store`。静态 `/_topcoat/assets/*` 由 `public/_headers` 提供安全头。当前 HTTP smoke 覆盖同源 POST、跨站登录 POST/资料 PATCH/项目成员 DELETE、无 Origin/Fetch Metadata 的非浏览器请求，以及动态响应的精确 Cache-Control 检查；本轮最终以 Run `51710652443` 的 Chromium 结果为准。
+- **WebSocket：** V1 产品明确排除 WebSocket/SSE 实时协作，当前 Worker 没有 WebSocket 路由；WebSocket 握手测试在本版本标记 N/A，不新增实时协作功能。未来若产品范围加入 WebSocket，再将 Origin 握手验证纳入验收。
+- **认证请求体边界：** `/api/auth`、`/api/admin/users`、`/api/manager/users` 使用 8 KiB BodyLimit；smoke 覆盖超限 413、恰好 8 KiB 边界不误拒绝及普通业务 API 不受窄范围限制。
+- **Bootstrap：** 本地 smoke 已加入缺失/未提供 Secret 时调用 `POST /api/auth/bootstrap` 的 fail-closed、响应脱敏和 no-store 断言；D1 Repository 已有 6 项 SQLite 回归覆盖空库初始化、阻止接管、重复调用无副作用、角色/审计失败回滚和并发唯一胜出。HTTP HMAC 完整矩阵及真实凭据签发仍未验收。
+- **账号详情安全：** 管理员详情在多表关联读取后复核全局权限；管理者详情复核 actor/target/team/直属关系/Scope；请求代次保护防止旧详情覆盖新 Scope。Core SQL 及 Worker Chromium 结果以当前 SHA 为准。
+- **M4 本地容量和备份：** 100 个合成用户 × 4 类只读 API 的 400 请求本地并发测试已接入 Worker smoke。真实 Age + Wrangler 本地 D1 往返与隔离恢复在本轮前 20 步通过；不能替代 Cloudflare 线上容量、CPU/D1 配额或生产异地灾备。
+- **KDF 与认证发布门禁：** `WorkerKdfGate` 仍 fail closed，真实密码登录和凭据签发不可用。Workers Free 真实 CPU/内存/并发测量未执行；不得用本地耗时、Wasm 编译或 Wrangler 本地 smoke 代替，也不得降低安全参数。
+- **待决策事项：** BLK-016 公司业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 期限与轮换语义仍需决策；仅暂停依赖这些决策的工作。
+- **授权边界：** 真实 KDF Remote Dev、Cloudflare Secret 存在性检查、远程 D1 migration、指定 SHA Worker 部署、公网入口、线上容量和生产/异地灾备，均需针对具体动作的单次明确授权；本轮均未执行。
+- **M5：** 管理员手册、员工快速上手、FAQ/Incident Runbook 与内部试用计划均为验收准备稿；当前仅允许隔离合成账号验收，真实员工试用及账号发放尚未启动。
+- **下一步：** 完成 Worker Run `51710652443` 的剩余 21 步，失败则按真实根因修复并重跑；成功后确认 npm lockfile 归档与后续锁定安装。随后继续关闭 AUTH backlog 中其余非 KDF 测试，逐项同步 SHA、Run、结果与未测项。
+- **历史记录：** 下方记录保留历次失败和修复过程；与本节冲突时以本节和最新 `EXECUTION-PLAN.md` 为准。
 ---
 
 

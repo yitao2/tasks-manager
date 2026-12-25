@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态（2026-12-25）：登录/Session 查询与登出/改密/管理员重置/账号创建/首个管理员初始化 API/UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。缓存头重复值根因已在 `90b8d7c` 修复：Topcoat 错误响应头只能 append，因此共享 `audit_api::error_response` 不再重复设置 `private, no-store`。Rustfmt Run `51710587532` 成功；Core `51710649767`、Worker `51710652443` 正在对该 SHA 执行完整验收。
+> 状态（2026-12-25）：登录/Session 查询与登出/改密/管理员重置/账号创建/首个管理员初始化 API/UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。`90b8d7c` 已修复错误响应 Cache-Control 重复来源：共享 `audit_api::error_response` 不再额外设置 `private, no-store`，错误响应头由安全层统一添加。Rustfmt Run `51710587532` 成功；Core Run `51710649767` 对该 SHA 13/13 全量通过；Worker Run `51710652443` 当前 20/41 通过且正在构建 artifact。
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
@@ -21,7 +21,7 @@
 - 首个管理员初始化：`POST /api/auth/bootstrap` 与 `/setup` 页面已接入；Worker Secret `AUTH_BOOTSTRAP_TOKEN` 通过 HMAC Header 验证；只有 users 表为空才可原子创建 pending 首位管理员、global system_admin 和 account.created 审计。数据库出现任何用户后永久关闭。当前 KDF Gate 阻止凭据签发。
 - UI：`/login`、`/change-password`、`/setup`、账号创建表单、管理员账号重置按钮、一次性凭据显示/复制、Session 驱动导航和顶部主动改密入口已接线。
 - RBAC 约束：仅全局 system_admin 拥有当前开放的管理员重置权限。团队 `user:reset_password:team` 与 `user:disable:team` 目前只在权限字典注册，未授予任何团队角色，团队级 reset/disable 路由不开放。
-- Origin / cache：正式 Worker 用 `OriginLayer::new(OriginPolicy::new())` 执行 Topcoat 0.9.0 默认来源策略，并将 `SecurityHeaders` 放在最外层自定义 Layer；未放宽 trusted origin，也不提供 Origin exemption。动态 HTML/API、404 和 Origin 拒绝响应要求 `Cache-Control: no-store`。错误分支曾使用 append 造成重复值，现已在 `91722b9` 改为 insert；静态 `/_topcoat/assets/*` 的六项安全头由 `public/_headers` 处理，Worker Layer 跳过该静态路径。最终浏览器矩阵等待最新 Worker Run。
+- Origin / cache：正式 Worker 用 `OriginLayer::new(OriginPolicy::new())` 执行 Topcoat 0.9.0 默认来源策略，并将 `SecurityHeaders` 放在最外层自定义 Layer；未放宽 trusted origin，也不提供 Origin exemption。动态 HTML/API、404 和 Origin 拒绝响应要求 `Cache-Control: no-store`。重复值根因为共享 `audit_api::error_response` 先设置 `private, no-store`，外层又追加 `no-store`；`90b8d7c` 已让错误响应由最外层安全层统一设置缓存策略，保留 Topcoat 支持的 `ResponseHeaders::append`。静态 `/_topcoat/assets/*` 的六项安全头由 `public/_headers` 处理，Worker Layer 跳过该静态路径。
 - 当前明确阻塞：生产 PasswordVerifier、PasswordHashGenerator 和 InitialCredentialIssuer 仍是 fail-closed `WorkerKdfGate`。BLK-001/013 的 Workers Free CPU/内存/并发证据和算法批准完成前，不得开放真实密码登录、初始凭据创建、改密或重置。
 - 完整测试状态：旧 Core/Worker 历史运行只作为对应旧 SHA 的证据。当前修复后的 Product Core Run `51709769069` 针对 Rust SHA `91722b9` 正在执行；最新 Worker Run `51709883348` 针对 smoke/trigger SHA `2d54acf` 已排队，覆盖 Origin Cache-Control 修复、跨站 POST/PATCH/DELETE、8 KiB BodyLimit、账号详情竞态及 Bootstrap 缺失 Secret 拒绝。以上测试未完成前不得将其标记通过。逐项结果见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
 
@@ -323,7 +323,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 正式 Worker Router 已启用 Topcoat 0.9.0 `OriginPolicy::new()` 的默认策略，不配置第三方 trusted origin，也不对登录、改密、bootstrap、账号管理或其他写路由设置 Origin exemption。
 - Topcoat Router 内置 OriginPolicy 会在应用 Layer 前执行；若跨站请求被它短路，自定义 `SecurityHeaders` 无法为拒绝响应补充缓存控制头。正式 Worker 因此将 `OriginPolicy::new()` 放入 `OriginLayer`，并把 `SecurityHeaders` 放在最外层自定义 Layer；同源、跨站拒绝、非浏览器无 Origin 请求仍由同一 Topcoat 策略处理。
 - 动态页面/API、404 和中间件拒绝响应均由 `SecurityHeaders` 添加 `Cache-Control: no-store` 与其他浏览器安全头；Cloudflare Assets 静态文件继续由 `public/_headers` 提供独立安全头和缓存策略。
-- 最新 Chromium smoke 已加入跨站 POST/PATCH/DELETE、same-origin POST、无 Origin/Fetch Metadata 非浏览器请求及响应 no-store 断言；WebSocket Origin 矩阵仍待补齐。代码接入不代表浏览器验收已通过。
+- 当前 Chromium smoke 已加入跨站 POST/PATCH/DELETE、same-origin POST、无 Origin/Fetch Metadata 非浏览器请求及响应 no-store 断言；WebSocket Origin 握手为 V1 N/A，因为产品主计划 1.3 排除 WebSocket/SSE 且正式 Worker 没有该类路由。若未来扩展实时协作，再补握手矩阵。代码接入不代表 HTTP 浏览器验收已通过。
 
 ## 2026-12-25 认证路由 BodyLimit 与 Origin 响应覆盖回归
 

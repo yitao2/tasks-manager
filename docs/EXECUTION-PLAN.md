@@ -1625,3 +1625,11 @@ Commit message：
 - **新增 HTTP 测试：** Bootstrap 缺失 Secret 请求的 fail-closed、响应脱敏和 no-store 断言已放入当前浏览器 smoke；Worker 完整执行后才记录为通过。
 - **锁文件归档：** `.github/workflows/persist-worker-lockfile.yml` 已修复 RUN_ID 环境变量，并允许 main 上成功的 Product Worker push / workflow_dispatch 运行触发归档；此前因 Worker 验收失败而未运行归档。当前 Worker 成功后必须确认 `package-lock.json` 已提交，并通过随后的 Worker run 验证 locked `npm ci`。
 - **继续队列：** 完成上述 Core/Worker 全量验收；然后关闭剩余 AUTH backlog 非 KDF 测试；生产 KDF、远程 D1、部署、公网入口、真实容量/灾备维持独立授权门禁。
+## 2026-12-25 最新执行队列校准（Core 13/13 / Worker 20 of 41）
+
+- Product Core Run `51710649767` 对代码 SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 全量成功（13/13）。
+- Product Worker Run `51710652443` 对同一 SHA 当前 20/41 步骤成功、无失败；正在执行第 21 步 Topcoat Worker artifact build。前置 Rustfmt/Wasm/Clippy、Rust/npm audit、npm ci、Age 和 Age + Wrangler local D1 备份恢复均成功。后续尚需 local D1 restore、SSR/Chromium、账号/权限/Bootstrap D1 专项、完整 migrations/ledger。
+- 错误响应缓存头修复已收敛到单一来源：共享 `audit_api::error_response` 不再额外写入 `private, no-store`；Topcoat ResponseHeaders 继续用支持的 append，外层 SecurityHeaders 统一添加错误响应 no-store。旧的 91722b9 `ResponseHeaders::insert` 是已失败尝试，不能引用为正式修复。
+- WebSocket/SSE 实时协作在产品主计划 1.3 明确排除；AUTH backlog 的 WebSocket 握手测试标为 V1 N/A。HTTP POST/PATCH/DELETE Origin/CSRF 仍为必测。
+- BLK-031 的 `/admin/settings` 与只读 settings/backup/runbook API 已实现，仓库已有加密备份、校验、隔离本地恢复脚本；本地 Age/Wrangler 往返不等于生产 Time Travel、异地介质或远程恢复已完成。
+- 继续：完成当前 Worker 剩余 21 步，若失败则按真实根因修复并复验；成功后核对 npm lockfile archive workflow 与后续锁定安装；再继续 AUTH backlog 非 KDF 测试。KDF Remote Dev、远程 D1、部署、公网、线上容量和生产/异地灾备仍需单独授权。
