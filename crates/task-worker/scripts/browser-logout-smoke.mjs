@@ -886,7 +886,6 @@ try {
     const managerDetailPath = `/api/manager/users/${membershipTargetId}`;
     let releaseStaleDetail;
     let markStaleDetailStarted;
-    let staleDetailRequest;
     let staleDetailDelayed = false;
     const staleDetailGate = new Promise((resolve) => {
       releaseStaleDetail = resolve;
@@ -900,7 +899,6 @@ try {
       async (route) => {
         if (!staleDetailDelayed) {
           staleDetailDelayed = true;
-          staleDetailRequest = route.request();
           markStaleDetailStarted();
           await staleDetailGate;
           const headers = {
