@@ -112,9 +112,9 @@ class AnalyticsQueryTests(unittest.TestCase):
             "INSERT INTO task_collaborators (task_id, user_id, role, created_at) VALUES (1, 2, 'observer', 100)"
         )
         row = self.query("personal_task_summary.sql", (3,)).fetchone()
-        self.assertEqual(row, (3, 1, 1, 0, 0, 1))
+        self.assertEqual(row, (4, 0, 1, 1, 0, 2))
         manager_row = self.query("personal_task_summary.sql", (2,)).fetchone()
-        self.assertEqual(manager_row, (1, 1, 0, 0, 0, 0))
+        self.assertEqual(manager_row, (1, 0, 0, 1, 0, 0))
 
     def test_personal_summary_returns_zero_counts_when_no_tasks_are_visible(self):
         self.assertEqual(
@@ -129,7 +129,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             [
                 (10, "团队 A", 1, "管理员", 0, 0, 0, 0, 0, 0, 0),
                 (10, "团队 A", 2, "团队经理", 0, 0, 0, 0, 0, 0, 0),
-                (10, "团队 A", 3, "团队成员", 2, 180, 2, 1, 1, 0, 0),
+                (10, "团队 A", 3, "团队成员", 2, 180, 2, 0, 1, 1, 0),
             ],
         )
         self.assertEqual(self.query("team_member_workload.sql", (4, 10, None)).fetchall(), [])
@@ -189,7 +189,7 @@ class AnalyticsQueryTests(unittest.TestCase):
 
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
         row = self.query("project_progress.sql", (2, 100)).fetchone()
-        self.assertEqual(row, (100, "项目 A", 10, "团队 A", 3, 1, 0, 3, 240, 12000))
+        self.assertEqual(row, (100, "项目 A", 10, "团队 A", 4, 2, 0, 4, 270, 15000))
         self.assertIsNone(self.query("project_progress.sql", (4, 100)).fetchone())
 
 

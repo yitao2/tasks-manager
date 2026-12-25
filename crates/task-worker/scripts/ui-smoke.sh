@@ -41,7 +41,8 @@ if grep -REq 'session::(refresh|rotate)[[:space:]]*[(]' "$(dirname "$0")/../src"
   echo "V1 Session must not implement sliding refresh or in-place rotation." >&2
   exit 1
 fi
-if grep -REq 'UPDATE[[:space:]]+sessions[[:space:]]+SET[^;]*expires_at' "$(dirname "$0")/../src"; then
+# 只检查 SET 子句是否真的写入 expires_at；WHERE 中的有效期过滤不属于续期。
+if grep -REq 'UPDATE[[:space:]]+sessions[[:space:]]+SET[^;]*expires_at[[:space:]]*=' "$(dirname "$0")/../src"; then
   echo "Ordinary Worker requests must not extend a Session expiry in place." >&2
   exit 1
 fi
