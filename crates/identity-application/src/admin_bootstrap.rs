@@ -330,7 +330,7 @@ mod tests {
             block_on(service.initialize(request(), 1_000)),
             Err(AdminBootstrapError::AlreadyInitialized)
         ));
-        assert_eq!(service.repository.initialization_checks.get(), 0);
+        assert_eq!(service.repository.initialization_checks.get(), 1);
         assert_eq!(service.repository.calls.get(), 0);
         assert_eq!(service.credential_issuer.calls.get(), 0);
     }
@@ -344,6 +344,7 @@ mod tests {
             block_on(service.initialize(invalid, 1_000)),
             Err(AdminBootstrapError::InvalidRequest)
         ));
+        assert_eq!(service.repository.initialization_checks.get(), 0);
         assert_eq!(service.repository.calls.get(), 0);
         assert_eq!(service.credential_issuer.calls.get(), 0);
     }

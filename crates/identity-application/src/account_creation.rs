@@ -89,6 +89,8 @@ pub struct NewAccount {
 /// 账号创建仓储错误。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AccountRepositoryError {
+    /// D1 仓储再次校验时发现账号字段不符合应用契约。
+    InvalidInput,
     /// 用户名或邮箱已被占用，或并发创建冲突。
     Conflict,
     /// 账号、团队、权限或审计数据暂时不可用。
@@ -264,6 +266,7 @@ where
 
 fn map_account_repository_error(error: AccountRepositoryError) -> CreateAccountError {
     match error {
+        AccountRepositoryError::InvalidInput => CreateAccountError::InvalidIdentifier,
         AccountRepositoryError::Conflict => CreateAccountError::Conflict,
         AccountRepositoryError::Unavailable => CreateAccountError::StorageUnavailable,
     }
@@ -396,6 +399,14 @@ mod tests {
                 Poll::Pending => std::thread::yield_now(),
             }
         }
+    }
+
+    #[test]
+    fn repository_invalid_input_maps_to_invalid_identifier() {
+        assert_eq!(
+            map_account_repository_error(AccountRepositoryError::InvalidInput),
+            CreateAccountError::InvalidIdentifier,
+        );
     }
 
     #[test]

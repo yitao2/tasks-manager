@@ -299,12 +299,12 @@ fn validate_new_account(account: &NewAccount) -> Result<String, AccountRepositor
         || account.created_by <= 0
         || account.created_at < 0
     {
-        return Err(AccountRepositoryError::Unavailable);
+        return Err(AccountRepositoryError::InvalidInput);
     }
 
     let normalized_username = account.username.to_lowercase();
     if normalized_username.len() > 128 {
-        return Err(AccountRepositoryError::Unavailable);
+        return Err(AccountRepositoryError::InvalidInput);
     }
 
     Ok(normalized_username)
@@ -386,7 +386,11 @@ mod tests {
         cases.push(("email control character", value));
 
         for (label, value) in cases {
-            assert!(validate_new_account(&value).is_err(), "{label}");
+            assert_eq!(
+                validate_new_account(&value),
+                Err(AccountRepositoryError::InvalidInput),
+                "{label}"
+            );
         }
     }
 
