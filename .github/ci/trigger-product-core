@@ -15,3 +15,4 @@ account-detail-ui-scope: verify explicit admin/manager scope reaches directory r
 source: this-main-commit
 bootstrap: verify first-admin empty-database gate, atomic role/audit batch rollback and concurrent winner
 source: this-main-commit
+admin-detail-race: verify the exact Worker global detail-permission query denies revoked and disabled administrators

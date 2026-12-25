@@ -30,3 +30,4 @@ bootstrap: verify first-admin D1 transaction, concurrent initialization winner a
 source: this-main-commit
 ci: 验证账号详情关闭重开时旧请求不能覆盖当前展示
 ci: 验证账号详情关闭重开旧响应隔离及最新前端修复
+admin-detail-race: run SQLite permission-revocation query regression with fresh D1 migrations
