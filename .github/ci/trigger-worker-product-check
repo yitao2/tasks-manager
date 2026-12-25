@@ -38,3 +38,4 @@ load-smoke-membership-audit: seed the 100 synthetic team memberships with joined
 admin-detail-scope: rerun corrected exact team/global scope isolation regression
 ci: 验收 Bootstrap 未授权响应与凭据脱敏边界
 ci: 重跑账号详情旧请求竞态 Playwright smoke 修复
+ci: 修复 ui-smoke 重复执行 100 用户 fixture
