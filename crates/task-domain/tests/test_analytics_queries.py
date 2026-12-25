@@ -179,13 +179,14 @@ class AnalyticsQueryTests(unittest.TestCase):
             (3, start, end),
         ).fetchall()
         self.assertEqual(
-            rows,
+            [(row[1], row[2], row[3]) for row in rows],
             [
                 (1, "task.blocked", start),
                 (2, "task.blocked", start + 1_000),
                 (2, "task.unblocked", start + 1_500),
             ],
         )
+        self.assertEqual([row[0] for row in rows], [1, 2, 3])
 
     def _insert_time_events(self, start, deadline_exclusive):
         self.db.executemany(

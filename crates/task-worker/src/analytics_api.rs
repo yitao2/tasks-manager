@@ -1179,6 +1179,244 @@ pub async fn personal_temporal_analytics(
         }),
     ))
 }
+
+#[derive(Deserialize)]
+struct ScopedTemporalMetricsRow {
+    scope_access_count: i64,
+    overdue_task_count: i64,
+    created_task_count: i64,
+    first_completed_task_count: i64,
+    repeated_completed_task_count: i64,
+    on_time_eligible_count: i64,
+    on_time_completed_count: i64,
+}
+
+/// 查询有权访问的团队/项目全部任务的时间敏感指标。
+async fn query_scoped_temporal_analytics(
+    cx: &Cx,
+    actor_id: i64,
+    scope_type: &'static str,
+    scope_id: i64,
+    query: PersonalTemporalAnalyticsQuery,
+) -> Result<(StatusCode, Json<PersonalTemporalAnalyticsResponse>)> {
+    let now = now_ms();
+    let window = match resolve_personal_temporal_window(&query, now) {
+        Ok(window) => window,
+        Err(_) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::BAD_REQUEST,
+                "invalid_analytics_window",
+            ));
+        }
+    };
+    let today = match BusinessWindow::trailing_days(now, 1) {
+        Ok(window) => window.end_date.to_iso_string(),
+        Err(_) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_clock_unavailable",
+            ));
+        }
+    };
+    let db = match topcoat_cloudflare::env(cx).d1("DB") {
+        Ok(db) => SendWrapper::new(db),
+        Err(_) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "analytics_service_unavailable",
+            ));
+        }
+    };
+
+    let actor_value = actor_id.to_string();
+    let actor = D1Type::Text(actor_value.as_str());
+    let scope_type_value = D1Type::Text(scope_type);
+    let scope_id_value = scope_id.to_string();
+    let scope = D1Type::Text(scope_id_value.as_str());
+    let today_value = D1Type::Text(today.as_str());
+    let start_value = window.start_at_ms.to_string();
+    let start = D1Type::Text(start_value.as_str());
+    let end_value = window.end_at_ms_exclusive.to_string();
+    let end = D1Type::Text(end_value.as_str());
+
+    let metrics = db
+        .prepare(include_str!(
+            "../../task-domain/queries/scope_task_time_metrics.sql"
+        ))
+        .bind_refs([
+            &actor,
+            &scope_type_value,
+            &scope,
+            &today_value,
+            &start,
+            &end,
+        ])
+        .map_err(|_| topcoat::Error::msg("范围时间统计查询准备失败"))?
+        .first::<ScopedTemporalMetricsRow>(None)
+        .into_send()
+        .await
+        .map_err(|_| topcoat::Error::msg("范围时间统计查询失败"))?;
+    let Some(metrics) = metrics else {
+        return Ok(personal_temporal_failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "analytics_service_unavailable",
+        ));
+    };
+    if metrics.scope_access_count == 0 {
+        return Ok(personal_temporal_failure(
+            StatusCode::FORBIDDEN,
+            "permission_denied",
+        ));
+    }
+
+    // 当前窗口的阻塞时长截止于查询时刻，历史窗口截止于所选窗口的排他结束边界。
+    let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
+    let cutoff_value = blocked_cutoff.to_string();
+    let cutoff = D1Type::Text(cutoff_value.as_str());
+    let blocked_result = db
+        .prepare(include_str!(
+            "../../task-domain/queries/scope_task_blocked_events.sql"
+        ))
+        .bind_refs([&actor, &scope_type_value, &scope, &start, &cutoff])
+        .map_err(|_| topcoat::Error::msg("范围阻塞事件查询准备失败"))?
+        .all()
+        .into_send()
+        .await
+        .map_err(|_| topcoat::Error::msg("范围阻塞事件查询失败"))?;
+    let blocked_rows = blocked_result
+        .results::<PersonalBlockedEventRow>()
+        .map_err(|_| topcoat::Error::msg("范围阻塞事件解析失败"))?;
+
+    let mut task_events: BTreeMap<i64, Vec<TaskEvent>> = BTreeMap::new();
+    for row in blocked_rows {
+        let event_type = match row.event_type.as_str() {
+            "task.blocked" => TaskEventType::Blocked,
+            "task.unblocked" => TaskEventType::Unblocked,
+            _ => {
+                return Ok(personal_temporal_failure(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "analytics_data_integrity_error",
+                ));
+            }
+        };
+        task_events.entry(row.task_id).or_default().push(TaskEvent {
+            id: row.id,
+            task_id: row.task_id,
+            actor_id,
+            delegator_id: None,
+            event_type,
+            field_name: None,
+            old_value: None,
+            new_value: None,
+            reason: None,
+            created_at: row.created_at,
+        });
+    }
+
+    let mut blocked_duration_ms = 0_i64;
+    for events in task_events.values() {
+        let duration = calculate_blocked_duration_ms(events, blocked_cutoff)
+            .map_err(|_| topcoat::Error::msg("范围任务阻塞事件顺序或配对异常"))?;
+        blocked_duration_ms = blocked_duration_ms
+            .checked_add(duration)
+            .ok_or_else(|| topcoat::Error::msg("范围累计阻塞时长溢出"))?;
+    }
+
+    let on_time_completion_percent = (metrics.on_time_eligible_count > 0).then(|| {
+        metrics.on_time_completed_count as f64 / metrics.on_time_eligible_count as f64 * 100.0
+    });
+    Ok((
+        StatusCode::OK,
+        Json(PersonalTemporalAnalyticsResponse {
+            ok: true,
+            error: None,
+            window: Some(AnalyticsWindowView {
+                start_date: window.start_date.to_iso_string(),
+                end_date: window.end_date.to_iso_string(),
+                start_at_ms: window.start_at_ms,
+                end_at_ms_exclusive: window.end_at_ms_exclusive,
+                span_days: window.span_days,
+            }),
+            summary: Some(PersonalTemporalAnalyticsSummary {
+                overdue_task_count: metrics.overdue_task_count,
+                created_task_count: metrics.created_task_count,
+                first_completed_task_count: metrics.first_completed_task_count,
+                repeated_completed_task_count: metrics.repeated_completed_task_count,
+                on_time_eligible_count: metrics.on_time_eligible_count,
+                on_time_completed_count: metrics.on_time_completed_count,
+                on_time_completion_percent,
+                blocked_duration_ms,
+            }),
+        }),
+    ))
+}
+
+/// 查询有权访问团队范围的时间敏感统计；team_id 不代表成员身份。
+#[route(GET "/api/teams/{team_id}/analytics/time")]
+pub async fn team_temporal_analytics(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<PersonalTemporalAnalyticsResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    let team_id = match path_id(cx, "team_id") {
+        Some(value) if value > 0 => value,
+        _ => {
+            return Ok(personal_temporal_failure(
+                StatusCode::BAD_REQUEST,
+                "invalid_team_id",
+            ));
+        }
+    };
+    let query = query_params::<PersonalTemporalAnalyticsQuery>(cx)?;
+    query_scoped_temporal_analytics(cx, session.user_id, "team", team_id, query).await
+}
+
+/// 查询有权访问项目范围的时间敏感统计；project_id 由 SQL 重新校验成员和 Scope。
+#[route(GET "/api/projects/{project_id}/analytics/time")]
+pub async fn project_temporal_analytics(
+    cx: &Cx,
+) -> Result<(StatusCode, Json<PersonalTemporalAnalyticsResponse>)> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+            ));
+        }
+        Err(_) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ));
+        }
+    };
+    let project_id = match path_id(cx, "project_id") {
+        Some(value) if value > 0 => value,
+        _ => {
+            return Ok(personal_temporal_failure(
+                StatusCode::BAD_REQUEST,
+                "invalid_project_id",
+            ));
+        }
+    };
+    let query = query_params::<PersonalTemporalAnalyticsQuery>(cx)?;
+    query_scoped_temporal_analytics(cx, session.user_id, "project", project_id, query).await
+}
+
 #[cfg(test)]
 mod analytics_tests {
     use super::*;
