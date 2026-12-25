@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-25
-> 状态：认证与账号 API/UI 已完成一轮 Core + Worker 集中验收；Bootstrap D1 Batch 原子性/并发回归已由 Core 实测通过；最新 Worker 安全响应与目录竞态回归仍在验收中。生产密码 KDF 仍 fail-closed。
+> 状态：Product Core Run `51706628922` 已对 SHA `0549cea` 全量通过（149 项 D1/SQLite 回归）；新增管理员详情响应前权限复核 3/3 通过。最新 Product Worker Run `51706628890` 正在执行 Worker Wasm/依赖审计/本地浏览器与 D1 验收；生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -99,6 +99,7 @@
 - [ ] 管理者详情基础 SELECT 必须拒绝 disabled/archived target；团队/项目/角色关联读取完成后、响应返回前通过同一 SQL 再验证 actor/target active、直属上级、双方团队成员关系和 team Scope user:read:team。
 - [ ] 管理者目录中 disabled/pending/archived 账号不得显示“查看详情”按钮；详情 SQL 与 UI 对 active target 约束保持一致。
 - [x] SQLite 回归直接执行 Worker 使用的 `manager_user_detail_scope.sql`，覆盖有效直属下级、非直属、target disabled、双方成员关系失效、actor disabled、权限撤销和团队归档。已由 Product Core Run `51567606945`（SHA `a296ebc55c8a20079ee7e78d63aa3b428407b24f`）实际执行并通过，共 8 项用例。
+- [x] 管理员详情最终响应权限复核 SQL 回归：从 `audit_api.rs` 提取正式 `has_global_audit_permission` SQL（管理员详情通过该函数复核），覆盖全局角色被撤销、actor 被禁用，以及仅持有 Team Scope `user:read:team` 的团队经理仍不能通过全局 `user:read:all` 查询。Product Core Run `51706628922`（SHA `0549cea2ed1567bdda03436e845e00f41ed65299`）通过 3/3 项；这是 SQL 回归，不是跨多次 D1 请求的完整 HTTP 竞态 E2E。
 - [x] 管理员与管理者账号详情响应字段白名单已由 Worker Chromium 验证：不包含 password_hash、auth_version、Session ID/Token/TokenHash、KDF 参数或一次性初始密码；管理员邮箱按预期返回，管理者邮箱为 null。
 - [ ] D1 多表关联不存在重复行、历史 inactive 成员关系/已撤销角色能正确展示；账号不属于任何团队/项目时返回空数组。
 - [ ] 管理员目录“查看详情”展开/收起、切换不同账号详情、并发请求失败恢复和页面刷新后不缓存敏感资料。
@@ -148,6 +149,7 @@
 | 批次 | 代码 SHA | CI / Run | 覆盖范围 | 结果 | 关闭提交 |
 |---|---|---|---|---|---|
 | Bootstrap D1 Repository 原子性/并发回归 | `81a19545b20ac53abb255012469fe75e7e3aaccc` | Product Core `51704561156` | 正式 Rust 仓储 SQL、全量正式 migrations、空库/已有用户/重复调用、角色失败回滚、审计失败回滚、并发唯一胜出 | **6/6 项通过**；不覆盖 HTTP Secret/HMAC 和生产 KDF | `81a1954` |
+| Core 最新主线回归（含管理员详情权限撤销） | `0549cea2ed1567bdda03436e845e00f41ed65299` | Product Core `51706628922` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、全部 D1 migration/query 回归、Bootstrap 6 项、管理员详情响应前权限复核 3 项 | **全量通过，149 项 SQL/SQLite 回归** | `0549cea` |
 | Product Core 最新主线验收 | `45012816d0362915db6d16bed9f7247e9d89a608` | Product Core `51568058982` | Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations（含 manager detail scope 8 项测试） | **全量通过，13/13 步骤成功；迁移测试 140 项通过** | `4501281` |
 | Product Worker 认证/账号集中验收 | `722715d624440ba2cc92fa30fff8815abec7fc72` | Product Worker `51570030067` | Rustfmt、Wasm/Clippy、Rust/npm audit、Age 加密备份恢复、Topcoat build、SSR/Chromium、账号/权限 D1、fresh D1 migrations/ledger | **全量通过，40/40 主验收步骤成功；Chromium 与 fresh D1 migration ledger 通过** | `722715d` |
 | BLK-036 登录应用层错误边界回归 | `45012816d0362915db6d16bed9f7247e9d89a608` | Product Core `51568058982` + Worker `51570030067` | 空白用户名/损坏哈希 dummy verification、Session Conflict/Unavailable 分类；Worker Wasm、Chromium、D1 migrations/ledger | **实现边界和 Worker 运行时验收通过；BLK-036 已关闭**（不解除 KDF Gate） | `4501281` / `722715d` |
