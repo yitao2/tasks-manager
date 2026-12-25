@@ -94,6 +94,33 @@ try {
   assert.equal(sessionStatusResponse.status(), 200, "有效 Session 必须可读取当前状态");
   assertNoStore(sessionStatusResponse.headers(), "认证 Session API");
 
+  // 本地 smoke 不配置初始化 Secret；Bootstrap 必须 fail closed，且不能泄露一次性凭据。
+  const bootstrapWithoutSecret = await page.request.post(
+    new URL("/api/auth/bootstrap", baseUrl).href,
+    {
+      data: {
+        username: "bootstrap-security-smoke",
+        display_name: "Bootstrap 安全边界测试",
+        email: null,
+      },
+    },
+  );
+  assert.ok(
+    [401, 503].includes(bootstrapWithoutSecret.status()),
+    `未配置或未提供初始化 Secret 时必须拒绝 Bootstrap：HTTP ${bootstrapWithoutSecret.status()}`,
+  );
+  const bootstrapWithoutSecretBody = await bootstrapWithoutSecret.json();
+  assert.equal(bootstrapWithoutSecretBody.ok, false);
+  assert.ok([
+    "bootstrap_unauthorized",
+    "bootstrap_secret_unavailable",
+  ].includes(bootstrapWithoutSecretBody.error));
+  assert.equal(bootstrapWithoutSecretBody.user_id, null);
+  assert.equal(bootstrapWithoutSecretBody.username, null);
+  assert.equal(bootstrapWithoutSecretBody.initial_password, null,
+    "Bootstrap 未授权响应不得包含一次性初始密码");
+  assertNoStore(bootstrapWithoutSecret.headers(), "Bootstrap 未授权响应");
+
   // 同源请求必须正常进入路由；无 Origin/Fetch Metadata 的非浏览器请求遵循 Topcoat 默认策略。
   const sameOriginLoginStatus = await page.evaluate(async () => {
     const response = await fetch("/api/auth/login", {
