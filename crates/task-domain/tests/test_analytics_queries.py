@@ -187,6 +187,118 @@ class AnalyticsQueryTests(unittest.TestCase):
             ],
         )
 
+    def _insert_time_events(self, start, deadline_exclusive):
+        self.db.executemany(
+            """
+            INSERT INTO task_events (
+                task_id, actor_id, event_type, created_at
+            ) VALUES (?, 2, ?, ?)
+            """,
+            [
+                (1, "task.created", start + 10),
+                (2, "task.created", start + 20),
+                (4, "task.created", start + 30),
+                (3, "task.completed_first", deadline_exclusive - 1),
+                (5, "task.completed_first", deadline_exclusive),
+                (3, "task.completed_again", deadline_exclusive + 10),
+            ],
+        )
+
+    def test_team_time_metrics_include_all_team_tasks_and_enforce_team_scope(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        deadline_exclusive = 1_798_128_000_000
+        self._insert_time_events(start, deadline_exclusive)
+
+        row = self.query(
+            "scope_task_time_metrics.sql",
+            (2, "team", 10, "2026-12-25", start, end),
+        ).fetchone()
+        self.assertEqual(row, (1, 1, 2, 2, 1, 2, 1))
+
+        denied = self.query(
+            "scope_task_time_metrics.sql",
+            (4, "team", 10, "2026-12-25", start, end),
+        ).fetchone()
+        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0))
+
+    def test_project_time_metrics_require_project_membership_or_team_scope_grant(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        deadline_exclusive = 1_798_128_000_000
+        self._insert_time_events(start, deadline_exclusive)
+
+        row = self.query(
+            "scope_task_time_metrics.sql",
+            (2, "project", 100, "2026-12-25", start, end),
+        ).fetchone()
+        self.assertEqual(row, (1, 1, 2, 2, 1, 2, 1))
+
+        denied = self.query(
+            "scope_task_time_metrics.sql",
+            (4, "project", 100, "2026-12-25", start, end),
+        ).fetchone()
+        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0))
+
+    def test_scope_blocked_events_preserve_event_ids_clip_windows_and_isolate_scope(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        self.db.executemany(
+            """
+            INSERT INTO task_events (
+                task_id, actor_id, event_type, created_at
+            ) VALUES (?, 2, ?, ?)
+            """,
+            [
+                (1, "task.blocked", start - 100),
+                (2, "task.blocked", start + 1_000),
+                (2, "task.unblocked", start + 1_500),
+                (4, "task.blocked", start + 1_200),
+            ],
+        )
+        rows = self.query(
+            "scope_task_blocked_events.sql",
+            (2, "team", 10, start, end),
+        ).fetchall()
+        self.assertEqual(
+            [(row[1], row[2], row[3]) for row in rows],
+            [
+                (1, "task.blocked", start),
+                (2, "task.blocked", start + 1_000),
+                (2, "task.unblocked", start + 1_500),
+            ],
+        )
+        self.assertEqual([row[0] for row in rows], [1, 2, 3])
+
+    def test_personal_blocked_events_return_event_ids_expected_by_worker_dto(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        self.db.executemany(
+            """
+            INSERT INTO task_events (
+                task_id, actor_id, event_type, created_at
+            ) VALUES (?, 2, ?, ?)
+            """,
+            [
+                (1, "task.blocked", start - 100),
+                (2, "task.blocked", start + 1_000),
+                (2, "task.unblocked", start + 1_500),
+            ],
+        )
+        rows = self.query(
+            "personal_task_blocked_events.sql",
+            (3, start, end),
+        ).fetchall()
+        self.assertEqual(
+            [(row[1], row[2], row[3]) for row in rows],
+            [
+                (1, "task.blocked", start),
+                (2, "task.blocked", start + 1_000),
+                (2, "task.unblocked", start + 1_500),
+            ],
+        )
+        self.assertEqual([row[0] for row in rows], [1, 2, 3])
+
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
         row = self.query("project_progress.sql", (2, 100)).fetchone()
         self.assertEqual(row, (100, "项目 A", 10, "团队 A", 4, 2, 0, 4, 270, 15000))

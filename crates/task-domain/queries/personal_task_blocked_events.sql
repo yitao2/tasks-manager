@@ -62,6 +62,7 @@ WITH visible_tasks AS (
 ),
 prior_events AS (
     SELECT
+        event.id,
         event.task_id,
         event.event_type,
         event.created_at,
@@ -75,19 +76,19 @@ prior_events AS (
       AND event.created_at < ?2
 ),
 selected_events AS (
-    SELECT task_id, 'task.blocked' AS event_type, ?2 AS created_at
+    SELECT id, task_id, 'task.blocked' AS event_type, ?2 AS created_at
     FROM prior_events
     WHERE event_rank = 1 AND event_type = 'task.blocked'
 
     UNION ALL
 
-    SELECT event.task_id, event.event_type, event.created_at
+    SELECT event.id, event.task_id, event.event_type, event.created_at
     FROM task_events event
     JOIN visible_tasks visible ON visible.id = event.task_id
     WHERE event.event_type IN ('task.blocked', 'task.unblocked')
       AND event.created_at >= ?2
       AND event.created_at < ?3
 )
-SELECT task_id, event_type, created_at
+SELECT id, task_id, event_type, created_at
 FROM selected_events
-ORDER BY task_id, created_at, event_type;
+ORDER BY task_id, created_at, id;
