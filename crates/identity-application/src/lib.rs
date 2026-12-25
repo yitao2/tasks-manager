@@ -4,6 +4,8 @@
 
 use teamwork_identity_domain::{SessionPurpose, SessionRecord, UserAuthState, validate_session};
 
+/// 账号终态归档的应用服务。
+pub mod account_archive;
 /// 账号创建应用用例与凭据签发端口。
 pub mod account_creation;
 /// 账号禁用与启用的应用服务。

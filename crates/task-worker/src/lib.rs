@@ -8,6 +8,8 @@ mod auth_kdf_pbkdf2_candidate;
 /// 全局浏览器安全响应头层。
 mod security_headers;
 
+/// D1 账号终态归档与关联授权撤销原子仓储。
+mod account_archive_repository;
 /// D1 账号创建与授权上下文仓储。
 pub mod account_repository;
 /// D1 账号禁用/启用与 Session 撤销原子仓储。

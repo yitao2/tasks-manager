@@ -23,6 +23,9 @@ use worker::{
 #[path = "ui.rs"]
 pub mod ui;
 
+/// 系统管理员账号终态归档 API。
+#[path = "account_archive_api.rs"]
+pub mod account_archive_api;
 /// 系统管理员与团队管理者账号创建 API。
 #[path = "account_creation_api.rs"]
 pub mod account_creation_api;
