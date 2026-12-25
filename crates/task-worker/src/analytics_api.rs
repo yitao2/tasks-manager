@@ -1090,6 +1090,7 @@ pub async fn personal_temporal_analytics(
 }
 
 /// 执行个人时间敏感统计查询；JSON 与 CSV 路由共用同一窗口解析和 SQL。
+/// 查询使用路由已认证的操作者 ID，不再次读取 Session。
 async fn query_personal_temporal_analytics(
     cx: &Cx,
     actor_id: i64,
