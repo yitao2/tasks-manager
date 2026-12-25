@@ -37,7 +37,7 @@ if ! grep -Fq 'SESSION_MAX_LIFETIME_MS: i64 = 30 * 24 * 60 * 60 * 1_000;' "$work
   echo "D1 Session persistence must enforce the same 30-day maximum lifetime." >&2
   exit 1
 fi
-if grep -REq 'session::(refresh|rotate)[[:space:]]*\\(' "$(dirname "$0")/../src"; then
+if grep -REq 'session::(refresh|rotate)[[:space:]]*[(]' "$(dirname "$0")/../src"; then
   echo "V1 Session must not implement sliding refresh or in-place rotation." >&2
   exit 1
 fi
