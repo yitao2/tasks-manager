@@ -1688,6 +1688,7 @@ async fn temporal_analytics_csv(
 }
 
 /// 导出与个人时间统计 API 使用同一上海窗口和趋势粒度的 CSV。
+/// 查询路径与 JSON 接口共享，避免重复实现日期和趋势聚合。
 #[route(GET "/api/analytics/personal/time.csv")]
 pub async fn export_personal_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {

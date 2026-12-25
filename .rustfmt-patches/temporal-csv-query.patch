@@ -1,7 +1,0 @@
-diff --git a/crates/task-worker/src/analytics_api.rs b/crates/task-worker/src/analytics_api.rs
---- a/crates/task-worker/src/analytics_api.rs
-+++ b/crates/task-worker/src/analytics_api.rs
-@@ -1690,2 +1690,3 @@
- /// 导出与个人时间统计 API 使用同一上海窗口和趋势粒度的 CSV。
-+/// 查询路径与 JSON 接口共享，避免重复实现日期和趋势聚合。
- #[route(GET "/api/analytics/personal/time.csv")]
