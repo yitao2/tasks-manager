@@ -108,7 +108,7 @@ visible_tasks AS (
       )
 ),
 calendar_days(day) AS (
-    SELECT date(CAST(?6 AS INTEGER) / 1000, 'unixepoch', '+8 hours')
+    SELECT date(CAST(?4 AS INTEGER) / 1000, 'unixepoch', '+8 hours')
     UNION ALL
     SELECT date(day, '+1 day')
     FROM calendar_days
@@ -132,7 +132,7 @@ event_local_days AS (
         date(event.created_at / 1000, 'unixepoch', '+8 hours') AS local_day
     FROM task_events event
     JOIN visible_tasks visible ON visible.id = event.task_id
-    WHERE event.created_at >= ?6
+    WHERE event.created_at >= ?4
       AND event.created_at < ?5
       AND event.event_type IN (
           'task.created',
