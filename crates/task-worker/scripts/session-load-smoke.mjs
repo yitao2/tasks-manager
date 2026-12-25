@@ -58,8 +58,8 @@ for (let index = 0; index < userCount; index += 1) {
   const userRoleId = 920200001 + index;
   const taskId = session.taskId;
   sql.push(
-    "INSERT INTO team_members (id, team_id, user_id, status, joined_at, left_at) VALUES (" +
-      membershipId + ", " + teamId + ", " + session.userId + ", 'active', " + now + ", NULL)",
+    "INSERT INTO team_members (id, team_id, user_id, status, joined_at, joined_by, left_at) VALUES (" +
+      membershipId + ", " + teamId + ", " + session.userId + ", 'active', " + now + ", 910000001, NULL)",
   );
   sql.push(
     "INSERT INTO user_roles (id, user_id, role_id, scope_type, scope_id, granted_by, created_at, revoked_at) VALUES (" +
