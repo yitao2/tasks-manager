@@ -2724,6 +2724,26 @@ if (reportsRoot) {
     return hours > 0 ? `${hours} 小时 ${minutes} 分钟` : `${minutes} 分钟`;
   }
 
+  function reportTemporalRows(summary) {
+    return [
+      ["当前逾期", summary.overdue_task_count],
+      ["窗口新增任务", summary.created_task_count],
+      ["首次完成", summary.first_completed_task_count],
+      ["重复完成", summary.repeated_completed_task_count],
+      [
+        "按时完成率",
+        summary.on_time_completion_percent == null
+          ? "暂无样本"
+          : reportPercent(summary.on_time_completion_percent),
+      ],
+      [
+        "按时完成样本",
+        `${summary.on_time_completed_count}/${summary.on_time_eligible_count}`,
+      ],
+      ["累计阻塞时长", reportDuration(summary.blocked_duration_ms)],
+    ];
+  }
+
   async function loadReports() {
     const requestVersion = ++reportsRequestVersion;
     const isCurrent = () => requestVersion === reportsRequestVersion;
@@ -2808,18 +2828,24 @@ if (reportsRoot) {
       const teams = teamsOutcome.value.teams;
       fillReportScopeOptions(teamCsvScope, teams, (team) => team.name);
       if (teamCsvButton) teamCsvButton.disabled = teams.length === 0 || !teamCsvScope?.value;
-      const teamResults = await Promise.allSettled(teams.map(async (team) => ({
-        team,
-        result: await requestDirectoryJson(
-          `/api/teams/${encodeURIComponent(team.id)}/analytics/workload`,
-        ),
-      })));
+      const [teamResults, teamTimeResults] = await Promise.all([
+        Promise.allSettled(teams.map(async (team) => ({
+          team,
+          result: await requestDirectoryJson(
+            `/api/teams/${encodeURIComponent(team.id)}/analytics/workload`,
+          ),
+        }))),
+        Promise.allSettled(teams.map((team) => requestDirectoryJson(
+          `/api/teams/${encodeURIComponent(team.id)}/analytics/time?days=${encodeURIComponent(selectedDays)}`,
+        ))),
+      ]);
       if (!isCurrent()) return;
 
       const teamCards = [];
       for (let index = 0; index < teamResults.length; index += 1) {
         const outcome = teamResults[index];
         const team = teams[index];
+        const timeOutcome = teamTimeResults[index];
         if (outcome.status !== "fulfilled") {
           hasErrors = true;
           const card = reportCard(team.name, team.team_key);
@@ -2842,6 +2868,22 @@ if (reportsRoot) {
         summary.className = "directory-description";
         summary.textContent = `未完成任务 ${totals.active} · 阻塞 ${totals.blocked} · 预计工时 ${totals.estimated} 分钟`;
         card.append(summary);
+        if (timeOutcome?.status === "fulfilled"
+          && timeOutcome.value.summary
+          && timeOutcome.value.window) {
+          const timeWindow = document.createElement("p");
+          timeWindow.className = "directory-hint";
+          timeWindow.textContent =
+            `时间窗口：${timeOutcome.value.window.start_date} 至 ${timeOutcome.value.window.end_date}（上海自然日）`;
+          card.append(timeWindow);
+          card.append(reportTable(["团队时间指标", "数值"], reportTemporalRows(timeOutcome.value.summary)));
+        } else {
+          hasErrors = true;
+          const timeError = document.createElement("p");
+          timeError.className = "directory-hint";
+          timeError.textContent = "团队时间统计暂时不可用；成员工作量仍可查看。";
+          card.append(timeError);
+        }
         card.append(reportTable(
           ["成员", "待处理", "进行中", "阻塞", "待验收", "预计工时（分钟）"],
           members.map((member) => [
@@ -2884,17 +2926,23 @@ if (reportsRoot) {
       const projects = projectsOutcome.value.projects;
       fillReportScopeOptions(projectCsvScope, projects, (project) => project.name);
       if (projectCsvButton) projectCsvButton.disabled = projects.length === 0 || !projectCsvScope?.value;
-      const projectResults = await Promise.allSettled(projects.map(async (project) => ({
-        project,
-        result: await requestDirectoryJson(
-          `/api/projects/${encodeURIComponent(project.id)}/analytics/progress`,
-        ),
-      })));
+      const [projectResults, projectTimeResults] = await Promise.all([
+        Promise.allSettled(projects.map(async (project) => ({
+          project,
+          result: await requestDirectoryJson(
+            `/api/projects/${encodeURIComponent(project.id)}/analytics/progress`,
+          ),
+        }))),
+        Promise.allSettled(projects.map((project) => requestDirectoryJson(
+          `/api/projects/${encodeURIComponent(project.id)}/analytics/time?days=${encodeURIComponent(selectedDays)}`,
+        ))),
+      ]);
       if (!isCurrent()) return;
 
       const projectCards = [];
       for (let index = 0; index < projectResults.length; index += 1) {
         const outcome = projectResults[index];
+        const timeOutcome = projectTimeResults[index];
         const project = projects[index];
         const card = reportCard(project.name, project.project_key);
         if (outcome.status !== "fulfilled") {
@@ -2932,6 +2980,22 @@ if (reportsRoot) {
           note.className = "directory-hint";
           note.textContent = "部分任务未填写预计工时；工时加权进度仅代表已估算任务。";
           card.append(note);
+        }
+        if (timeOutcome?.status === "fulfilled"
+          && timeOutcome.value.summary
+          && timeOutcome.value.window) {
+          const timeWindow = document.createElement("p");
+          timeWindow.className = "directory-hint";
+          timeWindow.textContent =
+            `时间窗口：${timeOutcome.value.window.start_date} 至 ${timeOutcome.value.window.end_date}（上海自然日）`;
+          card.append(timeWindow);
+          card.append(reportTable(["项目时间指标", "数值"], reportTemporalRows(timeOutcome.value.summary)));
+        } else {
+          hasErrors = true;
+          const timeError = document.createElement("p");
+          timeError.className = "directory-hint";
+          timeError.textContent = "项目时间统计暂时不可用；项目进度仍可查看。";
+          card.append(timeError);
         }
         projectCards.push(card);
       }

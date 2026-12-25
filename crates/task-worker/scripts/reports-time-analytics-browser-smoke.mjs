@@ -26,7 +26,15 @@ try {
   assert.equal(cookie.success, true, "Chromium 必须接受本地管理员 Session Cookie");
 
   const pageErrors = [];
+  const scopeAnalyticsRequests = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (request.method() === "GET"
+      && /^\\/api\\/(teams|projects)\\/[^/]+\\/analytics\\/time$/.test(url.pathname)) {
+      scopeAnalyticsRequests.push(url.href);
+    }
+  });
   const initialAnalyticsPromise = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return url.pathname === "/api/analytics/personal/time"
@@ -67,6 +75,67 @@ try {
         && initialBody.summary.on_time_completion_percent <= 100),
     "按时完成率必须为 null 或 0–100 的百分比",
   );
+
+  const [teamsResponse, projectsResponse] = await Promise.all([
+    context.request.get(new URL("/api/teams", baseUrl).href),
+    context.request.get(new URL("/api/projects", baseUrl).href),
+  ]);
+  assert.equal(teamsResponse.status(), 200, "团队目录必须可用于报表范围选择");
+  assert.equal(projectsResponse.status(), 200, "项目目录必须可用于报表范围选择");
+  const teamsBody = await teamsResponse.json();
+  const projectsBody = await projectsResponse.json();
+  const teams = Array.isArray(teamsBody.teams) ? teamsBody.teams : [];
+  const projects = Array.isArray(projectsBody.projects) ? projectsBody.projects : [];
+
+  if (teams.length > 0) {
+    const teamId = teams[0].id;
+    await page.waitForFunction((count) =>
+      document.querySelector("#reports-team-csv-scope")?.options.length >= count + 1,
+    teams.length);
+    assert.ok(
+      scopeAnalyticsRequests.some((requestUrl) => {
+        const url = new URL(requestUrl);
+        return url.pathname === `/api/teams/${teamId}/analytics/time`
+          && url.searchParams.get("days") === "30";
+      }),
+      "报表页面必须加载所选默认窗口的团队时间统计",
+    );
+    const response = await context.request.get(
+      new URL(`/api/teams/${teamId}/analytics/time?days=30`, baseUrl).href,
+    );
+    assert.equal(response.status(), 200, "团队时间统计 API 必须成功");
+    assert.equal(response.headers()["cache-control"], "no-store");
+    const body = await response.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.window.span_days, 30);
+    assert.ok(Number.isSafeInteger(body.summary.overdue_task_count));
+    assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
+  }
+
+  if (projects.length > 0) {
+    const projectId = projects[0].id;
+    await page.waitForFunction((count) =>
+      document.querySelector("#reports-project-csv-scope")?.options.length >= count + 1,
+    projects.length);
+    assert.ok(
+      scopeAnalyticsRequests.some((requestUrl) => {
+        const url = new URL(requestUrl);
+        return url.pathname === `/api/projects/${projectId}/analytics/time`
+          && url.searchParams.get("days") === "30";
+      }),
+      "报表页面必须加载所选默认窗口的项目时间统计",
+    );
+    const response = await context.request.get(
+      new URL(`/api/projects/${projectId}/analytics/time?days=30`, baseUrl).href,
+    );
+    assert.equal(response.status(), 200, "项目时间统计 API 必须成功");
+    assert.equal(response.headers()["cache-control"], "no-store");
+    const body = await response.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.window.span_days, 30);
+    assert.ok(Number.isSafeInteger(body.summary.overdue_task_count));
+    assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
+  }
 
   const periodSelect = page.locator("#reports-personal-window");
   await periodSelect.waitFor({ state: "visible" });

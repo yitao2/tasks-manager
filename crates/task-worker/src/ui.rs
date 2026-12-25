@@ -850,7 +850,7 @@ fn render_page(
                                             <label for="reports-personal-window">"统计周期"</label>
                                             <select id="reports-personal-window">
                                                 <option value="7">"最近 7 天"</option>
-                                                <option value="30" selected>"最近 30 天"</option>
+                                                <option value="30" selected="selected">"最近 30 天"</option>
                                                 <option value="90">"最近 90 天"</option>
                                             </select>
                                         </div>
@@ -885,7 +885,7 @@ fn render_page(
                                     <div id="reports-project-summary" class="reports-grid"></div>
                                 </section>
                                 <p class="directory-hint">
-                                    "个人时间统计使用上海业务日期与所选自然日窗口；按时完成无有效样本时显示“暂无样本”。团队与项目目前展示授权范围内的状态、工作量和进度，时间趋势及风险指标仍在接入中。"
+                                    "个人、团队和项目时间统计统一使用上海业务日期与所选自然日窗口；按时完成无有效样本时显示“暂无样本”。日/周/月趋势 bucket、逾期分布和截止日期风险分析仍在接入中。"
                                 </p>
                             </section>
                         } else {

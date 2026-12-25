@@ -426,6 +426,8 @@ for api_path in \
   /api/projects/1/members \
   /api/projects/1/membership-candidates \
   /api/analytics/personal \
+  /api/teams/1/analytics/time?days=30 \
+  /api/projects/1/analytics/time?days=30 \
   /api/analytics/personal.csv \
   /api/teams/1/analytics/workload.csv \
   /api/projects/1/analytics/progress.csv \
