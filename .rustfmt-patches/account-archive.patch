@@ -826,7 +826,7 @@ diff --git a/crates/identity-application/src/lib.rs b/crates/identity-applicatio
 index cb53754..0000000 100644
 --- a/crates/identity-application/src/lib.rs
 +++ b/crates/identity-application/src/lib.rs
-@@ -7,2 +7,4 @@
+@@ -7,4 +7,6 @@
  /// 账号创建应用用例与凭据签发端口。
  pub mod account_creation;
 +/// 账号终态归档的应用服务。
