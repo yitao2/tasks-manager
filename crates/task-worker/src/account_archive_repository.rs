@@ -1,3 +1,4 @@
+//! 归档 D1 查询将整数参数按文本绑定时，必须在表达式比较中显式转换类型。
 use serde::Deserialize;
 use topcoat::context::Cx;
 use worker::{
