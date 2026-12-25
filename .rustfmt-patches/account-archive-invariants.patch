@@ -4,4 +4,3 @@ diff --git a/crates/task-worker/src/account_archive_repository.rs b/crates/task-
 @@ -193,1 +193,2 @@
          // D1 Batch 保证归档、级联授权撤销和所有审计写入作为一个原子事务提交。
 +        // 批次顺序与下方 changes 检查的结果索引一一对应；调整 SQL 顺序时必须同步修改校验。
-         let results = db
