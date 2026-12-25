@@ -1566,3 +1566,15 @@ Commit message：
 - Product Worker Run `51570030067` 对测试脚本 SHA `722715d624440ba2cc92fa30fff8815abec7fc72` 40/40 主验收步骤通过，包含 Worker Wasm/Clippy、Worker artifact、Chromium smoke、账号与 Session D1 查询、fresh migration ledger。
 - BLK-036 关闭：空白账号、损坏哈希和 Session 签发冲突的应用层安全边界已通过 Core 与 Worker 验收。
 - 不改变认证发布门禁：生产 KDF 仍 fail-closed；真实登录成功、首次/强制改密、管理员重置和创建账号的凭据签发仍待 BLK-001/013。不得把 BLK-036 关闭等同为认证闭环完成。
+
+## 2026-12-25 主线持续执行记录（Core Bootstrap + Worker 安全响应/详情竞态）
+
+- **主线：** 仅使用 `main`；当前文档基线 SHA 为 `2450f222abcb120e26524f4115114f781010dd59`（后续本执行记录及验收文档提交可能继续推进）。
+- **Core 验收：** Product Core Run `51704561156` 对 Rust 代码 SHA `81a19545b20ac53abb255012469fe75e7e3aaccc` 全量成功。Rustfmt、Workspace Tests、Clippy、cargo-audit、任务 D1 事务、身份/Session migration、组织/RBAC/审计 migration 全部通过；组织/RBAC/审计相关 Python 回归累计 146 项通过。
+- **Bootstrap D1：** 新增 `test_admin_bootstrap_repository.py`，直接提取 `D1AdminBootstrapRepository` 的正式 `prepare()` SQL，应用全部正式 migration。测试覆盖空库创建 pending 首位管理员、普通用户存在时拒绝接管、重复调用无新增行、角色 INSERT 失败回滚、审计 INSERT 失败回滚、两个并发请求只有一个批次成功。Core Run `51704561156` 实际通过 6/6；已接入 Worker workflow 的专用步骤，等待最新 Worker Run 复验。该证据不覆盖 HTTP Secret/HMAC、`/setup` 页面和生产 KDF。
+- **Origin/安全响应：** 根因确认 Topcoat 0.9.0 内置 OriginPolicy 在应用 Layer 之前执行，因此其 403 不会进入自定义 SecurityHeaders。正式路由保持 Topcoat 同一策略，通过 `OriginLayer::new(OriginPolicy::new())` 把拒绝放进应用 Layer 链，最外层 SecurityHeaders 对动态响应、404 和拒绝响应设置安全头与 `Cache-Control: no-store`。Rustfmt、Worker Wasm 与 Clippy 已在 SHA `81a19545` 通过；安全响应、Origin 规则与 BodyLimit 浏览器矩阵等待最新 Worker 实测。
+- **前端账号详情竞态：** `toggleAccountDetail` 增加 admin/manager 独立详情请求代次，结合目录请求版本、当前 team_id、权限快照及 DOM 连接状态判断响应是否仍有效；关闭面板、切换目录/团队或重新打开都会让旧请求失效。Chromium smoke 新增人为延迟第一次请求、重新打开并先完成新请求、最后释放旧请求的回归；最新 Worker 需实际通过后才关闭这项待测。
+- **最新 Worker：** Run `51704953587`，SHA `2450f222abcb120e26524f4115114f781010dd59`，正在执行 Rust/Wasm build 后续门禁。前一个 Run `51704900559` 因最新 main 触发提交被并发策略取消；取消运行不计为成功或失败证据。
+- **CI 辅助：** 已修复 lockfile 归档工作流遗漏 `RUN_ID` 环境变量的问题（提交 `c8fbfe1`）。只有 Product Worker 全量成功时，归档流程才会下载已审计 lockfile artifact 并提交 `package-lock.json`；此前归档 Run 被 Skip 是因触发它的 Worker Run 未成功，不等同于脚本再次失败。
+- **继续执行队列：** 先关闭 SHA `2450f222` 的 Worker Chromium/backup/D1/migration ledger；如有失败即修复并重跑。随后补齐管理员详情权限撤销专项测试、Origin/CSRF/no-store/WebSocket 矩阵、Bootstrap HTTP/HMAC 矩阵和账号目录并发请求回归。继续推进不依赖业务决策的功能；BLK-001/013 KDF 真实 Workers 实测、BLK-016 业务时区、BLK-035 账号归档策略、BLK-037 Session 轮换语义及所有远程部署/D1/公网动作按既有授权门禁处理。
+- **安全边界：** 本轮没有执行真实 Workers Free KDF benchmark、远程 D1 migration、Cloudflare 部署、公网开放、生产数据读写或付费资源创建；没有读取或输出任何 Secret。
