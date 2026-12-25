@@ -198,13 +198,13 @@ impl AccountArchiveRepository for D1AccountArchiveRepository<'_> {
                 update,
                 audit,
                 revoke_sessions,
+                task_collaborator_audit,
+                remove_task_collaborators,
                 remove_team_members,
                 remove_project_members,
                 delegation_events,
                 revoke_delegations,
                 revoke_roles,
-                task_collaborator_audit,
-                remove_task_collaborators,
             ])
             .into_send()
             .await
