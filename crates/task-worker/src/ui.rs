@@ -844,6 +844,19 @@ fn render_page(
                                         <button id="reports-personal-csv" class="directory-action" type="button">"下载个人统计 CSV"</button>
                                     </div>
                                     <div id="reports-personal-summary" class="metric-grid"></div>
+                                    <div class="reports-heading-row">
+                                        <h3>"个人时间统计"</h3>
+                                        <div class="reports-export-controls">
+                                            <label for="reports-personal-window">"统计周期"</label>
+                                            <select id="reports-personal-window">
+                                                <option value="7">"最近 7 天"</option>
+                                                <option value="30" selected>"最近 30 天"</option>
+                                                <option value="90">"最近 90 天"</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <p id="reports-personal-time-window" class="directory-hint"></p>
+                                    <div id="reports-personal-time-summary" class="metric-grid"></div>
                                 </section>
                                 <section class="reports-section">
                                     <div class="reports-heading-row">
@@ -872,7 +885,7 @@ fn render_page(
                                     <div id="reports-project-summary" class="reports-grid"></div>
                                 </section>
                                 <p class="directory-hint">
-                                    "当前仅汇总不依赖业务时区的状态、工作量与项目进度；逾期、按时完成率和周期趋势待业务时区口径冻结后接入。团队与项目统计分别展示，不跨范围重复累加任务。"
+                                    "个人时间统计使用上海业务日期与所选自然日窗口；按时完成无有效样本时显示“暂无样本”。团队与项目目前展示授权范围内的状态、工作量和进度，时间趋势及风险指标仍在接入中。"
                                 </p>
                             </section>
                         } else {

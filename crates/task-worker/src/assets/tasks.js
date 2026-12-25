@@ -2572,6 +2572,9 @@ const reportsRoot = document.querySelector("#reports");
 if (reportsRoot) {
   const reportsMessage = document.querySelector("#reports-message");
   const personalContainer = document.querySelector("#reports-personal-summary");
+  const personalTimeContainer = document.querySelector("#reports-personal-time-summary");
+  const personalTimeWindowLabel = document.querySelector("#reports-personal-time-window");
+  const personalWindowSelect = document.querySelector("#reports-personal-window");
   const teamContainer = document.querySelector("#reports-team-summary");
   const projectContainer = document.querySelector("#reports-project-summary");
   const personalCsvButton = document.querySelector("#reports-personal-csv");
@@ -2615,6 +2618,7 @@ if (reportsRoot) {
   personalCsvButton?.addEventListener("click", () => {
     beginCsvDownload("/api/analytics/personal.csv");
   });
+  personalWindowSelect?.addEventListener("change", () => void loadReports());
   teamCsvScope?.addEventListener("change", () => {
     if (teamCsvButton) teamCsvButton.disabled = !teamCsvScope.value;
   });
@@ -2711,17 +2715,30 @@ if (reportsRoot) {
     return value == null ? "—" : `${Number(value).toFixed(1)}%`;
   }
 
+  function reportDuration(milliseconds) {
+    const value = Number(milliseconds);
+    if (!Number.isFinite(value) || value < 0) return "—";
+    const totalMinutes = Math.floor(value / 60_000);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return hours > 0 ? `${hours} 小时 ${minutes} 分钟` : `${minutes} 分钟`;
+  }
+
   async function loadReports() {
     const requestVersion = ++reportsRequestVersion;
     const isCurrent = () => requestVersion === reportsRequestVersion;
     reportsMessage.textContent = "正在读取当前用户可访问的统计数据…";
     reportsMessage.dataset.state = "info";
     personalContainer.replaceChildren();
+    personalTimeContainer?.replaceChildren();
+    if (personalTimeWindowLabel) personalTimeWindowLabel.textContent = "";
     teamContainer.replaceChildren();
     projectContainer.replaceChildren();
 
-    const [personalOutcome, teamsOutcome, projectsOutcome] = await Promise.allSettled([
+    const selectedDays = personalWindowSelect?.value || "30";
+    const [personalOutcome, personalTimeOutcome, teamsOutcome, projectsOutcome] = await Promise.allSettled([
       requestDirectoryJson("/api/analytics/personal"),
+      requestDirectoryJson(`/api/analytics/personal/time?days=${encodeURIComponent(selectedDays)}`),
       requestDirectoryJson("/api/teams"),
       requestDirectoryJson("/api/projects"),
     ]);
@@ -2747,6 +2764,44 @@ if (reportsRoot) {
         personalContainer,
         reason instanceof Error ? reason.message : "个人统计数据暂时不可用。",
       );
+    }
+
+    if (personalTimeOutcome.status === "fulfilled"
+      && personalTimeOutcome.value.summary
+      && personalTimeOutcome.value.window
+      && personalTimeContainer) {
+      const temporal = personalTimeOutcome.value.summary;
+      const window = personalTimeOutcome.value.window;
+      personalTimeWindowLabel.textContent =
+        `统计窗口：${window.start_date} 至 ${window.end_date}（${window.span_days} 个上海自然日）`;
+      personalTimeContainer.replaceChildren(
+        reportMetric("当前逾期", temporal.overdue_task_count),
+        reportMetric("窗口新增任务", temporal.created_task_count),
+        reportMetric("首次完成", temporal.first_completed_task_count),
+        reportMetric("重复完成", temporal.repeated_completed_task_count),
+        reportMetric(
+          "按时完成率",
+          temporal.on_time_completion_percent == null
+            ? "暂无样本"
+            : reportPercent(temporal.on_time_completion_percent),
+        ),
+        reportMetric(
+          "按时完成样本",
+          `${temporal.on_time_completed_count}/${temporal.on_time_eligible_count}`,
+        ),
+        reportMetric("累计阻塞时长", reportDuration(temporal.blocked_duration_ms)),
+      );
+    } else {
+      hasErrors = true;
+      const reason = personalTimeOutcome.status === "rejected"
+        ? personalTimeOutcome.reason
+        : new Error("个人时间统计数据暂时不可用。");
+      if (personalTimeContainer) {
+        reportSectionError(
+          personalTimeContainer,
+          reason instanceof Error ? reason.message : "个人时间统计数据暂时不可用。",
+        );
+      }
     }
 
     if (teamsOutcome.status === "fulfilled" && Array.isArray(teamsOutcome.value.teams)) {
@@ -2901,7 +2956,7 @@ if (reportsRoot) {
     if (!isCurrent()) return;
     reportsMessage.textContent = hasErrors
       ? "部分统计数据加载失败；已保留成功加载的统计维度，可刷新重试。"
-      : "个人、团队与项目统计已更新。团队与项目分开展示，避免同一任务跨维度重复计数。";
+      : "个人状态与时间统计、团队工作量和项目进度已更新。团队与项目分开展示，避免同一任务跨维度重复计数。";
     reportsMessage.dataset.state = hasErrors ? "warning" : "success";
   }
 

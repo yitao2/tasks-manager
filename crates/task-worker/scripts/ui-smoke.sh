@@ -1745,8 +1745,10 @@ NODE
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 node --check "$(dirname "$0")/task-collaboration-ui-smoke.mjs"
 node --check "$(dirname "$0")/session-load-smoke.mjs"
+node --check "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 browser_base_url="http://localhost:${port}"
+node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token"
 
 profile_snapshot_sql="$(cat <<'SQL'
