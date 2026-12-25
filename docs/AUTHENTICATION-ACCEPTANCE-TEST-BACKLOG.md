@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-25
-> 状态（2026-12-25）：Product Core Run `51710649767` 对 SHA `90b8d7c` 已全量通过（13/13）；Product Worker Run `51710652443` 对同一 SHA 已通过前 20/41 步骤、无失败，正在构建正式 Worker artifact。Origin/CSRF/no-store、Bootstrap HTTP 和账号详情竞态浏览器用例等待后续 smoke；生产密码 KDF 仍 fail-closed。
+> 状态（2026-12-25）：Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 已全量通过（13/13）。Worker Run `51710652443` 在第 23 步因详情竞态测试脚本 ReferenceError 失败，前 22 个业务步骤通过；修复提交 `44a2c6a` 后新 Worker Run `51712187937` 当前 20/41 步骤通过、无失败，正在构建正式 Worker artifact。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -25,7 +25,7 @@
 ## 2. 集中测试执行清单
 
 ### AUTH-BOOTSTRAP：首个系统管理员初始化
-- [ ] Worker 本地 HTTP 对未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 的 Bootstrap 请求 fail closed；验证 401/503 错误码、响应不返回 user_id/username/initial_password，且 Cache-Control 为单一 no-store（已加入 Chromium smoke，等待 Run `51709883348`）。
+- [x] Worker 本地 HTTP 对未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 的 Bootstrap 请求 fail closed：Worker `51710652443` 对 SHA `90b8d7c` 实测 503，错误码 `bootstrap_secret_unavailable`，响应未返回 user_id/username/initial_password 且 Cache-Control 为单一 no-store；该子测试在后续竞态测试脚本错误前已通过。
 
 - [ ] 未配置 `AUTH_BOOTSTRAP_TOKEN`、Secret 过短、Header 缺失/错误、Header 过长时拒绝；响应不泄露 Secret 或内部值。
 - [ ] HMAC 验证使用常量时间比较；Secret 不进入请求体、响应、日志、审计或 D1。
@@ -163,7 +163,10 @@
 | Origin 拒绝响应 Cache-Control 重复值复现 | `ce37f02df51cb0b431faa62e86c69e6769276e05` | Worker `51708573784` | Origin/CSRF 浏览器 smoke 第 23 步 | **失败已定位**：403 响应实际为 `private, no-store, no-store`；原因是业务错误响应和外层安全层重复设置。 | `90b8d7c`（修复后待验） |
 | 旧方案误用 ResponseHeaders::insert | `91722b98f98b41c63fc024f904ca54b85c472f82` | Worker `51709883348` | 正式 Worker Wasm 编译 | **失败**：Topcoat ResponseHeaders 不提供 insert；已撤销该错误实现，保留为失败历史。 | `90b8d7c` |
 | 当前 SecurityHeaders / error_response Cache-Control 收敛 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Rustfmt `51710587532`；Core `51710649767`；Worker `51710652443` | 正式错误响应 Cache-Control 唯一来源、Wasm/Chromium 精确值 | Rustfmt handoff **成功**；Core 13/13 **通过**；Worker 20/41 **进行中**，Chromium 精确值尚待第 23 步验证。 | `90b8d7c` |
-| Bootstrap 缺失 Secret HTTP 安全边界 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Worker `51710652443` | 无 Secret/无 Header、401/503、无初始凭据泄露、no-store | **待执行**；用例已在当前 smoke 中，不能标为通过。 | 待验证 |
+| Bootstrap 缺失 Secret HTTP 安全边界 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Worker `51710652443` SSR/Chromium smoke | 无 Secret/无 Header、401/503、无初始凭据泄露、no-store | **子用例通过**：实测 503、无凭据字段泄露、单一 no-store；该运行后续因独立竞态脚本错误失败。 | `90b8d7c` |
+
+| 管理者账号详情旧请求竞态浏览器回归 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Worker `51710652443` 第 23 步 | 延迟旧请求、关闭/重开详情、新响应先到、旧响应晚到不得覆盖 | **失败**：测试脚本引用未声明的 `staleDetailRequest`（ReferenceError）。提交 `44a2c6a` 捕获首个 route.request()；Worker `51712187937` 正在复验。 | `44ec51e` 待验 |
+| Origin/no-store/BodyLimit HTTP 子矩阵 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Worker `51710652443` 第 23 步前 | 同源/跨站登录/非浏览器请求、no-store、8 KiB over/at limit、普通业务 API 隔离 | **前置子用例通过**；跨站项目成员 DELETE 位于失败点之后，尚待当前 Worker 运行。 | `44ec51e` 待验 |
 
 ## 4. 关闭规则
 
