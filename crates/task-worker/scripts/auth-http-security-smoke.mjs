@@ -163,6 +163,51 @@ await checkDynamicSecurityResponse(
   },
   401,
 );
+const protectedApiRoutes = [
+  "/api/teams",
+  "/api/teams/1/members",
+  "/api/teams/1/membership-candidates",
+  "/api/projects",
+  "/api/projects/1/members",
+  "/api/projects/1/membership-candidates",
+  "/api/analytics/personal",
+  "/api/analytics/personal.csv",
+  "/api/teams/1/analytics/workload.csv",
+  "/api/projects/1/analytics/progress.csv",
+  "/api/admin/audit",
+  "/api/admin/audit.csv",
+  "/api/admin/users",
+  "/api/auth/session",
+  "/api/manager/users?team_id=1",
+  "/api/admin/settings/status",
+  "/api/admin/backup/status",
+  "/api/admin/backup/runbook",
+  "/api/notifications",
+  "/api/notifications/unread-count",
+  "/api/me/permissions",
+  "/api/delegations",
+  "/api/tasks/1",
+];
+
+for (const path of protectedApiRoutes) {
+  await checkDynamicSecurityResponse("未认证动态 API " + path, path, {}, 401);
+}
+
+const dynamicPageRoutes = [
+  "/my-tasks",
+  "/teams",
+  "/projects",
+  "/notifications",
+  "/admin/users",
+  "/reports",
+  "/admin/settings",
+  "/tasks/1",
+];
+
+for (const path of dynamicPageRoutes) {
+  await checkDynamicSecurityResponse("匿名动态页面 " + path, path, {}, 200);
+}
+
 function fixedSizeJson(payload, targetBytes) {
   const json = JSON.stringify(payload);
   const currentBytes = Buffer.byteLength(json, "utf8");
@@ -258,5 +303,5 @@ await checkBodyLimit("管理员账号创建超过 8 KiB", "/api/admin/users", ad
 await checkBodyLimit("团队管理者账号创建超过 8 KiB", "/api/manager/users", managerOversizeBody, 413);
 await checkBodyLimit("普通通知 API 不受身份路由 8 KiB 限制", "/api/notifications/read", unscopedOversizeBody, 401);
 process.stdout.write(
-  "Bootstrap HMAC, trusted login source, dynamic no-store security and 8 KiB scoped body-limit smoke passed.\n",
+  "Bootstrap HMAC, trusted login source, route-wide dynamic no-store security and 8 KiB scoped body-limit smoke passed.\n",
 );
