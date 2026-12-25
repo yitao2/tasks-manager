@@ -1578,3 +1578,14 @@ Commit message：
 - **CI 辅助：** 已修复 lockfile 归档工作流遗漏 `RUN_ID` 环境变量的问题（提交 `c8fbfe1`）。只有 Product Worker 全量成功时，归档流程才会下载已审计 lockfile artifact 并提交 `package-lock.json`；此前归档 Run 被 Skip 是因触发它的 Worker Run 未成功，不等同于脚本再次失败。
 - **继续执行队列：** 先关闭 SHA `2450f222` 的 Worker Chromium/backup/D1/migration ledger；如有失败即修复并重跑。随后补齐管理员详情权限撤销专项测试、Origin/CSRF/no-store/WebSocket 矩阵、Bootstrap HTTP/HMAC 矩阵和账号目录并发请求回归。继续推进不依赖业务决策的功能；BLK-001/013 KDF 真实 Workers 实测、BLK-016 业务时区、BLK-035 账号归档策略、BLK-037 Session 轮换语义及所有远程部署/D1/公网动作按既有授权门禁处理。
 - **安全边界：** 本轮没有执行真实 Workers Free KDF benchmark、远程 D1 migration、Cloudflare 部署、公网开放、生产数据读写或付费资源创建；没有读取或输出任何 Secret。
+
+## 2026-12-25 最新持续执行记录（149 项 Core 通过 / Worker 完整复验中）
+
+- **代码基线：** 当前 Worker 验收代码 SHA 为 `0549cea2ed1567bdda03436e845e00f41ed65299`；当前 main HEAD `48c428b4ae351a15229bfcf8526ab1b58ef65373` 后续只有产品/KDF/Remote Dev/验收台账文档变化，未修改产品 Rust、Worker JS、SQL 或 smoke 脚本。
+- **Product Core：** Run `51706628922` 对 SHA `0549cea2` 全量成功（13/13 步骤）：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migration；总计 149 项 D1/SQLite 回归通过。Bootstrap Repository 原子性与并发 6/6 通过；管理员详情响应前权限复核 3/3 通过。
+- **Product Worker 当前进度：** Run `51706628890` 对同一代码 SHA 正在执行。已通过步骤 1–18：Rustfmt、Worker Wasm build、Wasm Clippy、RustSec audit、Node/npm pinned version、npm lock generation/artifact、`npm ci`、npm audit、Playwright Chromium、backup guard mock、真实 Age 加密/校验/隔离恢复。当前第 19 步正在运行真实 Age + Wrangler 本地 D1 backup/restore round-trip；之后仍需独立 restore rehearsal、Topcoat Worker artifact、local D1 restore、SSR/Chromium smoke（含 Origin/BodyLimit、账号详情旧请求竞态、100 用户 × 4 API 并发）、组织资源回滚、Bootstrap/管理员权限专项、fresh migrations 与 ledger。**当前不得标记 Worker 全量通过。**
+- **M4 本地 100 用户并发：** `session-load-smoke.mjs` 已接入 `ui-smoke.sh`，并修正合成团队成员关系加入审计字段 `joined_by`；会在隔离 Wrangler local D1 中执行 100 用户对 Session、个人统计、mine_only 任务、通知 unread-count 四类只读 API 共 400 并发请求。真实步骤尚未运行，不能把脚本接入 CI 描述为容量测试通过；即使本地通过也不能替代线上 Cloudflare CPU/D1/成本验收。
+- **KDF 安全门禁：** 生产认证继续 fail closed。KDF Runbook、阻塞台账和 benchmark README 已按 Cloudflare 2026-12-22 官方限制更新：Free 每 HTTP 请求 CPU 10 ms、每 isolate 128 MB；Remote Dev 是真实远程代码执行，当前 benchmark config 严格限制五个根键、无任何 binding，Version URLs 不可作为隔离预览。尚未启动远程 benchmark，CPU/内存/并发仍未测量。
+- **待决策但不阻塞独立工作：** BLK-016 业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 轮换语义继续保持待决策；不得自行冻结产品规则。BLK-001/013 远程 KDF、远程 D1/部署/公网/付费操作继续保持授权门禁。
+- **下一执行队列：** 先完成并修复 Run `51706628890`，取得 Worker 全量 41 步证据；随后检查锁文件归档工作流是否成功提交正式 Worker `package-lock.json`，验证后续 `npm ci` 基线。并行复核 M5 员工/管理员操作手册和 incident runbook 的一致性，将能独立完善的交付文档补齐并由台账记录。
+- **安全边界：** 本轮没有执行真实 Workers Free KDF Remote Dev、远程 D1 migration、Cloudflare 生产部署、公网入口开放、生产数据写入或付费资源创建；没有读取或输出 Secret。
