@@ -69,3 +69,21 @@
 - 当前尚无 Cloudflare CPU、Wall Time、V8/Wasm memory、Error 1102 或并发测量数据；本地 Node/Wasm 结果不能替代远程测量。
 - GitHub Actions 远程任务由 `.github/workflows/teamwork-poc.yml` 手动触发：`confirm_remote_test=true` 且 `confirm_deploy=false`。所需 secrets 为 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`；若 secrets 未准备齐，工作流应 fail closed。
 - 本次 GitHub 连接不提供 workflow_dispatch 写操作，因此实际启动需要在 GitHub Actions 页面由仓库所有者手动点击。该界面动作是已授权的同一一次性 benchmark，不扩大为部署授权。
+
+## 2026-12-25 Cloudflare 平台限制重新核对
+
+- Cloudflare 官方 Workers Limits 页面最后更新于 2026-12-22：Workers Free 的单 HTTP invocation CPU hard limit 为 10 ms、每个 isolate 内存 128 MB，网络等待不计入 CPU。Cloudflare 说明较重的认证、SSR、payload parsing 工作通常落在 10–20 ms，这仅是平台背景，不是本项目 KDF 实测。
+- scrypt N=2^17/r=8/p=1 的理论工作内存约 128 MiB，等于 Free isolate 内存上限，尚未计算 JavaScript heap 和 Wasm/runtime 分配，因此不能认定有余量。
+- Workers Logs invocation 可提供 `$workers.cpuTimeMs`、`$workers.wallTimeMs`、`$workers.outcome`；时间值向下取整为整数毫秒，低于 1 ms CPU 可显示 0。CPU time 不含 I/O wait。Analytics 面板支持 CPU/Wall P50/P90/P99；GraphQL 若返回 max memoryUsageBytes/wasmMemoryBytes，再作为内存证据，不得用本地 wasm/Node wall time替代。
+- 验收目标继续采用 CPU P95 ≤ 7 ms，且不得有 exceededCpu/exceededMemory/Error 1102/请求取消；缺少内存峰值数据时标记未测量，不得推断通过。
+- Remote Dev 的安全前置条件也已重新核对：当前 `poc/auth-benchmark/wrangler.toml` 只有 5 个根配置项、无 bindings/table；Workflow 现在要求严格只允许这 5 项。Remote Dev 本身仍上传并执行 Cloudflare 临时远端环境，所有已声明 bindings 会连接远端；不得将它称为本地模拟。
+- `workers_dev=false` 与 `preview_urls=false` 分别关闭稳定 workers.dev 路由和 Version URLs。Version URL 会使用上传版本的现有配置/资源，不是隔离 Preview；benchmark workflow 不运行 deploy 或 versions upload。
+- 截至本次更新，未执行 Cloudflare Remote Dev benchmark；CPU/内存/并发结果仍为未测量。已有授权记录不代表本轮 main SHA 已运行，更不代表生产 KDF 已批准。
+
+官方参考：
+- https://developers.cloudflare.com/workers/platform/limits/
+- https://developers.cloudflare.com/workers/local-development/
+- https://developers.cloudflare.com/workers/observability/logs/workers-logs/
+- https://developers.cloudflare.com/workers/observability/metrics-and-analytics/
+- https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/
+- https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
