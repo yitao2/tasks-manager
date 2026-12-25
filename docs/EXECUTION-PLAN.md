@@ -1646,3 +1646,15 @@ Commit message：
 - 修复提交 `08d25cb46cf373abc29149778ceb8203a92a8bae` 删除前置的重复容量调用，保留所有前置账号/权限/通知/组织验收，并保留脚本末尾唯一一次 100 用户 × 4 API 本地负载测试。
 - 新 Worker Run `51713682995` 对 trigger SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 已排队；等待完整 41 步（含 post actions），不得用前一轮的部分通过代替。
 - 下一步：新 run 通过后核对 npm lockfile archive 与锁定安装复验；若出现其他 smoke/fixture 问题，按现象、根因、影响范围修复并重跑。生产 KDF、远程 D1、部署/公网和生产灾备继续受单独授权门禁约束。
+
+
+## 2026-12-25 最新验收记录（Worker 全量通过，锁文件安装复验进行中）
+
+- Product Core Run `51710649767` 对正式 Rust SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 全量通过，13/13。
+- Product Worker Run `51713682995` 对浏览器/测试 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量成功：42 个执行步骤（含 setup、post/cleanup）全部通过；39 项主检查没有失败。包括 Rustfmt、Wasm/Clippy、Rust/npm 依赖审计、Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium 安全和账号详情竞态、组织/账号/Bootstrap/Session D1 专项、100 个合成用户 × 4 个只读 API 的 400 请求本地隔离测试、fresh D1 migration ledger。
+- 本次完整 Worker smoke 已关闭前两轮的两个测试阻塞：`staleDetailRequest` 测试引用缺失，以及同一个 local D1 persist 目录重复插入 100 用户 fixture。生产 API 未为修复测试而放宽权限。
+- `Persist audited Worker npm lockfile` Run `51714862517` 成功，提交 `652352637e0fb81fded9415f4e35b782315b519c` 将经过该 Worker npm audit 的 `package-lock.json` 纳入仓库（lockfileVersion 3）。
+- 锁文件归档工作流已补齐 GITHUB_TOKEN 推送不会自动触发普通 push 工作流的问题：新锁文件提交后用 `actions: write` 权限显式派发一次 Worker 复验；锁文件相同则跳过，避免循环。修复提交 `05e7bf5ef09bfd07e316c5bb6f25da754962616e`。当前 Worker Run `51715010758` 正在从仓库 checkout 锁文件后验证 locked `npm ci`；未通过前不关闭供应链复现门禁。
+- M5 员工/管理员/事故手册已清理重复状态，统一引用执行台账，提交 `7cf6e45dfcaee8bbd540fccca7b7f317dc03e309`。
+- **继续队列：** 完成 Run `51715010758`；成功后检查锁文件相同后的归档流程不再重复触发；随后继续 AUTH backlog 中不依赖 KDF 的 HTTP/HMAC 与安全边界测试，以及任务/组织/分析模块剩余验收。
+- **保持开放：** BLK-001/013 生产 KDF CPU/内存/并发与算法批准；BLK-016 公司业务时区/趋势窗口；BLK-035 账号归档策略；BLK-037 Session 30 天/轮换语义决策；BLK-031 生产容量、外部介质、Time Travel 和远程恢复；部署、公网和远程 D1 操作仍需单次授权。

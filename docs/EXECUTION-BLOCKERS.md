@@ -22,6 +22,14 @@
 
 上述卡点不阻塞其他无依赖功能继续开发；具体方案、影响和退出条件见各自条目。
 
+## 2026-12-25 最新本地 CI 验收校准
+
+- Product Core Run `51710649767` 对 Rust SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 通过 13/13。
+- Product Worker Run `51713682995` 对 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量通过 42 个执行步骤（含 setup/post/cleanup）；39 项主检查无失败。包含 Rust/Wasm/Clippy/依赖审计、Age + Wrangler 本地备份恢复、SSR/Chromium、账号与组织 D1 专项、100 用户 × 4 API 本地合成并发、全部 migration ledger。
+- 该 Worker run 已实际覆盖 Bootstrap D1 Batch、登录限流、凭据查询、账号资料/状态、密码与 Session 查询、账号详情 Scope/权限撤销、归档资源可见性，以及新增的 Origin/CSRF/no-store/8 KiB BodyLimit smoke。生产 KDF 不在该运行可验证范围。
+- npm lockfile 已由 Persist Run `51714862517` 归档并提交。归档工作流的 one-shot dispatch 修复为 `05e7bf5`；Run `51715010758` 当前验证已提交 lockfile 的 `npm ci`，需待其完成再关闭供应链门禁。
+- **不变的开放项：** BLK-001/013 真实 Workers Free KDF CPU/内存/并发及算法批准；BLK-016 公司业务统计时区/窗口；BLK-035 账号归档策略；BLK-037 Session 轮换语义；BLK-031 生产容量与异地灾备。远程 D1、部署、公网入口仍需要单次明确授权。
+
 ### BLK-001：Workers Free 密码 KDF 真实资源验证未完成
 
 - 等级：B1（认证发布门禁）

@@ -19,21 +19,17 @@
 
 ## 当前执行状态（2026-12-25，优先于下方历史记录）
 
-- **主线与代码基线：** 当前开发只在 `main`；最新 Worker 测试修复为 `08d25cb`（去除同一次 `ui-smoke.sh` 对本地容量 fixture 的重复调用），最新 Worker trigger SHA 为 `82f87958b7cf4bfe53d77cf7d11836cee839225a`。正式 Rust 修复 SHA `90b8d7c` 已经 Rustfmt 与 Core 全量通过。
-- **Core：** Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 全量成功，13/13 步骤通过。
-- **Worker Run 1：** `51710652443` 对 SHA `90b8d7c` 前 22 步成功；SSR/Chromium 第 23 步最初由于 `staleDetailRequest` 未定义而失败。此问题是浏览器测试脚本缺陷，未修改生产 API。
-- **Worker Run 2：** `51712187937` 对 SHA `44ec51e` 前 22 步通过，竞态脚本错误修复后继续执行至第 23 步；随后 100 用户本地负载 fixture 插入发生 `UNIQUE constraint failed: users.id`。根因是 `ui-smoke.sh` 在同一 Wrangler local D1 persist 目录中调用 `session-load-smoke.mjs` 两次，第二次重复插入同一组用户/团队/任务。已在 `08d25cb` 删除前置重复调用，保留末尾唯一一次完整容量测试。
-- **Worker Run 3：** 新 Run `51713682995` 对 trigger SHA `82f8795` 已排队；须完成完整 SSR/Chromium 和后续 D1 专项、fresh migration ledger 后，才可关闭 M4 Worker 验收。
-- **已在前两次 smoke 前置阶段执行的子用例：** Bootstrap 缺失 Secret 返回 503、响应不泄露 user_id/username/initial_password、no-store；同源 POST、跨站登录 POST（403）、无 Origin/Fetch Metadata 非浏览器请求、动态 no-store、8 KiB 超限 413/精确边界，以及跨站资料 PATCH。跨站项目成员 DELETE 位于上一轮竞态用例之后，须以新 run 结果确认。
-- **账号详情竞态：** `44a2c6a` 已在第一条被延迟的详情请求被拦截时保存 `route.request()`，并标记旧请求，以验证旧响应晚到不能覆盖新 Scope 内容。新 Worker Run `51712187937` 已通过这段测试并继续进入容量 fixture；该项可认为已通过当前 Chromium 运行的实际执行范围，但需随新 run 重跑以确保完整流程。
-- **Cache-Control：** `90b8d7c` 已收敛错误响应缓存头来源：共享 `audit_api::error_response` 不再额外设置 `private, no-store`，由最外层安全层统一添加错误响应缓存策略。前两次 Worker smoke 的动态响应 no-store 和 Origin 403 精确断言均运行到更后续的失败点，未在这些断言处失败。
-- **WebSocket：** V1 产品明确排除 WebSocket/SSE 实时协作，正式 Worker 没有 WebSocket 路由；握手测试标记为 V1 N/A，不新增实时协作功能。
-- **M4 本地容量与备份：** 100 个合成用户 × 4 类只读 API 的 400 请求本地并发测试保留在 `ui-smoke.sh` 末尾，仅运行一次。前两轮已通过真实 Age 加密/解密、Age + Wrangler 本地 D1 round-trip 和隔离恢复。第三轮须重跑全部备份、restore、Chromium 和 D1 migration。
-- **KDF 与认证发布门禁：** `WorkerKdfGate` 仍 fail closed，真实密码登录和凭据签发不可用。Workers Free 真实 CPU/内存/并发测量未执行；不得用本地耗时、Wasm 编译或 Wrangler local smoke 代替，也不得降低安全参数。
-- **待决策事项：** BLK-016 公司业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 期限与轮换语义仍需决策；仅暂停依赖这些决策的功能。
-- **授权边界：** 真实 KDF Remote Dev、Cloudflare Secret 存在性检查、远程 D1 migration、指定 SHA Worker 部署、公网入口、线上容量和生产/异地灾备，均需针对具体动作的单次明确授权；本轮均未执行。
-- **下一步：** 完成 Worker Run `51713682995`；若仍有失败按真实根因修复并重新执行。成功后确认 npm lockfile 归档及后续锁定安装，再继续关闭 AUTH backlog 中其余非 KDF 测试。
-- **历史记录：** 下方历史段保留历次失败和修复过程；与本节冲突时以本节和最新 `EXECUTION-PLAN.md` 为准。
+- **主线：** 所有产品开发继续在 `main`。当前 Worker 完整本地验收基线为测试 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`；锁文件归档提交为 `652352637e0fb81fded9415f4e35b782315b519c`。当前 main marker SHA `cdf32481fe5d6a76d813cd4e2c3b4bb7fd61b8bc` 正在进行锁文件安装复验。
+- **Product Core：** Run `51710649767` 对正式 Rust SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 全量通过，13/13。
+- **Product Worker：** Run `51713682995` 对 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量成功，42 个执行步骤（含 setup/post/cleanup）全部通过，39 项主检查无失败。覆盖 Rustfmt、Wasm/Clippy、Rust/npm audit、Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、账号与组织专项 D1、100 个合成用户 × 4 个只读 API 的 400 请求本地隔离测试、fresh migration ledger。
+- **此前 Worker 测试缺陷：** Run `51710652443` 的 `staleDetailRequest` 未定义已修复；Run `51712187937` 的容量 fixture 重复执行已修复。两项均在 Run `51713682995` 完整复验成功；没有放宽生产权限或修改生产身份边界来迎合测试。
+- **安全浏览器矩阵：** 已实测同源 POST、跨站登录 POST/账号资料 PATCH/项目成员 DELETE 拒绝、无 Origin/Fetch Metadata 的非浏览器请求默认行为、动态响应 no-store、身份/账号 API 8 KiB 限制及业务 API 隔离；具体通过项见认证验收台账。
+- **npm 供应链：** Worker run `51713682995` 的 npm audit 通过并归档 artifact；Persist Run `51714862517` 成功提交 `crates/task-worker/package-lock.json`。锁文件归档工作流新增“锁文件首次提交后显式 dispatch 一次 Worker、锁文件相同则跳过”的防循环逻辑，修复提交 `05e7bf5ef09bfd07e316c5bb6f25da754962616e`。Worker Run `51715010758` 正在验证从仓库 checkout 锁文件后的 `npm ci`，结束前不宣称此门禁已完成。
+- **M5 文档：** 员工快速上手、管理员操作手册和事故 Runbook 的重复警告与易过期 CI 状态已清理，统一引用执行台账；提交 `7cf6e45dfcaee8bbd540fccca7b7f317dc03e309`。三个文档仍为验收草稿，未经过生产/UAT。
+- **KDF / 正式认证：** `WorkerKdfGate` 仍 fail closed；真实密码验证、登录成功、初始凭据签发、改密和重置不可用。Workers Free 真实 CPU/内存/并发测量未执行，不得用本地耗时、Wasm 编译或 Wrangler local smoke 替代。
+- **待决策与独立发布门禁：** BLK-016 公司业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 期限与轮换语义仍待用户决策；BLK-031 生产容量、外部备份介质、Time Travel/远程恢复未完成。远程 KDF、远程 D1、Cloudflare 部署、公网访问仍需针对准确 commit 和具体动作的单次明确授权。
+- **下一步：** 完成 Worker Run `51715010758` 的锁文件复验；若通过，检查锁文件相同后的归档流程不再重复触发；随后继续关闭认证验收中不依赖 KDF 的安全矩阵与其他产品 WBS 项。
+- **历史记录：** 下方历史段保留此前失败和修复过程；与本节冲突时以本节和 `docs/EXECUTION-PLAN.md` 最新记录为准。
 ---
 
 

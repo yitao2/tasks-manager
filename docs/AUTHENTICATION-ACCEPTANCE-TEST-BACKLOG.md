@@ -55,7 +55,7 @@
 - [ ] 使用真实 Workers Free 资源证据完成算法正确性、参数上限、冷/热请求、1/2/5/10 并发、CPU、内存、P95 和失败率验收。
 - [x] 应用层 BLK-036 回归（非真实登录 API E2E）：空白用户名在来源限流后执行 dummy verification；损坏 stored hash 走 dummy verification 且不签发 Session；Session 冲突统一为认证失败，存储故障映射为 unavailable。Product Core Run `51568058982` 中对应 5 项 login 单测通过。
 - [ ] 登录 API：有效 active 用户、pending 用户、错误密码、未知用户、disabled、archived、损坏哈希、空白用户名、超长输入。
-- [ ] 请求体大小：`/api/auth`、`/api/admin/users`、`/api/manager/users` 超过 8 KiB 返回 413；边界内 JSON 正常解析；其他业务路由不受影响。
+- [x] 请求体大小：Worker Chromium smoke 对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 分别发送超过 8 KiB 的请求并断言 413；恰好 8 KiB 不返回 413；普通 `/api/work-logs/query` 超过 8 KiB 不被该窄范围限制误伤。Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
 - [ ] 限流：只接受可信 `CF-Connecting-IP`；伪造 `X-Forwarded-For` 不影响桶；来源桶先于账号桶；并发额度不会超发；Secret 缺失/过短 fail closed。
 - [ ] 来源额度预留时，同一 D1 Batch 清理 `updated_at` 早于 7 天保留窗口的 source/account HMAC 桶；7 天大于所有限流窗口；删除或预留任一步失败均 fail closed。
@@ -95,9 +95,9 @@
 
 - [ ] 只有 active BusinessApi Session 且持有全局 `user:read:all` 的 system_admin 可读取 `GET /api/admin/users/{user_id}`；匿名 401、普通成员/团队管理者 403、非法 ID 400、不存在账号 404。
 - [ ] 详情包含 username/display_name/email/status/manager_id/created_by/created_at，以及团队成员关系、项目成员关系、角色授予和撤销记录。
-- [ ] 管理员详情基础资料 SELECT 在同一 SQL 内重新检查 actor active、global system_admin 与 user:read:all，覆盖权限读取后被撤销的竞争窗口。
-- [ ] 管理员团队/项目/角色关联读取完成后、响应返回前再次检查 actor active、global system_admin 与 user:read:all；读取过程中权限被撤销时不得返回已读取的关联资料。
-- [ ] 管理者详情基础 SELECT 必须拒绝 disabled/archived target；团队/项目/角色关联读取完成后、响应返回前通过同一 SQL 再验证 actor/target active、直属上级、双方团队成员关系和 team Scope user:read:team。
+- [x] 管理员详情基础资料 SELECT 在同一 SQL 内重新检查 actor active、global system_admin 与 user:read:all，覆盖权限读取后被撤销的竞争窗口。Product Core Run `51706628922` 与 Product Worker Run `51713682995` 对相应权限 SQL 回归均通过。
+- [x] 管理员团队/项目/角色关联读取完成后、响应返回前再次检查 actor active、global system_admin 与 user:read:all；读取过程中权限被撤销时不得返回已读取的关联资料。Product Worker Run `51713682995` 的管理员详情权限撤销专项 SQL 回归通过。
+- [x] 管理者详情基础 SELECT 必须拒绝 disabled/archived target；团队/项目/角色关联读取完成后、响应返回前通过同一 SQL 再验证 actor/target active、直属上级、双方团队成员关系和 team Scope user:read:team。Product Worker Run `51713682995` 的 manager detail scope 专项查询回归通过。
 - [ ] 管理者目录中 disabled/pending/archived 账号不得显示“查看详情”按钮；详情 SQL 与 UI 对 active target 约束保持一致。
 - [x] SQLite 回归直接执行 Worker 使用的 `manager_user_detail_scope.sql`，覆盖有效直属下级、非直属、target disabled、双方成员关系失效、actor disabled、权限撤销和团队归档。已由 Product Core Run `51567606945`（SHA `a296ebc55c8a20079ee7e78d63aa3b428407b24f`）实际执行并通过，共 8 项用例。
 - [x] 管理员详情最终响应权限复核 SQL 回归：从 `audit_api.rs` 提取正式 `has_global_audit_permission` SQL（管理员详情通过该函数复核），覆盖全局角色被撤销、actor 被禁用，以及仅持有 Team Scope `user:read:team` 的团队经理仍不能通过全局 `user:read:all` 查询。Product Core Run `51706628922`（SHA `0549cea2ed1567bdda03436e845e00f41ed65299`）通过 3/3 项；这是 SQL 回归，不是跨多次 D1 请求的完整 HTTP 竞态 E2E。
@@ -108,7 +108,7 @@
 - [ ] 团队管理者的 team Scope `user:read:team` 不得因此读取全公司账号详情或邮箱。
 - [ ] 管理者 `GET /api/manager/users/{id}?team_id=...`：只能读取操作者在该团队的直属 active 下级；同团队但非直属、其他团队下级、inactive/archived target、已移除 actor membership 或撤销权限均拒绝。
 - [ ] 管理者详情只返回当前团队/该团队项目的成员关系和角色，不返回 email、global role、其他团队/项目关系；篡改 team_id 不得扩大范围。
-- [ ] 管理者目录切换 Team Scope、展开/收起和快速切换账号时，详情请求使用当前 team_id，旧请求完成不能覆盖新 Scope 内容。
+- [x] 管理者目录切换 Team Scope、展开/收起和快速切换账号时，详情请求使用当前 team_id，旧请求完成不能覆盖新 Scope 内容。Chromium 通过延迟旧详情请求、收起并重新打开、确认新请求先完成，随后释放旧响应，验证旧结果不会覆盖新详情；Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。
 - [x] Worker Chromium：管理员对真实合成账号点击“查看详情”，验证详情 API 200、团队/项目/角色三段 UI、收起后 DOM 移除、邮箱清除后显示 null。Worker Run `51570030067`（SHA `722715d624440ba2cc92fa30fff8815abec7fc72`）通过。
 - [x] 账号目录渲染函数显式接收 `admin/manager` Scope 类型；管理员与管理者点击“查看详情”均由 Worker Chromium 验证，未再出现未定义变量，且分别请求对应 API。Worker Run `51570030067` 通过。
 - [x] 成员通知隔离用例以成员自己的通知列表与 unread-count API 建立动态基线；验证成员列表不含管理员专用 notification_id/task_id，读取管理员通知返回 `updated:false`，双方未读数量均不变化。Worker Run `51570030067` 的 Chromium smoke 通过。
@@ -137,10 +137,11 @@
 
 - [ ] 未登录访问所有业务页面及 API；页面导航重定向不能替代服务端 401/403。
 - [ ] 已登录用户访问 /login、pending 用户访问业务页、普通用户直接访问 /change-password 的导航行为。
-- [ ] Origin/CSRF（HTTP）：Topcoat `OriginPolicy::new()` 默认拒绝不受信任的浏览器状态变更来源；验证跨站 POST/PATCH/DELETE、same-origin POST、Sec-Fetch-Site、直接导航及无 Origin/Fetch Metadata 的非浏览器请求。
+- [x] Origin/CSRF（HTTP 代表性矩阵）：Worker Chromium smoke 验证同源 POST 不被拒绝、无 Origin/Fetch Metadata 的非浏览器请求按默认策略进入路由；跨站登录 POST、账号资料 PATCH、项目成员 DELETE 均返回 403，拒绝响应通过 no-store 检查，并使用 `Sec-Fetch-Site: cross-site`。Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。其他敏感写路由仍受全局 `OriginPolicy::new()` 保护，但还未逐路由穷举。
 - [x] WebSocket Origin 握手：V1 不适用；产品主计划 1.3 明确排除 WebSocket/SSE 实时协作，当前正式 Worker 没有 WebSocket 路由。未来若产品范围加入 WebSocket，再补握手来源矩阵；当前 HTTP 写请求 Origin/CSRF 验收仍是必测。
 - [ ] OriginPolicy 的默认例外边界：无 Origin 且无 Fetch Metadata 的非浏览器请求按 Topcoat 默认策略允许；确认认证和授权仍 fail closed，不将此行为误记为“必须有 Origin”。
-- [ ] 动态 API/HTML 均返回且仅返回符合预期的 `Cache-Control: no-store`；一次性初始密码、Session 状态和个人资料不得被浏览器/CDN 缓存；静态 Assets 仍由 `public/_headers` 策略控制。
+- [x] 动态响应 no-store 代表性矩阵：Worker Chromium smoke 精确断言管理员 SSR 200、认证 Session API 200、404、Bootstrap 未授权响应、跨站登录拒绝、管理员账号详情和 API 403 的 `Cache-Control` 为单一 `no-store`。Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。
+- [ ] 继续扩展 no-store 验收，覆盖所有一次性凭据/密码重置响应、每类动态页面/API 及 CDN 实际路径；真实初始凭据响应仍受 KDF Gate 阻断。
 - [ ] 页面无 SSR 私有数据泄露；错误响应不包含内部异常、SQL、密码、Token 或 KDF 参数。
 - [ ] Session 缺失、D1 unavailable、KDF unavailable、限流、重复提交、快速导航和 JS 加载失败行为。
 - [ ] 双用户 + 管理员 BrowserContext：账号创建、登录、改密、重置、禁用、旧 Session 撤销和跨用户隔离。
@@ -160,6 +161,8 @@
 | Worker 旧通知 fixture 范围错误 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Worker `51561245929` | 通知列表与未读数量 API/UI 一致性 | **发现旧断言错误**：管理员通知列表包含多个真实前置任务事件；生产通知数据正确。后续由 `b47561d` 和 `722715d` 修正测试基线。 | `b47561d` / `722715d` |
 | 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID fixture 冲突修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
 
+| Product Worker M4 全量本地验收 | `82f87958b7cf4bfe53d77cf7d11836cee839225a` | Product Worker `51713682995` | Rustfmt、Wasm、Clippy、cargo-audit、npm audit、Age + Wrangler 本地 D1 备份/恢复、Topcoat artifact、SSR/Chromium（Origin/no-store/8 KiB、账号详情并发竞态、跨站 DELETE）、组织/账号/Session/Bootstrap D1 专项、100 用户 × 4 只读 API 本地并发测试、全量 migration ledger | **42/42 执行步骤成功（包含 setup/cleanup）；39 项主检查无失败**。容量数据仅为本地合成数据，不代表线上 Workers 资源或 20–100 人生产负载 | `82f8795` |
+| npm lockfile 首次归档 | `652352637e0fb81fded9415f4e35b782315b519c` | Persist workflow `51714862517` | 从 Worker 成功 artifact 下载并校验 lockfileVersion/name/root devDependencies，提交 `crates/task-worker/package-lock.json` | **归档任务全步骤成功**；锁文件已提交。另由 Worker `51715010758` 正在验证锁文件版 `npm ci` | `6523526` |
 | Origin 拒绝响应 Cache-Control 重复值复现 | `ce37f02df51cb0b431faa62e86c69e6769276e05` | Worker `51708573784` | Origin/CSRF 浏览器 smoke 第 23 步 | **失败已定位**：403 响应实际为 `private, no-store, no-store`；原因是业务错误响应和外层安全层重复设置。 | `90b8d7c`（修复后待验） |
 | 旧方案误用 ResponseHeaders::insert | `91722b98f98b41c63fc024f904ca54b85c472f82` | Worker `51709883348` | 正式 Worker Wasm 编译 | **失败**：Topcoat ResponseHeaders 不提供 insert；已撤销该错误实现，保留为失败历史。 | `90b8d7c` |
 | 当前 SecurityHeaders / error_response Cache-Control 收敛 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Rustfmt `51710587532`；Core `51710649767`；Worker `51710652443` | 正式错误响应 Cache-Control 唯一来源、Wasm/Chromium 精确值 | Rustfmt handoff **成功**；Core 13/13 **通过**；Worker smoke 在后续 fixture 冲突处失败，前置 no-store 子断言运行未报错；完整矩阵仍待新 run。 | `90b8d7c` |
@@ -175,3 +178,10 @@
 2. 测试运行后又修改了相关实现，原测试证据对新 SHA 失效；必须重新执行受影响测试。
 3. KDF 真实资源门禁、远程测试授权和生产部署授权分别记录，不得以本地 CI 替代。
 4. 发现失败时先修复并补回归，再继续下一项；未完成项一直留在本文，不得因文档整理或阶段切换删除。
+
+
+## 2026-12-25 锁文件后续复验与发布边界
+
+- `.github/workflows/persist-worker-lockfile.yml` 已修复：首次成功归档锁文件后显式 dispatch 一次 Worker 检查；若归档文件与仓库版本一致则不重复 dispatch，防止循环。修复提交 `05e7bf5ef09bfd07e316c5bb6f25da754962616e`。
+- Product Worker Run `51715010758` 对 marker SHA `cdf32481fe5d6a76d813cd4e2c3b4bb7fd61b8bc` 正在执行，目的是让 `npm ci` 使用已提交的 `package-lock.json`。该 run 完成前，不将锁文件可复现安装门禁标记为通过。
+- 完整 Worker Run `51713682995` 只证明本地合成数据、Wrangler local D1、Chromium 与本地 Age/Wrangler 备份恢复；不代表真实密码 KDF、真实员工登录、远程 D1、生产部署、外部备份介质或生产灾备通过。
