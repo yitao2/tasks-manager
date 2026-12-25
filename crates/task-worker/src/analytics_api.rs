@@ -1708,6 +1708,7 @@ pub async fn export_personal_temporal_analytics_csv(cx: &Cx) -> Result<Response>
         "personal_temporal_analytics",
         "user",
         session.user_id,
+        session.user_id,
         "personal-time-analytics",
     )
     .await
