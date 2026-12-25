@@ -1740,8 +1740,8 @@ pub async fn export_team_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
         outcome,
         "team_temporal_analytics",
         "team",
-        session.user_id,
         team_id,
+        session.user_id,
         "team-time-analytics",
     )
     .await
@@ -1772,8 +1772,8 @@ pub async fn export_project_temporal_analytics_csv(cx: &Cx) -> Result<Response> 
         outcome,
         "project_temporal_analytics",
         "project",
-        session.user_id,
         project_id,
+        session.user_id,
         "project-time-analytics",
     )
     .await
