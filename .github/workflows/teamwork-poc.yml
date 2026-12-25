@@ -634,7 +634,27 @@ jobs:
           const config = fs.readFileSync("wrangler.toml", "utf8");
           if (!/^workers_dev\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 workers_dev");
           if (!/^preview_urls\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 preview_urls");
-          if (/\[\[?d1_databases|\[\[?kv_namespaces|\[\[?r2_buckets|\[\[?durable_objects/i.test(config)) throw new Error("KDF POC 不得绑定持久化业务资源");
+
+          // Remote Dev 会把所有已声明 binding 连接到远端资源。
+          // 当前 benchmark 只允许五个根配置项：任何 TOML table/binding 一律 fail closed。
+          const allowedRootKeys = new Set([
+            "name",
+            "main",
+            "compatibility_date",
+            "workers_dev",
+            "preview_urls",
+          ]);
+          for (const [index, rawLine] of config.split(/\r?\n/).entries()) {
+            const line = rawLine.trim();
+            if (line === "" || line.startsWith("#")) continue;
+            if (line.startsWith("[")) {
+              throw new Error(`KDF POC 不允许 TOML table 或任何 binding section（第 ${index + 1} 行）`);
+            }
+            const match = /^([A-Za-z_][A-Za-z0-9_-]*)\s*=/.exec(line);
+            if (!match || !allowedRootKeys.has(match[1])) {
+              throw new Error(`KDF POC 出现未批准的 Wrangler 配置项（第 ${index + 1} 行）`);
+            }
+          }
           NODE
 
       - name: Set up Node.js
