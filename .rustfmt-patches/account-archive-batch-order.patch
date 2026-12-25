@@ -1,7 +1,7 @@
 diff --git a/crates/task-worker/src/account_archive_repository.rs b/crates/task-worker/src/account_archive_repository.rs
-index 900520de5c75aae144ffa008e64ac89e630a62b7..0000000000000000000000000000000000000000 100644
+index 900520d..0000000 100644
 --- a/crates/task-worker/src/account_archive_repository.rs
 +++ b/crates/task-worker/src/account_archive_repository.rs
-@@ -1,1 +1,2 @@
- //! 归档 D1 查询将整数参数按文本绑定时，必须在表达式比较中显式转换类型。
-+//! D1 Batch 的结果顺序是原子成功检查的一部分，不能单独重排查询语句。
+@@ -2,1 +2,2 @@
+ use serde::Deserialize;
++// D1 批次中的 SQL 顺序与结果索引检查必须保持同步。
