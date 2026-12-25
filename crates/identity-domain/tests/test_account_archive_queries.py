@@ -355,7 +355,11 @@ class AccountArchiveQueryTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self._run_archive_batch()
         self.assertEqual(
-            self.connection.execute("SELECT status, auth_version FROM users WHERE id = 2").fetchone(),
+            tuple(
+                self.connection.execute(
+                    "SELECT status, auth_version FROM users WHERE id = 2"
+                ).fetchone()
+            ),
             ("disabled", 0),
         )
         self.assertEqual(
