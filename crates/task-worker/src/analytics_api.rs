@@ -1182,6 +1182,7 @@ pub async fn personal_temporal_analytics(
 
 #[derive(Deserialize)]
 struct ScopedTemporalMetricsRow {
+    /// 是否已通过 SQL 校验当前访问范围的成员关系与 RBAC。
     scope_access_count: i64,
     overdue_task_count: i64,
     created_task_count: i64,

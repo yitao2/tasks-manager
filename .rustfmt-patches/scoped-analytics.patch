@@ -1,9 +1,0 @@
-diff --git a/crates/task-worker/src/analytics_api.rs b/crates/task-worker/src/analytics_api.rs
---- a/crates/task-worker/src/analytics_api.rs
-+++ b/crates/task-worker/src/analytics_api.rs
-@@ -1183,4 +1183,5 @@
- #[derive(Deserialize)]
- struct ScopedTemporalMetricsRow {
-+    /// 是否已通过 SQL 校验当前访问范围的成员关系与 RBAC。
-     scope_access_count: i64,
-     overdue_task_count: i64,
