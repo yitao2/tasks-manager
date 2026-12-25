@@ -1,9 +1,11 @@
 diff --git a/crates/task-worker/src/app.rs b/crates/task-worker/src/app.rs
-index e56f42f201dbb53b1d08ace32f3ded4384747c31..0000000000000000000000000000000000000000 100644
 --- a/crates/task-worker/src/app.rs
 +++ b/crates/task-worker/src/app.rs
-@@ -1,0 +2,1 @@
-+use std::time::Duration;
-@@ -110,1 +111,1 @@
+@@ -107,6 +107,6 @@
+         .origin_policy(OriginPolicy::dangerous_disable())
+         .layer(OriginLayer::new(OriginPolicy::new()))
+         .cookies()
 -        .sessions(SessionConfig::default())
-+        .sessions(SessionConfig::builder().lifetime(Duration::from_secs(30 * 24 * 60 * 60)).build())
++        .sessions(SessionConfig::builder().lifetime(std::time::Duration::from_secs(30 * 24 * 60 * 60)).build())
+         .assets(assets)
+         .runtime()
