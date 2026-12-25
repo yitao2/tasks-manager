@@ -1084,7 +1084,7 @@ self_progress_status="$(curl --silent --output "$state_dir/event-smoke-progress.
   --header "Origin: $base_url" \
   --header "Sec-Fetch-Site: same-origin" \
   --header "Content-Type: application/json" \
-  --data "{\\"task_id\\":${self_task_id},\\"expected_version\\":2,\\"progress\\":100,\\"content\\":\\"生命周期事件集成验收完成\\"}" \
+  --data "{\"task_id\":${self_task_id},\"expected_version\":2,\"progress\":100,\"content\":\"生命周期事件集成验收完成\"}" \
   "$base_url/api/tasks/progress")"
 if [[ "$self_progress_status" != "200" ]]; then
   echo "Expected event smoke progress update to succeed, received $self_progress_status." >&2
