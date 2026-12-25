@@ -361,6 +361,32 @@ mod tests {
         }
     }
 
+    fn assert_invalid_request(
+        actor_id: i64,
+        request: CreateAccountRequest,
+        now_ms: i64,
+        label: &str,
+    ) {
+        let mut service = AccountCreationService::new(
+            FakeRepository {
+                context: context(),
+                created: None,
+                error: None,
+            },
+            FakeCredentialIssuer {
+                called: Cell::new(false),
+                error: false,
+            },
+        );
+        let result = block_on(service.create(actor_id, request, now_ms));
+        assert!(
+            matches!(result, Err(CreateAccountError::InvalidIdentifier)),
+            "{label}",
+        );
+        assert!(!service.credential_issuer.called.get(), "{label}");
+        assert!(service.repository.created.is_none(), "{label}");
+    }
+
     fn block_on<F: Future>(future: F) -> F::Output {
         let mut context = Context::from_waker(Waker::noop());
         let mut future = std::pin::pin!(future);
@@ -457,5 +483,83 @@ mod tests {
             block_on(service.create(2, request(), 1_000)),
             Err(CreateAccountError::Conflict)
         ));
+    }
+    #[test]
+    fn invalid_account_identifiers_fail_before_credential_issuance() {
+        let mut cases: Vec<(&str, CreateAccountRequest)> = Vec::new();
+
+        let mut value = request();
+        value.username = " \t ".to_owned();
+        cases.push(("empty username", value));
+
+        let mut value = request();
+        value.username = "a".repeat(129);
+        cases.push(("username longer than 128 bytes", value));
+
+        let mut value = request();
+        value.username = "İ".repeat(64);
+        cases.push(("lowercase username expansion longer than 128 bytes", value));
+
+        let mut value = request();
+        value.username = "bad\nname".to_owned();
+        cases.push(("username contains a control character", value));
+
+        let mut value = request();
+        value.display_name = " \t ".to_owned();
+        cases.push(("empty display name", value));
+
+        let mut value = request();
+        value.display_name = "界".repeat(121);
+        cases.push(("display name longer than 120 characters", value));
+
+        let mut value = request();
+        value.display_name = "bad\nname".to_owned();
+        cases.push(("display name contains a control character", value));
+
+        let mut value = request();
+        value.email = Some("a".repeat(321));
+        cases.push(("email longer than 320 bytes", value));
+
+        let mut value = request();
+        value.email = Some("person\n@example.test".to_owned());
+        cases.push(("email contains a control character", value));
+
+        let mut value = request();
+        value.team_id = Some(0);
+        cases.push(("team id must be positive", value));
+
+        let mut value = request();
+        value.requested_manager_id = Some(0);
+        cases.push(("manager id must be positive", value));
+
+        for (label, value) in cases {
+            assert_invalid_request(2, value, 1_000, label);
+        }
+        assert_invalid_request(0, request(), 1_000, "actor id must be positive");
+        assert_invalid_request(2, request(), -1, "creation time must not be negative");
+    }
+
+    #[test]
+    fn blank_email_is_omitted_and_multibyte_display_name_uses_character_limit() {
+        let mut value = request();
+        value.email = Some(" \t ".to_owned());
+        value.display_name = "界".repeat(120);
+        let mut service = AccountCreationService::new(
+            FakeRepository {
+                context: context(),
+                created: None,
+                error: None,
+            },
+            FakeCredentialIssuer {
+                called: Cell::new(false),
+                error: false,
+            },
+        );
+
+        let created = block_on(service.create(2, value, 1_000)).unwrap();
+        assert_eq!(created.display_name.chars().count(), 120);
+        let persisted = service.repository.created.as_ref().unwrap();
+        assert_eq!(persisted.display_name.chars().count(), 120);
+        assert_eq!(persisted.email, None);
     }
 }

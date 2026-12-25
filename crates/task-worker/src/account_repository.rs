@@ -138,29 +138,7 @@ impl AccountCreationRepository for D1AccountCreationRepository<'_> {
         &mut self,
         account: NewAccount,
     ) -> Result<i64, AccountRepositoryError> {
-        if account.username.trim().is_empty()
-            || account.username.as_str() != account.username.trim()
-            || account.username.len() > 128
-            || account.username.chars().any(char::is_control)
-            || account.display_name.trim().is_empty()
-            || account.display_name.as_str() != account.display_name.trim()
-            || account.display_name.chars().count() > 120
-            || account.display_name.chars().any(char::is_control)
-            || account.email.as_deref().is_some_and(|value| {
-                value.trim().is_empty()
-                    || value.trim() != value
-                    || value.len() > 320
-                    || value.chars().any(char::is_control)
-            })
-            || account.manager_id.is_some_and(|value| value <= 0)
-            || account.team_id.is_some_and(|value| value <= 0)
-            || account.password_hash.is_empty()
-            || account.password_hash.len() > 4_096
-            || account.created_by <= 0
-            || account.created_at < 0
-        {
-            return Err(AccountRepositoryError::Unavailable);
-        }
+        let normalized_username = validate_new_account(&account)?;
 
         let role_key = match account.role {
             AccountRole::Member => "member",
@@ -174,10 +152,7 @@ impl AccountCreationRepository for D1AccountCreationRepository<'_> {
                 .d1("DB")
                 .map_err(|_| AccountRepositoryError::Unavailable)?,
         );
-        let normalized_username = account.username.trim().to_lowercase();
-        if normalized_username.len() > 128 {
-            return Err(AccountRepositoryError::Unavailable);
-        }
+
         let username = D1Type::Text(account.username.as_str());
         let normalized = D1Type::Text(normalized_username.as_str());
         let email = optional_text(account.email.as_deref());
@@ -302,6 +277,145 @@ impl AccountCreationRepository for D1AccountCreationRepository<'_> {
     }
 }
 
+fn validate_new_account(account: &NewAccount) -> Result<String, AccountRepositoryError> {
+    if account.username.trim().is_empty()
+        || account.username.as_str() != account.username.trim()
+        || account.username.len() > 128
+        || account.username.chars().any(char::is_control)
+        || account.display_name.trim().is_empty()
+        || account.display_name.as_str() != account.display_name.trim()
+        || account.display_name.chars().count() > 120
+        || account.display_name.chars().any(char::is_control)
+        || account.email.as_deref().is_some_and(|value| {
+            value.trim().is_empty()
+                || value.trim() != value
+                || value.len() > 320
+                || value.chars().any(char::is_control)
+        })
+        || account.manager_id.is_some_and(|value| value <= 0)
+        || account.team_id.is_some_and(|value| value <= 0)
+        || account.password_hash.is_empty()
+        || account.password_hash.len() > 4_096
+        || account.created_by <= 0
+        || account.created_at < 0
+    {
+        return Err(AccountRepositoryError::Unavailable);
+    }
+
+    let normalized_username = account.username.to_lowercase();
+    if normalized_username.len() > 128 {
+        return Err(AccountRepositoryError::Unavailable);
+    }
+
+    Ok(normalized_username)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn valid_account() -> NewAccount {
+        NewAccount {
+            username: "New.Member".to_owned(),
+            display_name: "新成员".to_owned(),
+            email: Some("new.member@example.test".to_owned()),
+            team_id: Some(10),
+            manager_id: Some(2),
+            role: AccountRole::Member,
+            password_hash: "test-only-hash".to_owned(),
+            created_by: 2,
+            created_at: 1_000,
+        }
+    }
+
+    #[test]
+    fn repository_normalizes_valid_username_after_rejecting_whitespace() {
+        let normalized = validate_new_account(&valid_account()).unwrap();
+        assert_eq!(normalized, "new.member");
+    }
+
+    #[test]
+    fn repository_rejects_untrimmed_and_overlong_identifiers() {
+        let mut cases: Vec<(&str, NewAccount)> = Vec::new();
+
+        let mut value = valid_account();
+        value.username = " new.member".to_owned();
+        cases.push(("untrimmed username", value));
+
+        let mut value = valid_account();
+        value.username = "a".repeat(129);
+        cases.push(("username longer than 128 bytes", value));
+
+        let mut value = valid_account();
+        value.username = "İ".repeat(64);
+        cases.push(("lowercase username expansion longer than 128 bytes", value));
+
+        let mut value = valid_account();
+        value.username = "bad\nname".to_owned();
+        cases.push(("username control character", value));
+
+        let mut value = valid_account();
+        value.display_name = "新 成员 ".to_owned();
+        cases.push(("untrimmed display name", value));
+
+        let mut value = valid_account();
+        value.display_name = "界".repeat(121);
+        cases.push(("display name longer than 120 characters", value));
+
+        let mut value = valid_account();
+        value.display_name = "bad\nname".to_owned();
+        cases.push(("display name control character", value));
+
+        let mut value = valid_account();
+        value.email = Some(" new.member@example.test".to_owned());
+        cases.push(("untrimmed email", value));
+
+        let mut value = valid_account();
+        value.email = Some("a".repeat(321));
+        cases.push(("email longer than 320 bytes", value));
+
+        let mut value = valid_account();
+        value.email = Some("person\n@example.test".to_owned());
+        cases.push(("email control character", value));
+
+        for (label, value) in cases {
+            assert!(validate_new_account(&value).is_err(), "{label}");
+        }
+    }
+
+    #[test]
+    fn repository_rejects_invalid_scope_credential_and_audit_metadata() {
+        let mut cases: Vec<(&str, NewAccount)> = Vec::new();
+
+        let mut value = valid_account();
+        value.team_id = Some(0);
+        cases.push(("team id must be positive", value));
+
+        let mut value = valid_account();
+        value.manager_id = Some(0);
+        cases.push(("manager id must be positive", value));
+
+        let mut value = valid_account();
+        value.password_hash.clear();
+        cases.push(("password hash must not be empty", value));
+
+        let mut value = valid_account();
+        value.password_hash = "h".repeat(4_097);
+        cases.push(("password hash exceeds the storage bound", value));
+
+        let mut value = valid_account();
+        value.created_by = 0;
+        cases.push(("creator id must be positive", value));
+
+        let mut value = valid_account();
+        value.created_at = -1;
+        cases.push(("creation time must not be negative", value));
+
+        for (label, value) in cases {
+            assert!(validate_new_account(&value).is_err(), "{label}");
+        }
+    }
+}
 fn optional_text(value: Option<&str>) -> D1Type<'_> {
     match value {
         Some(value) => D1Type::Text(value),
