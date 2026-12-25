@@ -1716,6 +1716,7 @@ pub async fn export_personal_temporal_analytics_csv(cx: &Cx) -> Result<Response>
 }
 
 /// 导出与团队时间统计 API 使用同一成员/权限 Scope、窗口和趋势粒度的 CSV。
+/// 审计操作者 ID 与被导出的团队范围 ID 分开记录。
 #[route(GET "/api/teams/{team_id}/analytics/time.csv")]
 pub async fn export_team_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
     let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
