@@ -50,3 +50,4 @@ ci: native Worker unit tests
 auth-route-wide-dynamic-no-store
 
 account-archive-current-main: rerun formal Worker build, route security smoke, fresh local migrations and all browser/backup checks after the terminal archival API and Session lifetime changes
+account-archive-d1-batch-regression

@@ -123,6 +123,8 @@ jobs:
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_lifecycle_permissions_migration.py' -v
       - name: Verify account status context and atomic updates require user:disable:all
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_status_permission_queries.py' -v
+      - name: Verify terminal account archival D1 Batch ordering and rollback
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_account_archive_queries.py' -v
       - name: Verify password-change and administrator-reset D1 transaction queries
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_password_mutation_queries.py' -v
       - name: Verify Session issuance and session.created D1 atomicity
