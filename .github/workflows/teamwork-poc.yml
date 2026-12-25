@@ -667,10 +667,9 @@ jobs:
         run: |
           set -euo pipefail
           [[ "${GITHUB_RUN_ID}" =~ ^[0-9]+$ ]]
-          benchmark_name="teamwork-auth-benchmark-${GITHUB_RUN_ID}"
-          sed -i -E "s/^name[[:space:]]*=[[:space:]]*\"teamwork-auth-benchmark\"[[:space:]]*$/name = \"${benchmark_name}\"/" wrangler.toml
-          grep -Fqx "name = \"${benchmark_name}\"" wrangler.toml
-          echo "BENCHMARK_WORKER_NAME=${benchmark_name}" >> "$GITHUB_ENV"
+          cp wrangler.toml "$RUNNER_TEMP/auth-benchmark-wrangler.base.toml"
+          : > "$RUNNER_TEMP/auth-benchmark-worker-names.txt"
+          echo "BENCHMARK_RUN_ID=${GITHUB_RUN_ID}" >> "$GITHUB_ENV"
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -706,6 +705,11 @@ jobs:
           report="$RUNNER_TEMP/auth-benchmark-report.txt"
           : > "$report"
           for algorithm in argon2id scrypt pbkdf2-webcrypto; do
+            benchmark_name="teamwork-auth-benchmark-${BENCHMARK_RUN_ID}-${algorithm}"
+            cp "$RUNNER_TEMP/auth-benchmark-wrangler.base.toml" wrangler.toml
+            sed -i -E "s/^name[[:space:]]*=[[:space:]]*\"teamwork-auth-benchmark\"[[:space:]]*$/name = \"${benchmark_name}\"/" wrangler.toml
+            grep -Fqx "name = \"${benchmark_name}\"" wrangler.toml
+            echo "$benchmark_name" >> "$RUNNER_TEMP/auth-benchmark-worker-names.txt"
             log="$RUNNER_TEMP/wrangler-${algorithm}.log"
             setsid npx wrangler dev --remote --ip 127.0.0.1 --port 8787 >"$log" 2>&1 &
             wrangler_pid=$!
@@ -773,25 +777,42 @@ jobs:
           import fs from "node:fs";
           const data = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/cloudflare-analytics.json", "utf8"));
           if (data.errors?.length) throw new Error(JSON.stringify(data.errors));
-          const expectedName = process.env.BENCHMARK_WORKER_NAME;
-          if (!expectedName || !/^teamwork-auth-benchmark-[0-9]+$/.test(expectedName)) {
-            throw new Error("缺少本次授权运行的精确 benchmark Worker 名称");
+          const expectedRunId = process.env.BENCHMARK_RUN_ID;
+          if (!expectedRunId || !/^[0-9]+$/.test(expectedRunId)) {
+            throw new Error("缺少本次授权 benchmark 的 GITHUB_RUN_ID");
           }
+          const expectedNames = [
+            "argon2id",
+            "scrypt",
+            "pbkdf2-webcrypto",
+          ].map((algorithm) => `teamwork-auth-benchmark-${expectedRunId}-${algorithm}`);
+          const expectedSet = new Set(expectedNames);
           const rows = data.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive ?? [];
-          const matched = rows.filter((row) => row.dimensions?.scriptName === expectedName);
+          const matched = rows.filter((row) => expectedSet.has(row.dimensions?.scriptName));
           const otherBenchmarkRows = rows.filter((row) =>
             row.dimensions?.scriptName?.startsWith("teamwork-auth-benchmark-")
-            && row.dimensions.scriptName !== expectedName
+            && !expectedSet.has(row.dimensions.scriptName)
           );
+          const resultsByWorker = Object.fromEntries(expectedNames.map((name) => [
+            name,
+            matched.filter((row) => row.dimensions?.scriptName === name),
+          ]));
           console.log(JSON.stringify({
-            expected_worker: expectedName,
+            expected_workers: expectedNames,
             matched_rows: matched.length,
             ignored_other_runs: otherBenchmarkRows.length,
           }));
-          if (!matched.length) {
-            console.log("未检索到本次 run 的精确 Worker Analytics 记录；CPU/内存均标记未测量，不得据此选型。");
-          } else {
-            for (const row of matched) console.log(JSON.stringify(row));
+          for (const name of expectedNames) {
+            const workerRows = resultsByWorker[name];
+            if (!workerRows.length) {
+              console.log(JSON.stringify({
+                worker: name,
+                status: "unmeasured",
+                reason: "没有检索到本次 run 与本算法精确匹配的 Analytics 记录",
+              }));
+              continue;
+            }
+            for (const row of workerRows) console.log(JSON.stringify(row));
           }
           NODE
 
