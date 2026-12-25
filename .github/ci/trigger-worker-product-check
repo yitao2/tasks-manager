@@ -23,3 +23,4 @@ source: this-main-commit
 
 notification-isolation: member inbox may contain own notifications; validate dynamic API baseline and admin-only notification ID/task isolation, plus unchanged unread counts after forbidden read
 source: this-main-commit
+ci: rerun audited npm lockfile with committed workflow environment fix
