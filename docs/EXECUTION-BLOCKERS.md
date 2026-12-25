@@ -72,7 +72,7 @@
 - 等级：B0（公网发布门禁）
 - 阶段：P0-D / P0-H
 - 现状：POC 模拟用户 ID Session 路由由独立编译期 `poc_session_tests` cfg 隔离，仅本地 POC CI 显式设置 `TEAMWORK_POC_SESSION_TESTS=1` 时编入；正式 Worker 默认构建不得包含模拟身份路由。
-- 正式实现：登录、Session 签发/查询/登出、首次/主动改密、管理员重置、管理员/管理者账号创建、首位管理员 Bootstrap 的 API/UI 已接线；D1 Session、账号生命周期、RBAC、审计和限流适配器已有实现。当前代码与测试 SHA `90b8d7c` 的 Product Core Run `51710649767` 已 13/13 全量通过；Product Worker Run `51710652443` 前 20/41 步骤通过，剩余 SSR/Chromium 与 D1 ledger 尚待完成。
+- 正式实现：登录、Session 签发/查询/登出、首次/主动改密、管理员重置、管理员/管理者账号创建、首位管理员 Bootstrap 的 API/UI 已接线；D1 Session、账号生命周期、RBAC、审计和限流适配器已有实现。Core Run `51710649767` 对 Rust SHA `90b8d7c` 已 13/13 全量通过。Worker Run `51710652443` 前 22 个业务步骤通过，第 23 步在浏览器竞态测试脚本的未定义变量处失败；修复 `44a2c6a` 后的新 Worker Run `51712187937` 已通过前 20/41 步骤。
 - 明确能力边界：生产 PasswordVerifier、PasswordHashGenerator、InitialCredentialIssuer 仍使用 fail-closed `WorkerKdfGate`。因此真实登录成功、初始凭据签发、改密和重置不可用；Session API/账号创建路由接线不等于员工认证已可用。
 - 影响：不得将 POC 模拟 Session 用于生产；不得通过 mock、固定密码或降低 KDF 参数打开真实凭据操作。当前未部署、未开放公网。
 - 依赖门禁：生产 KDF 需先满足 BLK-001/013 的 Workers Free CPU/内存/并发测量与算法批准；远程测量需对准确 commit 取得单次授权。
@@ -531,7 +531,7 @@
 - 恢复边界：Time Travel restore 是破坏性原地覆盖，会取消正在执行的查询/事务；生产恢复必须在独立 CLI 维护窗口执行，事先记录当前 bookmark，由操作者/复核者确认，恢复后核对 migration ledger、身份/组织/任务/通知/审计关系。SQL 备份优先导入独立 D1 做验证；切换生产绑定、创建远程 D1、远程 migration 和部署分别需要单独授权。
 - 实施规格：`docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 定义只读设置页、状态/manifest/runbook API、加密离线备份、恢复步骤、季度恢复演练和验收矩阵。
 - 最新本地集成证据：Run #331（SHA `6c5dd0e`）的步骤 12/13 均成功：真实 Age identity 加密/解密与篡改/错误身份验证通过；真实 Wrangler `--local` D1 导出、Age 加密、解密并恢复到另一隔离本地 D1，比较 15 类表（fixture、users、teams、team_members、projects、project_members、user_roles、tasks、task_collaborators、task_updates、task_events、notifications、sessions、audit_logs、manager_change_events），并检查预期行数、通知收件人及 Session 哈希。Run #332 正在当前 SHA `5ec647b` 重跑全流程。生产 D1 backend、Time Travel bookmark、外部密文介质登记和远程恢复仍未执行。
-- 状态：`/admin/settings` 只读 UI/API、加密导出、独立核验和本地恢复脚本均已实现。Run #331 的真实 Age + Wrangler `--local` 15 类数据往返恢复为历史证据；当前 Worker Run `51710652443` 对 SHA `90b8d7c` 已通过前 20/41 步骤，正在构建 Topcoat artifact，后续仍需 SSR/Chromium 和全量 migration/ledger，成功前不关闭当前 Worker 验收。生产 backend/Time Travel、外部独立密文介质登记和远程恢复仍未执行。
+- 状态：`/admin/settings` 只读 UI/API、加密导出、独立核验和本地恢复脚本均已实现。Worker Run `51710652443` 的 Age + Wrangler 本地 D1 备份恢复与 restore read-back 前置步骤通过，后续在 Chromium 竞态测试脚本处失败；新 Worker Run `51712187937` 已通过前 20/41 步骤并正在构建 artifact。生产 backend/Time Travel、外部独立密文介质登记和远程恢复仍未执行。
 
 ### BLK-032：我的任务列表截止日期筛选（已实现，Product Core / Worker CI 通过）
 
