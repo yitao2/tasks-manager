@@ -174,6 +174,7 @@ mod tests {
 
     struct FakeRepository {
         initialized: Cell<bool>,
+        initialization_checks: Cell<u32>,
         calls: Cell<u32>,
         saved_username: RefCell<Option<String>>,
         saved_hash: RefCell<Option<String>>,
@@ -181,6 +182,8 @@ mod tests {
 
     impl AdminBootstrapRepository for FakeRepository {
         async fn is_initialized(&self) -> Result<bool, AdminBootstrapRepositoryError> {
+            self.initialization_checks
+                .set(self.initialization_checks.get() + 1);
             Ok(self.initialized.get())
         }
 
@@ -232,6 +235,7 @@ mod tests {
         AdminBootstrapService::new(
             FakeRepository {
                 initialized: Cell::new(initialized),
+                initialization_checks: Cell::new(0),
                 calls: Cell::new(0),
                 saved_username: RefCell::new(None),
                 saved_hash: RefCell::new(None),
@@ -248,6 +252,54 @@ mod tests {
             display_name: " 首位管理员 ".to_owned(),
             email: Some(" admin@example.invalid ".to_owned()),
         }
+    }
+
+    fn assert_invalid_request(request: AdminBootstrapRequest, now_ms: i64, label: &str) {
+        let mut service = service(false);
+        let result = block_on(service.initialize(request, now_ms));
+        assert!(
+            matches!(result, Err(AdminBootstrapError::InvalidRequest)),
+            "{label}"
+        );
+        assert_eq!(service.repository.initialization_checks.get(), 0, "{label}");
+        assert_eq!(service.repository.calls.get(), 0, "{label}");
+        assert_eq!(service.credential_issuer.calls.get(), 0, "{label}");
+    }
+
+    #[test]
+    fn bootstrap_rejects_invalid_identifiers_before_database_or_credential_access() {
+        let mut cases: Vec<(&str, AdminBootstrapRequest)> = Vec::new();
+        let mut value = request();
+        value.username = " \t ".to_owned();
+        cases.push(("empty username", value));
+        let mut value = request();
+        value.username = "a".repeat(129);
+        cases.push(("username longer than 128 bytes", value));
+        let mut value = request();
+        value.username = "İ".repeat(64);
+        cases.push(("lowercase username expansion longer than 128 bytes", value));
+        let mut value = request();
+        value.username = "bad\nname".to_owned();
+        cases.push(("username contains a control character", value));
+        let mut value = request();
+        value.display_name = " \t ".to_owned();
+        cases.push(("empty display name", value));
+        let mut value = request();
+        value.display_name = "界".repeat(121);
+        cases.push(("display name longer than 120 characters", value));
+        let mut value = request();
+        value.display_name = "bad\nname".to_owned();
+        cases.push(("display name contains a control character", value));
+        let mut value = request();
+        value.email = Some("a".repeat(321));
+        cases.push(("email longer than 320 bytes", value));
+        let mut value = request();
+        value.email = Some("person\n@example.invalid".to_owned());
+        cases.push(("email contains a control character", value));
+        for (label, value) in cases {
+            assert_invalid_request(value, 1_000, label);
+        }
+        assert_invalid_request(request(), -1, "bootstrap time must not be negative");
     }
 
     #[test]
@@ -278,6 +330,7 @@ mod tests {
             block_on(service.initialize(request(), 1_000)),
             Err(AdminBootstrapError::AlreadyInitialized)
         ));
+        assert_eq!(service.repository.initialization_checks.get(), 0);
         assert_eq!(service.repository.calls.get(), 0);
         assert_eq!(service.credential_issuer.calls.get(), 0);
     }

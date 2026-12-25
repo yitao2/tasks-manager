@@ -57,29 +57,14 @@ impl AdminBootstrapRepository for D1AdminBootstrapRepository<'_> {
         password_hash: &str,
         now_ms: i64,
     ) -> Result<i64, AdminBootstrapRepositoryError> {
-        if username.is_empty()
-            || username.trim() != username
-            || username.len() > 128
-            || username_normalized.is_empty()
-            || username_normalized.len() > 128
-            || username.to_lowercase() != username_normalized
-            || username.chars().any(char::is_control)
-            || display_name.is_empty()
-            || display_name.trim() != display_name
-            || display_name.chars().count() > 120
-            || display_name.chars().any(char::is_control)
-            || email.is_some_and(|value| {
-                value.is_empty()
-                    || value.trim() != value
-                    || value.len() > 320
-                    || value.chars().any(char::is_control)
-            })
-            || password_hash.is_empty()
-            || password_hash.len() > 4_096
-            || now_ms < 0
-        {
-            return Err(AdminBootstrapRepositoryError::Unavailable);
-        }
+        validate_bootstrap_account(
+            username,
+            username_normalized,
+            display_name,
+            email,
+            password_hash,
+            now_ms,
+        )?;
 
         let db = SendWrapper::new(
             topcoat_cloudflare::env(self.cx)
@@ -157,6 +142,41 @@ impl AdminBootstrapRepository for D1AdminBootstrapRepository<'_> {
     }
 }
 
+fn validate_bootstrap_account(
+    username: &str,
+    username_normalized: &str,
+    display_name: &str,
+    email: Option<&str>,
+    password_hash: &str,
+    now_ms: i64,
+) -> Result<(), AdminBootstrapRepositoryError> {
+    if username.is_empty()
+        || username.trim() != username
+        || username.len() > 128
+        || username_normalized.is_empty()
+        || username_normalized.len() > 128
+        || username.to_lowercase() != username_normalized
+        || username.chars().any(char::is_control)
+        || display_name.is_empty()
+        || display_name.trim() != display_name
+        || display_name.chars().count() > 120
+        || display_name.chars().any(char::is_control)
+        || email.is_some_and(|value| {
+            value.is_empty()
+                || value.trim() != value
+                || value.len() > 320
+                || value.chars().any(char::is_control)
+        })
+        || password_hash.is_empty()
+        || password_hash.len() > 4_096
+        || now_ms < 0
+    {
+        return Err(AdminBootstrapRepositoryError::Unavailable);
+    }
+
+    Ok(())
+}
+
 fn changes(result: &worker::d1::D1Result) -> Result<u64, AdminBootstrapRepositoryError> {
     result
         .meta()
@@ -171,5 +191,204 @@ fn optional_text(value: Option<&str>) -> D1Type<'_> {
     match value {
         Some(value) => D1Type::Text(value),
         None => D1Type::Null,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_rejected(
+        username: &str,
+        username_normalized: &str,
+        display_name: &str,
+        email: Option<&str>,
+        password_hash: &str,
+        now_ms: i64,
+        label: &str,
+    ) {
+        assert!(
+            validate_bootstrap_account(
+                username,
+                username_normalized,
+                display_name,
+                email,
+                password_hash,
+                now_ms
+            )
+            .is_err(),
+            "{label}",
+        );
+    }
+
+    #[test]
+    fn repository_accepts_valid_normalized_bootstrap_input() {
+        assert!(
+            validate_bootstrap_account(
+                "First.Admin",
+                "first.admin",
+                "首位管理员",
+                Some("admin@example.invalid"),
+                "test-only-hash",
+                1_000
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn repository_rejects_invalid_bootstrap_identifiers_and_credentials() {
+        let password_hash = "test-only-hash";
+        let time = 1_000;
+        assert_rejected(
+            "",
+            "",
+            "管理员",
+            None,
+            password_hash,
+            time,
+            "empty username",
+        );
+        assert_rejected(
+            " First.Admin",
+            "first.admin",
+            "管理员",
+            None,
+            password_hash,
+            time,
+            "untrimmed username",
+        );
+        let long_username = "a".repeat(129);
+        assert_rejected(
+            &long_username,
+            &long_username,
+            "管理员",
+            None,
+            password_hash,
+            time,
+            "username longer than 128 bytes",
+        );
+        let expanded = "İ".repeat(64);
+        let normalized = expanded.to_lowercase();
+        assert_rejected(
+            &expanded,
+            &normalized,
+            "管理员",
+            None,
+            password_hash,
+            time,
+            "lowercase username expansion exceeds 128 bytes",
+        );
+        assert_rejected(
+            "bad\nname",
+            "bad\nname",
+            "管理员",
+            None,
+            password_hash,
+            time,
+            "username control character",
+        );
+        assert_rejected(
+            "admin",
+            "wrong-normalized",
+            "管理员",
+            None,
+            password_hash,
+            time,
+            "normalized username mismatch",
+        );
+        assert_rejected(
+            "admin",
+            "admin",
+            "",
+            None,
+            password_hash,
+            time,
+            "empty display name",
+        );
+        let long_display_name = "界".repeat(121);
+        assert_rejected(
+            "admin",
+            "admin",
+            &long_display_name,
+            None,
+            password_hash,
+            time,
+            "display name exceeds 120 characters",
+        );
+        assert_rejected(
+            "admin",
+            "admin",
+            "bad\nname",
+            None,
+            password_hash,
+            time,
+            "display name control character",
+        );
+        assert_rejected(
+            "admin",
+            "admin",
+            "管理员",
+            Some(""),
+            password_hash,
+            time,
+            "empty email",
+        );
+        assert_rejected(
+            "admin",
+            "admin",
+            "管理员",
+            Some(" admin@example.invalid"),
+            password_hash,
+            time,
+            "untrimmed email",
+        );
+        let long_email = "a".repeat(321);
+        assert_rejected(
+            "admin",
+            "admin",
+            "管理员",
+            Some(&long_email),
+            password_hash,
+            time,
+            "email longer than 320 bytes",
+        );
+        assert_rejected(
+            "admin",
+            "admin",
+            "管理员",
+            Some("person\n@example.invalid"),
+            password_hash,
+            time,
+            "email control character",
+        );
+        assert_rejected(
+            "admin",
+            "admin",
+            "管理员",
+            None,
+            "",
+            time,
+            "empty password hash",
+        );
+        let long_hash = "h".repeat(4_097);
+        assert_rejected(
+            "admin",
+            "admin",
+            "管理员",
+            None,
+            &long_hash,
+            time,
+            "password hash exceeds storage bound",
+        );
+        assert_rejected(
+            "admin",
+            "admin",
+            "管理员",
+            None,
+            password_hash,
+            -1,
+            "negative creation time",
+        );
     }
 }

@@ -310,6 +310,13 @@ fn validate_new_account(account: &NewAccount) -> Result<String, AccountRepositor
     Ok(normalized_username)
 }
 
+fn optional_text(value: Option<&str>) -> D1Type<'_> {
+    match value {
+        Some(value) => D1Type::Text(value),
+        None => D1Type::Null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -414,11 +421,5 @@ mod tests {
         for (label, value) in cases {
             assert!(validate_new_account(&value).is_err(), "{label}");
         }
-    }
-}
-fn optional_text(value: Option<&str>) -> D1Type<'_> {
-    match value {
-        Some(value) => D1Type::Text(value),
-        None => D1Type::Null,
     }
 }
