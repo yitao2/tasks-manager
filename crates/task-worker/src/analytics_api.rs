@@ -1216,7 +1216,7 @@ async fn query_personal_temporal_analytics(
         task_events.entry(row.task_id).or_default().push(TaskEvent {
             id: row.id,
             task_id: row.task_id,
-            actor_id: session.user_id,
+            actor_id,
             delegator_id: None,
             event_type,
             field_name: None,
