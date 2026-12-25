@@ -32,6 +32,7 @@ impl Layer for SecurityHeaders {
 
             // 在下游完成后统一补头，覆盖正常响应、未匹配路由和中间件拒绝响应。
             let headers = response_headers(cx);
+            // insert 会替换下游已有值，避免同一响应出现重复的缓存控制指令。
             for (name, value) in [
                 ("x-content-type-options", "nosniff"),
                 ("referrer-policy", "strict-origin-when-cross-origin"),
