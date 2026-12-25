@@ -1722,3 +1722,20 @@ Commit message：
 - AccountCreationService 新增/补强输入测试由 Core 13/13 实际执行通过；D1 AccountRepository 新增 `InvalidInput` 并映射为 `CreateAccountError::InvalidIdentifier`，避免字段错误被误报为存储不可用。Bootstrap Application 确认无效输入不读数据库、不调用凭据签发；已初始化状态读取计数修正为一次。
 - Worker Step 24 的 Bootstrap HMAC/可信来源/dynamic no-store/8 KiB BodyLimit/限流 Secret missing-short HTTP 矩阵通过；Step 25–41 的组织/账号/Session D1 专项、fresh migrations 和 ledger 均通过。
 - 真实 KDF、生产凭据操作、BLK-016/035/037 决策、生产容量/灾备、远程 D1/部署/公网授权状态不变。所有剩余未测项按 AUTH backlog 保持开放。
+
+## 2026-12-25 用户确认 BLK-016 / BLK-035 / BLK-037 后的执行队列
+
+### 已冻结规则
+
+- BLK-035：账号终态归档方案 A，详见 ACCOUNT-MANAGEMENT-DESIGN.md 与 DEC-0022。
+- BLK-037：Session 固定 30 天绝对期限，不滑动续期、不做原地轮换，详见 AUTHENTICATION-WORKER-API-SPEC.md 与 DEC-0023。
+- BLK-016：Asia/Shanghai、上海当地零点、周一起始、默认 30 天、7/30/90 天快捷、365 天上限、左闭右开区间，详见 PROGRESS-ANALYTICS-SPEC.md 与 DEC-0024。
+
+### 后续实现顺序
+
+1. 账号归档（BLK-035）：审查现有账号禁用、Session revoke、成员关系 lifecycle、代理撤销 SQL；评估迁移；实现 Domain/Application/D1 Adapter/API/UI；覆盖 active direct reports、最后 system_admin、双向 delegation、原子回滚与历史保留。
+2. Session 固定期限（BLK-037）：核对所有 Session issue 路径统一 30 天；补充到期前/边界/过期后、非滑动期限、重新登录新 TokenHash、禁用/归档/改密撤销测试；不要实现 rotation/refresh route。
+3. 时间统计（BLK-016）：建立单一业务时区窗口解析器和 UTC 边界转换；接入逾期、按时完成、日/周/月趋势和阻塞时长查询；覆盖独立测试 Spec 中的日期边界和窗口上限。
+4. 并行继续 KDF 门禁之外的动态 API 安全、权限边界、M5 运维文档和隔离 UAT 准备。
+
+以上决策已不再需要用户确认；真实 KDF 远程执行、远程 D1、部署、公网开放或付费资源仍须按既有 B0 门禁逐次授权。实现后必须以当前代码 SHA 取得对应 Core/Worker CI 证据，未运行的测试保持未验收。

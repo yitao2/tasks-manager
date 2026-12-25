@@ -374,3 +374,14 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 ### 管理员详情读取时的权限二次校验
 
 管理员详情基础资料查询除了前置 `has_global_audit_permission` 检查，还在同一条 SELECT 中再次要求 actor active、global `system_admin` 和 `user:read:all`，降低权限快照读取后被撤销的竞争窗口。当前 SQL 竞态用例仍待集中验收。
+
+## 2026-12-25 V1 Session 生命周期决策（BLK-037，用户确认方案 B）
+
+- Session 的绝对有效期固定为签发时刻起 30 天；所有 session issue 路径必须使用同一期限规则。
+- V1 不设置空闲超时，不滑动续期，不实现静默 refresh 或原地 Token/Cookie rotation，也不维护 last_seen_at。
+- Session 到期后返回未认证状态；客户端应引导用户重新登录。重新登录是新认证、新 Session，不是旧 Session 的轮换。
+- 到期判断统一为 expires_at_ms <= now_ms 即失效；时间由可注入 Clock 提供，禁止依赖系统本地时区。
+- 登出、禁用/归档账号、密码变更和管理员重置必须撤销相关旧 Session；auth_version 不匹配必须拒绝。
+- 多标签页共享同一 Cookie，无需执行轮换 CAS 或 grace-window 协议；请求不得因为页面访问而延长现有 Session。
+- 独立验收：签发过期时间 = now + 30 天；到期前有效、边界时刻和边界后无效；普通请求不改变 expires_at_ms；重新登录创建不同 TokenHash；禁用/归档/改密/重置后旧 Cookie 不能再读取身份。
+- 本决策仅冻结 Session 生命周期，不解除 BLK-001/013 生产 KDF 门禁，不代表真实密码登录或员工认证可用。
