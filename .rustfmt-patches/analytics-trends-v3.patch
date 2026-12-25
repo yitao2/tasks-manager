@@ -1,12 +1,14 @@
 diff --git a/crates/task-worker/src/analytics_api.rs b/crates/task-worker/src/analytics_api.rs
 --- a/crates/task-worker/src/analytics_api.rs
 +++ b/crates/task-worker/src/analytics_api.rs
-@@ -1065,1 +1065,2 @@
+@@ -1065,2 +1065,3 @@
  /// 查询个人逾期、完成计数、按时完成率和阻塞时长。
+ ///
 +/// 趋势支持按日、周、月聚合，周桶以周一为起始日。
 diff --git a/crates/task-worker/src/ui.rs b/crates/task-worker/src/ui.rs
 --- a/crates/task-worker/src/ui.rs
 +++ b/crates/task-worker/src/ui.rs
-@@ -1039,1 +1039,2 @@
+@@ -1038,2 +1038,3 @@
+ /// 时间范围由页面控件驱动个人时间敏感统计 API。
  /// 团队与项目统计使用同一业务时间窗口及指标定义。
 +/// 页面同时提供日、周、月趋势粒度切换。
