@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-25
-> 状态（2026-12-25）：Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 全量通过（13/13）。Worker Run `51712187937` 对 smoke SHA `44ec51e` 在第 23 步失败，原因是容量 fixture 重复执行导致 users 主键冲突；修复提交 `08d25cb` 已触发新 Worker Run `51713682995`（trigger SHA `82f8795`），当前排队中。生产密码 KDF 仍 fail-closed。
+> 状态（2026-12-25）：Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 全量通过（13/13）。Product Worker Run `51713682995` 对 SHA `82f8795` 全量通过；Worker Run `51715010758` 已对仓库内 `package-lock.json` 执行 `npm ci` 并全量通过，归档 no-op Run `51716333639` 成功。新增 Bootstrap HMAC Header 正反向矩阵与可信 `CF-Connecting-IP` 来源隔离测试，正在 Worker Run `51716632704` 验收。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 

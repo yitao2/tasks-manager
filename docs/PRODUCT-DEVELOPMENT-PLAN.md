@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-25，优先于下方历史记录）
 
-- **主线：** 所有产品开发继续在 `main`。当前 Worker 完整本地验收基线为测试 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`；锁文件归档提交为 `652352637e0fb81fded9415f4e35b782315b519c`。当前 main marker SHA `cdf32481fe5d6a76d813cd4e2c3b4bb7fd61b8bc` 正在进行锁文件安装复验。
+- **主线：** 所有产品开发继续在 `main`。最近完整 Worker 基线为测试 SHA `cdf32481fe5d6a76d813cd4e2c3b4bb7fd61b8bc`（锁文件版 `npm ci` 全量成功），锁文件归档提交为 `652352637e0fb81fded9415f4e35b782315b519c`。当前 HTTP 安全矩阵测试提交 `0e95467538079475f82797757a8efc065c8c2ba0` 正由 Worker Run `51716632704` 验收。
 - **Product Core：** Run `51710649767` 对正式 Rust SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 全量通过，13/13。
 - **Product Worker：** Run `51713682995` 对 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量成功，42 个执行步骤（含 setup/post/cleanup）全部通过，39 项主检查无失败。覆盖 Rustfmt、Wasm/Clippy、Rust/npm audit、Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、账号与组织专项 D1、100 个合成用户 × 4 个只读 API 的 400 请求本地隔离测试、fresh migration ledger。
 - **此前 Worker 测试缺陷：** Run `51710652443` 的 `staleDetailRequest` 未定义已修复；Run `51712187937` 的容量 fixture 重复执行已修复。两项均在 Run `51713682995` 完整复验成功；没有放宽生产权限或修改生产身份边界来迎合测试。
