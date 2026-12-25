@@ -1,0 +1,27 @@
+diff --git a/crates/task-worker/src/security_headers.rs b/crates/task-worker/src/security_headers.rs
+index 325930df33c207f6878459f7515aa4fb5583ea71..325930df33c207f6878459f7515aa4fb5583ea71 100644
+--- a/crates/task-worker/src/security_headers.rs
++++ b/crates/task-worker/src/security_headers.rs
+@@ -68,8 +68,8 @@
+                         ("cross-origin-opener-policy", "same-origin"),
+                         ("cross-origin-resource-policy", "same-origin"),
+                         ("cache-control", "no-store"),
+                     ] {
+-                        headers.insert(
++                        headers.append(
+                             HeaderName::from_static(name),
+                             HeaderValue::from_static(value),
+                         );
+                     }
+diff --git a/crates/task-worker/src/audit_api.rs b/crates/task-worker/src/audit_api.rs
+index c4e09699b1c21aa159e398d22e384eeaa75e5cf6..c4e09699b1c21aa159e398d22e384eeaa75e5cf6 100644
+--- a/crates/task-worker/src/audit_api.rs
++++ b/crates/task-worker/src/audit_api.rs
+@@ -149,7 +149,6 @@
+     Response::builder()
+         .status(status)
+         .header("Content-Type", "application/json; charset=utf-8")
+-        .header("Cache-Control", "private, no-store")
+         .body(Body::from(body))
+         .map_err(|_| topcoat::Error::msg("API 错误响应构建失败"))
+ }
