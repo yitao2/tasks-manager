@@ -1086,6 +1086,15 @@ pub async fn personal_temporal_analytics(
         }
     };
     let query = query_params::<PersonalTemporalAnalyticsQuery>(cx)?;
+    query_personal_temporal_analytics(cx, session.user_id, query).await
+}
+
+/// 执行个人时间敏感统计查询；JSON 与 CSV 路由共用同一窗口解析和 SQL。
+async fn query_personal_temporal_analytics(
+    cx: &Cx,
+    actor_id: i64,
+    query: &PersonalTemporalAnalyticsQuery,
+) -> Result<(StatusCode, Json<PersonalTemporalAnalyticsResponse>)> {
     let now = now_ms();
     let window = match resolve_personal_temporal_window(query, now) {
         Ok(window) => window,
@@ -1115,7 +1124,7 @@ pub async fn personal_temporal_analytics(
         }
     };
 
-    let actor_value = session.user_id.to_string();
+    let actor_value = actor_id.to_string();
     let actor = D1Type::Text(actor_value.as_str());
     let today_value = D1Type::Text(today.as_str());
     let start_value = window.start_at_ms.to_string();
@@ -1544,18 +1553,9 @@ async fn temporal_analytics_csv(
     export_type: &'static str,
     scope_type: &'static str,
     scope_id: i64,
+    actor_id: i64,
     filename_prefix: &str,
 ) -> Result<Response> {
-    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
-        Ok(Some(session)) => session,
-        Ok(None) => return csv_failure(StatusCode::UNAUTHORIZED, "unauthenticated"),
-        Err(_) => {
-            return csv_failure(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "authentication_unavailable",
-            );
-        }
-    };
     let (status, Json(payload)) = outcome;
     if status != StatusCode::OK {
         return csv_failure(
@@ -1662,7 +1662,7 @@ async fn temporal_analytics_csv(
     if record_export_event(
         cx,
         ExportAuditEvent {
-            actor_id: session.user_id,
+            actor_id,
             export_type,
             scope_type,
             scope_id,
@@ -1690,9 +1690,8 @@ async fn temporal_analytics_csv(
 /// 导出与个人时间统计 API 使用同一上海窗口和趋势粒度的 CSV。
 #[route(GET "/api/analytics/personal/time.csv")]
 pub async fn export_personal_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
-    let outcome = personal_temporal_analytics(cx).await?;
-    let actor_id = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
-        Ok(Some(session)) => session.user_id,
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
         Ok(None) => return csv_failure(StatusCode::UNAUTHORIZED, "unauthenticated"),
         Err(_) => {
             return csv_failure(
@@ -1701,12 +1700,14 @@ pub async fn export_personal_temporal_analytics_csv(cx: &Cx) -> Result<Response>
             );
         }
     };
+    let query = query_params::<PersonalTemporalAnalyticsQuery>(cx)?;
+    let outcome = query_personal_temporal_analytics(cx, session.user_id, query).await?;
     temporal_analytics_csv(
         cx,
         outcome,
         "personal_temporal_analytics",
         "user",
-        actor_id,
+        session.user_id,
         "personal-time-analytics",
     )
     .await
@@ -1715,16 +1716,29 @@ pub async fn export_personal_temporal_analytics_csv(cx: &Cx) -> Result<Response>
 /// 导出与团队时间统计 API 使用同一成员/权限 Scope、窗口和趋势粒度的 CSV。
 #[route(GET "/api/teams/{team_id}/analytics/time.csv")]
 pub async fn export_team_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return csv_failure(StatusCode::UNAUTHORIZED, "unauthenticated"),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            );
+        }
+    };
     let team_id = match path_id(cx, "team_id") {
         Some(value) if value > 0 => value,
         _ => return csv_failure(StatusCode::BAD_REQUEST, "invalid_team_id"),
     };
-    let outcome = team_temporal_analytics(cx).await?;
+    let query = query_params::<PersonalTemporalAnalyticsQuery>(cx)?;
+    let outcome =
+        query_scoped_temporal_analytics(cx, session.user_id, "team", team_id, query).await?;
     temporal_analytics_csv(
         cx,
         outcome,
         "team_temporal_analytics",
         "team",
+        session.user_id,
         team_id,
         "team-time-analytics",
     )
@@ -1734,16 +1748,29 @@ pub async fn export_team_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
 /// 导出与项目时间统计 API 使用同一 Project/Team Scope、窗口和趋势粒度的 CSV。
 #[route(GET "/api/projects/{project_id}/analytics/time.csv")]
 pub async fn export_project_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return csv_failure(StatusCode::UNAUTHORIZED, "unauthenticated"),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            );
+        }
+    };
     let project_id = match path_id(cx, "project_id") {
         Some(value) if value > 0 => value,
         _ => return csv_failure(StatusCode::BAD_REQUEST, "invalid_project_id"),
     };
-    let outcome = project_temporal_analytics(cx).await?;
+    let query = query_params::<PersonalTemporalAnalyticsQuery>(cx)?;
+    let outcome =
+        query_scoped_temporal_analytics(cx, session.user_id, "project", project_id, query).await?;
     temporal_analytics_csv(
         cx,
         outcome,
         "project_temporal_analytics",
         "project",
+        session.user_id,
         project_id,
         "project-time-analytics",
     )
