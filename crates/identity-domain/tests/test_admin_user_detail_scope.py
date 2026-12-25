@@ -119,6 +119,16 @@ class AdminUserDetailPermissionRecheckTests(unittest.TestCase):
         self.assertFalse(self.has_permission(1, "user:read:all"))
 
     def test_team_manager_scope_does_not_grant_global_account_detail(self):
+        # 使用独立的团队经理，避免继承 setUp 中系统管理员账号的全局权限。
+        self.db.execute(
+            """
+            INSERT INTO users (
+                id, username, username_normalized, display_name, password_hash,
+                status, force_password_reset, auth_version, created_at, updated_at
+            ) VALUES (3, 'team-manager', 'team-manager', '团队经理',
+                      'test-only-hash', 'active', 0, 0, 100, 100)
+            """
+        )
         self.db.execute(
             """
             INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at)
@@ -126,7 +136,7 @@ class AdminUserDetailPermissionRecheckTests(unittest.TestCase):
             """
         )
         self.db.execute(
-            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, 1, 100)"
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, 3, 100)"
         )
         manager_role = self.db.execute(
             "SELECT id FROM roles WHERE role_key = 'team_manager'"
@@ -135,12 +145,13 @@ class AdminUserDetailPermissionRecheckTests(unittest.TestCase):
             """
             INSERT INTO user_roles (
                 user_id, role_id, scope_type, scope_id, granted_by, created_at
-            ) VALUES (1, ?, 'team', 10, 1, 100)
+            ) VALUES (3, ?, 'team', 10, 1, 100)
             """,
             (manager_role["id"],),
         )
         self.db.commit()
-        self.assertFalse(self.has_permission(1, "user:read:all"))
+        self.assertTrue(self.has_permission(3, "user:read:team"))
+        self.assertFalse(self.has_permission(3, "user:read:all"))
 
 
 if __name__ == "__main__":
