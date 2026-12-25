@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态（2026-12-25）：登录/Session 查询与登出/改密/管理员重置/账号创建/首个管理员初始化 API/UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。`90b8d7c` 已修复错误响应 Cache-Control 重复来源：共享 `audit_api::error_response` 不再额外设置 `private, no-store`，错误响应头由安全层统一添加。Rustfmt Run `51710587532` 成功；Core Run `51710649767` 对该 SHA 13/13 全量通过；Worker Run `51710652443` 当前 20/41 通过且正在构建 artifact。
+> 状态（2026-12-25）：正式认证/账号 API 与 UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。Rust SHA `90b8d7c` 的 Core Run `51710649767` 13/13 全量通过。Worker `51710652443` 前 22 个业务步骤通过，第 23 步因详情竞态 smoke 测试脚本 ReferenceError 失败；修复提交 `44a2c6a` 后的新 Worker Run `51712187937` 当前 20/41 步骤通过，正在构建正式 Worker artifact。Bootstrap 缺失 Secret、跨站登录与请求体边界前置子用例已通过。
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
