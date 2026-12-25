@@ -58,10 +58,13 @@
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
 - [ ] 限流：只接受可信 `CF-Connecting-IP`；伪造 `X-Forwarded-For` 不影响桶；来源桶先于账号桶；并发额度不会超发；Secret 缺失/过短 fail closed。
 - [ ] 来源额度预留时，同一 D1 Batch 清理 `updated_at` 早于 7 天保留窗口的 source/account HMAC 桶；7 天大于所有限流窗口；删除或预留任一步失败均 fail closed。
+- [x] D1 登录限流仓储回归：覆盖额度边界/重置、source/account 桶独立、时间回拨、7 天过期清理、HMAC 域分离、存储摘要脱敏、参数拒绝和并发不超发。Product Core Run `51704561156` 全量 `test_*.py` 回归通过；该组测试不等同于 Worker HTTP 层对 `CF-Connecting-IP` 与伪造 `X-Forwarded-For` 的真实请求验收。
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
 - [ ] Session 生命周期轮换语义：明确轮换触发条件、最大绝对/空闲时长、并发轮换线性化、旧 Token 失效时间和 Cookie 更新原子性；当前主线只有签发/撤销与 30 天绝对有效期，未提供独立 rotate API，不得假定已完成轮换。
+- [x] D1 Session 签发 SQL 回归：覆盖 active/pending 用户 hash-only Session、disabled/archived/stale auth_version 拒绝、非法 Hash/无界 expiry 拒绝、重复 TokenHash、Session 与审计原子回滚及 append-only 审计。Product Core Run `51704561156` 的 146 项 migration/query 回归全部通过；真实登录 Cookie/Token 旅程仍受 KDF Gate 阻断。
 - [ ] 竞争：读取凭据后 auth_version/账号状态变化不能签发 Session；Session Batch 或审计失败时 Cookie 清理成功且无半提交记录。
 - [ ] 浏览器：成功登录跳转、无效密码提示、限流提示、服务不可用提示、pending 用户强制改密跳转。
+- [x] D1 首次/主动改密查询回归：覆盖 pending 激活、强制改密标记清除、auth_version 竞争、旧 Session 撤销，以及 disabled/archived/过期/撤销/跨用户 Session 拒绝；Product Core Run `51704561156` 通过。此项不代表真实密码 KDF/HTTP 改密旅程通过。
 
 ### AUTH-CHANGE：首次、强制与主动改密
 
@@ -85,6 +88,7 @@
 - [ ] API 不返回密码哈希、Token、TokenHash、auth_version；目录和刷新页面后不能再次获取初始密码。
 - [ ] Chromium：重置按钮权限显隐、确认对话框、一次性密码显示/复制、重置后旧浏览器 Session 失效、目标用户首次改密。
 - [ ] 团队 Scope 的 `user:reset_password:team` 目前仅在权限目录注册、没有授予任何角色；在角色政策经产品 Spec/迁移明确批准前，不开放团队级重置接口。
+- [x] D1 管理员重置 SQL 回归：覆盖全局权限要求、非管理员拒绝、最后一个 active system_admin 保护，以及审计失败时密码更新与 Session 撤销整体回滚。Product Core Run `51704561156` 通过；一次性明文密码签发仍受 KDF Gate 阻断。
 
 ### ACCOUNT-DETAIL：管理员账号详情
 
@@ -98,6 +102,7 @@
 - [x] 管理员与管理者账号详情响应字段白名单已由 Worker Chromium 验证：不包含 password_hash、auth_version、Session ID/Token/TokenHash、KDF 参数或一次性初始密码；管理员邮箱按预期返回，管理者邮箱为 null。
 - [ ] D1 多表关联不存在重复行、历史 inactive 成员关系/已撤销角色能正确展示；账号不属于任何团队/项目时返回空数组。
 - [ ] 管理员目录“查看详情”展开/收起、切换不同账号详情、并发请求失败恢复和页面刷新后不缓存敏感资料。
+- [x] D1 管理员账号资料更新与账号状态回归：覆盖最小化响应/不审计 PII、重复邮箱冲突原子性、审计失败回滚、仅允许管理员权限、禁用/归档目标边界、显式禁用权限和最后一个管理员保护。Product Core Run `51704561156` 通过；UI/HTTP 旅程与新加的权限撤销并发响应测试另行验收。
 - [ ] 团队管理者的 team Scope `user:read:team` 不得因此读取全公司账号详情或邮箱。
 - [ ] 管理者 `GET /api/manager/users/{id}?team_id=...`：只能读取操作者在该团队的直属 active 下级；同团队但非直属、其他团队下级、inactive/archived target、已移除 actor membership 或撤销权限均拒绝。
 - [ ] 管理者详情只返回当前团队/该团队项目的成员关系和角色，不返回 email、global role、其他团队/项目关系；篡改 team_id 不得扩大范围。
@@ -124,6 +129,7 @@
 - [ ] Chromium：管理员创建、直属管理者创建、无权限用户拒绝、团队/角色选项随授权变化、一次性密码复制、安全交付指引。
 - [ ] 管理员选择 member 时允许不选团队；选择 team_leader/team_supervisor/team_manager 时团队字段必须变为 required；重置表单后 required 状态恢复正确。
 - [ ] 首次登录后只能访问 ChangePassword API；完成改密后账号 active、force_password_reset=0、旧 Session 失效并重新登录。
+- [x] D1 账号创建仓储回归：覆盖系统管理员创建顶层经理、经理/主管/组长只能创建直属下一层、组长不能创建主管、创建者不能被请求体替换为直属上级、审计失败回滚，以及 pending 成员关系不能提前重新激活。Product Core Run `51704561156` 通过；真实凭据签发/首次登录仍受 KDF Gate 阻断。
 
 ### UI / SECURITY：路由、导航与安全边界
 
