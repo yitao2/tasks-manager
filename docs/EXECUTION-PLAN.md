@@ -1777,3 +1777,11 @@ Commit message：
 - D1 最终断言检查 `task.completed_first`、`task.completed_again`、`task.reopened`、`task.unblocked` 均各写入一次，并核对最终任务状态/版本/进度。此项不是 SQL fixture，而是实际请求 Worker API 后查询本地 D1。
 - 本 smoke 修改尚待最新 SHA 的 Product Worker 最终通过；如果失败，按失败日志修复，不得将“测试已加入”记作“测试已通过”。
 - Product Core 与 Worker 对上一产品 SHA `37234b2` 均已全量通过：Core #51765470170、Worker #51765470186。随后测试脚本新增的本轮提交必须重新验收。
+
+
+## 2026-12-25 最新 CI 结果：真实事件 smoke 已纳入待执行验收
+
+- 新增真实生命周期 smoke 的代码基线：`7e006b1c870de9f3e613c097bf057e8ba5eaa351`；文档/CI 触发提交：`83a9bd2c0c87521080f831ed4bb632341ef1f0fb`。
+- Product Core Run [#51805349342](https://github.com/yitao2/tasks-manager/actions/runs/51805349342)：success。覆盖当前主线 Rustfmt、Core tests、Clippy 与相关检查。
+- Product Worker Run [#51805349360](https://github.com/yitao2/tasks-manager/actions/runs/51805349360)：仍在执行；最后观测停在 `Install cargo-audit`，尚未进入新增生命周期 API/D1 smoke。不得提前标记 Worker 通过。
+- 上一完整 Worker 通过证据 Run [#51765470186](https://github.com/yitao2/tasks-manager/actions/runs/51765470186) 对 SHA `37234b2` 有效，但不覆盖本轮新增的生命周期测试。

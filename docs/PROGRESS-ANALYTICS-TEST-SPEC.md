@@ -140,3 +140,11 @@ Worker 本地 D1 smoke 现在通过真实 API 请求执行以下序列，并在 
 4. 验证最终自主任务仍为 Done、progress=100、version=6；团队任务解除阻塞后版本和状态同步更新。
 
 该测试已进入 `crates/task-worker/scripts/ui-smoke.sh`，当前状态为待新 SHA 的 Worker CI 执行并通过；不得将测试代码提交等同于测试结果。
+
+
+## 2026-12-25 最新 CI 结果：真实事件 smoke 已纳入待执行验收
+
+- 新增真实生命周期 smoke 的代码基线：`7e006b1c870de9f3e613c097bf057e8ba5eaa351`；文档/CI 触发提交：`83a9bd2c0c87521080f831ed4bb632341ef1f0fb`。
+- Product Core Run [#51805349342](https://github.com/yitao2/tasks-manager/actions/runs/51805349342)：success。覆盖当前主线 Rustfmt、Core tests、Clippy 与相关检查。
+- Product Worker Run [#51805349360](https://github.com/yitao2/tasks-manager/actions/runs/51805349360)：仍在执行；最后观测停在 `Install cargo-audit`，尚未进入新增生命周期 API/D1 smoke。不得提前标记 Worker 通过。
+- 上一完整 Worker 通过证据 Run [#51765470186](https://github.com/yitao2/tasks-manager/actions/runs/51765470186) 对 SHA `37234b2` 有效，但不覆盖本轮新增的生命周期测试。
