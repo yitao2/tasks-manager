@@ -1,5 +1,6 @@
 //! 归档 D1 查询将整数参数按文本绑定时，必须在表达式比较中显式转换类型。
 use serde::Deserialize;
+// D1 批次中的 SQL 顺序与结果索引检查必须保持同步。
 use topcoat::context::Cx;
 use worker::{
     d1::D1Type,
