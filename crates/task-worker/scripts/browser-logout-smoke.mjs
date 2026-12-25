@@ -882,14 +882,48 @@ try {
     assert.equal(missingTeamDetailResponse.status(), 400,
       "管理者详情必须显式提供 team_id");
 
-    const [managerDetailUiResponse] = await Promise.all([
-      managerPage.waitForResponse((response) =>
-        new URL(response.url()).pathname === `/api/manager/users/${membershipTargetId}`
-        && new URL(response.url()).searchParams.get("team_id") === String(membershipTeamId)
-        && response.request().method() === "GET"),
-      managerAccountRow().getByRole("button", { name: "查看详情" }).click(),
-    ]);
-    assert.equal(managerDetailUiResponse.status(), 200);
+    // 延迟第一条详情响应，关闭并重新打开同一账号；旧响应晚到时不能覆盖新详情。
+    const managerDetailPath = `/api/manager/users/${membershipTargetId}`;
+    let releaseStaleDetail;
+    let markStaleDetailStarted;
+    let staleDetailRequest;
+    let staleDetailDelayed = false;
+    const staleDetailGate = new Promise((resolve) => {
+      releaseStaleDetail = resolve;
+    });
+    const staleDetailStarted = new Promise((resolve) => {
+      markStaleDetailStarted = resolve;
+    });
+    await managerPage.route(
+      (url) => new URL(url).pathname === managerDetailPath
+        && new URL(url).searchParams.get("team_id") === String(membershipTeamId),
+      async (route) => {
+        if (!staleDetailDelayed) {
+          staleDetailDelayed = true;
+          staleDetailRequest = route.request();
+          markStaleDetailStarted();
+          await staleDetailGate;
+        }
+        await route.continue();
+      },
+    );
+
+    await managerAccountRow().getByRole("button", { name: "查看详情" }).click();
+    await staleDetailStarted;
+    await managerAccountRow().getByRole("button", { name: "收起详情" }).click();
+    assert.equal(await managerPage.locator(
+      `#manager-user-directory-list tr.account-detail-row[data-user-id="${membershipTargetId}"]`,
+    ).count(), 0, "关闭尚未完成的详情请求必须立即移除旧面板");
+
+    const freshDetailResponsePromise = managerPage.waitForResponse((response) =>
+      response.request().method() === "GET"
+      && new URL(response.url()).pathname === managerDetailPath
+      && new URL(response.url()).searchParams.get("team_id") === String(membershipTeamId)
+      && response.request() !== staleDetailRequest);
+    await managerAccountRow().getByRole("button", { name: "查看详情" }).click();
+    const freshDetailResponse = await freshDetailResponsePromise;
+    assert.equal(freshDetailResponse.status(), 200,
+      "重新打开详情必须使用新的请求正常加载");
     const managerDetailRow = managerPage.locator(
       `#manager-user-directory-list tr.account-detail-row[data-user-id="${membershipTargetId}"]`,
     );
@@ -900,10 +934,28 @@ try {
       "管理者详情 UI 不得显示邮箱字段");
     assert.match(managerDetailText, new RegExp(String(membershipTeamId)),
       "管理者详情 UI 必须显示当前团队成员关系");
+
+    const staleDetailResponsePromise = managerPage.waitForResponse(
+      (response) => response.request() === staleDetailRequest,
+    );
+    releaseStaleDetail();
+    const staleDetailResponse = await staleDetailResponsePromise;
+    assert.equal(staleDetailResponse.status(), 200,
+      "被关闭的旧详情请求允许正常返回，但不能重新写入页面");
+    await managerPage.waitForTimeout(50);
+    assert.equal(await managerPage.locator(
+      `#manager-user-directory-list tr.account-detail-row[data-user-id="${membershipTargetId}"]`,
+    ).count(), 1, "旧响应晚到不能重复创建或覆盖账号详情面板");
+    assert.equal(await managerDetailRow.locator(".account-detail-section").count(), 3,
+      "旧响应晚到不能覆盖新请求已经渲染的三个详情区段");
+    assert.match(await managerDetailRow.innerText(), /直属下级详情/,
+      "旧响应晚到后仍必须保留当前团队范围详情");
+
     await managerAccountRow().getByRole("button", { name: "收起详情" }).click();
     assert.equal(await managerPage.locator(
       `#manager-user-directory-list tr.account-detail-row[data-user-id="${membershipTargetId}"]`,
     ).count(), 0, "管理者详情必须支持收起");
+    await managerPage.unrouteAll();
 
     const nonDirectResponse = await managerPage.evaluate(async ({ teamId, userId }) => {
       const response = await fetch(`/api/teams/${teamId}/members/${userId}`, {
