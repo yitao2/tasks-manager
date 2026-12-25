@@ -1739,3 +1739,33 @@ Commit message：
 4. 并行继续 KDF 门禁之外的动态 API 安全、权限边界、M5 运维文档和隔离 UAT 准备。
 
 以上决策已不再需要用户确认；真实 KDF 远程执行、远程 D1、部署、公网开放或付费资源仍须按既有 B0 门禁逐次授权。实现后必须以当前代码 SHA 取得对应 Core/Worker CI 证据，未运行的测试保持未验收。
+
+
+
+## 2026-12-25 持续执行记录：时间统计、趋势与 CSV 主线交付
+
+### 产品代码基线
+- 产品代码验收基线：`fcf11d538196a1a785558db516ff00f99199f64f`（`main`）。
+- Product Core：Run [#51763860525](https://github.com/yitao2/tasks-manager/actions/runs/51763860525) 对该 SHA 全量成功。
+- Product Worker：Run [#51763862915](https://github.com/yitao2/tasks-manager/actions/runs/51763862915) 对该 SHA 尚在运行；已通过 Wasm build/Clippy、原生单测、依赖审计、备份与加密、D1 本地备份恢复，正式 Worker artifact 构建仍未取得最终结果。浏览器 smoke 与最终 Worker 验收不得提前关闭。
+
+### 已完成的代码任务
+1. 将个人、团队、项目时间敏感统计接入 Worker JSON API，并使用统一的 `PersonalTemporalAnalyticsQuery` 窗口解析和 Shanghai business date。
+2. 新增日/周/月趋势查询：个人与范围隔离 SQL 分开执行；递归日历 CTE 生成自然日；周以周一为起点；无事件周期保留零值桶；结束时间使用排他边界。
+3. 团队与项目统计在 SQL 内重新验证 membership 和 RBAC Scope；越权查询不返回数据或趋势桶。
+4. 修正阻塞事件 SQL 与 Worker DTO 的事件 ID 列契约，阻塞时长由共享事件计算逻辑汇总。
+5. 新增个人/团队/项目时间统计 CSV。CSV 与 JSON 共用同一内部查询函数、时间窗口、范围授权和趋势数据；包含 summary/trend 行、UTF-8 BOM、导出审计记录及行数上限。
+6. `/reports` 页面增加 7/30/90 天与日/周/月选择，显示个人/团队/项目时间指标，并提供三类时间统计 CSV 下载。
+7. 为统计 SQL 与浏览器链路补充测试：日周月聚合、空桶、范围隔离、BOM、CSV 列、文件名/下载、时间窗口切换和未认证请求。
+
+### 当前验证情况
+- Core 对该产品代码 SHA 全量通过，SQLite 查询回归包含趋势 SQL 与 Scope 过滤。
+- Worker 正式验收尚未完成；当前以 Run #51763862915 状态为准。先完成 Worker artifact 构建和后续 SSR/浏览器 smoke，再记录完整最终结果。
+- 统计 Spec 尚余逾期风险/到期预警/陈旧任务/阻塞分层、查询索引与 EXPLAIN、真实规模性能，以及生产事件写入链路验收。
+
+### 后续执行队列
+1. 完成当前 Worker Run；失败则依据失败 Job 日志修复并重跑当前主线。
+2. 补齐风险分析和统计性能项，并确保相关事件类型由实际业务写入路径产生。
+3. 继续账号归档、权限与认证前置门禁，不因统计功能完成而中断主计划。
+4. 继续 M5 操作手册、员工指南、FAQ/Runbook 和隔离 UAT 准备；在 KDF/部署审批门禁通过前，不发放真实员工账号、不部署生产。
+

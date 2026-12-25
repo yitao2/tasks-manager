@@ -17,19 +17,17 @@
 
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
-## 当前执行状态（2026-12-25，优先于下方历史记录）
+## 当前执行状态（2026-12-25 最新校准，优先于下方历史记录）
 
-- **主线与最新测试基线：** 仅在 main 开发；当前 HEAD 为 e530c13ca5b5621af86ebae2e6689ba4af1bdf1d。该提交仅扩展认证 HTTP Smoke 和 Worker CI 触发标记，没有修改 Rust/SQL 产品源码；当前产品 Rust/SQL 测试基线仍是 1b9b32d86f382954a75da9477c176d3928049a1a。
-- **Product Core：** Run 51727066674 对未变更的产品 Rust/SQL 基线 1b9b32d 全量通过 13/13；该结果覆盖当前产品 Rust/SQL 源码，但不是对精确 HEAD e530c13 运行的 Core 检查。
-- **Product Worker：** Run 51729259851 对精确 HEAD e530c13 全量通过 43/43 步骤，0 失败，覆盖 Worker Wasm/Clippy、Rust/npm audit、锁定 npm 安装、本地 D1 备份恢复、Topcoat/SSR/Chromium、认证/账号/组织/Session D1、100 用户 × 4 API 本地并发和 fresh migrations/ledger。
-- **Worker 原生单测门禁：** `.github/workflows/worker-product-check.yml` 已增加 `cargo test --locked --lib`，解决根 Cargo workspace 排除 `crates/task-worker` 导致其 `#[cfg(test)]` 未被根 Workspace Tests 执行的问题。当前 Worker Step 7 原生单测实际通过 34/34，包含 AccountRepository、BootstrapRepository 字段守卫和统计百分比 CSV 格式用例。
-- **账号创建 / Bootstrap 输入边界：** AccountCreationService 在凭据签发前拒绝无效用户名、Unicode lowercase 扩展超限、显示名/邮箱边界和控制字符；D1 AccountRepository 二次校验后通过 `InvalidInput` 映射为 `InvalidIdentifier`。Bootstrap Application 验证非法输入不读取数据库/不调用凭据签发器，D1 Repository 纯校验覆盖 normalized username 和字段边界。
-- **HTTP 安全矩阵：** Step 24 再次通过动态 API 401/403 no-store/六项安全响应头、无 Cookie/Secret 回显、path-scoped 8 KiB 请求体边界、普通通知路由范围隔离、Bootstrap HMAC 与可信来源验证，以及登录限流 Secret 缺失/过短时 fail closed。
-- **M5 文档：** 管理员操作手册、员工快速上手、FAQ/事故 Runbook 和内部试用计划仍为验收/准备草稿，未经过生产操作演练或真实员工 UAT；当前不能用于真实员工账号发放。
-- **KDF / 正式认证：** `WorkerKdfGate` 继续 fail closed；真实密码验证、登录成功、初始凭据签发、改密和重置不可用。Workers Free 真实 CPU/内存/并发测量及算法审批未完成；不得用本地耗时、Wasm 编译或 Wrangler local smoke 替代。
-- **已确认产品决策：** BLK-035 采用终态归档方案 A；BLK-037 采用固定 30 天绝对期限、不滑动续期、不原地轮换方案 B；BLK-016 冻结为 Asia/Shanghai、上海当地零点、周一起始、默认 30 天趋势、7/30/90 天快捷、365 天最大跨度、左闭右开区间。三项不再等待用户决策，具体实现与测试仍待完成。
-- **下一步：** 按已冻结规则推进账号终态归档 API/D1 原子事务与验收、Session 固定期限边界测试、业务时区统计查询及趋势/逾期指标；并继续 KDF 门禁之外的认证安全、权限边界、M5 运维文档和隔离 UAT 准备。
-
+- **产品代码验收基线：** `main` 上产品代码 SHA 为 `fcf11d538196a1a785558db516ff00f99199f64f`。本轮产品代码与时间统计改动均直接在 main 上完成；本文后续提交为验收台账同步，不改变上述产品代码基线。
+- **Product Core：** Run [#51763860525](https://github.com/yitao2/tasks-manager/actions/runs/51763860525) 对产品代码 SHA `fcf11d5` 全量通过。覆盖 Workspace/Rustfmt、Rust 测试、Clippy、Rust/npm 依赖审计及 D1 migration/analytics SQL 检查。
+- **Product Worker：** Run [#51763862915](https://github.com/yitao2/tasks-manager/actions/runs/51763862915) 对同一产品代码 SHA 运行中。已通过 Rustfmt、Worker Wasm 编译、Wasm Clippy、Worker 原生单测、依赖审计、Playwright Chromium 安装、备份守卫、Age 加密和本地 D1 备份/恢复；最后观测到正式 Topcoat Cloudflare Worker artifact 构建步骤仍在执行。该 Run 尚无最终结论，因此 SSR/浏览器/全部 Worker 验收不能标记为通过。
+- **进度统计已接入范围：** 个人、团队、项目时间敏感统计 JSON API；Asia/Shanghai 自然日窗口；逾期、新增、首次/重复完成、按时完成样本/比率、累计阻塞时长；日/周/月趋势；趋势空桶补零；个人/团队/项目时间统计 CSV；报表页面可切换 7/30/90 天与日/周/月粒度。
+- **统计安全边界：** Team 时间统计需要有效团队成员与 team-scope `task:read`，Project 时间统计校验团队成员、项目成员与相应 Project/Team Scope；global system admin 按既有授权规则例外。未授权 Scope 返回拒绝，不返回统计或趋势数据。CSV 复用同一 JSON 计算函数和窗口，使用导出审计事件记录。
+- **统计独立测试：** Core 已执行 SQLite 查询回归，覆盖个人/团队/项目范围、越权过滤、阻塞事件 ID、Shanghai 日历、周一周桶、月桶和无事件日期补零。Worker 当前浏览器 smoke 加入个人/团队/项目 JSON/CSV、BOM、文件下载、粒度切换与未认证请求检查，但必须以 Run `51763862915` 最终通过为准。
+- **仍未完成的统计项：** 逾期天数分布、即将到期风险分布/预警、长期未更新/陈旧任务分布、按阻塞原因和持续时间分层的风险视图、索引/EXPLAIN 与真实规模查询性能验收；此外需确认生产事件写入链路持续生成趋势查询依赖的事件类型。
+- **认证与部署门禁：** `WorkerKdfGate` 继续 fail closed。Workers Free 真实 CPU/内存/并发基准与 KDF 算法审批未通过前，不开放真实密码验证、登录成功、初始凭据签发、改密和重置。尚未执行远程 Cloudflare 部署、真实 D1 数据迁移或员工 UAT；不得把本地 Wrangler smoke 等同于生产验收。
+- **下一步执行顺序：** (1) 完成并核对 Worker 当前 Run；如失败，按失败日志修复并对新 SHA 重跑 Core/Worker；(2) 补齐统计 Spec 剩余风险指标、事件写入与性能验证；(3) 继续主计划中的账号终态归档、权限/认证隔离和 M5 运维文档验收；(4) 仅在所有发布门禁和授权满足后安排隔离环境部署与试用。
 
 ---
 

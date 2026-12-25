@@ -212,3 +212,36 @@
 - 按时完成：首次完成事件时间早于下一自然日上海 00:00 的排他边界；禁止使用数据库服务器本地时区拼接时间。
 - 新增/首次完成趋势按 event timestamp 归入上海本地日历 bucket；重新打开后的重复完成单独统计。
 - 阻塞时长仍以 UTC instant 计算差值，显示分组可按上海自然日归属。
+
+
+
+## 2026-12-25 当前实现校准（覆盖 2026-12-22 以前的待实现快照）
+
+### 已接入的 API
+- `GET /api/analytics/personal/time`
+- `GET /api/teams/{team_id}/analytics/time`
+- `GET /api/projects/{project_id}/analytics/time`
+- `GET /api/analytics/personal/time.csv`
+- `GET /api/teams/{team_id}/analytics/time.csv`
+- `GET /api/projects/{project_id}/analytics/time.csv`
+
+### 当前计算口径
+- 全部时间窗使用已冻结的 `Asia/Shanghai` 自然日；时间戳以 UTC 存储/比较，窗口左闭右开。
+- 默认 30 天，支持 7/30/90 天快捷，查询最大跨度受既有 365 天校验限制。
+- 趋势粒度支持 day/week/month；周桶以周一开始；趋势查询会为无事件周期返回零值桶。
+- 时间汇总当前包含：逾期任务数、窗口新增数、首次完成数、重复完成次数、按时完成样本数/完成数/百分比、累计阻塞时长。
+- Team/Project 统计在 SQL 内重新校验有效成员和 RBAC Scope。未授权范围返回拒绝，不产生范围计数和趋势桶。
+- CSV 使用与 JSON 相同的内部查询函数、窗口、授权和趋势结果，包含汇总行及趋势行；写入 `audit.exported` 审计事件，受导出行数上限保护。
+
+### UI 与质量证据
+- `/reports` 支持 7/30/90 天和 day/week/month 选择；个人、团队、项目卡片展示时间摘要与趋势；提供三种时间统计 CSV 下载。
+- Product Core #51763860525 对产品代码 SHA `fcf11d5` 全量通过，包含 Rustfmt、Rust tests、Clippy、依赖审计和 D1 analytics SQL 检查。
+- Product Worker #51763862915 对同一 SHA 尚未最终完成；当前最后观测为 Worker artifact build 仍在执行。浏览器/SSR/完整 Worker 验收状态以该 Run 最终结论为准。
+
+### 尚未完成的 Spec 项
+- 逾期天数/逾期龄分布、临近截止风险分布和提醒策略。
+- 长期未更新/陈旧任务分布；阻塞原因及阻塞持续时间分层。
+- 统计事件类型在真实任务写入路径的完整性核查（created/first completion/repeated completion/block/unblock）。
+- D1 索引与 EXPLAIN 计划、真实规模数据和并发查询性能验收。
+- 当前 Worker 精确 SHA 的最终 SSR/浏览器 smoke。
+
