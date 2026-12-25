@@ -22,5 +22,5 @@ WHERE c.user_id = ?3
         AND a.target_type = 'user'
         AND a.target_id = ?3
         AND a.created_at = ?2
-        AND CAST(json_extract(a.metadata_json, '$.new_auth_version') AS INTEGER) = ?4
+        AND CAST(json_extract(a.metadata_json, '$.new_auth_version') AS INTEGER) = CAST(?4 AS INTEGER)
   );
