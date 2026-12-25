@@ -94,7 +94,7 @@ try {
   assert.equal(sessionStatusResponse.status(), 200, "有效 Session 必须可读取当前状态");
   assertNoStore(sessionStatusResponse.headers(), "认证 Session API");
 
-  // 本地 smoke 不配置初始化 Secret；Bootstrap 必须 fail closed，且不能泄露一次性凭据。
+  // 本地 smoke 只配置本次运行生成的临时合成 Secret；该请求不带 Header，必须拒绝且不泄露一次性凭据。
   const bootstrapWithoutSecret = await page.request.post(
     new URL("/api/auth/bootstrap", baseUrl).href,
     {

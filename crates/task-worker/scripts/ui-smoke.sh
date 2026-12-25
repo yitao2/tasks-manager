@@ -6,6 +6,8 @@ base_url="http://127.0.0.1:${port}"
 state_dir="$(mktemp -d)"
 log_file="$(mktemp)"
 home_file="$(mktemp)"
+auth_smoke_secrets_file="$state_dir/auth-smoke-secrets.json"
+auth_smoke_env_file="$state_dir/auth-smoke.env"
 
 worker_config="$(dirname "$0")/../wrangler.jsonc"
 worker_router="$(dirname "$0")/../src/app.rs"
@@ -31,6 +33,7 @@ fi
 
 bash -n "$0"
 node --check "$(dirname "$0")/../src/assets/tasks.js"
+node --check "$(dirname "$0")/auth-http-security-smoke.mjs"
 
 # Dynamic API data must use safe DOM text nodes, not HTML or code execution sinks.
 source_js="$(dirname "$0")/../src/assets/tasks.js"
@@ -274,11 +277,33 @@ fs.writeFileSync(path.join(stateDir, "session-fixtures.sql"), statements.join(";
 NODE
 npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/session-fixtures.sql" --yes
 
+# 为本轮本地 HTTP 安全测试生成独立、短期、不可用于生产的 Secret；只写入临时目录。
+node --input-type=commonjs - "$auth_smoke_secrets_file" "$auth_smoke_env_file" <<'NODE'
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const [secretsPath, envPath] = process.argv.slice(2);
+const secrets = {
+  bootstrap: crypto.randomBytes(32).toString("hex"),
+  rate_limit: crypto.randomBytes(32).toString("hex"),
+};
+if (secrets.bootstrap === secrets.rate_limit) {
+  throw new Error("Independent local smoke secrets unexpectedly matched.");
+}
+fs.writeFileSync(secretsPath, JSON.stringify(secrets), { mode: 0o600 });
+fs.writeFileSync(
+  envPath,
+  `AUTH_BOOTSTRAP_TOKEN="${secrets.bootstrap}"\nAUTH_RATE_LIMIT_HMAC_KEY="${secrets.rate_limit}"\n`,
+  { mode: 0o600 },
+);
+NODE
+chmod 600 "$auth_smoke_secrets_file" "$auth_smoke_env_file"
+
 setsid npx wrangler dev \
   --local \
   --ip 127.0.0.1 \
   --port "$port" \
   --persist-to "$state_dir" \
+  --env-file "$auth_smoke_env_file" \
   >"$log_file" 2>&1 &
 wrangler_pid=$!
 
@@ -305,6 +330,29 @@ grep -Fq "TeamWork" "$home_file"
 grep -Fq "工作台" "$home_file"
 grep -Fq "认证验收进行中" "$home_file"
 grep -Fq 'id="logout-button"' "$home_file"
+
+# Bootstrap HMAC 与登录限流 HTTP 端到端回归。所有 Secret 都是本次运行生成的合成值。
+node "$(dirname "$0")/auth-http-security-smoke.mjs" "$base_url" "$auth_smoke_secrets_file"
+
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT dimension, COUNT(*) AS bucket_count, MIN(attempt_count) AS min_attempts, MAX(attempt_count) AS max_attempts FROM auth_login_rate_limits GROUP BY dimension ORDER BY dimension" \
+  --json > "$state_dir/auth-rate-limit-http-buckets.json"
+node --input-type=commonjs - "$state_dir/auth-rate-limit-http-buckets.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const batches = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const rows = batches.flatMap((batch) => batch.results ?? []);
+const source = rows.find((row) => row.dimension === "source");
+const accounts = rows.find((row) => row.dimension === "account");
+assert.equal(source?.bucket_count, 1,
+  "不同 X-Forwarded-For 值必须仍归入同一个可信 CF-Connecting-IP 来源桶");
+assert.equal(source?.min_attempts, 2);
+assert.equal(source?.max_attempts, 2);
+assert.equal(accounts?.bucket_count, 2,
+  "不同规范化账号必须使用独立账号限流桶");
+assert.equal(accounts?.min_attempts, 1);
+assert.equal(accounts?.max_attempts, 1);
+NODE
 
 # API route discovery must register every module under app::module_router.
 # An unauthenticated request should reach the handler and fail with 401, not 404.

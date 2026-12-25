@@ -27,7 +27,8 @@
 ### AUTH-BOOTSTRAP：首个系统管理员初始化
 - [x] Worker 本地 HTTP 对未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 的 Bootstrap 请求 fail closed：Worker `51710652443` 对 SHA `90b8d7c` 实测 503，错误码 `bootstrap_secret_unavailable`，响应未返回 user_id/username/initial_password 且 Cache-Control 为单一 no-store；该子测试在后续竞态测试脚本错误前已通过。
 
-- [ ] 未配置 `AUTH_BOOTSTRAP_TOKEN`、Secret 过短、Header 缺失/错误、Header 过长时拒绝；响应不泄露 Secret 或内部值。
+- [ ] Bootstrap HTTP Header HMAC：本地临时合成 Secret 下，缺失/过短/错误/513 字节 Header 均返回 401 `bootstrap_unauthorized`；正确 HMAC 应进入应用服务并因 smoke D1 已含合成用户返回 409 `already_initialized`。全部响应要求 `no-store`，不得返回一次性凭据、Cookie 或 Secret。待当前 Worker HTTP smoke 通过后关闭。
+- [x] 缺失配置 Secret 的 Bootstrap 路由安全边界：Worker `51710652443` 的前置 smoke 实测缺失 Secret 返回 503、无凭据字段、单一 no-store；该轮后续因无关测试脚本 ReferenceError 失败。当前新矩阵用于补齐配置 Secret 时的 Header/HMAC 正反向验证。
 - [ ] HMAC 验证使用常量时间比较；Secret 不进入请求体、响应、日志、审计或 D1。
 - [ ] D1 bootstrap adapter 独立拒绝 username/normalized_username 不一致、trim/control 字符异常、lowercase 后超长以及未规范化 email/display_name。
 - [ ] 空数据库正确创建首位管理员：`pending`、`force_password_reset=1`、global `system_admin` role、`account.created` 审计。
@@ -57,7 +58,8 @@
 - [ ] 登录 API：有效 active 用户、pending 用户、错误密码、未知用户、disabled、archived、损坏哈希、空白用户名、超长输入。
 - [x] 请求体大小：Worker Chromium smoke 对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 分别发送超过 8 KiB 的请求并断言 413；恰好 8 KiB 不返回 413；普通 `/api/work-logs/query` 超过 8 KiB 不被该窄范围限制误伤。Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
-- [ ] 限流：只接受可信 `CF-Connecting-IP`；伪造 `X-Forwarded-For` 不影响桶；来源桶先于账号桶；并发额度不会超发；Secret 缺失/过短 fail closed。
+- [ ] 登录限流 HTTP 来源隔离：两次本地合成登录请求分别携带不同 `X-Forwarded-For`；预期只产生一个可信 `CF-Connecting-IP` 来源桶（attempt_count=2），两个规范化账号分别产生独立账号桶（各 1 次）；KDF Gate 仍必须返回 503 且不签发 Session。待 Worker HTTP smoke 通过后关闭。
+- [ ] 限流 Secret 缺失/过短的 HTTP 路由响应边界；D1 仓储与纯函数层已有 Secret 长度拒绝回归。
 - [ ] 来源额度预留时，同一 D1 Batch 清理 `updated_at` 早于 7 天保留窗口的 source/account HMAC 桶；7 天大于所有限流窗口；删除或预留任一步失败均 fail closed。
 - [x] D1 登录限流仓储回归：覆盖额度边界/重置、source/account 桶独立、时间回拨、7 天过期清理、HMAC 域分离、存储摘要脱敏、参数拒绝和并发不超发。Product Core Run `51704561156` 全量 `test_*.py` 回归通过；该组测试不等同于 Worker HTTP 层对 `CF-Connecting-IP` 与伪造 `X-Forwarded-For` 的真实请求验收。
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
