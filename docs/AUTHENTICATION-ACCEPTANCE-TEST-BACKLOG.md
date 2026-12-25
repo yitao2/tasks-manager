@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-25
-> 状态（2026-12-25）：Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 全量通过（13/13）。Product Worker Run `51713682995` 与锁文件复验 Run `51715010758` 均全量通过；Persist no-op Run `51716333639` 验证归档防循环。新增 Bootstrap Header HMAC 与可信来源 HTTP 矩阵已由 Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）全量通过。生产密码 KDF 仍 fail-closed。
+> 状态（2026-12-25）：Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 全量通过（13/13）；Product Worker Run `51721299824` 对测试 SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4` 全量通过（42/42 执行步骤）。新增动态 no-store/安全响应头矩阵、8 KiB BodyLimit 边界、限流 Secret 缺失/过短 fail-closed HTTP 配置矩阵均已通过。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -56,10 +56,10 @@
 - [ ] 使用真实 Workers Free 资源证据完成算法正确性、参数上限、冷/热请求、1/2/5/10 并发、CPU、内存、P95 和失败率验收。
 - [x] 应用层 BLK-036 回归（非真实登录 API E2E）：空白用户名在来源限流后执行 dummy verification；损坏 stored hash 走 dummy verification 且不签发 Session；Session 冲突统一为认证失败，存储故障映射为 unavailable。Product Core Run `51568058982` 中对应 5 项 login 单测通过。
 - [ ] 登录 API：有效 active 用户、pending 用户、错误密码、未知用户、disabled、archived、损坏哈希、空白用户名、超长输入。
-- [x] 请求体大小：Worker Chromium smoke 对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 分别发送超过 8 KiB 的请求并断言 413；恰好 8 KiB 不返回 413；普通 `/api/work-logs/query` 超过 8 KiB 不被该窄范围限制误伤。Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。
+- [x] 请求体大小：当前 HTTP smoke 对 `/api/auth/bootstrap`、`/api/admin/users`、`/api/manager/users` 验证恰好 8192 字节的 JSON 可进入认证处理（匿名 401）；对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 验证 8193 字节返回 413；对未配置窄范围 BodyLimit 的 `/api/notifications/read` 发送 8193 字节仍到达认证层返回 401。所有响应同时验证 no-store、安全响应头、无 Cookie 与无凭据回显。Product Worker Run `51721299824`（SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4`）Step 23 实际通过。
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
 - [x] 登录限流 HTTP 来源隔离：两次本地合成登录请求携带不同 `X-Forwarded-For`，但 D1 只有一个可信 `CF-Connecting-IP` 来源摘要桶（attempt_count=2）；两个规范化账号产生独立 account 摘要桶（各 1 次）。KDF Gate 返回 503，未签发 Cookie、未回显密码/Secret。Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）综合 HTTP smoke 通过。
-- [ ] 限流 Secret 缺失/过短的 HTTP 路由响应边界：通过独立 Wrangler 本地 Worker 实例分别省略 `AUTH_RATE_LIMIT_HMAC_KEY`、配置短值；登录 API 必须返回 503 `authentication_unavailable`、no-store、无 Cookie/凭据回显，且请求前后 D1 所有限流 HMAC 摘要桶完全不变。待 Worker CI 实际通过后关闭。
+- [x] 限流 Secret 缺失/过短的 HTTP 路由响应边界：独立 Wrangler 本地 Worker 分别省略 `AUTH_RATE_LIMIT_HMAC_KEY`、配置短值；两个场景均返回 503 `authentication_unavailable`、no-store、无 Cookie/用户名/密码回显，且请求前后 D1 全部限流 HMAC 摘要桶完全不变。Product Worker Run `51721299824` Step 23 日志分别输出 `Login HTTP with missing AUTH_RATE_LIMIT_HMAC_KEY failed closed...` 与 `Login HTTP with short AUTH_RATE_LIMIT_HMAC_KEY failed closed...`。
 - [ ] 来源额度预留时，同一 D1 Batch 清理 `updated_at` 早于 7 天保留窗口的 source/account HMAC 桶；7 天大于所有限流窗口；删除或预留任一步失败均 fail closed。
 - [x] D1 登录限流仓储回归：覆盖额度边界/重置、source/account 桶独立、时间回拨、7 天过期清理、HMAC 域分离、存储摘要脱敏、参数拒绝和并发不超发。Product Core Run `51704561156` 全量 `test_*.py` 回归通过；该组测试不等同于 Worker HTTP 层对 `CF-Connecting-IP` 与伪造 `X-Forwarded-For` 的真实请求验收。
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
@@ -147,7 +147,7 @@
 - [ ] 页面无 SSR 私有数据泄露；错误响应不包含内部异常、SQL、密码、Token 或 KDF 参数。
 - [ ] Session 缺失、D1 unavailable、KDF unavailable、限流、重复提交、快速导航和 JS 加载失败行为。
 - [ ] 双用户 + 管理员 BrowserContext：账号创建、登录、改密、重置、禁用、旧 Session 撤销和跨用户隔离。
-- [ ] 最终执行完整 Rustfmt、Workspace Tests、Clippy、Wasm Worker build、依赖审计、全部 D1 migrations、Wrangler smoke、Chromium E2E 和备份恢复回归。
+- [x] 当前 Rust 基线 Product Core Run `51710649767`（SHA `90b8d7c`）13/13 通过；当前 Worker 测试树 Product Worker Run `51721299824`（SHA `3507536`）42/42 执行步骤通过，包含 Rustfmt、Wasm/Clippy、Rust/npm audit、Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、认证/组织专项、100 用户 × 4 API 本地并发、fresh D1 migrations 与 ledger。Rust/SQL 自 Core SHA 后未修改；本项仅表示当前本地/CI 验收基线通过，不表示生产 KDF/远程部署/真实员工试用已通过。
 
 ## 3. 测试结果记录
 
@@ -244,3 +244,11 @@
 - 已在当前 `auth-http-security-smoke.mjs` 加入三类受限路由：`/api/auth`、`/api/admin/users`、`/api/manager/users`。各自恰好 8192 字节的合法 JSON 必须进入 Handler 并被匿名认证拒绝（401），8193 字节请求必须由 BodyLimit 拒绝（413）。
 - 对未配置身份路由 BodyLimit 的 `/api/notifications/read` 发送 8193 字节合法 JSON，预期到达认证层返回 401，而不是错误地返回 413，以验证限制仅作用于指定前缀。
 - 所有边界/超限响应均校验 no-store、六项安全响应头、无 Set-Cookie 和无 Secret/密码回显；当前等待本次 SHA 的完整 Worker CI。
+
+## 2026-12-25 当前 Worker HTTP 安全与认证配置矩阵验收通过
+
+- Product Worker Run `51721299824` 对测试 SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4` 最终 `success`：42/42 执行步骤全部成功，0 项失败。
+- Step 23 的 Wrangler local Worker 日志明确输出：`Bootstrap HMAC, trusted login source, dynamic no-store security and 8 KiB scoped body-limit smoke passed.` 动态 401/403 响应矩阵、六项安全响应头、单一 no-store、无 Cookie/Secret/合成密码回显及 8192/8193 字节 path-scoped BodyLimit 边界均在该测试步骤内执行通过。
+- 同一 Step 23 分别输出缺失与过短 `AUTH_RATE_LIMIT_HMAC_KEY` 登录 HTTP fail-closed 通过标记；脚本对请求前后的 `auth_login_rate_limits` 全表 HMAC 摘要快照进行相等性断言，验证配置缺失/错误时不写限流桶。
+- Worker 后续步骤全部通过：Topcoat Worker artifact、真实 Wrangler 本地恢复、团队/项目归档恢复和原子回滚、pending 账号成员关系与创建 Batch、Bootstrap 并发/回滚、登录限流并发、凭据查询、账号资料/状态权限、Session 签发审计、账号详情 Scope/权限撤销、全量 fresh D1 migrations 和 migration ledger。
+- 该证据只覆盖本地 Wrangler/合成数据和当前 Worker 测试树；不解除生产 KDF Gate，不表示 Workers Free 真实 CPU/内存/并发、生产 D1、异地灾备、正式部署或员工试用已完成。

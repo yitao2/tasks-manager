@@ -24,11 +24,11 @@
 
 ## 2026-12-25 最新本地 CI 验收校准
 
-- Product Core Run `51710649767` 对 Rust SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 全量通过 13/13。其后到当前测试提交 `3507536` 未修改 Rust/SQL 业务代码；当前安全 smoke 仍必须以 Worker 全量结果确认。
+- Product Core Run `51710649767` 对 Rust SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 全量通过 13/13。其后到测试提交 `3507536` 未修改 Rust/SQL 业务代码。
 - Product Worker 历史完整通过：Run `51713682995`（SHA `82f8795`）42 个执行步骤全部成功；Run `51716632704`（SHA `0e95467`）42 个执行步骤全部成功，覆盖 Bootstrap HMAC 和可信 `CF-Connecting-IP` 来源隔离。这些证据只对应各自历史 SHA。
-- 当前 Worker Run `51721299824` 正验证当前测试提交 `3507536cb592ea55fa2dee5eceb94f8b17b2abd4`。最新查询为 20/41 步成功：Rustfmt、正式 Wasm build/Clippy、cargo-audit、npm lock/ci/audit、Playwright Chromium 安装、备份 Mock、真实 Age 加密/校验/隔离恢复及 Age + Wrangler 本地 D1 备份/恢复往返均已通过；第 21 步正在构建 Topcoat Worker artifact。SSR/Chromium、账号/组织 D1 与 fresh migration ledger 尚未完成。**不得标记当前 Worker 全量通过。**
-- 本轮 HTTP smoke 新增五类动态 API 401/403 响应安全矩阵；新增三个身份路由 8192/8193 字节 BodyLimit 边界，并用通知 API 8193 字节请求验证限制未扩散到普通业务路由。要求 no-store、六项安全响应头、无 Cookie 和无 Secret/合成密码回显；均等待 Run `51721299824` 的当前 SHA 实测。
-- Run `51719465117` 与 `51720824628` 因更新的 main push 被 Actions 并发策略取消；取消运行不是成功证据，也不代表业务测试失败。它们不用于关闭上述新测试。
+- Worker Run `51721299824` 对测试 SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4` 已全量成功：42/42 执行步骤通过、0 项失败。新增动态 401/403 no-store/安全响应头、8 KiB BodyLimit 和限流 Secret 缺失/过短 fail-closed HTTP 矩阵均由 Step 23 日志证实通过；后续 Topcoat、Chromium、组织/账号 D1、fresh migrations 和 ledger 均成功。
+- 本轮 HTTP smoke 新增五类动态 API 401/403 响应安全矩阵、三个身份路由 8192/8193 字节 BodyLimit 边界、普通通知路由范围隔离，以及限流 Secret 缺失/过短的独立本地 Worker fail-closed 矩阵。以上均由 Run `51721299824` Step 23 实测通过，包含 no-store、六项安全响应头、无 Cookie/凭据回显及 D1 限流桶不变断言。
+- Run `51719465117` 与 `51720824628` 因更新的 main push 被 Actions 并发策略取消；取消运行不是成功证据，也不代表业务测试失败。当前新矩阵已由 Run `51721299824` 的完整成功结果覆盖。
 - 先前 Worker 已实际覆盖的能力仍按对应 SHA 记录：Age + Wrangler local D1 隔离备份恢复、SSR/Chromium、账号/Session/Bootstrap D1 专项、组织资源归档/恢复回滚及 100 用户 × 4 API 的本地并发测试。生产 KDF 不在这些本地 run 可验证范围。
 - **不变的开放项：** BLK-001/013 真实 Workers Free KDF CPU/内存/并发与算法审批；BLK-016 公司业务时区/统计窗口；BLK-035 账号归档策略；BLK-037 Session 轮换语义；BLK-031 生产容量、独立密文介质与远程恢复。远程 D1、部署、公网入口、付费资源仍须单次授权。
 
