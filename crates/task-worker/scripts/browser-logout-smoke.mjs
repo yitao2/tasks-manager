@@ -914,6 +914,7 @@ try {
     let releaseStaleDetail;
     let markStaleDetailStarted;
     let staleDetailDelayed = false;
+    let staleDetailRequest;
     const staleDetailGate = new Promise((resolve) => {
       releaseStaleDetail = resolve;
     });
@@ -926,6 +927,7 @@ try {
       async (route) => {
         if (!staleDetailDelayed) {
           staleDetailDelayed = true;
+          staleDetailRequest = route.request();
           markStaleDetailStarted();
           await staleDetailGate;
           const headers = {
@@ -941,6 +943,7 @@ try {
 
     await managerAccountRow().getByRole("button", { name: "查看详情" }).click();
     await staleDetailStarted;
+    assert.ok(staleDetailRequest, "必须捕获第一条被延迟的详情请求");
     await managerAccountRow().getByRole("button", { name: "收起详情" }).click();
     assert.equal(await managerPage.locator(
       `#manager-user-directory-list tr.account-detail-row[data-user-id="${membershipTargetId}"]`,
