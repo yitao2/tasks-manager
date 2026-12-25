@@ -107,7 +107,6 @@ visible_tasks AS (
             )
       )
 ),
- ,
 calendar_days(day) AS (
     SELECT date(CAST(?6 AS INTEGER) / 1000, 'unixepoch', '+8 hours')
     UNION ALL
