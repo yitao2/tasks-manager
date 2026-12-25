@@ -31,7 +31,7 @@ try {
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (request.method() === "GET"
-      && /^\\/api\\/(teams|projects)\\/[^/]+\\/analytics\\/time$/.test(url.pathname)) {
+      && /^\/api\/(teams|projects)\/[^/]+\/analytics\/time$/.test(url.pathname)) {
       scopeAnalyticsRequests.push(url.href);
     }
   });
