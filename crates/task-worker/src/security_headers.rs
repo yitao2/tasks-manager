@@ -26,6 +26,11 @@ impl Layer for SecurityHeaders {
                 return next.run(cx, body).await;
             }
 
+            // 必须先运行下游。OriginPolicy 等层可能在进入 Handler 前直接拒绝请求，
+            // 若提前写入响应头，其拒绝响应可能覆盖这些头，导致 4xx 缺少缓存保护。
+            let response = next.run(cx, body).await;
+
+            // 在下游完成后统一补头，覆盖正常响应、未匹配路由和中间件拒绝响应。
             let headers = response_headers(cx);
             for (name, value) in [
                 ("x-content-type-options", "nosniff"),
@@ -40,12 +45,12 @@ impl Layer for SecurityHeaders {
                 // 页面与 API 可能包含用户资料、Session 状态或一次性凭据，禁止浏览器/CDN 缓存。
                 ("cache-control", "no-store"),
             ] {
-                headers.append(
+                headers.insert(
                     HeaderName::from_static(name),
                     HeaderValue::from_static(value),
                 );
             }
-            next.run(cx, body).await
+            response
         })
     }
 }
