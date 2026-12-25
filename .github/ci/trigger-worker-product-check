@@ -53,3 +53,4 @@ account-archive-current-main: rerun formal Worker build, route security smoke, f
 account-archive-d1-batch-regression
 session-fixed-30-day-lifecycle
 session-fixed-30-day-grep-regex
+personal-time-sensitive-analytics-sql

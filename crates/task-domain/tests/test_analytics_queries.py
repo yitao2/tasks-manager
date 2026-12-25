@@ -78,6 +78,27 @@ class AnalyticsQueryTests(unittest.TestCase):
                 (4, "B-1", "团队 B", 20, None, 4, 4, "in_progress", 20, 30),
             ],
         )
+        self.db.execute(
+            "UPDATE tasks SET due_date = '2026-12-24', original_due_date = '2026-12-24', status = 'blocked' WHERE id = 1"
+        )
+        self.db.execute(
+            "UPDATE tasks SET due_date = '2026-12-25', original_due_date = '2026-12-23' WHERE id = 2"
+        )
+        self.db.execute(
+            "UPDATE tasks SET due_date = '2026-12-24', original_due_date = '2026-12-24' WHERE id = 3"
+        )
+        self.db.execute(
+            """
+            INSERT INTO tasks (
+                id, task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, estimate_minutes,
+                requires_review, version, created_at, updated_at,
+                due_date, original_due_date
+            ) VALUES (5, 'A-5', '按时边界任务', 10, 100, 2, 3,
+                'manager_assigned', 'done', 'normal', 100, 30, 0, 1, 100, 100,
+                '2026-12-24', '2026-12-24')
+            """
+        )
         self.db.commit()
 
     def tearDown(self):
@@ -112,6 +133,59 @@ class AnalyticsQueryTests(unittest.TestCase):
             ],
         )
         self.assertEqual(self.query("team_member_workload.sql", (4, 10, None)).fetchall(), [])
+
+    def test_personal_time_metrics_use_business_date_and_visible_task_scope(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        deadline_exclusive = 1_798_128_000_000
+        self.db.executemany(
+            """
+            INSERT INTO task_events (
+                task_id, actor_id, event_type, created_at
+            ) VALUES (?, 2, ?, ?)
+            """,
+            [
+                (1, "task.created", start + 10),
+                (2, "task.created", start + 20),
+                (4, "task.created", start + 30),
+                (3, "task.completed_first", deadline_exclusive - 1),
+                (5, "task.completed_first", deadline_exclusive),
+                (3, "task.completed_again", deadline_exclusive + 10),
+            ],
+        )
+        row = self.query(
+            "personal_task_time_metrics.sql",
+            (3, "2026-12-25", start, end),
+        ).fetchone()
+        self.assertEqual(row, (1, 2, 2, 1, 2, 1))
+
+    def test_personal_blocked_events_clip_intervals_to_the_selected_window(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        self.db.executemany(
+            """
+            INSERT INTO task_events (
+                task_id, actor_id, event_type, created_at
+            ) VALUES (?, 2, ?, ?)
+            """,
+            [
+                (1, "task.blocked", start - 100),
+                (2, "task.blocked", start + 1_000),
+                (2, "task.unblocked", start + 1_500),
+            ],
+        )
+        rows = self.query(
+            "personal_task_blocked_events.sql",
+            (3, start, end),
+        ).fetchall()
+        self.assertEqual(
+            rows,
+            [
+                (1, "task.blocked", start),
+                (2, "task.blocked", start + 1_000),
+                (2, "task.unblocked", start + 1_500),
+            ],
+        )
 
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
         row = self.query("project_progress.sql", (2, 100)).fetchone()
