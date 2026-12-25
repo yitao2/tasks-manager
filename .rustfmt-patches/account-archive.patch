@@ -852,7 +852,7 @@ diff --git a/crates/task-worker/src/lib.rs b/crates/task-worker/src/lib.rs
 index 51bab11..0000000 100644
 --- a/crates/task-worker/src/lib.rs
 +++ b/crates/task-worker/src/lib.rs
-@@ -8,5 +8,7 @@
+@@ -8,4 +8,6 @@
  /// D1 账号创建与授权上下文仓储。
  pub mod account_repository;
 +/// D1 账号终态归档与关联授权撤销原子仓储。
