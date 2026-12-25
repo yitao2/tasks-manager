@@ -893,3 +893,9 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Step 23 明确通过 Bootstrap HMAC Header 缺失/过短/错误/超长/正确场景；正确值进入应用服务并因现有本地用户得到 `already_initialized`。测试未产生用户/Session/凭据。
 - 登录限流来源测试使用不同 `X-Forwarded-For` 值，D1 只生成一个可信来源 digest 桶、两个账号 digest 桶，attempt_count 与预期一致；KDF Gate 仍 fail closed。
 - 这关闭了 BLK-001/013 之外的 Bootstrap HTTP HMAC 与来源可信度验证欠账；真实 KDF CPU/内存/并发、账号归档、统计时区、Session 轮换以及远程发布门禁仍开放。
+
+
+## 2026-12-25 限流 Secret fail-closed HTTP 测试夹具修复
+
+- 首轮 Run `51718471441` 在 smoke 测试生成临时 env 文件时失败，具体为 Node heredoc 调用缺少 missing/short env path 参数，尚未启动对应 Worker，也没有运行登录 HTTP 请求。
+- 修复提交 `4b3dca6` 已补齐参数和非空断言；Run `51719465117` 重新执行完整 Worker 验收。该事项仍是测试夹具问题，不改变产品限流逻辑和发布门禁。

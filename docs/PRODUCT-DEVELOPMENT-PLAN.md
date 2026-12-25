@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-25，优先于下方历史记录）
 
-- **主线：** 所有产品开发继续在 `main`。最新完整 Worker 本地验收测试 SHA 为 `0e95467538079475f82797757a8efc065c8c2ba0`（Run `51716632704`）；已提交 npm 锁文件 `652352637e0fb81fded9415f4e35b782315b519c`，仓库锁文件 `npm ci` 与归档 no-op 防循环均已通过。
+- **主线：** 所有产品开发继续在 `main`。最近完整 Worker 本地验收测试 SHA 为 `0e95467538079475f82797757a8efc065c8c2ba0`（Run `51716632704`）；已提交 npm 锁文件 `652352637e0fb81fded9415f4e35b782315b519c`，仓库锁文件 `npm ci` 与归档 no-op 防循环均已通过。当前限流 Secret 缺失/过短 HTTP 测试修复 SHA `4b3dca6e72a574f760f6ec74f408651e0bf343b5`，Run `51719465117` 正在复验。
 - **Product Core：** Run `51710649767` 对正式 Rust SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 全量通过，13/13。
 - **Product Worker：** Run `51713682995` 对 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量成功，42 个执行步骤（含 setup/post/cleanup）全部通过，39 项主检查无失败。覆盖 Rustfmt、Wasm/Clippy、Rust/npm audit、Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、账号与组织专项 D1、100 个合成用户 × 4 个只读 API 的 400 请求本地隔离测试、fresh migration ledger。
 - **最新 Product Worker：** Run `51716632704` 对 HTTP 安全测试 SHA `0e95467538079475f82797757a8efc065c8c2ba0` 全量成功，42 个执行步骤（含 setup/post/cleanup）全部通过、39 项主检查无失败。新增 Bootstrap HMAC Header 正反向矩阵、`CF-Connecting-IP`/`X-Forwarded-For` 来源隔离、no-store/无 Cookie/无 Secret 泄露断言均通过；同时再次通过 Worker build、Chromium、Age/Wrangler 本地备份恢复、账号/组织 D1 专项和全部 migration ledger。
@@ -1444,3 +1444,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 之前的“双层安全头”方案已被 Worker #515137 的真实 CSS 响应验证推翻：`public/_headers` 与 Worker Layer 对同一个静态资源重复写入，导致 `X-Content-Type-Options: nosniff, nosniff`。
 - 当前修正采用单一来源：删除 `crates/task-worker/public/_headers`，Worker `SecurityHeaders` Layer 对静态资源、SSR、API、403 和 404 统一添加六项安全头；不再跳过 `/_topcoat/assets/`。最终必须以当前 main Worker/Chromium smoke 为准。
 - 删除旧文件和撤销 Layer path skip 已通过 Rustfmt handoff；当前 SHA `a5ccd63` 的 Worker 完整验收仍在排队，不能沿用旧 SHA 的失败或中间步骤替代。
+
+
+## 2026-12-25 限流 Secret HTTP 测试脚本修复记录
+
+- `51718471441` 在第 23 步的本地测试夹具创建阶段失败，不涉及产品 API 逻辑；`Node fs.writeFileSync` 因临时 env 文件路径参数没有传入而抛出 `ERR_INVALID_ARG_TYPE`。
+- 提交 `4b3dca6` 已补齐两个参数并加入非空断言；新 Worker Run `51719465117` 全量复验中。限流 Secret 缺失/过短两个 HTTP 项仍未关闭。

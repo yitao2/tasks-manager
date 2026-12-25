@@ -1677,3 +1677,11 @@ Commit message：
 - 本轮临时 Secret 每次由 CSPRNG 生成，权限 0600，仅经 Wrangler `--env-file` 注入本地 Worker，退出后随临时目录删除；无远程 Cloudflare 操作。
 - 下一批继续：限流 Secret 缺失/过短 HTTP 配置矩阵；将 no-store/Origin 测试扩展到更多敏感路由；继续不依赖 KDF 的剩余验收。
 - 不变开放项：BLK-001/013 真实生产 KDF 测量与算法审批；BLK-016 业务时区/趋势窗口；BLK-035 账号归档；BLK-037 Session 轮换；BLK-031 生产容量与异地灾备。远程 D1、部署、公网仍需单次明确授权。
+
+
+## 2026-12-25 限流 Secret 缺失/过短 HTTP 测试脚本修复（重新验收中）
+
+- Worker Run `51718471441` 对代码 SHA `e69e6bd538e0619329cf7c9cf0cacc964dbeb05f` 在 step 23 `Smoke test Topcoat SSR routes and assets with local Wrangler` 失败；日志定位为 Node 临时 Secret/env 文件生成 heredoc 只接收两个 CLI 参数，而新实现还需要 missing/short 两个 env 文件路径，导致 `fs.writeFileSync` 收到 `undefined`。
+- 该失败发生在启动新增的 missing/short-key Worker 前，两个配置场景的 HTTP 请求与 D1 snapshot 断言均未执行；不是正式限流 API 的 503/存储逻辑失败。此前 step 21 artifact build、step 22 本地 D1 restore 均通过。
+- 修复提交 `4b3dca6e72a574f760f6ec74f408651e0bf343b5` 将两个临时 env 文件路径传入 Node heredoc，并增加每个路径非空校验。新的 Product Worker Run `51719465117` 正在从 Rustfmt/Wasm 重新执行完整流水线。
+- 相关认证台账项继续保持待测；只有新 SHA 的第 23 步和后续全量 D1/migration ledger 成功后关闭。

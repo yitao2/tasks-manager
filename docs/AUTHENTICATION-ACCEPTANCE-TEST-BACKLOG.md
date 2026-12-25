@@ -216,3 +216,9 @@
 - `ui-smoke.sh` 在完成正常 HMAC/来源矩阵、浏览器和 100 用户本地负载后，停止主 Worker，复用同一隔离 local D1，分别用“缺失 key”与“短 key”env 文件启动新的本地 Wrangler Worker。
 - 每个场景请求前后分别读取整个 `auth_login_rate_limits` HMAC 摘要表，比较 dimension、key_digest、window_started_at、attempt_count、updated_at；任何写入/更新摘要桶均失败。
 - 所有 env 文件仅在 mktemp state_dir 生成，权限 0600，cleanup 删除。当前 Worker Run 待提交后补记。
+
+
+## 2026-12-25 限流 Secret 缺失/过短用例首次运行诊断
+
+- 首轮 Worker Run `51718471441` 在 step 23 的 Node 临时 env 文件构造处失败：新加入 `missingEnvPath` / `shortEnvPath`，但 heredoc 命令没有传入这两个参数。错误为 `ERR_INVALID_ARG_TYPE: path argument ... Received undefined`，发生在新 Worker 启动前，未执行两种配置请求。
+- 修复提交 `4b3dca6e72a574f760f6ec74f408651e0bf343b5` 补齐 Node 命令行参数并断言所有临时路径非空。Product Worker Run `51719465117` 正在重新执行完整验收。项目项保持未关闭。
