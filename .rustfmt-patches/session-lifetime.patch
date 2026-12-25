@@ -1,9 +1,8 @@
 diff --git a/crates/task-worker/src/app.rs b/crates/task-worker/src/app.rs
-index 79ef847..0000000 100644
+index e56f42f201dbb53b1d08ace32f3ded4384747c31..0000000000000000000000000000000000000000 100644
 --- a/crates/task-worker/src/app.rs
 +++ b/crates/task-worker/src/app.rs
-@@ -1,1 +1,2 @@
- use serde::{Deserialize, Serialize};
+@@ -1,0 +2,1 @@
 +use std::time::Duration;
 @@ -110,1 +111,1 @@
 -        .sessions(SessionConfig::default())
