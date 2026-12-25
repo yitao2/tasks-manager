@@ -17,17 +17,18 @@
 
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
-## 当前执行状态（2026-12-25 最新校准，优先于下方历史记录）
+## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **产品代码验收基线：** `main` 上产品代码 SHA 为 `fcf11d538196a1a785558db516ff00f99199f64f`。本轮产品代码与时间统计改动均直接在 main 上完成；本文后续提交为验收台账同步，不改变上述产品代码基线。
-- **Product Core：** Run [#51763860525](https://github.com/yitao2/tasks-manager/actions/runs/51763860525) 对产品代码 SHA `fcf11d5` 全量通过。覆盖 Workspace/Rustfmt、Rust 测试、Clippy、Rust/npm 依赖审计及 D1 migration/analytics SQL 检查。
-- **Product Worker：** Run [#51763862915](https://github.com/yitao2/tasks-manager/actions/runs/51763862915) 对同一产品代码 SHA 运行中。已通过 Rustfmt、Worker Wasm 编译、Wasm Clippy、Worker 原生单测、依赖审计、Playwright Chromium 安装、备份守卫、Age 加密和本地 D1 备份/恢复；最后观测到正式 Topcoat Cloudflare Worker artifact 构建步骤仍在执行。该 Run 尚无最终结论，因此 SSR/浏览器/全部 Worker 验收不能标记为通过。
-- **进度统计已接入范围：** 个人、团队、项目时间敏感统计 JSON API；Asia/Shanghai 自然日窗口；逾期、新增、首次/重复完成、按时完成样本/比率、累计阻塞时长；日/周/月趋势；趋势空桶补零；个人/团队/项目时间统计 CSV；报表页面可切换 7/30/90 天与日/周/月粒度。
-- **统计安全边界：** Team 时间统计需要有效团队成员与 team-scope `task:read`，Project 时间统计校验团队成员、项目成员与相应 Project/Team Scope；global system admin 按既有授权规则例外。未授权 Scope 返回拒绝，不返回统计或趋势数据。CSV 复用同一 JSON 计算函数和窗口，使用导出审计事件记录。
-- **统计独立测试：** Core 已执行 SQLite 查询回归，覆盖个人/团队/项目范围、越权过滤、阻塞事件 ID、Shanghai 日历、周一周桶、月桶和无事件日期补零。Worker 当前浏览器 smoke 加入个人/团队/项目 JSON/CSV、BOM、文件下载、粒度切换与未认证请求检查，但必须以 Run `51763862915` 最终通过为准。
-- **仍未完成的统计项：** 逾期天数分布、即将到期风险分布/预警、长期未更新/陈旧任务分布、按阻塞原因和持续时间分层的风险视图、索引/EXPLAIN 与真实规模查询性能验收；此外需确认生产事件写入链路持续生成趋势查询依赖的事件类型。
-- **认证与部署门禁：** `WorkerKdfGate` 继续 fail closed。Workers Free 真实 CPU/内存/并发基准与 KDF 算法审批未通过前，不开放真实密码验证、登录成功、初始凭据签发、改密和重置。尚未执行远程 Cloudflare 部署、真实 D1 数据迁移或员工 UAT；不得把本地 Wrangler smoke 等同于生产验收。
-- **下一步执行顺序：** (1) 完成并核对 Worker 当前 Run；如失败，按失败日志修复并对新 SHA 重跑 Core/Worker；(2) 补齐统计 Spec 剩余风险指标、事件写入与性能验证；(3) 继续主计划中的账号终态归档、权限/认证隔离和 M5 运维文档验收；(4) 仅在所有发布门禁和授权满足后安排隔离环境部署与试用。
+- **主线与 PR：** 产品主线已回归 `main`；原 Draft PR #1 已于 2026-12-24 合并，不再把已合并功能长期留在独立功能分支。当前 `main` HEAD 为 `9b6b61c4d77ef73bcfdd31892cc5fc2f195e5a6d`。
+- **产品代码基线：** 任务、组织、账号生命周期、Session 固定期限、时间统计等 Rust/SQL 产品代码基线 `37234b24` 的 Product Core Run [#51765470170](https://github.com/yitao2/tasks-manager/actions/runs/51765470170) 与 Product Worker Run [#51765470186](https://github.com/yitao2/tasks-manager/actions/runs/51765470186) 均全量通过。其后本轮新增主要是 Worker 真实任务生命周期/通知验收脚本及台账，不应把测试脚本改动误报成产品 API 实现变更。
+- **最新 Core：** Product Core Run [#51805349342](https://github.com/yitao2/tasks-manager/actions/runs/51805349342) 对 `83a9bd2c` 成功；当前修复只涉及 Worker smoke 脚本和 CI marker，未修改 Rust/SQL 产品源码。
+- **最新 Worker：** Run [#51805349360](https://github.com/yitao2/tasks-manager/actions/runs/51805349360) 在 SSR/Chromium smoke 的 D1 汇总断言失败。根因是测试错误要求自主创建任务在整个生命周期内没有通知；实际后续由管理员触发的进度、首次完成、重新打开和再次完成事件正确生成 4 条通知。不是任务创建事务或通知触发器故障。
+- **已提交修复：** `d9d94b5` 将验收拆分为“自主创建事件本身不生成通知（0 条）”和“后续由其他操作者触发的生命周期事件生成 4 条通知”；`9b6b61c` 更新专用 Worker CI marker，触发当前主线复验。
+- **当前复验：** Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 正在对精确 HEAD `9b6b61c` 执行完整流程。已通过 Rustfmt，Wasm build 正在执行；在最终结果出来前，SSR/浏览器及后续 D1 专项不得标记通过。
+- **统计已接入：** 个人/团队/项目时间敏感 JSON API、CSV、Asia/Shanghai 窗口、日/周/月趋势、空桶补零、按时完成样本/比率和累计阻塞时长；team/project Scope 在 SQL 内二次校验。真实任务生命周期事件写入 smoke 已加入，但本轮通知断言修复仍待 Worker 复验。
+- **统计剩余项：** 逾期龄分布、临近截止风险、陈旧任务、阻塞原因/持续时间分层；真实事件链路完整性核对；D1 索引/EXPLAIN 与真实规模查询性能验收。
+- **认证与发布门禁：** `WorkerKdfGate` 继续 fail closed。Workers Free 真实 CPU/内存/并发证据与 KDF 算法审批未完成前，不开放真实密码验证、登录成功、初始凭据签发、改密和重置。尚未执行远程 Cloudflare 部署、真实 D1 数据迁移或员工 UAT。
+- **下一步：** (1) 完成本轮 Worker 复验并关闭通知 smoke 测试断言；(2) 实现统计风险分布与查询性能验收；(3) 复核账号归档、权限/Session 生命周期及 M5 运维手册测试台账；(4) 仅在所有发布门禁通过且取得针对准确 commit 的授权后安排隔离环境部署。
 
 ---
 
