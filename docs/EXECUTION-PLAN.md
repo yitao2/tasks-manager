@@ -1639,3 +1639,10 @@ Commit message：
 - Worker Run `51710652443` 前 22 个业务步骤通过，第 23 步 SSR/Chromium smoke 在 `staleDetailRequest` 未声明处 ReferenceError；这是测试脚本缺陷，不是产品 API。失败点之前 Bootstrap 缺失 Secret、跨站登录、no-store 和 8 KiB BodyLimit 前置子用例均已执行通过；第 24 步之后 D1 专项跳过。
 - 同一 smoke 的修复提交 `44a2c6aaea0f7e2ea3ac8196edf16372d933eedd` 在首个被延迟详情请求拦截时保存 `route.request()`；没有修改生产 API。新 Worker Run `51712187937` 当前 20/41 步骤成功、无失败，正在构建正式 Worker artifact。
 - 后续必须完成新 SHA 的 SSR/Chromium、跨站项目成员 DELETE、账号详情旧响应顺序、组织资源/账号/Session/Bootstrap D1 专项及全量 migration ledger；未完整成功前不关闭 Worker/M4 门禁。
+## 2026-12-25 最新 Worker 连续验收记录（容量 fixture 重复调用修复）
+
+- Worker Run `51712187937` 对 SHA `44ec51e` 已通过 Rustfmt/Wasm/Clippy、依赖审计、npm ci/audit、Age + Wrangler local D1 备份恢复前置步骤和正式 artifact；SSR/Chromium smoke 中账号详情旧请求竞态脚本已修复并继续执行至容量负载 fixture。
+- 该 run 的第 23 步随后在 `session-load-smoke.mjs:84` 失败：`UNIQUE constraint failed: users.id`。不是生产数据库/业务仓储问题；`ui-smoke.sh` 在同一 `--persist-to` local D1 目录中先后调用同一个 100 用户 fixture 两次，第二次重复插入相同主键。
+- 修复提交 `08d25cb46cf373abc29149778ceb8203a92a8bae` 删除前置的重复容量调用，保留所有前置账号/权限/通知/组织验收，并保留脚本末尾唯一一次 100 用户 × 4 API 本地负载测试。
+- 新 Worker Run `51713682995` 对 trigger SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 已排队；等待完整 41 步（含 post actions），不得用前一轮的部分通过代替。
+- 下一步：新 run 通过后核对 npm lockfile archive 与锁定安装复验；若出现其他 smoke/fixture 问题，按现象、根因、影响范围修复并重跑。生产 KDF、远程 D1、部署/公网和生产灾备继续受单独授权门禁约束。
