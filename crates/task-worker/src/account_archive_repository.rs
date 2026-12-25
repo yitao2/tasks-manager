@@ -230,3 +230,4 @@ impl AccountArchiveRepository for D1AccountArchiveRepository<'_> {
         Ok(())
     }
 }
+// 批次顺序与下方 changes 检查的结果索引一一对应；调整 SQL 顺序时必须同步修改校验。
