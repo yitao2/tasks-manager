@@ -24,12 +24,11 @@
 
 ## 2026-12-25 最新本地 CI 验收校准
 
-- Product Core Run `51710649767` 对 Rust SHA `90b8d7c81fcbfce8077f7173edd369172c712fcf` 全量通过 13/13。其后到测试提交 `3507536` 未修改 Rust/SQL 业务代码。
-- Product Worker 历史完整通过：Run `51713682995`（SHA `82f8795`）42 个执行步骤全部成功；Run `51716632704`（SHA `0e95467`）42 个执行步骤全部成功，覆盖 Bootstrap HMAC 和可信 `CF-Connecting-IP` 来源隔离。这些证据只对应各自历史 SHA。
-- Worker Run `51721299824` 对测试 SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4` 已全量成功：42/42 执行步骤通过、0 项失败。新增动态 401/403 no-store/安全响应头、8 KiB BodyLimit 和限流 Secret 缺失/过短 fail-closed HTTP 矩阵均由 Step 23 日志证实通过；后续 Topcoat、Chromium、组织/账号 D1、fresh migrations 和 ledger 均成功。
-- 本轮 HTTP smoke 新增五类动态 API 401/403 响应安全矩阵、三个身份路由 8192/8193 字节 BodyLimit 边界、普通通知路由范围隔离，以及限流 Secret 缺失/过短的独立本地 Worker fail-closed 矩阵。以上均由 Run `51721299824` Step 23 实测通过，包含 no-store、六项安全响应头、无 Cookie/凭据回显及 D1 限流桶不变断言。
-- Run `51719465117` 与 `51720824628` 因更新的 main push 被 Actions 并发策略取消；取消运行不是成功证据，也不代表业务测试失败。当前新矩阵已由 Run `51721299824` 的完整成功结果覆盖。
-- 先前 Worker 已实际覆盖的能力仍按对应 SHA 记录：Age + Wrangler local D1 隔离备份恢复、SSR/Chromium、账号/Session/Bootstrap D1 专项、组织资源归档/恢复回滚及 100 用户 × 4 API 的本地并发测试。生产 KDF 不在这些本地 run 可验证范围。
+- Product Core Run `51727066674` 对 SHA `1b9b32d86f382954a75da9477c176d3928049a1a` 全量通过 13/13：Rustfmt、Workspace Tests、Clippy、RustSec audit、任务事务、身份/Session Schema、组织/RBAC/审计 migrations。
+- Product Worker Run `51727069526` 对同一 SHA 全量成功：43/43 执行步骤全部通过，0 项失败。除既有 Wasm/Clippy、Rust/npm audit、Age/Wrangler 本地 D1 备份恢复、Topcoat/Chromium、组织/账号/Session D1、100 用户 × 4 API 本地并发、fresh migrations/ledger 外，新增 Step 7 `cargo test --locked --lib`，实际运行 Worker crate 原生测试 34/34 通过。
+- 原生单测覆盖 `account_repository::tests`、`admin_bootstrap_repository::tests` 和统计 CSV 百分比格式测试；对应 AccountCreation/Bootstrap application tests 由 Product Core Workspace Tests 执行通过。原先根 Workspace 排除 Worker crate 导致这些仓储测试仅被 Clippy 编译、不被执行的问题已通过专用 Worker native test step 解决。
+- Worker Step 24 明确输出动态 HTTP 安全 smoke 成功标记：Bootstrap HMAC、可信登录来源、401/403 no-store/安全头、8 KiB scoped BodyLimit 和普通业务 API 隔离；另有缺失/过短限流 Secret 返回 503 且无 Cookie/凭据输出的独立标记。账号创建/Bootstrap D1、组织资源回滚、Session/权限专项与全部 migrations/ledger 均通过。
+- 本轮测试仅使用本地 Wrangler、隔离 D1 和合成数据；不构成生产 KDF、Workers Free CPU/内存/并发、生产 D1、异地灾备、部署、公网开放或员工 UAT 证据。
 - **不变的开放项：** BLK-001/013 真实 Workers Free KDF CPU/内存/并发与算法审批；BLK-016 公司业务时区/统计窗口；BLK-035 账号归档策略；BLK-037 Session 轮换语义；BLK-031 生产容量、独立密文介质与远程恢复。远程 D1、部署、公网入口、付费资源仍须单次授权。
 
 

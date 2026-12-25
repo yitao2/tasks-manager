@@ -1713,3 +1713,12 @@ Commit message：
 - 本次改动未修改 Rust/SQL 业务代码，只扩展 `auth-http-security-smoke.mjs` 并同步验收台账。新增动态 401/403 响应 no-store/安全头矩阵，以及 `/api/auth`、`/api/admin/users`、`/api/manager/users` 8192/8193 字节限制和普通通知路由不受局部限制的回归。
 - Worker Step 23 日志已确认动态 no-store/六项安全响应头/五类 401/403、8192/8193 字节 BodyLimit 和普通业务路由范围隔离均通过；同一步骤的缺失/过短限流 Secret 场景均返回 503，D1 限流桶快照不变且无凭据/Cookie 回显。后续组织/账号/Session/Bootstrap D1 专项、fresh migrations 和 ledger 也全部通过。取消的旧 Run `51719465117`、`51720824628` 不计为通过或失败证据。
 - 本轮 HTTP 安全/限流配置矩阵已写入 AUTH backlog 并关闭。下一步继续盘点并修复不依赖 BLK-001/013、BLK-016、BLK-035、BLK-037 的账号创建校验、组织生命周期及其他剩余功能欠账；生产 KDF、远程 D1、部署、公网与生产灾备仍维持既有授权门禁。
+## 2026-12-25 AccountCreation / Bootstrap 仓储边界与 Worker 原生测试门禁通过
+
+- 代码 SHA：`1b9b32d86f382954a75da9477c176d3928049a1a`；主线继续在 `main`。
+- Product Core Run `51727066674` 13/13 全量通过；Product Worker Run `51727069526` 43/43 步骤全部成功，0 项失败。
+- 解决测试执行路径盲区：根 Cargo workspace 排除 `crates/task-worker`，其 `#[cfg(test)]` 曾被 Worker Wasm Clippy 编译，但没有由 Workspace Tests 执行。已在 `.github/workflows/worker-product-check.yml` 增加 `cargo test --locked --lib`；当前 Worker Step 7 实际执行 34 个 native 单测，34 passed、0 failed。
+- 原生测试覆盖账号仓储规范化用户名、字段/Scope/密码哈希/audit metadata 边界；Bootstrap D1 仓储 normalized username、Unicode lowercase 扩展、显示名/邮箱/密码哈希/时间边界；统计 CSV 百分比固定两位小数格式。此前 `42.345_f64` 十进制半值测试预期与其真实二进制浮点表示不一致，已改用非半值 `42.346 -> 42.35` 与 `42.344 -> 42.34`，生产格式化逻辑未修改。
+- AccountCreationService 新增/补强输入测试由 Core 13/13 实际执行通过；D1 AccountRepository 新增 `InvalidInput` 并映射为 `CreateAccountError::InvalidIdentifier`，避免字段错误被误报为存储不可用。Bootstrap Application 确认无效输入不读数据库、不调用凭据签发；已初始化状态读取计数修正为一次。
+- Worker Step 24 的 Bootstrap HMAC/可信来源/dynamic no-store/8 KiB BodyLimit/限流 Secret missing-short HTTP 矩阵通过；Step 25–41 的组织/账号/Session D1 专项、fresh migrations 和 ledger 均通过。
+- 真实 KDF、生产凭据操作、BLK-016/035/037 决策、生产容量/灾备、远程 D1/部署/公网授权状态不变。所有剩余未测项按 AUTH backlog 保持开放。
