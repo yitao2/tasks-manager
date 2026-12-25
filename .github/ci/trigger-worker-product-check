@@ -29,3 +29,4 @@ ci: 验证跨站 POST PATCH DELETE 与认证请求体边界
 bootstrap: verify first-admin D1 transaction, concurrent initialization winner and rollback
 source: this-main-commit
 ci: 验证账号详情关闭重开时旧请求不能覆盖当前展示
+ci: 验证账号详情关闭重开旧响应隔离及最新前端修复
