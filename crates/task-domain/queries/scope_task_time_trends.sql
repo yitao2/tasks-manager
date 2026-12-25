@@ -125,6 +125,7 @@ calendar_buckets AS (
             ELSE strftime('%Y-%m-01', day)
         END AS bucket_start
     FROM calendar_days
+    WHERE EXISTS (SELECT 1 FROM authorized_scope)
 ),
 event_local_days AS (
     SELECT
