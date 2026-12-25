@@ -30,7 +30,7 @@
 - [x] Bootstrap HTTP Header HMAC 正反向矩阵：本地 CSPRNG 临时 Secret 下，缺失/过短/错误/513 字节 Header 均返回 401 `bootstrap_unauthorized`；正确 HMAC 返回 409 `already_initialized`，证明请求通过 HMAC 后进入应用服务，而本地 D1 已有合成用户时不能重复初始化。各路径均返回单一 `Cache-Control: no-store`，无 user_id/username/initial_password、无 Session Cookie、无 Secret/Token 回显。Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）综合 HTTP smoke 通过。
 - [x] 缺失配置 Secret 的 Bootstrap 路由安全边界：Worker `51710652443` 的前置 smoke 实测缺失 Secret 返回 503、无凭据字段、单一 no-store；该轮后续因无关测试脚本 ReferenceError 失败。当前新矩阵用于补齐配置 Secret 时的 Header/HMAC 正反向验证。
 - [x] Bootstrap HMAC 使用 Rust `Mac::verify_slice()` 验证标签；Worker HTTP smoke 覆盖正确/错误/缺失/越界 Header、响应无 Secret 回显及 no-store。另将 Secret 在日志、审计、D1 中的全路径审查作为单独安全检查继续保留。
-- [x] D1 bootstrap adapter 独立拒绝 username/normalized_username 不一致、trim/control 字符异常、lowercase 后超长以及未规范化 email/display_name。；纯输入守卫 `validate_bootstrap_account` 的 Worker 原生单测覆盖 normalized username 不一致、Unicode lowercase 扩展、trim/control 字符、显示名/邮箱/密码哈希长度和时间边界。Product Worker `51727069526` Step 7 `cargo test --locked --lib` 34/34 通过。
+- [x] D1 bootstrap adapter 独立拒绝 username/normalized_username 不一致、trim/control 字符异常、lowercase 后超长以及未规范化 email/display_name；纯输入守卫 `validate_bootstrap_account` 的 Worker 原生单测覆盖 normalized username 不一致、Unicode lowercase 扩展、trim/control 字符、显示名/邮箱/密码哈希长度和时间边界。Product Worker `51727069526` Step 7 `cargo test --locked --lib` 34/34 通过。
 - [x] 空数据库正确创建首位管理员：`pending`、`force_password_reset=1`、global `system_admin` role、`account.created` 审计。（Product Worker `51727069526` Step 27 Bootstrap D1 Batch/并发/回滚验收通过；Core SQL 回归 `51704561156` 6/6 通过。）
 - [x] 只允许空 `users` 表初始化；即使数据库已有普通用户但不存在管理员，也不能通过 bootstrap 接管。（Product Worker `51727069526` Step 27 Bootstrap D1 Batch/并发/回滚验收通过；Core SQL 回归 `51704561156` 6/6 通过。）
 - [x] 两个并发 bootstrap 请求只能有一个成功；失败请求不能留下额外 users/user_roles/audit 记录。（Product Worker `51727069526` Step 27 Bootstrap D1 Batch/并发/回滚验收通过；Core SQL 回归 `51704561156` 6/6 通过。）
@@ -127,8 +127,8 @@
 - [ ] 管理者必须是目标团队 active 成员，并持有同 scope 的 create 与 role-assignment grants；不能跨团队、越级、改写 manager_id 或自我提权。
 - [ ] 创建用户、pending/force_password_reset、初始 team_members、初始 user_roles、`account.created` 审计同一 D1 Batch 原子提交。
 - [ ] 并发相同 username/email 唯一性、规范化用户名大小写、空白输入、事务审计失败回滚、pending 团队成员关系。
-- [x] 直接调用 AccountCreationService 时同样拒绝用户名空白/超 128 字节/控制字符、显示名空白/超 120 字符/控制字符、邮箱超 320 字节或控制字符；不依赖浏览器 maxlength。 Product Core Run `51727066674` 对 SHA `1b9b32d` 全量 Workspace Tests 通过（13/13）；无效输入在凭据签发前拒绝。
-- [x] D1 AccountRepository 二次拒绝未 trim 的 username/display_name/email，并拒绝 lowercase 规范化后超过 128 字节的用户名；Application 与 D1 的结果分类必须一致。 仓储返回 `InvalidInput`，Application 映射为 `InvalidIdentifier`。Product Worker `51727069526` Step 7 原生单测实际执行 `account_repository::tests` 与 `admin_bootstrap_repository::tests`，34/34 全部通过。
+- [x] 直接调用 AccountCreationService 时同样拒绝用户名空白/超 128 字节/控制字符、lowercase 扩展后超 128 字节、显示名空白/超 120 Unicode 字符/控制字符、邮箱超 320 字节或控制字符；不依赖浏览器 maxlength。Product Core Run `51727066674` 对 SHA `1b9b32d` 全量 Workspace Tests 通过（13/13），无效输入在凭据签发前拒绝。
+- [x] D1 AccountRepository 二次拒绝未 trim 的 username/display_name/email，并拒绝 lowercase 规范化后超过 128 字节的用户名；仓储返回 `InvalidInput`，Application 映射为 `InvalidIdentifier`。Product Worker `51727069526` Step 7 原生单测实际执行 `account_repository::tests` 与 `admin_bootstrap_repository::tests`，34/34 全部通过。
 - [ ] 初始密码仅在本次创建成功响应展示一次；日志、审计、后续目录/详情均无明文密码或哈希。
 - [ ] Chromium：管理员创建、直属管理者创建、无权限用户拒绝、团队/角色选项随授权变化、一次性密码复制、安全交付指引。
 - [ ] 管理员选择 member 时允许不选团队；选择 team_leader/team_supervisor/team_manager 时团队字段必须变为 required；重置表单后 required 状态恢复正确。
@@ -142,7 +142,7 @@
 - [x] Origin/CSRF（HTTP 代表性矩阵）：Worker Chromium smoke 验证同源 POST 不被拒绝、无 Origin/Fetch Metadata 的非浏览器请求按默认策略进入路由；跨站登录 POST、账号资料 PATCH、项目成员 DELETE 均返回 403，拒绝响应通过 no-store 检查，并使用 `Sec-Fetch-Site: cross-site`。Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。其他敏感写路由仍受全局 `OriginPolicy::new()` 保护，但还未逐路由穷举。
 - [x] WebSocket Origin 握手：V1 不适用；产品主计划 1.3 明确排除 WebSocket/SSE 实时协作，当前正式 Worker 没有 WebSocket 路由。未来若产品范围加入 WebSocket，再补握手来源矩阵；当前 HTTP 写请求 Origin/CSRF 验收仍是必测。
 - [ ] OriginPolicy 的默认例外边界：无 Origin 且无 Fetch Metadata 的非浏览器请求按 Topcoat 默认策略允许；确认认证和授权仍 fail closed，不将此行为误记为“必须有 Origin”。
-- [x] 动态响应 no-store 代表性矩阵：Worker Chromium smoke 精确断言管理员 SSR 200、认证 Session API 200、404、Bootstrap 未授权响应、跨站登录拒绝、管理员账号详情和 API 403 的 `Cache-Control` 为单一 `no-store`。Product Worker Run `51727069526`（SHA `1b9b32d`）Step 24 再次通过 Bootstrap HMAC、可信登录来源、动态 401/403 no-store/安全头和请求体矩阵。
+- [x] 动态响应 no-store 代表性矩阵：Worker local Wrangler/Chromium smoke 精确检查管理员 SSR 200、认证 Session API 200、404、Bootstrap 未授权、跨站登录拒绝、管理员账号详情，以及新增匿名 Session/管理员目录/任务详情 401、跨站通知写入 403、同源未认证通知写入 401；每项校验单一 `Cache-Control: no-store`、六项安全响应头、无 Cookie/Secret/合成密码回显。Product Worker Run `51727069526`（SHA `1b9b32d`）Step 24 通过。
 - [ ] 继续扩展 no-store 验收，覆盖所有一次性凭据/密码重置响应、每类动态页面/API 及 CDN 实际路径；真实初始凭据响应仍受 KDF Gate 阻断。
 - [ ] 页面无 SSR 私有数据泄露；错误响应不包含内部异常、SQL、密码、Token 或 KDF 参数。
 - [ ] Session 缺失、D1 unavailable、KDF unavailable、限流、重复提交、快速导航和 JS 加载失败行为。
@@ -162,7 +162,7 @@
 | Worker 成员通知隔离 smoke 失败记录 | `45012816d0362915db6d16bed9f7247e9d89a608` | Worker `51568059003` | Rustfmt/Wasm/Clippy、Rust/npm audit、Age/Wrangler 本地备份恢复、SSR/Chromium smoke | **第 23 步失败**：成员通知页误假设未读数量必须为 0；成员 API 返回 200。此记录保留作为已修复的测试失败历史，不代表当前状态。 | `722715d`（修复并通过） |
 | Worker 旧通知 fixture 范围错误 | `f44fc430f4ece25bed6aac1748e19441746ab9da` | Worker `51561245929` | 通知列表与未读数量 API/UI 一致性 | **发现旧断言错误**：管理员通知列表包含多个真实前置任务事件；生产通知数据正确。后续由 `b47561d` 和 `722715d` 修正测试基线。 | `b47561d` / `722715d` |
 | 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID fixture 冲突修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
-| AccountCreation / Bootstrap 字段边界与 Worker native adapter tests | `1b9b32d86f382954a75da9477c176d3928049a1a` | Product Core `51727066674` + Product Worker `51727069526` | Application 字段边界与错误映射；D1 AccountRepository / Bootstrap Repository 纯输入守卫；统计 CSV 百分比格式；Rustfmt/Wasm/Clippy/native Worker tests | **Core 13/13；Worker 43/43；`cargo test --locked --lib` 34/34** | `1b9b32d` |
+| AccountCreation / Bootstrap 字段边界与 Worker native adapter tests | `1b9b32d86f382954a75da9477c176d3928049a1a` | Product Core `51727066674` + Product Worker `51727069526` | Application 字段边界与错误映射；D1 AccountRepository / Bootstrap Repository 纯输入守卫；统计 CSV 百分比格式；Rustfmt/Wasm/Clippy/native Worker tests | **Core 13/13；Worker 43/43；`cargo test --locked --lib` 34/34（34 passed, 0 failed）** | `1b9b32d` |
 
 | Product Worker M4 全量本地验收 | `82f87958b7cf4bfe53d77cf7d11836cee839225a` | Product Worker `51713682995` | Rustfmt、Wasm、Clippy、cargo-audit、npm audit、Age + Wrangler 本地 D1 备份/恢复、Topcoat artifact、SSR/Chromium（Origin/no-store/8 KiB、账号详情并发竞态、跨站 DELETE）、组织/账号/Session/Bootstrap D1 专项、100 用户 × 4 只读 API 本地并发测试、全量 migration ledger | **42/42 执行步骤成功（包含 setup/cleanup）；39 项主检查无失败**。容量数据仅为本地合成数据，不代表线上 Workers 资源或 20–100 人生产负载 | `82f8795` |
 | npm lockfile 首次归档 | `652352637e0fb81fded9415f4e35b782315b519c` | Persist workflow `51714862517` | 从 Worker 成功 artifact 下载并校验 lockfileVersion/name/root devDependencies，提交 `crates/task-worker/package-lock.json` | **归档任务全步骤成功**；锁文件已提交 | `6523526` |
