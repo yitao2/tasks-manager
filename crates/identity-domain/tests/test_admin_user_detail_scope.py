@@ -68,6 +68,29 @@ class AdminUserDetailPermissionRecheckTests(unittest.TestCase):
         ).fetchone()
         return row is not None and row["allowed"] == 1
 
+    def has_team_permission(self, actor_id: int, team_id: int, permission_key: str) -> bool:
+        row = self.db.execute(
+            """
+            SELECT EXISTS (
+                SELECT 1
+                FROM user_roles ur
+                JOIN roles r ON r.id = ur.role_id AND r.scope_type = 'team'
+                JOIN role_permissions rp ON rp.role_id = r.id
+                JOIN permissions p ON p.id = rp.permission_id
+                    AND p.scope_type = 'team'
+                JOIN team_members tm ON tm.team_id = ur.scope_id
+                    AND tm.user_id = ur.user_id AND tm.status = 'active'
+                WHERE ur.user_id = ?
+                  AND ur.scope_type = 'team'
+                  AND ur.scope_id = ?
+                  AND ur.revoked_at IS NULL
+                  AND p.permission_key = ?
+            ) AS allowed
+            """,
+            (actor_id, team_id, permission_key),
+        ).fetchone()
+        return row is not None and row["allowed"] == 1
+
     def read_account_associations(self):
         """模拟管理员详情在首个权限检查后分多次读取的关联资料。"""
         teams = self.db.execute(
@@ -150,7 +173,11 @@ class AdminUserDetailPermissionRecheckTests(unittest.TestCase):
             (manager_role["id"],),
         )
         self.db.commit()
-        self.assertTrue(self.has_permission(3, "user:read:team"))
+        self.assertTrue(
+            self.has_team_permission(3, 10, "user:read:team"),
+            "团队经理在有效 Team Scope 内应拥有 user:read:team",
+        )
+        # Worker 管理员详情的全局权限查询必须拒绝仅持有 Team Scope 的操作者。
         self.assertFalse(self.has_permission(3, "user:read:all"))
 
 
