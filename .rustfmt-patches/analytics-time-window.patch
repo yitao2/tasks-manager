@@ -1,8 +1,9 @@
 diff --git a/crates/task-domain/src/analytics_time.rs b/crates/task-domain/src/analytics_time.rs
 new file mode 100644
+index 0000000..aac0cf5fd14b1075c104ffbf1d7acd04b3ff33e5
 --- /dev/null
 +++ b/crates/task-domain/src/analytics_time.rs
-@@ -0,0 +1,368
+@@ -0,0 +1,368 @@
 +//! Asia/Shanghai 业务日历与统计时间窗口。
 +//!
 +//! V1 统计窗口最长 365 个上海自然日。该运行窗口内使用 Asia/Shanghai 的 UTC+08:00
@@ -372,6 +373,7 @@ new file mode 100644
 +    }
 +}
 diff --git a/crates/task-domain/src/lib.rs b/crates/task-domain/src/lib.rs
+index 943db9be6525bb6d7a1d0e787ec972066cacb6d3..503ace9c00f3a5d7ce630abaea2fa7e6df69d744 100644
 --- a/crates/task-domain/src/lib.rs
 +++ b/crates/task-domain/src/lib.rs
 @@ -1,3 +1,6 @@
