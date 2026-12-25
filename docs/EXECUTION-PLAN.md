@@ -1633,3 +1633,9 @@ Commit message：
 - WebSocket/SSE 实时协作在产品主计划 1.3 明确排除；AUTH backlog 的 WebSocket 握手测试标为 V1 N/A。HTTP POST/PATCH/DELETE Origin/CSRF 仍为必测。
 - BLK-031 的 `/admin/settings` 与只读 settings/backup/runbook API 已实现，仓库已有加密备份、校验、隔离本地恢复脚本；本地 Age/Wrangler 往返不等于生产 Time Travel、异地介质或远程恢复已完成。
 - 继续：完成当前 Worker 剩余 21 步，若失败则按真实根因修复并复验；成功后核对 npm lockfile archive workflow 与后续锁定安装；再继续 AUTH backlog 非 KDF 测试。KDF Remote Dev、远程 D1、部署、公网、线上容量和生产/异地灾备仍需单独授权。
+## 2026-12-25 最新 Worker 复验状态（详情竞态脚本修复）
+
+- Product Core Run `51710649767` 对正式 Rust SHA `90b8d7c` 全量通过 13/13。
+- Worker Run `51710652443` 前 22 个业务步骤通过，第 23 步 SSR/Chromium smoke 在 `staleDetailRequest` 未声明处 ReferenceError；这是测试脚本缺陷，不是产品 API。失败点之前 Bootstrap 缺失 Secret、跨站登录、no-store 和 8 KiB BodyLimit 前置子用例均已执行通过；第 24 步之后 D1 专项跳过。
+- 同一 smoke 的修复提交 `44a2c6aaea0f7e2ea3ac8196edf16372d933eedd` 在首个被延迟详情请求拦截时保存 `route.request()`；没有修改生产 API。新 Worker Run `51712187937` 当前 20/41 步骤成功、无失败，正在构建正式 Worker artifact。
+- 后续必须完成新 SHA 的 SSR/Chromium、跨站项目成员 DELETE、账号详情旧响应顺序、组织资源/账号/Session/Bootstrap D1 专项及全量 migration ledger；未完整成功前不关闭 Worker/M4 门禁。
