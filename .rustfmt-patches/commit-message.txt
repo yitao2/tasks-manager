@@ -1,1 +1,1 @@
-chore: 对个人、团队与项目统计趋势代码执行 Rustfmt
+chore: 对统计趋势 API 与报表页面执行 Rustfmt
