@@ -21,3 +21,6 @@ admin-detail-scope-test-fixture: validate Team Scope with a dedicated non-admin 
 admin-detail-scope: validate team user:read:team via exact team scope while keeping global response authorization denied
 
 account-archive-atomicity: verify late collaborator-audit failure rolls back account, Session, membership, role and delegation changes; rerun current main identity migrations and tests
+
+analytics-fixture-regression: align personal/team/project expectations with the updated blocked and on-time completion fixtures
+source: c9478a9ecb5b92ff1cd301d1a79cb5b95354a34f
