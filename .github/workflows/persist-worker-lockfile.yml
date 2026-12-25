@@ -67,6 +67,7 @@ jobs:
 
       - name: Commit the audited lockfile when it is not already present
         env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
