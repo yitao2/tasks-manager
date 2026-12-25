@@ -25,3 +25,4 @@ notification-isolation: member inbox may contain own notifications; validate dyn
 source: this-main-commit
 ci: rerun audited npm lockfile with committed workflow environment fix
 ci: 验收 OriginPolicy no-store 与 8 KiB 边界浏览器矩阵
+ci: 验证跨站 POST PATCH DELETE 与认证请求体边界
