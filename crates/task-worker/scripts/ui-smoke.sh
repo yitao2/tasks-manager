@@ -286,10 +286,13 @@ NODE
 npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/session-fixtures.sql" --yes
 
 # 为本轮本地 HTTP 安全测试生成独立、短期、不可用于生产的 Secret；只写入临时目录。
-node --input-type=commonjs - "$auth_smoke_secrets_file" "$auth_smoke_env_file" <<'NODE'
+node --input-type=commonjs - "$auth_smoke_secrets_file" "$auth_smoke_env_file" "$auth_rate_limit_missing_env_file" "$auth_rate_limit_short_env_file" <<'NODE'
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const [secretsPath, envPath, missingEnvPath, shortEnvPath] = process.argv.slice(2);
+for (const [name, value] of Object.entries({ secretsPath, envPath, missingEnvPath, shortEnvPath })) {
+  if (!value) throw new Error(`Missing temporary file path: ${name}`);
+}
 const secrets = {
   bootstrap: crypto.randomBytes(32).toString("hex"),
   rate_limit: crypto.randomBytes(32).toString("hex"),
