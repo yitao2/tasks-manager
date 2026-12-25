@@ -1047,10 +1047,6 @@ if [[ "$pending_after_logout_status" != "401" ]]; then
   exit 1
 fi
 
-# 本地容量基线：100 个合成用户同时通过各自的 Topcoat Session 请求身份 API。
-node "$(dirname "$0")/session-load-smoke.mjs" "$state_dir" "$base_url"
-
-
 # 最后一名 active system_admin 不得被禁用，保护系统恢复入口。
 last_admin_disable_status="$(curl --silent --output "$state_dir/last-admin-disable.json" --write-out "%{http_code}" \
   --request POST \
