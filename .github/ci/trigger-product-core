@@ -17,3 +17,4 @@ bootstrap: verify first-admin empty-database gate, atomic role/audit batch rollb
 source: this-main-commit
 admin-detail-race: verify the exact Worker global detail-permission query denies revoked and disabled administrators
 admin-detail-permission: include revoked_by actor in audit-triggered revocation regression
+admin-detail-scope-test-fixture: validate Team Scope with a dedicated non-admin actor and preserve global user:read:all isolation
