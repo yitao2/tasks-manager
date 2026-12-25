@@ -161,13 +161,14 @@ class AccountArchiveQueryTests(unittest.TestCase):
             ("account_archive_update.sql", (new_version, now, target_id, expected_auth_version, actor_id)),
             ("account_archive_audit.sql", (actor_id, target_id, expected_auth_version, new_version, now)),
             ("account_archive_revoke_sessions.sql", (now, target_id, actor_id, now, new_version)),
+            # 成员关系撤销可能级联删除任务协作者；必须先写入对应审计，再做级联清理。
+            ("account_archive_task_collaborator_audit.sql", (actor_id, now, target_id, new_version)),
+            ("account_archive_remove_task_collaborators.sql", (target_id, actor_id, now, new_version)),
             ("account_archive_remove_team_members.sql", (now, actor_id, target_id, new_version)),
             ("account_archive_remove_project_members.sql", (now, actor_id, target_id, new_version)),
             ("account_archive_delegation_events.sql", (actor_id, now, target_id, new_version)),
             ("account_archive_revoke_delegations.sql", (now, actor_id, target_id, new_version)),
             ("account_archive_revoke_roles.sql", (now, actor_id, target_id, new_version)),
-            ("account_archive_task_collaborator_audit.sql", (actor_id, now, target_id, new_version)),
-            ("account_archive_remove_task_collaborators.sql", (target_id, actor_id, now, new_version)),
         )
         # 将测试准备数据提交后，再模拟一个独立的原子 D1 Batch。
         self.connection.commit()
