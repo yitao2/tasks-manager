@@ -1201,3 +1201,6 @@ mod tests {
         assert_eq!(validate_progress(TaskStatus::Blocked, 45), Ok(()));
     }
 }
+
+/// 上海业务日期与统计窗口规则。
+pub mod analytics_time;
