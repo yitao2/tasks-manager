@@ -1046,6 +1046,58 @@ if [[ "$collaborator_remove_status" != "200" ]]; then
   exit 1
 fi
 
+# 使用真实 Worker API 覆盖首次完成、终态重新打开、重复完成与解除阻塞事件。
+self_task_id="$(node -e 'const fs=require("node:fs");process.stdout.write(String(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).task.id))' "$state_dir/self-task-created.json")"
+post_task_status() {
+  local label="$1"
+  local task_id="$2"
+  local version="$3"
+  local target="$4"
+  local reason="${5:-}"
+  local payload
+  if [[ -n "$reason" ]]; then
+    payload="$(node -e 'process.stdout.write(JSON.stringify({task_id:Number(process.argv[1]),expected_version:Number(process.argv[2]),target_status:process.argv[3],reason:process.argv[4]}))' "$task_id" "$version" "$target" "$reason")"
+  else
+    payload="$(node -e 'process.stdout.write(JSON.stringify({task_id:Number(process.argv[1]),expected_version:Number(process.argv[2]),target_status:process.argv[3]}))' "$task_id" "$version" "$target")"
+  fi
+  local status
+  status="$(curl --silent --output "$state_dir/$label.json" --write-out "%{http_code}" \
+    --request POST \
+    --header "Cookie: __Host-session=$admin_session_token" \
+    --header "Origin: $base_url" \
+    --header "Sec-Fetch-Site: same-origin" \
+    --header "Content-Type: application/json" \
+    --data "$payload" \
+    "$base_url/api/tasks/status")"
+  if [[ "$status" != "200" ]]; then
+    echo "Expected $label status transition to succeed, received $status." >&2
+    cat "$state_dir/$label.json"
+    exit 1
+  fi
+}
+
+# 自主创建任务：todo -> in_progress -> done -> in_progress -> done。
+post_task_status "event-smoke-start" "$self_task_id" 1 "in_progress"
+self_progress_status="$(curl --silent --output "$state_dir/event-smoke-progress.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data "{\\"task_id\\":${self_task_id},\\"expected_version\\":2,\\"progress\\":100,\\"content\\":\\"生命周期事件集成验收完成\\"}" \
+  "$base_url/api/tasks/progress")"
+if [[ "$self_progress_status" != "200" ]]; then
+  echo "Expected event smoke progress update to succeed, received $self_progress_status." >&2
+  cat "$state_dir/event-smoke-progress.json"
+  exit 1
+fi
+post_task_status "event-smoke-complete-first" "$self_task_id" 3 "done"
+post_task_status "event-smoke-reopen" "$self_task_id" 4 "in_progress" "统计事件集成测试重新打开"
+post_task_status "event-smoke-complete-again" "$self_task_id" 5 "done"
+
+# 主管解除此前由协作者创建的阻塞，必须追加 task.unblocked。
+post_task_status "event-smoke-unblock" "$assigned_task_id" 5 "in_progress"
+
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT
     (SELECT COUNT(*) FROM tasks WHERE title='smoke-self-created-task' AND source='self_created' AND creator_id=940000004 AND assignee_id=940000004 AND requires_review=0) AS self_task_count,
