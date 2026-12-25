@@ -13,3 +13,5 @@ source: this-main-commit
 
 account-detail-ui-scope: verify explicit admin/manager scope reaches directory row detail callbacks
 source: this-main-commit
+bootstrap: verify first-admin empty-database gate, atomic role/audit batch rollback and concurrent winner
+source: this-main-commit
