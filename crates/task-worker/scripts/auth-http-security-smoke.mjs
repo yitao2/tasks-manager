@@ -10,6 +10,7 @@ assert.equal(baseUrl.hostname, "127.0.0.1",
   "认证边界 smoke 只能访问本地 Wrangler Worker");
 
 const secrets = JSON.parse(await readFile(secretsPath, "utf8"));
+const syntheticPassword = "synthetic-never-valid-password";
 assert.match(secrets.bootstrap, /^[0-9a-f]{64}$/,
   "Bootstrap smoke Secret 必须为 32 字节 CSPRNG 十六进制值");
 assert.match(secrets.rate_limit, /^[0-9a-f]{64}$/,
@@ -75,7 +76,7 @@ async function checkLoginSourceBucket(username, forwardedFor) {
     },
     body: JSON.stringify({
       username,
-      password: "synthetic-never-valid-password",
+      password: syntheticPassword,
     }),
   });
   const raw = await response.text();
@@ -92,7 +93,7 @@ async function checkLoginSourceBucket(username, forwardedFor) {
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("set-cookie"), null,
     "KDF 不可用时不得签发 Session Cookie");
-  assert.ok(!raw.includes("synthetic-never-valid-password"),
+  assert.ok(!raw.includes(syntheticPassword),
     "登录错误响应不得回显用户密码");
   assert.ok(!raw.includes(secrets.bootstrap));
   assert.ok(!raw.includes(secrets.rate_limit));
@@ -163,5 +164,5 @@ await checkDynamicSecurityResponse(
   401,
 );
 process.stdout.write(
-  "Bootstrap Header HMAC matrix and trusted CF-Connecting-IP/X-Forwarded-For isolation smoke passed.\n",
+  "Bootstrap HMAC, trusted login source, and dynamic no-store security response smoke passed.\n",
 );

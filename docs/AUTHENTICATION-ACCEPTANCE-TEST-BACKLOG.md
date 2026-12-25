@@ -230,3 +230,9 @@
 - 上述每个动态错误响应均要求精确 Cache-Control: no-store、六项安全响应头、无 Set-Cookie，且不得回显 Bootstrap Secret、登录限流 Secret 或合成密码。
 - 本矩阵只访问 127.0.0.1 Wrangler local Worker，使用隔离 D1 和合成输入，不触发远程 Cloudflare 操作。
 - 只有最新 Product Worker Run 对相同代码 SHA 全量成功后才关闭；当前状态为待 CI。
+
+
+## 2026-12-25 动态错误响应矩阵的验收触发校准
+
+- 首次测试提交包含 smoke 新断言，但 Worker push workflow 只监听专用触发标记，单独修改脚本不会生成 Worker run；因此不能把之前运行中的 Run `51719465117` 计作本矩阵证据。
+- 已补齐顶层合成密码常量引用，并在同一提交加入 Worker 专用触发标记。后续只以触发标记提交对应的 Worker Run 对准确 HEAD 的结果关闭此项。

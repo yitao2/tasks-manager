@@ -1692,3 +1692,10 @@ Commit message：
 - 已将动态 API 的 401/403 错误响应纳入 HTTP smoke：Session、管理员目录、任务详情、跨站通知写入及同源未认证通知写入。
 - 逐项断言 Cache-Control 精确为 no-store、六项安全响应头各有正确值、无 Set-Cookie，并检查响应不含临时 Secret 或合成密码。
 - 该项不依赖 KDF、业务时区、归档或 Session 轮换决策；等待本次提交对应的 Product Worker 完整 CI 复验。
+
+
+## 2026-12-25 动态 API 安全矩阵触发与变量修正
+
+- smoke helper 使用显式顶层合成密码常量，避免测试时出现未定义标识符。
+- Worker push workflow 只监听专用触发标记；本轮已在同一提交更新标记，确保动态 401/403 no-store 矩阵进入 Worker 全量验收。
+- Run `51719465117` 的 SHA 早于本矩阵，不能作为该测试的通过证据；需等待触发标记对应的新 Run。
