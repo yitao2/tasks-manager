@@ -17,21 +17,21 @@
 
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
-## 当前执行状态（2026-12-24，优先于下方历史记录）
+## 当前执行状态（2026-12-25，优先于下方历史记录）
 
-- **当前 Git 状态：** 唯一长期开发分支为 `main`。本次 Worker 实际验收的应用代码基线为 `45012816d0362915db6d16bed9f7247e9d89a608`；浏览器验收脚本修复提交为 `722715d624440ba2cc92fa30fff8815abec7fc72`；当前 main HEAD 为文档提交 `873c452d363cbc80fd0d8ee7aaa046433648b097`，其间没有新的生产 Rust/SQL/Worker 业务代码变更。
-- **Product Core：** Run `51568058982` 对应用代码 SHA `45012816d0362915db6d16bed9f7247e9d89a608` 全量通过（13/13 steps）：Rustfmt、Workspace Tests、Clippy、cargo-audit、任务创建事务、身份/Session Schema、组织/RBAC/审计 D1 migration；新增 `manager_user_detail_scope.sql` 8 项测试通过，迁移回归总计 140 项通过。
-- **Product Worker：** Run `51570030067` 对浏览器验收 SHA `722715d624440ba2cc92fa30fff8815abec7fc72` 全量通过（40/40 主验收步骤）。覆盖 Rustfmt、正式 Worker Wasm build/Clippy、Rust/npm 依赖审计、Playwright Chromium、Age 加密/验证/隔离恢复、Age + Wrangler 本地 D1 备份恢复、Topcoat Worker artifact、SSR/Chromium smoke、账号/密码/Session D1 transaction 查询、组织与项目归档回滚、manager detail scope 复核、fresh D1 全量 migrations 和 migration ledger。
-- **账号详情：** 管理员详情 API/UI、普通成员 403、管理者直属下级详情及邮箱脱敏、团队 Scope 隔离、非直属 404、跨团队 403、缺少 team_id 400、展开/收起和目录 Scope 参数均已由 Worker Chromium smoke 实际通过。账号详情多查询响应前权限/关系复核，以及 `manager_user_detail_scope.sql` 8 项 SQLite 回归均通过 Core/Worker 对应步骤。
-- **站内通知：** 成员通知隔离 Chromium 用例已改为基于成员自己的列表和未读数动态校验；管理员专用 notification/task 不可见、跨用户已读返回 `updated:false`、双方未读数不变，已由 Worker Run `51570030067` 实际通过。
-- **其他已有能力：** 任务协作、团队/项目、RBAC、限时代理、工作日志、基础报表、审计及本地加密备份/恢复已有实现；本轮 Core/Worker 为已列测试覆盖提供当前证据。未被本轮覆盖的所有产品验收项仍以 WBS 和各专项 test backlog 为准。
-- **认证可用边界：** 登录、Session 查询/登出、改密、管理员重置、账号创建、Bootstrap API/UI 已接线；**生产 PasswordVerifier/KDF 仍 fail-closed `WorkerKdfGate`，所以真实用户不能完成密码登录或凭据签发，不能开放员工使用。** 本轮 D1/Chromium 测试使用合成 Session/测试 fixture，不能替代 KDF 真实验证。
-- **仍未完成的产品验收项：** Bootstrap 的并发/异常输入完整 HTTP 矩阵、真实密码成功/失败登录和首次改密旅程、账号创建/管理员重置的一次性凭据用户旅程、Session 轮换与并发 Cookie、账号详情权限撤销并发窗口专项竞态测试、目录快速切换旧请求覆盖、Origin/CSRF/no-store 完整矩阵，以及业务时区依赖的逾期/按时率/时间趋势。
-- **尚需产品决策：** BLK-035 账号归档策略（推荐终态归档并原子撤销成员关系/Scope 角色/代理，保留任务和汇报历史）；BLK-016 公司业务时区与统计趋势窗口；BLK-037 Session 原地轮换/并发 Cookie 语义（推荐 V1 固定 30 天绝对有效期，到期重新登录，不做静默轮换）。这些事项不得通过实现擅自猜测。
-- **尚需远程授权/实测：** BLK-001/013 Workers Free 生产 KDF benchmark；GitHub Actions Cloudflare Secret 只读存在性检查；远程 D1 migration、指定 commit 远程部署、公网入口开放、生产容量和灾备演练。远程操作仍需针对具体 commit、资源和动作逐次明确授权。
-- **测试追溯：** 认证集中台账 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 已记录 Run `51570030067` 成功；账号详情与通知 Chromium 已关闭其对应验收项。未覆盖的并发竞态、KDF、真实密码流程等继续保持待测/阻塞，不得因本轮 Worker 全量通过而整体标记产品交付完成。
-- **历史记录说明：** 下方带日期执行记录保留当时的失败、修复过程和证据；若历史描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节和最新执行队列为准。
-
+- **当前 Git 状态：** 唯一长期开发分支为 `main`；当前 HEAD 为 `2450f222abcb120e26524f4115114f781010dd59`。近期 Rust 业务代码基线 `81a19545b20ac53abb255012469fe75e7e3aaccc` 已由 Rustfmt handoff 整理；其后提交只涉及浏览器 smoke、前端账号详情请求竞态防护和 CI 触发标记，没有新增 Rust/SQL 业务逻辑。
+- **Product Core：** Run `51704561156` 对 SHA `81a19545b20ac53abb255012469fe75e7e3aaccc` 全量通过。Rustfmt、Workspace Tests、Clippy、cargo-audit、任务事务、身份/Session Schema、组织/RBAC/审计 migration 均成功；D1/SQLite 回归 `test_*.py` 共 146 项通过，其中新增首位管理员 Bootstrap 仓储测试 6/6 通过（空库创建、已有普通用户不得接管、重复初始化、角色写入失败回滚、审计失败回滚、并发初始化唯一胜出）。
+- **Product Worker：** 最新完整验收 Run `51704953587`，目标 SHA `2450f222abcb120e26524f4115114f781010dd59`，当前正在执行。该 SHA 包含本轮 Origin 安全响应修复、安全响应/请求体边界矩阵、Bootstrap D1 测试接线，以及账号详情旧请求竞态 Playwright 回归；在 Run 完成前不得将这些新覆盖标记为通过。前一个 Worker Run `51704900559` 因新 SHA 的触发提交到来而被并发策略取消，不作为验收证据。
+- **安全响应链路：** 已确认 Topcoat 0.9.0 内置 OriginPolicy 在应用 Layer 之前短路；正式路由现改用同一 Topcoat `OriginPolicy::new()` 生成的 `OriginLayer`，置于最外层 `SecurityHeaders` 之后。动态 HTML/API、404 和跨站拒绝响应均要求 `Cache-Control: no-store`；跨站 POST/PATCH/DELETE、同源请求、无 Origin/Fetch Metadata 的非浏览器请求，以及认证路由 8 KiB 限制已加入 Chromium smoke，等待最新 Worker Run。
+- **账号详情竞态：** 服务端在关联资料加载后重新校验全局权限或直属关系/Team Scope；前端现按 admin/manager Directory 与详情请求版本双重校验，关闭/切换/重新打开面板会使旧请求失效。最新 Chromium 回归会人为延迟第一次请求，再先加载新详情、最后释放旧请求，检查旧结果不能覆盖新面板；等待 Run `51704953587`。
+- **Bootstrap：** 正式 D1 仓储 SQL 已由 SQLite 回归验证空库初始化、不可接管、重复调用、角色/审计失败整体回滚和并发唯一胜出。该证据不覆盖 HTTP Secret/HMAC、`/setup` 一次性凭据页面及真实生产密码派生；这些项目仍待 KDF 门禁解除后验收。
+- **站内通知与其他已有能力：** 通知收件人隔离、已读幂等及账号详情基本旅程的历史完整 Worker 证据仍为 Run `51570030067`（40/40 主验收步骤）。任务协作、团队/项目、RBAC、限时代理、工作日志、基础报表、审计及本地加密备份/恢复已有实现；新 SHA 的正式 Worker 完整门禁仍以 Run `51704953587` 为准。
+- **认证可用边界：** 登录、Session 查询/登出、改密、管理员重置、账号创建、Bootstrap API/UI 已接线；**生产 PasswordVerifier/KDF 仍 fail-closed `WorkerKdfGate`，真实用户不能完成密码登录或凭据签发，因此不能开放员工使用。** 当前 D1/Chromium 使用合成 Session/测试 fixture，不能替代 Workers Free 真实 CPU/内存/并发证据。
+- **仍未完成的产品验收项：** Bootstrap HTTP Secret/HMAC/异常输入完整矩阵；真实密码登录、首次/主动改密、账号创建和管理员重置的一次性凭据用户旅程；Session 轮换及并发 Cookie 语义；完整 Origin/CSRF/no-store 和 WebSocket 矩阵；账号详情权限撤销专项竞态；统计业务时区依赖的逾期/按时率/时间趋势。
+- **尚需产品决策：** BLK-035 账号归档策略；BLK-016 公司业务时区与统计趋势窗口；BLK-037 Session 轮换/并发 Cookie 语义（当前建议 V1 固定 30 天绝对有效期，到期重新登录，不做静默轮换）。这些项目不阻塞其他可独立功能，但不得未经决策擅自实现。
+- **尚需远程授权/实测：** BLK-001/013 Workers Free 生产 KDF benchmark；Cloudflare Secret 只读存在性检查；远程 D1 migration、指定 commit 远程部署、公网入口开放、20–100 人真实容量和生产灾备演练。远程操作仍需针对具体 commit、资源和动作逐次明确授权。
+- **测试追溯：** Core Run `51704561156` 对 `81a19545` 全量通过，146 项迁移/SQL 测试含 Bootstrap 6 项通过；最新 Worker 以 Run `51704953587` 对 `2450f222` 为准。未通过或未覆盖的项目保持待测/阻塞，不得把阶段 CI 成功等同产品交付完成。
+- **历史记录说明：** 下方按日期记录保留历史失败、修复与证据；若历史描述与本节或最新 `EXECUTION-PLAN.md` 冲突，以本节和最新执行队列为准。
 
 ---
 
