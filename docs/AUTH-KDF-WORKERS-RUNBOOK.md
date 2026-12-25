@@ -14,6 +14,8 @@
 必须理解远程开发的实际边界：
 - `wrangler dev --remote` 会将 Worker 代码上传到 Cloudflare 的临时远程开发环境并在 Cloudflare 基础设施执行；这仍然是远程代码执行，不是本地模拟。
 - Wrangler 文档说明 Remote Dev 下已声明的 bindings 会连接远程资源。当前 benchmark 配置没有声明任何 bindings，所以不会通过 D1/KV/R2 等绑定访问业务数据；这不代表代码本身无法向公网发出普通网络请求，POC 路由必须继续保持纯本地计算、无外部 fetch。
+
+每次授权运行会把 Worker 名称临时改为 `teamwork-auth-benchmark-<GITHUB_RUN_ID>`，Cloudflare Analytics 只接受与本次 Run ID 完全匹配的 scriptName，避免 30 分钟观测窗口混入前一次 benchmark 的记录。Wrangler 原始启动日志只保留在临时 Runner 目录，不输出到 workflow log，也不上传 artifact；因为日志可能包含临时远程 URL。
 - `workers_dev=false` 关闭稳定 workers.dev route；`preview_urls=false` 关闭 Version URLs。Version URL 不是隔离 Preview，它会让上传版本使用其已有配置和资源；本流程不得运行 `wrangler versions upload`、`wrangler deploy` 或任何持久化发布命令。
 - `wrangler dev --remote` 自己仍会产生临时远程开发执行环境。GitHub Actions 只通过 `127.0.0.1` 本地代理发请求，不输出或分享任何临时远程 URL；命令结束后停止所有 Wrangler 进程，不把临时 URL 当作可用/受保护的生产入口。
 - 不读取、不打印、不复制任何 Secret 值；只通过环境变量存在性检查确认专用 benchmark token 与 account ID 已配置。Token 不得拥有 D1/KV/R2 权限。
