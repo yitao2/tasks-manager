@@ -1600,3 +1600,16 @@ Commit message：
 - **M5 文档：** 管理员手册、员工快速上手、FAQ/Incident Runbook 与内部试用计划均已存在，状态均为验收草稿/准备稿；只允许隔离合成账号演练。真实员工试用、真实账号发放和正式交付不得在生产 KDF、认证、安全、部署、容量及灾备门禁关闭前启动。
 - **授权与决策边界：** BLK-001/013 的 Workers Free 真实 KDF Remote Dev 尚未执行；远程 D1 migration、部署、公网入口、线上容量/灾备仍分别要求针对准确 commit 和目标动作的单次授权。BLK-016 业务时区、BLK-035 账号归档、BLK-037 Session 轮换语义仍待决策；只暂停依赖这些决策的功能，不暂停其他工作。
 - **下一执行顺序：** 先完成 Run `51708573784` 并修复失败；成功后核对 npm lockfile 归档流程与可复现安装。随后继续 Bootstrap HTTP/HMAC、WebSocket Origin、账号详情多请求竞态和其他认证集中验收项，逐条记录测试 SHA/Run/结果/修复提交。
+
+## 2026-12-25 最新持续执行记录（Origin Cache-Control 修复 / Bootstrap HTTP smoke 补齐）
+
+- **当前 main：** `2d54acfc90f8faba00d7514dd21cef8280715852` 为最新产品与测试触发基线；随后仅有产品主计划文档校准提交。正式 Rust 安全头修复提交为 `91722b98f98b41c63fc024f904ca54b85c472f82`。
+- **前轮 Worker 失败：** Run `51708573784` 对 SHA `ce37f02` 在 SSR/Chromium 第 23 步失败。403 Origin 拒绝响应的 Cache-Control 实际值为 `private, no-store, no-store`，而测试要求单一 `no-store`。根因是 `SecurityHeaders` 错误分支使用 append，未覆盖 Session/下游 Layer 已写入的策略。
+- **正式修复：** `crates/task-worker/src/security_headers.rs` 错误响应分支现使用 `headers.insert`，与成功响应分支一致；提交 `91722b9`。Rustfmt handoff Run `51709679529` 全部成功，实际 Rustfmt 与 `cargo fmt --all -- --check` 已执行，handoff 临时 patch 已删除。
+- **新一轮 Core：** Run `51709769069` 对 SHA `91722b9` 正在运行；当前 Rustfmt、Workspace Tests、Clippy 已通过，cargo-audit 及后续 D1/SQLite 回归尚未全部完成。
+- **新一轮 Worker：** Run `51709772656` 对 SHA `91722b9` 正在运行；主线随后加入 Bootstrap HTTP 未授权路径 smoke，并通过 marker commit `2d54acf` 触发更新的 Worker Run `51709883348`。后者是当前最新 Worker 验收目标，需确认旧 dispatch run 是否被并发策略取消；取消不计成功/失败。
+- **Bootstrap HTTP smoke：** 在本地未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 时调用 `POST /api/auth/bootstrap`，断言 fail closed（401/503）、错误码仅为 `bootstrap_unauthorized` 或 `bootstrap_secret_unavailable`，不返回 user_id/username/initial_password，并检查响应为 `Cache-Control: no-store`。它不替代有效 HMAC、错误 HMAC、Secret 长度和正式一次性初始化成功旅程；KDF Gate 仍阻止真实凭据签发。
+- **静态资源安全头单一来源：** 当前 `public/_headers` 负责 `/_topcoat/assets/*` 六项静态安全头；`SecurityHeaders` Layer 跳过该静态路径，对动态/404/策略拒绝响应设置安全头和 no-store。旧历史记录中“删除 public/_headers、Worker Layer 统一设置所有静态头”的表述不代表当前实现，按当前代码与 `package.json` build 复制规则为准。
+- **锁文件归档：** `.github/workflows/persist-worker-lockfile.yml` 已补齐 `RUN_ID` 环境变量，并允许仅在成功的 main Product Worker `push` 或 `workflow_dispatch` 后归档经审计 artifact；尚无成功 Worker 触发完成归档。成功后仍需核对 `package-lock.json` 是否已提交，并由随后的 Worker push 运行验证锁定安装。
+- **继续执行顺序：** 完成 SHA `2d54acf` 的最新 Worker 全量 41 步、处理后续缺陷并重跑；Core 完成当前 Rust SHA 全量回归；成功 Worker 后核对 lockfile 归档；再继续 AUTH backlog 中剩余 Bootstrap、Session、Origin/WebSocket（仅当 V1 有 WebSocket 路由）、账号详情竞态等项。所有功能的测试 SHA、Run、结果和未测项必须同步验收台账。
+- **安全边界：** 未执行 Workers Free 远程 KDF、远程 D1 migration、Cloudflare Worker 部署、公网入口开放、生产数据写入或付费资源创建；没有读取或输出 Secret。
