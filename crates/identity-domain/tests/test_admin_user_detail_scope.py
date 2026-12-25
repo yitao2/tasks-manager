@@ -99,7 +99,7 @@ class AdminUserDetailPermissionRecheckTests(unittest.TestCase):
         self.db.execute(
             """
             UPDATE user_roles
-            SET revoked_at = 200
+            SET revoked_at = 200, revoked_by = 1
             WHERE user_id = 1
               AND role_id = 1
               AND scope_type = 'global'
