@@ -632,6 +632,10 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const config = fs.readFileSync("wrangler.toml", "utf8");
+          const benchmarkName = config.match(/^name\s*=\s*"([^"]+)"\s*$/m)?.[1];
+          if (benchmarkName !== "teamwork-auth-benchmark") {
+            throw new Error("benchmark Worker 基础名称必须保持固定白名单值");
+          }
           if (!/^workers_dev\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 workers_dev");
           if (!/^preview_urls\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 preview_urls");
 
@@ -656,6 +660,17 @@ jobs:
             }
           }
           NODE
+
+      - name: Isolate Analytics to this authorized benchmark run
+        working-directory: poc/auth-benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "${GITHUB_RUN_ID}" =~ ^[0-9]+$ ]]
+          benchmark_name="teamwork-auth-benchmark-${GITHUB_RUN_ID}"
+          sed -i -E "s/^name[[:space:]]*=[[:space:]]*\"teamwork-auth-benchmark\"[[:space:]]*$/name = \"${benchmark_name}\"/" wrangler.toml
+          grep -Fqx "name = \"${benchmark_name}\"" wrangler.toml
+          echo "BENCHMARK_WORKER_NAME=${benchmark_name}" >> "$GITHUB_ENV"
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -709,10 +724,16 @@ jobs:
                 printf "cold_status=%s body=%s\\n" "$status" "$(cat "$cold_response" 2>/dev/null || true)" | tee -a "$report"
                 break
               fi
-              if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then cat "$log"; exit 1; fi
+              if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then
+                echo "Wrangler Remote Dev 在本地代理就绪前退出；原始诊断日志仅保留在 runner 临时目录，不输出远程 URL。" >&2
+                exit 1
+              fi
               sleep 2
             done
-            test "$ready" = true || { cat "$log"; echo "Remote Dev 未在 180 秒内就绪"; exit 1; }
+            test "$ready" = true || {
+              echo "Remote Dev 未在 180 秒内就绪；原始诊断日志仅保留在 runner 临时目录，不输出远程 URL。" >&2
+              exit 1
+            }
             for concurrency in 1 2 5 10; do
               echo "algorithm=$algorithm warm-concurrency=$concurrency" | tee -a "$report"
               pids=()
@@ -729,7 +750,7 @@ jobs:
             cleanup
             trap - EXIT
             echo "algorithm=$algorithm remote-session-stopped" | tee -a "$report"
-            tail -n 20 "$log" >> "$report"
+            # 原始 Wrangler 日志可能包含临时远程 URL；不写入 artifact 或 workflow output。
           done
 
       - name: Allow Workers Analytics ingestion
@@ -739,6 +760,7 @@ jobs:
         shell: bash
         env:
           GRAPHQL_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_TEST_API_TOKEN }}
+          BENCHMARK_WORKER_NAME: team-workflow-placeholder
         run: |
           set -euo pipefail
           start=$(date -u -d '30 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -752,10 +774,23 @@ jobs:
           import fs from "node:fs";
           const data = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/cloudflare-analytics.json", "utf8"));
           if (data.errors?.length) throw new Error(JSON.stringify(data.errors));
+          const expectedName = process.env.BENCHMARK_WORKER_NAME;
+          if (!expectedName || !/^teamwork-auth-benchmark-[0-9]+$/.test(expectedName)) {
+            throw new Error("缺少本次授权运行的精确 benchmark Worker 名称");
+          }
           const rows = data.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive ?? [];
-          const matched = rows.filter((row) => row.dimensions?.scriptName?.startsWith("teamwork-auth-benchmark"));
+          const matched = rows.filter((row) => row.dimensions?.scriptName === expectedName);
+          const otherBenchmarkRows = rows.filter((row) =>
+            row.dimensions?.scriptName?.startsWith("teamwork-auth-benchmark-")
+            && row.dimensions.scriptName !== expectedName
+          );
+          console.log(JSON.stringify({
+            expected_worker: expectedName,
+            matched_rows: matched.length,
+            ignored_other_runs: otherBenchmarkRows.length,
+          }));
           if (!matched.length) {
-            console.log("未检索到匹配的临时 Worker Analytics 记录；CPU/内存指标需标记未测量，不得据此选型。");
+            console.log("未检索到本次 run 的精确 Worker Analytics 记录；CPU/内存均标记未测量，不得据此选型。");
           } else {
             for (const row of matched) console.log(JSON.stringify(row));
           }
