@@ -8,6 +8,8 @@ log_file="$(mktemp)"
 home_file="$(mktemp)"
 auth_smoke_secrets_file="$state_dir/auth-smoke-secrets.json"
 auth_smoke_env_file="$state_dir/auth-smoke.env"
+auth_rate_limit_missing_env_file="$state_dir/auth-rate-limit-missing.env"
+auth_rate_limit_short_env_file="$state_dir/auth-rate-limit-short.env"
 
 worker_config="$(dirname "$0")/../wrangler.jsonc"
 worker_router="$(dirname "$0")/../src/app.rs"
@@ -34,6 +36,7 @@ fi
 bash -n "$0"
 node --check "$(dirname "$0")/../src/assets/tasks.js"
 node --check "$(dirname "$0")/auth-http-security-smoke.mjs"
+node --check "$(dirname "$0")/auth-rate-limit-secret-fail-closed-smoke.mjs"
 
 # Dynamic API data must use safe DOM text nodes, not HTML or code execution sinks.
 source_js="$(dirname "$0")/../src/assets/tasks.js"
@@ -61,6 +64,14 @@ grep -Fq '/api/auth/session' "$source_js"
 grep -Fq '/api/auth/logout' "$source_js"
 grep -Fq '退出登录' "$source_ui"
 
+stop_wrangler() {
+  if [[ -n "${wrangler_pid:-}" ]]; then
+    kill -- "-${wrangler_pid}" >/dev/null 2>&1 || true
+    wait "${wrangler_pid}" >/dev/null 2>&1 || true
+    wrangler_pid=""
+  fi
+}
+
 cleanup() {
   local exit_status=$?
   if [[ "$exit_status" -ne 0 ]]; then
@@ -74,10 +85,7 @@ cleanup() {
     echo "Wrangler log tail:" >&2
     tail -n 200 "$log_file" >&2 || true
   fi
-  if [[ -n "${wrangler_pid:-}" ]]; then
-    kill -- "-${wrangler_pid}" >/dev/null 2>&1 || true
-    wait "${wrangler_pid}" >/dev/null 2>&1 || true
-  fi
+  stop_wrangler
   rm -rf "$state_dir"
   rm -f "$log_file" "$home_file"
 }
@@ -281,7 +289,7 @@ npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/
 node --input-type=commonjs - "$auth_smoke_secrets_file" "$auth_smoke_env_file" <<'NODE'
 const crypto = require("node:crypto");
 const fs = require("node:fs");
-const [secretsPath, envPath] = process.argv.slice(2);
+const [secretsPath, envPath, missingEnvPath, shortEnvPath] = process.argv.slice(2);
 const secrets = {
   bootstrap: crypto.randomBytes(32).toString("hex"),
   rate_limit: crypto.randomBytes(32).toString("hex"),
@@ -295,8 +303,16 @@ fs.writeFileSync(
   `AUTH_BOOTSTRAP_TOKEN="${secrets.bootstrap}"\nAUTH_RATE_LIMIT_HMAC_KEY="${secrets.rate_limit}"\n`,
   { mode: 0o600 },
 );
+const bootstrapOnly = `AUTH_BOOTSTRAP_TOKEN="${secrets.bootstrap}"\n`;
+fs.writeFileSync(missingEnvPath, bootstrapOnly, { mode: 0o600 });
+fs.writeFileSync(
+  shortEnvPath,
+  bootstrapOnly + 'AUTH_RATE_LIMIT_HMAC_KEY="short"\n',
+  { mode: 0o600 },
+);
 NODE
-chmod 600 "$auth_smoke_secrets_file" "$auth_smoke_env_file"
+chmod 600 "$auth_smoke_secrets_file" "$auth_smoke_env_file" \
+  "$auth_rate_limit_missing_env_file" "$auth_rate_limit_short_env_file"
 
 setsid npx wrangler dev \
   --local \
@@ -1719,4 +1735,85 @@ NODE
 # 仅对当前隔离 Wrangler local D1 执行；不代表 Cloudflare 线上 CPU/延迟/容量。
 node "$(dirname "$0")/session-load-smoke.mjs" "$state_dir" "http://localhost:${port}"
 
-echo "Topcoat SSR routes, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 100-user local read-only API load smoke passed."
+# 登录限流 Secret 缺失/过短：分别重启本地 Worker，验证 HTTP fail closed，
+# 并在请求前后比对整个 D1 限流摘要表，确保没有半写入或明文身份记录。
+rate_limit_snapshot() {
+  local output_file=$1
+  npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+    --command "SELECT dimension, lower(hex(key_digest)) AS key_digest, window_started_at, attempt_count, updated_at FROM auth_login_rate_limits ORDER BY dimension, key_digest" \
+    --json > "$output_file"
+}
+assert_rate_limit_snapshot_unchanged() {
+  local before_file=$1
+  local after_file=$2
+  node - "$before_file" "$after_file" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+function rows(file) {
+  const payload = JSON.parse(fs.readFileSync(file, "utf8"));
+  return payload.flatMap((batch) => batch.results ?? []).map((row) => ({
+    dimension: row.dimension,
+    key_digest: row.key_digest,
+    window_started_at: row.window_started_at,
+    attempt_count: row.attempt_count,
+    updated_at: row.updated_at,
+  }));
+}
+assert.deepEqual(
+  rows(process.argv[3]),
+  rows(process.argv[2]),
+  "缺失/过短限流 Secret 时不得写入或更新 D1 限流摘要桶",
+);
+NODE
+}
+start_local_worker_with_env() {
+  local env_file=$1
+  local label=$2
+  stop_wrangler
+  : > "$log_file"
+  setsid npx wrangler dev \
+    --local \
+    --ip 127.0.0.1 \
+    --port "$port" \
+    --persist-to "$state_dir" \
+    --env-file "$env_file" \
+    >"$log_file" 2>&1 &
+  wrangler_pid=$!
+
+  local ready=false
+  for _ in $(seq 1 45); do
+    if curl --silent --show-error --fail "$base_url/health" >/dev/null 2>&1; then
+      ready=true
+      break
+    fi
+    if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then
+      cat "$log_file"
+      echo "Wrangler local Worker exited during $label configuration test." >&2
+      return 1
+    fi
+    sleep 1
+  done
+  if [[ "$ready" != true ]]; then
+    cat "$log_file"
+    echo "Wrangler local Worker did not become ready for $label configuration test." >&2
+    return 1
+  fi
+}
+
+rate_limit_baseline="$state_dir/auth-rate-limit-before-secret-config-tests.json"
+rate_limit_after_missing="$state_dir/auth-rate-limit-after-missing-secret.json"
+rate_limit_after_short="$state_dir/auth-rate-limit-after-short-secret.json"
+rate_limit_snapshot "$rate_limit_baseline"
+
+start_local_worker_with_env "$auth_rate_limit_missing_env_file" "missing Secret"
+node "$(dirname "$0")/auth-rate-limit-secret-fail-closed-smoke.mjs" "$base_url" missing
+rate_limit_snapshot "$rate_limit_after_missing"
+assert_rate_limit_snapshot_unchanged "$rate_limit_baseline" "$rate_limit_after_missing"
+
+start_local_worker_with_env "$auth_rate_limit_short_env_file" "short Secret"
+node "$(dirname "$0")/auth-rate-limit-secret-fail-closed-smoke.mjs" "$base_url" short
+rate_limit_snapshot "$rate_limit_after_short"
+assert_rate_limit_snapshot_unchanged "$rate_limit_baseline" "$rate_limit_after_short"
+stop_wrangler
+
+echo "Topcoat SSR, HMAC, trusted-source, missing/short rate-limit Secret fail-closed, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 100-user local read-only API smoke passed."

@@ -43,3 +43,4 @@ ci: 修复 ui-smoke 重复执行 100 用户 fixture
 lockfile persisted from Worker run 51713682995; rerun npm ci against committed lockfile
 ci: 使用已提交 package-lock.json 复验 npm ci 与完整 Worker
 ci: 验收 Bootstrap HMAC 与可信登录来源 HTTP 边界
+ci: 验收限流 Secret 缺失与过短时 HTTP fail-closed

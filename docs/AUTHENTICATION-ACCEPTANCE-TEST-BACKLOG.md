@@ -59,7 +59,7 @@
 - [x] 请求体大小：Worker Chromium smoke 对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 分别发送超过 8 KiB 的请求并断言 413；恰好 8 KiB 不返回 413；普通 `/api/work-logs/query` 超过 8 KiB 不被该窄范围限制误伤。Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
 - [x] 登录限流 HTTP 来源隔离：两次本地合成登录请求携带不同 `X-Forwarded-For`，但 D1 只有一个可信 `CF-Connecting-IP` 来源摘要桶（attempt_count=2）；两个规范化账号产生独立 account 摘要桶（各 1 次）。KDF Gate 返回 503，未签发 Cookie、未回显密码/Secret。Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）综合 HTTP smoke 通过。
-- [ ] 限流 Secret 缺失/过短的 HTTP 路由响应边界；D1 仓储与纯函数层已有 Secret 长度拒绝回归，尚未在单独本地 Worker HTTP 实例中验证缺失/过短配置。
+- [ ] 限流 Secret 缺失/过短的 HTTP 路由响应边界：通过独立 Wrangler 本地 Worker 实例分别省略 `AUTH_RATE_LIMIT_HMAC_KEY`、配置短值；登录 API 必须返回 503 `authentication_unavailable`、no-store、无 Cookie/凭据回显，且请求前后 D1 所有限流 HMAC 摘要桶完全不变。待 Worker CI 实际通过后关闭。
 - [ ] 来源额度预留时，同一 D1 Batch 清理 `updated_at` 早于 7 天保留窗口的 source/account HMAC 桶；7 天大于所有限流窗口；删除或预留任一步失败均 fail closed。
 - [x] D1 登录限流仓储回归：覆盖额度边界/重置、source/account 桶独立、时间回拨、7 天过期清理、HMAC 域分离、存储摘要脱敏、参数拒绝和并发不超发。Product Core Run `51704561156` 全量 `test_*.py` 回归通过；该组测试不等同于 Worker HTTP 层对 `CF-Connecting-IP` 与伪造 `X-Forwarded-For` 的真实请求验收。
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
@@ -208,3 +208,11 @@
 - Fresh D1 migrations apply 和 migration ledger（步骤 38、39）均成功；Age + Wrangler 本地 D1 备份/恢复与完整 Worker build 通过。
 - Bootstrap Header 正反向与登录来源隔离两个 HTTP 项关闭；限流 Secret 缺失/过短的独立 HTTP Worker 配置矩阵、完整账号枚举和真实密码登录旅程仍待补测或 KDF 门禁。
 - 本轮 Secret 由 CI 本地 CSPRNG 临时生成，权限 0600，仅注入 Wrangler local Worker 临时 env 文件，测试后随 state_dir 清理；未进入仓库、artifact 或远程 Cloudflare。
+
+
+## 2026-12-25 限流 Secret 缺失/过短 HTTP 测试（待 CI）
+
+- 新增 `auth-rate-limit-secret-fail-closed-smoke.mjs`，只向本地 Worker 登录 API 发送合成凭据，预期两个配置场景均返回 503 `authentication_unavailable`、`Cache-Control: no-store`、无 Session Cookie、无用户名/密码回显。
+- `ui-smoke.sh` 在完成正常 HMAC/来源矩阵、浏览器和 100 用户本地负载后，停止主 Worker，复用同一隔离 local D1，分别用“缺失 key”与“短 key”env 文件启动新的本地 Wrangler Worker。
+- 每个场景请求前后分别读取整个 `auth_login_rate_limits` HMAC 摘要表，比较 dimension、key_digest、window_started_at、attempt_count、updated_at；任何写入/更新摘要桶均失败。
+- 所有 env 文件仅在 mktemp state_dir 生成，权限 0600，cleanup 删除。当前 Worker Run 待提交后补记。
