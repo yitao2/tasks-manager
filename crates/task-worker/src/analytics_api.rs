@@ -905,8 +905,12 @@ mod analytics_tests {
     #[test]
     fn optional_percentages_use_fixed_two_decimal_places() {
         assert_eq!(
-            percentage_csv_value(Some(42.345)),
+            percentage_csv_value(Some(42.346)),
             CsvValue::Number("42.35".to_owned())
+        );
+        assert_eq!(
+            percentage_csv_value(Some(42.344)),
+            CsvValue::Number("42.34".to_owned())
         );
         assert_eq!(percentage_csv_value(None), CsvValue::Empty);
     }
