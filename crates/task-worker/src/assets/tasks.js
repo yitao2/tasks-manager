@@ -3368,6 +3368,7 @@ if (adminManagement) {
     canManageStatus = false,
     canManageProfile = false,
     canResetPassword = false,
+    canArchiveAccount = false,
     canViewDetail = false,
     detailRequiresActive = false,
     directoryScope = "admin",
@@ -3379,7 +3380,7 @@ if (adminManagement) {
       table.className = "directory-table";
       const header = document.createElement("thead");
       const headerRow = document.createElement("tr");
-      const hasActions = canManageStatus || canManageProfile || canResetPassword || canViewDetail;
+      const hasActions = canManageStatus || canManageProfile || canResetPassword || canArchiveAccount || canViewDetail;
       const headers = ["用户 ID", "登录账号", "显示名称", "状态", "直属上级", "创建时间"];
       if (hasActions) headers.push("管理操作");
       for (const label of headers) {
@@ -3410,7 +3411,7 @@ if (adminManagement) {
         cell.textContent = String(value);
         row.append(cell);
       }
-      if (canManageStatus || canManageProfile || canResetPassword || canViewDetail) {
+      if (canManageStatus || canManageProfile || canResetPassword || canArchiveAccount || canViewDetail) {
         const cell = document.createElement("td");
         if (canManageStatus) {
           if (user.status === "active" || user.status === "pending" || user.status === "disabled") {
@@ -3445,6 +3446,16 @@ if (adminManagement) {
           });
           cell.append(button);
         }
+        if (canArchiveAccount && user.status === "disabled") {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "directory-action account-archive-button";
+          button.textContent = "归档账号";
+          button.addEventListener("click", () => {
+            void archiveAccount(user, button);
+          });
+          cell.append(button);
+        }
         if (canResetPassword && user.status !== "archived") {
           const button = document.createElement("button");
           button.type = "button";
@@ -3463,7 +3474,7 @@ if (adminManagement) {
     if (!append && users.length === 0) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = canManageStatus || canManageProfile || canResetPassword || canViewDetail ? 7 : 6;
+      cell.colSpan = canManageStatus || canManageProfile || canResetPassword || canArchiveAccount || canViewDetail ? 7 : 6;
       cell.textContent = "当前筛选条件没有账号记录。";
       row.append(cell);
       body.append(row);
@@ -3688,6 +3699,33 @@ if (adminManagement) {
       button.disabled = false;
     }
   }  
+
+  async function archiveAccount(user, button) {
+    if (!hasDirectGlobalPermission("user:archive:all") || user.status !== "disabled") return;
+    const consequence = "账号归档不可恢复。所有 Session、团队/项目成员关系、范围角色和代理授权将被撤销；任务历史与审计记录保留。仍有在职直属下级的账号必须先调整汇报关系。";
+    if (!window.confirm(`确认不可逆地归档账号“${user.username}”（ID：${user.id}）？${consequence}`)) {
+      return;
+    }
+
+    button.disabled = true;
+    try {
+      await postDirectoryJson(`/api/admin/users/${encodeURIComponent(user.id)}/archive`, {});
+      await loadAccountDirectory("admin");
+      managementStatus(
+        globalUserDirectoryMessage,
+        `账号“${user.username}”已终态归档，旧 Session 和当前组织授权已撤销。`,
+        "success",
+      );
+    } catch (error) {
+      managementStatus(
+        globalUserDirectoryMessage,
+        error instanceof Error ? error.message : "归档账号失败。",
+        error?.status === 401 ? "warning" : "error",
+      );
+    } finally {
+      button.disabled = false;
+    }
+  }
 
   function showOneTimeCredential(username, password) {
     if (!oneTimeCredential || !oneTimeCredentialUsername || !oneTimeCredentialPassword) return;
@@ -3928,6 +3966,7 @@ if (adminManagement) {
         scopeType === "admin" && hasDirectGlobalPermission("user:disable:all"),
         scopeType === "admin" && hasDirectGlobalPermission("user:update:all"),
         scopeType === "admin" && hasDirectGlobalPermission("user:reset_password:all"),
+        scopeType === "admin" && hasDirectGlobalPermission("user:archive:all"),
         scopeType === "admin"
           ? hasDirectGlobalPermission("user:read:all")
           : permissionFor("user:read:team", "team", Number(managerUserDirectoryTeam.value)),

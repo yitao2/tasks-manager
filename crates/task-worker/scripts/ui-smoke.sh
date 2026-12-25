@@ -52,12 +52,16 @@ grep -Fq 'account.disabled' "$source_ui"
 grep -Fq 'account.enabled' "$source_ui"
 grep -Fq '/api/admin/users/' "$source_js"
 grep -Fq 'user:update:all' "$source_js"
+grep -Fq 'user:archive:all' "$source_js"
+grep -Fq 'account-archive-button' "$source_js"
 grep -Fq 'account-profile-editor' "$source_js"
 grep -Fq '清除现有邮箱' "$source_js"
 grep -Fq 'scopeType === "admin" && hasDirectGlobalPermission("user:disable:all")' "$source_js"
 grep -Fq 'option value="account.updated"' "$source_ui"
 grep -Fq '禁用账号' "$source_js"
 grep -Fq '启用账号' "$source_js"
+grep -Fq '归档账号' "$source_js"
+grep -Fq 'collaborator.revoked_by_account_archival' "$(dirname "$0")/../migrations/0023_account_archival.sql"
 grep -Fq 'id="logout-button"' "$source_ui"
 grep -Fq 'id="logout-message"' "$source_ui"
 grep -Fq '/api/auth/session' "$source_js"
@@ -131,12 +135,31 @@ const pendingActor = {
   id: 910000003,
   username: "smoke-pending",
 };
+const archiveTarget = {
+  id: 910000005,
+  username: "smoke-archive-target",
+};
 statements.push(
   "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
     pendingActor.id + ", " + quote(pendingActor.username) + ", " + quote(pendingActor.username) + ", " +
     quote("首次登录用户") +
     ", 'local-smoke-only-not-a-password-hash', 'pending', 1, 0, " + now + ", " + now + ")"
 );
+statements.push(
+  "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
+    archiveTarget.id + ", " + quote(archiveTarget.username) + ", " + quote(archiveTarget.username) + ", " +
+    quote("终态归档验收账号") +
+    ", 'local-smoke-only-not-a-password-hash', 'disabled', 0, 0, " + now + ", " + now + ")",
+  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
+    archiveTarget.id + ", 2, 'global', NULL, " + actors[0].id + ", " + now + ")",
+);
+const archiveTargetSession = tokenFor(0x4a);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    archiveTarget.id + ", X'" + archiveTargetSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
+);
+fs.writeFileSync(path.join(stateDir, "smoke-archive-target.token"), archiveTargetSession.token);
+
 const pendingSession = tokenFor(0x45);
 statements.push(
   "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
@@ -1313,6 +1336,112 @@ if [[ "$status_audit_actions" != "account.disabled,account.enabled" ]]; then
   echo "Expected append-only account lifecycle audit entries, received: $status_audit_actions" >&2
   exit 1
 fi
+
+# 账号终态归档：仅允许 system_admin 归档已禁用账号；归档撤销 Session 和全部当前组织授权。
+active_archive_status="$(curl --silent --output "$state_dir/archive-active-target.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000002/archive")"
+if [[ "$active_archive_status" != "409" ]]; then
+  echo "Expected active account archival to require prior disable (409), received $active_archive_status." >&2
+  cat "$state_dir/archive-active-target.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/archive-active-target.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "account_must_be_disabled");
+NODE
+
+member_archive_status="$(curl --silent --output "$state_dir/member-archive-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$browser_member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000005/archive")"
+if [[ "$member_archive_status" != "403" ]]; then
+  echo "Expected a regular member to be denied account archival, received $member_archive_status." >&2
+  cat "$state_dir/member-archive-denied.json"
+  exit 1
+fi
+
+archive_target_session_token="$(cat "$state_dir/smoke-archive-target.token")"
+archive_status="$(curl --silent --output "$state_dir/account-archived.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000005/archive")"
+if [[ "$archive_status" != "200" ]]; then
+  echo "Expected system admin to archive a disabled account, received $archive_status." >&2
+  cat "$state_dir/account-archived.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/account-archived.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user_id, 910000005);
+assert.equal(body.status, "archived");
+assert.equal(Object.hasOwn(body, "token"), false);
+assert.equal(Object.hasOwn(body, "token_hash"), false);
+NODE
+
+archived_session_status="$(curl --silent --output "$state_dir/archived-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$archive_target_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$archived_session_status" != "401" ]]; then
+  echo "Expected account archival to revoke the target Session, received $archived_session_status." >&2
+  cat "$state_dir/archived-session.json"
+  exit 1
+fi
+
+archive_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_id = 910000005) AS archive_audits FROM users WHERE id = 910000005" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$archive_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, {
+  status: "archived",
+  auth_version: 1,
+  active_sessions: 0,
+  archive_audits: 1,
+});
+NODE
+
+archive_replay_status="$(curl --silent --output "$state_dir/archive-replay.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000005/archive")"
+if [[ "$archive_replay_status" != "409" ]]; then
+  echo "Expected archived account to be immutable on replay (409), received $archive_replay_status." >&2
+  cat "$state_dir/archive-replay.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/archive-replay.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "archived_account_immutable");
+NODE
 
 # 有效 Session 登出必须先完成 D1 撤销与审计，再清理 Cookie；重复登出保持幂等。
 admin_logout_status="$(curl --silent --output "$state_dir/admin-logout.json" --write-out "%{http_code}" \

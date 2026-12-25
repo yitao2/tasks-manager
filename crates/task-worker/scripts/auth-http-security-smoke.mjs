@@ -177,6 +177,7 @@ const protectedApiRoutes = [
   "/api/admin/audit",
   "/api/admin/audit.csv",
   "/api/admin/users",
+  "/api/admin/users/1/archive",
   "/api/auth/session",
   "/api/manager/users?team_id=1",
   "/api/admin/settings/status",
@@ -303,5 +304,5 @@ await checkBodyLimit("管理员账号创建超过 8 KiB", "/api/admin/users", ad
 await checkBodyLimit("团队管理者账号创建超过 8 KiB", "/api/manager/users", managerOversizeBody, 413);
 await checkBodyLimit("普通通知 API 不受身份路由 8 KiB 限制", "/api/notifications/read", unscopedOversizeBody, 401);
 process.stdout.write(
-  "Bootstrap HMAC, trusted login source, route-wide dynamic no-store security and 8 KiB scoped body-limit smoke passed.\n",
+  "Bootstrap HMAC, trusted login source, archive endpoint authentication, route-wide dynamic no-store security and 8 KiB scoped body-limit smoke passed.\n",
 );
