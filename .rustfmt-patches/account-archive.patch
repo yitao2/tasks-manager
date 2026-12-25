@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..0000000
 --- /dev/null
 +++ b/crates/identity-domain/src/account_archive.rs
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,213 @@
 +//! 账号终态归档的纯领域规则。
 +
 +use crate::UserStatus;
@@ -222,7 +222,7 @@ new file mode 100644
 index 0000000..0000000
 --- /dev/null
 +++ b/crates/identity-application/src/account_archive.rs
-@@ -0,0 +1,133 @@
+@@ -0,0 +1,136 @@
 +//! 账号终态归档的应用服务与原子持久化端口。
 +
 +use teamwork_identity_domain::{
@@ -364,7 +364,7 @@ new file mode 100644
 index 0000000..0000000
 --- /dev/null
 +++ b/crates/task-worker/src/account_archive_repository.rs
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,252 @@
 +use serde::Deserialize;
 +use topcoat::context::Cx;
 +use worker::{
@@ -622,7 +622,7 @@ new file mode 100644
 index 0000000..0000000
 --- /dev/null
 +++ b/crates/task-worker/src/account_archive_api.rs
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,180 @@
 +//! 系统管理员终态归档已禁用账号的 HTTP API。
 +
 +use serde::Serialize;
@@ -807,7 +807,7 @@ diff --git a/crates/identity-domain/src/lib.rs b/crates/identity-domain/src/lib.
 index c9075fe..0000000 100644
 --- a/crates/identity-domain/src/lib.rs
 +++ b/crates/identity-domain/src/lib.rs
-@@ -4,7 +4,9 @@
+@@ -4,6 +4,8 @@
  //! This crate only defines account lifecycle and Session validity; it does not depend on KDF, Workers, D1 or UI.
  
  /// 账号创建授权与汇报关系领域规则。
@@ -816,7 +816,7 @@ index c9075fe..0000000 100644
 +pub mod account_archive;
  /// 账号禁用与启用的生命周期状态转换规则。
  pub mod account_status;
-@@ -23,7 +25,7 @@ pub enum UserStatus {
+@@ -23,5 +25,5 @@ pub enum UserStatus {
      /// 账号已禁用，不能登录或访问业务资源。
      Disabled,
 -    /// 账号已归档，仅保留历史关联。
@@ -827,7 +827,7 @@ diff --git a/crates/identity-application/src/lib.rs b/crates/identity-applicatio
 index cb53754..0000000 100644
 --- a/crates/identity-application/src/lib.rs
 +++ b/crates/identity-application/src/lib.rs
-@@ -6,6 +6,8 @@
+@@ -6,4 +6,6 @@
  /// 账号创建应用用例与凭据签发端口。
  pub mod account_creation;
 +/// 账号终态归档的应用服务。
@@ -852,7 +852,7 @@ diff --git a/crates/task-worker/src/lib.rs b/crates/task-worker/src/lib.rs
 index 51bab11..0000000 100644
 --- a/crates/task-worker/src/lib.rs
 +++ b/crates/task-worker/src/lib.rs
-@@ -8,6 +8,8 @@
+@@ -8,5 +8,7 @@
  /// D1 账号创建与授权上下文仓储。
  pub mod account_repository;
 +/// D1 账号终态归档与关联授权撤销原子仓储。
