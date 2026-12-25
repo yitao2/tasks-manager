@@ -126,6 +126,8 @@ jobs:
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_auth_session_issue_queries.py' -v
       - name: Verify manager account detail scope is revalidated before response
         run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_manager_user_detail_scope.py' -v
+      - name: Verify administrator detail permission revocation before response
+        run: python3 -m unittest discover -s ../identity-domain/tests -p 'test_admin_user_detail_scope.py' -v
       - name: Verify archived project directory visibility and team cascade Scope isolation
         run: python3 -m unittest discover -s ../task-domain/tests -p 'test_organization_directory_queries.py' -v
       - name: Apply all D1 migrations to a fresh local database
