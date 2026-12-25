@@ -41,3 +41,4 @@ ci: 重跑账号详情旧请求竞态 Playwright smoke 修复
 ci: 修复 ui-smoke 重复执行 100 用户 fixture
 
 lockfile persisted from Worker run 51713682995; rerun npm ci against committed lockfile
+ci: 使用已提交 package-lock.json 复验 npm ci 与完整 Worker
