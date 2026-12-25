@@ -903,6 +903,12 @@ try {
           staleDetailRequest = route.request();
           markStaleDetailStarted();
           await staleDetailGate;
+          const headers = {
+            ...route.request().headers(),
+            "x-smoke-stale-detail": "1",
+          };
+          await route.continue({ headers });
+          return;
         }
         await route.continue();
       },
@@ -936,7 +942,7 @@ try {
       "管理者详情 UI 必须显示当前团队成员关系");
 
     const staleDetailResponsePromise = managerPage.waitForResponse(
-      (response) => response.request() === staleDetailRequest,
+      (response) => response.request().headers()["x-smoke-stale-detail"] === "1",
     );
     releaseStaleDetail();
     const staleDetailResponse = await staleDetailResponsePromise;
