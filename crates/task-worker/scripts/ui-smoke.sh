@@ -1532,6 +1532,7 @@ assert.deepEqual(body.projects.map((project) => project.id), [910000204], "team 
 NODE
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 node --check "$(dirname "$0")/task-collaboration-ui-smoke.mjs"
+node --check "$(dirname "$0")/session-load-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token"
@@ -1670,4 +1671,8 @@ assert.deepEqual(snapshot.delegation_events.map((event) => ({
 ], "Delegation creation and revocation must each produce one immutable actor-attributed event.");
 NODE
 
-echo "Topcoat SSR routes, browser Session E2E, membership lifecycle and scoped delegation lifecycle passed local Wrangler smoke tests."
+# 真实 Scope/任务/通知合成数据上的 100 用户 × 4 只读 API 并发基线。
+# 仅对当前隔离 Wrangler local D1 执行；不代表 Cloudflare 线上 CPU/延迟/容量。
+node "$(dirname "$0")/session-load-smoke.mjs" "$state_dir" "http://localhost:${port}"
+
+echo "Topcoat SSR routes, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 100-user local read-only API load smoke passed."
