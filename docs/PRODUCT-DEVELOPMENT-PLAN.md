@@ -24,11 +24,11 @@
 - **Product Worker：** Run `51713682995` 对 SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a` 全量成功，42 个执行步骤（含 setup/post/cleanup）全部通过，39 项主检查无失败。覆盖 Rustfmt、Wasm/Clippy、Rust/npm audit、Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、账号与组织专项 D1、100 个合成用户 × 4 个只读 API 的 400 请求本地隔离测试、fresh migration ledger。
 - **此前 Worker 测试缺陷：** Run `51710652443` 的 `staleDetailRequest` 未定义已修复；Run `51712187937` 的容量 fixture 重复执行已修复。两项均在 Run `51713682995` 完整复验成功；没有放宽生产权限或修改生产身份边界来迎合测试。
 - **安全浏览器矩阵：** 已实测同源 POST、跨站登录 POST/账号资料 PATCH/项目成员 DELETE 拒绝、无 Origin/Fetch Metadata 的非浏览器请求默认行为、动态响应 no-store、身份/账号 API 8 KiB 限制及业务 API 隔离；具体通过项见认证验收台账。
-- **npm 供应链：** Worker run `51713682995` 的 npm audit 通过并归档 artifact；Persist Run `51714862517` 成功提交 `crates/task-worker/package-lock.json`。锁文件归档工作流新增“锁文件首次提交后显式 dispatch 一次 Worker、锁文件相同则跳过”的防循环逻辑，修复提交 `05e7bf5ef09bfd07e316c5bb6f25da754962616e`。Worker Run `51715010758` 正在验证从仓库 checkout 锁文件后的 `npm ci`，结束前不宣称此门禁已完成。
+- **npm 供应链：** Worker Run `51715010758` 对已提交 `crates/task-worker/package-lock.json` 实际执行 `npm ci`、npm audit、Topcoat artifact、Chromium 和全量 D1/migration 验收，42 个步骤（含 setup/cleanup）全部成功。Persist Run `51716333639` 检查到锁文件与 artifact 完全一致后正常结束，没有再次 dispatch，防循环分支已实测通过。首次归档 Run `51714862517` 与 one-shot dispatch 修复 `05e7bf5` 均保留历史记录。
 - **M5 文档：** 员工快速上手、管理员操作手册和事故 Runbook 的重复警告与易过期 CI 状态已清理，统一引用执行台账；提交 `7cf6e45dfcaee8bbd540fccca7b7f317dc03e309`。三个文档仍为验收草稿，未经过生产/UAT。
 - **KDF / 正式认证：** `WorkerKdfGate` 仍 fail closed；真实密码验证、登录成功、初始凭据签发、改密和重置不可用。Workers Free 真实 CPU/内存/并发测量未执行，不得用本地耗时、Wasm 编译或 Wrangler local smoke 替代。
 - **待决策与独立发布门禁：** BLK-016 公司业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 期限与轮换语义仍待用户决策；BLK-031 生产容量、外部备份介质、Time Travel/远程恢复未完成。远程 KDF、远程 D1、Cloudflare 部署、公网访问仍需针对准确 commit 和具体动作的单次明确授权。
-- **下一步：** 完成 Worker Run `51715010758` 的锁文件复验；若通过，检查锁文件相同后的归档流程不再重复触发；随后继续关闭认证验收中不依赖 KDF 的安全矩阵与其他产品 WBS 项。
+- **下一步：** 当前 Worker Run `51716632704` 对提交 `0e95467` 新增的 Bootstrap Header HMAC 正反向矩阵、登录限流可信来源 HTTP 隔离测试进行完整验收；通过后更新认证台账，再继续处理不依赖 KDF 的其他安全项。
 - **历史记录：** 下方历史段保留此前失败和修复过程；与本节冲突时以本节和 `docs/EXECUTION-PLAN.md` 最新记录为准。
 ---
 

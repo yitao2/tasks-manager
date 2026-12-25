@@ -164,7 +164,9 @@
 | 密码改密迁移测试 fixture 修复 | `9f52271c17c1c5d1cab6ffe2fdcc0fd020a64287`（已包含于 Core SHA） | Core `51558550910` | Session ID fixture 冲突修复 | **已由 Core 全量迁移测试验证通过** | `9f52271` |
 
 | Product Worker M4 全量本地验收 | `82f87958b7cf4bfe53d77cf7d11836cee839225a` | Product Worker `51713682995` | Rustfmt、Wasm、Clippy、cargo-audit、npm audit、Age + Wrangler 本地 D1 备份/恢复、Topcoat artifact、SSR/Chromium（Origin/no-store/8 KiB、账号详情并发竞态、跨站 DELETE）、组织/账号/Session/Bootstrap D1 专项、100 用户 × 4 只读 API 本地并发测试、全量 migration ledger | **42/42 执行步骤成功（包含 setup/cleanup）；39 项主检查无失败**。容量数据仅为本地合成数据，不代表线上 Workers 资源或 20–100 人生产负载 | `82f8795` |
-| npm lockfile 首次归档 | `652352637e0fb81fded9415f4e35b782315b519c` | Persist workflow `51714862517` | 从 Worker 成功 artifact 下载并校验 lockfileVersion/name/root devDependencies，提交 `crates/task-worker/package-lock.json` | **归档任务全步骤成功**；锁文件已提交。另由 Worker `51715010758` 正在验证锁文件版 `npm ci` | `6523526` |
+| npm lockfile 首次归档 | `652352637e0fb81fded9415f4e35b782315b519c` | Persist workflow `51714862517` | 从 Worker 成功 artifact 下载并校验 lockfileVersion/name/root devDependencies，提交 `crates/task-worker/package-lock.json` | **归档任务全步骤成功**；锁文件已提交 | `6523526` |
+| 已提交 npm lockfile 可复现安装 | `cdf32481fe5d6a76d813cd4e2c3b4bb7fd61b8bc` | Product Worker `51715010758` | 从 main checkout 锁文件执行 npm 12.1.0 `npm ci`、npm audit、Topcoat build、Chromium、全部 D1/migration smoke | **42/42 执行步骤成功；npm ci、npm audit、全量 Worker 检查均通过** | `cdf3248` |
+| lockfile 归档防循环分支 | `e75633ca64f02717f6bb331acf081937d22d1de2` | Persist workflow `51716333639` | 检查成功 Worker artifact；与仓库 lockfile 完全一致时不再 commit/dispatch | **成功；changed=false 分支触发，未产生重复 Worker 派发** | `05e7bf5` |
 | Origin 拒绝响应 Cache-Control 重复值复现 | `ce37f02df51cb0b431faa62e86c69e6769276e05` | Worker `51708573784` | Origin/CSRF 浏览器 smoke 第 23 步 | **失败已定位**：403 响应实际为 `private, no-store, no-store`；原因是业务错误响应和外层安全层重复设置。 | `90b8d7c`（修复后待验） |
 | 旧方案误用 ResponseHeaders::insert | `91722b98f98b41c63fc024f904ca54b85c472f82` | Worker `51709883348` | 正式 Worker Wasm 编译 | **失败**：Topcoat ResponseHeaders 不提供 insert；已撤销该错误实现，保留为失败历史。 | `90b8d7c` |
 | 当前 SecurityHeaders / error_response Cache-Control 收敛 | `90b8d7c81fcbfce8077f7173edd369172c712fcf` | Rustfmt `51710587532`；Core `51710649767`；Worker `51710652443` | 正式错误响应 Cache-Control 唯一来源、Wasm/Chromium 精确值 | Rustfmt handoff **成功**；Core 13/13 **通过**；Worker smoke 在后续 fixture 冲突处失败，前置 no-store 子断言运行未报错；完整矩阵仍待新 run。 | `90b8d7c` |
@@ -187,3 +189,12 @@
 - `.github/workflows/persist-worker-lockfile.yml` 已修复：首次成功归档锁文件后显式 dispatch 一次 Worker 检查；若归档文件与仓库版本一致则不重复 dispatch，防止循环。修复提交 `05e7bf5ef09bfd07e316c5bb6f25da754962616e`。
 - Product Worker Run `51715010758` 对 marker SHA `cdf32481fe5d6a76d813cd4e2c3b4bb7fd61b8bc` 正在执行，目的是让 `npm ci` 使用已提交的 `package-lock.json`。该 run 完成前，不将锁文件可复现安装门禁标记为通过。
 - 完整 Worker Run `51713682995` 只证明本地合成数据、Wrangler local D1、Chromium 与本地 Age/Wrangler 备份恢复；不代表真实密码 KDF、真实员工登录、远程 D1、生产部署、外部备份介质或生产灾备通过。
+
+
+## 2026-12-25 Bootstrap HMAC 与登录来源 HTTP 验收（待 CI）
+
+- 提交 `0e95467538079475f82797757a8efc065c8c2ba0` 新增 `auth-http-security-smoke.mjs` 并接入 `ui-smoke.sh`。
+- 每轮 CI 使用 Node CSPRNG 生成两个独立 32-byte 临时 Secret，通过权限 0600 的临时 env 文件注入 Wrangler local Worker；Secret 文件和 env 文件均位于 mktemp state_dir，退出时清理，不进入 Git/Artifact/日志。
+- Bootstrap 测试预期：缺失、短、错误、513 字节 Header → 401 `bootstrap_unauthorized`；正确 HMAC → 因 D1 已含合成用户返回 409 `already_initialized`。各路径要求 no-store、无初始凭据、无 Session Cookie、无 Secret 回显。
+- 登录来源测试预期：两次请求分别使用不同 `X-Forwarded-For`，真实来源只取 Worker 提供的 `CF-Connecting-IP`；D1 应只出现一个 source 摘要桶且 attempt_count=2，两个 account 摘要桶各为 1；KDF Gate 仍返回 503 且不签发 Cookie。
+- Worker Run `51716632704` 正在执行。通过前以上测试均保持未关闭。

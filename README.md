@@ -16,8 +16,9 @@
 
 - **M1 认证闭环**：登录、Session 查询/登出、首次/主动改密、管理员重置密码、账号创建和首个管理员初始化的 API/UI 已接线；但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断，真实登录与凭据签发尚不可用。
 - **M3 统计口径**：基础报表已接入；公司业务时区、趋势窗口和逾期/按时完成口径仍待确认。
-- **M4 安全与可靠性**：Product Worker Run `51713682995` 已全量通过，包含本地 Age/Wrangler 备份恢复、SSR/Chromium、D1 专项、全部 migration ledger 和 100 个合成用户 × 4 个只读 API 的本地并发隔离测试。该本地结果不能替代 Workers Free 真实 CPU/内存/并发、Cloudflare 线上容量、生产 D1 Time Travel、外部备份介质和异地恢复证据；这些门禁仍开放。已提交 npm `package-lock.json`，Worker Run `51715010758` 正在验证仓库锁文件版 `npm ci`。
+- **M4 安全与可靠性**：Product Worker Run `51713682995` 已全量通过，包含本地 Age/Wrangler 备份恢复、SSR/Chromium、D1 专项、全部 migration ledger 和 100 个合成用户 × 4 个只读 API 的本地并发隔离测试。该本地结果不能替代 Workers Free 真实 CPU/内存/并发、Cloudflare 线上容量、生产 D1 Time Travel、外部备份介质和异地恢复证据；这些门禁仍开放。已提交 npm `package-lock.json`；Worker Run `51715010758` 已从仓库锁文件执行 `npm ci` 与 npm audit 并完整通过。Persist Run `51716333639` 检查到锁文件相同后正常结束，没有再次派发 Worker。
 - **M5 内部试用**：员工快速上手、管理员操作和事故 Runbook 已整理为验收草稿，但生产 KDF/真实登录、生产部署和容量/灾备门禁未解除；真实账号发放、员工旅程演练、小范围试用和用户验收尚未开始。
+- **最新安全矩阵：** 提交 `0e95467` 新增 Bootstrap HMAC Header 正反向与 `CF-Connecting-IP`/伪造 `X-Forwarded-For` 的本地 HTTP 测试；Product Worker Run `51716632704` 正在执行，未通过前不关闭对应验收项。
 
 当前日常开发主线为 `main`；普通功能直接在 `main` 小步提交，只有认证/密码学、破坏性迁移和远程实验等高风险工作才使用短期分支。代码合并不等于生产部署；当前未开放员工公网入口，也未执行生产 D1 操作或生产部署。
 

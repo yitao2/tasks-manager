@@ -1658,3 +1658,12 @@ Commit message：
 - M5 员工/管理员/事故手册已清理重复状态，统一引用执行台账，提交 `7cf6e45dfcaee8bbd540fccca7b7f317dc03e309`。
 - **继续队列：** 完成 Run `51715010758`；成功后检查锁文件相同后的归档流程不再重复触发；随后继续 AUTH backlog 中不依赖 KDF 的 HTTP/HMAC 与安全边界测试，以及任务/组织/分析模块剩余验收。
 - **保持开放：** BLK-001/013 生产 KDF CPU/内存/并发与算法批准；BLK-016 公司业务时区/趋势窗口；BLK-035 账号归档策略；BLK-037 Session 30 天/轮换语义决策；BLK-031 生产容量、外部介质、Time Travel 和远程恢复；部署、公网和远程 D1 操作仍需单次授权。
+
+
+## 2026-12-25 锁文件供应链门禁通过与认证 HTTP 安全矩阵扩展
+
+- Product Worker Run `51715010758` 对 main marker SHA `cdf32481fe5d6a76d813cd4e2c3b4bb7fd61b8bc` 全量成功：42 个执行步骤（含 setup、Post/cleanup）全部成功，39 项主检查无失败。除与前一轮相同的 Worker/Chromium/D1/备份测试外，明确验证了已提交 `package-lock.json` 的 `npm ci` 和 npm audit。
+- Persist workflow Run `51716333639` 在 Worker 成功后自动执行；下载并校验 artifact 后发现锁文件与仓库版本一致，执行 `changed=false` 正常退出，没有再次派发 Worker，证明 one-shot 防循环分支通过。
+- 新增本地 HTTP 安全测试提交 `0e95467538079475f82797757a8efc065c8c2ba0`：`auth-http-security-smoke.mjs` 使用每次运行由 CSPRNG 生成的短期合成 `AUTH_BOOTSTRAP_TOKEN` 和独立 `AUTH_RATE_LIMIT_HMAC_KEY`，经 Wrangler `--env-file` 仅注入本地 Worker；覆盖 Bootstrap Header 缺失/过短/错误/超长/正确 HMAC，以及不同 `X-Forwarded-For` 对可信来源桶的隔离性；同时断言 KDF Gate 仍 fail closed、无 Cookie/凭据泄露、D1 限流桶只存 HMAC 摘要。所有 Secret 存放在临时目录，cleanup 删除。
+- 当前 Product Worker Run `51716632704` 正在对 `0e95467` 执行完整验收。以上新增用例只有该 SHA 的 Worker smoke 成功后才能关闭。
+- 不变的发布门禁：真实 Workers Free KDF CPU/内存/并发与算法批准、BLK-016 公司统计时区、BLK-035 账号归档决策、BLK-037 Session 期限/轮换决策、BLK-031 生产容量与异地灾备；远程 D1、部署、公网仍需单次明确授权。
