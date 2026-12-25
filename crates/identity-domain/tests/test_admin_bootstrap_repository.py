@@ -15,7 +15,7 @@ BOOTSTRAP_REPOSITORY = CRATES_DIR / "task-worker" / "src" / "admin_bootstrap_rep
 
 def prepared_sql(source: str) -> list[str]:
     """从正式 Rust 仓储提取实际传给 D1 prepare 的 SQL。"""
-    pattern = re.compile(r'\\.prepare\\(\\s*"((?:\\\\.|[^"\\\\])*)"', re.DOTALL)
+    pattern = re.compile(r'\.prepare\(\s*"((?:\\.|[^"\\])*)"', re.DOTALL)
     return [match.group(1) for match in pattern.finditer(source)]
 
 
