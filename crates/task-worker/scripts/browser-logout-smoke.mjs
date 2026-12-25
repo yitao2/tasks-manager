@@ -994,6 +994,23 @@ try {
         .some((option) => option.value === String(targetId)),
     membershipTargetId);
 
+    const crossSiteProjectDelete = await managerPage.request.delete(
+      new URL(
+        `/api/projects/${membershipProjectId}/members/${membershipTargetId}`,
+        baseUrl,
+      ).href,
+      {
+        headers: {
+          origin: "https://attacker.example",
+          "sec-fetch-site": "cross-site",
+        },
+      },
+    );
+    assert.equal(crossSiteProjectDelete.status(), 403,
+      "跨站项目成员 DELETE 必须被 OriginPolicy 拒绝");
+    assertNoStore(crossSiteProjectDelete.headers(),
+      "跨站项目成员 DELETE 拒绝响应");
+
     await managerPage.locator("#project-membership-candidate").selectOption(String(membershipTargetId));
     const [projectRejoinResponse] = await Promise.all([
       managerPage.waitForResponse((response) =>
