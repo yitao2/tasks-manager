@@ -19,21 +19,20 @@
 
 ## 当前执行状态（2026-12-25，优先于下方历史记录）
 
-- **主线与代码基线：** 当前开发只在 `main`；最新浏览器 smoke 修复提交为 `44a2c6aaea0f7e2ea3ac8196edf16372d933eedd`。正式 Rust 修复 SHA 为 `90b8d7c81fcbfce8077f7173edd369172c712fcf`，已通过 Rustfmt handoff Run `51710587532`。
+- **主线与代码基线：** 当前开发只在 `main`；最新 Worker 测试修复为 `08d25cb`（去除同一次 `ui-smoke.sh` 对本地容量 fixture 的重复调用），最新 Worker trigger SHA 为 `82f87958b7cf4bfe53d77cf7d11836cee839225a`。正式 Rust 修复 SHA `90b8d7c` 已经 Rustfmt 与 Core 全量通过。
 - **Core：** Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 全量成功，13/13 步骤通过。
-- **上一轮 Worker：** Run `51710652443` 前 22 个业务步骤通过，第 23 步 SSR/Chromium smoke 因测试脚本引用未声明的 `staleDetailRequest` 失败；这是测试脚本 ReferenceError，不是产品 API/权限缺陷。失败点之前 Bootstrap 缺失 Secret（503、无凭据泄露）、跨站登录 POST（403）、同源/无 Origin 非浏览器请求、动态 no-store、8 KiB BodyLimit 与跨站账号 PATCH 子用例已执行通过。第 24 步之后的 D1 专项和 migration ledger 被跳过。
-- **当前 Worker 重跑：** Run `51712187937` 对 smoke 修复 SHA `44ec51e` 当前 20/41 步骤成功、无失败，正在构建正式 Worker artifact。Rustfmt、Worker Wasm build、Wasm Clippy、Rust/npm audit、npm ci、Playwright、真实 Age 加密/隔离恢复均已通过；后续会重跑 local D1 read-back、SSR/Chromium、组织/账号/权限/Bootstrap D1 专项和 migration ledger。
-- **竞态测试修复：** `browser-logout-smoke.mjs` 在第一条详情请求被拦截时捕获 `route.request()` 对象，防止旧响应竞态测试在浏览器请求前引用未定义变量；新 run 将验证旧详情请求晚到不能覆盖新 Scope 内容。没有修改生产账号详情 API 或权限规则。
-- **Cache-Control：** `90b8d7c` 已收敛错误响应缓存头来源：共享 `audit_api::error_response` 不再额外设置 `private, no-store`，由最外层安全层统一添加错误响应缓存策略。旧 Worker 的 no-store 精确值和 403 响应子断言在失败点之前已通过。
-- **Bootstrap HTTP：** 缺失 Secret 的 `POST /api/auth/bootstrap` 在 Run `51710652443` 中实测返回 503，未返回 user_id/username/initial_password，且响应为单一 no-store；该子测试在后续独立竞态脚本错误前已通过。Bootstrap D1 Repository 另有 6 项 SQLite 原子性/并发回归。
-- **Origin / 请求体：** 已执行的前置子矩阵包括同源 POST、跨站登录 POST、无 Origin/Fetch Metadata 非浏览器请求、动态 no-store、三类身份路由超限 413、精确 8 KiB 不误拒绝、普通业务 API 不受窄范围影响及跨站资料 PATCH。跨站项目成员 DELETE 位于上一轮失败点之后，仍待当前 run 实测。
+- **Worker Run 1：** `51710652443` 对 SHA `90b8d7c` 前 22 步成功；SSR/Chromium 第 23 步最初由于 `staleDetailRequest` 未定义而失败。此问题是浏览器测试脚本缺陷，未修改生产 API。
+- **Worker Run 2：** `51712187937` 对 SHA `44ec51e` 前 22 步通过，竞态脚本错误修复后继续执行至第 23 步；随后 100 用户本地负载 fixture 插入发生 `UNIQUE constraint failed: users.id`。根因是 `ui-smoke.sh` 在同一 Wrangler local D1 persist 目录中调用 `session-load-smoke.mjs` 两次，第二次重复插入同一组用户/团队/任务。已在 `08d25cb` 删除前置重复调用，保留末尾唯一一次完整容量测试。
+- **Worker Run 3：** 新 Run `51713682995` 对 trigger SHA `82f8795` 已排队；须完成完整 SSR/Chromium 和后续 D1 专项、fresh migration ledger 后，才可关闭 M4 Worker 验收。
+- **已在前两次 smoke 前置阶段执行的子用例：** Bootstrap 缺失 Secret 返回 503、响应不泄露 user_id/username/initial_password、no-store；同源 POST、跨站登录 POST（403）、无 Origin/Fetch Metadata 非浏览器请求、动态 no-store、8 KiB 超限 413/精确边界，以及跨站资料 PATCH。跨站项目成员 DELETE 位于上一轮竞态用例之后，须以新 run 结果确认。
+- **账号详情竞态：** `44a2c6a` 已在第一条被延迟的详情请求被拦截时保存 `route.request()`，并标记旧请求，以验证旧响应晚到不能覆盖新 Scope 内容。新 Worker Run `51712187937` 已通过这段测试并继续进入容量 fixture；该项可认为已通过当前 Chromium 运行的实际执行范围，但需随新 run 重跑以确保完整流程。
+- **Cache-Control：** `90b8d7c` 已收敛错误响应缓存头来源：共享 `audit_api::error_response` 不再额外设置 `private, no-store`，由最外层安全层统一添加错误响应缓存策略。前两次 Worker smoke 的动态响应 no-store 和 Origin 403 精确断言均运行到更后续的失败点，未在这些断言处失败。
 - **WebSocket：** V1 产品明确排除 WebSocket/SSE 实时协作，正式 Worker 没有 WebSocket 路由；握手测试标记为 V1 N/A，不新增实时协作功能。
-- **M4 本地容量与备份：** 100 个合成用户 × 4 类只读 API 的 400 请求本地并发用例已接入 smoke。上一轮前置步骤通过真实 Age 加密/解密、Age + Wrangler 本地 D1 round-trip 和 restore read-back；当前 run 正在重新执行这些步骤。
+- **M4 本地容量与备份：** 100 个合成用户 × 4 类只读 API 的 400 请求本地并发测试保留在 `ui-smoke.sh` 末尾，仅运行一次。前两轮已通过真实 Age 加密/解密、Age + Wrangler 本地 D1 round-trip 和隔离恢复。第三轮须重跑全部备份、restore、Chromium 和 D1 migration。
 - **KDF 与认证发布门禁：** `WorkerKdfGate` 仍 fail closed，真实密码登录和凭据签发不可用。Workers Free 真实 CPU/内存/并发测量未执行；不得用本地耗时、Wasm 编译或 Wrangler local smoke 代替，也不得降低安全参数。
 - **待决策事项：** BLK-016 公司业务时区/趋势窗口、BLK-035 账号归档策略、BLK-037 Session 期限与轮换语义仍需决策；仅暂停依赖这些决策的功能。
 - **授权边界：** 真实 KDF Remote Dev、Cloudflare Secret 存在性检查、远程 D1 migration、指定 SHA Worker 部署、公网入口、线上容量和生产/异地灾备，均需针对具体动作的单次明确授权；本轮均未执行。
-- **M5：** 管理员手册、员工快速上手、FAQ/Incident Runbook 与内部试用计划均为验收准备稿；当前仅允许隔离合成账号验收，真实员工试用与账号发放尚未启动。
-- **下一步：** 完成 Worker Run `51712187937` 的剩余步骤，失败则按真实根因修复并重跑；成功后确认 npm lockfile 归档与后续锁定安装，继续关闭 AUTH backlog 中其余非 KDF 测试。
+- **下一步：** 完成 Worker Run `51713682995`；若仍有失败按真实根因修复并重新执行。成功后确认 npm lockfile 归档及后续锁定安装，再继续关闭 AUTH backlog 中其余非 KDF 测试。
 - **历史记录：** 下方历史段保留历次失败和修复过程；与本节冲突时以本节和最新 `EXECUTION-PLAN.md` 为准。
 ---
 
