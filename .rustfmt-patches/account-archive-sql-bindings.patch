@@ -1,5 +1,6 @@
 diff --git a/crates/task-worker/src/account_archive_repository.rs b/crates/task-worker/src/account_archive_repository.rs
 --- a/crates/task-worker/src/account_archive_repository.rs
 +++ b/crates/task-worker/src/account_archive_repository.rs
-@@ -1,0 +2,1 @@
-+//! 归档 SQL 的数值参数采用文本绑定时，表达式比较必须显式转换为整数。
+@@ -1,1 +1,2 @@
++//! 归档 D1 查询将整数参数按文本绑定时，必须在表达式比较中显式转换类型。
+ use serde::Deserialize;
