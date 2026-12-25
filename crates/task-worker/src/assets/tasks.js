@@ -3004,6 +3004,8 @@ if (adminManagement) {
   let adminDirectoryRequestVersion = 0;
   let globalUserDirectoryRequestVersion = 0;
   let managerUserDirectoryRequestVersion = 0;
+  let globalUserDirectoryDetailRequestVersion = 0;
+  let managerUserDirectoryDetailRequestVersion = 0;
   let globalUserDirectoryNextCursor = null;
   let managerUserDirectoryNextCursor = null;
   let roleMembersRequestVersion = 0;
@@ -3524,6 +3526,26 @@ if (adminManagement) {
       return;
     }
     const body = userRow.parentElement;
+    if (!body) return;
+    const directoryControls = accountDirectoryControls(scopeType);
+    const directoryRequestVersion = directoryControls.currentVersion();
+    const detailRequestVersion = isAdminDirectory
+      ? ++globalUserDirectoryDetailRequestVersion
+      : ++managerUserDirectoryDetailRequestVersion;
+    const isCurrentDetailRequest = () => (
+      directoryRequestVersion === directoryControls.currentVersion()
+      && detailRequestVersion === (
+        isAdminDirectory
+          ? globalUserDirectoryDetailRequestVersion
+          : managerUserDirectoryDetailRequestVersion
+      )
+      && userRow.isConnected
+      && detailRow.isConnected
+      && (isAdminDirectory
+        ? hasDirectGlobalPermission("user:read:all")
+        : Number(managerUserDirectoryTeam.value) === teamId
+          && permissionFor("user:read:team", "team", teamId))
+    );
     const existing = body.querySelector(
       '.account-detail-row[data-user-id="' + String(user.id) + '"]',
     );
@@ -3557,13 +3579,13 @@ if (adminManagement) {
     detailRow.append(cell);
     userRow.after(detailRow);
     button.textContent = "收起详情";
-    button.disabled = true;
 
     try {
       const endpoint = isAdminDirectory
         ? "/api/admin/users/" + encodeURIComponent(user.id)
         : "/api/manager/users/" + encodeURIComponent(user.id) + "?team_id=" + encodeURIComponent(teamId);
       const result = await managementGet(endpoint);
+      if (!isCurrentDetailRequest()) return;
       if (result.ok !== true || !result.user) {
         throw new Error(result.error || "账号详情响应格式无效。");
       }
@@ -3631,10 +3653,9 @@ if (adminManagement) {
       );
       status.remove();
     } catch (error) {
+      if (!isCurrentDetailRequest()) return;
       status.textContent = error instanceof Error ? error.message : "账号详情暂时不可用。";
       status.dataset.state = error?.status === 401 ? "warning" : "error";
-    } finally {
-      button.disabled = false;
     }
   }
 
