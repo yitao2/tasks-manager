@@ -841,7 +841,8 @@ fn render_page(
                                 <section class="reports-section">
                                     <div class="reports-heading-row">
                                         <h2>"个人任务概览"</h2>
-                                        <button id="reports-personal-csv" class="directory-action" type="button">"下载个人统计 CSV"</button>
+                                        <button id="reports-personal-csv" class="directory-action" type="button">"下载个人状态 CSV"</button>
+                                        <button id="reports-personal-time-csv" class="directory-action" type="button">"下载个人时间统计 CSV"</button>
                                     </div>
                                     <div id="reports-personal-summary" class="metric-grid"></div>
                                     <div class="reports-heading-row">
@@ -873,7 +874,8 @@ fn render_page(
                                             <select id="reports-team-csv-scope">
                                                 <option value="">"选择团队"</option>
                                             </select>
-                                            <button id="reports-team-csv" class="directory-action" type="button" disabled="disabled">"下载 CSV"</button>
+                                            <button id="reports-team-csv" class="directory-action" type="button" disabled="disabled">"下载工作量 CSV"</button>
+                                            <button id="reports-team-time-csv" class="directory-action" type="button" disabled="disabled">"下载时间统计 CSV"</button>
                                         </div>
                                     </div>
                                     <div id="reports-team-summary" class="reports-grid"></div>
@@ -886,7 +888,8 @@ fn render_page(
                                             <select id="reports-project-csv-scope">
                                                 <option value="">"选择项目"</option>
                                             </select>
-                                            <button id="reports-project-csv" class="directory-action" type="button" disabled="disabled">"下载 CSV"</button>
+                                            <button id="reports-project-csv" class="directory-action" type="button" disabled="disabled">"下载进度 CSV"</button>
+                                            <button id="reports-project-time-csv" class="directory-action" type="button" disabled="disabled">"下载时间统计 CSV"</button>
                                         </div>
                                     </div>
                                     <div id="reports-project-summary" class="reports-grid"></div>

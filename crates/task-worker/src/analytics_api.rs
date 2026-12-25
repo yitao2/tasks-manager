@@ -1537,6 +1537,214 @@ pub async fn project_temporal_analytics(
     query_scoped_temporal_analytics(cx, session.user_id, "project", project_id, query).await
 }
 
+
+/// 将时间统计 JSON 结果导出为同窗口、同粒度的 CSV；数据查询复用同一 API 计算路径。
+async fn temporal_analytics_csv(
+    cx: &Cx,
+    outcome: (StatusCode, Json<PersonalTemporalAnalyticsResponse>),
+    export_type: &'static str,
+    scope_type: &'static str,
+    scope_id: i64,
+    filename_prefix: &str,
+) -> Result<Response> {
+    let session = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return csv_failure(StatusCode::UNAUTHORIZED, "unauthenticated"),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            );
+        }
+    };
+    let (status, Json(payload)) = outcome;
+    if status != StatusCode::OK {
+        return csv_failure(
+            status,
+            payload.error.unwrap_or("analytics_service_unavailable"),
+        );
+    }
+    let Some(window) = payload.window.as_ref() else {
+        return csv_failure(StatusCode::SERVICE_UNAVAILABLE, "analytics_service_unavailable");
+    };
+    let Some(summary) = payload.summary.as_ref() else {
+        return csv_failure(StatusCode::SERVICE_UNAVAILABLE, "analytics_service_unavailable");
+    };
+    let granularity = payload
+        .trend
+        .first()
+        .map(|bucket| bucket.granularity.as_str())
+        .unwrap_or("day");
+
+    let timestamp = now_ms();
+    let generated_at = format_utc_millis(timestamp);
+    let headers = [
+        "scope_type",
+        "scope_id",
+        "generated_at",
+        "window_start_date",
+        "window_end_date",
+        "window_span_days",
+        "granularity",
+        "row_type",
+        "bucket_start",
+        "overdue_task_count",
+        "created_task_count",
+        "first_completed_task_count",
+        "repeated_completed_task_count",
+        "on_time_eligible_count",
+        "on_time_completed_count",
+        "on_time_completion_percent",
+        "blocked_duration_ms",
+    ];
+    let mut rows = Vec::with_capacity(payload.trend.len() + 1);
+    rows.push(vec![
+        CsvValue::Text(scope_type.to_owned()),
+        CsvValue::Number(scope_id.to_string()),
+        CsvValue::Text(generated_at.clone()),
+        CsvValue::Text(window.start_date.clone()),
+        CsvValue::Text(window.end_date.clone()),
+        CsvValue::Number(window.span_days.to_string()),
+        CsvValue::Text(granularity.to_owned()),
+        CsvValue::Text("summary".to_owned()),
+        CsvValue::Empty,
+        CsvValue::Number(summary.overdue_task_count.to_string()),
+        CsvValue::Number(summary.created_task_count.to_string()),
+        CsvValue::Number(summary.first_completed_task_count.to_string()),
+        CsvValue::Number(summary.repeated_completed_task_count.to_string()),
+        CsvValue::Number(summary.on_time_eligible_count.to_string()),
+        CsvValue::Number(summary.on_time_completed_count.to_string()),
+        percentage_csv_value(summary.on_time_completion_percent),
+        CsvValue::Number(summary.blocked_duration_ms.to_string()),
+    ]);
+    for bucket in &payload.trend {
+        rows.push(vec![
+            CsvValue::Text(scope_type.to_owned()),
+            CsvValue::Number(scope_id.to_string()),
+            CsvValue::Text(generated_at.clone()),
+            CsvValue::Text(window.start_date.clone()),
+            CsvValue::Text(window.end_date.clone()),
+            CsvValue::Number(window.span_days.to_string()),
+            CsvValue::Text(bucket.granularity.clone()),
+            CsvValue::Text("trend".to_owned()),
+            CsvValue::Text(bucket.bucket_start.clone()),
+            CsvValue::Empty,
+            CsvValue::Number(bucket.created_task_count.to_string()),
+            CsvValue::Number(bucket.first_completed_task_count.to_string()),
+            CsvValue::Number(bucket.repeated_completed_task_count.to_string()),
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+        ]);
+    }
+    if rows.len() > MAX_EXPORT_ROWS {
+        return csv_failure(StatusCode::PAYLOAD_TOO_LARGE, "export_too_large");
+    }
+    let bytes = match encode_csv(&headers, &rows) {
+        Ok(bytes) => bytes,
+        Err(CsvError::TooManyRows | CsvError::TooLarge) => {
+            return csv_failure(StatusCode::PAYLOAD_TOO_LARGE, "export_too_large");
+        }
+        Err(CsvError::ColumnCountMismatch) => {
+            return csv_failure(StatusCode::INTERNAL_SERVER_ERROR, "csv_encoding_failed");
+        }
+    };
+    let response = csv_response(
+        &format!("{filename_prefix}-{scope_id}-{timestamp}.csv"),
+        bytes,
+    )?;
+    if record_export_event(
+        cx,
+        ExportAuditEvent {
+            actor_id: session.user_id,
+            export_type,
+            scope_type,
+            scope_id,
+            record_count: rows.len(),
+            filters: json!({
+                "start_date": window.start_date,
+                "end_date": window.end_date,
+                "span_days": window.span_days,
+                "granularity": granularity,
+            }),
+            timestamp,
+        },
+    )
+    .await
+    .is_err()
+    {
+        return csv_failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "audit_export_record_failed",
+        );
+    }
+    Ok(response)
+}
+
+/// 导出与个人时间统计 API 使用同一上海窗口和趋势粒度的 CSV。
+#[route(GET "/api/analytics/personal/time.csv")]
+pub async fn export_personal_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
+    let outcome = personal_temporal_analytics(cx).await?;
+    let actor_id = match authenticate_current_session(cx, SessionPurpose::BusinessApi).await {
+        Ok(Some(session)) => session.user_id,
+        Ok(None) => return csv_failure(StatusCode::UNAUTHORIZED, "unauthenticated"),
+        Err(_) => {
+            return csv_failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            );
+        }
+    };
+    temporal_analytics_csv(
+        cx,
+        outcome,
+        "personal_temporal_analytics",
+        "user",
+        actor_id,
+        "personal-time-analytics",
+    )
+    .await
+}
+
+/// 导出与团队时间统计 API 使用同一成员/权限 Scope、窗口和趋势粒度的 CSV。
+#[route(GET "/api/teams/{team_id}/analytics/time.csv")]
+pub async fn export_team_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
+    let team_id = match path_id(cx, "team_id") {
+        Some(value) if value > 0 => value,
+        _ => return csv_failure(StatusCode::BAD_REQUEST, "invalid_team_id"),
+    };
+    let outcome = team_temporal_analytics(cx).await?;
+    temporal_analytics_csv(
+        cx,
+        outcome,
+        "team_temporal_analytics",
+        "team",
+        team_id,
+        "team-time-analytics",
+    )
+    .await
+}
+
+/// 导出与项目时间统计 API 使用同一 Project/Team Scope、窗口和趋势粒度的 CSV。
+#[route(GET "/api/projects/{project_id}/analytics/time.csv")]
+pub async fn export_project_temporal_analytics_csv(cx: &Cx) -> Result<Response> {
+    let project_id = match path_id(cx, "project_id") {
+        Some(value) if value > 0 => value,
+        _ => return csv_failure(StatusCode::BAD_REQUEST, "invalid_project_id"),
+    };
+    let outcome = project_temporal_analytics(cx).await?;
+    temporal_analytics_csv(
+        cx,
+        outcome,
+        "project_temporal_analytics",
+        "project",
+        project_id,
+        "project-time-analytics",
+    )
+    .await
+}
+
 #[cfg(test)]
 mod analytics_tests {
     use super::*;

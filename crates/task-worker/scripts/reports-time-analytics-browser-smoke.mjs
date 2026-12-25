@@ -49,6 +49,17 @@ try {
 
   const initialAnalyticsResponse = await initialAnalyticsPromise;
   assert.equal(initialAnalyticsResponse.status(), 200, "个人时间统计 API 必须成功");
+  const personalCsvResponse = await context.request.get(new URL(
+    "/api/analytics/personal/time.csv?days=30&granularity=day",
+    baseUrl,
+  ).href);
+  assert.equal(personalCsvResponse.status(), 200, "个人时间统计 CSV 必须成功");
+  assert.match(personalCsvResponse.headers()["content-disposition"] || "", /personal-time-analytics/);
+  const personalCsvText = await personalCsvResponse.text();
+  assert.ok(personalCsvText.startsWith("\\uFEFF"), "CSV 必须包含 UTF-8 BOM");
+  assert.match(personalCsvText, /scope_type,scope_id,generated_at,window_start_date,window_end_date,window_span_days,granularity,row_type,bucket_start/);
+  assert.match(personalCsvText, /user,.*summary/);
+  assert.match(personalCsvText, /user,.*trend/);
   assert.equal(initialAnalyticsResponse.headers()["cache-control"], "no-store",
     "个人时间统计响应不得被共享缓存");
   const initialBody = await initialAnalyticsResponse.json();
@@ -105,6 +116,14 @@ try {
       }),
       "报表页面必须加载所选默认窗口的团队时间统计",
     );
+    const csvResponse = await context.request.get(
+      new URL(`/api/teams/${teamId}/analytics/time.csv?days=30&granularity=day`, baseUrl).href,
+    );
+    assert.equal(csvResponse.status(), 200, "团队时间统计 CSV 必须成功");
+    const teamCsv = await csvResponse.text();
+    assert.ok(teamCsv.startsWith("\\uFEFF"));
+    assert.match(teamCsv, /team,.*summary/);
+    assert.match(teamCsv, /team,.*trend/);
     const response = await context.request.get(
       new URL(`/api/teams/${teamId}/analytics/time?days=30&granularity=day`, baseUrl).href,
     );
@@ -132,6 +151,14 @@ try {
       }),
       "报表页面必须加载所选默认窗口的项目时间统计",
     );
+    const csvResponse = await context.request.get(
+      new URL(`/api/projects/${projectId}/analytics/time.csv?days=30&granularity=day`, baseUrl).href,
+    );
+    assert.equal(csvResponse.status(), 200, "项目时间统计 CSV 必须成功");
+    const projectCsv = await csvResponse.text();
+    assert.ok(projectCsv.startsWith("\\uFEFF"));
+    assert.match(projectCsv, /project,.*summary/);
+    assert.match(projectCsv, /project,.*trend/);
     const response = await context.request.get(
       new URL(`/api/projects/${projectId}/analytics/time?days=30&granularity=day`, baseUrl).href,
     );

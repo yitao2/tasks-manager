@@ -2580,6 +2580,9 @@ if (reportsRoot) {
   const teamContainer = document.querySelector("#reports-team-summary");
   const projectContainer = document.querySelector("#reports-project-summary");
   const personalCsvButton = document.querySelector("#reports-personal-csv");
+  const personalTimeCsvButton = document.querySelector("#reports-personal-time-csv");
+  const teamTimeCsvButton = document.querySelector("#reports-team-time-csv");
+  const projectTimeCsvButton = document.querySelector("#reports-project-time-csv");
   const teamCsvScope = document.querySelector("#reports-team-csv-scope");
   const teamCsvButton = document.querySelector("#reports-team-csv");
   const projectCsvScope = document.querySelector("#reports-project-csv-scope");
@@ -2620,6 +2623,14 @@ if (reportsRoot) {
   personalCsvButton?.addEventListener("click", () => {
     beginCsvDownload("/api/analytics/personal.csv");
   });
+  function temporalCsvQuery() {
+    const days = personalWindowSelect?.value || "30";
+    const granularity = trendGranularitySelect?.value || "day";
+    return `days=${encodeURIComponent(days)}&granularity=${encodeURIComponent(granularity)}`;
+  }
+  personalTimeCsvButton?.addEventListener("click", () => {
+    beginCsvDownload(`/api/analytics/personal/time.csv?${temporalCsvQuery()}`);
+  });
   personalWindowSelect?.addEventListener("change", () => void loadReports());
   trendGranularitySelect?.addEventListener("change", () => void loadReports());
   teamCsvScope?.addEventListener("change", () => {
@@ -2633,6 +2644,14 @@ if (reportsRoot) {
       );
     }
   });
+  teamTimeCsvButton?.addEventListener("click", () => {
+    const teamId = Number(teamCsvScope?.value);
+    if (Number.isSafeInteger(teamId) && teamId > 0) {
+      beginCsvDownload(
+        `/api/teams/${encodeURIComponent(teamId)}/analytics/time.csv?${temporalCsvQuery()}`,
+      );
+    }
+  });
   projectCsvScope?.addEventListener("change", () => {
     if (projectCsvButton) projectCsvButton.disabled = !projectCsvScope.value;
   });
@@ -2641,6 +2660,14 @@ if (reportsRoot) {
     if (Number.isSafeInteger(projectId) && projectId > 0) {
       beginCsvDownload(
         `/api/projects/${encodeURIComponent(projectId)}/analytics/progress.csv`,
+      );
+    }
+  });
+  projectTimeCsvButton?.addEventListener("click", () => {
+    const projectId = Number(projectCsvScope?.value);
+    if (Number.isSafeInteger(projectId) && projectId > 0) {
+      beginCsvDownload(
+        `/api/projects/${encodeURIComponent(projectId)}/analytics/time.csv?${temporalCsvQuery()}`,
       );
     }
   });
