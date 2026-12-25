@@ -2,6 +2,14 @@ diff --git a/crates/task-worker/src/security_headers.rs b/crates/task-worker/src
 index e5fbf0e1e04d0487af7da78549abb1cdeff9d9ed..e5fbf0e1e04d0487af7da78549abb1cdeff9d9ed 100644
 --- a/crates/task-worker/src/security_headers.rs
 +++ b/crates/task-worker/src/security_headers.rs
-@@ -71 +71 @@
+@@ -68,8 +68,8 @@
+                         ("cross-origin-opener-policy", "same-origin"),
+                         ("cross-origin-resource-policy", "same-origin"),
+                         ("cache-control", "no-store"),
+                     ] {
 -                        headers.append(
 +                        headers.insert(
+                             HeaderName::from_static(name),
+                             HeaderValue::from_static(value),
+                         );
+                     }
