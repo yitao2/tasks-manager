@@ -54,3 +54,4 @@ account-archive-d1-batch-regression
 session-fixed-30-day-lifecycle
 session-fixed-30-day-grep-regex
 personal-time-sensitive-analytics-sql
+analytics-time-sensitive-sql-ci
