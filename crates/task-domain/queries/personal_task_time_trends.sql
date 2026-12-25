@@ -1,6 +1,6 @@
 -- Shanghai-calendar event trends for the authenticated user's visible tasks.
 -- Bind: ?1 actor_id, ?2 window_start_utc_ms, ?3 window_end_exclusive_utc_ms, ?4 granularity.
-WITH visible_tasks AS (
+WITH RECURSIVE visible_tasks AS (
     SELECT DISTINCT t.id, t.status, t.due_date, t.original_due_date
     FROM tasks t
     WHERE t.archived_at IS NULL

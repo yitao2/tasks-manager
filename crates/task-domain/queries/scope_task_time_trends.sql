@@ -1,7 +1,7 @@
 -- Shanghai-calendar event trends for an authorized team or project scope.
 -- Bind: ?1 actor_id, ?2 scope_type, ?3 scope_id,
 -- ?4 window_start_utc_ms, ?5 window_end_exclusive_utc_ms, ?6 granularity.
-WITH authorized_scope AS (
+WITH RECURSIVE authorized_scope AS (
     SELECT team_scope.id AS team_id, NULL AS project_id
     FROM teams team_scope
     WHERE ?2 = 'team'
