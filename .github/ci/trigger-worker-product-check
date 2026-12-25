@@ -61,3 +61,5 @@ source: c9478a9ecb5b92ff1cd301d1a79cb5b95354a34f
 personal-temporal-analytics-api: validate latest main temporal analytics implementation, D1 boundary queries and the complete Worker smoke
 scope-time-analytics-ui: verify team/project temporal endpoints, reports rendering, 7/30/90 selector and authenticated Chromium requests
 source: d59a62f0650a30aab3890cc579b7a6c0b9758e7b
+temporal-csv-current-main: worker wasm/clippy, D1 SQL migrations, SSR/browser smoke; verify UTF-8 BOM, audit and personal/team/project downloads
+source: 1f4dff4eaed1266f41c1e2c12f34bbc006d03e84

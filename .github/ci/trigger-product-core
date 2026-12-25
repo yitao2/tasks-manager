@@ -26,3 +26,5 @@ analytics-fixture-regression: align personal/team/project expectations with the 
 source: c9478a9ecb5b92ff1cd301d1a79cb5b95354a34f
 scope-time-analytics: verify team/project time metrics SQL, scope denial, Shanghai boundaries and blocked-event DTO identifiers
 source: d59a62f0650a30aab3890cc579b7a6c0b9758e7b
+temporal-csv-current-main: verify personal/team/project time CSV uses shared Shanghai date window and day/week/month trend; audit log; authenticated download buttons
+source: 1f4dff4eaed1266f41c1e2c12f34bbc006d03e84
