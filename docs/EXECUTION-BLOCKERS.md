@@ -1,6 +1,6 @@
 # TeamWork 执行阻塞与决策台账
 
-> 更新日期：2026-12-24
+> 更新日期：2026-12-25
 > 最近决策：2026-12-18 用户确认多层级组织/代理/reopen 方向；2026-12-24 状态核对确认 BLK-001/013、016、035、037 仍开放
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
@@ -26,16 +26,24 @@
 
 - 等级：B1（认证发布门禁）
 - 阶段：P0-B
-- 官方平台约束：Workers Free 每次 HTTP 请求 CPU 上限为 10 ms、内存上限为 128 MB；网络等待不计入 CPU。Web Crypto 的 PBKDF2 deriveBits 受支持，Cloudflare 明确建议 CPU 密集型密码运算使用 Web Crypto；Node.js crypto.argon2/argon2Sync 在 Workers 不受支持。
-- 密码存储安全基线：OWASP 当前推荐 Argon2id 至少 19 MiB、t=2、p=1；scrypt N=2^17/r=8/p=1；PBKDF2-HMAC-SHA256 600,000 次作为 FIPS 需求下的推荐基线。scrypt 该参数约需 128 MiB，已等于 Workers Free 内存上限，无法为运行时留出安全余量。
-- 影响：不能只凭本地 benchmark 冻结生产密码哈希算法；未完成目标 Workers Free 的 CPU/内存验证前，不实现/开放真实密码登录。
-- 当前结论：候选算法的本地/CI 正确性验证已通过一轮完整 POC（Run `50256841536`：native tests、Wasm Clippy/build、依赖审计、PBKDF2 Web Crypto reference vector）；不降低 OWASP 参数换取 10 ms。真实 Workers Free CPU/内存数据仍未取得，不能据此冻结生产算法。优先继续验证 Web Crypto PBKDF2 与 Rust/Wasm Argon2id。
-- 可继续工作：现有 poc/auth-benchmark 已包含 Argon2id/scrypt Rust-Wasm 与 PBKDF2 Web Crypto 候选、合成向量和 CI；可继续完善 Auth/RBAC Spec、账号模型、登录/会话接口设计和不依赖真实 KDF 的测试。
-- 方案 A：使用现有 poc/auth-benchmark 执行 Wrangler remote development；仅通过本地代理访问临时 Cloudflare Preview 执行环境，不创建持久化部署/公开 URL，使用合成口令测量候选算法 p50/p95、CPU 超限和内存；需要单独授权该 commit 的远程执行。
-- 方案 B：若 Free 资源不满足，评估 Workers 付费资源成本和限额（需要用户明确预算/付费决策）。
+- **最新官方资源约束（Cloudflare Limits，最后更新 2026-12-22）：** Workers Free 每次 HTTP 请求 CPU 上限为 10 ms、每个 isolate 内存 128 MB；网络等待不计入 CPU。Cloudflare 页面说明平均 Worker 约 2.2 ms，但执行认证、SSR 或大型 payload 解析的较重工作通常可达 10–20 ms。该数据是平台背景，不是本项目 KDF 的实测结论；它说明不能假定 600k PBKDF2 或 Argon2id 一定适合 Free CPU budget。
+- 密码存储安全基线：OWASP 当前推荐 Argon2id 至少 19 MiB、t=2、p=1；scrypt N=2^17/r=8/p=1；PBKDF2-HMAC-SHA256 600,000 次作为 FIPS 需求下的推荐配置。scrypt 该参数理论工作内存约 128 MiB，已达到 Workers Free isolate 限额，尚未计入 JavaScript heap、Wasm runtime 和业务对象；不能假定有可用余量。
+- 影响：不能只凭本地 benchmark、Wasm build 或墙钟耗时冻结生产密码哈希算法；真实目标 Workers Free CPU、并发、错误率和内存证据完成前，生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer 必须保持 fail-closed。
+- 当前结论：候选算法本地/CI 正确性曾通过 Run `50256841536`（native tests、Wasm Clippy/build、依赖审计、PBKDF2 Web Crypto reference vector）；正式业务 Worker 仍以 `WorkerKdfGate` 阻断真实凭据操作。**尚无 Cloudflare 远程 CPU/内存/并发测量数据，生产算法未选型。**
+- 可继续工作：现有 `poc/auth-benchmark` 已包含 Argon2id/scrypt Rust-Wasm 与 PBKDF2 Web Crypto 候选、合成参考向量、独立路由和本地/CI；继续完善认证接口、RBAC、登录限流、会话、审计和不依赖真实 KDF 的测试。
+- 方案 A：经 commit 级授权，使用现有 Wrangler Remote Dev 对三个候选分别执行冷启动与热请求、并发 1/2/5/10；仅通过本地 `127.0.0.1` 代理发送硬编码合成输入。当前 `poc/auth-benchmark/wrangler.toml` 仅有 `name/main/compatibility_date/workers_dev/preview_urls` 五个根配置项，没有 bindings 或 TOML sections；Workflow 现在将任何新增 section 或未知配置 fail closed。
+- 方案 B：若 Free 资源不满足，评估 Workers Paid 的 CPU limit/成本及可能的实际运行费用；必须有用户明确预算/付费决策。
 - 方案 C：评估外部 OIDC/Auth Provider 或不同运行环境；比较员工登录体验、用户数上限、成本、数据控制和维护负担。
-- 推荐：先准备 A 的隔离 benchmark；实际部署前向用户申请一次明确授权。A 失败后优先比较 C 与 B，不降低算法安全参数。
-- 用户决策：尚未需要；仅在 benchmark 失败并完成成本/能力比较后提出。
+- 测量门槛：Cloudflare Analytics 至少要关联本次 benchmark Worker 和 commit，记录 CPU P50/P95/P99、wall P50/P95/P99、最大 CPU、错误 outcome 及实际返回的 memoryUsageBytes/wasmMemoryBytes；CPU P95 目标不超过 7 ms，保留 30% 余量。任何 exceededCpu、exceededMemory、Error 1102、请求取消或无法关联的 Analytics 记录均不通过。若内存字段缺失，明确记“峰值未测量”，不能声称通过。
+- 观测口径：Workers Logs 提供 `$workers.cpuTimeMs`、`$workers.wallTimeMs` 和 `$workers.outcome`；CPU 和 wall durations 会向下取整到整数毫秒，小于 1 ms 的 CPU 可显示为 0。CPU 不含 I/O wait；Worker JSON 中的 wall time 不可代替 CPU time。Logs/Analytics 聚合值需与脚本报告分开保存。
+- 推荐：先准备 A 的隔离 benchmark；仅在用户对具体当前 commit 授权并由仓库所有者手动触发后执行。A 失败后优先比较 C 与 B，不降低密码安全参数。
+- 用户决策：尚不需要在当前代码工作中暂停；真实远程 KDF 执行仍需要针对准确 commit 的单次明确授权。只有 A 失败并完成 C/B 成本能力比较后再提交环境/费用决策。
+
+官方参考：
+- Cloudflare Workers Limits（10 ms CPU、128 MB memory、典型较重 auth/SSR 10–20 ms）：https://developers.cloudflare.com/workers/platform/limits/
+- Cloudflare Workers Logs（CPU/wall/outcome 字段、毫秒取整、7 天保留）：https://developers.cloudflare.com/workers/observability/logs/workers-logs/
+- Cloudflare Metrics and Analytics（CPU / Wall P50/P90/P99）：https://developers.cloudflare.com/workers/observability/metrics-and-analytics/
+- OWASP Password Storage Cheat Sheet：https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 
 
 ### BLK-002：Cloudflare 构建触发策略（已解决）
@@ -170,19 +178,23 @@
 
 - 等级：B0（远程执行授权门禁）/ B1（验证路径）
 - 阶段：P0-B
-- 现状：benchmark Worker 配置为 `workers_dev=false`、`preview_urls=false`，且无 D1 binding。它不会提供稳定公网入口，因此 CI Wasm 构建不能测量 Workers 实际 CPU/内存。
-- Cloudflare 官方文档说明 `wrangler dev --remote` 会把代码上传到 Cloudflare 临时 Preview 环境，并在远端执行；这与持久化生产部署不同，但仍属于远程执行，需要用户对指定 commit 明确授权。
-- 方案 A：经授权使用 `wrangler dev --remote`，只执行硬编码合成向量，不绑定 D1；验证该模式在当前 workers_dev/preview_urls 关闭配置下是否可用，并从平台侧采集 CPU/内存数据。
-- 方案 B：临时启用专用 benchmark Worker 的 workers.dev URL，增加高熵访问密钥、限流和部署后关闭流程；会产生短期公网可达面，不推荐作为首选。
-- 方案 C：暂缓真实 Workers 资源验证，仅保留本地/CI 正确性与 Wasm 兼容结论；不据此选择生产 KDF。
-- 推荐：A；若当前配置不允许 remote dev 在不启用稳定公网 URL 的情况下运行，再评估 B；C 仅作为临时延后，不代表 KDF 已通过。
-- 影响：KDF 生产选型保持 Blocked；任务领域、账号 Spec、数据模型和统计工作继续。
-- 用户决策：到实际远程运行前，提供指定 commit、执行方式、数据绑定（无）、公网暴露情况和回滚方式，请求一次明确授权。
+- 当前 benchmark Wrangler 配置已核实：`poc/auth-benchmark/wrangler.toml` 仅声明 `name`、`main`、`compatibility_date`、`workers_dev=false`、`preview_urls=false`；没有任何 TOML table、D1/KV/R2/DO/Service binding 或持久化业务资源。
+- Workflow 的远程验证前置步骤已加强：只允许这五个根 key；任何 table section、未知配置键或资源 binding 均 fail closed。这样可防止未来修改 benchmark 配置时悄悄引入远程资源。
+- Cloudflare 官方 Local Development 文档明确：`wrangler dev --remote` 将 Worker 上传到临时 Cloudflare 环境，代码在 Cloudflare 基础设施执行；Remote Dev 下已声明的 bindings 会连接远程资源，不能使用本地模拟。因此即使当前配置零 binding，仍然是远程代码执行，不能描述为“本地测试”或“没有远程资源接触”。
+- `workers_dev=false` 关闭稳定 workers.dev route；`preview_urls=false` 关闭 Version URLs。Cloudflare 文档明确 Version URL 不是隔离 Preview，它用已上传版本的现有配置和资源，并可公开访问；当前流程不执行 `wrangler versions upload` / `wrangler deploy`，不使用 Version URL。
+- Remote Dev Workflow 仅从本地 `127.0.0.1:8787` 代理请求三个合成算法端点，且逐算法停止临时 Wrangler 进程。不得复制/分享临时远程 URL；若命令输出暴露该 URL，CI 失败日志在对外引用前须脱敏。不得新增任何 bindings。
+- 方案 A：继续采用 commit 级授权的 Wrangler Remote Dev，使用现有五项零 binding 配置、合成测试向量、本地 localhost proxy；采集 Cloudflare Analytics CPU/wall quantiles、max CPU、memory 字段（仅在实际返回时记录）和 outcome。
+- 方案 B：临时创建专用 benchmark Worker 并通过公开 workers.dev URL 访问，需配置高熵访问密钥、限流和清理流程；产生公网暴露风险，不推荐。
+- 方案 C：暂缓真实 Workers 资源验证，只保留本地/CI正确性与 Wasm 兼容结论；不能据此选择生产 KDF。
+- 推荐：A；如果平台策略不允许在当前配置下 Remote Dev 或无法确认临时执行环境的暴露边界，停止并重新评估，不得切换到 B。C 仅代表延期。
+- 影响：KDF 生产选型保持 Blocked；任务领域、账号 Spec、数据模型、统计、组织和本地测试继续推进。
+- 用户决策：2026-12-18 曾确认一次性合成 benchmark 的 Remote Dev 执行方向，但未实际启动。当前代码 SHA 已变化，执行前仍需在 GitHub Actions 选择并核对准确 main commit；若授权范围不能覆盖该 SHA，则先取得该 commit 的单次明确授权。
 
 参考：
-- https://developers.cloudflare.com/workers/local-development/（Wrangler remote development）
-- https://developers.cloudflare.com/workers/configuration/routing/workers-dev/（workers.dev 是公开 URL）
-- https://developers.cloudflare.com/changelog/post/2025-09-17-update-preview-url-setting/（Preview URL 显式启用）
+- https://developers.cloudflare.com/workers/local-development/（Remote Dev 上传代码并使用远程 bindings）
+- https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/（Version URL 使用已有资源配置，不是隔离 Preview）
+- https://developers.cloudflare.com/workers/configuration/routing/workers-dev/（workers.dev route）
+- https://developers.cloudflare.com/workers/platform/limits/（Workers Free CPU/memory limits）
 
 
 ### BLK-015：任务通知事件、收件人隔离与已读闭环（API/UI 与双 Session 浏览器 E2E 已通过）
