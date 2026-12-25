@@ -6,8 +6,8 @@ use topcoat::{
     context::Cx,
     cookie::RouterBuilderCookieExt,
     router::{
-        BodyLimit, OriginPolicy, Router, RouterBuilderDiscoverExt, StatusCode, content::Json,
-        module_router, page, route,
+        BodyLimit, OriginLayer, OriginPolicy, Router, RouterBuilderDiscoverExt, StatusCode,
+        content::Json, module_router, page, route,
     },
     runtime::RouterBuilderRuntimeExt,
     session::{RouterBuilderSessionExt, SessionConfig},
@@ -99,12 +99,15 @@ pub fn router(assets: AssetConfig) -> Router {
         .layer(BodyLimit::max(8 * 1024).at("/api/auth"))
         .layer(BodyLimit::max(8 * 1024).at("/api/admin/users"))
         .layer(BodyLimit::max(8 * 1024).at("/api/manager/users"))
-        .origin_policy(OriginPolicy::new())
-        .layer(crate::security_headers::SecurityHeaders)
+        // 内置 OriginPolicy 在所有应用 Layer 前拒绝请求；改为等价 OriginLayer，
+        // 让最外层 SecurityHeaders 也能覆盖 Origin 拒绝响应。
+        .origin_policy(OriginPolicy::dangerous_disable())
+        .layer(OriginLayer::new(OriginPolicy::new()))
         .cookies()
         .sessions(SessionConfig::default())
         .assets(assets)
         .runtime()
+        .layer(crate::security_headers::SecurityHeaders)
         .build()
 }
 
