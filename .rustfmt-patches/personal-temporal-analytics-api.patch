@@ -20,7 +20,7 @@ diff --git a/crates/task-worker/src/analytics_api.rs b/crates/task-worker/src/an
  use worker::{
      d1::D1Type,
      send::{IntoSendFuture, SendWrapper},
- }; 
+ };
  @@ -898,5 +898,280 @@
     Ok(response)
 }
