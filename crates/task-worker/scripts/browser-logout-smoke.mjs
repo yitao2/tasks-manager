@@ -47,6 +47,14 @@ function assertSecurityHeaders(headers, context) {
   }
 }
 
+function assertNoStore(headers, context) {
+  assert.equal(
+    headers["cache-control"],
+    "no-store",
+    `${context} 必须返回且只返回 Cache-Control: no-store`,
+  );
+}
+
 const browser = await chromium.launch({
   headless: true,
   args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
@@ -67,6 +75,7 @@ try {
   });
   assert.equal(response?.status(), 200, "管理员账号页面必须正常打开");
   assertSecurityHeaders(response.headers(), "管理员 SSR 页面");
+  assertNoStore(response.headers(), "管理员 SSR 页面");
   const cssAssetUrl = await page.locator('link[rel="stylesheet"]').first().getAttribute("href");
   assert.ok(cssAssetUrl, "SSR 页面必须引用 CSS 静态资源");
   const cssAssetResponse = await page.request.get(new URL(cssAssetUrl, baseUrl).href);
@@ -77,6 +86,92 @@ try {
   );
   assert.equal(missingRouteResponse.status(), 404, "未知路由必须返回 404");
   assertSecurityHeaders(missingRouteResponse.headers(), "404 路由响应");
+  assertNoStore(missingRouteResponse.headers(), "404 路由响应");
+
+  const sessionStatusResponse = await page.request.get(
+    new URL("/api/auth/session", baseUrl).href,
+  );
+  assert.equal(sessionStatusResponse.status(), 200, "有效 Session 必须可读取当前状态");
+  assertNoStore(sessionStatusResponse.headers(), "认证 Session API");
+
+  // 同源请求必须正常进入路由；无 Origin/Fetch Metadata 的非浏览器请求遵循 Topcoat 默认策略。
+  const sameOriginLoginStatus = await page.evaluate(async () => {
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    return response.status;
+  });
+  assert.notEqual(sameOriginLoginStatus, 403, "同源 POST 不得被 OriginPolicy 拒绝");
+
+  const nonBrowserLoginResponse = await page.request.post(
+    new URL("/api/auth/login", baseUrl).href,
+    { data: "{}", headers: { "content-type": "application/json" } },
+  );
+  assert.notEqual(nonBrowserLoginResponse.status(), 403,
+    "缺少 Origin/Fetch Metadata 的非浏览器请求应遵循 Topcoat 默认策略");
+
+  const crossSiteLoginResponse = await page.request.post(
+    new URL("/api/auth/login", baseUrl).href,
+    {
+      data: "{}",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://attacker.example",
+        "sec-fetch-site": "cross-site",
+      },
+    },
+  );
+  assert.equal(crossSiteLoginResponse.status(), 403,
+    "跨站登录 POST 必须在身份验证前由 OriginPolicy 拒绝");
+  assertNoStore(crossSiteLoginResponse.headers(), "跨站登录拒绝响应");
+
+  // 身份/账号路由的 8 KiB 上限必须返回 413，普通业务 API 不受此窄范围限制。
+  const oversizedIdentityBody = JSON.stringify({ padding: "x".repeat(9 * 1024) });
+  const oversizedIdentityResults = await page.evaluate(async (body) => {
+    const paths = ["/api/auth/login", "/api/admin/users", "/api/manager/users"];
+    return Promise.all(paths.map(async (path) => {
+      const response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+      return { path, status: response.status };
+    }));
+  }, oversizedIdentityBody);
+  for (const result of oversizedIdentityResults) {
+    assert.equal(result.status, 413,
+      `${result.path} 超过 8 KiB 必须返回 413`);
+  }
+
+  const withinLimitPrefix = '{"username":"","password":"","padding":"';
+  const withinLimitSuffix = '"}';
+  const withinLimitBody = withinLimitPrefix
+    + "x".repeat(8 * 1024 - withinLimitPrefix.length - withinLimitSuffix.length)
+    + withinLimitSuffix;
+  assert.equal(withinLimitBody.length, 8 * 1024,
+    "8 KiB 边界请求必须按字节精确构造");
+  const withinLimitResponse = await page.request.post(
+    new URL("/api/auth/login", baseUrl).href,
+    { data: withinLimitBody, headers: { "content-type": "application/json" } },
+  );
+  assert.notEqual(withinLimitResponse.status(), 413,
+    "请求体恰好 8 KiB 时不得被识别为超限");
+
+  const oversizedBusinessResponse = await page.request.post(
+    new URL("/api/work-logs/query", baseUrl).href,
+    {
+      data: JSON.stringify({
+        before_id: null,
+        limit: 1,
+        padding: "x".repeat(9 * 1024),
+      }),
+      headers: { "content-type": "application/json" },
+    },
+  );
+  assert.notEqual(oversizedBusinessResponse.status(), 413,
+    "8 KiB 身份路由限制不得误伤普通业务 API");
   await page.locator("#logout-button").waitFor({ state: "visible" });
   assert.equal(
     (await page.locator("#logout-button").innerText()).trim(),
@@ -143,6 +238,21 @@ try {
     state: "visible",
   });
 
+  const crossSiteProfilePatch = await page.request.patch(
+    new URL(`/api/admin/users/${profileUserId}`, baseUrl).href,
+    {
+      data: JSON.stringify({ display_name: profileDisplayName }),
+      headers: {
+        "content-type": "application/json",
+        origin: "https://attacker.example",
+        "sec-fetch-site": "cross-site",
+      },
+    },
+  );
+  assert.equal(crossSiteProfilePatch.status(), 403,
+    "跨站账号资料 PATCH 必须被 OriginPolicy 拒绝");
+  assertNoStore(crossSiteProfilePatch.headers(), "跨站账号资料 PATCH 拒绝响应");
+
   // 管理员账号详情必须返回完整组织关系，但不得暴露凭据、认证版本或 Session。
   const [adminDetailResponse] = await Promise.all([
     page.waitForResponse((response) =>
@@ -151,6 +261,7 @@ try {
     profileRow().getByRole("button", { name: "查看详情" }).click(),
   ]);
   assert.equal(adminDetailResponse.status(), 200, "管理员详情 API 必须成功");
+  assertNoStore(adminDetailResponse.headers(), "管理员账号详情 API");
   const adminDetailBody = await adminDetailResponse.json();
   assert.equal(adminDetailBody.ok, true);
   assert.equal(adminDetailBody.user.username, profileUsername);
@@ -304,7 +415,7 @@ try {
         status: response.status,
         body: await response.json(),
         securityHeaders: Object.fromEntries(
-          [...["x-content-type-options","referrer-policy","x-frame-options","permissions-policy","cross-origin-opener-policy","cross-origin-resource-policy"]].map((name) => [name, response.headers.get(name)]),
+          [...["x-content-type-options","referrer-policy","x-frame-options","permissions-policy","cross-origin-opener-policy","cross-origin-resource-policy","cache-control"]].map((name) => [name, response.headers.get(name)]),
         ),
       };
     });
@@ -312,6 +423,7 @@ try {
       "普通成员不能读取系统管理员设置和运行状态");
     assert.equal(unauthorizedSettingsRead.body.error, "permission_denied");
     assertSecurityHeaders(unauthorizedSettingsRead.securityHeaders, "API 403 响应");
+    assertNoStore(unauthorizedSettingsRead.securityHeaders, "API 403 响应");
 
     const unauthorizedProfileUpdate = await memberPage.evaluate(async (userId) => {
       const response = await fetch(`/api/admin/users/${userId}`, {
