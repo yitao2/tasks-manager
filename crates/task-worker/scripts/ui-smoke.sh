@@ -1108,10 +1108,15 @@ npx wrangler d1 execute DB --local --persist-to "$state_dir" \
     (SELECT COUNT(*) FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND e.event_type='task.created') AS assigned_event_count,
     (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.created') AS assigned_audit_count,
     (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND n.recipient_id=940000004 AND n.notification_type='task_assigned') AS assigned_notification_count,
-    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND version=5 AND progress=56 AND status='blocked') AS edited_task_count,
+    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND version=6 AND progress=56 AND status='in_progress') AS edited_task_count,
     (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.updated' AND json_extract(a.metadata_json, '$.fields') IS NOT NULL) AS edit_audit_count,
     (SELECT COUNT(*) FROM task_events WHERE task_id=${assigned_task_id} AND actor_id=910000002 AND event_type='task.progress_updated') AS collaborator_progress_event_count,
     (SELECT COUNT(*) FROM task_events WHERE task_id=${assigned_task_id} AND actor_id=910000002 AND event_type='task.blocked') AS collaborator_status_event_count,
+    (SELECT COUNT(*) FROM task_events WHERE task_id=${self_task_id} AND event_type='task.completed_first') AS lifecycle_completed_first_count,
+    (SELECT COUNT(*) FROM task_events WHERE task_id=${self_task_id} AND event_type='task.completed_again') AS lifecycle_completed_again_count,
+    (SELECT COUNT(*) FROM task_events WHERE task_id=${self_task_id} AND event_type='task.reopened') AS lifecycle_reopened_count,
+    (SELECT COUNT(*) FROM task_events WHERE task_id=${assigned_task_id} AND event_type='task.unblocked') AS lifecycle_unblocked_count,
+    (SELECT COUNT(*) FROM tasks WHERE id=${self_task_id} AND status='done' AND progress=100 AND version=6) AS lifecycle_final_task_count,
     (SELECT COUNT(*) FROM task_collaborators WHERE task_id = ${assigned_task_id}) AS collaborator_count,
     (SELECT COUNT(*) FROM audit_logs a WHERE a.target_type='task' AND a.target_id=${assigned_task_id} AND a.action='task.updated' AND json_extract(a.metadata_json, '$.operation') IN ('collaborator.add_or_role_updated','collaborator.removed')) AS collaborator_audit_count" \
   --json > "$state_dir/task-creation-d1.json"
@@ -1136,6 +1141,11 @@ const expected = {
   edit_audit_count: 1,
   collaborator_progress_event_count: 1,
   collaborator_status_event_count: 1,
+  lifecycle_completed_first_count: 1,
+  lifecycle_completed_again_count: 1,
+  lifecycle_reopened_count: 1,
+  lifecycle_unblocked_count: 1,
+  lifecycle_final_task_count: 1,
   collaborator_count: 0,
   collaborator_audit_count: 3,
 };
