@@ -1,4 +1,5 @@
 diff --git a/crates/task-worker/src/account_archive_repository.rs b/crates/task-worker/src/account_archive_repository.rs
+index 900520de5c75aae144ffa008e64ac89e630a62b7..0000000000000000000000000000000000000000 100644
 --- a/crates/task-worker/src/account_archive_repository.rs
 +++ b/crates/task-worker/src/account_archive_repository.rs
 @@ -1,1 +1,2 @@
