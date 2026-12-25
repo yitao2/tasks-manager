@@ -222,3 +222,11 @@
 
 - 首轮 Worker Run `51718471441` 在 step 23 的 Node 临时 env 文件构造处失败：新加入 `missingEnvPath` / `shortEnvPath`，但 heredoc 命令没有传入这两个参数。错误为 `ERR_INVALID_ARG_TYPE: path argument ... Received undefined`，发生在新 Worker 启动前，未执行两种配置请求。
 - 修复提交 `4b3dca6e72a574f760f6ec74f408651e0bf343b5` 补齐 Node 命令行参数并断言所有临时路径非空。Product Worker Run `51719465117` 正在重新执行完整验收。项目项保持未关闭。
+
+
+## 2026-12-25 动态 API no-store 与安全响应头统一错误矩阵（待 CI）
+
+- 在 Bootstrap/登录 HTTP smoke 后增加动态响应验收：匿名 Session 查询、匿名管理员目录、匿名任务详情应返回 401；跨站通知写入应返回 403；同源但未认证的通知写入应返回 401。
+- 上述每个动态错误响应均要求精确 Cache-Control: no-store、六项安全响应头、无 Set-Cookie，且不得回显 Bootstrap Secret、登录限流 Secret 或合成密码。
+- 本矩阵只访问 127.0.0.1 Wrangler local Worker，使用隔离 D1 和合成输入，不触发远程 Cloudflare 操作。
+- 只有最新 Product Worker Run 对相同代码 SHA 全量成功后才关闭；当前状态为待 CI。

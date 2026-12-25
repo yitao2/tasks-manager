@@ -101,6 +101,67 @@ async function checkLoginSourceBucket(username, forwardedFor) {
 await checkLoginSourceBucket("rate-limit-http-user-a", "203.0.113.11");
 await checkLoginSourceBucket("rate-limit-http-user-b", "203.0.113.12");
 
+const protectedResponseHeaders = [
+  ["x-content-type-options", "nosniff"],
+  ["referrer-policy", "strict-origin-when-cross-origin"],
+  ["x-frame-options", "DENY"],
+  ["permissions-policy", "camera=(), microphone=(), geolocation=()"],
+  ["cross-origin-opener-policy", "same-origin"],
+  ["cross-origin-resource-policy", "same-origin"],
+];
+
+async function checkDynamicSecurityResponse(label, path, options, expectedStatus) {
+  const response = await fetch(new URL(path, baseUrl), {
+    ...options,
+    redirect: "manual",
+  });
+  const raw = await response.text();
+
+  assert.equal(response.status, expectedStatus, label + " HTTP 状态不符合预期");
+  assert.equal(response.headers.get("cache-control"), "no-store",
+    label + " 必须只有一个规范化 no-store Cache-Control");
+  for (const [name, value] of protectedResponseHeaders) {
+    assert.equal(response.headers.get(name), value,
+      label + " 必须返回 " + name + ": " + value);
+  }
+  assert.equal(response.headers.get("set-cookie"), null,
+    label + " 不得意外签发或清理 Session Cookie");
+  assert.ok(!raw.includes(secrets.bootstrap), label + " 不得泄露 Bootstrap Secret");
+  assert.ok(!raw.includes(secrets.rate_limit), label + " 不得泄露登录限流 Secret");
+  assert.ok(!raw.includes(syntheticPassword), label + " 不得泄露测试密码");
+}
+
+await checkDynamicSecurityResponse("匿名 Session 查询", "/api/auth/session", {}, 401);
+await checkDynamicSecurityResponse("匿名管理员目录", "/api/admin/users?limit=1", {}, 401);
+await checkDynamicSecurityResponse("匿名任务详情", "/api/tasks/1", {}, 401);
+await checkDynamicSecurityResponse(
+  "跨站通知写入",
+  "/api/notifications/read",
+  {
+    method: "POST",
+    headers: {
+      "origin": "https://attacker.invalid",
+      "sec-fetch-site": "cross-site",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ notification_id: 1 }),
+  },
+  403,
+);
+await checkDynamicSecurityResponse(
+  "同源但未认证的通知写入",
+  "/api/notifications/read",
+  {
+    method: "POST",
+    headers: {
+      "origin": baseUrl.origin,
+      "sec-fetch-site": "same-origin",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ notification_id: 1 }),
+  },
+  401,
+);
 process.stdout.write(
   "Bootstrap Header HMAC matrix and trusted CF-Connecting-IP/X-Forwarded-For isolation smoke passed.\n",
 );

@@ -1450,3 +1450,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - `51718471441` 在第 23 步的本地测试夹具创建阶段失败，不涉及产品 API 逻辑；`Node fs.writeFileSync` 因临时 env 文件路径参数没有传入而抛出 `ERR_INVALID_ARG_TYPE`。
 - 提交 `4b3dca6` 已补齐两个参数并加入非空断言；新 Worker Run `51719465117` 全量复验中。限流 Secret 缺失/过短两个 HTTP 项仍未关闭。
+
+
+## 2026-12-25 动态 API 错误响应 no-store 验收增补
+
+- 在现有 Bootstrap HMAC 与限流配置 HTTP 矩阵之外，增加五类动态 401/403 响应的统一安全头验收；覆盖匿名认证、管理员目录、任务详情、跨站写入和同源未认证写入。
+- 验收要求精确单一 no-store、安全响应头完整、无 Cookie 签发/清理及无临时 Secret/密码回显。该项当前待对应 SHA 的 Product Worker 全量 CI。

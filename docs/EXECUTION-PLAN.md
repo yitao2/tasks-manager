@@ -1685,3 +1685,10 @@ Commit message：
 - 该失败发生在启动新增的 missing/short-key Worker 前，两个配置场景的 HTTP 请求与 D1 snapshot 断言均未执行；不是正式限流 API 的 503/存储逻辑失败。此前 step 21 artifact build、step 22 本地 D1 restore 均通过。
 - 修复提交 `4b3dca6e72a574f760f6ec74f408651e0bf343b5` 将两个临时 env 文件路径传入 Node heredoc，并增加每个路径非空校验。新的 Product Worker Run `51719465117` 正在从 Rustfmt/Wasm 重新执行完整流水线。
 - 相关认证台账项继续保持待测；只有新 SHA 的第 23 步和后续全量 D1/migration ledger 成功后关闭。
+
+
+## 2026-12-25 动态认证/授权错误响应安全矩阵补充
+
+- 已将动态 API 的 401/403 错误响应纳入 HTTP smoke：Session、管理员目录、任务详情、跨站通知写入及同源未认证通知写入。
+- 逐项断言 Cache-Control 精确为 no-store、六项安全响应头各有正确值、无 Set-Cookie，并检查响应不含临时 Secret 或合成密码。
+- 该项不依赖 KDF、业务时区、归档或 Session 轮换决策；等待本次提交对应的 Product Worker 完整 CI 复验。
