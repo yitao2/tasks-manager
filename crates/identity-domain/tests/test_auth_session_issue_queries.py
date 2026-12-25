@@ -53,7 +53,7 @@ class AuthSessionIssueQueryTests(unittest.TestCase):
         expected_auth_version,
         created_at=200,
         expires_at=800,
-        max_lifetime_seconds=600,
+        max_lifetime_ms=600,
     ):
         inserted = self.db.execute(
             read_query("auth_session_issue_insert.sql"),
@@ -63,7 +63,7 @@ class AuthSessionIssueQueryTests(unittest.TestCase):
                 created_at,
                 user_id,
                 expected_auth_version,
-                max_lifetime_seconds,
+                max_lifetime_ms,
             ),
         ).rowcount
         audited = self.db.execute(
@@ -155,11 +155,58 @@ class AuthSessionIssueQueryTests(unittest.TestCase):
                         4,
                         created_at=created_at,
                         expires_at=expires_at,
-                        max_lifetime_seconds=max_lifetime,
+                        max_lifetime_ms=max_lifetime,
                     ),
                     (0, 0),
                 )
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 0)
+
+    def test_fixed_thirty_day_lifetime_accepts_boundary_and_rejects_one_millisecond_over(self):
+        thirty_days_ms = 30 * 24 * 60 * 60 * 1_000
+        created_at = 1_700_000_000_000
+
+        with self.db:
+            self.assertEqual(
+                self._issue_session(
+                    1,
+                    bytes([14]) * 32,
+                    4,
+                    created_at=created_at,
+                    expires_at=created_at + thirty_days_ms,
+                    max_lifetime_ms=thirty_days_ms,
+                ),
+                (1, 1),
+            )
+
+        stored_expiry = self.db.execute(
+            "SELECT expires_at FROM sessions WHERE token_hash = ?",
+            (bytes([14]) * 32,),
+        ).fetchone()[0]
+        self.assertEqual(stored_expiry, created_at + thirty_days_ms)
+
+        with self.db:
+            self.assertEqual(
+                self._issue_session(
+                    1,
+                    bytes([15]) * 32,
+                    4,
+                    created_at=created_at,
+                    expires_at=created_at + thirty_days_ms + 1,
+                    max_lifetime_ms=thirty_days_ms,
+                ),
+                (0, 0),
+            )
+
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM audit_logs WHERE action = 'session.created'"
+            ).fetchone()[0],
+            1,
+        )
 
     def test_duplicate_token_hash_cannot_create_a_second_session_or_audit(self):
         token_hash = bytes([11]) * 32

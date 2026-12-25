@@ -27,6 +27,25 @@ if ! grep -Fq '.layer(crate::security_headers::SecurityHeaders)' "$worker_router
   exit 1
 fi
 
+# Session V1 必须让浏览器 Cookie 与 D1 记录使用相同的固定 30 天绝对期限。
+worker_identity_repository="$(dirname "$0")/../src/identity_repository.rs"
+if ! grep -Fq '.lifetime(std::time::Duration::from_secs(30 * 24 * 60 * 60))' "$worker_router"; then
+  echo "Topcoat Session Cookie lifetime must be explicitly fixed at 30 days." >&2
+  exit 1
+fi
+if ! grep -Fq 'SESSION_MAX_LIFETIME_MS: i64 = 30 * 24 * 60 * 60 * 1_000;' "$worker_identity_repository"; then
+  echo "D1 Session persistence must enforce the same 30-day maximum lifetime." >&2
+  exit 1
+fi
+if grep -REq 'session::(refresh|rotate)[[:space:]]*\\(' "$(dirname "$0")/../src"; then
+  echo "V1 Session must not implement sliding refresh or in-place rotation." >&2
+  exit 1
+fi
+if grep -REq 'UPDATE[[:space:]]+sessions[[:space:]]+SET[^;]*expires_at' "$(dirname "$0")/../src"; then
+  echo "Ordinary Worker requests must not extend a Session expiry in place." >&2
+  exit 1
+fi
+
 headers_asset_file=".topcoat-cloudflare/dist/public/_headers"
 if [[ ! -s "$headers_asset_file" ]]; then
   echo "Static asset security headers were not copied into the deployed Assets directory: $headers_asset_file" >&2
