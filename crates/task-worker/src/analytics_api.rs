@@ -1064,6 +1064,7 @@ fn resolve_analytics_granularity(
 
 /// 查询个人逾期、完成计数、按时完成率和阻塞时长。
 ///
+/// 趋势支持按日、周、月聚合，周桶以周一为起始日。
 /// 统计 SQL 先限制到当前用户可见任务，再按统一上海业务时间窗口聚合。
 #[route(GET "/api/analytics/personal/time")]
 pub async fn personal_temporal_analytics(

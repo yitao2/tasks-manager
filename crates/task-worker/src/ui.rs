@@ -1035,6 +1035,7 @@ pub async fn admin_settings(cx: &Cx) -> Result<impl View> {
 }
 
 /// 个人、团队和项目统计分析页面。
+/// 页面同时提供日、周、月趋势粒度切换。
 /// 时间范围由页面控件驱动个人时间敏感统计 API。
 /// 团队与项目统计使用同一业务时间窗口及指标定义。
 #[page("/reports")]
