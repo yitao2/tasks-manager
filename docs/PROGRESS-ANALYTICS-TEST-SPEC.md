@@ -129,3 +129,14 @@
 4. 事件写入链路集成测试：真实创建、首次完成、重复完成、阻塞、解除阻塞均需检查事件是否持久化及时间戳一致。
 5. D1 索引/EXPLAIN 与真实规模、并发压力测试；记录查询耗时和扫描量预算。
 
+
+
+## 2026-12-25 最新增补：真实业务事件写入集成验收
+
+Worker 本地 D1 smoke 现在通过真实 API 请求执行以下序列，并在 D1 中逐项断言：
+1. 自主任务 Todo → InProgress → 进度 100 → Done，验证 `task.completed_first`。
+2. Done → InProgress（提供重新打开原因）→ Done，验证 `task.reopened` 与 `task.completed_again`。
+3. 已阻塞的团队任务由主管转为 InProgress，验证 `task.unblocked`。
+4. 验证最终自主任务仍为 Done、progress=100、version=6；团队任务解除阻塞后版本和状态同步更新。
+
+该测试已进入 `crates/task-worker/scripts/ui-smoke.sh`，当前状态为待新 SHA 的 Worker CI 执行并通过；不得将测试代码提交等同于测试结果。

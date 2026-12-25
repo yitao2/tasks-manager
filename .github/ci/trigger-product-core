@@ -31,3 +31,7 @@ source: 1f4dff4eaed1266f41c1e2c12f34bbc006d03e84
 
 ui-smoke-shell-quoting: exercise all temporal CSV unauthenticated paths without Bash background operator parsing
 source: 61915bbe89c4565a96f1f4e1a188db236cd79665
+
+
+analytics-event-lifecycle-domain-regression: run current main Rustfmt, tests and Clippy after lifecycle Worker smoke changes
+source: 1eb4c8cb406ac0d7f3ac2b09f3d6d733f86367a9

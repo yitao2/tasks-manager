@@ -66,3 +66,7 @@ source: 1f4dff4eaed1266f41c1e2c12f34bbc006d03e84
 
 ui-smoke-shell-quoting: run Bash syntax, local Wrangler SSR, authenticated temporal JSON/CSV endpoints, BOM/download browser smoke
 source: 61915bbe89c4565a96f1f4e1a188db236cd79665
+
+
+analytics-event-lifecycle-real-api-d1-smoke: exercise real Worker task APIs for first completion, reopen, repeated completion and unblock; assert persisted D1 event rows and final versions
+source: 7e006b1c870de9f3e613c097bf057e8ba5eaa351

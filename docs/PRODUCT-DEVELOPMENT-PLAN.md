@@ -1465,3 +1465,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - 针对 `/api/auth`、`/api/admin/users`、`/api/manager/users` 恢复 8192/8193 字节 HTTP 边界用例，并验证 `/api/notifications/read` 不受身份路由的局部 BodyLimit 影响。
 - 历史 Worker 通过记录仅支持当时 SHA，不作为当前提交验收证据；新增用例等待本次完整 Product Worker CI。
+
+
+## 2026-12-25 最新增补：真实任务生命周期事件 Worker smoke
+
+- 产品代码已在 main 增补真实 Worker API + 本地 D1 端到端链路：自主任务 Todo → InProgress → 首次 Done → 重新打开 → 再次 Done；主管解除另一任务的 Blocked。
+- D1 最终断言检查 `task.completed_first`、`task.completed_again`、`task.reopened`、`task.unblocked` 均各写入一次，并核对最终任务状态/版本/进度。此项不是 SQL fixture，而是实际请求 Worker API 后查询本地 D1。
+- 本 smoke 修改尚待最新 SHA 的 Product Worker 最终通过；如果失败，按失败日志修复，不得将“测试已加入”记作“测试已通过”。
+- Product Core 与 Worker 对上一产品 SHA `37234b2` 均已全量通过：Core #51765470170、Worker #51765470186。随后测试脚本新增的本轮提交必须重新验收。

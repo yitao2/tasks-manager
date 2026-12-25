@@ -1769,3 +1769,11 @@ Commit message：
 3. 继续账号归档、权限与认证前置门禁，不因统计功能完成而中断主计划。
 4. 继续 M5 操作手册、员工指南、FAQ/Runbook 和隔离 UAT 准备；在 KDF/部署审批门禁通过前，不发放真实员工账号、不部署生产。
 
+
+
+## 2026-12-25 最新增补：真实任务生命周期事件 Worker smoke
+
+- 产品代码已在 main 增补真实 Worker API + 本地 D1 端到端链路：自主任务 Todo → InProgress → 首次 Done → 重新打开 → 再次 Done；主管解除另一任务的 Blocked。
+- D1 最终断言检查 `task.completed_first`、`task.completed_again`、`task.reopened`、`task.unblocked` 均各写入一次，并核对最终任务状态/版本/进度。此项不是 SQL fixture，而是实际请求 Worker API 后查询本地 D1。
+- 本 smoke 修改尚待最新 SHA 的 Product Worker 最终通过；如果失败，按失败日志修复，不得将“测试已加入”记作“测试已通过”。
+- Product Core 与 Worker 对上一产品 SHA `37234b2` 均已全量通过：Core #51765470170、Worker #51765470186。随后测试脚本新增的本轮提交必须重新验收。
