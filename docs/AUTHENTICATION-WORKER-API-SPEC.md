@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态（2026-12-25）：登录/Session 查询与登出/改密/管理员重置/账号创建/首个管理员初始化 API 和对应页面已接线；生产 KDF 仍由 fail-closed 门禁阻止真实凭据操作。Core SQL 回归已通过，最新 Worker/Chromium/Origin/BodyLimit 验收正在执行
+> 状态（2026-12-25）：登录/Session 查询与登出/改密/管理员重置/账号创建/首个管理员初始化 API 和页面已接线；生产 KDF 仍由 fail-closed 门禁阻止真实凭据操作。Worker `51708573784` 曾在 Origin 403 响应的 Cache-Control 重复值断言失败，Rust 修复 `91722b9` 已通过 Rustfmt handoff，Core/Worker 复验仍在执行；最新 Worker `51709883348` 还增加 Bootstrap 缺失 Secret 的 HTTP fail-closed 检查。
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
@@ -21,9 +21,9 @@
 - 首个管理员初始化：`POST /api/auth/bootstrap` 与 `/setup` 页面已接入；Worker Secret `AUTH_BOOTSTRAP_TOKEN` 通过 HMAC Header 验证；只有 users 表为空才可原子创建 pending 首位管理员、global system_admin 和 account.created 审计。数据库出现任何用户后永久关闭。当前 KDF Gate 阻止凭据签发。
 - UI：`/login`、`/change-password`、`/setup`、账号创建表单、管理员账号重置按钮、一次性凭据显示/复制、Session 驱动导航和顶部主动改密入口已接线。
 - RBAC 约束：仅全局 system_admin 拥有当前开放的管理员重置权限。团队 `user:reset_password:team` 与 `user:disable:team` 目前只在权限字典注册，未授予任何团队角色，团队级 reset/disable 路由不开放。
-- Origin / cache：正式 Worker 用 `OriginLayer::new(OriginPolicy::new())` 执行 Topcoat 0.9.0 默认来源策略，并将 `SecurityHeaders` 放在最外层自定义 Layer；这是因为 Router 内置 OriginPolicy 在自定义 Layer 前短路，会让拒绝响应缺少安全响应头。未放宽 trusted origin，也不提供 Origin exemption。动态 HTML/API、404 和 Origin 拒绝响应要求 `Cache-Control: no-store`；完整浏览器矩阵等待当前 Worker Run 实测。
+- Origin / cache：正式 Worker 用 `OriginLayer::new(OriginPolicy::new())` 执行 Topcoat 0.9.0 默认来源策略，并将 `SecurityHeaders` 放在最外层自定义 Layer；未放宽 trusted origin，也不提供 Origin exemption。动态 HTML/API、404 和 Origin 拒绝响应要求 `Cache-Control: no-store`。错误分支曾使用 append 造成重复值，现已在 `91722b9` 改为 insert；静态 `/_topcoat/assets/*` 的六项安全头由 `public/_headers` 处理，Worker Layer 跳过该静态路径。最终浏览器矩阵等待最新 Worker Run。
 - 当前明确阻塞：生产 PasswordVerifier、PasswordHashGenerator 和 InitialCredentialIssuer 仍是 fail-closed `WorkerKdfGate`。BLK-001/013 的 Workers Free CPU/内存/并发证据和算法批准完成前，不得开放真实密码登录、初始凭据创建、改密或重置。
-- 完整测试状态：Product Core Run `51704561156` 已对 Rust 代码 SHA `81a19545b20ac53abb255012469fe75e7e3aaccc` 全量通过，146 项 D1/SQLite 回归通过（含 6 项 Bootstrap Repository 原子性/并发用例）。最新 Worker Run `51705461159` 对当前安全响应、8 KiB BodyLimit、Origin 请求矩阵和账号详情旧请求竞态测试继续执行；管理员详情权限撤销专项回归也已加入 Core/Worker。逐项结果见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
+- 完整测试状态：旧 Core/Worker 历史运行只作为对应旧 SHA 的证据。当前修复后的 Product Core Run `51709769069` 针对 Rust SHA `91722b9` 正在执行；最新 Worker Run `51709883348` 针对 smoke/trigger SHA `2d54acf` 已排队，覆盖 Origin Cache-Control 修复、跨站 POST/PATCH/DELETE、8 KiB BodyLimit、账号详情竞态及 Bootstrap 缺失 Secret 拒绝。以上测试未完成前不得将其标记通过。逐项结果见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
 
 本 Spec 定义的是 API 契约和当前实现边界。路由已注册不代表其密码路径可用，也不代表完整安全验收通过；不得把 KDF Gate、CI 旧 SHA 或静态 UI 当作真实员工认证。
 
