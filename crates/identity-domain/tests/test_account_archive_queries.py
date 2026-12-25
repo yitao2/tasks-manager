@@ -38,7 +38,7 @@ class AccountArchiveQueryTests(unittest.TestCase):
 
     def _seed_base(self):
         self._seed_user(1, "archive-admin", "active")
-        self._seed_user(2, "archive-target", "disabled", manager_id=1)
+        self._seed_user(2, "archive-target", "active", manager_id=1)
         self._seed_user(3, "archive-peer", "active")
 
         system_admin_role = self.connection.execute(
@@ -148,6 +148,10 @@ class AccountArchiveQueryTests(unittest.TestCase):
             VALUES (2, ?, 0, 10000, 100)
             """,
             (bytes([2]) * 32,),
+        )
+        # 先创建合法的历史成员关系和授权，再模拟账号已被管理员禁用。
+        self.connection.execute(
+            "UPDATE users SET status = 'disabled' WHERE id = 2"
         )
 
     def _run_archive_batch(self, actor_id=1, target_id=2, now=500, expected_auth_version=0):
