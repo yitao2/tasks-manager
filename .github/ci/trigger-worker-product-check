@@ -63,3 +63,6 @@ scope-time-analytics-ui: verify team/project temporal endpoints, reports renderi
 source: d59a62f0650a30aab3890cc579b7a6c0b9758e7b
 temporal-csv-current-main: worker wasm/clippy, D1 SQL migrations, SSR/browser smoke; verify UTF-8 BOM, audit and personal/team/project downloads
 source: 1f4dff4eaed1266f41c1e2c12f34bbc006d03e84
+
+ui-smoke-shell-quoting: run Bash syntax, local Wrangler SSR, authenticated temporal JSON/CSV endpoints, BOM/download browser smoke
+source: 61915bbe89c4565a96f1f4e1a188db236cd79665

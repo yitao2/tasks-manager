@@ -28,3 +28,6 @@ scope-time-analytics: verify team/project time metrics SQL, scope denial, Shangh
 source: d59a62f0650a30aab3890cc579b7a6c0b9758e7b
 temporal-csv-current-main: verify personal/team/project time CSV uses shared Shanghai date window and day/week/month trend; audit log; authenticated download buttons
 source: 1f4dff4eaed1266f41c1e2c12f34bbc006d03e84
+
+ui-smoke-shell-quoting: exercise all temporal CSV unauthenticated paths without Bash background operator parsing
+source: 61915bbe89c4565a96f1f4e1a188db236cd79665
