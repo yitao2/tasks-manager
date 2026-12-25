@@ -68,7 +68,7 @@ impl Layer for SecurityHeaders {
                         ("cross-origin-resource-policy", "same-origin"),
                         ("cache-control", "no-store"),
                     ] {
-                        headers.append(
+                        headers.insert(
                             HeaderName::from_static(name),
                             HeaderValue::from_static(value),
                         );
