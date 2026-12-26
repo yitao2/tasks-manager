@@ -138,3 +138,6 @@ source: c7328e9971821bac0014c7bc396f80170fe413d9
 
 analytics-blocked-interval-sql-aggregation: verify D1 aggregate DTO parsing, malformed event fail-closed behavior, Wasm build, local D1, SSR/Chromium and analytics API/CSV smoke
 source: a8cc0059817dffb6b06c958eb3932c6fbac45ce6
+
+analytics-blocked-interval-rustfmt: rerun Worker build and analytics smoke after rustfmt import correction
+source: b0689ad01690e3a6a253d0a7df4869117eef4de3
