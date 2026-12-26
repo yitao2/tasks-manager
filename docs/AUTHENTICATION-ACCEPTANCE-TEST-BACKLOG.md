@@ -173,7 +173,7 @@
 - [ ] 已登录用户访问 /login、pending 用户访问业务页、普通用户直接访问 /change-password 的导航行为。
 - [x] Origin/CSRF（HTTP 代表性矩阵）：Worker Chromium smoke 验证同源 POST 不被拒绝、无 Origin/Fetch Metadata 的非浏览器请求按默认策略进入路由；跨站登录 POST、账号资料 PATCH、项目成员 DELETE 均返回 403，拒绝响应通过 no-store 检查，并使用 `Sec-Fetch-Site: cross-site`。Product Worker Run `51713682995`（SHA `82f87958b7cf4bfe53d77cf7d11836cee839225a`）完整通过。其他敏感写路由仍受全局 `OriginPolicy::new()` 保护，但还未逐路由穷举。
 - [x] WebSocket Origin 握手：V1 不适用；产品主计划 1.3 明确排除 WebSocket/SSE 实时协作，当前正式 Worker 没有 WebSocket 路由。未来若产品范围加入 WebSocket，再补握手来源矩阵；当前 HTTP 写请求 Origin/CSRF 验收仍是必测。
-- [ ] OriginPolicy 的默认例外边界：无 Origin 且无 Fetch Metadata 的非浏览器请求按 Topcoat 默认策略允许；确认认证和授权仍 fail closed，不将此行为误记为“必须有 Origin”。
+- [x] OriginPolicy 的默认例外边界：无 Origin 且无 Fetch Metadata 的非浏览器 POST 按 Topcoat 默认策略进入路由；本地 Worker HTTP smoke 分别验证匿名 `401 unauthenticated`、普通成员 `403 permission_denied`、系统管理员 `503 password_kdf_unavailable`，说明默认例外不绕过 Session/RBAC/KDF Gate；三种响应均无 Cookie/凭据泄露，D1 不留下账号记录。Product Worker [#51956259000](https://github.com/yitao2/tasks-manager/actions/runs/51956259000) 对 SHA `812115be8c0585cbe9da412069f15f0aa7c0aa8b` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - [x] 动态响应 no-store 代表性矩阵：Worker local Wrangler/Chromium smoke 精确检查管理员 SSR 200、认证 Session API 200、404、Bootstrap 未授权、跨站登录拒绝、管理员账号详情，以及新增匿名 Session/管理员目录/任务详情 401、跨站通知写入 403、同源未认证通知写入 401；每项校验单一 `Cache-Control: no-store`、六项安全响应头、无 Cookie/Secret/合成密码回显。Product Worker Run `51727069526`（SHA `1b9b32d`）Step 24 通过。
 - [ ] 继续扩展 no-store 验收，覆盖所有一次性凭据/密码重置响应、每类动态页面/API 及 CDN 实际路径；真实初始凭据响应仍受 KDF Gate 阻断。
 - [ ] 页面无 SSR 私有数据泄露；错误响应不包含内部异常、SQL、密码、Token 或 KDF 参数。
@@ -374,3 +374,11 @@
 - Playwright 覆盖管理员创建 `member` 时团队可留空；`team_leader`、`team_supervisor`、`team_manager` 均要求团队；模拟成功创建后的 form reset + team change 后，角色恢复 `member` 且团队不再 required。
 - Product Worker #51954507518 对 SHA `b761d0f908d160fbe342e0d697d42968cd93d3c7` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - 只验收前端表单状态；未调用成功账号创建 API，真实初始凭据签发仍受 KDF Gate 阻断。
+
+
+## 2026-12-26 OriginPolicy 默认例外认证/授权边界通过
+
+- 使用本地合成管理员与普通成员 Session，向 `POST /api/admin/users` 发送完全不带 Origin 和 Fetch Metadata 的请求。
+- 匿名、普通成员、系统管理员分别得到 401、403、503 `password_kdf_unavailable`；证明无来源头例外只允许请求进入应用路由，不能绕过身份认证、RBAC 或 KDF Gate。
+- 所有响应均 `no-store`、无 Set-Cookie/凭据回显；请求前后 D1 均不存在测试账号。
+- Product Worker #51956259000 对 SHA `812115be8c0585cbe9da412069f15f0aa7c0aa8b` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。首次测试失败仅因测试夹具错误地拒绝了带 `=` 填充的 base64url Session Token，修正为现有 token 编码格式后重跑通过；产品代码未因该夹具错误修改。
