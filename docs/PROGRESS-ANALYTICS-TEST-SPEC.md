@@ -196,3 +196,10 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、全部 D1/SQLite analytics tests、索引查询计划断言及三档容量基准通过。
 - 优化后压力规模最慢 P95：metrics 239.1 ms、trends 91.05 ms、blocked reasons 5.67 ms、blocked events 353.48 ms；目标规模最慢 P95 分别约 63.35 / 34.24 / 1.88 / 108.18 ms。上述为本地 SQLite 耗时，不可代替 Cloudflare D1 rows_read/duration/CPU/队列指标。
 - Worker Run [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) success：0025/0026 fresh D1 migration、Wasm、SSR/Chromium、API/CSV 与 20/50/100 用户 × 5 API × 3 轮并发矩阵均通过。
+
+## 追加验收：migration 0027
+
+- 验证有效历史序列回填 closed/open intervals。
+- 验证首事件 unblocked、重复事件及时间倒序导致 migration fail closed。
+- 验证数据库触发器拒绝重复 blocked、无 open interval 的 unblocked，以及时间倒序事件。
+- 验证 personal/team/project 统计只读取窗口重叠的 closed intervals，并将 open interval 从窗口起点裁剪。

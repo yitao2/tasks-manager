@@ -298,3 +298,12 @@
 - JSON、CSV 新增 blocked_reason_breakdown/blocked_reason 行，个人/团队/项目报表增加阻塞原因表格。
 - SQLite 测试覆盖最新记录优先、空原因归类、跨 Team/Project Scope 拒绝和查询计划索引选择；Worker Chromium smoke 验证 JSON/CSV/UI。
 - Product Worker 当前仍需对这些新增查询和 UI 执行完整 D1/SSR/Chromium 验收。
+
+
+## 阻塞区间投影与一致性
+
+- `task_blocked_intervals` 是由 `task_events` 触发器在同一事务内维护的查询投影；事件仍是审计事实源。
+- migration 0027 会先校验历史 blocked/unblocked 序列，发现首事件 unblocked、重复 blocked/unblocked 或时间倒序时 fail closed，不静默回填错误区间。
+- 数据库触发器保证进入 blocked 时创建唯一 open interval，离开 blocked 时关闭该 interval；任务从 blocked 转到任意非 blocked 状态都会生成 `task.unblocked`。
+- 统计窗口与 open interval 相交时，时长从 `MAX(started_at, window_start)` 开始计算；closed interval 按 `[window_start, window_end)` 裁剪。
+- 在该数据库约束下，API 保留 `invalid_event_sequence_count` 字段并返回 0；历史异常由 migration guard 阻止进入新 schema。

@@ -245,6 +245,14 @@ class AnalyticsQueryTests(unittest.TestCase):
             self.db.execute(
                 """
                 INSERT INTO task_events (task_id, actor_id, event_type, created_at)
+                VALUES (3, 2, 'task.unblocked', ?)
+                """,
+                (start + 500,),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """
+                INSERT INTO task_events (task_id, actor_id, event_type, created_at)
                 VALUES (3, 2, 'task.blocked', ?)
                 """,
                 (start + 2_000,),
@@ -307,6 +315,10 @@ class AnalyticsQueryTests(unittest.TestCase):
                 (1, "task.blocked", 100),
                 (1, "task.unblocked", 200),
                 (1, "task.unblocked", 300),
+            ],
+            [
+                (1, "task.blocked", 200),
+                (1, "task.unblocked", 100),
             ],
         ):
             invalid_db = sqlite3.connect(":memory:")
@@ -504,6 +516,27 @@ class AnalyticsQueryTests(unittest.TestCase):
             (4, "team", 10, start, end),
         ).fetchone()
         self.assertEqual(denied, (0, 0))
+        project = self.query(
+            "scope_task_blocked_events.sql",
+            (2, "project", 100, start, end),
+        ).fetchone()
+        self.assertEqual(project, (end - start + 500, 0))
+
+    def test_personal_blocked_events_clip_open_interval_to_window_start(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        self.db.execute(
+            """
+            INSERT INTO task_events (task_id, actor_id, event_type, created_at)
+            VALUES (1, 2, 'task.blocked', ?)
+            """,
+            (start - 1_000,),
+        )
+        row = self.query(
+            "personal_task_blocked_events.sql",
+            (3, start, end),
+        ).fetchone()
+        self.assertEqual(row, (end - start, 0))
 
     def test_personal_blocked_events_return_aggregate_dto_shape(self):
         start = 1_795_622_400_000

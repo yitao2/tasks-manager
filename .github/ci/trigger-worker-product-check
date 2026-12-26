@@ -168,3 +168,7 @@ source: c52e013345a86973d12e82bf24dbbe702be184c6
 
 analytics-blocked-interval-projection-sql-fix-worker: rerun SQL query tests, projection backfill/transition trigger regression, benchmark and full Worker acceptance after CTE syntax correction
 source: 57523a7328691199833e7b7e6611816ed00650f1
+
+
+blocked-interval-projection-0027: validate Worker D1 routes and local smoke after interval projection migration
+source: 2026-12-26

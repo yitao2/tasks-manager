@@ -122,7 +122,7 @@ SELECT
     )
     +
     (
-        SELECT COALESCE(SUM(?5 - interval.started_at), 0)
+        SELECT COALESCE(SUM(?5 - MAX(interval.started_at, ?4)), 0)
         FROM visible_tasks visible
         CROSS JOIN task_blocked_intervals interval
             INDEXED BY idx_task_blocked_intervals_open_task
