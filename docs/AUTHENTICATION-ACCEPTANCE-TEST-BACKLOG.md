@@ -220,13 +220,13 @@
 - 完整 Worker Run `51713682995` 只证明本地合成数据、Wrangler local D1、Chromium 与本地 Age/Wrangler 备份恢复；不代表真实密码 KDF、真实员工登录、远程 D1、生产部署、外部备份介质或生产灾备通过。
 
 
-## 2026-12-25 Bootstrap HMAC 与登录来源 HTTP 验收（待 CI）
+## 2026-12-25 Bootstrap HMAC 与登录来源 HTTP 验收（已通过）
 
 - 提交 `0e95467538079475f82797757a8efc065c8c2ba0` 新增 `auth-http-security-smoke.mjs` 并接入 `ui-smoke.sh`。
 - 每轮 CI 使用 Node CSPRNG 生成两个独立 32-byte 临时 Secret，通过权限 0600 的临时 env 文件注入 Wrangler local Worker；Secret 文件和 env 文件均位于 mktemp state_dir，退出时清理，不进入 Git/Artifact/日志。
 - Bootstrap 测试预期：缺失、短、错误、513 字节 Header → 401 `bootstrap_unauthorized`；正确 HMAC → 因 D1 已含合成用户返回 409 `already_initialized`。各路径要求 no-store、无初始凭据、无 Session Cookie、无 Secret 回显。
 - 登录来源测试预期：两次请求分别使用不同 `X-Forwarded-For`，真实来源只取 Worker 提供的 `CF-Connecting-IP`；D1 应只出现一个 source 摘要桶且 attempt_count=2，两个 account 摘要桶各为 1；KDF Gate 仍返回 503 且不签发 Cookie。
-- Worker Run `51716632704` 正在执行。通过前以上测试均保持未关闭。
+- Worker Run `51716632704` 后续全量通过；当前 SHA 的复验由 Worker #51931656713 再次覆盖。
 
 
 ## 2026-12-25 Bootstrap HMAC 与登录可信来源 HTTP 验收（通过）
@@ -234,11 +234,11 @@
 - Product Worker Run `51716632704` 对 SHA `0e95467538079475f82797757a8efc065c8c2ba0` 最终 `success`；42 个执行步骤（含 setup/post/cleanup）全部成功，39 项主检查没有失败。
 - Step 23 的真实 Wrangler/Chromium smoke 日志明确输出：`Bootstrap Header HMAC matrix and trusted CF-Connecting-IP/X-Forwarded-For isolation smoke passed.` 随后 Topcoat SSR、浏览器 Session E2E、成员生命周期、代理授权和 100 用户 × 4 只读 API 本地负载也通过。
 - Fresh D1 migrations apply 和 migration ledger（步骤 38、39）均成功；Age + Wrangler 本地 D1 备份/恢复与完整 Worker build 通过。
-- Bootstrap Header 正反向与登录来源隔离两个 HTTP 项关闭；限流 Secret 缺失/过短的独立 HTTP Worker 配置矩阵、完整账号枚举和真实密码登录旅程仍待补测或 KDF 门禁。
+- Bootstrap Header 正反向、登录来源隔离、限流 Secret 缺失/过短 HTTP 配置矩阵均已由后续 Worker 验收覆盖。账号枚举的应用层 dummy KDF/统一 AuthenticationFailed 语义已有 `unknown_account_uses_dummy_verification_and_returns_generic_failure` 与 disabled/mismatched credential 单测；真实密码登录、真实 KDF 执行与凭据交付仍受 BLK-001/013 门禁约束。
 - 本轮 Secret 由 CI 本地 CSPRNG 临时生成，权限 0600，仅注入 Wrangler local Worker 临时 env 文件，测试后随 state_dir 清理；未进入仓库、artifact 或远程 Cloudflare。
 
 
-## 2026-12-25 限流 Secret 缺失/过短 HTTP 测试（待 CI）
+## 2026-12-25 限流 Secret 缺失/过短 HTTP 测试（已通过 Worker #51931656713）
 
 - 新增 `auth-rate-limit-secret-fail-closed-smoke.mjs`，只向本地 Worker 登录 API 发送合成凭据，预期两个配置场景均返回 503 `authentication_unavailable`、`Cache-Control: no-store`、无 Session Cookie、无用户名/密码回显。
 - `ui-smoke.sh` 在完成正常 HMAC/来源矩阵、浏览器和 100 用户本地负载后，停止主 Worker，复用同一隔离 local D1，分别用“缺失 key”与“短 key”env 文件启动新的本地 Wrangler Worker。
@@ -252,7 +252,7 @@
 - 修复提交 `4b3dca6e72a574f760f6ec74f408651e0bf343b5` 补齐 Node 命令行参数并断言所有临时路径非空。Product Worker Run `51719465117` 正在重新执行完整验收。项目项保持未关闭。
 
 
-## 2026-12-25 动态 API no-store 与安全响应头统一错误矩阵（待 CI）
+## 2026-12-25 动态 API no-store 与安全响应头统一错误矩阵（已通过 Worker #51931656713）
 
 - 在 Bootstrap/登录 HTTP smoke 后增加动态响应验收：匿名 Session 查询、匿名管理员目录、匿名任务详情应返回 401；跨站通知写入应返回 403；同源但未认证的通知写入应返回 401。
 - 上述每个动态错误响应均要求精确 Cache-Control: no-store、六项安全响应头、无 Set-Cookie，且不得回显 Bootstrap Secret、登录限流 Secret 或合成密码。
@@ -266,7 +266,7 @@
 - 已补齐顶层合成密码常量引用，并在同一提交加入 Worker 专用触发标记。后续只以触发标记提交对应的 Worker Run 对准确 HEAD 的结果关闭此项。
 
 
-## 2026-12-25 身份接口 8 KiB 请求体边界矩阵补回（待 CI）
+## 2026-12-25 身份接口 8 KiB 请求体边界矩阵补回（已通过 Worker #51931656713）
 
 - 复核发现历史 SHA `51710652443` 曾有 8 KiB / 413 验收记录，但当前 main 的 `ui-smoke.sh` 与认证 HTTP smoke 已不包含请求体边界断言；旧 SHA 结果不能代替当前代码证据。
 - 已在当前 `auth-http-security-smoke.mjs` 加入三类受限路由：`/api/auth`、`/api/admin/users`、`/api/manager/users`。各自恰好 8192 字节的合法 JSON 必须进入 Handler 并被匿名认证拒绝（401），8193 字节请求必须由 BodyLimit 拒绝（413）。
@@ -305,3 +305,10 @@
 - Step 23 后续日志确认：`Playwright authenticated logout UI, Cookie clearing and immediate Session revocation passed.` 验证浏览器登出清 Cookie 与 Session 即时撤销。
 - Step 38/后续 HTTP 独立配置矩阵确认：缺失及过短 `AUTH_RATE_LIMIT_HMAC_KEY` 均 fail closed，不输出凭据或 Cookie；完整 smoke 日志确认 Topcoat SSR、账号创建/重置/改密 KDF fail-closed、D1 analytics meta、浏览器 Session E2E、成员生命周期、Scope 代理生命周期及 20/50/100 用户本地 5-read/1-write 负载通过。
 - 以上均为本地 Wrangler、隔离 D1、合成凭据/Session。它们证明拒绝路径和身份边界，不解除 Workers Free 真实 KDF CPU/内存/并发测量及算法审批；真实密码验证、真实初始凭据交付和员工登录仍保持 fail closed。
+
+## 2026-12-26 当前 SHA 认证安全门禁状态校准
+
+- Product Worker #51931656713 对产品/测试 SHA `f79a5cf3b3c24b6449ed99843090a4d72e59e368` 全量 success（46/47 success、0 failure、1 cache-hit skipped）。
+- 当前 SHA 的 Chromium/HTTP smoke 已复验 Bootstrap HMAC、可信登录来源、账号归档端点认证、动态 no-store/安全头、8 KiB 身份路由 BodyLimit、缺失/过短 `AUTH_RATE_LIMIT_HMAC_KEY` fail-closed、登出清 Cookie 与 Session 即时撤销。
+- 应用层未知账号 dummy KDF 和通用认证失败语义已有单测；Worker 登录 HTTP 当前因 `WorkerKdfGate` fail closed 返回 503 是预期安全状态，不应把它误判为真实密码登录成功或失败。
+- 仍未关闭：Workers Free 真实 KDF CPU/内存/并发测量、算法审批、真实凭据验证/签发、首次/强制改密真实浏览器旅程和员工账号凭据交付。以上属于发布门禁，不能用本地模拟 Session 或合成密码绕过。
