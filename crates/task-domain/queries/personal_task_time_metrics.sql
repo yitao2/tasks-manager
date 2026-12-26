@@ -72,7 +72,7 @@ latest_block_events AS (
     FROM visible_tasks visible
     JOIN task_events event ON event.id = (
         SELECT candidate.id
-        FROM task_events candidate INDEXED BY idx_task_events_task_created_id
+        FROM task_events candidate INDEXED BY idx_task_events_blocked_task_latest
         WHERE candidate.task_id = visible.id
           AND candidate.event_type IN ('task.blocked', 'task.unblocked')
           AND candidate.created_at <= ?5
