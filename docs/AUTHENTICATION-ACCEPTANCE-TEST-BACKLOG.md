@@ -79,11 +79,13 @@
 **Worker PBKDF2 候选适配器（未启用、未选型）**
 
 - [x] `WorkerPbkdf2Candidate` 固定版本哈希解析与十六进制 codec：拒绝错误算法/版本/迭代次数、salt/digest 长度、大小写/非法十六进制及尾随字段；3 项 Worker 原生单测已通过 Product Worker #51952667299。此项仅证明编码解析，不证明 PBKDF2 派生正确性或生产算法已获批准。
-- [ ] 候选密码哈希生成与 Web Crypto 正确性：验证 16-byte CSPRNG salt、32-byte derived key、独立参考向量、同密码不同 salt、正确/错误密码验证及 Worker Runtime 行为。
-- [ ] Web Crypto 正确性：与独立参考向量一致；同密码不同 salt 得到不同哈希；同一 hash 正确密码验证成功、错误密码失败。
+- [ ] 候选密码哈希生成与完整验证闭环：仍需验证 16-byte CSPRNG salt、同密码不同 salt、正确/错误密码验证、存储格式端到端读写及生产 PasswordVerifier 集成；独立参考向量的 Worker Runtime 派生结果已单独通过。
+- [x] Workers Web Crypto PBKDF2-HMAC-SHA256 固定参考向量：本地 Wrangler Worker Runtime 输出与独立 Node Web Crypto 参考向量逐字节一致；Auth Benchmark #51969081825 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。仅关闭固定向量正确性子项，不代表生产算法/参数获批。
+- [ ] 同密码不同 salt 得到不同哈希；同一 hash 正确密码验证成功、错误密码失败；覆盖候选存储格式完整 round-trip。
 - [ ] 常量时间比较、未知账号 dummy KDF、损坏存储哈希路径、空密码 dummy 输入及 KDF runtime failure 的错误分类。
 - [ ] CSPRNG：salt 与初始密码使用 Workers `crypto.getRandomValues`；初始密码熵、长度、随机性检查；明文不进入 D1、日志或审计。
-- [ ] Worker Wasm target 下 `js-sys` / Web Crypto ImportKey / deriveBits 的真实运行时兼容性；Wrangler 本地 smoke 只证明兼容性，不得把墙钟时间冒充 CPU time。
+- [x] Worker Wasm target 下 `js-sys` / Web Crypto ImportKey / deriveBits 的本地 Wrangler Runtime 固定向量兼容性；Auth Benchmark #51969081825 已通过。该测试只证明运行时调用和输出正确，不得把墙钟时间冒充 CPU time。
+- [ ] Workers Free 真实 CPU/内存/并发资源测量与算法参数审批；仍需单次授权。
 - [ ] 只有获得明确授权后才执行 Workers Free 远程 benchmark；记录平台 CPU time、峰值内存、冷/热请求、1/2/5/10 并发、P95、失败率和 1102 事件。真实指标达到安全余量并经算法批准之前，不得把候选注入 API。
 
 - [ ] 在 KDF 选型获批后实现生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer，并使用平台 CSPRNG 生成 salt 和一次性密码。
