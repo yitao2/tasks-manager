@@ -244,3 +244,6 @@ source: 3acfc9ea2e6bd6095aad549b02a790942f605897
 
 no-store-auth-page-matrix: extend anonymous dynamic-page security smoke to /, /login, /change-password and /work-logs; assert no-store, all security headers, no Cookie and no secret reflection
 source: 500a9168ad72342af65ad9d81721d672e712477e
+
+restore-business-invariants: validate task/team/project scope, assignee and author memberships, event/notification linkage, Session auth_version, manager history and task progress consistency on both source and restored D1 files
+source: this-main-commit
