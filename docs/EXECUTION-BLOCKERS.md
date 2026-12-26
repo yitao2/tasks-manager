@@ -7,7 +7,7 @@
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
 
-- 当前唯一主线为 `main`；仓库仅保留 main 分支、无开放 PR。Product Worker #51980436988 对 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3` 完整 success，15 份核心文档/60 个本地链接/code fence 静态校验通过；Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，包含 Session Cookie 适配器级失败清理。
+- 当前唯一主线为 `main`；仓库仅保留 main 分支、无开放 PR。最新 Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，文档静态检查覆盖 40 份 Markdown 文档/62 个本地链接/code fence；此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，包含 Session Cookie 适配器级失败清理。
 - Product Core #51979925456、#51981103018 success：个人/Team/Project 统计独立 Python 参考复算通过；匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。
 - 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
 - Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Topcoat CookieJar 适配器级失败清理测试验证 Session state、CookieJar 与最终 Set-Cookie 不泄露未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；真实登录路径受 KDF Gate 阻断，不得以合成 Session 冒充。
