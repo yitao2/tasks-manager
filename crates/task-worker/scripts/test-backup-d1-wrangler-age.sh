@@ -328,6 +328,47 @@ SQL
     '
 }
 
+assert_database_integrity() {
+  local cwd="$1"
+  local label="$2"
+  local integrity_json
+  local foreign_key_json
+
+  integrity_json="$(
+    cd "$cwd"
+    "$real_npx" --no-install wrangler d1 execute DB --local \
+      --command "PRAGMA integrity_check;" --json
+  )"
+  node --input-type=commonjs - "$integrity_json" "$label" <<'NODE'
+const assert = require("node:assert/strict");
+const batches = JSON.parse(process.argv[2]);
+const rows = (Array.isArray(batches) ? batches : [batches])
+  .flatMap((batch) => batch.results ?? []);
+assert.equal(rows.length, 1, process.argv[3] + ": integrity_check must return one result row");
+assert.equal(rows[0].integrity_check, "ok",
+  process.argv[3] + ": SQLite integrity_check must report ok");
+NODE
+
+  foreign_key_json="$(
+    cd "$cwd"
+    "$real_npx" --no-install wrangler d1 execute DB --local \
+      --command "PRAGMA foreign_key_check;" --json
+  )"
+  node --input-type=commonjs - "$foreign_key_json" "$label" <<'NODE'
+const assert = require("node:assert/strict");
+const batches = JSON.parse(process.argv[2]);
+const rows = (Array.isArray(batches) ? batches : [batches])
+  .flatMap((batch) => batch.results ?? []);
+assert.deepEqual(rows, [],
+  process.argv[3] + ": foreign_key_check must not report orphaned references");
+NODE
+  printf '%s: SQLite integrity_check and foreign_key_check passed\\n' "$label"
+}
+
+# 备份前与恢复后分别执行 SQLite 完整性和外键核验，避免仅凭业务快照一致就判定恢复成功。
+assert_database_integrity "$source_worker" "source D1"
+assert_database_integrity "$restore_worker" "restored D1"
+
 source_snapshot="$(snapshot "$source_worker")"
 node --input-type=commonjs - "$source_snapshot" <<'NODE'
 const assert = require("node:assert/strict");
