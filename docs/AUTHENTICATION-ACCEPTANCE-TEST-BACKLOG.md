@@ -45,6 +45,12 @@
 - [x] 两条 HTTP 路径失败后直接查询 D1，目标 username 不存在，证明没有 users / membership / role / audit 部分写入。
 - 验收证据：Product Worker Run [#51919367186](https://github.com/yitao2/tasks-manager/actions/runs/51919367186)，代码 SHA `5508d7668cbae62c09a890ea0f91c8714ed9e926`，47/47 步骤成功；新增代码位于 `crates/task-worker/scripts/ui-smoke.sh`。此测试只证明安全失败行为，不证明真实账号创建可用。
 
+### AUTH-KDF-HTTP-GATE：管理员重置与首次改密的 fail-closed 回归
+
+- [ ] 有效系统管理员 Session 调用 `POST /api/admin/users/{id}/reset-password`：KDF Gate 返回 503 / `password_kdf_unavailable`，不返回一次性密码、不签发 Cookie；目标用户 password_hash、auth_version、Session 和 password.reset 审计均保持不变。
+- [ ] 有效 pending ChangePassword Session 调用 `POST /api/auth/change-password`：KDF Gate 返回 503 / `password_change_unavailable`，不签发 Cookie；目标用户 password_hash、auth_version、Session 和 password.changed 审计均保持不变。
+- 本轮新增 HTTP/D1 快照回归位于 `crates/task-worker/scripts/ui-smoke.sh`，等待 Product Worker 复验。该测试只证明 KDF 安全失败路径，不代表真实密码重置或改密可用。
+
 ### AUTH-BOOTSTRAP：首个系统管理员初始化
 - [x] Worker 本地 HTTP 对未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 的 Bootstrap 请求 fail closed：Worker `51710652443` 对 SHA `90b8d7c` 实测 503，错误码 `bootstrap_secret_unavailable`，响应未返回 user_id/username/initial_password 且 Cache-Control 为单一 no-store；该子测试在后续竞态测试脚本错误前已通过。
 

@@ -689,6 +689,54 @@ assert_account_creation_kdf_fail_closed \
   "smoke-kdf-gate-manager-create" \
   '{"username":"smoke-kdf-gate-manager-create","display_name":"KDF 门禁团队经理创建测试","email":null,"team_id":910000201,"requested_manager_id":null,"role":"team_supervisor"}'
 
+capture_password_state() {
+  local user_id="$1"
+  local now_ms
+  now_ms="$(date +%s%3N)"
+  npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+    --command "SELECT json_object('status', status, 'force_password_reset', force_password_reset, 'auth_version', auth_version, 'password_hash', password_hash, 'active_sessions', (SELECT COUNT(*) FROM sessions WHERE user_id = users.id AND revoked_at IS NULL AND expires_at > $now_ms), 'credential_audits', (SELECT COUNT(*) FROM audit_logs WHERE target_type = 'user' AND target_id = users.id AND action IN ('password.reset', 'password.changed'))) AS snapshot FROM users WHERE id = $user_id" --json | \
+    node -e '
+      let input = "";
+      process.stdin.on("data", (chunk) => input += chunk);
+      process.stdin.on("end", () => {
+        const parsed = JSON.parse(input);
+        const batches = Array.isArray(parsed) ? parsed : [parsed];
+        const rows = batches.flatMap((batch) => batch.results ?? []);
+        process.stdout.write(String(rows[0]?.snapshot ?? "missing"));
+      });
+    '
+}
+
+# 管理员密码重置：KDF 不可用时不能改写 hash/auth_version、撤销 Session 或写审计。
+reset_state_before="$(capture_password_state 910000002)"
+reset_status="$(curl --silent --output "$state_dir/password-reset-kdf-gate.json" --dump-header "$state_dir/password-reset-kdf-gate.headers" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000002/reset-password")"
+if [[ "$reset_status" != "503" ]] || grep -qi '^set-cookie:' "$state_dir/password-reset-kdf-gate.headers"; then
+  echo "Expected administrator password reset to fail closed without issuing a Cookie, received HTTP $reset_status." >&2
+  cat "$state_dir/password-reset-kdf-gate.json" >&2
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/password-reset-kdf-gate.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.deepEqual(body, {
+  ok: false,
+  error: "password_kdf_unavailable",
+  user_id: 910000002,
+  initial_password: null,
+});
+NODE
+reset_state_after="$(capture_password_state 910000002)"
+if [[ "$reset_state_before" != "$reset_state_after" ]]; then
+  echo "KDF-gated administrator password reset must not mutate credentials, auth_version, sessions or audit." >&2
+  exit 1
+fi
+
 admin_directory_status="$(curl --silent --output "$state_dir/admin-directory.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$admin_session_token" \
   "$base_url/api/admin/users?limit=10")"
@@ -1288,6 +1336,37 @@ assert.equal(body.next_action, "change_password");
 assert.equal(Object.hasOwn(body, "token"), false);
 assert.equal(Object.hasOwn(body, "token_hash"), false);
 NODE
+
+# pending 用户的 ChangePassword Session 允许进入改密路由，但 KDF 不可用时必须保持凭据和 Session 不变。
+change_state_before="$(capture_password_state 910000003)"
+change_status="$(curl --silent --output "$state_dir/password-change-kdf-gate.json" --dump-header "$state_dir/password-change-kdf-gate.headers" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$pending_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data '{"current_password":"synthetic-current-password","new_password":"synthetic-new-password"}' \
+  "$base_url/api/auth/change-password")"
+if [[ "$change_status" != "503" ]] || grep -qi '^set-cookie:' "$state_dir/password-change-kdf-gate.headers"; then
+  echo "Expected pending password change to fail closed without issuing a Cookie, received HTTP $change_status." >&2
+  cat "$state_dir/password-change-kdf-gate.json" >&2
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/password-change-kdf-gate.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.deepEqual(body, {
+  ok: false,
+  error: "password_change_unavailable",
+  next_action: null,
+});
+NODE
+change_state_after="$(capture_password_state 910000003)"
+if [[ "$change_state_before" != "$change_state_after" ]]; then
+  echo "KDF-gated password change must not mutate credentials, auth_version, sessions or audit." >&2
+  exit 1
+fi
 
 pending_business_status="$(curl --silent --output "$state_dir/pending-business.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$pending_session_token" \
@@ -2171,4 +2250,4 @@ rate_limit_snapshot "$rate_limit_after_short"
 assert_rate_limit_snapshot_unchanged "$rate_limit_baseline" "$rate_limit_after_short"
 stop_wrangler
 
-echo "Topcoat SSR, HMAC, trusted-source, missing/short rate-limit Secret fail-closed, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
+echo "Topcoat SSR, HMAC, trusted-source, account creation/reset/change KDF fail-closed, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
