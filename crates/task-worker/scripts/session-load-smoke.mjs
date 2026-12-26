@@ -260,18 +260,24 @@ async function requestRoute(session, route) {
 
 for (let round = 1; round <= rounds; round += 1) {
   const batchStartedAt = performance.now();
+  // 每个模拟用户按真实请求序列执行 5 个只读 API 和 1 个写 API。
+  // 用户之间并发，单个用户不同时发起 6 个请求，避免把 100 用户负载放大为 600 个并发请求。
   const settled = await Promise.allSettled(
-    sessions.flatMap((session) => [
-      ...routeDefinitions.map((route) => requestRoute(session, route)),
-      requestProgressWrite(session, round),
-    ]),
+    sessions.map(async (session) => {
+      const userMeasurements = [];
+      for (const route of routeDefinitions) {
+        userMeasurements.push(await requestRoute(session, route));
+      }
+      userMeasurements.push(await requestProgressWrite(session, round));
+      return userMeasurements;
+    }),
   );
   const elapsedMs = Math.round(performance.now() - batchStartedAt);
   const measuredRoutes = [...routeDefinitions.map((route) => route.key), "task-progress-write"];
-  assert.equal(settled.length, userCount * measuredRoutes.length);
+  assert.equal(settled.length, userCount);
   const measurements = settled
     .filter((result) => result.status === "fulfilled")
-    .map((result) => result.value);
+    .flatMap((result) => result.value);
   const failures = settled.filter((result) => result.status === "rejected");
 
   for (const routeKey of measuredRoutes) {
@@ -297,7 +303,7 @@ for (let round = 1; round <= rounds; round += 1) {
       `[${index + 1}] ${failure.reason?.stack ?? String(failure.reason)}`
     );
     throw new Error(
-      `本地业务 API 容量 smoke 失败：users=${userCount}, round=${round}/${rounds}, ${failures.length}/${settled.length} 请求失败，elapsed=${elapsedMs} ms。\n${details.join("\n")}`,
+      `本地业务 API 容量 smoke 失败：users=${userCount}, round=${round}/${rounds}, ${failures.length}/${settled.length} 个用户请求序列失败，elapsed=${elapsedMs} ms。\n${details.join("\n")}`,
     );
   }
 
