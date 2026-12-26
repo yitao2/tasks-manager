@@ -25,6 +25,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "0021_task_updates_author_idx.sql",
             "0024_task_event_analytics_range_idx.sql",
             "0025_task_event_analytics_event_type_idx.sql",
+            "0026_task_event_blocked_partial_idx.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
@@ -537,9 +538,9 @@ class AnalyticsQueryTests(unittest.TestCase):
             ("scope_task_time_trends.sql", (2, "team", 10, start, end, "day"),
              "idx_task_events_analytics_event_range"),
             ("personal_task_blocked_events.sql", (3, start, end),
-             "idx_task_events_task_created"),
+             "idx_task_events_blocked_range"),
             ("scope_task_blocked_events.sql", (2, "team", 10, start, end),
-             "idx_task_events_task_created"),
+             "idx_task_events_blocked_range"),
             ("personal_task_blocked_reasons.sql", (3,),
              "idx_task_updates_task_created_id"),
             ("scope_task_blocked_reasons.sql", (2, "team", 10),
@@ -585,7 +586,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             with self.subTest(query=query_name):
                 plan = self.explain_query(query_name, params)
                 self.assertIn(
-                    "idx_task_events_task_created_id",
+                    "idx_task_events_blocked_task_latest",
                     plan,
                     f"{query_name} must use the latest task event index: {plan}",
                 )
@@ -600,7 +601,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             with self.subTest(query=query_name):
                 plan = self.explain_query(query_name, params)
                 self.assertIn(
-                    "SEARCH candidate USING INDEX idx_task_events_task_created_id",
+                    "SEARCH candidate USING INDEX idx_task_events_blocked_task_latest",
                     plan,
                     f"{query_name} must seek the latest blocked event per task: {plan}",
                 )
