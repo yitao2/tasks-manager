@@ -1207,16 +1207,53 @@ async fn query_personal_temporal_analytics(
     let now_value = now.to_string();
     let now_param = D1Type::Text(now_value.as_str());
 
-    let metrics_result = db
-        .prepare(include_str!(
+    let granularity = match resolve_analytics_granularity(query) {
+        Ok(granularity) => granularity,
+        Err(_) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::BAD_REQUEST,
+                "invalid_analytics_granularity",
+            ));
+        }
+    };
+    let granularity_value = D1Type::Text(granularity);
+    // 当前窗口内的阻塞时长截止到本次查询时刻；历史窗口截止到选择的结束边界。
+    let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
+    let cutoff_value = blocked_cutoff.to_string();
+    let cutoff = D1Type::Text(cutoff_value.as_str());
+
+    let statements = vec![
+        db.prepare(include_str!(
             "../../task-domain/queries/personal_task_time_metrics.sql"
         ))
         .bind_refs([&actor, &today_value, &start, &end, &now_param])
-        .map_err(|_| topcoat::Error::msg("个人时间统计查询准备失败"))?
-        .all()
+        .map_err(|_| topcoat::Error::msg("个人时间统计查询准备失败"))?,
+        db.prepare(include_str!(
+            "../../task-domain/queries/personal_task_time_trends.sql"
+        ))
+        .bind_refs([&actor, &start, &end, &granularity_value])
+        .map_err(|_| topcoat::Error::msg("个人时间趋势查询准备失败"))?,
+        db.prepare(include_str!(
+            "../../task-domain/queries/personal_task_blocked_reasons.sql"
+        ))
+        .bind_refs([&actor])
+        .map_err(|_| topcoat::Error::msg("个人阻塞原因查询准备失败"))?,
+        db.prepare(include_str!(
+            "../../task-domain/queries/personal_task_blocked_events.sql"
+        ))
+        .bind_refs([&actor, &start, &cutoff])
+        .map_err(|_| topcoat::Error::msg("个人阻塞事件查询准备失败"))?,
+    ];
+    let mut batch_results = db
+        .batch(statements)
         .into_send()
         .await
-        .map_err(|_| topcoat::Error::msg("个人时间统计查询失败"))?;
+        .map_err(|_| topcoat::Error::msg("个人时间统计查询批次失败"))?
+        .into_iter();
+
+    let metrics_result = batch_results
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("个人时间统计批次结果缺失"))?;
     log_d1_query_meta("personal.metrics", &metrics_result);
     let metrics = metrics_result
         .results::<PersonalTemporalMetricsRow>()
@@ -1230,26 +1267,9 @@ async fn query_personal_temporal_analytics(
         ));
     };
 
-    let granularity = match resolve_analytics_granularity(query) {
-        Ok(granularity) => granularity,
-        Err(_) => {
-            return Ok(personal_temporal_failure(
-                StatusCode::BAD_REQUEST,
-                "invalid_analytics_granularity",
-            ));
-        }
-    };
-    let granularity_value = D1Type::Text(granularity);
-    let trend_result = db
-        .prepare(include_str!(
-            "../../task-domain/queries/personal_task_time_trends.sql"
-        ))
-        .bind_refs([&actor, &start, &end, &granularity_value])
-        .map_err(|_| topcoat::Error::msg("个人时间趋势查询准备失败"))?
-        .all()
-        .into_send()
-        .await
-        .map_err(|_| topcoat::Error::msg("个人时间趋势查询失败"))?;
+    let trend_result = batch_results
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("个人时间趋势批次结果缺失"))?;
     log_d1_query_meta("personal.trends", &trend_result);
     let trend_rows = trend_result
         .results::<AnalyticsTrendRow>()
@@ -1265,16 +1285,9 @@ async fn query_personal_temporal_analytics(
         })
         .collect();
 
-    let blocked_reason_result = db
-        .prepare(include_str!(
-            "../../task-domain/queries/personal_task_blocked_reasons.sql"
-        ))
-        .bind_refs([&actor])
-        .map_err(|_| topcoat::Error::msg("个人阻塞原因查询准备失败"))?
-        .all()
-        .into_send()
-        .await
-        .map_err(|_| topcoat::Error::msg("个人阻塞原因查询失败"))?;
+    let blocked_reason_result = batch_results
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("个人阻塞原因批次结果缺失"))?;
     log_d1_query_meta("personal.blocked_reasons", &blocked_reason_result);
     let blocked_reason_breakdown = blocked_reason_result
         .results::<BlockedReasonRow>()
@@ -1286,20 +1299,9 @@ async fn query_personal_temporal_analytics(
         })
         .collect();
 
-    // 当前窗口内的阻塞时长截止到本次查询时刻；历史窗口截止到选择的结束边界。
-    let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
-    let cutoff_value = blocked_cutoff.to_string();
-    let cutoff = D1Type::Text(cutoff_value.as_str());
-    let blocked_result = db
-        .prepare(include_str!(
-            "../../task-domain/queries/personal_task_blocked_events.sql"
-        ))
-        .bind_refs([&actor, &start, &cutoff])
-        .map_err(|_| topcoat::Error::msg("个人阻塞事件查询准备失败"))?
-        .all()
-        .into_send()
-        .await
-        .map_err(|_| topcoat::Error::msg("个人阻塞事件查询失败"))?;
+    let blocked_result = batch_results
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("个人阻塞事件批次结果缺失"))?;
     log_d1_query_meta("personal.blocked_events", &blocked_result);
     let blocked_rows = blocked_result
         .results::<PersonalBlockedEventRow>()
@@ -1459,8 +1461,22 @@ async fn query_scoped_temporal_analytics(
     let now_value = now.to_string();
     let now_param = D1Type::Text(now_value.as_str());
 
-    let metrics_result = db
-        .prepare(include_str!(
+    let granularity = match resolve_analytics_granularity(query) {
+        Ok(granularity) => granularity,
+        Err(_) => {
+            return Ok(personal_temporal_failure(
+                StatusCode::BAD_REQUEST,
+                "invalid_analytics_granularity",
+            ));
+        }
+    };
+    let granularity_value = D1Type::Text(granularity);
+    let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
+    let cutoff_value = blocked_cutoff.to_string();
+    let cutoff = D1Type::Text(cutoff_value.as_str());
+
+    let statements = vec![
+        db.prepare(include_str!(
             "../../task-domain/queries/scope_task_time_metrics.sql"
         ))
         .bind_refs([
@@ -1472,11 +1488,40 @@ async fn query_scoped_temporal_analytics(
             &end,
             &now_param,
         ])
-        .map_err(|_| topcoat::Error::msg("范围时间统计查询准备失败"))?
-        .all()
+        .map_err(|_| topcoat::Error::msg("范围时间统计查询准备失败"))?,
+        db.prepare(include_str!(
+            "../../task-domain/queries/scope_task_time_trends.sql"
+        ))
+        .bind_refs([
+            &actor,
+            &scope_type_value,
+            &scope,
+            &start,
+            &end,
+            &granularity_value,
+        ])
+        .map_err(|_| topcoat::Error::msg("范围时间趋势查询准备失败"))?,
+        db.prepare(include_str!(
+            "../../task-domain/queries/scope_task_blocked_reasons.sql"
+        ))
+        .bind_refs([&actor, &scope_type_value, &scope])
+        .map_err(|_| topcoat::Error::msg("范围阻塞原因查询准备失败"))?,
+        db.prepare(include_str!(
+            "../../task-domain/queries/scope_task_blocked_events.sql"
+        ))
+        .bind_refs([&actor, &scope_type_value, &scope, &start, &cutoff])
+        .map_err(|_| topcoat::Error::msg("范围阻塞事件查询准备失败"))?,
+    ];
+    let mut batch_results = db
+        .batch(statements)
         .into_send()
         .await
-        .map_err(|_| topcoat::Error::msg("范围时间统计查询失败"))?;
+        .map_err(|_| topcoat::Error::msg("范围时间统计查询批次失败"))?
+        .into_iter();
+
+    let metrics_result = batch_results
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("范围时间统计批次结果缺失"))?;
     log_d1_query_meta("scope.metrics", &metrics_result);
     let metrics = metrics_result
         .results::<ScopedTemporalMetricsRow>()
@@ -1496,33 +1541,9 @@ async fn query_scoped_temporal_analytics(
         ));
     }
 
-    let granularity = match resolve_analytics_granularity(query) {
-        Ok(granularity) => granularity,
-        Err(_) => {
-            return Ok(personal_temporal_failure(
-                StatusCode::BAD_REQUEST,
-                "invalid_analytics_granularity",
-            ));
-        }
-    };
-    let granularity_value = D1Type::Text(granularity);
-    let trend_result = db
-        .prepare(include_str!(
-            "../../task-domain/queries/scope_task_time_trends.sql"
-        ))
-        .bind_refs([
-            &actor,
-            &scope_type_value,
-            &scope,
-            &start,
-            &end,
-            &granularity_value,
-        ])
-        .map_err(|_| topcoat::Error::msg("范围时间趋势查询准备失败"))?
-        .all()
-        .into_send()
-        .await
-        .map_err(|_| topcoat::Error::msg("范围时间趋势查询失败"))?;
+    let trend_result = batch_results
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("范围时间趋势批次结果缺失"))?;
     log_d1_query_meta("scope.trends", &trend_result);
     let trend_rows = trend_result
         .results::<AnalyticsTrendRow>()
@@ -1538,17 +1559,9 @@ async fn query_scoped_temporal_analytics(
         })
         .collect();
 
-    // 当前窗口的阻塞时长截止于查询时刻，历史窗口截止于所选窗口的排他结束边界。
-    let blocked_reason_result = db
-        .prepare(include_str!(
-            "../../task-domain/queries/scope_task_blocked_reasons.sql"
-        ))
-        .bind_refs([&actor, &scope_type_value, &scope])
-        .map_err(|_| topcoat::Error::msg("范围阻塞原因查询准备失败"))?
-        .all()
-        .into_send()
-        .await
-        .map_err(|_| topcoat::Error::msg("范围阻塞原因查询失败"))?;
+    let blocked_reason_result = batch_results
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("范围阻塞原因批次结果缺失"))?;
     log_d1_query_meta("scope.blocked_reasons", &blocked_reason_result);
     let blocked_reason_breakdown = blocked_reason_result
         .results::<BlockedReasonRow>()
@@ -1560,19 +1573,9 @@ async fn query_scoped_temporal_analytics(
         })
         .collect();
 
-    let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
-    let cutoff_value = blocked_cutoff.to_string();
-    let cutoff = D1Type::Text(cutoff_value.as_str());
-    let blocked_result = db
-        .prepare(include_str!(
-            "../../task-domain/queries/scope_task_blocked_events.sql"
-        ))
-        .bind_refs([&actor, &scope_type_value, &scope, &start, &cutoff])
-        .map_err(|_| topcoat::Error::msg("范围阻塞事件查询准备失败"))?
-        .all()
-        .into_send()
-        .await
-        .map_err(|_| topcoat::Error::msg("范围阻塞事件查询失败"))?;
+    let blocked_result = batch_results
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("范围阻塞事件批次结果缺失"))?;
     log_d1_query_meta("scope.blocked_events", &blocked_result);
     let blocked_rows = blocked_result
         .results::<PersonalBlockedEventRow>()
