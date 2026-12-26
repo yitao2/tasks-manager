@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **KDF 本地正确性补强（进行中）：** Auth Benchmark POC 的 `/bench/pbkdf2-webcrypto` 已新增 Workers Web Crypto 输出与独立 PBKDF2-HMAC-SHA256 参考向量逐字节比较；`auth-benchmark.yml` 新增本地 Wrangler Runtime smoke，只有本地合成密码/salt，不连接 D1、不执行 Remote Dev 或生产资源测量。Product Core #51969076044 success；Product Worker #51969079038 运行中；Auth Benchmark #51969081825 已通过格式/原生测试与 Wasm Clippy，当前处于 `worker-build` 安装步骤，Worker Runtime 参考向量 HTTP smoke 尚待执行，不提前关闭验收项。
+- **KDF 本地正确性补强（进行中）：** Auth Benchmark POC 的 `/bench/pbkdf2-webcrypto` 已新增 Workers Web Crypto 输出与独立 PBKDF2-HMAC-SHA256 参考向量逐字节比较；`auth-benchmark.yml` 新增本地 Wrangler Runtime smoke，只有本地合成密码/salt，不连接 D1、不执行 Remote Dev 或生产资源测量。Product Core #51969076044 success；Product Worker #51969079038 运行中；Auth Benchmark #51969081825 已完整 success：格式/原生测试、Wasm Clippy、PBKDF2 Web Crypto 固定参考向量逐字节比较、Worker Wasm 构建，以及 Wrangler 本地 Worker Runtime HTTP smoke 全部通过。该结果只证明 Workers Web Crypto PBKDF2 输出与独立参考向量一致，不代表真实 KDF 性能/CPU/内存/并发测量完成，也不解除生产 KDF Gate。
 
 - **产品主线：** 唯一交付主线为 `main`。统计/权限与管理员账号创建 KDF fail-closed 浏览器验收分别由 Product Worker #51931656713、#51933737120 全量通过（#51933737120 为 46/47 success、0 failure、1 cache-hit skipped）。后者已复验 KDF 提示异步渲染等待断言，确认 503 `password_kdf_unavailable`、不泄露一次性凭据、表单恢复且 D1 无半成品账号。灾备增强代码 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 对应 Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 已完整成功（46/47 success、0 failure、1 skipped 为 cargo-audit 工具缓存命中）；真实 Age + Wrangler 本地 D1 备份恢复、源库/恢复库 SQLite `integrity_check`、`foreign_key_check`、15 类业务表快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migrations/ledger 均通过。该结果仅覆盖本地隔离环境，不代表生产 D1/Time Travel/远程恢复验收。#51931656713 已验证 Personal/Team/Project 时间统计窗口与粒度、无 Scope 空状态、双向部分失败隔离、可选 summary 缺失回退，以及跨 Scope CSV 403 且拒绝请求不写入 `audit.exported`。
 - **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
@@ -1598,3 +1598,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - `ui-smoke.sh` 完整通过，包含本地 Wrangler D1 登录限流 cleanup DELETE / source reservation INSERT 两种故障注入：两种均返回 503、无 Cookie/凭据回显、完整限流表快照不变；SSR/Chromium、组织生命周期、账号/Session 和统计/负载回归同轮通过。
 - 先前 #51955752951 的失败根因是测试夹具错误拒绝带 `=` padding 的合成 base64url Session Token；由 `3acfc9e` 修正断言后，#51956259000 与 #51957023660 后续全量成功。不是产品 Session Token 实现故障。
 - 下一项可自主推进的认证验收是 Session 签发失败后的 Cookie 清理边界；现有 SQL 测试已覆盖 Session INSERT/audit 原子回滚，但真实登录旅程仍受 `WorkerKdfGate` 阻断，因此不得用合成 Session 冒充真实登录成功。同步继续 M5 运维手册的可复现性审查及恢复后业务一致性检查。
+
+
+## 2026-12-26 PBKDF2 Workers Web Crypto 本地 Runtime 参考向量验收通过
+
+- Auth Benchmark Run [#51969081825](https://github.com/yitao2/tasks-manager/actions/runs/51969081825) 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 完整 success。Rustfmt、原生测试、Wasm Clippy、Rust/npm 依赖审计、Worker Wasm 构建和本地 Wrangler Worker Runtime HTTP smoke 全部通过。
+- `/bench/pbkdf2-webcrypto` 的 Worker Runtime 输出与独立 PBKDF2-HMAC-SHA256 参考向量逐字节比较通过；测试仅使用本地合成密码与 salt，不连接 D1、不执行 Remote Dev、不访问生产资源。
+- 该结果关闭“Workers Web Crypto PBKDF2 固定向量正确性”验收项；不代表真实 Workers Free CPU/内存/并发性能测量完成，不批准生产算法/参数，也不解除 `WorkerKdfGate`。真实认证仍保持 fail closed。
+- 当前产品主线仍为 `main`，仓库仅保留 `main` 分支；Product Core #51969076044、Product Worker #51969079038 均对同一 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 完整 success。
