@@ -228,6 +228,7 @@ try {
 
   // Team 恢复后，团队经理可筛选并逐个恢复 Project；历史 Project 成员/角色不得自动复活。
   await managerPage.goto(new URL("/projects", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await managerPage.locator("#project-resource-create-form").waitFor({ state: "visible" });
   assert.equal(await managerPage.locator("#project-resource-filter-form").isVisible(), true);
   await selectStatus(
     managerPage, "#project-resource-filter-form", "#project-resource-status", "archived", "/api/projects",
