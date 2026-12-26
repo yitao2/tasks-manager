@@ -19,6 +19,8 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
+- **KDF 本地正确性补强（进行中）：** Auth Benchmark POC 的 `/bench/pbkdf2-webcrypto` 已新增 Workers Web Crypto 输出与独立 PBKDF2-HMAC-SHA256 参考向量逐字节比较；`auth-benchmark.yml` 新增本地 Wrangler Runtime smoke，只有本地合成密码/salt，不连接 D1、不执行 Remote Dev 或生产资源测量。Product Core #51969076044 success；Product Worker #51969079038 运行中；Auth Benchmark #51969081825 已通过格式/原生测试与 Wasm Clippy，当前处于 `worker-build` 安装步骤，Worker Runtime 参考向量 HTTP smoke 尚待执行，不提前关闭验收项。
+
 - **产品主线：** 唯一交付主线为 `main`。统计/权限与管理员账号创建 KDF fail-closed 浏览器验收分别由 Product Worker #51931656713、#51933737120 全量通过（#51933737120 为 46/47 success、0 failure、1 cache-hit skipped）。后者已复验 KDF 提示异步渲染等待断言，确认 503 `password_kdf_unavailable`、不泄露一次性凭据、表单恢复且 D1 无半成品账号。灾备增强代码 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 对应 Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 已完整成功（46/47 success、0 failure、1 skipped 为 cargo-audit 工具缓存命中）；真实 Age + Wrangler 本地 D1 备份恢复、源库/恢复库 SQLite `integrity_check`、`foreign_key_check`、15 类业务表快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migrations/ledger 均通过。该结果仅覆盖本地隔离环境，不代表生产 D1/Time Travel/远程恢复验收。#51931656713 已验证 Personal/Team/Project 时间统计窗口与粒度、无 Scope 空状态、双向部分失败隔离、可选 summary 缺失回退，以及跨 Scope CSV 403 且拒绝请求不写入 `audit.exported`。
 - **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
 - **任务列表索引：** migration 0028 新增 `idx_tasks_active_updated_id`，覆盖未归档任务的全局 `updated_at DESC, id DESC` 排序。EXPLAIN 回归确认使用该索引且不再建立临时排序。
