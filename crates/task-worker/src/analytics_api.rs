@@ -996,6 +996,23 @@ pub struct PersonalTemporalAnalyticsResponse {
     pub summary: Option<PersonalTemporalAnalyticsSummary>,
     /// 按所选上海日历粒度返回趋势，空期也保留零值桶。
     pub trend: Vec<AnalyticsTrendBucket>,
+    /// 当前阻塞任务按最近一次进展记录的阻塞原因聚合。
+    pub blocked_reason_breakdown: Vec<BlockedReasonBreakdown>,
+}
+
+/// 当前阻塞任务的原因分布。
+#[derive(Debug, Serialize)]
+pub struct BlockedReasonBreakdown {
+    /// 最近一次记录的阻塞原因；没有填写时为“未填写”。
+    pub reason: String,
+    /// 当前处于阻塞状态的任务数。
+    pub task_count: i64,
+}
+
+#[derive(Deserialize)]
+struct BlockedReasonRow {
+    reason: String,
+    task_count: i64,
 }
 
 #[derive(Deserialize)]
@@ -1044,6 +1061,7 @@ fn personal_temporal_failure(
             window: None,
             summary: None,
             trend: Vec::new(),
+            blocked_reason_breakdown: Vec::new(),
         }),
     )
 }
@@ -1207,7 +1225,47 @@ async fn query_personal_temporal_analytics(
         })
         .collect();
 
+    let blocked_reason_result = db
+        .prepare(include_str!(
+            "../../task-domain/queries/personal_task_blocked_reasons.sql"
+        ))
+        .bind_refs([&actor])
+        .map_err(|_| topcoat::Error::msg("个人阻塞原因查询准备失败"))?
+        .all()
+        .into_send()
+        .await
+        .map_err(|_| topcoat::Error::msg("个人阻塞原因查询失败"))?;
+    let blocked_reason_breakdown = blocked_reason_result
+        .results::<BlockedReasonRow>()
+        .map_err(|_| topcoat::Error::msg("个人阻塞原因结果解析失败"))?
+        .into_iter()
+        .map(|row| BlockedReasonBreakdown {
+            reason: row.reason,
+            task_count: row.task_count,
+        })
+        .collect();
+
     // 当前窗口内的阻塞时长截止到本次查询时刻；历史窗口截止到选择的结束边界。
+    let blocked_reason_result = db
+        .prepare(include_str!(
+            "../../task-domain/queries/scope_task_blocked_reasons.sql"
+        ))
+        .bind_refs([&actor, &scope_type_value, &scope])
+        .map_err(|_| topcoat::Error::msg("范围阻塞原因查询准备失败"))?
+        .all()
+        .into_send()
+        .await
+        .map_err(|_| topcoat::Error::msg("范围阻塞原因查询失败"))?;
+    let blocked_reason_breakdown = blocked_reason_result
+        .results::<BlockedReasonRow>()
+        .map_err(|_| topcoat::Error::msg("范围阻塞原因结果解析失败"))?
+        .into_iter()
+        .map(|row| BlockedReasonBreakdown {
+            reason: row.reason,
+            task_count: row.task_count,
+        })
+        .collect();
+
     let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
     let cutoff_value = blocked_cutoff.to_string();
     let cutoff = D1Type::Text(cutoff_value.as_str());
@@ -1293,6 +1351,7 @@ async fn query_personal_temporal_analytics(
                 blocked_duration_ms,
             }),
             trend,
+            blocked_reason_breakdown,
         }),
     ))
 }
@@ -1524,6 +1583,7 @@ async fn query_scoped_temporal_analytics(
                 blocked_duration_ms,
             }),
             trend,
+            blocked_reason_breakdown,
         }),
     ))
 }
