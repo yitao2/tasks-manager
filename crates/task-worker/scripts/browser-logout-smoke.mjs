@@ -320,6 +320,16 @@ try {
   const archiveTargetUsername = "smoke-archive-target";
   const archiveTargetRow = () => page.locator("#global-user-directory-list tbody tr")
     .filter({ hasText: archiveTargetUsername });
+  const accountStatusFilter = page.locator("#global-user-directory-status");
+  await accountStatusFilter.selectOption("disabled");
+  const [disabledDirectoryResponse] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/admin/users"
+      && new URL(response.url()).searchParams.get("status") === "disabled"),
+    page.locator("#global-user-directory-filter").evaluate((form) => form.requestSubmit()),
+  ]);
+  assert.equal(disabledDirectoryResponse.status(), 200,
+    "管理员必须能按 disabled 状态筛选账号目录");
   await archiveTargetRow().waitFor({ state: "visible" });
   assert.match(await archiveTargetRow().innerText(), /已禁用/,
     "归档前目录必须显示目标账号为已禁用");
@@ -340,15 +350,23 @@ try {
     user_id: archiveTargetId,
     status: "archived",
   }, "归档 UI 响应不得泄露 Session 或凭据字段");
-  await page.waitForFunction((username) => {
-    const row = [...document.querySelectorAll("#global-user-directory-list tbody tr")]
-      .find((item) => item.innerText.includes(username));
-    return row?.innerText.includes("已归档")
-      && !row.querySelector(".account-archive-button");
-  }, archiveTargetUsername);
-  await page.locator("#global-user-directory-message").waitFor({ state: "visible" });
-  assert.match(await page.locator("#global-user-directory-message").innerText(),
-    /已终态归档/, "账号归档成功状态必须在目录 UI 中可见");
+  await page.waitForFunction(() =>
+    document.querySelector("#global-user-directory-message")?.textContent?.includes("已终态归档"),
+  );
+  await accountStatusFilter.selectOption("archived");
+  const [archivedDirectoryResponse] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/admin/users"
+      && new URL(response.url()).searchParams.get("status") === "archived"),
+    page.locator("#global-user-directory-filter").evaluate((form) => form.requestSubmit()),
+  ]);
+  assert.equal(archivedDirectoryResponse.status(), 200,
+    "管理员必须能查询归档账号目录");
+  await archiveTargetRow().waitFor({ state: "visible" });
+  assert.match(await archiveTargetRow().innerText(), /已归档/,
+    "归档后目录必须显示终态状态");
+  assert.equal(await archiveTargetRow().getByRole("button", { name: "归档账号" }).count(), 0,
+    "归档账号不得再次出现归档操作");
 
   // 归档后，原目标 Session 必须立即失效；使用独立浏览器上下文避免管理员 Cookie 污染。
   const archiveTargetContext = await browser.newContext();
