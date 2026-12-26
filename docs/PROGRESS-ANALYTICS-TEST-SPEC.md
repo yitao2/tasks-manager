@@ -253,13 +253,13 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 浏览器 smoke 增加反向故障注入：Team workload 与 Project progress 分别返回 HTTP 503，断言 Team/Project 时间统计表仍然展示；另将 Project progress 的成功响应改为 summary=null，验证页面显示正常空状态、仍展示项目时间统计且不出现全局失败警告。
 - 修复及新增用例等待当前 main SHA 的 Product Worker 全量验收；在 CI 通过前不关闭该项。
 
-## 2026-12-26 统计异常空数据状态浏览器回归（待 Worker 验收）
+## 2026-12-26 项目可选 summary 缺失的 UI 防御性回归（待 Worker 验收）
 
-- 对一个有效项目的 progress API 使用 Playwright route.fulfill 将成功响应中的 result.summary 置为 null，保持 HTTP 200。
+- 对一个有效项目的 progress API 使用 Playwright route.fulfill 将成功响应中的顶层 summary 置为 null，保持 HTTP 200。
 - 断言当成功响应的可选 summary 为 null 时，项目卡片显示“当前项目暂无可用任务统计。”，独立项目时间统计仍显示，页面全局状态保持 success 而不是 warning/error。该用例验证可选字段缺失时的 UI 防御性回退，不代表当前 SQL 对无任务项目返回 null；真实无 Scope 空状态由独立用例验证。
-- 此用例区分“合法空数据”与“服务端失败”，避免把空数据误报成故障。
+- 此用例区分“成功响应中可选摘要缺失”与“服务端失败”，验证 UI 不把可选字段缺失误报成服务故障；真实无 Scope 空状态由独立用例覆盖。
 
-## 2026-12-26 修正空项目统计故障注入夹具
+## 2026-12-26 修正项目可选 summary 故障注入夹具
 
 - 上一轮 Worker Chromium smoke 在项目空数据注入处失败，原因是测试错误读取 `body.result.summary`。
 - 正式 `ProjectProgressResponse` JSON 契约为顶层 `ok`、`error`、`summary`；测试现校验 `body.ok === true` 与顶层 `summary` 字段，再将 `body.summary` 置为 null。
