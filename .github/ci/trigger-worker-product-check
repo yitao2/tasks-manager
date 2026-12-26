@@ -238,3 +238,6 @@ source: 77c54eeb294d46bae432f6cc3c6b560c6f9f9419
 
 originless-auth-rbac-kdf-boundary: local Wrangler HTTP smoke sends no-Origin/no-Fetch-Metadata account-create requests as anonymous, member and system_admin; expect 401/403/503 respectively, no Cookie or credential output, and no D1 account row
 source: dda803632c764ac95576d7e022eb6822bbb9aaa6
+
+originless-auth-rbac-kdf-boundary-token-format-fix: match the existing padded base64url synthetic Session format before exercising no-Origin anonymous/member/admin requests
+source: 3acfc9ea2e6bd6095aad549b02a790942f605897
