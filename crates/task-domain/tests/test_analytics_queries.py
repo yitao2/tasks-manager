@@ -198,7 +198,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "personal_task_time_metrics.sql",
             (3, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(row, (6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6))
+        self.assertEqual(row, (6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6, 0, 0, 0, 0, 0, 1))
 
     def test_personal_blocked_events_clip_intervals_to_the_selected_window(self):
         start = 1_795_622_400_000
@@ -257,13 +257,13 @@ class AnalyticsQueryTests(unittest.TestCase):
             "scope_task_time_metrics.sql",
             (2, "team", 10, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6))
+        self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6, 0, 0, 0, 0, 0, 1))
 
         denied = self.query(
             "scope_task_time_metrics.sql",
             (4, "team", 10, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     def test_project_time_metrics_require_project_membership_or_team_scope_grant(self):
         self._insert_risk_tasks()
@@ -276,13 +276,13 @@ class AnalyticsQueryTests(unittest.TestCase):
             "scope_task_time_metrics.sql",
             (2, "project", 100, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6))
+        self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6, 0, 0, 0, 0, 0, 1))
 
         denied = self.query(
             "scope_task_time_metrics.sql",
             (4, "project", 100, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     def test_blocked_reason_distribution_uses_latest_update_and_enforces_scope(self):
         self.db.execute("UPDATE tasks SET status = 'blocked' WHERE id = 2")
