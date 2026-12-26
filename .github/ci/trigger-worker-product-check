@@ -144,3 +144,6 @@ source: b0689ad01690e3a6a253d0a7df4869117eef4de3
 
 capacity-read-write-mixed-load: run 20/50/100 synthetic users concurrently against five read APIs plus optimistic-lock task progress writes; report per-route p50/p95/p99/max and verify versions
 source: 15739ffdc16b6d786ccbdd2bd0e7d3c48a219f4d
+
+analytics-blocked-ordered-index-scan: rerun Worker D1/SSR/Chromium and authenticated mixed read/write load after removing blocked-event temp sorting
+source: this-main-commit
