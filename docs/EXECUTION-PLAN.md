@@ -1870,3 +1870,13 @@ Commit message：
 - 发现 Product Core 与 Product Worker 每轮均从 crates.io 源码编译 `cargo-audit 0.23.0`，Worker `npm run build` 还会从源码安装 `worker-build 0.8.7`；前者单次编译约 3 分 16 秒，后者构建链路约 3 分 28 秒，增加重复 CI 等待。
 - 已在两个 workflow 中引入 SHA 固定的 `actions/cache v6.1.0`：Core 缓存 `~/.cargo/bin/cargo-audit`；Worker 同时缓存 `cargo-audit` 与 `worker-build`。缓存 key 固定工具版本、runner OS/arch 与 Worker Rust toolchain。
 - 缓存配置变更提交 `cc2cdb2c4d75e15b4683c885f277b3fe5629e48f`；Product Core Run [#51880407419](https://github.com/yitao2/tasks-manager/actions/runs/51880407419) 与 Product Worker Run [#51880407384](https://github.com/yitao2/tasks-manager/actions/runs/51880407384) 正在验证 cache miss 首次安装/保存路径；后续同 key 主线运行应恢复二进制并跳过源码编译。
+
+
+## 2026-12-26 持续执行记录：三档历史数据基准与统计查询索引优化
+
+- Core CI 新增 `analytics_capacity_benchmark.py --profile all --repeats 3`，覆盖 2k/50k/20k、10k/500k/100k、25k/1.5m/300k tasks/events/updates；输出个人/Team/Project metrics、trends、blocked reasons、blocked events 的 P50/P95/P99/max 与 EXPLAIN JSON artifact（保留 30 天）。
+- 首轮 Product Core Run [#51887409819](https://github.com/yitao2/tasks-manager/actions/runs/51887409819) success，压力规模 P95 暴露 metrics 约 1,078 ms、trends 201 ms、blocked reasons 286 ms、blocked events 571 ms 的历史数据扫描成本。
+- 已将最新 blocked/unblocked 与最新 task_updates 查询改为 per-task 复合索引点查，移除 ROW_NUMBER 对全历史记录排序；Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success，证明查询结果、Scope 隔离、索引计划和三档 benchmark 均通过。
+- 新增 migration 0025：创建/首次完成/重复完成事件部分索引；新增 migration 0026：blocked/unblocked 时间范围索引与 per-task latest 部分索引。优化后压力规模最慢 P95：metrics 239.1 ms、trends 91.05 ms、blocked reasons 5.67 ms、blocked events 353.48 ms。
+- 优化结果只属于本地 SQLite/CI runner 基线，不是 Cloudflare D1 rows_read/duration/CPU 证据。压力规模 blocked-events 仍返回大量事件行，继续评估 SQL 端聚合或 interval projection，降低单次报表的 D1 读取与 Worker 内存开销。
+- Product Worker Run [#51889128946](https://github.com/yitao2/tasks-manager/actions/runs/51889128946) 正在验收 migration 0025/0026、Wasm、D1、SSR/Chromium 与 API/CSV；最终 Worker 结论待该 Run 完成后补记。
