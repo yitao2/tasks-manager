@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
-- **唯一开发主线：** `main`。当前 HEAD 为 `7f482582e25fba78d734c3ee83ca5731541e2c68`；仓库仅保留 main 分支、无开放 PR；PR #1 已合并，所有新增工作继续直接整合到 main，不长期堆积功能分支。
+- **唯一开发主线：** `main`。唯一开发主线为 `main`；仓库仅保留 main 分支、无开放 PR；PR #1 已合并。最新完整 Worker 验收 SHA 为 `8ac6a81e1754dc0628513549d6e0a1c6746efca3`（#519804），最新 Core 测试 SHA 为 `7f482582e25fba78d734c3ee83ca5731541e2c68`（#519811）；后续文档提交不改变上述代码验收证据。
 - **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
 - **最近完整产品 Worker 证据：** Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success；40 项 Worker 原生测试 40/40 通过（包含 `failed_d1_session_persistence_clears_the_new_cookie`），Rustfmt、Wasm build/Clippy、依赖审计、Age + Wrangler local D1 恢复、两端 SQLite integrity/foreign_key、15 类业务快照、10 项业务不变量、Topcoat artifact、SSR/Chromium、账号/组织/Session/限流 D1 专项和 migrations/ledger 全部通过。Product Core #51978741263 success；Auth Benchmark #51978746392 success。此前 Product Worker #51976864946 已完整 success，核心文档静态检查为 14 份文档、60 个本地链接、全部 code fence 闭合。
 - **已通过的近期增量验收：** 账号终态归档 Chromium 旅程 #51916148729；统计 CSV/JSON 一致性 #51947711299 与百分比容差 #51948408552；登录限流 D1 Batch cleanup/reservation 故障注入 #51950036349；PBKDF2 格式解析与 `/setup` 匿名页 #51952667299；管理员角色/Team 表单约束 #51954507518；OriginPolicy 默认无来源头请求认证/RBAC 边界 #51956259000。以上均为本地隔离 D1/合成身份验收，不代表生产认证。
@@ -462,7 +462,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 统计分析 | 正式 Worker 统计 SQL/API、`/reports`、JSON/CSV | 个人/Team/Project 聚合、时间趋势、风险/阻塞龄、CSV/JSON 一致性已接入；独立 Python 参考复算由 Product Core #51979925456 通过；真实业务样本人工复算和远程 D1 容量仍待完成 |
 | 站内通知 | Worker D1 TaskEvent trigger、`notification_api` 与 `/notifications` UI | 仅站内通知；事件映射、收件人隔离、列表/未读数/单条和全部已读 API/UI 及 D1 原子性回归通过 |
 | 备份恢复 | Age + Wrangler local D1 加密/核验/独立恢复脚本 | 源/恢复库 SQLite integrity/foreign_key、15 类关系快照和 10 项业务不变量通过；生产 Time Travel、外部独立密文介质、远程恢复和 RPO/RTO 未验收 |
-| 文档与内部试用 | 管理员/员工/FAQ/试用手册、真实数据复算协议 | 14 份核心文档/60 个本地链接/code fence 静态检查通过；手册仍为验收草稿，真实员工 UAT 未开始 |
+| 文档与内部试用 | 管理员/员工/FAQ/试用手册、真实数据复算协议 | 15 份核心文档/60 个本地链接/code fence 静态检查通过；手册仍为验收草稿，真实员工 UAT 未开始 |
 
 
 #### 历史正式 Worker 验收记录（2026-12-19）

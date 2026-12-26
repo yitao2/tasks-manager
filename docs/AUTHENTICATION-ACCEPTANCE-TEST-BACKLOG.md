@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-27
-> 状态：Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success（40/40 原生测试通过，含 Session Cookie 适配器级失败清理）；Product Core #51978741263 success。Auth Benchmark #51978746392 success。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；该证据仅关闭本地输出正确性，不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。
+> 状态：Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success（40/40 原生测试通过，含 Session Cookie 适配器级失败清理）；Product Core #51978741263 success。Auth Benchmark #51978746392 success。Product Core #51981103018 的匿名统计样本校验器 9 项单测全部通过；真实匿名业务样本仍未提供。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；该证据仅关闭本地输出正确性，不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
