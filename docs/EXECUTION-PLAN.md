@@ -1954,3 +1954,10 @@ Commit message：
 - 所有执行计划均使用 `idx_tasks_active_updated_id`，无 ORDER BY 临时 B-tree。25k profile SQLite DB 约 283.55 MB（包含新增索引）。
 - 当前 25k 稀疏用户 P95 约 9.79 ms，暂不追加 assignee/creator 索引或复杂 mine-only SQL 分支；保留远程 D1 数据验证。
 - Product Worker #51901782190 正在验证 D1 meta 汇总器和完整 Worker smoke。
+
+
+## 2026-12-26 容量 Smoke 负载模型校准
+
+- Run [#51901782190](https://github.com/yitao2/tasks-manager/actions/runs/51901782190) 在 100 用户第 3 轮的 task-list/progress-write 路径出现 200/600 个请求失败，响应为 Miniflare `Network connection lost`；前置 Rust/Wasm/依赖/备份步骤通过。
+- 将负载生成器调整为 100 个用户并发，每个用户依次执行 5 个只读 API 与 1 个写 API，三轮重复；该模型更贴近用户级并发，不再让每位用户同时发起 6 个请求。仍保留 20/50/100 三档及所有 API 断言。
+- 新 Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 正在全量复验。未通过前，不关闭 M4 容量 Smoke；通过后只记录为本地用户级并发证据。

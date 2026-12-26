@@ -139,3 +139,11 @@
 - Sparse-user（仅 1 条可见任务，且排序时间位于最旧端）P95：2k/10k/25k/history = 0.46/2.75/9.79/2.83 ms，均返回 1 行。
 - 两类查询都使用 `idx_tasks_active_updated_id`，不再执行临时排序；sparse-user 仍需扫描索引前部直到找到匹配项，25k 本地 P95 约 9.79 ms。
 - 当前证据不支持继续堆叠 assignee/creator 索引；应先取得 Worker D1 meta 与远程 D1 rows_read/duration，再决定是否需要独立 mine-only 查询。
+
+
+## 2026-12-26 用户级并发模型校准与 D1 元数据复验
+
+- Product Worker Run [#51901782190](https://github.com/yitao2/tasks-manager/actions/runs/51901782190) 在 100 用户第 3 轮出现 task-list 与 progress-write 200/600 请求失败，响应均为 Miniflare `Network connection lost`；第 1、2 轮通过。该轮脚本为每用户同时发起 6 个请求，形成 600 个峰值 HTTP 并发，不能将其简单等同于 100 个用户的交互并发。
+- 已改为 20/50/100 个用户并发，每个用户依次执行 Session、个人统计、个人时间统计、任务列表、通知未读数和进度写入；每档 3 轮。每轮总请求数仍为 120/300/600，但峰值并发请求数为 20/50/100。
+- 新 Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 正在执行。此项若通过，证据范围为本地 Wrangler Worker/D1 的 100 用户交互序列；不替代 600 API 同时并发，也不替代隔离 Cloudflare D1 真实 rows_read/duration/queue 测量。
+- D1 meta 汇总器必须在完整 Worker smoke 成功后实际输出 `list`、`progress_update_task`、`progress_insert_update`、`progress_insert_event` 四组数据；若缺组或日志采集失败，继续定位，不得移除断言。
