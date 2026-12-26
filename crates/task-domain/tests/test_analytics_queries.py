@@ -22,6 +22,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "0007_permission_delegation_overlap.sql",
             "0008_task_event_notifications.sql",
             "0009_manager_change_events.sql",
+            "0024_task_event_analytics_range_idx.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
@@ -418,25 +419,31 @@ class AnalyticsQueryTests(unittest.TestCase):
             [],
         )
 
-    def test_time_analytics_queries_use_task_event_lookup_index(self):
+    def test_time_analytics_queries_use_task_event_lookup_indexes(self):
         start = 1_795_622_400_000
         end = 1_798_214_400_000
         cases = [
-            ("personal_task_time_metrics.sql", (3, "2026-12-25", start, end)),
-            ("scope_task_time_metrics.sql", (2, "team", 10, "2026-12-25", start, end)),
-            ("personal_task_time_trends.sql", (3, start, end, "day")),
-            ("scope_task_time_trends.sql", (2, "team", 10, start, end, "day")),
-            ("personal_task_blocked_events.sql", (3, start, end)),
-            ("scope_task_blocked_events.sql", (2, "team", 10, start, end)),
+            ("personal_task_time_metrics.sql", (3, "2026-12-25", start, end),
+             "idx_task_events_created_task_type"),
+            ("scope_task_time_metrics.sql", (2, "team", 10, "2026-12-25", start, end),
+             "idx_task_events_created_task_type"),
+            ("personal_task_time_trends.sql", (3, start, end, "day"),
+             "idx_task_events_created_task_type"),
+            ("scope_task_time_trends.sql", (2, "team", 10, start, end, "day"),
+             "idx_task_events_created_task_type"),
+            ("personal_task_blocked_events.sql", (3, start, end),
+             "idx_task_events_task_created"),
+            ("scope_task_blocked_events.sql", (2, "team", 10, start, end),
+             "idx_task_events_task_created"),
         ]
 
-        for query_name, params in cases:
+        for query_name, params, expected_index in cases:
             with self.subTest(query=query_name):
                 plan = self.explain_query(query_name, params)
                 self.assertIn(
-                    "idx_task_events_task_created",
+                    expected_index,
                     plan,
-                    f"{query_name} must use the task/time composite index; query plan:\\n{plan}",
+                    f"{query_name} must use {expected_index}; query plan:\\n{plan}",
                 )
 
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
