@@ -16,7 +16,16 @@
 
 每个文件 UTF-8 CSV，第一行为列名。除下列字段外不要增加 PII 或业务文本字段。
 
-### 2.1 `tasks.csv`
+### 2.1 `users.csv`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| user_key | string | 稳定伪名 |
+| account_status | enum | active / disabled / archived |
+
+个人统计 SQL 会校验用户处于 active 状态；不能只提供任务关联而省略账号状态。
+
+### 2.2 `tasks.csv`
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -35,7 +44,7 @@
 | requires_review | boolean | 是否需要验收 |
 | source | enum | manager_assigned / self_created |
 
-### 2.2 `task_events.csv`
+### 2.3 `task_events.csv`
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -50,7 +59,7 @@
 
 必须保留同一任务内事件的真实先后顺序；若时间戳相同，必须保留稳定的 event_key 排序次序或另提供不可逆的顺序号。
 
-### 2.3 `task_updates.csv`
+### 2.4 `task_updates.csv`
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
@@ -62,25 +71,26 @@
 | blocker_present | boolean | 是否填写阻塞原因，不导出原文 |
 | created_at_utc | timestamp | 记录时间 |
 
-### 2.4 `scope_memberships.csv`
+### 2.5 `scope_memberships.csv`
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | user_key | string | 用户伪名 |
 | scope_type | enum | global / team / project |
 | scope_key | string/null | Team/Project 伪名；global 为空 |
-| membership_status | enum | active / inactive |
+| membership_status | enum/null | team/project membership 的 active / inactive；global scope 为空 |
+| grant_status | enum | user_roles grant 的 active / revoked |
 | permission_key | string | 当前复算所需的最小权限键；不得导出角色描述或个人资料 |
 
-### 2.5 `task_collaborators.csv`
+### 2.6 `task_collaborators.csv`
 
-个人 Scope 的可见任务可能来自负责人或有效协作关系；因此必须提供：`task_key`、`user_key`、`participant_role`（collaborator / observer）、`status`（active / inactive）。不得导出参与者姓名或备注。
+个人 Scope 的可见任务可能来自负责人或协作关系；因此必须提供：`task_key`、`user_key`、`participant_role`（collaborator / observer）、`created_at_utc`。该表以关系行是否存在表达有效关系；成员移除时系统会删除对应关系，不额外提供 status 字段。不得导出参与者姓名或备注。
 
-### 2.6 可选 `notifications.csv`
+### 2.7 可选 `notifications.csv`
 
 仅当需要核对事件触发通知时提供：`notification_key`、`event_key`、`recipient_key`、`created_at_utc`、`read_at_utc`。不得导出通知正文。
 
-### 2.7 可选 `audit_logs.csv`
+### 2.8 可选 `audit_logs.csv`
 
 仅当需要核对关键操作审计关联时提供：`audit_key`、`actor_key`、`action_key`、`target_type`、`target_key`、`created_at_utc`。不得导出原始 metadata、IP、User-Agent、邮箱或其他可识别信息。
 
@@ -97,7 +107,7 @@
 
 ## 4. 独立计算规则
 
-1. **Scope 可见任务**：个人 Scope 按当前用户作为负责人或 task_collaborators 中 active participant 的可见任务，并核对相应权限；Team Scope 按 Team 全部非归档任务；Project Scope 按 Project 全部非归档任务。scope_memberships 必须包含有效 membership 和 permission_key。无权 Scope 必须拒绝，不能返回看似正常的零值。
+1. **Scope 可见任务**：个人 Scope 按 active 用户作为负责人或存在 task_collaborators 关系的可见任务，并核对 team/project membership 与 user_roles permission；Team Scope 按 Team 全部非归档任务；Project Scope 按 Project 全部非归档任务。scope_memberships 必须包含有效 membership 和 permission_key。无权 Scope 必须拒绝，不能返回看似正常的零值。
 2. **逾期任务**：`due_date_shanghai < business_date_shanghai` 且状态不是 done/cancelled。
 3. **临近截止**：截止日期在业务日当天至未来两个上海自然日内，且状态不是 done/cancelled。
 4. **陈旧任务**：未完成任务的 `updated_at_utc < as_of_utc - 7×24h`。
