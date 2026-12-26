@@ -563,7 +563,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             with self.subTest(query=query_name):
                 plan = self.explain_query(query_name, params)
                 self.assertIn(
-                    "SEARCH candidate USING INDEX idx_task_updates_task_created_id",
+                    "SEARCH candidate USING COVERING INDEX idx_task_updates_task_created_id",
                     plan,
                     f"{query_name} must seek the latest update per task: {plan}",
                 )
