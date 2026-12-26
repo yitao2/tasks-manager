@@ -32,7 +32,7 @@ const csvSummaryFields = [
 ];
 
 function assertCsvSummaryMatchesJson(csvText, summary, scopeLabel) {
-  const lines = csvText.replace(/^\\uFEFF/, "").trimEnd().split(/\\r?\\n/);
+  const lines = csvText.replace(/^\uFEFF/, "").trimEnd().split(/\r?\n/);
   const headers = lines[0]?.split(",") ?? [];
   const summaryRow = lines
     .slice(1)
