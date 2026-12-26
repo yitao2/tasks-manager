@@ -1116,7 +1116,21 @@ npx wrangler d1 execute DB --local --persist-to "$state_dir" \
     (SELECT COUNT(*) FROM task_events WHERE task_id=${self_task_id} AND event_type='task.completed_first') AS lifecycle_completed_first_count,
     (SELECT COUNT(*) FROM task_events WHERE task_id=${self_task_id} AND event_type='task.completed_again') AS lifecycle_completed_again_count,
     (SELECT COUNT(*) FROM task_events WHERE task_id=${self_task_id} AND event_type='task.reopened') AS lifecycle_reopened_count,
+    (SELECT COUNT(*) FROM task_events WHERE task_id=${assigned_task_id} AND event_type='task.blocked') AS lifecycle_blocked_count,
     (SELECT COUNT(*) FROM task_events WHERE task_id=${assigned_task_id} AND event_type='task.unblocked') AS lifecycle_unblocked_count,
+    (SELECT COUNT(*) FROM task_events blocked
+      WHERE blocked.task_id=${assigned_task_id}
+        AND blocked.event_type='task.blocked'
+        AND EXISTS (
+          SELECT 1 FROM task_events unblocked
+          WHERE unblocked.task_id=blocked.task_id
+            AND unblocked.event_type='task.unblocked'
+            AND (
+              unblocked.created_at > blocked.created_at
+              OR (unblocked.created_at = blocked.created_at AND unblocked.id > blocked.id)
+            )
+        )
+    ) AS lifecycle_blocked_unblocked_pair_count,
     (SELECT COUNT(*) FROM tasks WHERE id=${self_task_id} AND status='done' AND progress=100 AND version=6) AS lifecycle_final_task_count,
     (SELECT COUNT(*) FROM task_collaborators WHERE task_id = ${assigned_task_id}) AS collaborator_count,
     (SELECT COUNT(*) FROM audit_logs a WHERE a.target_type='task' AND a.target_id=${assigned_task_id} AND a.action='task.updated' AND json_extract(a.metadata_json, '$.operation') IN ('collaborator.add_or_role_updated','collaborator.removed')) AS collaborator_audit_count" \
@@ -1146,7 +1160,9 @@ const expected = {
   lifecycle_completed_first_count: 1,
   lifecycle_completed_again_count: 1,
   lifecycle_reopened_count: 1,
+  lifecycle_blocked_count: 1,
   lifecycle_unblocked_count: 1,
+  lifecycle_blocked_unblocked_pair_count: 1,
   lifecycle_final_task_count: 1,
   collaborator_count: 0,
   collaborator_audit_count: 3,
