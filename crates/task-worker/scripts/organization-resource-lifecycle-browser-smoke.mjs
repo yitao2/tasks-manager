@@ -88,7 +88,6 @@ async function createProject(page, teamId, projectKey, projectName, initialLeade
   if (initialLeaderId !== null) {
     assert.equal(await page.locator("#project-resource-leader-field").isVisible(), true,
       "system administrator must be able to choose an initial project leader");
-    await page.locator(`#project-resource-leader option[value="${initialLeaderId}"]`).waitFor();
     await page.locator("#project-resource-leader").selectOption(String(initialLeaderId));
   } else {
     assert.equal(await page.locator("#project-resource-leader-field").isVisible(), false,
@@ -146,7 +145,6 @@ try {
   await adminPage.goto(new URL("/teams", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   const teamForm = adminPage.locator("#team-resource-create-form");
   await teamForm.waitFor({ state: "visible" });
-  await adminPage.locator(`#team-resource-manager option[value="${managerId}"]`).waitFor();
   await adminPage.locator("#team-resource-key").fill(teamKey);
   await adminPage.locator("#team-resource-name").fill(`Lifecycle ${suffix}`);
   await adminPage.locator("#team-resource-description").fill("Synthetic team resource lifecycle browser fixture");
