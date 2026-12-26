@@ -105,7 +105,60 @@ jobs:
             {
               git diff --name-only --diff-filter=ACMRT
               git ls-files --others --exclude-standard
-            } | sort -u | grep -E '^crates/.+[.]rs$' || true
+            } | sort -u | grep -E '^(crates|poc/auth-benchmark)/.+[.]rs || true
+          )
+          if (( ${#rust_files[@]} == 0 )); then
+            echo "Patch did not change any Rust source files." >&2
+            exit 1
+          fi
+
+          while IFS= read -r status_line; do
+            [[ -z "${status_line}" ]] && continue
+            path="${status_line:3}"
+            case "${path}" in
+              crates/*.rs|poc/auth-benchmark/*.rs|.rustfmt-patches/*) ;;
+              *)
+                echo "Patch changed a forbidden path: ${path}" >&2
+                exit 1
+                ;;
+            esac
+          done < <(git status --short)
+
+          rustfmt --edition 2024 "${rust_files[@]}"
+          cargo fmt --all -- --check
+
+          rm -rf .rustfmt-patches
+          git add -A -- crates poc/auth-benchmark .rustfmt-patches
+
+          mapfile -t staged_paths < <(git diff --cached --name-only)
+          found_rust=false
+          for path in "${staged_paths[@]}"; do
+            case "${path}" in
+              crates/*.rs|poc/auth-benchmark/*.rs) found_rust=true ;;
+              .rustfmt-patches/*) ;;
+              *)
+                echo "Refusing to stage a non-Rust source file: ${path}" >&2
+                exit 1
+                ;;
+            esac
+          done
+          if [[ "${found_rust}" != true ]]; then
+            echo "No Rust source file was staged." >&2
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "${commit_message}"
+          git push origin "HEAD:refs/heads/${target_branch}"
+
+      - name: Dispatch Product Core and Worker checks for the formatted SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run product-core.yml --ref main
+          gh workflow run worker-product-check.yml --ref main
+ || true
           )
           if (( ${#rust_files[@]} == 0 )); then
             echo "Patch did not change any Rust source files." >&2
