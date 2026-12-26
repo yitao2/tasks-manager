@@ -200,3 +200,4 @@ source: 2026-12-26
 2026-12-26 password reset/change KDF fail-closed and credential state immutability regression
 2026-12-26 capture and aggregate D1 analytics query execution metadata in Worker smoke
 2026-12-26 accept underscore query keys in D1 analytics metadata summarizer and clean temp file
+2026-12-26 Chromium 验证统计窗口 7/30/90 与日/周/月筛选参数及 UI 刷新

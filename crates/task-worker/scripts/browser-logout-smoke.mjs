@@ -1437,6 +1437,76 @@ try {
       .some((option) => option.value === String(projectId)),
   { teamId: 910000201, projectId: 910000203 });
 
+  // 统计筛选控件必须驱动真实 API 请求，并同步更新窗口元数据与趋势桶。
+  const personalWindowSelect = page.locator("#reports-personal-window");
+  const trendGranularitySelect = page.locator("#reports-trend-granularity");
+  const personalTimeSummary = page.locator("#reports-personal-time-summary");
+  const personalTrend = page.locator("#reports-personal-time-trend");
+  await personalTimeSummary.locator(".metric-card").first().waitFor({ state: "visible" });
+  await personalTrend.locator("table tbody tr").first().waitFor({ state: "visible" });
+
+  const [weeklyResponse] = await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/analytics/personal/time"
+        && url.searchParams.get("days") === "7"
+        && url.searchParams.get("granularity") === "week";
+    }),
+    (async () => {
+      await personalWindowSelect.selectOption("7");
+      await trendGranularitySelect.selectOption("week");
+    })(),
+  ]);
+  assert.equal(weeklyResponse.status(), 200, "7 天/按周统计 API 必须成功");
+  const weeklyBody = await weeklyResponse.json();
+  assert.equal(weeklyBody.ok, true);
+  assert.equal(weeklyBody.window.span_days, 7);
+  assert.ok(weeklyBody.trend.length > 0, "周趋势必须保留零值桶");
+  assert.ok(weeklyBody.trend.every((bucket) => bucket.granularity === "week"));
+  await page.getByText(/7 个上海自然日，按周（周一起始）/).waitFor({ state: "visible" });
+  await personalTrend.locator("table tbody tr").first().waitFor({ state: "visible" });
+
+  const [monthlyResponse] = await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/analytics/personal/time"
+        && url.searchParams.get("days") === "90"
+        && url.searchParams.get("granularity") === "month";
+    }),
+    (async () => {
+      await personalWindowSelect.selectOption("90");
+      await trendGranularitySelect.selectOption("month");
+    })(),
+  ]);
+  assert.equal(monthlyResponse.status(), 200, "90 天/按月统计 API 必须成功");
+  const monthlyBody = await monthlyResponse.json();
+  assert.equal(monthlyBody.ok, true);
+  assert.equal(monthlyBody.window.span_days, 90);
+  assert.ok(monthlyBody.trend.length > 0, "月趋势必须保留零值桶");
+  assert.ok(monthlyBody.trend.every((bucket) => bucket.granularity === "month"));
+  await page.getByText(/90 个上海自然日，按月/).waitFor({ state: "visible" });
+  await personalTrend.locator("table tbody tr").first().waitFor({ state: "visible" });
+
+  // CSV 测试使用默认窗口，避免前面的 UI 筛选污染导出参数。
+  const [defaultWindowResponse] = await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/analytics/personal/time"
+        && url.searchParams.get("days") === "30"
+        && url.searchParams.get("granularity") === "day";
+    }),
+    (async () => {
+      await personalWindowSelect.selectOption("30");
+      await trendGranularitySelect.selectOption("day");
+    })(),
+  ]);
+  assert.equal(defaultWindowResponse.status(), 200, "默认 30 天/按日统计 API 必须成功");
+  const defaultWindowBody = await defaultWindowResponse.json();
+  assert.equal(defaultWindowBody.window.span_days, 30);
+  assert.ok(defaultWindowBody.trend.length > 0);
+  assert.ok(defaultWindowBody.trend.every((bucket) => bucket.granularity === "day"));
+  await page.getByText(/30 个上海自然日，按日/).waitFor({ state: "visible" });
+
   async function assertAnalyticsCsvDownload(button, filenamePattern, headerLine) {
     const [download] = await Promise.all([
       page.waitForEvent("download"),
