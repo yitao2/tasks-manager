@@ -105,3 +105,6 @@ source: 31b37655ebc32318005daab7b1b0a018752d1702
 
 analytics-blocked-ordered-index-scan: verify blocked interval aggregation streams task/time partial index without temp ORDER BY B-tree and rerun all three capacity profiles
 source: 2707b7481b7151f3c18d19f44a2162e5b043835e
+
+analytics-blocked-ordered-index-scan-final: validate corrected ordered-index blocked interval aggregate and full three-scale / Worker smoke
+source: 88670f0811cbfa4becdaccca06a8b7061b74efb3
