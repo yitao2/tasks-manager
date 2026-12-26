@@ -74,3 +74,12 @@
 - 新测试使用真实 Topcoat `CxTestBuilder`、`SessionConfig`、`CookieTokenStore` 和生产 `clear_failed_session_cookie()`；模拟 Session 持久化失败，检查 token state 清空、CookieJar 不含 `__Host-session`、最终 `Set-Cookie` 不包含未持久化原始 Token。
 - 同轮通过 Rustfmt、Wasm build/Clippy、Rust/npm audit、Age + Wrangler D1 备份恢复、SQLite 完整性/外键、15 类关系快照、10 项业务不变量、Topcoat、SSR/Chromium、账号/组织/Session/限流专项和 migrations/ledger。
 - Product Core #51978741263 success；Auth Benchmark #51978746392 仍在执行。真实 Worker HTTP D1 Batch 故障注入仍未关闭，不能把适配器级测试等同于真实登录旅程。
+
+
+## 2026-12-27 最新完整验收与非授权工作结果
+
+- Product Worker #51980436988 对 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3` 完整 success；文档静态校验 15 份核心文档、60 个本地链接、所有 code fence 全部通过；同轮 fresh D1 migrations/ledger、Age/Wrangler local D1、SQLite integrity/foreign_key、15 类关系快照和 10 项业务不变量通过。
+- Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success；40/40 原生测试通过，含 Session Cookie 适配器级失败清理测试。
+- Product Core #51979925456 完整 success：个人/Team/Project Scope 的独立 Python 统计参考复算通过。Product Core #51981103018 完整 success：匿名统计样本校验器 9 项单元测试通过。
+- Auth Benchmark #51978746392 success；只证明本地 Worker Runtime 固定参考向量正确，不代表 Workers Free 真实 CPU/内存/并发测量或生产算法审批。
+- 仍未关闭的事项：真实 Worker HTTP D1 Batch Cookie 清理故障注入、真实业务样本人工复算、生产 KDF、远程 D1、生产 Time Travel/异地介质、正式部署和员工 UAT。所有非授权本地工作继续推进，不把门禁项冒充完成。

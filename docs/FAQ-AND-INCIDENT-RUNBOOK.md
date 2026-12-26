@@ -265,7 +265,7 @@ Product Worker #51947711299 完整成功，个人/团队/项目 CSV summary 与 
 
 ## 2026-12-27 当前验收状态校准
 
-- Product Worker #51978743802 完整 success；40/40 原生测试通过，Age + Wrangler D1 恢复的 10 项业务不变量、SQLite 完整性/外键、15 类关系快照、SSR/Chromium、账号/组织/Session D1 专项和 migration ledger 全部通过。Session Cookie 适配器级失败清理也通过。Product Core #51979925456 和 Auth Benchmark #51978746392 亦 success；个人/Team/Project 统计独立 Python 参考复算通过。
+- Product Worker #51978743802 完整 success；40/40 原生测试通过，Age + Wrangler D1 恢复的 10 项业务不变量、SQLite 完整性/外键、15 类关系快照、SSR/Chromium、账号/组织/Session D1 专项和 migration ledger 全部通过。Session Cookie 适配器级失败清理也通过。Product Core #51979925456、#51981103018 和 Auth Benchmark #51978746392 亦 success；个人/Team/Project 统计独立 Python 参考复算通过，匿名统计样本校验器 9 项单测通过。
 - PBKDF2 Web Crypto 本地 Worker Runtime 固定向量由 Auth Benchmark #51969081825 和 #51978746392 通过；不等于真实 Workers Free CPU/内存/并发测量或生产算法审批。
-- 核心文档静态校验脚本已加入 Worker CI，#51980436988 完整 success：15 份核心文档、60 个本地链接、code fence 全部通过。
+- 核心文档静态校验脚本已加入 Worker CI，#51980436988 完整 success：15 份核心文档、60 个本地链接、code fence 全部通过。真实业务数据复算协议与严格匿名 CSV 校验器已加入仓库，但尚无真实匿名样本。
 - Session 签发失败后的 Cookie 清理仍缺真实 Worker Runtime 故障注入证据；生产 KDF、真实登录、远程 D1、Time Travel/异地备份、部署和员工 UAT 均未通过/未获授权。本文仍是验收草稿。

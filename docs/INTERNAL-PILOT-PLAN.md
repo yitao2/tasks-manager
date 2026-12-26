@@ -20,7 +20,7 @@
 
 **当前已知发布门禁：** 生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断。即使账号 API/UI 已接线、D1 SQL 回归通过，也不能真实登录、签发初始密码或启动员工试用。
 
-**当前自动化验收证据（2026-12-27）：** Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success（40/40 原生测试通过，包含 Session Cookie 适配器级失败清理）；Product Core #51978741263、#51979925456 success；Auth Benchmark #51978746392 success。PBKDF2 Web Crypto 本地 Worker Runtime 固定参考向量逐字节比较由 #51969081825 通过，但生产 KDF 资源测量/算法审批仍未完成。Age + Wrangler local D1 备份恢复、SQLite integrity/foreign-key、15 类关系快照和 10 项业务不变量由 #51978743802 全量通过。个人/Team/Project 时间统计独立 Python 参考复算由 Product Core #51979925456 通过；匿名统计样本校验器 9 项单测由 Product Core #51981103018 通过。Product Worker #51980436988 完整通过 15 份核心文档/60 个本地链接/code fence 检查。所有证据均来自本地/隔离环境和合成身份，不解除 KDF、远程 D1、生产部署或员工试用门禁。
+**当前自动化验收证据（2026-12-27）：** Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success（40/40 原生测试通过，包含 Session Cookie 适配器级失败清理）；Product Core #51978741263、#51979925456 success；Auth Benchmark #51978746392 success。PBKDF2 Web Crypto 本地 Worker Runtime 固定参考向量逐字节比较由 #51969081825 通过，但生产 KDF 资源测量/算法审批仍未完成。Age + Wrangler local D1 备份恢复、SQLite integrity/foreign-key、15 类关系快照和 10 项业务不变量由 #51978743802 全量通过。个人/Team/Project 时间统计独立 Python 参考复算由 Product Core #51979925456 通过；匿名统计样本校验器 9 项单测由 Product Core #51981103018 通过；Product Worker #51980436988 对 15 份核心文档/60 个本地链接/code fence 静态检查完整 success。Product Worker #51980436988 完整通过 15 份核心文档/60 个本地链接/code fence 检查。所有证据均来自本地/隔离环境和合成身份，不解除 KDF、远程 D1、生产部署或员工试用门禁。
 
 ## 2. 试用阶段
 
