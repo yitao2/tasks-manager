@@ -466,8 +466,9 @@ try {
       const response = await route.fetch();
       assert.equal(response.status(), 200, "空状态故障注入的基础项目统计请求必须成功");
       const body = await response.json();
-      assert.ok(body.result && typeof body.result === "object");
-      body.result.summary = null;
+      assert.equal(body.ok, true, "项目进度 API 应返回成功响应");
+      assert.ok(Object.hasOwn(body, "summary"), "项目进度响应必须包含顶层 summary 字段");
+      body.summary = null;
       await route.fulfill({ response, body: JSON.stringify(body) });
     });
     const emptyProjectProgressPromise = page.waitForResponse((response) =>
