@@ -1979,7 +1979,7 @@ assert.deepEqual(snapshot.delegation_events.map((event) => ({
 ], "Delegation creation and revocation must each produce one immutable actor-attributed event.");
 NODE
 
-# 真实 Scope/任务/通知合成数据上的 20/50/100 用户 × 5 只读 API + 1 任务进度写 API 混合并发基线，每档重复三轮。
+# 真实 Scope/任务/通知合成数据上的 20/50/100 用户 × 5 只读 API + 1 任务进度写 API 用户请求序列，每档重复三轮；每档峰值并发用户数等于用户数。
 # 仅对当前隔离 Wrangler local D1 执行；不代表 Cloudflare 线上 CPU/延迟/容量。
 for load_profile in "20:0" "50:10000" "100:50000"; do
   IFS=: read -r load_users load_offset <<< "$load_profile"
