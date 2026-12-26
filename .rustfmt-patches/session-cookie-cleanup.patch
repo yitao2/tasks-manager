@@ -1,0 +1,94 @@
+diff --git a/crates/task-worker/src/identity_repository.rs b/crates/task-worker/src/identity_repository.rs
+--- a/crates/task-worker/src/identity_repository.rs
++++ b/crates/task-worker/src/identity_repository.rs
+@@ -382,3 +382,72 @@
+         Ok(())
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use std::{
++        future::Future,
++        sync::Arc,
++        task::{Context, Poll, Wake, Waker},
++    };
++
++    use http::{HeaderMap, Request, header::SET_COOKIE};
++    use topcoat::{
++        context::CxTestBuilder,
++        cookie::{CookieJarCell, Cookies, cookies, write_cookies},
++        session::{SessionConfig, SessionState},
++    };
++
++    use super::clear_failed_session_cookie;
++    use teamwork_identity_application::session_issue::SessionIssueError;
++
++    struct NoopWake;
++
++    impl Wake for NoopWake {
++        fn wake(self: Arc<Self>) {}
++    }
++
++    fn poll_ready<F: Future>(future: F) -> F::Output {
++        let waker = Waker::from(Arc::new(NoopWake));
++        let mut context = Context::from_waker(&waker);
++        let mut future = Box::pin(future);
++
++        match future.as_mut().poll(&mut context) {
++            Poll::Ready(output) => output,
++            Poll::Pending => panic!("test-only Topcoat session operation must be immediately ready"),
++        }
++    }
++
++    #[test]
++    fn failed_d1_session_persistence_clears_the_new_cookie() {
++        let (parts, ()) = Request::builder()
++            .body(())
++            .expect("test request should build")
++            .into_parts();
++        let cx = CxTestBuilder::new()
++            .app_context(SessionConfig::default())
++            .request_context(parts)
++            .request_context(CookieJarCell::new())
++            .request_context(SessionState::new())
++            .build();
++
++        let issued = poll_ready(topcoat::session::start(&cx))
++            .expect("Topcoat should issue a session into the test cookie jar");
++        let issued_cookie = cookies(&cx)
++            .get("__Host-session")
++            .expect("session start should add the hardened cookie");
++        let raw_token = issued_cookie.value().to_owned();
++        assert_eq!(
++            poll_ready(topcoat::session::token_hash(&cx))
++                .expect("issued session token hash should be readable"),
++            Some(issued.token_hash),
++        );
++
++        let error = poll_ready(clear_failed_session_cookie(
++            &cx,
++            SessionIssueError::StorageUnavailable,
++        ));
++        assert_eq!(error, SessionIssueError::StorageUnavailable);
++        assert!(
++            poll_ready(topcoat::session::token_hash(&cx))
++                .expect("session state should remain readable after cleanup")
++                .is_none(),
++        );
++        assert!(
++            cookies(&cx).get("__Host-session").is_none(),
++            "failed persistence must remove the issued token from the cookie jar",
++        );
++
++        let mut response_headers = HeaderMap::new();
++        write_cookies(&cx, &mut response_headers);
++        assert!(
++            response_headers
++                .get_all(SET_COOKIE)
++                .iter()
++                .all(|value| !value.to_str().unwrap_or_default().contains(&raw_token)),
++            "the response must never emit the unpersisted active session token",
++        );
++    }
++}
