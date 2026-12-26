@@ -87,3 +87,10 @@ python3 scripts/check-docs.py
 ```
 
 脚本检查 14 份核心文档的本地 Markdown 链接和 fenced code block；Product Worker CI 的 `Validate core Markdown documentation` 步骤会自动执行。此检查不替代实际操作演练。
+
+
+## 真实业务数据统计复算
+
+- 复算协议：`docs/ANALYTICS-REAL-DATA-RECALCULATION.md`。
+- 仅接受经批准的匿名化样本；不导出姓名、邮箱、任务正文、密码哈希、Session Token 或 Secret。
+- 真实数据复算与远程 D1/生产容量验收是两项独立工作；不得将合成 fixture 结果冒充真实业务结论。

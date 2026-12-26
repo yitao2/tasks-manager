@@ -30,7 +30,7 @@
   1. 继续补 Session 签发后 D1 Batch 失败的真实 Worker HTTP 故障注入；Topcoat CookieJar 适配器级测试已通过 #51978743802，真实 HTTP 旅程仍待在不绕过 KDF Gate 的前提下验证。
   2. 个人/Team/Project Scope 的 19 项统计结果均已由独立 Python 参考计算与产品 SQL 对照，Product Core #51979925456 success；剩余工作转为真实业务样本人工复算和远程 D1 授权后容量测量。
   3. 校准管理员/员工/FAQ Runbook 的当前状态、命令、路径、角色限制和验收证据；核心文档链接/code fence 校验脚本已加入 main，并由 Product Worker #51976864946 完整验收通过。逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
-  4. 准备真实业务数据人工复算：明确匿名化输入样本、公式、预期结果、边界案例和审计记录；合成 fixture 自动复算已覆盖个人/Team/Project，但不能替代真实业务口径复核。
+  4. 真实业务数据人工复算协议已新增 `docs/ANALYTICS-REAL-DATA-RECALCULATION.md`；等待经批准的匿名化样本与第二位复核人，未获得样本前不冒充真实业务验收。
   5. 每次产品代码变更后运行对应 Rustfmt/Core/Worker 全量检查；每项功能的测试状态同步进入开发计划和验收台账。
 - **独立授权门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发测量及算法审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量）、BLK-031（生产 Time Travel/异地备份/恢复）、生产部署/公网开放和员工 UAT 均不得自动执行。需要用户对明确目标、环境和动作进行单次授权；在此之前继续完成所有不依赖授权的本地工作。
 

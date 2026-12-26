@@ -15,7 +15,7 @@
 1. **Session 签发失败 Cookie 清理：** Topcoat CookieJar 适配器级测试已通过（#51978743802 native adapter tests）；继续评估在不引入登录绕过、不改动 KDF Gate 的前提下，能否从隔离 Worker Runtime 注入 D1 Batch failure 并检查最终 HTTP 响应。若真实登录路径不可安全触达，保留 Runtime 旅程为 KDF 授权后验收。
 2. **统计独立复算：** 个人/Team/Project Scope 的 19 项统计结果及阻塞龄结果均已由独立 Python 参考计算对照产品 SQL，Product Core #51979925456 success；后续只保留真实业务样本人工复算和远程 D1 生产容量门禁。
 3. **M5 手册验收：** 管理员手册、员工快速上手、FAQ/事故 Runbook 对照当前 UI/API/角色权限校准；每个操作步骤标注自动化证据、人工演练需求和授权限制，清除过时 SHA/旧状态。
-4. **统计口径复算：** 合成 fixture 的个人/Team/Project Scope、上海自然日、逾期龄、阻塞龄、完成事件和按时完成率独立复算已通过；准备真实业务样本人工复算。
+4. **统计口径复算：** 合成 fixture 的个人/Team/Project Scope 独立复算已通过；已建立真实数据匿名化字段与复算协议，等待获批匿名样本和第二位复核人。
 5. **全量回归与文档台账：** 任何代码变更执行 Rustfmt、Core tests/Clippy/audit、Worker Wasm/Clippy/native tests、依赖审计、local D1/SSR/Chromium、Age/Wrangler backup/restore、migrations/ledger；所有新增/修改功能同步记录测试状态。
 
 ## 授权门禁（不可自动跨越）

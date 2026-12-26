@@ -1,0 +1,124 @@
+# 统计真实业务数据独立复算协议
+
+> 状态：待匿名化样本与单次数据处理授权；本文是准备模板，不代表已访问或导出公司生产数据。
+> 目标：使用独立于产品 SQL/CSV 实现的人工/脚本计算，核对个人、Team、Project Scope 的统计口径和真实业务事件。
+
+## 1. 安全边界
+
+- 优先使用用户在受控环境内自行生成的匿名化导出样本；不要求提供生产数据库连接、账号、密码、Cookie、Token 或 Cloudflare Secret。
+- 导出前必须确认公司允许处理该样本。若需要从远程 D1/生产数据库直接读取，必须对目标数据库、字段范围、时间窗口和操作取得单次明确授权。
+- 不导出姓名、邮箱、手机号、用户名、任务标题/描述、工作内容、阻塞原因原文、密码哈希、Session Token、审计敏感 metadata。
+- 用户/任务/团队/项目 ID 应使用稳定的随机伪名；同一实体在所有 CSV 中必须映射到同一个伪名，不能保留可逆映射表。
+- 时间戳统一使用 UTC ISO-8601（带 Z）或 Unix 毫秒；业务日期仍按 Asia/Shanghai 计算。必须固定 `as_of_utc`，保证复算可重复。
+- 样本只保留复算所需的最小时间窗口及必要关联行；交付后按约定删除原始临时文件。
+
+## 2. 最小数据集
+
+每个文件 UTF-8 CSV，第一行为列名。除下列字段外不要增加 PII 或业务文本字段。
+
+### 2.1 `tasks.csv`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| task_key | string | 稳定伪名 |
+| team_key | string | Team 伪名 |
+| project_key | string/null | Project 伪名；无项目为空 |
+| creator_key | string | 创建者伪名 |
+| assignee_key | string/null | 负责人伪名 |
+| status | enum | todo / in_progress / blocked / review / done / cancelled |
+| progress | integer | 0–100 |
+| due_date_shanghai | date/null | 截止上海自然日 |
+| original_due_date_shanghai | date/null | 首次设定的截止日期 |
+| created_at_utc | timestamp | 创建时间 |
+| updated_at_utc | timestamp | 最近更新时间 |
+| archived_at_utc | timestamp/null | 归档时间 |
+| requires_review | boolean | 是否需要验收 |
+| source | enum | manager_assigned / self_created |
+
+### 2.2 `task_events.csv`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| event_key | string | 稳定伪名 |
+| task_key | string | 关联任务伪名 |
+| actor_key | string | 操作者伪名 |
+| event_type | string | 至少保留 task.created、task.completed_first、task.completed_again、task.blocked、task.unblocked |
+| created_at_utc | timestamp | 事件时间 |
+| old_value | string/null | 仅保留复算所需状态/数值 |
+| new_value | string/null | 仅保留复算所需状态/数值 |
+
+必须保留同一任务内事件的真实先后顺序；若时间戳相同，必须保留稳定的 event_key 排序次序或另提供不可逆的顺序号。
+
+### 2.3 `task_updates.csv`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| update_key | string | 稳定伪名 |
+| task_key | string | 关联任务伪名 |
+| author_key | string | 作者伪名 |
+| progress_before | integer | 更新前进度 |
+| progress_after | integer | 更新后进度 |
+| blocker_present | boolean | 是否填写阻塞原因，不导出原文 |
+| created_at_utc | timestamp | 记录时间 |
+
+### 2.4 `scope_memberships.csv`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| user_key | string | 用户伪名 |
+| scope_type | enum | team / project |
+| scope_key | string | Team/Project 伪名 |
+| membership_status | enum | active / inactive |
+| permission_key | string | 当前复算所需的最小权限键；不得导出角色描述或个人资料 |
+
+### 2.5 可选 `notifications.csv`
+
+仅当需要核对事件触发通知时提供：`notification_key`、`event_key`、`recipient_key`、`created_at_utc`、`read_at_utc`。不得导出通知正文。
+
+## 3. 固定复算参数
+
+每次复算必须另行记录以下参数，不能从运行机器当前时间推断：
+
+- `as_of_utc`：本次统计的固定当前时刻。
+- `business_date_shanghai`：对应的上海自然日。
+- `window_start_utc`、`window_end_exclusive_utc`：左闭右开时间窗口。
+- `actor_key`：用于个人统计或权限验证的用户伪名。
+- `scope_type`、`scope_key`：personal / team / project 及对应伪名。
+- `dataset_version`：匿名样本版本号或 SHA-256 摘要，不记录原始文件路径。
+
+## 4. 独立计算规则
+
+1. **Scope 可见任务**：个人 Scope 按当前用户可见的负责人/协作者关系及有效权限；Team Scope 按 Team 全部非归档任务；Project Scope 按 Project 全部非归档任务。无权 Scope 必须拒绝，不能返回看似正常的零值。
+2. **逾期任务**：`due_date_shanghai < business_date_shanghai` 且状态不是 done/cancelled。
+3. **临近截止**：截止日期在业务日当天至未来两个上海自然日内，且状态不是 done/cancelled。
+4. **陈旧任务**：未完成任务的 `updated_at_utc < as_of_utc - 7×24h`。
+5. **逾期龄分桶**：按上海自然日差分为 1–3、4–7、8–14、15–30、31+ 天；各桶之和必须等于逾期任务总数。
+6. **阻塞龄**：每个任务按 `(created_at_utc, event_order)` 取不晚于 as_of 的最新 blocked/unblocked 事件；最新事件为 blocked 且当前任务状态也是 blocked 时计算持续时间。状态与事件不一致单独计数，不计入正常阻塞龄。
+7. **完成事件**：窗口内分别计数 task.created、task.completed_first、task.completed_again；重复完成次数不能增加首次完成任务数。
+8. **按时完成**：只统计有 original_due_date 的首次完成事件；截止时刻为 original_due_date 次日 00:00 Asia/Shanghai，完成时间必须严格早于该时刻。
+9. **CSV/JSON**：同一 Scope、窗口和 as_of 下，CSV summary 与 JSON summary 应逐字段一致；百分比按 API 定义的两位小数精度比较。
+
+## 5. 交叉核对输出
+
+每个 Scope 至少生成一行独立复算结果，包含：
+
+- task_count、created_task_count、first_completed_task_count、repeated_completed_task_count；
+- overdue_task_count、due_soon_task_count、stale_task_count；
+- overdue_1_3 / 4_7 / 8_14 / 15_30 / 31_plus；
+- blocked_under_1 / 1_3 / 4_7 / 8_14 / 15_plus；
+- blocked_state_event_mismatch_count；
+- on_time_eligible_count、on_time_completed_count、on_time_rate；
+- notifications_count（仅提供 notifications.csv 时）。
+
+将独立计算结果分别与产品 JSON、CSV、页面展示比较。差异必须记录 Scope、字段、期望值、实际值、样本版本和复核结论；不得通过调整期望值来迎合产品输出。
+
+## 6. 验收关闭标准与当前状态
+
+- [x] 合成 fixture：个人、Team、Project 的 19 项时间统计结果由独立 Python 参考计算对照产品 SQL；Product Core #51979925456 success。
+- [x] 合成 fixture：CSV/JSON summary 一致性、上海自然日边界、逾期龄、阻塞龄和事件不一致已有 Core/Worker 自动化证据。
+- [ ] 取得经批准的匿名化真实业务样本并固定 dataset_version。
+- [ ] 由第二位复核人独立复算真实样本，确认公式、边界与异常样本处理。
+- [ ] 记录产品 JSON/CSV/页面与独立结果的逐字段差异及处理结论。
+- [ ] 真实业务样本复算不等于远程 D1/生产容量验收；后者仍受 BLK-005 授权门禁。
+
+在匿名样本和授权未到位前，真实业务数据人工复算保持待办，不使用合成数据结果冒充真实业务验收。

@@ -25,6 +25,7 @@ DOCUMENTS = (
     "docs/PROGRESS-ANALYTICS-TEST-SPEC.md",
     "docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md",
     "docs/AUTH-KDF-WORKERS-RUNBOOK.md",
+    "docs/ANALYTICS-REAL-DATA-RECALCULATION.md",
 )
 
 LINK_PATTERN = re.compile(r"!?(?:\[[^\]]*\])\(([^)]*)\)")
