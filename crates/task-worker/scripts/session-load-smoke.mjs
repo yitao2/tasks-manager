@@ -133,6 +133,27 @@ const routeDefinitions = [
     },
   },
   {
+    key: "personal-temporal-analytics",
+    path: "/api/analytics/personal/time?days=30&granularity=day",
+    validate(body) {
+      assert.ok(body.window && typeof body.window === "object");
+      assert.equal(body.window.span_days, 30);
+      assert.ok(body.summary && typeof body.summary === "object");
+      assert.ok(Array.isArray(body.trend));
+      assert.ok(Array.isArray(body.blocked_reason_breakdown));
+      for (const key of [
+        "created_task_count",
+        "first_completed_task_count",
+        "repeated_completed_task_count",
+        "blocked_duration_ms",
+        "blocked_state_event_mismatch_count",
+      ]) {
+        assert.ok(Number.isSafeInteger(body.summary[key]), `时间统计字段 ${key} 必须为整数`);
+      }
+      assert.equal(body.summary.blocked_state_event_mismatch_count, 0);
+    },
+  },
+  {
     key: "task-list",
     path: "/api/tasks/query",
     options: {
