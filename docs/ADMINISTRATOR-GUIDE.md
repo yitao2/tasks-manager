@@ -168,7 +168,7 @@ bash scripts/test-backup-d1-wrangler-age.sh
 bash scripts/test-restore-d1-wrangler-local.sh
 ```
 
-第一条使用真实 Age 密钥与真实 Wrangler，在独立临时 Worker/D1 store 中验证合成多表数据的加密、解密、导出、导入和关系快照一致性；当前 main 还会分别在源库/恢复库检查 SQLite integrity_check、foreign_key_check 和 10 项业务不变量（团队 Scope、成员关系、事件/通知引用、Session auth_version、汇报历史、进度事实与 Scope 角色）。该新增检查已由 Product Worker #51976032205 的真实 Age + Wrangler local D1 步骤通过；整轮 Worker 仍以 Run 页面最终结论为准。第二条验证隔离本地恢复脚本。测试结束会清理临时目录。
+第一条使用真实 Age 密钥与真实 Wrangler，在独立临时 Worker/D1 store 中验证合成多表数据的加密、解密、导出、导入和关系快照一致性；当前 main 还会分别在源库/恢复库检查 SQLite integrity_check、foreign_key_check 和 10 项业务不变量（团队 Scope、成员关系、事件/通知引用、Session auth_version、汇报历史、进度事实与 Scope 角色）。该新增检查已由 Product Worker #51976032205 的真实 Age + Wrangler local D1 步骤通过；该 Run 整轮亦已 success。第二条验证隔离本地恢复脚本。测试结束会清理临时目录。
 
 若需核验一份已存在的密文备份，先将密文、manifest 和 Age 私钥放在仓库外且相互分离的位置，再执行：
 
@@ -212,9 +212,9 @@ KEEP_LOCAL_RESTORE=yes \
 在以上检查未完成前，本手册保持验收草稿状态，不代表系统可以供员工正式使用。
 
 
-## 2026-12-26 最新本地验收状态补充
+## 2026-12-27 当前本地验收状态（覆盖下方历史记录）
 
-Product Worker #51939514837 已完整通过（46/47 success、0 failure、1 cache-hit skipped），本地 Age/Wrangler D1 恢复、SQLite integrity/foreign-key 检查、15 类关系快照、SSR/Chromium、账号/组织/Session D1 专项和 migration ledger 均通过。当前 main 新增的 Session 签发竞态回归与统计 CSV/JSON 汇总一致性浏览器测试仍分别等待 Product Core #51947534636、Product Worker #51947711299 最终结果。本文仍是验收草稿；真实 KDF、真实凭据操作、远程/生产 D1、Time Travel、外部备份介质和生产部署未获验收/授权。
+Product Worker #51976032205 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 完整 success（仅 cargo-audit 安装缓存步骤 skipped，依赖审计本身通过）。真实 Age + Wrangler D1 恢复、SQLite integrity/foreign_key、15 类关系快照和 10 项业务不变量、SSR/Chromium、账号/组织/Session D1 专项及 migration ledger 全部通过。Product Core #51969076044、Product Worker #51969079038 和 Auth Benchmark #51969081825 对 PBKDF2 Runtime 基线也已通过。核心文档静态校验脚本已接入 Worker CI，Product Worker #51976864946 已通过该文档校验步骤，整轮仍在执行。本文仍是验收草稿；真实 KDF 资源测量/审批、真实凭据操作、远程/生产 D1、Time Travel、外部备份介质和生产部署未获验收/授权。
 
 
 ## 2026-12-26 统计导出验收补充
@@ -227,3 +227,10 @@ Product Worker #51939514837 已完整通过（46/47 success、0 failure、1 cach
 ## 2026-12-26 晚间验收状态更新
 
 Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整成功（46/47 success、0 failure、1 cargo-audit cache-hit skipped）。本地登录限流 D1 Batch 两种故障注入、PBKDF2 候选格式解析单测、`/setup` 拒绝路径、管理员账号表单角色/Team 约束和 OriginPolicy 默认例外认证授权矩阵均通过。手册仍为验收草稿：KDF 真实资源/算法审批、真实凭据登录、生产 D1/Time Travel、外部备份介质、部署和员工 UAT 未完成。
+
+
+## 2026-12-27 文档静态校验纳入 CI
+
+- 新增 `scripts/check-docs.py`，覆盖 14 份核心文档的本地 Markdown 链接与 fenced code block 检查。
+- Product Worker #51976864946 的 `Validate core Markdown documentation` 步骤已 success；整轮 Worker 其余回归仍在执行。
+- 该静态校验不替代管理员/员工在真实部署环境中的人工操作演练；所有手册继续保持验收草稿。

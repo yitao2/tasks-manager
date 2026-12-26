@@ -261,3 +261,11 @@ Product Worker #51947711299 完整成功，个人/团队/项目 CSV summary 与 
 - Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整成功（46/47 success、0 failure、1 cargo-audit cache-hit skipped）。
 - 本地 Wrangler D1 登录限流 cleanup/reservation 两类故障注入均 fail closed，快照无部分写入；PBKDF2 候选格式解析单测、`/setup` 匿名页、OriginPolicy 默认例外认证授权矩阵、SSR/Chromium 与组织生命周期 smoke 通过。
 - 以上不改变生产 KDF、真实登录、远程 D1、Time Travel、外部备份、部署与员工试用尚未验收的状态。
+
+
+## 2026-12-27 当前验收状态校准
+
+- Product Worker #51976032205 完整 success；本地 Age + Wrangler D1 恢复的 10 项业务不变量、SQLite 完整性/外键、15 类关系快照、SSR/Chromium、账号/组织/Session D1 专项和 migration ledger 全部通过。
+- PBKDF2 Web Crypto 本地 Worker Runtime 固定向量由 Auth Benchmark #51969081825 通过；不等于真实 Workers Free CPU/内存/并发测量或生产算法审批。
+- 核心文档静态校验脚本已加入 Worker CI，#51976864946 的文档校验步骤通过；该 Run 整轮仍在执行。
+- Session 签发失败后的 Cookie 清理仍缺真实 Worker Runtime 故障注入证据；生产 KDF、真实登录、远程 D1、Time Travel/异地备份、部署和员工 UAT 均未通过/未获授权。本文仍是验收草稿。
