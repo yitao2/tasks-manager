@@ -208,6 +208,12 @@ BLK-031 的只读 `/admin/settings` 页面、系统状态 API、外部备份登�
 - 当前代码 SHA `db2e6f3b88ecab0b3564165ce1df6a09404f8ef4` 的 Product Core #459 已通过；Product Worker #494 尚待执行，完成前不将本轮新增浏览器回归标记为通过。
 - 第一版 manifest 可继续存放在应用数据库之外的受控介质；应用侧未登记时 `manifest_registered=false` 仅表示本应用没有 registry 记录。不得由此推断外部备份不存在。第一版仍不实现浏览器上传、远程备份/恢复或任意 D1 写入 API。
 
+## 2026-12-26 本地 D1 恢复完整性核验扩展（待 CI）
+
+- 在已有源库/恢复库多表 JSON 快照逐字节一致性断言之外，新增对两端本地 D1 分别执行 `PRAGMA integrity_check` 与 `PRAGMA foreign_key_check`；要求完整性结果严格为 `ok`，外键违规结果集为空。
+- 测试代码提交：`c38125144773aa347f7838968f76919e2b06836a`；通过 `.github/ci/trigger-worker-product-check` 触发当前 main 的 Product Worker 全量验收。
+- **状态：待当前 SHA Worker CI 实际通过。** 在新 Run 完成前不得将新增的 integrity/foreign-key 检查标记为已验收；既有真实 Age/Wrangler 关系快照测试证据保持有效。
+
 ## 2026-12-26 真实 Age 与 Wrangler 本地 D1 关系数据恢复验收更新
 
 Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 的真实 Age + Wrangler 本地 D1 备份恢复步骤通过。集成脚本使用真实 `age-keygen` / `age` 生成密钥、加密、解密验证，并使用真实 Wrangler 在两个独立临时 Worker cwd/store 中执行源库导出与目标本地 D1 导入；没有执行任何 Cloudflare 远程 D1 命令。
