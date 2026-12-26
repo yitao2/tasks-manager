@@ -58,6 +58,16 @@ try {
   const personalCsvText = await personalCsvResponse.text();
   assert.ok(personalCsvText.startsWith("\uFEFF"), "CSV 必须包含 UTF-8 BOM");
   assert.match(personalCsvText, /scope_type,scope_id,generated_at,window_start_date,window_end_date,window_span_days,granularity,row_type,bucket_start/);
+  for (const field of [
+    "due_soon_task_count",
+    "overdue_1_3_days_count",
+    "overdue_4_7_days_count",
+    "overdue_8_14_days_count",
+    "overdue_15_30_days_count",
+    "overdue_31_plus_days_count",
+  ]) {
+    assert.ok(personalCsvText.includes(field), `CSV 必须导出风险统计字段 ${field}`);
+  }
   assert.match(personalCsvText, /user,.*summary/);
   assert.match(personalCsvText, /user,.*trend/);
   const personalDownloadPromise = page.waitForEvent("download");
@@ -77,6 +87,12 @@ try {
   assert.equal(initialBody.trend[0].bucket_start, initialBody.window.start_date);
   for (const field of [
     "overdue_task_count",
+    "due_soon_task_count",
+    "overdue_1_3_days_count",
+    "overdue_4_7_days_count",
+    "overdue_8_14_days_count",
+    "overdue_15_30_days_count",
+    "overdue_31_plus_days_count",
     "created_task_count",
     "first_completed_task_count",
     "repeated_completed_task_count",
@@ -144,6 +160,8 @@ try {
     assert.equal(body.ok, true);
     assert.equal(body.window.span_days, 30);
     assert.ok(Number.isSafeInteger(body.summary.overdue_task_count));
+    assert.ok(Number.isSafeInteger(body.summary.due_soon_task_count));
+    assert.ok(Number.isSafeInteger(body.summary.overdue_31_plus_days_count));
     assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
     assert.ok(body.trend.length > 0 && body.trend.every((bucket) => bucket.granularity === "day"));
   }
@@ -195,12 +213,18 @@ try {
   assert.deepEqual(await periodSelect.locator("option").evaluateAll(
     (options) => options.map((option) => option.value),
   ), ["7", "30", "90"], "UI 仅提供 7/30/90 个上海自然日快捷窗口");
-  await page.locator("#reports-personal-time-summary .metric-card").nth(6)
+  await page.locator("#reports-personal-time-summary .metric-card").nth(12)
     .waitFor({ state: "visible" });
   const metricLabels = await page.locator("#reports-personal-time-summary .metric-label")
     .allTextContents();
   assert.deepEqual(metricLabels, [
     "当前逾期",
+    "未来 3 天内到期（含今天）",
+    "逾期 1–3 天",
+    "逾期 4–7 天",
+    "逾期 8–14 天",
+    "逾期 15–30 天",
+    "逾期 31 天及以上",
     "窗口新增任务",
     "首次完成",
     "重复完成",
