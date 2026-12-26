@@ -312,13 +312,13 @@ class AnalyticsQueryTests(unittest.TestCase):
             "scope_task_blocked_reasons.sql",
             (2, "team", 10),
         ).fetchall()
-        self.assertEqual(team, [("需求待确认", 1), ("未填写", 1)])
+        self.assertEqual(team, [("未填写", 1), ("需求待确认", 1)])
 
         project = self.query(
             "scope_task_blocked_reasons.sql",
             (2, "project", 100),
         ).fetchall()
-        self.assertEqual(project, [("需求待确认", 1), ("未填写", 1)])
+        self.assertEqual(project, [("未填写", 1), ("需求待确认", 1)])
 
         denied = self.query(
             "scope_task_blocked_reasons.sql",
