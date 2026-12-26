@@ -236,9 +236,9 @@ Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/action
 - 该证据只关闭本地恢复完整性与本地恢复可重复性子项。生产 D1 Time Travel、外部异地存储介质、生产恢复演练、真实 RPO/RTO、远程 D1 查询和部署仍未执行，需单独授权；不得据此声称生产灾备已验收。
 
 
-## 2026-12-27 本地恢复业务不变量自动核对（待本轮 Worker CI）
+## 2026-12-27 本地恢复业务不变量自动核对（已通过）
 
 - 在真实 Age + Wrangler local D1 往返测试中，除源库/恢复库 SQLite 完整性、外键检查和 15 类业务表 JSON 快照一致性外，新增只读 SQLite 业务不变量核对。
 - 新增核对项：任务与项目所属团队一致；任务负责人、进展作者和事件操作者均为有效团队成员；通知引用的任务事件存在且属于同一任务；Session auth_version 与用户当前 auth_version 一致；最新汇报变更事件与 users.manager_id 一致；任务当前进度与最新 task_update、最新 task.progress_updated 事件一致；Team/Project Scope 角色必须有对应 active membership。
 - 每个不变量在备份源库与独立恢复库分别执行；任何非零不一致均使测试失败。该检查直接只读打开 Wrangler 生成的 SQLite 文件，不通过 D1 SQL API 的 PRAGMA 空结果推断状态，也不访问远程资源。
-- 代码提交 `c8a7f3f` / `ba962ad`，Worker 触发提交 `e08453a`；Product Worker #51976032205 正在对 SHA `e08453a6d85520809069e2278f36c2f766252740` 执行完整验收。CI 成功前不关闭此子项。
+- 代码提交 `c8a7f3f` / `ba962ad`，Worker 触发提交 `e08453a`；Product Worker #51976032205 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 的 `Test real Age and Wrangler local D1 backup/restore round-trip` 步骤已成功，10 项业务不变量分别在源库和恢复库全部为 0 违规。该 Run 的后续 Worker artifact、SSR/Chromium、组织生命周期、账号/Session D1 专项和 migrations/ledger 仍在执行，整轮结束前不宣称完整 Worker 验收通过。
