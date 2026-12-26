@@ -147,3 +147,6 @@ source: 15739ffdc16b6d786ccbdd2bd0e7d3c48a219f4d
 
 analytics-blocked-ordered-index-scan: rerun Worker D1/SSR/Chromium and authenticated mixed read/write load after removing blocked-event temp sorting
 source: this-main-commit
+
+analytics-blocked-ordered-index-scan-worker-final: validate corrected ordered-index blocked interval aggregate and full three-scale / Worker smoke
+source: 88670f0811cbfa4becdaccca06a8b7061b74efb3
