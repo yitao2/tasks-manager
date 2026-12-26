@@ -71,7 +71,7 @@ npm run build
 npm run db:migrate:local
 npm run db:migrations:list:local
 npm run dev
-``
+```
 
 - D1 migrations：`crates/task-worker/migrations/` 下全部 `.sql` 按 Wrangler ledger 实际顺序执行（当前 29 个 SQL migration 文件，版本前缀 `0001`–`0028`，其中 `0007` 有两个独立迁移；最新包括 `0027_task_blocked_intervals.sql` 和 `0028_task_list_active_order_idx.sql`。锁文件已提交，使用 `npm ci` 保持依赖可复现）。不要只手动应用前三项。
 - `wrangler.jsonc` 关闭 workers.dev 与 preview URL；以上命令只操作本地 Worker 和本地 D1。
