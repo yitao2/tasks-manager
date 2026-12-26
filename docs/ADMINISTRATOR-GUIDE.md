@@ -260,3 +260,13 @@ Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` �
 - 新增 `scripts/check-docs.py`，覆盖 15 份核心文档的本地 Markdown 链接与 fenced code block 检查。
 - Product Worker #51980436988 完整 success，文档校验 15 份/60 个链接全部通过；Product Worker #51978743802 也已完整 success，40/40 原生测试通过，含 Session Cookie 适配器级失败清理。真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。
 - 该静态校验不替代管理员/员工在真实部署环境中的人工操作演练；所有手册继续保持验收草稿。
+
+
+## 2026-12-27 组织资源生命周期最新验收状态
+
+Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success。Chromium 已验证管理员创建 Team 并指定初始经理、团队经理编辑授权 Team/Project、团队经理无权创建/归档 Team、Project 创建/编辑/归档/筛选/恢复、归档 Project 跨 Team Scope 隔离、Team 归档级联 Project、Team 恢复指定新经理且不恢复子 Project，以及恢复 Project 不复活历史成员/Scope 角色。团队经理在 Team 恢复后可以恢复其授权 Team 内的 Project。
+
+同一 Worker Run 的 Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age + Wrangler local D1 备份恢复、SSR/Chromium、D1 专项和 migration ledger 均通过。cargo-audit 安装步骤命中缓存而跳过，依赖审计步骤实际执行成功。
+
+**操作边界没有改变：** 以上是本地 Wrangler + 隔离 D1 + 合成身份验收。生产 KDF/真实登录和账号凭据签发、远程 D1、生产 Time Travel/异地介质、远程恢复、Worker 部署及员工 UAT 仍未完成/未获授权。本手册继续保持验收草稿，不能用于生产账号发放、生产数据操作或作为正式上线依据。
+
