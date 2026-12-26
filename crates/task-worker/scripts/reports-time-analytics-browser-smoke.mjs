@@ -248,6 +248,11 @@ try {
     "按时完成样本",
     "累计阻塞时长",
   ]);
+  assert.match(
+    await page.locator("#reports-personal-time-trend").textContent(),
+    /当前阻塞原因/,
+    "个人报表必须显示当前阻塞原因分布",
+  );
 
   const sevenDayAnalyticsPromise = page.waitForResponse((response) => {
     const url = new URL(response.url());
