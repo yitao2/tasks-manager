@@ -159,3 +159,6 @@ source: 3b46d1019fe63378fc99ce7e963e087516bd9560
 
 analytics-blocked-direct-window-index-stream-worker: verify direct windowed event scan preserves visible-task index range order without temp B-tree; rerun benchmark and Worker mixed load
 source: 254f0ec90de50ac615eff254c049dd8fb1555073
+
+analytics-blocked-visible-scope-only-worker: assert blocked-event range seeks are scoped by visible task ID and no global blocked-index scan is used
+source: 14f8349d802676b36c275625e8ec97dac2cd3841
