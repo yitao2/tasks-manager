@@ -297,3 +297,11 @@
 - 缺失/过短限流 Secret 均返回 fail-closed 结果；不签发 Session Cookie、不泄露凭据/Secret，也不修改限流摘要桶。该测试证明安全失败行为，不证明真实密码登录可用。
 - 组织成员/代理授权生命周期、账号创建 Batch、Bootstrap 并发与回滚、登录限流并发、凭据查询、管理员账号资料审计、密码改密审计、账号状态权限、终态归档 D1 Batch、Session 签发审计和管理员详情权限复验均在后续 D1 专项步骤通过。
 - 仍未关闭：Workers Free 真实 KDF CPU/内存/并发与算法审批、真实密码验证及凭据签发、首次/强制改密完整浏览器旅程、管理员重置和账号创建真实凭据交付。WorkerKdfGate 继续 fail closed；不得把安全矩阵通过写成真实登录可用。
+
+## 2026-12-26 Product Worker #51931656713 认证 HTTP 与账号安全回归复验
+
+- Product Worker Run [#51931656713](https://github.com/yitao2/tasks-manager/actions/runs/51931656713) 对产品/测试 SHA `f79a5cf3b3c24b6449ed99843090a4d72e59e368` 全量成功（46/47 success、0 failure、1 skipped 为 cargo-audit 安装工具缓存命中；依赖审计本身执行成功）。
+- Step 23 日志明确输出：`Bootstrap HMAC, trusted login source, archive endpoint authentication, route-wide dynamic no-store security and 8 KiB scoped body-limit smoke passed.` 当前 Worker 复验覆盖 Bootstrap HMAC、可信登录来源、账号归档端点认证、动态响应 no-store/安全头与身份路由 8 KiB BodyLimit。
+- Step 23 后续日志确认：`Playwright authenticated logout UI, Cookie clearing and immediate Session revocation passed.` 验证浏览器登出清 Cookie 与 Session 即时撤销。
+- Step 38/后续 HTTP 独立配置矩阵确认：缺失及过短 `AUTH_RATE_LIMIT_HMAC_KEY` 均 fail closed，不输出凭据或 Cookie；完整 smoke 日志确认 Topcoat SSR、账号创建/重置/改密 KDF fail-closed、D1 analytics meta、浏览器 Session E2E、成员生命周期、Scope 代理生命周期及 20/50/100 用户本地 5-read/1-write 负载通过。
+- 以上均为本地 Wrangler、隔离 D1、合成凭据/Session。它们证明拒绝路径和身份边界，不解除 Workers Free 真实 KDF CPU/内存/并发测量及算法审批；真实密码验证、真实初始凭据交付和员工登录仍保持 fail closed。
