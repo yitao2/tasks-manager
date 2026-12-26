@@ -76,7 +76,11 @@ async fn derive_pbkdf2_webcrypto(
         .await
         .map_err(|error| format!("等待 PBKDF2 派生失败：{error:?}"))?;
 
-    Ok(Uint8Array::new(&bits).to_vec())
+    let output = Uint8Array::new(&bits).to_vec();
+    if output.as_slice() != PBKDF2_REFERENCE_OUTPUT.as_slice() {
+        return Err("Workers Web Crypto PBKDF2 reference vector mismatch".to_owned());
+    }
+    Ok(output)
 }
 
 /// 根据路径分别执行单个算法，避免将多个 KDF 的 CPU/内存成本混在同一请求中。
@@ -107,3 +111,8 @@ pub async fn main(request: Request, _env: Env, _context: Context) -> Result<Resp
         Err(error) => Response::error(error, 500),
     }
 }
+/// PBKDF2-HMAC-SHA256 / 600,000 iterations 的独立固定参考输出。
+const PBKDF2_REFERENCE_OUTPUT: [u8; 32] = [
+    0xeb, 0x8c, 0x69, 0x3f, 0x70, 0x3a, 0x6f, 0xd7, 0xd5, 0x2c, 0xfd, 0x56, 0xf4, 0xa7, 0xc3, 0x0d,
+    0xab, 0x6f, 0x6c, 0xcb, 0x33, 0xc4, 0xbd, 0x18, 0x66, 0x0e, 0x50, 0x24, 0xb0, 0x1b, 0xe4, 0x74,
+];
