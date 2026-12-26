@@ -210,7 +210,7 @@ KEEP_LOCAL_RESTORE=yes \
 
 其中 `BACKUP_FILE`、`MANIFEST_FILE` 必须指向实际密文和 manifest；`database-name` 必须与 manifest 中的数据库名一致。恢复脚本固定使用 Wrangler `--local` 并新建隔离 store；`KEEP_LOCAL_RESTORE=yes` 仅用于检查成功恢复的本地数据目录。检查完成后，应按受控机器的数据清理要求删除该目录。不要将这些命令改成 `--remote`。
 
-生产备份脚本 `backup-d1.sh` 会执行远程 D1 export，可能短时影响数据库可用性；只有获得针对目标数据库、维护窗口和该次导出的明确授权后才可运行。此处的本地测试命令不包含生产导出、Time Travel restore、远程 migration、Worker 部署或绑定切换。
+生产备份脚本 `backup-d1.sh` 会先读取目标 D1 backend、Time Travel bookmark 和 migration ledger，再执行 `wrangler d1 export --remote`；SQL export 可能短时影响数据库可用性。只有获得针对目标数据库、维护窗口和该次导出的明确授权后才可运行。脚本默认要求交互输入 `yes` 确认；`CONFIRM_D1_EXPORT_DOWNTIME=yes` 仅跳过交互提示，不构成授权，也不能替代操作人与复核人的批准。脚本只导出并加密，不执行导入、恢复、迁移、Worker 部署或绑定切换。此处的本地测试命令不会访问远程 D1。
 
 
 ## 8. 当前未完成事项与常见问题
