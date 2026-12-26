@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 本系统仍未关闭生产认证、生产 KDF、正式账号发放、生产容量和异地灾备门禁。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
+> 2026-12-26 Product Worker #51916148729 已全量通过（47/47），包括账号归档 Chromium UI、真实 Age + Wrangler 本地 D1 多表关系恢复、20/50/100 用户混合负载和 28 项 migration/ledger。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
 
 ## 1. 适用范围与安全原则
 
@@ -168,7 +168,7 @@
 
 完整程序以 `ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 为准。
 
-- 本地 Age + Wrangler `--local` 测试通过，不代表生产 D1 已备份或异地恢复已演练。
+- Product Worker #51916148729 已通过真实 Age + Wrangler local D1 的合成多表关系数据加密备份/独立恢复和源/恢复快照比对；这不代表生产 D1 已备份或异地恢复已演练。
 - 生产 SQL export、Time Travel restore、远程 migration、切换数据库绑定和部署都是高风险破坏性操作。
 - 恢复前必须记录当前 bookmark、migration ledger、关键数据基线，并由操作人与复核者确认目标数据库/恢复点。
 - 优先恢复到隔离新数据库验证 schema、行数、账号/组织关系、任务/事件/通知/审计，再决定后续生产动作。

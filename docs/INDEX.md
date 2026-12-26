@@ -66,13 +66,13 @@
 - Rust 工具链不可用的环境可提交 `.rustfmt-patches/*.patch` + `commit-message.txt`；受限的 Rustfmt handoff 工作流只接受 `crates/**/*.rs`，在 GitHub Actions 中运行 Rustfmt 后才 amend 为正式 Rust commit，并手动派发 Product Core/Worker 验收。
 
 ```bash
-npm install
+npm ci
 npm run build
 npm run db:migrate:local
 npm run db:migrations:list:local
 npm run dev
 ``
 
-- D1 migrations：`crates/task-worker/migrations/` 下全部 `.sql` 按 Wrangler ledger 实际顺序执行（当前 25 个 SQL 文件，版本前缀 `0001`–`0024`，其中 `0007` 有两个独立迁移；最新包括 `0023_account_archival.sql` 和 `0024_task_event_analytics_range_idx.sql`）。不要只手动应用前三项。
+- D1 migrations：`crates/task-worker/migrations/` 下全部 `.sql` 按 Wrangler ledger 实际顺序执行（当前 29 个 SQL migration 文件，版本前缀 `0001`–`0028`，其中 `0007` 有两个独立迁移；最新包括 `0027_task_blocked_intervals.sql` 和 `0028_task_list_active_order_idx.sql`。锁文件已提交，使用 `npm ci` 保持依赖可复现）。不要只手动应用前三项。
 - `wrangler.jsonc` 关闭 workers.dev 与 preview URL；以上命令只操作本地 Worker 和本地 D1。
 - 不要使用 `--remote`，除非已获得针对具体迁移/部署的单次明确授权。
