@@ -316,6 +316,24 @@ class AnalyticsQueryTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(row[13:19], (1, 1, 1, 1, 1, 3))
 
+        team = self.query(
+            "scope_task_time_metrics.sql",
+            (2, "team", 10, "2026-12-25", now - 30 * day, now, now),
+        ).fetchone()
+        self.assertEqual(team[-6:], (1, 1, 1, 1, 1, 3))
+
+        project = self.query(
+            "scope_task_time_metrics.sql",
+            (2, "project", 100, "2026-12-25", now - 30 * day, now, now),
+        ).fetchone()
+        self.assertEqual(project[-6:], (1, 1, 1, 1, 1, 3))
+
+        denied = self.query(
+            "scope_task_time_metrics.sql",
+            (4, "team", 10, "2026-12-25", now - 30 * day, now, now),
+        ).fetchone()
+        self.assertEqual(denied[-6:], (0, 0, 0, 0, 0, 0))
+
     def test_blocked_reason_distribution_uses_latest_update_and_enforces_scope(self):
         self.db.execute("UPDATE tasks SET status = 'blocked' WHERE id = 2")
         self.db.executemany(
