@@ -1095,8 +1095,10 @@ post_task_status "event-smoke-complete-first" "$self_task_id" 3 "done"
 post_task_status "event-smoke-reopen" "$self_task_id" 4 "in_progress" "统计事件集成测试重新打开"
 post_task_status "event-smoke-complete-again" "$self_task_id" 5 "done"
 
-# 主管解除此前由协作者创建的阻塞，必须追加 task.unblocked。
+# 主管解除此前由协作者创建的阻塞，随后再次阻塞/解除，验证多段区间的事件顺序。
 post_task_status "event-smoke-unblock" "$assigned_task_id" 5 "in_progress"
+post_task_status "event-smoke-reblock" "$assigned_task_id" 6 "blocked"
+post_task_status "event-smoke-reunblock" "$assigned_task_id" 7 "in_progress"
 
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT
@@ -1109,7 +1111,7 @@ npx wrangler d1 execute DB --local --persist-to "$state_dir" \
     (SELECT COUNT(*) FROM task_events e JOIN tasks t ON t.id=e.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND e.event_type='task.created') AS assigned_event_count,
     (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.created') AS assigned_audit_count,
     (SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id=n.task_id WHERE t.title='smoke-manager-assigned-task-edited' AND n.recipient_id=940000004 AND n.notification_type='task_assigned') AS assigned_notification_count,
-    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND version=6 AND progress=56 AND status='in_progress') AS edited_task_count,
+    (SELECT COUNT(*) FROM tasks WHERE title='smoke-manager-assigned-task-edited' AND version=8 AND progress=56 AND status='in_progress') AS edited_task_count,
     (SELECT COUNT(*) FROM audit_logs a JOIN tasks t ON t.id=a.target_id WHERE t.title='smoke-manager-assigned-task-edited' AND a.action='task.updated' AND json_extract(a.metadata_json, '$.fields') IS NOT NULL) AS edit_audit_count,
     (SELECT COUNT(*) FROM task_events WHERE task_id=${assigned_task_id} AND actor_id=910000002 AND event_type='task.progress_updated') AS collaborator_progress_event_count,
     (SELECT COUNT(*) FROM task_events WHERE task_id=${assigned_task_id} AND actor_id=910000002 AND event_type='task.blocked') AS collaborator_status_event_count,
@@ -1118,19 +1120,21 @@ npx wrangler d1 execute DB --local --persist-to "$state_dir" \
     (SELECT COUNT(*) FROM task_events WHERE task_id=${self_task_id} AND event_type='task.reopened') AS lifecycle_reopened_count,
     (SELECT COUNT(*) FROM task_events WHERE task_id=${assigned_task_id} AND event_type='task.blocked') AS lifecycle_blocked_count,
     (SELECT COUNT(*) FROM task_events WHERE task_id=${assigned_task_id} AND event_type='task.unblocked') AS lifecycle_unblocked_count,
-    (SELECT COUNT(*) FROM task_events blocked
-      WHERE blocked.task_id=${assigned_task_id}
-        AND blocked.event_type='task.blocked'
-        AND EXISTS (
-          SELECT 1 FROM task_events unblocked
-          WHERE unblocked.task_id=blocked.task_id
-            AND unblocked.event_type='task.unblocked'
-            AND (
-              unblocked.created_at > blocked.created_at
-              OR (unblocked.created_at = blocked.created_at AND unblocked.id > blocked.id)
-            )
-        )
+    (SELECT COUNT(*) FROM (
+      SELECT event_type,
+        LAG(event_type) OVER (ORDER BY created_at, id) AS previous_event_type
+      FROM task_events
+      WHERE task_id=${assigned_task_id}
+        AND event_type IN ('task.blocked', 'task.unblocked')
+    ) ordered_block_events
+    WHERE event_type='task.unblocked' AND previous_event_type='task.blocked'
     ) AS lifecycle_blocked_unblocked_pair_count,
+    (SELECT GROUP_CONCAT(event_type, ',') FROM (
+      SELECT event_type FROM task_events
+      WHERE task_id=${assigned_task_id}
+        AND event_type IN ('task.blocked', 'task.unblocked')
+      ORDER BY created_at, id
+    )) AS lifecycle_blocked_event_sequence,
     (SELECT COUNT(*) FROM tasks WHERE id=${self_task_id} AND status='done' AND progress=100 AND version=6) AS lifecycle_final_task_count,
     (SELECT COUNT(*) FROM task_collaborators WHERE task_id = ${assigned_task_id}) AS collaborator_count,
     (SELECT COUNT(*) FROM audit_logs a WHERE a.target_type='task' AND a.target_id=${assigned_task_id} AND a.action='task.updated' AND json_extract(a.metadata_json, '$.operation') IN ('collaborator.add_or_role_updated','collaborator.removed')) AS collaborator_audit_count" \
@@ -1160,9 +1164,9 @@ const expected = {
   lifecycle_completed_first_count: 1,
   lifecycle_completed_again_count: 1,
   lifecycle_reopened_count: 1,
-  lifecycle_blocked_count: 1,
-  lifecycle_unblocked_count: 1,
-  lifecycle_blocked_unblocked_pair_count: 1,
+  lifecycle_blocked_count: 2,
+  lifecycle_unblocked_count: 2,
+  lifecycle_blocked_unblocked_pair_count: 2,
   lifecycle_final_task_count: 1,
   collaborator_count: 0,
   collaborator_audit_count: 3,
@@ -1170,6 +1174,11 @@ const expected = {
 for (const [key, value] of Object.entries(expected)) {
   assert.equal(Number(row[key]), value, key + " must preserve task/collaborator transaction semantics");
 }
+assert.equal(
+  row.lifecycle_blocked_event_sequence,
+  "task.blocked,task.unblocked,task.blocked,task.unblocked",
+  "multiple real blocking intervals must be persisted in chronological order",
+);
 NODE
 member_admin_directory_status="$(curl --silent --output "$state_dir/member-admin-directory.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$member_session_token" \
