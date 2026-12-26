@@ -228,3 +228,7 @@ Product Worker #51950036349 完整通过：本地 Wrangler D1 对 cleanup DELETE
 - 3 项 PBKDF2 固定格式解析/hex codec Worker 原生单测通过；这不代表 Web Crypto PBKDF2 派生、Workers Free 资源或生产 KDF 选型已验收。
 - `/setup` 匿名动态页面 HTTP smoke 与 Bootstrap API 无/错/超长令牌拒绝路径通过；不代表首个管理员真实初始化成功或一次性凭据已能签发。
 - 内部试用仍未启动：生产 KDF、真实员工账号、远程/生产部署、容量和生产灾备门禁未解除。
+
+## 2026-12-26 管理员账号表单角色/团队约束验收通过
+
+Product Worker #51954507518 完整通过：Chromium 覆盖 member 无 Team、三个 team role 必须 Team、模拟创建成功后的表单 reset 恢复。测试使用本地合成管理员 Session，不执行真实账号凭据签发；内部试用和真实登录仍受 KDF/部署门禁限制。
