@@ -390,3 +390,11 @@
 - PBKDF2 候选实现新增并通过 3 项本地 Rust 单测：小写 hex 编解码、拒绝大写/非法/长度错误输入、严格限制算法/版本/迭代参数/salt/derived-key 长度及额外字段。此为纯解析测试，不是 Web Crypto KDF 正确性、资源测量或算法批准。
 - Worker HTTP smoke 新增登录限流 D1 Batch cleanup 与 source reservation 两种故障注入，均 fail closed 503、无 Cookie/凭据回显、D1 限流桶快照不变。
 - 当前尚未关闭：Session 签发失败后真实 Cookie 清理的 Worker Runtime 旅程；KDF Gate 仍阻断真实密码登录，相关测试需保持真实边界，不可用合成 Session 替代。
+
+
+## 2026-12-26 Workers Web Crypto 本地 Runtime 参考向量（进行中）
+
+- `poc/auth-benchmark/src/runtime.rs` 的 `/bench/pbkdf2-webcrypto` 现在将 Workers 原生 Web Crypto 输出与 Node Web Crypto 独立参考向量逐字节比较；不匹配返回 500，不再只验证输出长度。
+- `.github/workflows/auth-benchmark.yml` 增加 `wrangler dev --local` HTTP smoke，运行固定合成密码/salt，断言 32-byte 输出且参考向量匹配。此流程不执行远程 KDF、Cloudflare CPU/内存测量或生产认证。
+- Rustfmt handoff [#51969025173](https://github.com/yitao2/tasks-manager/actions/runs/51969025173) 成功，Rust 变更已格式化并提交 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1`。
+- Product Core #51969076044 已 success；Product Worker #51969079038 仍运行；Auth Benchmark #51969081825 已通过格式/原生测试和 Wasm Clippy，当前在安装 `worker-build`。本地 Wrangler Runtime smoke 尚待执行，故此项保持进行中。
