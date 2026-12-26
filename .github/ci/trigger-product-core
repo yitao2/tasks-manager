@@ -120,3 +120,6 @@ source: 254f0ec90de50ac615eff254c049dd8fb1555073
 
 analytics-blocked-visible-scope-only: assert blocked-event range seeks are scoped by visible task ID and no global blocked-index scan is used
 source: 14f8349d802676b36c275625e8ec97dac2cd3841
+
+analytics-selective-scope-capacity-profile: distribute synthetic tasks across two teams and benchmark 90% vs 10% personal/team visibility to verify per-task range seeks reduce scoped event reads
+source: 9fbb2c6ab0f6cb4d43e107d7544ceed4a21b107f
