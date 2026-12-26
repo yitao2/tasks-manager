@@ -1979,9 +1979,15 @@ assert.deepEqual(snapshot.delegation_events.map((event) => ({
 ], "Delegation creation and revocation must each produce one immutable actor-attributed event.");
 NODE
 
-# 真实 Scope/任务/通知合成数据上的 100 用户 × 4 只读 API 并发基线。
+# 真实 Scope/任务/通知合成数据上的 20/50/100 用户 × 4 只读 API 分层并发基线，每档重复三轮。
 # 仅对当前隔离 Wrangler local D1 执行；不代表 Cloudflare 线上 CPU/延迟/容量。
-node "$(dirname "$0")/session-load-smoke.mjs" "$state_dir" "http://localhost:${port}"
+for load_profile in "20:0" "50:10000" "100:50000"; do
+  IFS=: read -r load_users load_offset <<< "$load_profile"
+  TASK_LOAD_USER_COUNT="$load_users" \
+    TASK_LOAD_FIXTURE_OFFSET="$load_offset" \
+    TASK_LOAD_ROUNDS=3 \
+    node "$(dirname "$0")/session-load-smoke.mjs" "$state_dir" "http://localhost:${port}"
+done
 
 # 登录限流 Secret 缺失/过短：分别重启本地 Worker，验证 HTTP fail closed，
 # 并在请求前后比对整个 D1 限流摘要表，确保没有半写入或明文身份记录。
@@ -2064,4 +2070,4 @@ rate_limit_snapshot "$rate_limit_after_short"
 assert_rate_limit_snapshot_unchanged "$rate_limit_baseline" "$rate_limit_after_short"
 stop_wrangler
 
-echo "Topcoat SSR, HMAC, trusted-source, missing/short rate-limit Secret fail-closed, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 100-user local read-only API smoke passed."
+echo "Topcoat SSR, HMAC, trusted-source, missing/short rate-limit Secret fail-closed, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local read-only API concurrency smoke passed."
