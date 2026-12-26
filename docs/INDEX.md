@@ -38,6 +38,7 @@
 - [任务/项目 D1 Schema](TASK-PROJECT-D1-SCHEMA.md)
 - [进度统计 Spec](PROGRESS-ANALYTICS-SPEC.md)
 - [进度统计独立测试 Spec](PROGRESS-ANALYTICS-TEST-SPEC.md)
+- [Cloudflare Workers Free / D1 容量与性能验收计划](CLOUDFLARE-FREE-CAPACITY-PLAN.md)
 - [统计与审计 CSV 导出 Spec](ANALYTICS-AND-AUDIT-EXPORT-SPEC.md)
 - [系统设置与 D1 备份恢复 Spec](ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md)
 - [站内通知 Spec](NOTIFICATION-SPEC.md)
@@ -72,6 +73,6 @@ npm run db:migrations:list:local
 npm run dev
 ``
 
-- D1 migrations：`crates/task-worker/migrations/` 下全部 `.sql` 按文件名顺序执行（当前包括 `0001`–`0022`，共 23 个 SQL 文件；两个 `0007` 前缀文件也按 Wrangler ledger 实际顺序核验）。不要只手动应用前三项。
+- D1 migrations：`crates/task-worker/migrations/` 下全部 `.sql` 按 Wrangler ledger 实际顺序执行（当前 25 个 SQL 文件，版本前缀 `0001`–`0024`，其中 `0007` 有两个独立迁移；最新包括 `0023_account_archival.sql` 和 `0024_task_event_analytics_range_idx.sql`）。不要只手动应用前三项。
 - `wrangler.jsonc` 关闭 workers.dev 与 preview URL；以上命令只操作本地 Worker 和本地 D1。
 - 不要使用 `--remote`，除非已获得针对具体迁移/部署的单次明确授权。
