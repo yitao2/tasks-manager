@@ -99,3 +99,6 @@ source: this-main-commit
 
 analytics-blocked-transition-integrity: assert D1 aggregation rejects unpaired unblock and repeated blocked transitions
 source: 059ac1ca41a344e155087e0baf3c55ef6599b048
+
+analytics-blocked-benchmark-fixture-pairing: keep generated blocked/unblocked events alternating for D1 aggregate benchmark
+source: 31b37655ebc32318005daab7b1b0a018752d1702
