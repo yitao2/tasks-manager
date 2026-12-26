@@ -17,6 +17,7 @@ DOCUMENTS = ("README.md",) + tuple(
 
 LINK_PATTERN = re.compile(r"!?(?:\[[^\]]*\])\(([^)]*)\)")
 FENCE_PATTERN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+INLINE_CODE_PATTERN = re.compile(r"(?<!`)`+[^`]*`+")
 
 
 def check_fences(path: Path, content: str) -> list[str]:
@@ -69,9 +70,41 @@ def is_external_or_anchor(destination: str) -> bool:
     return bool(parsed.scheme or parsed.netloc or not parsed.path)
 
 
+def markdown_prose_for_links(content: str) -> str:
+    """去掉 fenced/inline code，避免把示例代码里的路径当作文档链接。"""
+    output: list[str] = []
+    active_char: str | None = None
+    active_length = 0
+
+    for line in content.splitlines():
+        match = FENCE_PATTERN.match(line)
+        if active_char is None:
+            if match is not None:
+                fence = match.group(1)
+                active_char = fence[0]
+                active_length = len(fence)
+                output.append("")
+                continue
+            output.append(INLINE_CODE_PATTERN.sub("", line))
+            continue
+
+        if (
+            match is not None
+            and match.group(1)[0] == active_char
+            and len(match.group(1)) >= active_length
+            and not match.group(2).strip()
+        ):
+            active_char = None
+            active_length = 0
+        output.append("")
+
+    return "\\n".join(output)
+
+
 def check_links(path: Path, content: str) -> tuple[list[str], int]:
     errors: list[str] = []
     checked = 0
+    content = markdown_prose_for_links(content)
 
     for match in LINK_PATTERN.finditer(content):
         destination = link_destination(match.group(1))
