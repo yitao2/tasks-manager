@@ -6,14 +6,14 @@
 - 最新产品代码验收基线：Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success；Auth Benchmark #51969081825 同 SHA success。其后提交是计划/执行台账文档校准，不改变产品代码；下一次 Worker 全量 CI 必须对当前 main HEAD 再验证。
 - PBKDF2 Web Crypto 本地 Runtime 固定向量逐字节比较已通过。该项仅关闭输出正确性，不等于 Workers Free CPU/内存/并发性能测量、算法审批或生产 KDF 通过；WorkerKdfGate 保持 fail closed。
 - Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；Session 签发后持久化失败时的 Cookie 清理实现存在，但尚无真实 Worker Runtime 故障注入证据。登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
-- 本地灾备：Age + Wrangler 独立 local D1 恢复、源/恢复 SQLite integrity_check、foreign_key_check、15 类关系快照比对已由 Product Worker #51939514837 完整通过；仅关闭本地完整性与可重复性子项。生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
+- 本地灾备：Age + Wrangler 独立 local D1 恢复、源/恢复 SQLite integrity_check、foreign_key_check、15 类关系快照比对由 #51939514837 通过；新增 10 项恢复业务不变量由 #51976032205 的 Age/Wrangler 步骤通过。生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
 - 已通过的近期增量证据：账号终态归档 Chromium #51916148729；统计 CSV/JSON 一致性 #51947711299、百分比容差 #51948408552；登录限流 D1 Batch 故障注入 #51950036349；PBKDF2 格式解析与 /setup 匿名页 #51952667299；管理员账号角色/Team 表单 #51954507518；OriginPolicy 默认无来源头认证/RBAC #51956259000。
 - M5 管理员手册、员工快速上手和 FAQ/事故 Runbook 仍为验收草稿；文档内容需要对照当前 main、真实路由/权限与可复现脚本逐项校准。未部署、未完成真实认证前，不得转正式员工手册。
 
 ## 当前执行队列（持续推进）
 
 1. **Session 签发失败 Cookie 清理：** 审查 Topcoat Session start/stop 语义和 D1 Batch 原子失败路径。先确定能否在不引入登录绕过、不改动 KDF Gate 的前提下构造真实 Worker Runtime 故障注入；若不可安全触达，则补适配器契约/错误映射测试，明确 Runtime 旅程仍待真实 KDF 授权。
-2. **恢复后业务不变量：** 在已有 integrity_check、foreign_key_check、15 类 JSON 快照基础上，补充关键实体关系与业务统计的独立复算，覆盖恢复前后相同输入得出相同业务结果。
+2. **恢复后统计独立复算：** 10 项实体关系/状态不变量已通过；继续建立独立于产品 SQL/CSV 的统计 fixture，核对完成事件、逾期、阻塞龄、按时完成率和 Scope 汇总。
 3. **M5 手册验收：** 管理员手册、员工快速上手、FAQ/事故 Runbook 对照当前 UI/API/角色权限校准；每个操作步骤标注自动化证据、人工演练需求和授权限制，清除过时 SHA/旧状态。
 4. **统计口径复算：** 设计独立于产品 SQL/CSV 实现的人工可复算 fixture，覆盖个人/团队/项目 Scope、上海自然日边界、逾期龄、阻塞龄、完成事件和按时完成率。
 5. **全量回归与文档台账：** 任何代码变更执行 Rustfmt、Core tests/Clippy/audit、Worker Wasm/Clippy/native tests、依赖审计、local D1/SSR/Chromium、Age/Wrangler backup/restore、migrations/ledger；所有新增/修改功能同步记录测试状态。
