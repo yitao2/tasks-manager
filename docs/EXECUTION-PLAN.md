@@ -2037,3 +2037,14 @@ Commit message：
 - 本轮端到端延迟较 #519229 有明显波动，而 D1 query meta P95 仍为 0–1ms；该差异需要后续在获授权的隔离远程环境中拆分 Worker 执行、排队、网络和 D1 成本，不能凭本地结果盲目增加索引。
 - 所有数据来自 Wrangler local D1 与合成账号，不构成生产容量证明。BLK-001/013、BLK-004、BLK-005、BLK-031 发布门禁不变。
 - 下一步转向 M5 管理员/员工手册逐项操作演练、备份恢复后业务一致性核对和统计异常/空数据状态验收。
+
+
+## 2026-12-26 无 Team/Project Scope 用户统计空状态与请求隔离验收通过
+
+- Product Worker Run [#51925649890](https://github.com/yitao2/tasks-manager/actions/runs/51925649890) 对 main SHA `4fac02ee2eed663fa672abfc5f4bb2cc453fd826` 全量 success（47/47，0 失败）。
+- reports-time-analytics-browser-smoke.mjs 新增独立普通成员身份（active、无 team/project membership），使用真实本地 Session Cookie 打开 `/reports`。
+- 验证个人统计与个人时间统计均返回 HTTP 200，任务总数为 0；团队和项目列表均返回空数组，页面分别显示“当前账号没有可访问的团队/项目”，页面整体保持成功状态。
+- 通过记录浏览器请求断言该用户没有触发任何 `/api/teams/{id}/analytics/*` 或 `/api/projects/{id}/analytics/*` 请求，且无未处理 JavaScript 异常。这验证了空 Scope 下的页面行为和请求隔离，而不只是 API 返回空数组。
+- 同一 Worker 继续通过 Rustfmt、Wasm/Clippy、原生测试、依赖审计、真实 Age + Wrangler local D1 备份恢复、账号/组织/Session/权限/限流、账号归档 UI、28 项 migration/ledger，以及 20/50/100 用户五读一写三轮混合负载。
+- 100 用户跨轮最差 P95：Session 578.3ms、个人统计 695.6ms、时间统计 1,144.5ms、任务列表 1,169.3ms、通知 752.5ms、进度写入 985.1ms；三轮总耗时 3,264/3,093/3,223ms。D1 query meta P95 0–1ms。均为本地 Wrangler/D1，不代表生产容量。
+- 下一步转入统计 API 部分失败/空数据与 CSV 授权边界、管理员/员工手册逐项操作演练；生产 KDF、远程 D1、Time Travel/异地介质和部署仍按现有门禁。
