@@ -952,6 +952,18 @@ pub struct PersonalTemporalAnalyticsSummary {
     pub overdue_31_plus_days_count: i64,
     /// 超过 7×24 小时没有更新的未完成任务数。
     pub stale_task_count: i64,
+    /// 当前阻塞不足 1 天的任务数。
+    pub blocked_under_1_day_count: i64,
+    /// 当前阻塞 1–3 天的任务数。
+    pub blocked_1_3_days_count: i64,
+    /// 当前阻塞 4–7 天的任务数。
+    pub blocked_4_7_days_count: i64,
+    /// 当前阻塞 8–14 天的任务数。
+    pub blocked_8_14_days_count: i64,
+    /// 当前阻塞 15 天及以上的任务数。
+    pub blocked_15_plus_days_count: i64,
+    /// 任务当前状态与最后一条阻塞状态事件不一致的任务数。
+    pub blocked_state_event_mismatch_count: i64,
     /// 统计窗口内创建任务数。
     pub created_task_count: i64,
     /// 统计窗口内首次完成任务数。
@@ -1039,6 +1051,12 @@ struct PersonalTemporalMetricsRow {
     overdue_15_30_days_count: i64,
     overdue_31_plus_days_count: i64,
     stale_task_count: i64,
+    blocked_under_1_day_count: i64,
+    blocked_1_3_days_count: i64,
+    blocked_4_7_days_count: i64,
+    blocked_8_14_days_count: i64,
+    blocked_15_plus_days_count: i64,
+    blocked_state_event_mismatch_count: i64,
 }
 
 #[derive(Deserialize)]
@@ -1322,6 +1340,12 @@ async fn query_personal_temporal_analytics(
                 overdue_15_30_days_count: metrics.overdue_15_30_days_count,
                 overdue_31_plus_days_count: metrics.overdue_31_plus_days_count,
                 stale_task_count: metrics.stale_task_count,
+                blocked_under_1_day_count: metrics.blocked_under_1_day_count,
+                blocked_1_3_days_count: metrics.blocked_1_3_days_count,
+                blocked_4_7_days_count: metrics.blocked_4_7_days_count,
+                blocked_8_14_days_count: metrics.blocked_8_14_days_count,
+                blocked_15_plus_days_count: metrics.blocked_15_plus_days_count,
+                blocked_state_event_mismatch_count: metrics.blocked_state_event_mismatch_count,
                 created_task_count: metrics.created_task_count,
                 first_completed_task_count: metrics.first_completed_task_count,
                 repeated_completed_task_count: metrics.repeated_completed_task_count,
@@ -1353,6 +1377,12 @@ struct ScopedTemporalMetricsRow {
     overdue_15_30_days_count: i64,
     overdue_31_plus_days_count: i64,
     stale_task_count: i64,
+    blocked_under_1_day_count: i64,
+    blocked_1_3_days_count: i64,
+    blocked_4_7_days_count: i64,
+    blocked_8_14_days_count: i64,
+    blocked_15_plus_days_count: i64,
+    blocked_state_event_mismatch_count: i64,
 }
 
 /// 查询有权访问的团队/项目全部任务的时间敏感指标。
@@ -1709,6 +1739,12 @@ async fn temporal_analytics_csv(
         "overdue_15_30_days_count",
         "overdue_31_plus_days_count",
         "stale_task_count",
+        "blocked_under_1_day_count",
+        "blocked_1_3_days_count",
+        "blocked_4_7_days_count",
+        "blocked_8_14_days_count",
+        "blocked_15_plus_days_count",
+        "blocked_state_event_mismatch_count",
         "created_task_count",
         "first_completed_task_count",
         "repeated_completed_task_count",
@@ -1739,6 +1775,12 @@ async fn temporal_analytics_csv(
         CsvValue::Number(summary.overdue_15_30_days_count.to_string()),
         CsvValue::Number(summary.overdue_31_plus_days_count.to_string()),
         CsvValue::Number(summary.stale_task_count.to_string()),
+        CsvValue::Number(summary.blocked_under_1_day_count.to_string()),
+        CsvValue::Number(summary.blocked_1_3_days_count.to_string()),
+        CsvValue::Number(summary.blocked_4_7_days_count.to_string()),
+        CsvValue::Number(summary.blocked_8_14_days_count.to_string()),
+        CsvValue::Number(summary.blocked_15_plus_days_count.to_string()),
+        CsvValue::Number(summary.blocked_state_event_mismatch_count.to_string()),
         CsvValue::Number(summary.created_task_count.to_string()),
         CsvValue::Number(summary.first_completed_task_count.to_string()),
         CsvValue::Number(summary.repeated_completed_task_count.to_string()),
@@ -1760,6 +1802,12 @@ async fn temporal_analytics_csv(
             CsvValue::Text(bucket.granularity.clone()),
             CsvValue::Text("trend".to_owned()),
             CsvValue::Text(bucket.bucket_start.clone()),
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
             CsvValue::Empty,
             CsvValue::Empty,
             CsvValue::Empty,
