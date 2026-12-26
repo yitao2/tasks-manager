@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。2026-12-26 Product Worker #51931656713 已通过统计窗口/粒度联动、无 Scope 空状态、统计双向部分失败、跨 Scope CSV 403 且拒绝请求不写审计、真实 Age + Wrangler 本地多表关系恢复；#51932910376 已通过管理员账号创建 KDF fail-closed Chromium 表单旅程，验证 503 提示、无一次性密码泄露、表单恢复和 D1 无半成品账号；但生产 KDF、远程 D1/Time Travel、外部备份介质和生产部署仍未验收。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
+> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。2026-12-26 Product Worker #51931656713 已通过统计窗口/粒度联动、无 Scope 空状态、统计双向部分失败、跨 Scope CSV 403 且拒绝请求不写审计、真实 Age + Wrangler 本地多表关系恢复；#51932910376 已通过管理员账号创建 KDF fail-closed Chromium 表单旅程；#51933737120 又通过提示文案稳定化复验，确认等待页面实际渲染 KDF 提示后再断言，且完整 Worker 流程成功（46/47 success、0 failure、1 cache-hit skipped）。账号创建测试验证 503 提示、无一次性密码泄露、表单恢复和 D1 无半成品账号；但生产 KDF、真实登录/改密/凭据签发、远程 D1/Time Travel、外部备份介质和生产部署仍未验收。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
 
 ## 1. 管理职责与授权原则
 
