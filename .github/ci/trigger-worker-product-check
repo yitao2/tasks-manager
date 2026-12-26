@@ -211,3 +211,6 @@ source: 2026-12-26
 2026-12-26 修正项目进度空状态 Chromium 注入字段，按 API 顶层 summary 契约重新验收
 2026-12-26 管理员账号创建 KDF fail-closed Chromium UI 与无半成品账号验收
 2026-12-26 复验管理员 KDF fail-closed 浏览器提示渲染等待断言稳定化
+
+2026-12-26 D1 restore integrity: run SQLite integrity_check and foreign_key_check on source and restored local stores before snapshot equality
+source: c38125144773aa347f7838968f76919e2b06836a
