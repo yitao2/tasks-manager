@@ -116,3 +116,6 @@ source: f7ff137d4f686c42406bf7ad13c7899e3c32a63f
 
 analytics-real-event-multiple-intervals: verify actual Worker API performs blocked->unblocked->blocked->unblocked, persisted event sequence is exactly alternating by (created_at,id), pair count is 2, final task version/status match
 source: 67483b77889fe8877b0de8f9c220e417738a8cb7
+
+capacity-local-concurrency-profiles: run isolated Wrangler D1 API concurrency at 20/50/100 synthetic users, 4 read-only APIs per user, 3 rounds per profile; report per-endpoint p50/p95/p99/max and total elapsed; keep remote D1/CPU claims explicitly out of local results
+source: a42add30398f7d77d1a49b350b06042d0c5e0bba
