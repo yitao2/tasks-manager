@@ -241,6 +241,14 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 ## 2026-12-26 统计部分失败 UI 故障注入回归（待 Worker 验收）
 
 - 在管理员真实 Chromium 报表旅程中，对单个 Team 时间统计 API 注入 HTTP 503。
-- 断言报表总状态显示部分失败警告；该团队的成员工作量摘要仍保留，并显示“团队时间统计暂时不可用；成员工作量仍可查看。”。
-- 同时断言个人状态统计和个人时间统计仍正常渲染，避免一个 Scope 的统计故障清空其他已成功维度。
+- 时间统计失败：断言报表总状态显示部分失败警告；该团队的成员工作量摘要仍保留，并显示时间统计不可用提示；个人状态统计和个人时间统计仍正常渲染。
+- 反向失败：同时将一个 Team workload 与一个 Project progress API 注入 HTTP 503；断言团队/项目时间统计仍分别显示，且页面明确提示工作量/项目进度不可用而时间统计仍可查看。
+- 两个方向均验证单一查询失败不会因提前 continue 丢弃同一 Scope 内另一条成功查询，也不会清空其他成功维度。
 - 该用例验证 Promise.allSettled 的 UI 降级行为，不模拟或掩盖数据库故障；正式结论以包含该脚本的 Product Worker 全量 CI 为准。
+
+## 2026-12-26 统计查询双向部分失败隔离修复（待 Worker 验收）
+
+- 代码审查发现 Team workload 失败会提前 continue，隐藏已成功的 Team time 结果；Project progress 失败或返回空 summary 也会隐藏已成功的 Project time 结果。
+- 已将两条统计维度独立渲染：各自成功时展示各自数据，各自失败时展示独立错误提示；不再因一条查询失败跳过同 Scope 的另一条结果。
+- 浏览器 smoke 增加反向故障注入：Team workload 与 Project progress 分别返回 HTTP 503，断言 Team/Project 时间统计表仍然展示。
+- 修复及新增用例等待当前 main SHA 的 Product Worker 全量验收；在 CI 通过前不关闭该项。
