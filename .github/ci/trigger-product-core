@@ -38,3 +38,6 @@ source: 1eb4c8cb406ac0d7f3ac2b09f3d6d733f86367a9
 
 analytics-query-plan: verify SQLite EXPLAIN uses task_events(task_id, created_at) for personal/team/project metrics, trends and blocked interval queries
 source: 5168c46446aa8c073d338f0a67605ac0e2323da9
+
+analytics-risk-distribution: verify due-soon three-day window and overdue aging buckets across personal/team/project scopes; run query plan regression
+source: 74221d744461d5458bfb566a75ddc51def74cdb8
