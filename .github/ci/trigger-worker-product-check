@@ -271,3 +271,6 @@ source: this-main-commit
 
 organization-resource-lifecycle-select-wait: wait for dynamic manager/leader options through selectOption
 source: this-main-commit
+
+organization-resource-lifecycle-post-restore-init-wait: await project resource permissions before asserting manager archived filter
+source: this-main-commit
