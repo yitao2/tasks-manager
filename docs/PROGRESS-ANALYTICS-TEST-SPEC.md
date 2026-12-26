@@ -119,27 +119,27 @@
 - 月趋势：自然月第一天为 bucket 起始，跨月事件按上海当地日期归档。
 - Team/Project 趋势：验证 Scope 过滤与无授权时空结果。
 
-### Worker 浏览器验收（待精确 SHA 最终结果）
-浏览器 smoke 已加入默认 30 天个人统计、7 天切换、日/周/月粒度切换、非法粒度 400、Team/Project 时间 API 请求、三种 CSV UTF-8 BOM/summary/trend 内容及实际下载文件名、未认证 JSON/CSV 请求等断言。Product Worker #51763862915 对产品代码 SHA `fcf11d5` 仍未取得最终结论；不得仅凭 Core 查询通过将浏览器验收标记为通过。
+### Worker 浏览器验收（2026-12-26 更新）
+Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 对统计 D1 Batch、D1 元数据遥测、完整 D1 migrations、SSR/Chromium、CSV 和现有任务/账号/权限/备份恢复 smoke 全量成功。
 
 ### 尚待补齐的测试
-1. 逾期龄分桶、临近截止窗口和超过 7×24 小时未更新统计已加入 SQL/API/UI 与独立测试，等待当前 SHA Core/Worker 最终结果。
-2. 当前阻塞原因聚合已加入 SQL/API/CSV/UI 与 SQLite Scope/EXPLAIN 测试，等待 Worker 最终验收；当前阻塞龄 1/1–3/4–7/8–14/15+ 天分布与任务状态/末态事件不一致计数已加入 SQL/API/CSV/UI 和固定时钟测试，等待 Core/Worker 最终验收；历史阻塞时长配对函数已补充重复 blocked、无前置 blocked 的 unblocked、跨任务、乱序、cutoff 早于末事件和开放区间等 Rust 单测。
+1. 逾期龄分桶、临近截止窗口和超过 7×24 小时未更新统计已加入 SQL/API/UI 与独立测试；Product Core #51874368551 与 Product Worker #51875602489 均通过对应主线验收。
+2. 当前阻塞原因聚合与阻塞龄分布已通过 Core #51874368551、Worker #51875602489；Rust 单测覆盖重复 blocked、无前置 blocked 的 unblocked、跨任务、乱序、cutoff 早于末事件和开放区间。另增真实 API 阻塞→解除阻塞事件配对断言，等待新 Worker Run #待触发。
 3. due-soon 当前仅提供统计，不触发站内通知；自动提醒属于 M6，不进入 V1。
-4. 事件写入链路集成测试：真实创建、首次完成、重复完成、阻塞、解除阻塞均需检查事件是否持久化及时间戳一致。
+4. 事件写入链路：真实 Worker API smoke 已覆盖首次完成、重新打开、重复完成、协作者阻塞和主管解除阻塞；本轮新增按 `(created_at,id)` 顺序检查同一 task_id 下 blocked/unblocked 配对的断言，待新 SHA Worker CI 通过后关闭。
 5. D1 索引/EXPLAIN 与真实规模、并发压力测试；记录查询耗时和扫描量预算。
 
 
 
 ## 2026-12-25 最新增补：真实业务事件写入集成验收
 
-Worker 本地 D1 smoke 现在通过真实 API 请求执行以下序列，并在 D1 中逐项断言：
+Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中逐项断言：
 1. 自主任务 Todo → InProgress → 进度 100 → Done，验证 `task.completed_first`。
 2. Done → InProgress（提供重新打开原因）→ Done，验证 `task.reopened` 与 `task.completed_again`。
 3. 已阻塞的团队任务由主管转为 InProgress，验证 `task.unblocked`。
 4. 验证最终自主任务仍为 Done、progress=100、version=6；团队任务解除阻塞后版本和状态同步更新。
 
-该测试已进入 `crates/task-worker/scripts/ui-smoke.sh`，当前状态为待新 SHA 的 Worker CI 执行并通过；不得将测试代码提交等同于测试结果。
+当前 smoke 已由 Worker Run #51875602489 全量通过；新增的 blocked/unblocked 配对断言将在下一轮 Worker Run 中单独验收。不得将测试代码提交等同于测试结果。
 
 
 ## 2026-12-25 最新 CI 结果：真实事件 smoke 已纳入待执行验收
