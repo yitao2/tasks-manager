@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-26
-> 状态：Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 全量成功（46/47 success、0 failure、1 cache-hit skipped）；Product Core #51947534636 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success，新增 Session 签发竞态 SQL 回归通过。最新 Worker #51947711299 正在验收统计 CSV/JSON 汇总一致性和完整 Worker 流程。生产密码 KDF 仍 fail-closed。
+> 状态：Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 全量成功（46/47 success、0 failure、1 cache-hit skipped）；Product Core #51947534636 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success，新增 Session 签发竞态 SQL 回归通过。Worker #51947711299 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 已完整成功（46/47 success、0 failure、1 cache-hit skipped），统计 CSV/JSON 汇总一致性浏览器断言通过；百分比两位小数容差修订由最新 Worker #51948408552 复验中。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -334,3 +334,9 @@
 - 新增 SQL 回归：先读取 active/pending 用户凭据快照，再模拟密码校验期间用户被禁用，或 `auth_version` 因凭据变更递增；随后使用旧版本签发 Session 必须插入 0 行，`session.created` 审计也必须插入 0 行。
 - Product Core Run [#51947534636](https://github.com/yitao2/tasks-manager/actions/runs/51947534636) 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success，完整 Core 检查通过。
 - 关闭范围仅为 D1 签发 SQL 的当前状态/版本二次校验。真实 Worker HTTP 交错、Cookie 行为和真实 KDF 登录仍未验收。
+
+
+## 2026-12-26 Worker 统计导出一致性回归
+
+- Product Worker #51947711299 完整成功，个人/团队/项目 CSV summary 与对应 JSON summary 逐字段一致性检查通过。
+- CSV 百分比断言已改为两位小数容差，避免浮点格式边界导致误报；最新 Worker #51948408552 正在复验。
