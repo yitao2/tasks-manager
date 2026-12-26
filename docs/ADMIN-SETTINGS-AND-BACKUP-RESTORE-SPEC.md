@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：只读设置页/API 与备份辅助工具已实现；Product Worker #51927043595 已通过真实 Age + Wrangler 本地 D1 多表关系数据加密备份/独立恢复与快照比对；生产 D1、Time Travel、外部异地介质和生产 RPO/RTO 仍待完成
+> 状态：只读设置页/API 与备份辅助工具已实现；Product Worker #51931656713 已通过真实 Age + Wrangler 本地 D1 多表关系数据加密备份/独立恢复与快照比对；生产 D1、Time Travel、外部异地介质和生产 RPO/RTO 仍待完成
 > 对照：产品主计划 /admin/settings、BLK-031、Phase 0 安全门禁
 
 ## 1. 目标与边界
@@ -215,3 +215,8 @@ Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/action
 合成关系数据集覆盖 users、teams/team_members、projects/project_members、user_roles、tasks、task_collaborators、task_updates、task_events、由真实事件触发生成的 notifications、sessions、audit_logs 和 manager_change_events。测试对源库与恢复库生成相同的 JSON 快照并逐字节比较，核对关键关系、状态、事件、通知收件人、Session token hash 和审计字段；另验证密文被篡改时校验失败、使用错误 Age identity 时解密失败。恢复后明文 SQL 清理，临时数据目录由测试清理。
 
 这将原先“真实 Age + Wrangler 本地恢复已通过”的证据细化为**真实密码学 + 独立本地 D1 store + 多表关系快照一致性**。仍不代表生产 Cloudflare D1、外部异地存储介质、Time Travel restore、生产 RPO/RTO 或远程恢复演练已通过；BLK-031 保持开放。
+
+## 2026-12-26 Product Worker #51931656713 复验
+
+- Product Worker [#51931656713](https://github.com/yitao2/tasks-manager/actions/runs/51931656713) 对产品/测试 SHA `f79a5cf3b3c24b6449ed99843090a4d72e59e368` 全量成功（46/47 success、0 failure、1 skipped 为 cargo-audit 工具缓存命中）。
+- 本次完整复验再次通过真实 Age + Wrangler 本地 D1 多表关系数据加密备份/独立恢复、Topcoat artifact、SSR/Chromium、fresh migrations/ledger；不改变生产 D1、外部异地介质、Time Travel、生产恢复与 RPO/RTO 的未验收状态。
