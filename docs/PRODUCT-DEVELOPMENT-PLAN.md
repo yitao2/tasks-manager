@@ -19,12 +19,12 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`dee8eb5196a55d4485e8827c3dffb8530ba12b30`。
+- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`938646600614a28b8dcfc2567bc23abec188aae9`。
 - **通知生命周期：** 修复 `d9d94b5` 已由 Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量通过；自主创建事件本身不生成通知，后续其他操作者触发的四个生命周期事件正确生成四条通知。
 - **最新统计开发：** 新增未来 3 个上海自然日内到期任务数、逾期龄 1–3/4–7/8–14/15–30/31+ 天分布、超过 7×24 小时未更新任务数；个人/团队/项目 JSON、CSV 与 `/reports` UI 已接线。完成/取消/归档任务不计入逾期和临近截止分布；陈旧任务使用 UTC 毫秒差值。
 - **查询计划优化：** 首轮 EXPLAIN 暴露时间统计事件查询全表扫描，已新增 migration `0024_task_event_analytics_range_idx.sql`，建立 `idx_task_events_created_task_type(created_at, task_id, event_type)`；时间范围 metrics/trends SQL 使用新索引，阻塞事件区间查询继续使用 `idx_task_events_task_created`。
 - **最新 Core：** Product Core Run [#51874368551](https://github.com/yitao2/tasks-manager/actions/runs/51874368551) success：Rustfmt、Rust workspace tests（含 3 项阻塞时长配对异常单测）、Clippy、cargo-audit、76 项 Python/SQLite 测试、风险统计固定时钟边界、Team/Project Scope 和八条 EXPLAIN 索引回归均通过。前序测试夹具 FK 与 Rustfmt 问题已修复，不再是开放问题。
-- **最新 Worker：** Product Worker Run [#51874372269](https://github.com/yitao2/tasks-manager/actions/runs/51874372269) 正在执行。此前 Worker Rustfmt、Wasm build、Clippy、原生单测已通过；当前 run 重新覆盖最新阻塞龄 SQL、API、CSV、UI 和 20 个统计卡片，后续需完成依赖审计、D1/SSR/Chromium/CSV 与完整 smoke。
+- **最新 Worker：** Product Worker Run [#51875082334](https://github.com/yitao2/tasks-manager/actions/runs/51875082334) 正在验证 D1 查询遥测新增代码；本轮前置阻塞龄 Worker Run #51874372269 已通过 Rustfmt、Wasm build、Clippy、原生单测，仍在完整 D1/SSR/Chromium/CSV 验收。遥测使用 worker 0.8.7 的 D1ResultMeta，记录 duration/rows_read/rows_written，不记录用户标识或查询参数。
 - **统计已接入基线：** Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、按时完成样本/比例、累计阻塞时长、逾期龄、临近截止和陈旧任务；Team/Project Scope 在 SQL 内重新校验。当前新加风险统计仍待精确 SHA CI 最终结论。
 - **阻塞原因新增：** 当前阻塞任务按最新 task_updates.blocker 聚合，空值归类为“未填写”，最多返回前 10 个原因；个人/团队/项目 JSON、CSV 和报表 UI 已接线，SQL 使用既有 `idx_task_updates_task_created_id`，跨 Scope 仍在 SQL 层重新校验。Core 测试通过，Worker 浏览器验收待结束。
 - **阻塞龄新增：** 当前阻塞任务按最近一次 task.blocked/task.unblocked 事件计算不足 1 天、1–3、4–7、8–14、15 天及以上分布；task.status 与末态事件不一致、缺失末态事件单独计数。统计不受所选历史窗口裁切，固定时钟测试和最新事件索引回归已加入当前 Core/Worker run。
