@@ -180,3 +180,7 @@ source: 2026-12-26
 
 worker-load-failure-diagnostics: preserve all concurrent responses and error bodies before stopping Wrangler after a mixed-load failure
 source: 2026-12-26
+
+
+task-query-d1-observability: log task-list query and progress-write batch D1 duration/rows_read/rows_written without identifiers
+source: 2026-12-26

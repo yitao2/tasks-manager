@@ -5,7 +5,7 @@ use topcoat::{
     router::{StatusCode, content::Json, route},
 };
 use worker::{
-    d1::D1Type,
+    d1::{D1Result, D1Type},
     send::{IntoSendFuture, SendWrapper},
 };
 
@@ -26,6 +26,20 @@ use teamwork_task_domain::{
     TaskListDueDateFilterError, TaskPriority, TaskStatus, validate_task_list_due_date_filter,
 };
 use web_time::{SystemTime, UNIX_EPOCH};
+
+/// 记录任务列表查询的 D1 执行元数据；不输出用户、任务或 Scope 标识。
+fn log_task_list_query_meta(result: &D1Result) {
+    match result.meta() {
+        Ok(Some(meta)) => worker::console_log!(
+            "d1_task query=list duration_ms={} rows_read={} rows_written={}",
+            meta.duration.unwrap_or_default(),
+            meta.rows_read.unwrap_or_default(),
+            meta.rows_written.unwrap_or_default()
+        ),
+        Ok(None) => worker::console_warn!("d1_task query=list meta_missing=true"),
+        Err(_) => worker::console_warn!("d1_task query=list meta_error=true"),
+    }
+}
 
 fn now_ms() -> i64 {
     let millis = SystemTime::now()
@@ -1145,6 +1159,7 @@ pub async fn query_tasks(
             ));
         }
     };
+    log_task_list_query_meta(&result);
     let mut tasks = match result.results::<TaskListItem>() {
         Ok(tasks) => tasks,
         Err(_) => {

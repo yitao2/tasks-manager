@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use topcoat::context::Cx;
 use worker::{
-    d1::D1Type,
+    d1::{D1Result, D1Type},
     send::{IntoSendFuture, SendWrapper},
 };
 
@@ -13,6 +13,21 @@ use teamwork_task_domain::{
     Task, TaskEventDraft, TaskPriority, TaskSchedule, TaskSource, TaskStatus, TaskUpdateDraft,
     validate_iso_date, validate_progress, validate_task_schedule,
 };
+
+/// 记录任务写事务的 D1 执行元数据；只输出固定步骤名称，不输出业务标识。
+fn log_task_write_meta(step: &'static str, result: &D1Result) {
+    match result.meta() {
+        Ok(Some(meta)) => worker::console_log!(
+            "d1_task_write step={} duration_ms={} rows_read={} rows_written={}",
+            step,
+            meta.duration.unwrap_or_default(),
+            meta.rows_read.unwrap_or_default(),
+            meta.rows_written.unwrap_or_default()
+        ),
+        Ok(None) => worker::console_warn!("d1_task_write step={} meta_missing=true", step),
+        Err(_) => worker::console_warn!("d1_task_write step={} meta_error=true", step),
+    }
+}
 
 /// Cloudflare D1 任务仓储。
 ///
@@ -308,6 +323,11 @@ impl TaskProgressRepository for D1TaskRepository<'_> {
             .map_err(|_| TaskRepositoryError::Unavailable)?;
         if results.len() != events.len() + 2 || results.iter().any(|result| !result.success()) {
             return Err(TaskRepositoryError::Unavailable);
+        }
+        log_task_write_meta("progress_update_task", &results[0]);
+        log_task_write_meta("progress_insert_update", &results[1]);
+        for event_result in results.iter().skip(2) {
+            log_task_write_meta("progress_insert_event", event_result);
         }
         let changed = results[0]
             .meta()
