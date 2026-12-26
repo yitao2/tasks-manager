@@ -2103,4 +2103,6 @@ Commit message：
 ## 2026-12-26 登录限流事务失败路径
 
 - 新增两个 SQLite 事务模型回归，验证来源桶清理与额度预留作为同一批处理时，清理失败或额度预留失败均不会留下部分状态。
-- Product Core #51949383244 完整成功。Worker D1 Batch 运行时故障注入仍列为后续验收项。
+- Product Core #51949383244 完整成功；Worker D1 Batch 运行时故障注入随后由 Product Worker #51950036349 完整通过，cleanup/reservation 两种失败均返回 503 且 D1 快照不变。
+
+- Product Worker #51950036349 对 SHA `cb584a5cf577190ceee388db6c5df65b52970b14` 完整成功；本地 Wrangler D1 cleanup/reservation 两种 Batch 故障注入均返回 503 且 D1 快照不变。
