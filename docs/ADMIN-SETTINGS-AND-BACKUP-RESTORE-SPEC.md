@@ -212,7 +212,8 @@ BLK-031 的只读 `/admin/settings` 页面、系统状态 API、外部备份登�
 
 - 在已有源库/恢复库多表 JSON 快照逐字节一致性断言之外，新增对两端本地 D1 分别执行 `PRAGMA integrity_check` 与 `PRAGMA foreign_key_check`；要求完整性结果严格为 `ok`，外键违规结果集为空。
 - 测试代码提交：`c38125144773aa347f7838968f76919e2b06836a`；通过 `.github/ci/trigger-worker-product-check` 触发当前 main 的 Product Worker 全量验收。
-- **状态：待当前 SHA Worker CI 实际通过。** 在新 Run 完成前不得将新增的 integrity/foreign-key 检查标记为已验收；既有真实 Age/Wrangler 关系快照测试证据保持有效。
+- **首次复验结果：未通过，属于测试实现问题，不是数据完整性失败。** Worker #51937136284 在新增检查处失败；原因是 Wrangler D1 SQL 执行接口对 `PRAGMA` 返回空 `results`，原测试错误地期待其返回 SQLite 原生命令结果行。既有 Age 加密、恢复和关系快照执行未能走完，因此本次不能据此宣称新增检查通过，也不能将失败解释为数据库存在损坏。
+- **修复：** 提交 `7dbf0a8540f9a550c4007a50eeb45c2f733814cc`，改为只读打开 Wrangler 创建的本地 D1 SQLite 文件，通过 Python 标准库 `sqlite3` 直接运行 `PRAGMA integrity_check` 与 `PRAGMA foreign_key_check`；要求源库与恢复库各自恰好定位一个包含核心业务表的 D1 文件、完整性结果为 `ok`、外键违规为空。已触发新一轮 Product Worker CI，等待实际结果。
 
 ## 2026-12-26 真实 Age 与 Wrangler 本地 D1 关系数据恢复验收更新
 
