@@ -1,0 +1,23 @@
+diff --git a/crates/task-worker/src/identity_repository.rs b/crates/task-worker/src/identity_repository.rs
+--- a/crates/task-worker/src/identity_repository.rs
++++ b/crates/task-worker/src/identity_repository.rs
+@@ -388,5 +388,4 @@
+     use std::{
+         future::Future,
+-        sync::Arc,
+-        task::{Context, Poll, Wake, Waker},
++        task::{Context, Poll, Waker},
+     };
+@@ -404,10 +403,4 @@
+-    struct NoopWake;
+-
+-    impl Wake for NoopWake {
+-        fn wake(self: Arc<Self>) {}
+-    }
+-
+     fn poll_ready<F: Future>(future: F) -> F::Output {
+-        let waker = Waker::from(Arc::new(NoopWake));
+-        let mut context = Context::from_waker(&waker);
++        let waker = Waker::noop();
++        let mut context = Context::from_waker(waker);
+         let mut future = Box::pin(future);
