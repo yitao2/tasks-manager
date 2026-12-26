@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。2026-12-26 Product Worker #51931656713 已通过统计窗口/粒度联动、无 Scope 空状态、统计双向部分失败、跨 Scope CSV 403 且拒绝请求不写审计；#51932910376 与 #51933737120 已通过管理员账号创建 KDF fail-closed Chromium 表单旅程。Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功（46/47 success、0 failure、1 cache-hit skipped），覆盖真实 Age + Wrangler 本地 D1 备份恢复、两端 SQLite 完整性/外键检查、15 类关系快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migration ledger。Session 签发竞态 SQL 回归已由 Product Core #51947534636 通过；统计 CSV/JSON 汇总一致性浏览器断言已由 Product Worker #51947711299 完整通过（46/47 success、0 failure、1 cache-hit skipped）。百分比两位小数容差修订由最新 Worker #51948408552 复验中。生产 KDF、真实登录/改密/凭据签发、远程 D1/Time Travel、外部备份介质和生产部署仍未验收。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
+> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。2026-12-26 Product Worker #51931656713 已通过统计窗口/粒度联动、无 Scope 空状态、统计双向部分失败、跨 Scope CSV 403 且拒绝请求不写审计；#51932910376 与 #51933737120 已通过管理员账号创建 KDF fail-closed Chromium 表单旅程。Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功（46/47 success、0 failure、1 cache-hit skipped），覆盖真实 Age + Wrangler 本地 D1 备份恢复、两端 SQLite 完整性/外键检查、15 类关系快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migration ledger。Session 签发竞态 SQL 回归已由 Product Core #51947534636 通过；统计 CSV/JSON 汇总一致性浏览器断言已由 Product Worker #51947711299 完整通过（46/47 success、0 failure、1 cache-hit skipped）。百分比两位小数容差修订已由 Product Worker #51948408552 完整通过（46/47 success、0 failure、1 cache-hit skipped）。生产 KDF、真实登录/改密/凭据签发、远程 D1/Time Travel、外部备份介质和生产部署仍未验收。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
 
 ## 1. 管理职责与授权原则
 
@@ -220,3 +220,5 @@ Product Worker #51939514837 已完整通过（46/47 success、0 failure、1 cach
 ## 2026-12-26 统计导出验收补充
 
 个人、团队、项目统计 CSV summary 与 JSON summary 的逐字段一致性检查已由 Product Worker #51947711299 完整通过。百分比比较的两位小数容差修订等待 #51948408552 复验。该证据使用本地隔离 D1 合成数据，不代替真实业务数据人工复算。
+
+- Product Worker #51948408552 已通过统计 CSV 百分比两位小数容差复验；本地合成数据 CSV/JSON 一致性验收关闭。
