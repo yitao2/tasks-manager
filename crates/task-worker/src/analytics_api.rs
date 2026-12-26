@@ -1716,8 +1716,10 @@ async fn temporal_analytics_csv(
         "on_time_completed_count",
         "on_time_completion_percent",
         "blocked_duration_ms",
+        "blocked_reason",
+        "blocked_reason_task_count",
     ];
-    let mut rows = Vec::with_capacity(payload.trend.len() + 1);
+    let mut rows = Vec::with_capacity(payload.trend.len() + payload.blocked_reason_breakdown.len() + 1);
     rows.push(vec![
         CsvValue::Text(scope_type.to_owned()),
         CsvValue::Number(scope_id.to_string()),
@@ -1743,6 +1745,8 @@ async fn temporal_analytics_csv(
         CsvValue::Number(summary.on_time_completed_count.to_string()),
         percentage_csv_value(summary.on_time_completion_percent),
         CsvValue::Number(summary.blocked_duration_ms.to_string()),
+        CsvValue::Empty,
+        CsvValue::Empty,
     ]);
     for bucket in &payload.trend {
         rows.push(vec![
@@ -1770,6 +1774,38 @@ async fn temporal_analytics_csv(
             CsvValue::Empty,
             CsvValue::Empty,
             CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+        ]);
+    }
+    for reason in &payload.blocked_reason_breakdown {
+        rows.push(vec![
+            CsvValue::Text(scope_type.to_owned()),
+            CsvValue::Number(scope_id.to_string()),
+            CsvValue::Text(generated_at.clone()),
+            CsvValue::Text(window.start_date.clone()),
+            CsvValue::Text(window.end_date.clone()),
+            CsvValue::Number(window.span_days.to_string()),
+            CsvValue::Text(granularity.to_owned()),
+            CsvValue::Text("blocked_reason".to_owned()),
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Text(reason.reason.clone()),
+            CsvValue::Number(reason.task_count.to_string()),
         ]);
     }
     if rows.len() > MAX_EXPORT_ROWS {
