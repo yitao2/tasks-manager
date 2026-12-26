@@ -283,6 +283,47 @@ class AnalyticsQueryTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
+    def test_blocked_reason_distribution_uses_latest_update_and_enforces_scope(self):
+        self.db.execute("UPDATE tasks SET status = 'blocked' WHERE id = 2")
+        self.db.executemany(
+            """
+            INSERT INTO task_updates (
+                task_id, author_id, progress_before, progress_after,
+                content, blocker, next_step, created_at
+            ) VALUES (?, 2, 0, 10, '进展记录', ?, '继续处理', ?)
+            """,
+            [
+                (1, "外部依赖", 100),
+                (1, None, 200),
+                (2, "需求待确认", 150),
+                (4, "跨团队阻塞原因", 160),
+            ],
+        )
+
+        personal = self.query(
+            "personal_task_blocked_reasons.sql",
+            (3,),
+        ).fetchall()
+        self.assertEqual(personal, [("需求待确认", 1), ("未填写", 1)])
+
+        team = self.query(
+            "scope_task_blocked_reasons.sql",
+            (2, "team", 10),
+        ).fetchall()
+        self.assertEqual(team, [("需求待确认", 1), ("未填写", 1)])
+
+        project = self.query(
+            "scope_task_blocked_reasons.sql",
+            (2, "project", 100),
+        ).fetchall()
+        self.assertEqual(project, [("需求待确认", 1), ("未填写", 1)])
+
+        denied = self.query(
+            "scope_task_blocked_reasons.sql",
+            (4, "team", 10),
+        ).fetchall()
+        self.assertEqual(denied, [])
+
     def test_scope_blocked_events_preserve_event_ids_clip_windows_and_isolate_scope(self):
         start = 1_795_622_400_000
         end = 1_798_214_400_000
