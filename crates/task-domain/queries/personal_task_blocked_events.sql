@@ -74,6 +74,7 @@ SELECT
     +
     (
         SELECT COALESCE(SUM(?3 - MAX(interval.started_at, ?2)), 0)
+        -- clip open intervals to the report window start
         FROM visible_tasks visible
         CROSS JOIN task_blocked_intervals interval
             INDEXED BY idx_task_blocked_intervals_open_task
