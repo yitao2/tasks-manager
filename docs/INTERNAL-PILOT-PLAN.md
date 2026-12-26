@@ -232,3 +232,7 @@ Product Worker #51950036349 完整通过：本地 Wrangler D1 对 cleanup DELETE
 ## 2026-12-26 管理员账号表单角色/团队约束验收通过
 
 Product Worker #51954507518 完整通过：Chromium 覆盖 member 无 Team、三个 team role 必须 Team、模拟创建成功后的表单 reset 恢复。测试使用本地合成管理员 Session，不执行真实账号凭据签发；内部试用和真实登录仍受 KDF/部署门禁限制。
+
+## 2026-12-26 OriginPolicy 默认例外认证授权边界通过
+
+Product Worker #51956259000 完整通过：无 Origin/Fetch Metadata 的非浏览器账号创建请求分别验证匿名 401、普通成员 403、系统管理员 503 KDF Gate，且无 Cookie/凭据泄露、无 D1 账号写入。该结果仅是本地隔离环境安全回归，不代表真实账号登录或生产发布已通过。
