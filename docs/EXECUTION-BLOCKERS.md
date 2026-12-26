@@ -7,7 +7,7 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一产品主线：`main`；无其他开发分支、无开放 PR。最新产品代码/测试 SHA：`e9cacb6d6d3ec15beb86d7ec1ace9af290979711`。Product Worker Run [#51927043595](https://github.com/yitao2/tasks-manager/actions/runs/51927043595) 已对精确 SHA 全量 success（47/47，0 失败）；个人/团队/项目报表窗口和粒度联动、无 Scope 页面空状态通过；手工构造团队/项目统计 JSON 与 CSV 请求均被服务端以 403 permission_denied 拒绝，未返回 CSV 下载响应。
+- 当前唯一产品主线：`main`；截至本次校准无其他开发分支、无开放 PR。当前 HEAD：`12bede1c5da55fa2bb52559d78482b49dc7d5482`。上一完整验收 SHA `e9cacb6d6d3ec15beb86d7ec1ace9af290979711` 的 Product Worker #51927043595 全量 success（47/47）；当前 HEAD 的 Product Worker #51928778330 已触发、排队中，包含新增 CSV 越权拒绝不写审计与统计部分失败 UI 故障注入。待当前 Run 完成后再关闭新增验收项。
 - 最新完整通过证据：Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success（47/47），包含 Rustfmt/Wasm/Clippy/原生测试、依赖审计、真实 Age + Wrangler 本地 D1 多表关系快照恢复、账号终态归档真实 Chromium UI、28 项 migration/ledger 和 20/50/100 用户混合负载。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、统计 SQL/Scope/EXPLAIN 回归、migration 0024–0026 与三档容量基准通过。
 - 本地 D1 阻塞区间投影已由 Product Core #51898214242 通过；25k tasks/1.5m events/300k updates 压力数据集 Personal/Team/Project blocked-events P95 分别约 90.06/45.46/47.82 ms，均返回单行聚合结果。该结果不替代远程 D1 rows_read/duration/CPU/队列证据。
