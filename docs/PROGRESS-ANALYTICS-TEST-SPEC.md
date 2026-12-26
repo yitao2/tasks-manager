@@ -153,6 +153,14 @@ Worker 本地 D1 smoke 现在通过真实 API 请求执行以下序列，并在 
 ## 2026-12-26 EXPLAIN QUERY PLAN 回归增补（待 CI 最终验收）
 
 - `test_analytics_queries.py` 新增对个人/团队/项目时间指标、趋势和阻塞事件六条正式 SQL 的 `EXPLAIN QUERY PLAN` 检查。
-- 当前验收要求时间范围查询实际使用 `idx_task_events_created_task_type`，阻塞区间查询使用 `idx_task_events_task_created`；仅确认索引定义存在不算通过。
+- 当前验收要求时间范围查询实际使用 `idx_task_events_created_task_type`，阻塞区间查询使用 `idx_task_events_task_created`，当前阻塞原因查询使用 `idx_task_updates_task_created_id`；仅确认索引定义存在不算通过。
 - 首轮 EXPLAIN 回归发现个人/范围 metrics 与范围 trends 在旧索引下全表扫描 task_events；已据此新增 migration `0024_task_event_analytics_range_idx.sql`，并在对应 SQL 使用显式索引约束，避免小样本 fixture 的成本估算掩盖真实范围扫描路径。
 - Product Core Run [#51871244964](https://github.com/yitao2/tasks-manager/actions/runs/51871244964) 和 Product Worker Run [#51871251477](https://github.com/yitao2/tasks-manager/actions/runs/51871251477) 正在执行对应提交；结果出来前保持待验收。
+
+
+## 2026-12-26 当前阻塞原因聚合测试增补（待 Worker 最终验收）
+
+- SQLite 独立测试验证每个阻塞任务只取最新 task_updates.blocker，空值/缺失归类为“未填写”。
+- Team/Project 查询必须继续执行授权 Scope，跨团队/未授权范围返回空结果。
+- migration `0025_task_updates_task_created_idx.sql` 为最新进展读取提供覆盖排序索引，EXPLAIN 回归检查查询选择该索引。
+- Worker 浏览器 smoke 检查个人/团队/项目 JSON 响应、CSV blocked_reason 行和个人报表阻塞原因表格。
