@@ -9,7 +9,7 @@
 
 - 当前唯一产品主线：`main`；无其他开发分支、无开放 PR。当前已通过完整 Core/Worker 验收的产品代码/SQL 基线 SHA：`f5e90716fa80d56d3b6774d9fcd3248c8c225129`；后续提交仅同步文档。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、统计 SQL/Scope/EXPLAIN 回归、migration 0024–0026 与三档容量基准通过。
-- Product Worker Run [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) success：migration 0025/0026、正式 Wasm、D1 fresh migrations/ledger、SSR/Chromium、统计 API/CSV、账号/组织/权限/Session 和备份恢复均通过；20/50/100 用户 × 5 只读 API × 3 轮本地并发矩阵通过。
+- Product Worker Run [#51895002467](https://github.com/yitao2/tasks-manager/actions/runs/51895002467) success：migration 0025/0026、正式 Wasm、D1 fresh migrations/ledger、SSR/Chromium、统计 API/CSV、账号/组织/权限/Session 和备份恢复均通过；20/50/100 用户 × 五读一写 × 3 轮本地混合并发矩阵通过。
 - 三档本地 SQLite 容量基准已完成（2k/50k/20k、10k/500k/100k、25k/1.5m/300k tasks/events/updates）。D1 阻塞区间查询已在 SQL 内配对并聚合，压力数据集返回行数从约 345k 降至 1 行；但当前聚合 SQL 本地 P95 约 1.02–1.11 秒，高于旧版约 353 ms，仍需优化 SQL 执行计划。该结果不替代远程 D1 rows_read/duration/CPU/队列证据。
 - **已关闭产品决策：** BLK-016（Asia/Shanghai 与统计窗口口径）、BLK-035（账号终态归档方案 A，API/UI 与 Worker 归档专项已通过）、BLK-037（Session 固定 30 天绝对期限方案 B，不滑动续期、不做原地 rotation）。
 - **仍开放的 B0 门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发证据及算法审批）、BLK-004（真实密码凭据认证闭环受 KDF Gate 约束）、BLK-005（远程 D1/部署/公网入口逐次授权）、BLK-031（生产容量、Time Travel、外部备份介质和远程恢复证据）。这些门禁不阻塞本地代码、测试、文档、CI 和隔离环境准备。
