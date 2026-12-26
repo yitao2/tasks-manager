@@ -80,3 +80,6 @@ source: 5168c46446aa8c073d338f0a67605ac0e2323da9
 
 analytics-risk-distribution: verify due-soon three-day window and overdue aging buckets across personal/team/project JSON, CSV and Chromium report UI
 source: 74221d744461d5458bfb566a75ddc51def74cdb8
+
+analytics-risk-index: run Rustfmt/Core tests/Clippy, D1 migrations, EXPLAIN plan regression, risk bucket SQL and Chromium/CSV report acceptance
+source: 7ac62e8a6920b3369ce24e811c3dcba8a21fc98c
