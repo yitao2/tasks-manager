@@ -110,3 +110,15 @@
 - 站内通知 API：列表、未读数、单条已读、全部已读路由均存在；统计 API 的个人/Team/Project 汇总、CSV 和时间序列路由均存在于 `analytics_api.rs`。
 - 这轮是对源码路由声明与文档路径的静态核对，不是部署后人工点击演练；不证明生产 URL、账号权限或实际运行环境已验收。下一步继续核对手册命令的脚本参数、前置条件、清理行为和错误恢复路径，再把需要真实环境的步骤标为授权后人工演练。
 
+
+## 2026-12-27 M5 备份/恢复命令与副作用边界核对
+
+已将管理员手册中的命令与当前脚本入口及参数逐项核对：
+
+- `test-backup-d1-wrangler-age.sh`：在独立临时 Worker cwd 创建独立 Wrangler D1 store，使用真实 Age 与真实 Wrangler 执行合成关系数据加密/解密/导出/导入；EXIT trap 清理临时目录，不访问 Cloudflare 远程 D1。
+- `test-restore-d1-wrangler-local.sh`：Age 使用测试专用 mock，D1 导入和查询使用真实 Wrangler `--local`；默认清理临时目录，只有显式 `KEEP_LOCAL_RESTORE=yes` 才保留隔离 store。
+- `verify-d1-backup.sh`：参数为密文与 manifest 两个文件；必须设置 `AGE_IDENTITY_FILE`，要求私钥权限 400/600、密文/manifest/私钥均在仓库外且私钥与密文分离；解密数据流入 SHA-256，不落地明文 SQL。
+- `restore-d1-local.sh`：参数为数据库名、密文、manifest；检查 manifest 数据库名与参数一致，固定使用 Wrangler `--local`，默认恢复后清理明文和本地 D1 store，`KEEP_LOCAL_RESTORE=yes` 才保留检查目录。
+- `backup-d1.sh`：不是本地测试命令；需要 Age recipient、私钥和输出目录配置，检查 D1 backend 与 Time Travel bookmark 后执行远程 D1 export。它可能影响数据库可用性，必须对目标数据库和维护窗口取得单次授权。
+
+核对结论：管理员手册中的本地测试、密文核验和隔离恢复命令参数与当前脚本一致；生产导出命令仍明确标记为高风险远程操作。该核对是源码/脚本静态审查，不是生产备份、异地介质或恢复演练；后者继续由 BLK-031 授权门禁约束。
