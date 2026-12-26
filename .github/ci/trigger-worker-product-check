@@ -265,3 +265,6 @@ source: this-main-commit
 
 organization-resource-lifecycle-browser-e2e: exercise Team/Project create, archive, restore and membership revocation in Chromium
 source: this-main-commit
+
+organization-resource-lifecycle-member-id-assertions: use the actual OrganizationMemberView id field in Chromium checks
+source: this-main-commit
