@@ -1767,6 +1767,29 @@ node --check "$(dirname "$0")/task-collaboration-ui-smoke.mjs"
 node --check "$(dirname "$0")/session-load-smoke.mjs"
 node --check "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
+archive_pre_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_id = 910000005) AS archive_audits FROM users WHERE id = 910000005" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$archive_pre_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, {
+  status: "disabled",
+  auth_version: 0,
+  active_sessions: 1,
+  archive_audits: 0,
+}, "Chromium 归档前必须有一条未撤销 Session，且尚无归档审计");
+NODE
+
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
