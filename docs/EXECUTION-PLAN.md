@@ -2,10 +2,10 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 唯一主线：`main`。当前 HEAD：`e881f28a3668ee545676a01b0a116d0171c716f7`；仅保留 main 分支。
-- 最新完整产品 Worker 验收：Product Worker #51976032205 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 完整 success；包含 10 项恢复业务不变量、Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、Wasm/Clippy/native tests、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger。Product Core #51969076044、Product Worker #51969079038、Auth Benchmark #51969081825 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。新增文档静态校验脚本已加入 main，Product Worker #51976864946 对当前 HEAD `e881f28a3668ee545676a01b0a116d0171c716f7` 正在验收。
+- 唯一主线：`main`。当前 HEAD：`af7280f5f0930ff05e66bf181000fa57f9e56c22`；仅保留 main 分支。
+- 最新完整产品 Worker 验收：Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，含 Session Cookie 清理适配器测试；Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、10 项业务不变量、Wasm/Clippy、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger 全部通过。Product Core #51978741263 success；Auth Benchmark #51978746392 仍在执行。Product Worker #51976864946 完整 success，文档静态检查 14 份核心文档/60 个本地链接/code fence 全通过。
 - PBKDF2 Web Crypto 本地 Runtime 固定向量逐字节比较已通过。该项仅关闭输出正确性，不等于 Workers Free CPU/内存/并发性能测量、算法审批或生产 KDF 通过；WorkerKdfGate 保持 fail closed。
-- Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；新增 Topcoat CookieJar 适配器级失败清理测试已由 Product Worker #51978743802 的 native adapter tests 步骤通过，验证 token state/CookieJar/final Set-Cookie 均不保留未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
+- Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；新增 Topcoat CookieJar 适配器级失败清理测试已由 Product Worker #51978743802 完整 success，40/40 原生测试通过，验证 token state/CookieJar/final Set-Cookie 均不保留未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
 - 本地灾备：Age + Wrangler 独立 local D1 恢复、源/恢复 SQLite integrity_check、foreign_key_check、15 类关系快照比对由 #51939514837 通过；新增 10 项恢复业务不变量由 #51976032205 的 Age/Wrangler 步骤通过。生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
 - 已通过的近期增量证据：账号终态归档 Chromium #51916148729；统计 CSV/JSON 一致性 #51947711299、百分比容差 #51948408552；登录限流 D1 Batch 故障注入 #51950036349；PBKDF2 格式解析与 /setup 匿名页 #51952667299；管理员账号角色/Team 表单 #51954507518；OriginPolicy 默认无来源头认证/RBAC #51956259000。
 - M5 管理员手册、员工快速上手和 FAQ/事故 Runbook 仍为验收草稿；文档内容需要对照当前 main、真实路由/权限与可复现脚本逐项校准。未部署、未完成真实认证前，不得转正式员工手册。
@@ -66,3 +66,11 @@
 - 此项只关闭本地灾备业务一致性自动核对子项，不解除生产 Time Travel、外部异地介质、远程恢复、RPO/RTO、真实 KDF、部署和员工 UAT 门禁。
 - 新增 `scripts/check-docs.py`，并接入 Product Worker CI 的核心文档本地链接/code fence 检查；当前 main SHA `e881f28a3668ee545676a01b0a116d0171c716f7` 对应 Product Worker #51976864946 正在复验。
 
+
+
+## 2026-12-27 Session Cookie 适配器测试与文档门禁完整 Worker 通过
+
+- Product Worker [#51978743802](https://github.com/yitao2/tasks-manager/actions/runs/51978743802) 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success；40/40 原生 Worker 测试通过，包含 `identity_repository::tests::failed_d1_session_persistence_clears_the_new_cookie`。
+- 新测试使用真实 Topcoat `CxTestBuilder`、`SessionConfig`、`CookieTokenStore` 和生产 `clear_failed_session_cookie()`；模拟 Session 持久化失败，检查 token state 清空、CookieJar 不含 `__Host-session`、最终 `Set-Cookie` 不包含未持久化原始 Token。
+- 同轮通过 Rustfmt、Wasm build/Clippy、Rust/npm audit、Age + Wrangler D1 备份恢复、SQLite 完整性/外键、15 类关系快照、10 项业务不变量、Topcoat、SSR/Chromium、账号/组织/Session/限流专项和 migrations/ledger。
+- Product Core #51978741263 success；Auth Benchmark #51978746392 仍在执行。真实 Worker HTTP D1 Batch 故障注入仍未关闭，不能把适配器级测试等同于真实登录旅程。
