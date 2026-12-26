@@ -264,7 +264,7 @@ Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` �
 
 ## 2026-12-27 组织资源生命周期最新验收状态
 
-Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success。Chromium 已验证管理员创建 Team 并指定初始经理、团队经理编辑授权 Team/Project、团队经理无权创建/归档 Team、Project 创建/编辑/归档/筛选/恢复、归档 Project 跨 Team Scope 隔离、Team 归档级联 Project、Team 恢复指定新经理且不恢复子 Project，以及恢复 Project 不复活历史成员/Scope 角色。团队经理在 Team 恢复后可以恢复其授权 Team 内的 Project。
+Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；同轮文档检查覆盖 40 份 Markdown 文档、62 个本地链接及全部 code fence。Chromium 已验证管理员创建 Team 并指定初始经理、团队经理编辑授权 Team/Project、团队经理无权创建/归档 Team、Project 创建/编辑/归档/筛选/恢复、归档 Project 跨 Team Scope 隔离、Team 归档级联 Project、Team 恢复指定新经理且不恢复子 Project，以及恢复 Project 不复活历史成员/Scope 角色。团队经理在 Team 恢复后可以恢复其授权 Team 内的 Project。
 
 同一 Worker Run 的 Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age + Wrangler local D1 备份恢复、SSR/Chromium、D1 专项和 migration ledger 均通过。cargo-audit 安装步骤命中缓存而跳过，依赖审计步骤实际执行成功。
 
