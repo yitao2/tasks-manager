@@ -1,7 +1,9 @@
 # 认证与账号生命周期集中验收清单
 
-> 更新日期：2026-12-26
-> 状态：Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 全量成功（46/47 success、0 failure、1 cache-hit skipped）；Product Core #51947534636 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success，新增 Session 签发竞态 SQL 回归通过。Worker #51947711299 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 已完整成功（46/47 success、0 failure、1 cache-hit skipped），统计 CSV/JSON 汇总一致性浏览器断言通过；百分比两位小数容差修订已由 Product Worker #51948408552 对 SHA `37e1f1a6ec578ce8040aa8f4b7ae0462bd79529e` 完整通过（46/47 success、0 failure、1 cache-hit skipped）。生产密码 KDF 仍 fail-closed。
+> 更新日期：2026-12-27
+> 状态：Product Core #51969076044、Product Worker #51969079038、Auth Benchmark #51969081825 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。PBKDF2 Web Crypto 在 Wrangler 本地 Worker Runtime 的固定参考向量逐字节比较已通过；该证据仅关闭本地输出正确性，不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。Session 签发失败后的 Cookie 清理 Runtime 故障注入仍未验收。
+> 主线：`main`
+> 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -21,6 +23,9 @@
 | 管理员创建账号 | AccountCreationService、D1 原子创建、POST 路由、创建表单和上级选择已接线；pending 团队成员关系和 D1 创建 Batch 检查已通过 | KDF Gate 阻止初始凭据生成；真实初始密码签发与全角色浏览器创建旅程待 KDF 批准后执行 |
 | 团队管理者创建直属下级 | POST 路由、服务端层级授权、团队选择和直属上级强制策略已接线；scope 与创建 Batch 检查已通过 Worker | KDF Gate 阻止初始凭据生成；完整浏览器创建旅程待 KDF 批准后执行 |
 | 登录 / 改密页面导航 | 登录页、改密页、Session 驱动导航和管理界面相关 Worker Chromium smoke 已通过 | 成功密码登录/改密/重置旅程受 KDF Gate 阻断，需算法批准后验收 |
+
+- [x] Workers Web Crypto PBKDF2-HMAC-SHA256 固定参考向量：Wrangler 本地 Worker Runtime 输出与独立 Node Web Crypto 参考向量逐字节一致；Auth Benchmark #51969081825 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。该项仅证明实现输出正确，不批准算法/参数，也不证明真实 Workers Free CPU/内存/并发预算。
+- [x] Worker Wasm build 与 Wrangler 本地 Runtime HTTP smoke：Auth Benchmark #51969081825 已实际构建 Worker Wasm 并请求本地 Worker Runtime；不连接 D1/Remote Dev/生产资源。
 
 **KDF 安全门禁不是普通测试欠账。** `WorkerKdfGate` 当前对验证、哈希和初始凭据签发均返回 unavailable。此门禁用于阻止在真实 Workers Free CPU/内存/并发数据和算法批准前开放生产密码操作。不得以弱哈希、模拟验证或固定测试密码替代。
 
