@@ -258,7 +258,7 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 | 普通成员伪造 role=admin | 403 |
 | 新成员查询直属上级 | 只返回授权范围允许的基本资料 |
 | 新成员尝试创建自己的下级 | 403 |
-| 新成员后来获得更高层级管理角色与直属下级创建权限 | 只能在自己负责团队创建普通成员 |
+| 管理者获得更高层级管理角色与直属下级创建权限 | 只能在自己负责团队创建角色链中的直属下一层，不能跳级 |
 | 管理员修改直属上级形成环 | 拒绝 |
 | 两个并发请求创建同一用户名 | 仅一个成功 |
 | 创建账号时团队成员写入失败 | 用户记录也不应残留 |
@@ -272,10 +272,10 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 2. [已完成基础层] 冻结并实现 users、team_members、permissions、audit_logs、RBAC 角色与组织成员关系迁移。
 3. [已完成基础层] 实现 `AccountCreationService`，固定创建者直属上级，并在签发初始凭据前执行角色/团队/直属关系授权。
 4. [已完成基础层] 实现 `D1AccountCreationRepository`，同一 D1 Batch 写入 pending user、team membership、employee 基础角色、team scoped 角色和 `account.created` audit，并在写入时再次校验授权状态。
-5. [部分完成] 管理员/直属下级只读目录 API 已接入；账号创建 HTTP API、生产初始凭据签发、登录/首次改密仍受 KDF/Session 门禁约束，不得用模拟或弱哈希开放。
-6. [待完成] 实现禁用/启用、密码重置 application ports 与 D1 adapters，并原子增加 auth_version、撤销所有旧 Session、写入审计。
-7. [待验收] 补充真实 Wrangler D1 账号创建成功、用户名冲突、成员/角色/审计失败整体回滚的集成测试。
-8. [待验收] 完成越权、并发、循环汇报关系、跨团队和双用户隔离测试。
+5. [已接入/凭据门禁阻断] 管理员与团队直属下级目录 API、`POST /api/admin/users`、`POST /api/manager/users` 及 Topcoat 表单已接入；生产初始凭据签发、真实登录/首次改密仍受 KDF Gate 阻断。
+6. [已接入/成功凭据路径受门禁] 禁用/启用、管理员密码重置、首次改密 application ports 与 D1 adapters 已接入；auth_version、Session 撤销和审计有原子性/回归测试。真实密码变更成功路径仍受 KDF Gate 阻断。
+7. [部分验收] 用户名冲突、成员/角色/审计 Batch 失败回滚与 KDF fail-closed HTTP/D1 测试已通过；真实账号创建成功响应必须等待生产 KDF 审批后再验收，不能用测试专用凭据旁路。
+8. [本地自动化主要通过] 逐级角色、越权/跨团队、manager_id 伪造、并发用户名、汇报关系环、双用户隔离和账号归档等 Core/Worker/Chromium 回归已接入；生产认证闭环仍未开放。
 9. 安全验收通过前保持 Worker 公网入口关闭。
 
 ## 12. 设计决定摘要
@@ -311,10 +311,10 @@ API 路由前缀不是授权边界。每个请求仍须执行权限和目标用�
 
 账号创建服务必须将新用户的 `manager_id` 固定为当前 Session 用户；客户端不得指定创建者、直属上级或更高角色。创建角色必须同时校验当前操作者在同一团队 scope 的有效角色/权限、目标账号 active 状态、目标用户是当前操作者的直属下级以及团队成员关系。角色授予和账号创建不能由客户端拆开调用以绕过逐级授权。
 
-注意：现有 `role_repository.rs` 的角色授予 guard 已包含 manager→supervisor、supervisor→leader、leader→member 的逐级角色授予限制；但账号创建 HTTP API 尚未接入。必须在正式创建 API 中复用同一层级规则，不能把“角色授予成功”误当作“账号创建流程已完成”。
+注意：`role_repository.rs` 的角色授予 guard 与 `AccountCreationService` 已共同实现 manager→supervisor、supervisor→leader、leader→member 的逐级规则；正式 Worker 已接入 `POST /api/admin/users` 与 `POST /api/manager/users`，Topcoat 管理员/团队账号目录也已接线。当前 `WorkerKdfGate` 阻断真实凭据签发，授权请求会 fail closed 503；不能把策略/表单测试或 fail-closed 结果误记为真实账号创建成功。
 
 
-## 13. 当前代码交付状态校准（2026-12-19）
+## 13. 历史代码交付状态快照（2026-12-19；当前状态见下节）
 
 - 已存在 `crates/identity-domain/src/account.rs` 的多层级直属下级账号创建策略、`crates/identity-application/src/account_creation.rs` 的 `AccountCreationService` 与凭据签发端口，以及 `crates/task-worker/src/account_repository.rs` 的 `D1AccountCreationRepository`。
 - D1 仓储的原子写入包含 pending user、team_members、global employee role、team scoped role、account.created audit；D1 guard 会再次校验 actor active、目标 team active、manager active、当前角色/权限及直接上级关系。团队经理/主管角色 ID 与逐级授予权限来自 migration 0005，基础 team_leader/team_member 角色来自 migration 0002。
@@ -391,3 +391,12 @@ archived 是不可逆终态，不等同于禁用，也不保留任何可重新�
 - BLK-035 已采用方案 A；账号归档 API 为 `POST /api/admin/users/{user_id}/archive`，只允许归档 disabled 账号，原子撤销 Session、Team/Project 成员关系、Scope 角色和双向代理授权，保留业务/审计历史，不可恢复。
 - Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 对当前账号/组织/权限/Session/归档相关代码的本地 D1、fresh migrations、SSR/Chromium 和专项 smoke 全量通过。该结果不解除 KDF Gate，也不代表远程 Cloudflare/生产凭据验收。
 - 历史第 13 节中“账号创建 HTTP API 尚未注册”“禁用/启用与密码重置 ports 尚未实现”等描述仅代表 2026-12-19 当时状态，不再作为当前实现结论。
+
+
+## 14. 当前代码与验收状态（2026-12-27）
+
+- `AccountCreationService`、`D1AccountCreationRepository`、`POST /api/admin/users` 和 `POST /api/manager/users` 已接入正式 Worker；系统管理员创建非 system_admin 账号，团队经理/主管/组长只能逐级创建直属主管/组长/普通成员。
+- 账号创建表单角色/团队必填矩阵由 Product Worker #51954507518 通过；账号创建管理员/团队经理 HTTP 路径的 KDF fail-closed、无 Cookie/无初始密码/无 D1 半成品由 #51919367186 与 #51920376856 通过。
+- `test_account_creation_repository.py` 覆盖 system_admin 创建顶层 manager、manager/supervisor/leader 只能创建下一层、leader 不能创建 supervisor、客户端不能覆盖 manager_id、Batch 审计失败回滚等策略。
+- Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 Worker 原生测试通过；Product Core #51981103018 success。
+- 当前 KDF Gate 仍 fail closed，因此不能发放真实初始密码、创建真实员工账号、完成首次改密或真实登录；这属于未关闭发布门禁，不代表账号创建 API/角色策略尚未实现。

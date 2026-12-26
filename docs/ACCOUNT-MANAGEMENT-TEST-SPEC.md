@@ -17,37 +17,39 @@
 
 至少构造：
 - 系统管理员 A。
-- 团队 T1 的负责人 B，拥有 `user:create:direct_report`。
-- 团队 T2 的负责人 C，拥有相同权限。
-- T1 普通成员 D。
-- T1 项目负责人 E（仅项目角色）。
-- T1 普通成员 F（后续可被授权成为负责人）。
-- disabled 用户 G。
-- archived 用户 H。
+- T1 团队经理 B，拥有 `user:create:direct_report` 与 `role:assign:team_supervisor`。
+- T1 团队主管 C，拥有 `user:create:direct_report` 与 `role:assign:team_leader`。
+- T1 团队组长 D，拥有 `user:create:direct_report` 与 `role:assign:team_member`。
+- T2 团队经理 E，用于跨团队隔离。
+- T1 普通成员 F（后续可被授权成为组长）。
+- T1 项目负责人 G（仅项目角色）。
+- disabled 用户 H、archived 用户 I。
 - 项目 P1（主团队 T1）和跨团队协作项目 P2。
 
 每个请求均从服务端认证上下文确定 actor；禁止测试通过请求体 user_id 注入身份。
 
 ## 3. 创建权限矩阵
 
-| 操作者 | 请求 | 预期 |
-|---|---|---|
-| 匿名 | 创建任意账号 | 401 |
-| 普通成员 D | 创建账号 | 403 |
-| 项目负责人 E | 创建公司登录账号 | 403 |
-| 团队负责人 B（T1 有效成员） | 在 T1 创建普通成员 | 成功 |
-| 仅有 T1 负责人角色和创建权限、但不是 T1 有效成员 | 在 T1 创建普通成员 | 403 |
-| 团队负责人 B | 在 T2 创建账号 | 403 |
-| 团队负责人 B | 创建团队负责人 | 403 |
-| 团队负责人 B | 创建系统管理员 | 403 |
-| 团队负责人 B | 对非直属成员创建账号并指定其为 manager | 403 或忽略客户端 manager_id，最终 manager 必须为 B |
-| 团队负责人 B | 使用 disabled 账号创建 | 401/403 |
-| 团队负责人 B | 在 disabled 团队创建 | 403 |
-| 系统管理员 A | 创建公司普通成员 | 成功 |
-| 系统管理员 A | 创建顶层账号 manager_id=null | 成功 |
-| 系统管理员 A | 指定 active 上级 | 成功 |
-| 系统管理员 A | 指定 disabled/archived 上级 | 拒绝 |
+| 操作者 | 请求 | 授权策略预期 | 当前 HTTP 实际 |
+|---|---|---|---|
+| 匿名 | 创建任意账号 | 不允许 | 401 |
+| 普通成员 F | 创建账号 | 不允许 | 403 |
+| 项目负责人 G | 创建公司登录账号 | 不允许 | 403 |
+| 系统管理员 A | 创建普通成员（团队可空） | 允许 | KDF Gate：503，无写入 |
+| 系统管理员 A | 创建 team_manager / team_supervisor / team_leader（团队必填） | 允许 | KDF Gate：503，无写入 |
+| 系统管理员 A | 通过普通账号创建接口创建 system_admin | 不允许 | 403 |
+| 团队经理 B（T1 有效成员） | 在 T1 创建 team_supervisor | 允许，仅直属下一层 | KDF Gate：503，无写入 |
+| 团队经理 B | 在 T1 创建 team_leader 或 member | 不允许，属于越级 | 403 |
+| 团队主管 C（T1 有效成员） | 在 T1 创建 team_leader | 允许，仅直属下一层 | KDF Gate：503，无写入 |
+| 团队主管 C | 在 T1 创建 member 或 team_manager | 不允许，属于越级/同级 | 403 |
+| 团队组长 D（T1 有效成员） | 在 T1 创建 member | 允许，仅直属下一层 | KDF Gate：503，无写入 |
+| 团队组长 D | 创建组长、主管或经理 | 不允许，属于同级/越级 | 403 |
+| 团队管理者 B | 在 T2 创建账号 | 不允许，跨团队 | 403 |
+| 仅有角色但不是目标 Team 有效成员的操作者 | 在该 Team 创建账号 | 不允许 | 403 |
+| 团队管理者 | 伪造 manager_id 为其他用户 | 服务端固定为当前操作者或拒绝 | 不得改变最终直属上级 |
+| disabled/archived 管理者 | 创建账号 | 不允许 | 401/403 |
 
+当前 KDF Gate 下，允许策略的创建请求在凭据签发阶段统一返回 503；表格中的“授权策略允许”不是当前 HTTP 成功创建账号的证据。
 ## 4. 汇报关系
 
 1. 团队负责人创建用户时，服务端强制 `manager_id=actor.id`。
@@ -61,17 +63,18 @@
 9. 汇报关系变更不自动授予/撤销 RBAC 角色。
 10. 多团队成员关系不得导致一个用户拥有多个主要直属上级。
 
-## 5. 递归委派
+## 5. 逐级直属账号创建
 
-1. B 创建 D 后，D 默认不能创建账号。
-2. 仅将 D 的 manager_id 设置为 B，不得自动授予账号创建权限。
-3. 管理员将 F 授予团队负责人角色但未授予创建权限，F 仍不得创建账号。
-4. 管理员授予 F 在 T1 的负责人角色和绑定 T1 scope 的 `user:create:direct_report` 后，F 可以在 T1 创建直属普通成员。
-5. 若 F 同时负责 T1/T2，但只在 T1 获得账号创建权限，则 F 在 T2 创建账号必须拒绝；权限不能跨团队继承。
-6. F 不得在未授权团队创建账号。
-7. F 不得创建团队负责人或系统管理员。
-8. 撤销 F 的创建权限后，已有 Session 不应使其继续创建账号；每次请求必须重新校验当前权限。
-
+1. 仅有 `manager_id` 汇报关系不能自动获得账号创建权限。
+2. 仅有团队管理角色但没有同一 Team Scope 的 `user:create:direct_report` 和对应 `role:assign` 权限，仍不得创建账号。
+3. `team_manager` 只能创建直属 `team_supervisor`；不得创建同级经理、组长或普通成员。
+4. `team_supervisor` 只能创建直属 `team_leader`；不得创建经理、同级主管或越级普通成员。
+5. `team_leader` 只能创建直属 `member`；不得创建组长或管理角色。
+6. 创建请求的 `manager_id` 必须由服务端固定为当前 Session 用户；请求体伪造 manager_id 不得改变最终直属上级。
+7. 角色授予权限不能跨 Team 继承；若管理者同时负责 T1/T2，只在 T1 有授权时，T2 创建必须拒绝。
+8. 撤销创建权限后，已有 Session 也不能继续创建；每次请求必须重新校验当前权限。
+9. 普通账号创建接口不得创建 `system_admin`；首个管理员走受控 bootstrap。
+10. 当前 KDF Gate 下，以上允许策略的 HTTP 创建请求应 fail closed 503，且不写入 user、membership、role、audit，不返回初始密码或 Session Cookie。
 ## 6. 团队与项目关系
 
 1. 一个用户可以同时属于 T1/T2，但只有一个 manager_id。

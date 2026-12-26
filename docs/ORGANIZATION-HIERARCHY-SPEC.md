@@ -86,10 +86,18 @@
 同一代理人、同一资源范围、同一权限在任意时间窗口内只允许一条未撤销的有效授权记录；即使两名不同管理者试图在重叠窗口委派相同权限，也必须拒绝。这样可以保证一次代理操作只有一个明确的 delegator 来源，任务事件审计不会因多条相同权限来源而出现不确定归属。前一授权到期后允许续期，历史记录保留。
 
 
-## 9. 当前验收状态（2026-12-22）
+## 9. 历史验收快照（2026-12-22；当前状态见下节）
 
 - 多层级角色（team_manager → team_supervisor → team_leader → team_member）的授予/撤销、直属下级约束和越权拒绝已在 Product Worker Run 50787088635 的真实 Chromium + 本地 D1 Session smoke 通过。
 - Team/Project Scope 代理权限来源快照、代理撤销后有效权限立即失效、代理事件 actor/delegator/delegatee 记录通过同一 Worker smoke。
 - 任务 reopen 的 Team/Project Scope 权限、原因、事件和站内通知浏览器旅程通过。
 - 以上属于本地 Wrangler/合成账号验收，不等于生产登录、Workers Free KDF 或远程部署。
-- 团队/项目资源本身 CRUD 与 archive/restore 尚未实现，转由 ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md / BLK-033 跟踪；不能与本 Spec 已完成的成员/角色/代理能力混为一谈。
+- 当时团队/项目资源 CRUD 与 archive/restore 尚未实现；该历史状态已被后续 ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md 的实现与验收取代。
+
+
+## 10. 当前验收状态（2026-12-27）
+
+- 多层级汇报关系、Team/Project Scope 成员关系、RBAC 角色与代理授权已接入正式 Worker；逐级账号创建规则由 AccountCreationService 和 D1 repository 执行，当前凭据签发仍受 KDF Gate 阻断。
+- Product Worker #51978743802 完整 success，40/40 原生测试通过，覆盖账号/组织/Session/限流 D1 专项；Product Worker #51980436988 完整 success，Age/Wrangler local D1 恢复、15 类关系快照和 10 项业务不变量通过。
+- Team/Project 资源 CRUD、归档、恢复与级联规则已由 ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md 跟踪并接入；恢复资源不自动恢复历史成员/角色/代理。
+- 上述均为本地 Wrangler/D1 与合成账号证据，不等于生产登录、Workers Free KDF 或远程部署验收。
