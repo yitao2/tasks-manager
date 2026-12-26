@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
-const [baseUrl, adminToken, memberToken, membershipManagerToken, membershipTargetToken] = process.argv.slice(2);
+const [baseUrl, adminToken, memberToken, membershipManagerToken, membershipTargetToken, archiveTargetToken] = process.argv.slice(2);
 assert.ok(baseUrl, "必须传入本地 Wrangler Worker URL");
 assert.ok(adminToken, "必须传入仅供本地 smoke 的管理员 Session Token");
 assert.ok(memberToken, "必须传入独立的成员通知隔离 Session Token");
 assert.ok(membershipManagerToken, "必须传入独立的团队经理成员管理 Session Token");
 assert.ok(membershipTargetToken, "必须传入独立的直属下级 Session Token");
+assert.ok(archiveTargetToken, "必须传入仅供本地 smoke 的待归档账号 Session Token");
 assert.equal(new URL(baseUrl).hostname, "localhost", "浏览器 smoke 必须使用 Secure Cookie 可信的 localhost origin");
 
 async function seedSessionCookie(context, page, token, identity) {
@@ -313,6 +314,56 @@ try {
   assert.equal(await page.locator(
     `#global-user-directory-list tr.account-detail-row[data-user-id="${profileUserId}"]`,
   ).count(), 0, "管理员详情必须支持收起");
+
+  // 通过真实 Chromium 管理界面执行账号终态归档，而不是只验证 API。
+  const archiveTargetId = 910000005;
+  const archiveTargetUsername = "smoke-archive-target";
+  const archiveTargetRow = () => page.locator("#global-user-directory-list tbody tr")
+    .filter({ hasText: archiveTargetUsername });
+  await archiveTargetRow().waitFor({ state: "visible" });
+  assert.match(await archiveTargetRow().innerText(), /已禁用/,
+    "归档前目录必须显示目标账号为已禁用");
+  const archiveButton = archiveTargetRow().getByRole("button", { name: "归档账号" });
+  assert.equal(await archiveButton.count(), 1,
+    "系统管理员必须对已禁用账号看到归档操作");
+  const [archiveResponse] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === `/api/admin/users/${archiveTargetId}/archive`
+      && response.request().method() === "POST"),
+    archiveButton.click(),
+  ]);
+  assert.equal(archiveResponse.status(), 200, "账号目录 UI 归档请求必须成功");
+  const archiveBody = await archiveResponse.json();
+  assert.deepEqual(archiveBody, {
+    ok: true,
+    error: null,
+    user_id: archiveTargetId,
+    status: "archived",
+  }, "归档 UI 响应不得泄露 Session 或凭据字段");
+  await page.waitForFunction((username) => {
+    const row = [...document.querySelectorAll("#global-user-directory-list tbody tr")]
+      .find((item) => item.innerText.includes(username));
+    return row?.innerText.includes("已归档")
+      && !row.querySelector(".account-archive-button");
+  }, archiveTargetUsername);
+  await page.locator("#global-user-directory-message").waitFor({ state: "visible" });
+  assert.match(await page.locator("#global-user-directory-message").innerText(),
+    /已终态归档/, "账号归档成功状态必须在目录 UI 中可见");
+
+  // 归档后，原目标 Session 必须立即失效；使用独立浏览器上下文避免管理员 Cookie 污染。
+  const archiveTargetContext = await browser.newContext();
+  try {
+    const archiveTargetPage = await archiveTargetContext.newPage();
+    await seedSessionCookie(archiveTargetContext, archiveTargetPage, archiveTargetToken, "待归档账号");
+    const revokedSessionResponse = await archiveTargetPage.request.get(
+      new URL("/api/auth/session", baseUrl).href,
+    );
+    assert.equal(revokedSessionResponse.status(), 401,
+      "账号归档后旧 Session 必须立即失效");
+    assert.equal((await revokedSessionResponse.json()).error, "unauthenticated");
+  } finally {
+    await archiveTargetContext.close();
+  }
 
   // 管理员系统设置只允许读取非敏感状态和 Runbook；页面不触发远程写操作。
   const settingsRequests = [];
