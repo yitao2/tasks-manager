@@ -138,6 +138,33 @@ class AuthSessionIssueQueryTests(unittest.TestCase):
             0,
         )
 
+    def test_account_status_or_auth_version_change_after_credential_read_blocks_session_issue(self):
+        # 模拟密码校验期间账号被禁用，或凭据被重置导致 auth_version 递增。
+        # Session INSERT 必须重新检查当前账号状态和凭据读取时的版本快照。
+        cases = (
+            (1, 4, "disabled", 5, bytes([16]) * 32),
+            (2, 2, "active", 3, bytes([17]) * 32),
+        )
+
+        for user_id, snapshot_version, current_status, current_version, token_hash in cases:
+            with self.db:
+                self.db.execute(
+                    "UPDATE users SET status = ?, auth_version = ? WHERE id = ?",
+                    (current_status, current_version, user_id),
+                )
+                self.assertEqual(
+                    self._issue_session(user_id, token_hash, snapshot_version),
+                    (0, 0),
+                )
+
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 0)
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM audit_logs WHERE action='session.created'"
+            ).fetchone()[0],
+            0,
+        )
+
     def test_invalid_hash_and_unbounded_expiry_are_rejected(self):
         invalid_inputs = (
             (bytes([6]) * 31, 800, 200, 600),
