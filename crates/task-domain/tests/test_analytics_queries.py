@@ -24,6 +24,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "0009_manager_change_events.sql",
             "0021_task_updates_author_idx.sql",
             "0024_task_event_analytics_range_idx.sql",
+            "0025_task_updates_task_created_idx.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
