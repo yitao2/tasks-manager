@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-26
-> 状态：最新 Product Worker Run [#51927043595](https://github.com/yitao2/tasks-manager/actions/runs/51927043595) 对代码 SHA `e9cacb6d6d3ec15beb86d7ec1ace9af290979711` 全量 success（47/47 步骤，0 失败），原有管理员/团队经理账号创建、管理员重置密码、pending 用户首次改密的 KDF fail-closed HTTP + D1 状态不变验收继续通过。生产密码 KDF 仍 fail-closed。
+> 状态：Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 全量成功（46/47 success、0 failure、1 cache-hit skipped）；Product Core #51947534636 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success，新增 Session 签发竞态 SQL 回归通过。最新 Worker #51947711299 正在验收统计 CSV/JSON 汇总一致性和完整 Worker 流程。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -92,7 +92,8 @@
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
 - [x] Session 生命周期决策已按 DEC-0023 冻结：固定 30 天绝对有效期；无空闲超时、无滑动续期、无静默 refresh、无原地 Token/Cookie rotation、无 last_seen_at；到期重新登录签发新 Session。
 - [x] D1 Session 签发 SQL 回归：覆盖 active/pending 用户 hash-only Session、disabled/archived/stale auth_version 拒绝、非法 Hash/无界 expiry 拒绝、重复 TokenHash、Session 与审计原子回滚及 append-only 审计。Product Core Run `51704561156` 的 146 项 migration/query 回归全部通过；真实登录 Cookie/Token 旅程仍受 KDF Gate 阻断。
-- [ ] 竞争：读取凭据后 auth_version/账号状态变化不能签发 Session；Session Batch 或审计失败时 Cookie 清理成功且无半提交记录。
+- [x] D1 签发竞态守卫：模拟读取凭据后账号被禁用或 auth_version 递增，旧凭据快照不得创建 Session，也不得写入 `session.created` 审计。Product Core Run [#51947534636](https://github.com/yitao2/tasks-manager/actions/runs/51947534636) 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success；测试 `test_account_status_or_auth_version_change_after_credential_read_blocks_session_issue` 通过。
+- [ ] Worker HTTP/运行时竞态与 Cookie 清理：验证并发禁用/改密与真实登录签发的交错行为，以及 Session Batch/审计失败时不发送成功 Cookie、无半提交记录；当前仍受 KDF Gate 阻断真实凭据登录旅程。
 - [ ] 浏览器：成功登录跳转、无效密码提示、限流提示、服务不可用提示、pending 用户强制改密跳转。
 - [x] D1 首次/主动改密查询回归：覆盖 pending 激活、强制改密标记清除、auth_version 竞争、旧 Session 撤销，以及 disabled/archived/过期/撤销/跨用户 Session 拒绝；Product Core Run `51704561156` 通过。此项不代表真实密码 KDF/HTTP 改密旅程通过。
 
@@ -326,3 +327,10 @@
 - 首轮浏览器回归 #51932910376 已通过；复核发现提示元素可见性本身不能保证异步错误文案已完成渲染。
 - 已将断言改为等待 DOM 文案实际包含 KDF fail-closed 提示后再读取，避免依赖响应与 UI 更新之间的调度顺序。
 - 该改动不改变产品逻辑，只增强测试确定性；Worker #51933737120 需对当前 SHA 重新完整验收后关闭。
+
+
+## 2026-12-26 Session 签发凭据快照竞态回归
+
+- 新增 SQL 回归：先读取 active/pending 用户凭据快照，再模拟密码校验期间用户被禁用，或 `auth_version` 因凭据变更递增；随后使用旧版本签发 Session 必须插入 0 行，`session.created` 审计也必须插入 0 行。
+- Product Core Run [#51947534636](https://github.com/yitao2/tasks-manager/actions/runs/51947534636) 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success，完整 Core 检查通过。
+- 关闭范围仅为 D1 签发 SQL 的当前状态/版本二次校验。真实 Worker HTTP 交错、Cookie 行为和真实 KDF 登录仍未验收。
