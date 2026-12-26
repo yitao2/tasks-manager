@@ -178,7 +178,7 @@
 
 完整程序以 `ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 为准。
 
-- Product Worker #51924323697 已通过真实 Age + Wrangler local D1 的合成多表关系数据加密备份/独立恢复和源/恢复快照比对；后续 #51939514837 又通过源/恢复库 SQLite 完整性、外键和 15 类关系快照。Product Worker #51976032205 的真实 Age + Wrangler 恢复步骤进一步通过 10 项业务不变量核对；整轮 Worker 尚待最终完成。这些结果不代表生产 D1 已备份或异地恢复已演练。
+- Product Worker #51924323697 已通过真实 Age + Wrangler local D1 的合成多表关系数据加密备份/独立恢复和源/恢复快照比对；后续 #51939514837 又通过源/恢复库 SQLite 完整性、外键和 15 类关系快照。Product Worker #51976032205 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 已完整 success；真实 Age + Wrangler 恢复步骤的 10 项业务不变量核对通过。该证据仍仅覆盖本地隔离 D1，不代表生产 Time Travel、外部异地备份或远程恢复。这些结果不代表生产 D1 已备份或异地恢复已演练。
 - 生产 SQL export、Time Travel restore、远程 migration、切换数据库绑定和部署都是高风险破坏性操作。
 - 恢复前必须记录当前 bookmark、migration ledger、关键数据基线，并由操作人与复核者确认目标数据库/恢复点。
 - 优先恢复到隔离新数据库验证 schema、行数、账号/组织关系、任务/事件/通知/审计，再决定后续生产动作。
@@ -278,3 +278,4 @@ Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/ru
 
 本地隔离验收不能替代生产事故演练。真实登录/KDF、远程 D1、生产 Time Travel/异地备份、部署和员工 UAT 仍未通过或未获授权。任何生产恢复、密钥轮换、远程迁移和部署仍须按具体目标取得单次授权；不能因本轮 CI 通过而执行。
 
+\n\n## 2026-12-27 当前文档基线复核\n\n当前 `main` 文档基线提交为 `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`，Product Worker #52020847689 对该 SHA 完整 success。本文仍为验收草稿；该 CI 结果不代表真实员工操作、生产环境事故演练或部署验收。
