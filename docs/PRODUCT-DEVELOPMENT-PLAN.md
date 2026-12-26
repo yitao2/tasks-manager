@@ -1550,3 +1550,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Session 签发竞态 D1 SQL 子项由 Product Core #51947534636 success。
 
 - Product Worker #51948408552 对当前 CSV 百分比两位小数容差修订完整成功，统计 CSV/JSON summary 一致性验收最终基线为 SHA `37e1f1a6ec578ce8040aa8f4b7ae0462bd79529e`。
+
+
+## 2026-12-26 认证限流原子性回归通过
+
+- 登录来源限流的过期摘要清理与额度预留新增两项事务模型测试，分别覆盖清理失败和额度 INSERT 失败；两种失败都不得留下部分删除或新额度桶。
+- Product Core [#51949383244](https://github.com/yitao2/tasks-manager/actions/runs/51949383244) 对 SHA `f984f30ff9b50f82126addb89453909cc3433586` success。
+- 尚待 Worker D1 Batch 运行时故障注入，以及 Session Cookie 清理故障注入；不影响当前限流逻辑 fail-closed 实现状态，但对应完整验收项不关闭。
