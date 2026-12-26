@@ -238,7 +238,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - Worker API 真实事件链路通过：自主任务首次完成、重新打开、重复完成；另一任务 blocked→unblocked→blocked→unblocked，两段严格配对；最终状态、progress=100、version=6 断言通过。此项不是 SQL fixture。
 - 历史记录中 Run #51805349360、#51901782190 等“仍在执行/待复验”状态均为当时快照；本节结果覆盖本轮容量与 D1 meta 测试，不改变远程 D1、生产 KDF、生产灾备和 UAT 门禁。
 
-## 2026-12-26 统计部分失败 UI 故障注入回归（待 Worker 验收）
+## 2026-12-26 统计部分失败 UI 故障注入回归（已通过 Worker #51931656713）
 
 - 在管理员真实 Chromium 报表旅程中，对单个 Team 时间统计 API 注入 HTTP 503。
 - 时间统计失败：断言报表总状态显示部分失败警告；该团队的成员工作量摘要仍保留，并显示时间统计不可用提示；个人状态统计和个人时间统计仍正常渲染。
@@ -246,21 +246,28 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 两个方向均验证单一查询失败不会因提前 continue 丢弃同一 Scope 内另一条成功查询，也不会清空其他成功维度。
 - 该用例验证 Promise.allSettled 的 UI 降级行为，不模拟或掩盖数据库故障；正式结论以包含该脚本的 Product Worker 全量 CI 为准。
 
-## 2026-12-26 统计查询双向部分失败隔离修复（待 Worker 验收）
+## 2026-12-26 统计查询双向部分失败隔离修复（已通过 Worker #51931656713）
 
 - 代码审查发现 Team workload 失败会提前 continue，隐藏已成功的 Team time 结果；Project progress 失败或返回空 summary 也会隐藏已成功的 Project time 结果。
 - 已将两条统计维度独立渲染：各自成功时展示各自数据，各自失败时展示独立错误提示；不再因一条查询失败跳过同 Scope 的另一条结果。
 - 浏览器 smoke 增加反向故障注入：Team workload 与 Project progress 分别返回 HTTP 503，断言 Team/Project 时间统计表仍然展示；另将 Project progress 的成功响应改为 summary=null，验证页面显示正常空状态、仍展示项目时间统计且不出现全局失败警告。
 - 修复及新增用例等待当前 main SHA 的 Product Worker 全量验收；在 CI 通过前不关闭该项。
 
-## 2026-12-26 项目可选 summary 缺失的 UI 防御性回归（待 Worker 验收）
+## 2026-12-26 项目可选 summary 缺失的 UI 防御性回归（已通过 Worker #51931656713）
 
 - 对一个有效项目的 progress API 使用 Playwright route.fulfill 将成功响应中的顶层 summary 置为 null，保持 HTTP 200。
 - 断言当成功响应的可选 summary 为 null 时，项目卡片显示“当前项目暂无可用任务统计。”，独立项目时间统计仍显示，页面全局状态保持 success 而不是 warning/error。该用例验证可选字段缺失时的 UI 防御性回退，不代表当前 SQL 对无任务项目返回 null；真实无 Scope 空状态由独立用例验证。
 - 此用例区分“成功响应中可选摘要缺失”与“服务端失败”，验证 UI 不把可选字段缺失误报成服务故障；真实无 Scope 空状态由独立用例覆盖。
 
-## 2026-12-26 修正项目可选 summary 故障注入夹具
+## 2026-12-26 修正项目可选 summary 故障注入夹具（已通过 Worker #51931656713）
 
 - 上一轮 Worker Chromium smoke 在项目空数据注入处失败，原因是测试错误读取 `body.result.summary`。
 - 正式 `ProjectProgressResponse` JSON 契约为顶层 `ok`、`error`、`summary`；测试现校验 `body.ok === true` 与顶层 `summary` 字段，再将 `body.summary` 置为 null。
 - 该失败属于测试夹具契约错误；修正后的用例仍须在新 SHA 的 Product Worker Chromium smoke 中通过后才可关闭。
+
+## 2026-12-26 Product Worker #51931656713 最终验收结果
+
+- Run [#51931656713](https://github.com/yitao2/tasks-manager/actions/runs/51931656713) 对产品/测试 SHA `f79a5cf3b3c24b6449ed99843090a4d72e59e368` 最终 success：46/47 success、0 failure、1 skipped（`Install cargo-audit` 因工具缓存命中而跳过；后续 Rust 依赖审计步骤已执行成功）。
+- Chromium 日志明确输出：`Personal/team/project time analytics scope and empty-state browser smoke passed.`
+- 因此统计时间窗口/粒度联动、无 Team/Project Scope 空状态、Team time 失败保留 workload、Team workload + Project progress 失败仍保留各自时间统计、可选 summary=null 的防御性 UI 回退均通过本地 Chromium/隔离 D1 验收。
+- 测试 SHA 后仅有测试注释和文档更新；无产品行为代码变更。真实业务数据复算、远程 D1、Workers Free KDF、生产灾备和真实员工 UAT 仍保持开放。
