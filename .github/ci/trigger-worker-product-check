@@ -232,3 +232,6 @@ source: ccbc5427ec3ae82f893b8f8f61f72302f56f9bcb
 
 admin-account-form-role-team-required: Playwright verifies member may omit team, team roles require team, and reset restores the default member/non-required state after KDF fail-closed response
 source: d5d2cc0fecf75029ab5249b20e2f2ba517767d33
+
+admin-account-form-all-team-roles-required: extend Playwright matrix to team_leader, team_supervisor and team_manager; each must require team, member remains optional, reset restores member default
+source: 77c54eeb294d46bae432f6cc3c6b560c6f9f9419
