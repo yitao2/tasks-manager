@@ -1,15 +1,23 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [baseUrlArgument, secretsPath] = process.argv.slice(2);
+const [baseUrlArgument, secretsPath, adminSessionPath, memberSessionPath] = process.argv.slice(2);
 assert.ok(baseUrlArgument, "必须传入本地 Wrangler Worker URL");
 assert.ok(secretsPath, "必须传入仅用于本地 smoke 的合成 Secret 文件");
+assert.ok(adminSessionPath, "必须传入本地合成管理员 Session 文件");
+assert.ok(memberSessionPath, "必须传入本地合成成员 Session 文件");
 
 const baseUrl = new URL(baseUrlArgument);
 assert.equal(baseUrl.hostname, "127.0.0.1",
   "认证边界 smoke 只能访问本地 Wrangler Worker");
 
 const secrets = JSON.parse(await readFile(secretsPath, "utf8"));
+const adminSessionToken = (await readFile(adminSessionPath, "utf8")).trim();
+const memberSessionToken = (await readFile(memberSessionPath, "utf8")).trim();
+assert.match(adminSessionToken, /^[A-Za-z0-9_-]{43}$/,
+  "本地管理员 Session 必须是合成的 256-bit base64url Token");
+assert.match(memberSessionToken, /^[A-Za-z0-9_-]{43}$/,
+  "本地成员 Session 必须是合成的 256-bit base64url Token");
 const syntheticPassword = "synthetic-never-valid-password";
 assert.match(secrets.bootstrap, /^[0-9a-f]{64}$/,
   "Bootstrap smoke Secret 必须为 32 字节 CSPRNG 十六进制值");
@@ -223,6 +231,53 @@ const dynamicPageRoutes = [
 for (const path of dynamicPageRoutes) {
   await checkDynamicSecurityResponse("匿名动态页面 " + path, path, {}, 200);
 }
+
+// OriginLayer 对无 Origin / Fetch Metadata 的非浏览器请求按默认策略放行时，
+// 仍必须由 Session 认证、RBAC 和 KDF Gate 分别完成后续安全判定。
+const originlessAccountCreatePayload = {
+  username: "originless-account-create-smoke",
+  display_name: "Originless 请求安全边界回归",
+  email: null,
+  team_id: null,
+  requested_manager_id: null,
+  role: "member",
+};
+
+async function checkOriginlessAccountCreate(label, sessionToken, expectedStatus, expectedError) {
+  const headers = { "content-type": "application/json" };
+  if (sessionToken) headers.cookie = "__Host-session=" + sessionToken;
+  const response = await fetch(new URL("/api/admin/users", baseUrl), {
+    method: "POST",
+    headers,
+    body: JSON.stringify(originlessAccountCreatePayload),
+  });
+  const raw = await response.text();
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`${label} 必须返回 JSON，HTTP ${response.status}`, { cause: error });
+  }
+  assert.equal(response.status, expectedStatus, label + " HTTP 状态不符合预期");
+  assert.equal(body.ok, false, label + " 不得创建账号");
+  assert.equal(body.error, expectedError, label + " 错误码不符合预期");
+  assert.equal(body.user_id, null, label + " 不得返回账号 ID");
+  assert.equal(body.initial_password, null, label + " 不得签发初始密码");
+  assert.equal(response.headers.get("cache-control"), "no-store",
+    label + " 必须返回 no-store");
+  assert.equal(response.headers.get("set-cookie"), null,
+    label + " 不得签发或清理 Session Cookie");
+  for (const [name, value] of protectedResponseHeaders) {
+    assert.equal(response.headers.get(name), value, label + " 必须返回 " + name);
+  }
+  assert.ok(!raw.includes(secrets.bootstrap), label + " 不得泄露 Bootstrap Secret");
+  assert.ok(!raw.includes(secrets.rate_limit), label + " 不得泄露限流 Secret");
+  assert.ok(!raw.includes(syntheticPassword), label + " 不得泄露测试密码");
+}
+
+await checkOriginlessAccountCreate("无 Origin/Fetch Metadata 且匿名", null, 401, "unauthenticated");
+await checkOriginlessAccountCreate("无 Origin/Fetch Metadata 且普通成员", memberSessionToken, 403, "permission_denied");
+await checkOriginlessAccountCreate("无 Origin/Fetch Metadata 且系统管理员", adminSessionToken, 503, "password_kdf_unavailable");
 
 function fixedSizeJson(payload, targetBytes) {
   const json = JSON.stringify(payload);
