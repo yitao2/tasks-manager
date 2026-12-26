@@ -249,3 +249,11 @@ Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` �
 - 新增 `scripts/check-docs.py`，对 15 份核心文档执行本地链接与 Markdown code fence 检查；命令和适用范围已加入 `docs/INDEX.md`。
 - Product Worker #51980436988 完整 success；`Validate core Markdown documentation` 对 15 份核心文档、60 个本地链接和 code fence 全部通过。个人/Team/Project 时间统计独立 Python 参考复算由 Product Core #51979925456 通过。
 - 文档静态检查通过不等于管理员/员工手册人工操作演练完成；真实认证、生产部署和 UAT 门禁仍未解除。
+
+
+## 2026-12-27 最新隔离验收基线
+
+Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success。团队/项目生命周期 Chromium 验收已覆盖授权 Team/Project 编辑、团队经理权限边界、Project 创建/编辑/归档/筛选/恢复、跨 Team Scope 隔离、Team 归档级联、Team 恢复指定新经理且不恢复子 Project，以及恢复 Project 不复活历史成员/角色。
+
+此轮仍是本地 Wrangler、隔离 D1 和合成身份。**内部试用状态仍为未启动**：生产 KDF/真实登录、远程 D1 容量与生产数据、生产备份恢复、部署和内部访问授权均未完成。不得创建真实员工账号或邀请员工进入未获批准环境。试用启动必须在所有发布门禁通过后另行取得明确授权。
+
