@@ -130,3 +130,5 @@ analytics-partial-index-predicate: rerun full D1/Worker SSR and Chromium accepta
 
 analytics-blocked-partial-index: verify migration 0026 on fresh local D1 and full Worker analytics API/CSV SSR/Chromium smoke
 source: dd5d2f0e8746311ab62c6a6be261ee8fa41fb3e7
+
+analytics-blocked-index-test-sync: rerun Worker acceptance against the final blocked partial-index EXPLAIN assertions and migration 0026
