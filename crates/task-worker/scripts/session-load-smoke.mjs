@@ -45,7 +45,7 @@ for (let index = 0; index < userCount; index += 1) {
     "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
       userId + ", X'" + tokenHash + "', 0, " + expiresAt + ", " + now + ")",
   );
-  sessions.push({ userId, username, token, taskId: 920300001 + index });
+  sessions.push({ userId, username, token, taskId: 920300001 + fixtureOffset + index });
 }
 
 // 准备一组真实 Scope 授权和业务数据，避免统计、任务列表和通知 API 只测空结果。
@@ -58,7 +58,7 @@ sql.push(
 
 for (let index = 0; index < userCount; index += 1) {
   const session = sessions[index];
-  const suffix = String(index + 1).padStart(3, "0");
+  const suffix = `${String(fixtureOffset).padStart(5, "0")}-${String(index + 1).padStart(3, "0")}`;
   const membershipId = 920100001 + fixtureOffset + index;
   const userRoleId = 920200001 + fixtureOffset + index;
   const taskId = session.taskId;
