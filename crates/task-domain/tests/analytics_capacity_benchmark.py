@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Run reproducible SQLite baselines for analytics query scaling.
+
+This is a local SQLite benchmark, not a substitute for Cloudflare D1 rows_read,
+duration, CPU, or remote concurrency measurements.
+"""
+
+import argparse
+import json
+import statistics
+import time
+
+from test_analytics_queries import AnalyticsQueryTests
+
+
+DAY_MS = 24 * 60 * 60 * 1000
+NOW_MS = 1_798_214_400_000
+START_MS = NOW_MS - 30 * DAY_MS
+TODAY = "2026-12-25"
+
+PROFILES = {
+    "small": {"tasks": 2_000, "events": 50_000, "updates": 20_000},
+    "target": {"tasks": 10_000, "events": 500_000, "updates": 100_000},
+    "stress": {"tasks": 25_000, "events": 1_500_000, "updates": 300_000},
+}
+
+
+def insert_in_batches(db, sql, rows, batch_size=10_000):
+    """Insert a generated row stream without materializing the full dataset."""
+    batch = []
+    for row in rows:
+        batch.append(row)
+        if len(batch) >= batch_size:
+            db.executemany(sql, batch)
+            batch.clear()
+    if batch:
+        db.executemany(sql, batch)
+
+
+def build_tasks(profile, db):
+    task_count = profile["tasks"]
+    event_count = profile["events"]
+    update_count = profile["updates"]
+    if event_count % task_count or update_count % task_count:
+        raise ValueError("events and updates must divide evenly across tasks")
+
+    events_per_task = event_count // task_count
+    updates_per_task = update_count // task_count
+
+    task_rows = []
+    for index in range(task_count):
+        task_id = 10_000 + index
+        is_blocked = index % 10 == 0
+        is_done = index % 10 == 1
+        status = "blocked" if is_blocked else ("done" if is_done else "in_progress")
+        progress = 100 if is_done else 40
+        created_at = START_MS + (index % 30) * DAY_MS
+        updated_at = created_at + events_per_task * 1_000
+        completed_at = updated_at if is_done else None
+        due_date = "2026-12-25"
+        task_rows.append((
+            task_id,
+            f"CAP-{task_id}",
+            f"容量基准任务 {task_id}",
+            10,
+            100,
+            2,
+            3,
+            "manager_assigned",
+            status,
+            "normal",
+            progress,
+            30,
+            0,
+            1,
+            created_at,
+            updated_at,
+            due_date,
+            due_date,
+            completed_at,
+        ))
+
+    db.executemany(
+        """
+        INSERT INTO tasks (
+            id, task_no, title, team_id, project_id, creator_id, assignee_id,
+            source, status, priority, progress, estimate_minutes,
+            requires_review, version, created_at, updated_at,
+            due_date, original_due_date, completed_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        task_rows,
+    )
+
+    def event_rows():
+        for index in range(task_count):
+            task_id = 10_000 + index
+            is_blocked = index % 10 == 0
+            is_done = index % 10 == 1
+            created_at = START_MS + (index % 30) * DAY_MS
+            for event_index in range(events_per_task):
+                if event_index == 0:
+                    event_type = "task.created"
+                elif is_done and event_index == events_per_task - 1:
+                    event_type = "task.completed_first"
+                elif is_blocked and event_index == events_per_task - 2:
+                    event_type = "task.unblocked"
+                elif is_blocked and event_index == events_per_task - 1:
+                    event_type = "task.blocked"
+                elif not is_blocked and not is_done and event_index == events_per_task - 2:
+                    event_type = "task.blocked"
+                elif not is_blocked and not is_done and event_index == events_per_task - 1:
+                    event_type = "task.unblocked"
+                elif event_index % 10 == 2:
+                    event_type = "task.blocked"
+                elif event_index % 10 == 3:
+                    event_type = "task.unblocked"
+                else:
+                    event_type = "task.progress_updated"
+                yield (
+                    task_id,
+                    2,
+                    event_type,
+                    None,
+                    None,
+                    None,
+                    None,
+                    created_at + event_index * 1_000,
+                )
+
+    insert_in_batches(
+        db,
+        """
+        INSERT INTO task_events (
+            task_id, actor_id, event_type, field_name, old_value,
+            new_value, reason, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        event_rows(),
+    )
+
+    def update_rows():
+        for index in range(task_count):
+            task_id = 10_000 + index
+            is_blocked = index % 10 == 0
+            created_at = START_MS + (index % 30) * DAY_MS
+            for update_index in range(updates_per_task):
+                progress_before = min(99, update_index * 5)
+                progress_after = min(100, progress_before + 1)
+                yield (
+                    task_id,
+                    2,
+                    progress_before,
+                    progress_after,
+                    f"容量基准进展 {update_index + 1}",
+                    "等待外部依赖" if is_blocked else None,
+                    "继续跟进" if is_blocked else None,
+                    created_at + update_index * 2_000,
+                )
+
+    insert_in_batches(
+        db,
+        """
+        INSERT INTO task_updates (
+            task_id, author_id, progress_before, progress_after,
+            content, blocker, next_step, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        update_rows(),
+    )
+    db.commit()
+    return {
+        "synthetic_tasks": task_count,
+        "synthetic_task_events": event_count,
+        "synthetic_task_updates": update_count,
+        "events_per_task": events_per_task,
+        "updates_per_task": updates_per_task,
+    }
+
+
+def percentile(samples, ratio):
+    ordered = sorted(samples)
+    index = min(len(ordered) - 1, max(0, int((len(ordered) * ratio + 0.999999)) - 1))
+    return ordered[index]
+
+
+def benchmark_queries(test_case, repeats):
+    db = test_case.db
+    now = str(NOW_MS)
+    start = str(START_MS)
+    end = str(NOW_MS)
+    granularity = "day"
+
+    specs = {
+        "personal.metrics": ("personal_task_time_metrics.sql", (3, TODAY, start, end, now)),
+        "personal.trends": ("personal_task_time_trends.sql", (3, start, end, granularity)),
+        "personal.blocked_reasons": ("personal_task_blocked_reasons.sql", (3,)),
+        "personal.blocked_events": ("personal_task_blocked_events.sql", (3, start, end)),
+    }
+    for scope_type, scope_id in (("team", 10), ("project", 100)):
+        prefix = scope_type
+        specs[f"{prefix}.metrics"] = (
+            "scope_task_time_metrics.sql",
+            (2, scope_type, scope_id, TODAY, start, end, now),
+        )
+        specs[f"{prefix}.trends"] = (
+            "scope_task_time_trends.sql",
+            (2, scope_type, scope_id, start, end, granularity),
+        )
+        specs[f"{prefix}.blocked_reasons"] = (
+            "scope_task_blocked_reasons.sql",
+            (2, scope_type, scope_id),
+        )
+        specs[f"{prefix}.blocked_events"] = (
+            "scope_task_blocked_events.sql",
+            (2, scope_type, scope_id, start, end),
+        )
+
+    results = {}
+    for key, (query_name, params) in specs.items():
+        sql = (test_case.__class__.__module__ and
+               __import__("pathlib").Path(test_case.__class__.__module__.replace(".", "/")).parent)
+        del sql
+        query_sql = (test_case.queries_dir / query_name).read_text(encoding="utf-8") if hasattr(test_case, "queries_dir") else None
+        if query_sql is None:
+            from test_analytics_queries import QUERIES
+            query_sql = (QUERIES / query_name).read_text(encoding="utf-8")
+
+        plan = [row[3] for row in db.execute("EXPLAIN QUERY PLAN " + query_sql, params).fetchall()]
+        db.execute(query_sql, params).fetchall()  # warm cache once
+        samples = []
+        result_rows = 0
+        for _ in range(repeats):
+            started = time.perf_counter()
+            result_rows = len(db.execute(query_sql, params).fetchall())
+            samples.append((time.perf_counter() - started) * 1_000)
+        results[key] = {
+            "query": query_name,
+            "rows_returned": result_rows,
+            "p50_ms": round(statistics.median(samples), 2),
+            "p95_ms": round(percentile(samples, 0.95), 2),
+            "p99_ms": round(percentile(samples, 0.99), 2),
+            "max_ms": round(max(samples), 2),
+            "explain": plan,
+        }
+    return results
+
+
+def run_profile(name, repeats):
+    profile = PROFILES[name]
+    test_case = AnalyticsQueryTests("test_personal_summary_returns_zero_counts_when_no_tasks_are_visible")
+    test_case.setUp()
+    try:
+        db = test_case.db
+        db.execute("PRAGMA synchronous = OFF")
+        db.execute("PRAGMA temp_store = MEMORY")
+        db.execute("PRAGMA cache_size = -100000")
+        counts = build_tasks(profile, db)
+        page_count = db.execute("PRAGMA page_count").fetchone()[0]
+        page_size = db.execute("PRAGMA page_size").fetchone()[0]
+        results = benchmark_queries(test_case, repeats)
+        return {
+            "profile": name,
+            **counts,
+            "database_size_bytes": page_count * page_size,
+            "queries": results,
+            "note": "SQLite local baseline only; not Cloudflare D1 rows_read/duration/CPU evidence.",
+        }
+    finally:
+        test_case.tearDown()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=[*PROFILES, "all"], default="small")
+    parser.add_argument("--repeats", type=int, default=3)
+    args = parser.parse_args()
+    if args.repeats < 1 or args.repeats > 10:
+        parser.error("--repeats must be between 1 and 10")
+    selected = list(PROFILES) if args.profile == "all" else [args.profile]
+    reports = [run_profile(name, args.repeats) for name in selected]
+    print(json.dumps(reports, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
