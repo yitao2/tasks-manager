@@ -7,13 +7,14 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一开发主线：`main`，当前 HEAD：`20d0e32c22f893c0cc86ed4dafd61274d621385b`。
-- 最新任务生命周期/通知验收：Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量成功；自主创建任务通知断言修复已关闭。
-- 统计风险分布与查询性能：Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) success，逾期龄、临近截止、7×24h 陈旧任务及六条 EXPLAIN 回归通过。
-- 阻塞原因聚合：个人/团队/项目 SQL、JSON、CSV 和报表 UI 已接入，取每个当前阻塞任务最新 task_updates.blocker，空值归类“未填写”，最多前 10 个；使用 migration 0003 已存在的 `idx_task_updates_task_created_id`。Product Core Run [#51873188768](https://github.com/yitao2/tasks-manager/actions/runs/51873188768) 已通过 Rustfmt/Rust tests/Clippy，正在依赖审计及 Python/SQLite/EXPLAIN；Product Worker Run [#51873226591](https://github.com/yitao2/tasks-manager/actions/runs/51873226591) 已通过 Rustfmt，正在执行 Wasm build，后续 D1/SSR/Chromium/CSV 尚待最终结论。
-- **已关闭产品决策：** BLK-016（Asia/Shanghai 与趋势窗口）、BLK-035（账号终态归档方案 A）、BLK-037（Session 固定 30 天绝对期限方案 B）。决策已冻结，剩余事项属于实现/测试验收，不需要再次向用户询问同一决策。
-- **仍开放的 B0/B1 门禁：** BLK-001/013（真实 Workers Free KDF CPU/内存/并发证据及算法审批）、BLK-004（生产凭据认证闭环受 KDF Gate 约束）、BLK-005（远程 D1/部署/公网入口逐次授权）、BLK-031（生产容量、Time Travel、外部备份介质和远程恢复证据）。
-- 以上门禁不阻塞本地代码、SQL、测试、文档、CI 和隔离环境准备；不得把“需要授权的远程动作”扩大解释为暂停其他产品工作。
+- 当前唯一开发主线：`main`，当前 HEAD：`f3e77b1ff351bea259c9a47b3c360f8e4f788e20`。
+- 任务生命周期/通知验收：Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量成功；自主创建任务通知断言修复已关闭。
+- 统计风险分布/查询性能：Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) success，逾期龄、临近截止、7×24h 陈旧任务及六条 EXPLAIN 回归通过；阻塞原因聚合 Core Run [#51873188768](https://github.com/yitao2/tasks-manager/actions/runs/51873188768) success，最新原因、空值回退、Scope 隔离和查询索引通过。
+- 当前阻塞龄回归：最新 Core Run [#51874368551](https://github.com/yitao2/tasks-manager/actions/runs/51874368551) 已通过 Rustfmt、Rust tests、Clippy，正在依赖审计与 Python/SQLite/EXPLAIN；最新 Worker Run [#51874372269](https://github.com/yitao2/tasks-manager/actions/runs/51874372269) 已通过 Rustfmt，正在 Wasm build，后续 D1/SSR/Chromium/CSV 待验收。
+- 阻塞龄功能已接入个人/团队/项目统计：不足 1 天、1–3、4–7、8–14、15 天及以上；状态与末态事件不一致/缺失单独计数。当前新增测试覆盖固定时间边界、Scope 隔离及事件配对错误。
+- 前序失败均已定位并修正：#51873920739 是测试夹具漏插任务导致 FK 失败；#51874218668/#51874301474 是 Rustfmt 对测试 helper 签名和空行的要求，已按 rustfmt 输出修正并重跑。
+- **已关闭产品决策：** BLK-016（Asia/Shanghai 与趋势窗口）、BLK-035（账号终态归档方案 A）、BLK-037（Session 固定 30 天绝对期限方案 B）。
+- **仍开放的 B0/B1 门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发证据及算法审批）、BLK-004（生产凭据认证闭环受 KDF Gate 约束）、BLK-005（远程 D1/部署/公网入口逐次授权）、BLK-031（生产容量、Time Travel、外部备份介质和远程恢复证据）。这些门禁不阻塞本地代码、测试、文档、CI 和隔离环境准备。
 
 
 ## 使用规则
