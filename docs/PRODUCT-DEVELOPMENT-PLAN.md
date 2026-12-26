@@ -19,16 +19,15 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 产品主线已回归 `main`；原 Draft PR #1 已于 2026-12-24 合并，不再把已合并功能长期留在独立功能分支。当前 `main` HEAD 为 `9b6b61c4d77ef73bcfdd31892cc5fc2f195e5a6d`。
-- **产品代码基线：** 任务、组织、账号生命周期、Session 固定期限、时间统计等 Rust/SQL 产品代码基线 `37234b24` 的 Product Core Run [#51765470170](https://github.com/yitao2/tasks-manager/actions/runs/51765470170) 与 Product Worker Run [#51765470186](https://github.com/yitao2/tasks-manager/actions/runs/51765470186) 均全量通过。其后本轮新增主要是 Worker 真实任务生命周期/通知验收脚本及台账，不应把测试脚本改动误报成产品 API 实现变更。
-- **最新 Core：** Product Core Run [#51805349342](https://github.com/yitao2/tasks-manager/actions/runs/51805349342) 对 `83a9bd2c` 成功；当前修复只涉及 Worker smoke 脚本和 CI marker，未修改 Rust/SQL 产品源码。
-- **最新 Worker：** Run [#51805349360](https://github.com/yitao2/tasks-manager/actions/runs/51805349360) 在 SSR/Chromium smoke 的 D1 汇总断言失败。根因是测试错误要求自主创建任务在整个生命周期内没有通知；实际后续由管理员触发的进度、首次完成、重新打开和再次完成事件正确生成 4 条通知。不是任务创建事务或通知触发器故障。
-- **已提交修复：** `d9d94b5` 将验收拆分为“自主创建事件本身不生成通知（0 条）”和“后续由其他操作者触发的生命周期事件生成 4 条通知”；`9b6b61c` 更新专用 Worker CI marker，触发当前主线复验。
-- **当前复验：** Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 正在对精确 HEAD `9b6b61c` 执行完整流程。已通过 Rustfmt，Wasm build 正在执行；在最终结果出来前，SSR/浏览器及后续 D1 专项不得标记通过。
-- **统计已接入：** 个人/团队/项目时间敏感 JSON API、CSV、Asia/Shanghai 窗口、日/周/月趋势、空桶补零、按时完成样本/比率和累计阻塞时长；team/project Scope 在 SQL 内二次校验。真实任务生命周期事件写入 smoke 已加入，但本轮通知断言修复仍待 Worker 复验。
-- **统计剩余项：** 逾期龄分布、临近截止风险、陈旧任务、阻塞原因/持续时间分层；真实事件链路完整性核对；D1 索引/EXPLAIN 与真实规模查询性能验收。
+- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前已确认主线 HEAD 为 `c3392b5e6fb54fb8a48a062393d7ac7228833f2e`。
+- **产品代码基线：** 任务、组织、账号生命周期、Session 固定期限、时间统计等 Rust/SQL 产品代码基线 `37234b24` 的 Product Core #51765470170 与 Product Worker #51765470186 均全量通过。随后新增真实任务生命周期 smoke 和通知断言修复，未修改生产 Rust/SQL 业务实现。
+- **通知回归修复：** `d9d94b5` 将“自主创建事件本身不生成通知”与“后续其他操作者触发的生命周期事件产生通知”分开验收；自主创建不产生通知，后续四个应通知事件保留四条通知。
+- **最新 Worker：** Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 对精确代码/测试 SHA `9b6b61c4` 最终成功。Rustfmt、Wasm build、Clippy、原生 Worker 单测、依赖审计、备份恢复、SSR/Chromium、任务生命周期/通知 D1 smoke、账号/权限/Session/统计专项、全量 fresh D1 migrations 与 ledger 均通过。
+- **最新 Core：** Product Core Run [#51805349342](https://github.com/yitao2/tasks-manager/actions/runs/51805349342) 对 `83a9bd2c` 成功；本轮通知修复只涉及 Worker smoke 与触发 marker，没有 Rust/SQL 产品源码变更。
+- **统计已接入：** 个人/团队/项目时间敏感 JSON API、CSV、Asia/Shanghai 窗口、日/周/月趋势、空桶补零、按时完成样本/比率和累计阻塞时长；Team/Project Scope 在 SQL 内重新校验。真实任务生命周期事件写入 smoke 已通过 Worker D1 验收。
+- **统计剩余项：** 逾期龄分布、临近截止风险、陈旧任务、阻塞原因/持续时间分层；统计事件异常数据的独立测试；D1 索引/EXPLAIN 与真实规模查询性能验收。
 - **认证与发布门禁：** `WorkerKdfGate` 继续 fail closed。Workers Free 真实 CPU/内存/并发证据与 KDF 算法审批未完成前，不开放真实密码验证、登录成功、初始凭据签发、改密和重置。尚未执行远程 Cloudflare 部署、真实 D1 数据迁移或员工 UAT。
-- **下一步：** (1) 完成本轮 Worker 复验并关闭通知 smoke 测试断言；(2) 实现统计风险分布与查询性能验收；(3) 复核账号归档、权限/Session 生命周期及 M5 运维手册测试台账；(4) 仅在所有发布门禁通过且取得针对准确 commit 的授权后安排隔离环境部署。
+- **下一步：** (1) 完成统计风险分析和阻塞分层的明确口径及实现/测试；(2) 完成 D1 查询计划、索引和性能预算验收；(3) 复核账号生命周期、权限/Session、HTTP 安全与 M5 运维手册测试台账；(4) 准备隔离环境 UAT；(5) 所有发布门禁通过并取得针对准确 commit 的授权后，才安排远程部署。
 
 ---
 
