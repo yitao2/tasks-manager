@@ -614,6 +614,81 @@ assert.equal(Object.hasOwn(body, "token"), false);
 assert.equal(Object.hasOwn(body, "token_hash"), false);
 NODE
 
+# 生产 KDF Gate 未获批准时，管理员和团队经理的账号创建必须 fail closed，
+# 且不能创建 users / membership / role / audit 任何部分记录。
+membership_manager_session_token="$(cat "$state_dir/smoke-membership-manager.token")"
+assert_account_creation_kdf_fail_closed() {
+  local label="$1"
+  local endpoint="$2"
+  local session_token="$3"
+  local username="$4"
+  local payload="$5"
+  local status
+  status="$(curl --silent --output "$state_dir/$label.json" --dump-header "$state_dir/$label.headers" --write-out "%{http_code}" \
+    --request POST \
+    --header "Cookie: __Host-session=$session_token" \
+    --header "Origin: $base_url" \
+    --header "Sec-Fetch-Site: same-origin" \
+    --header "Content-Type: application/json" \
+    --data "$payload" \
+    "$base_url$endpoint")"
+  if [[ "$status" != "503" ]]; then
+    echo "Expected $label to fail closed with HTTP 503 before credential issuance, received $status." >&2
+    cat "$state_dir/$label.json" >&2
+    exit 1
+  fi
+  if grep -qi '^set-cookie:' "$state_dir/$label.headers"; then
+    echo "$label must not issue a Session Cookie when the KDF is unavailable." >&2
+    cat "$state_dir/$label.headers" >&2
+    exit 1
+  fi
+  node --input-type=commonjs - "$state_dir/$label.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.deepEqual(body, {
+  ok: false,
+  error: "password_kdf_unavailable",
+  user_id: null,
+  username: null,
+  display_name: null,
+  manager_id: null,
+  team_id: null,
+  role: null,
+  initial_password: null,
+}, "KDF fail-closed response must not disclose or partially issue account credentials");
+NODE
+  local created_count
+  created_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+    --command "SELECT COUNT(*) AS created_count FROM users WHERE username = '$username'" --json | \
+    node -e '
+      let input = "";
+      process.stdin.on("data", (chunk) => input += chunk);
+      process.stdin.on("end", () => {
+        const parsed = JSON.parse(input);
+        const batches = Array.isArray(parsed) ? parsed : [parsed];
+        const rows = batches.flatMap((batch) => batch.results ?? []);
+        process.stdout.write(String(rows[0]?.created_count ?? "missing"));
+      });
+    ')"
+  if [[ "$created_count" != "0" ]]; then
+    echo "$label must not persist an account before KDF credential issuance; count=$created_count." >&2
+    exit 1
+  fi
+}
+assert_account_creation_kdf_fail_closed \
+  "admin-account-create-kdf-gate" \
+  "/api/admin/users" \
+  "$admin_session_token" \
+  "smoke-kdf-gate-admin-create" \
+  '{"username":"smoke-kdf-gate-admin-create","display_name":"KDF 门禁管理员创建测试","email":null,"team_id":null,"requested_manager_id":null,"role":"member"}'
+assert_account_creation_kdf_fail_closed \
+  "manager-account-create-kdf-gate" \
+  "/api/manager/users" \
+  "$membership_manager_session_token" \
+  "smoke-kdf-gate-manager-create" \
+  '{"username":"smoke-kdf-gate-manager-create","display_name":"KDF 门禁团队经理创建测试","email":null,"team_id":910000201,"requested_manager_id":null,"role":"team_supervisor"}'
+
 admin_directory_status="$(curl --silent --output "$state_dir/admin-directory.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$admin_session_token" \
   "$base_url/api/admin/users?limit=10")"
