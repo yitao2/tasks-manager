@@ -66,6 +66,8 @@ try {
     "overdue_15_30_days_count",
     "overdue_31_plus_days_count",
     "stale_task_count",
+    "blocked_reason",
+    "blocked_reason_task_count",
   ]) {
     assert.ok(personalCsvText.includes(field), `CSV 必须导出风险统计字段 ${field}`);
   }
@@ -112,6 +114,11 @@ try {
         && initialBody.summary.on_time_completion_percent <= 100),
     "按时完成率必须为 null 或 0–100 的百分比",
   );
+  assert.ok(Array.isArray(initialBody.blocked_reason_breakdown),
+    "个人统计必须返回阻塞原因分布");
+  assert.ok(initialBody.blocked_reason_breakdown.every((item) =>
+    typeof item.reason === "string" && Number.isSafeInteger(item.task_count) && item.task_count >= 0,
+  ), "阻塞原因分布必须返回文本原因与非负任务数");
 
   const [teamsResponse, projectsResponse] = await Promise.all([
     context.request.get(new URL("/api/teams", baseUrl).href),
@@ -166,6 +173,7 @@ try {
     assert.ok(Number.isSafeInteger(body.summary.overdue_31_plus_days_count));
     assert.ok(Number.isSafeInteger(body.summary.stale_task_count));
     assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
+    assert.ok(Array.isArray(body.blocked_reason_breakdown));
     assert.ok(body.trend.length > 0 && body.trend.every((bucket) => bucket.granularity === "day"));
   }
 
@@ -211,6 +219,7 @@ try {
     assert.ok(Number.isSafeInteger(body.summary.overdue_31_plus_days_count));
     assert.ok(Number.isSafeInteger(body.summary.stale_task_count));
     assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
+    assert.ok(Array.isArray(body.blocked_reason_breakdown));
     assert.ok(body.trend.length > 0 && body.trend.every((bucket) => bucket.granularity === "day"));
   }
 
