@@ -306,7 +306,7 @@ mod tests {
             valid.replace("v=1", "v=2"),
             valid.replace("i=600000", "i=600001"),
             format!("{HASH_PREFIX}00${derived_hex}"),
-            format!("{HASH_PREFIX}{}${derived_hex}", format!("{salt_hex}00")),
+            format!("{HASH_PREFIX}{salt_hex}00${derived_hex}"),
             format!("{HASH_PREFIX}{salt_hex}$00"),
             format!(
                 "{HASH_PREFIX}{}${derived_hex}",
