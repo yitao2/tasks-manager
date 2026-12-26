@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：基础查询验收中；业务时区/趋势窗口口径已于 2026-12-25 冻结，边界用例待实现
+> 状态：业务时区/趋势窗口与固定时钟边界已冻结并验收；三档本地 SQLite 容量基准及索引计划回归已通过；migration 0025/0026 的最终 Worker D1/SSR/Chromium smoke 待验收；隔离远程 D1 容量证据仍待单次授权
 > 依据：`docs/PROGRESS-ANALYTICS-SPEC.md`
 
 ## 1. 数据集
@@ -186,3 +186,13 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 
 - `session-load-smoke.mjs` 已改为 20、50、100 用户三档，每档 3 轮，每用户并发访问 Session、个人统计、任务列表、未读通知 4 个只读 API；每个 endpoint 记录 P50/P95/P99/max。
 - Product Worker #51879046862 全量通过。三档最慢接口 P95 上限：20 用户约 427 ms、50 用户约 1,102 ms、100 用户约 2,389 ms。该结果仅为本地 Wrangler D1/Worker 基线。
+
+
+## 2026-12-26 大规模查询扫描基准与索引优化验收
+
+- Product Core Run [#51887409819](https://github.com/yitao2/tasks-manager/actions/runs/51887409819) 首轮基准成功：2k/50k/20k、10k/500k/100k、25k/1.5m/300k（tasks/events/updates）三档，个人/Team/Project metrics、trends、blocked reasons、blocked events 各重复 3 次并输出 P50/P95/P99/max、EXPLAIN JSON artifact。
+- 首轮压力规模 P95 暴露全历史窗口扫描：metrics 约 1,078 ms、trends 201 ms、blocked reasons 286 ms、blocked events 571 ms。
+- 已把最新 blocked/unblocked 与最新 task_updates 查询改为按 visible task 的相关子查询 + 对应复合索引点查，去除 ROW_NUMBER 对所有历史行排名；新增 migration 0025（创建/首次完成/重复完成事件部分索引）与 0026（blocked/unblocked 时间范围及 per-task latest 部分索引）。
+- Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、全部 D1/SQLite analytics tests、索引查询计划断言及三档容量基准通过。
+- 优化后压力规模最慢 P95：metrics 239.1 ms、trends 91.05 ms、blocked reasons 5.67 ms、blocked events 353.48 ms；目标规模最慢 P95 分别约 63.35 / 34.24 / 1.88 / 108.18 ms。上述为本地 SQLite 耗时，不可代替 Cloudflare D1 rows_read/duration/CPU/队列指标。
+- Worker Run [#51889128946](https://github.com/yitao2/tasks-manager/actions/runs/51889128946) 正在验收 0025/0026 fresh D1 migration、Wasm、SSR/Chromium 和 API/CSV smoke。
