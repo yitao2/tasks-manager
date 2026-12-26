@@ -98,3 +98,6 @@ source: f20611fdc466fa530a89cbd1c2d6aa0fde61616b
 
 analytics-blocked-age: verify current blocked-age buckets, status/event mismatch counter, fixed-clock SQL boundaries, latest-event index, JSON/CSV/20-card Chromium report
 source: 95c72348a7f5bd47f8dc52fabe40822804b9086a
+
+analytics-blocked-age-rustfmt: apply exact rustfmt signature formatting and rerun fixed-clock boundary, Scope, event-pair unit tests plus full Worker smoke
+source: 1fb8b52451295eb900bdd4c3572cfd3d43a6502c
