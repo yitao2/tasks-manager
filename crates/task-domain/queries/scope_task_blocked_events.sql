@@ -120,20 +120,7 @@ prior_events AS (
         LIMIT 1
     )
 ),
-selected_events AS (
-    SELECT id, task_id, 'task.blocked' AS event_type, ?4 AS created_at
-    FROM prior_events
-    WHERE event_type = 'task.blocked'
 
-    UNION ALL
-
-    SELECT event.id, event.task_id, event.event_type, event.created_at
-    FROM task_events event INDEXED BY idx_task_events_blocked_range
-    JOIN visible_tasks visible ON visible.id = event.task_id
-    WHERE event.event_type IN ('task.blocked', 'task.unblocked')
-      AND event.created_at >= ?4
-      AND event.created_at < ?5
-)
 -- D1 按任务索引顺序读取窗口事件，避免 UNION ALL 后对全部历史事件做临时排序。
 -- prior_events 表示窗口开始前每个任务的最后阻塞状态；窗口内第一条事件用它校验配对。
 , window_events AS (
