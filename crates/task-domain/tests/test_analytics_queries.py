@@ -606,7 +606,7 @@ class AnalyticsQueryTests(unittest.TestCase):
                     f"{query_name} must seek the latest blocked event per task: {plan}",
                 )
                 self.assertNotIn(
-                    "SCAN event USING INDEX idx_task_events_task_created_id",
+                    "SCAN event USING INDEX idx_task_events_blocked_task_latest",
                     plan,
                     f"{query_name} must not rank-scan all historical blocked events: {plan}",
                 )
