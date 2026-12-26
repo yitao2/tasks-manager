@@ -33,7 +33,7 @@
 | 认证与账号 | 有效合成 Session 下创建/重置/首次改密的 KDF fail-closed HTTP/D1 回归；账号禁用/归档和旧 Session 撤销的 Chromium 旅程 | Workers Free 真实 KDF CPU/内存/并发测量、正式算法审批、真实凭据登录/首次改密/重置密码旅程 |
 | 组织与 RBAC | 多层级管理、Scope 授权、团队/项目归档恢复及 D1 原子回滚相关测试；账号归档真实 Chromium UI | 管理员和各层级角色在真实目标环境中的端到端人工操作；实际业务组织数据核对 |
 | 任务与通知 | Worker API/D1 真实任务状态、首次/重复完成、重新打开、阻塞区间事件；事件触发通知及收件人隔离回归 | 管理者分配、员工自主创建、协作、验收、通知已读等完整角色旅程的人工可用性确认 |
-| 统计与导出 | Chromium 窗口/粒度联动、无 Scope 空状态、跨 Scope JSON/CSV 403；部分失败双向故障注入与可选 summary 缺失回退已加入浏览器用例，等待修正后 Worker CI | 修正后 SHA 的新增故障注入验收；真实业务数据复算、导出内容人工核对 |
+| 统计与导出 | Product Worker #51931656713 已通过 Chromium 窗口/粒度联动、无 Scope 空状态、跨 Scope JSON/CSV 403、部分失败双向故障注入和可选 summary 缺失回退 | 真实业务数据复算、导出内容人工核对 |
 | 备份恢复 | 真实 Age 加密/校验、Wrangler 本地 D1 导出并恢复到独立 store、多表关系 JSON 快照逐项一致 | 外部备份介质登记、生产 Time Travel、生产恢复和 RPO/RTO 实测 |
 | 平台与容量 | Rustfmt、Wasm build/Clippy、依赖审计、28 项 migrations、SSR/Chromium、20/50/100 用户本地 Worker/D1 混合负载 | Cloudflare 远程 D1 rows_read/duration/队列、Workers Free 资源余量及目标环境容量证据 |
 
@@ -174,3 +174,9 @@
 - 阶段 C：分批账号发放记录、交付版本、部署和回滚说明、备份恢复记录、已知限制和后续路线图。
 
 **本文件是执行计划与记录模板，不构成远程部署、公网开放、真实员工账号创建或生产数据操作授权。**
+
+## 2026-12-26 统计报表隔离验收更新
+
+- Product Worker Run [#51931656713](https://github.com/yitao2/tasks-manager/actions/runs/51931656713) 对产品/测试 SHA `f79a5cf3b3c24b6449ed99843090a4d72e59e368` 全量成功（46/47 success、0 failure、1 cache-hit skipped）。
+- Chromium 报表 smoke 明确通过个人/团队/项目统计窗口和粒度、无 Scope 空状态、双向部分失败隔离、可选 summary 缺失回退。
+- 本结果仍是本地 Wrangler/隔离 D1/合成身份；真实业务数据复算和 CSV 内容人工核对未关闭。
