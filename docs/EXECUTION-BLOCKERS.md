@@ -5,6 +5,14 @@
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
+## 2026-12-27 当前状态校准（优先于后续历史快照）
+
+- 当前唯一主线为 `main`。Product Core #51969076044、Product Worker #51969079038、Auth Benchmark #51969081825 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。
+- 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
+- Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；签发后 D1 持久化失败的 Cookie 清理函数已实现，但真实 Worker Runtime 故障注入仍未完成。真实登录路径受 KDF Gate 阻断，不得以合成 Session 冒充。
+- 本地 Age + Wrangler D1 备份恢复、源/恢复 SQLite 完整性/外键和 15 类关系快照已通过 #51939514837；生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
+- 仍开放 B0：BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。
+
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
 - 当前唯一产品主线：`main`；统计/权限与管理员账号创建 KDF fail-closed 浏览器验收分别由 Product Worker #51931656713、#51933737120 全量通过（后者 46/47 success、0 failure、1 cache-hit skipped）。#51933737120 已完成 KDF 提示渲染等待断言稳定化复验，不再处于排队状态。灾备增强代码 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 对应 Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 已完整成功（46/47 success、0 failure、1 cache-hit skipped）；真实 Age/Wrangler 本地 D1 备份恢复、两端 SQLite `integrity_check`/`foreign_key_check`、15 类业务表快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migrations/ledger 全部通过。
