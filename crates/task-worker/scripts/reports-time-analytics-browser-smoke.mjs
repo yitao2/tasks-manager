@@ -458,6 +458,32 @@ try {
     await page.unroute(isFailedProjectProgressRequest);
   }
 
+  // 空项目统计是有效空状态，不应被误报为服务失败；同一项目时间统计仍须展示。
+  if (reportScopeIds.project != null) {
+    const emptyProjectProgressPath = `/api/projects/${reportScopeIds.project}/analytics/progress`;
+    const isEmptyProjectProgressRequest = (url) => url.pathname === emptyProjectProgressPath;
+    await page.route(isEmptyProjectProgressRequest, async (route) => {
+      const response = await route.fetch();
+      assert.equal(response.status(), 200, "空状态故障注入的基础项目统计请求必须成功");
+      const body = await response.json();
+      assert.ok(body.result && typeof body.result === "object");
+      body.result.summary = null;
+      await route.fulfill({ response, body: JSON.stringify(body) });
+    });
+    const emptyProjectProgressPromise = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === emptyProjectProgressPath);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const emptyProjectProgressResponse = await emptyProjectProgressPromise;
+    assert.equal(emptyProjectProgressResponse.status(), 200);
+    const emptyProjectCard = page.locator("#reports-project-summary .directory-card").first();
+    await emptyProjectCard.getByText("当前项目暂无可用任务统计。").waitFor({ state: "visible" });
+    assert.match(await emptyProjectCard.textContent(), /项目时间指标/,
+      "项目进度为空时仍须展示独立成功的项目时间统计");
+    await page.getByText("个人状态与时间统计、团队工作量和项目进度已更新。")
+      .waitFor({ state: "visible" });
+    await page.unroute(isEmptyProjectProgressRequest);
+  }
+
   const invalidGranularityResponse = await context.request.get(
     new URL("/api/analytics/personal/time?days=7&granularity=quarter", baseUrl).href,
   );
