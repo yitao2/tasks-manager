@@ -79,6 +79,7 @@
 - SQL 索引和 EXPLAIN QUERY PLAN 回归已纳入 Core CI。
 - 当前风险统计、阻塞原因、阻塞龄 API/CSV/UI 已接线。
 - 统计 API 已开始记录 D1 `meta.duration`、`meta.rows_read`、`meta.rows_written`，日志仅包含 query key 和聚合元数据，不记录用户 ID、Scope ID 或参数；覆盖个人/Team/Project metrics、trend、blocked reason、blocked events 查询。
-- 个人/Team/Project 统计 API 已将 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一次 `db.batch()`；按 D1 SDK 保证的 statement 顺序解析结果，并逐条记录 meta。该设计将每次统计 API 的 D1 invocation query 从 4 次降为 1 次，同时在同一批次读取，减少往返与单线程排队。当前 Worker CI 待验证。
+- 个人/Team/Project 统计 API 已将 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一次 `db.batch()`；按 D1 SDK 保证的 statement 顺序解析结果，并逐条记录 meta。该设计将每次统计 API 的 D1 invocation query 从 4 次降为 1 次，同时在同一批次读取，减少往返与单线程排队。Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 全量成功，覆盖 Wasm build、Clippy、Rust 单测、D1 migrations、SSR/Chromium、CSV、备份恢复和相关 API smoke。
+- 最新真实业务事件配对断言已提交，Product Worker Run [#51877525778](https://github.com/yitao2/tasks-manager/actions/runs/51877525778) 正在验收。
 - 尚未完成上述三档合成数据集的扫描量/耗时基线，也未完成真实 Workers Free 额度下的并发/CPU 证据。
 - 未完成真实容量验证前，不宣称 100 用户负载已通过；部署门禁保持关闭。
