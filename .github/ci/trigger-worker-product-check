@@ -92,3 +92,6 @@ source: 276aacf9b373b618a78a49643ddab3cde203a5d4
 
 analytics-blocked-reasons-final: verify corrected personal/scope query placement, reuse migration 0003 task_updates index, SQLite scope/order/EXPLAIN tests, Worker JSON/CSV/UI
 source: 72b0c8db7275a42fed1b461f69df5bebb2bee3bc
+
+analytics-blocked-reasons-rustfmt: format CSV row capacity initialization and rerun full Worker acceptance
+source: f20611fdc466fa530a89cbd1c2d6aa0fde61616b
