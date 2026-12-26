@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-26
-> 状态：最新已通过 Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 main SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success（47/47 步骤）。本轮新增管理员/团队经理账号创建 KDF fail-closed HTTP + D1 无部分写入验收，待新 Worker Run 复验后再勾选。生产密码 KDF 仍 fail-closed。
+> 状态：最新 Product Worker Run [#51919367186](https://github.com/yitao2/tasks-manager/actions/runs/51919367186) 对代码 SHA `5508d7668cbae62c09a890ea0f91c8714ed9e926` 全量 success（47/47 步骤，0 失败）。管理员/团队经理账号创建 KDF fail-closed HTTP + D1 无部分写入验收已通过。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -15,7 +15,7 @@
 | Session 签发 | Topcoat Token/Cookie、TokenHash D1 Batch 与创建审计已接线；Session 原子签发 SQL 和 migration ledger 已通过 Worker | 真实登录仍受 KDF Gate 阻断；Session 固定 30 天绝对期限，不滑动续期、不做原地 rotation（BLK-037 已按 DEC-0023 关闭） |
 | 当前 Session / 登出 | GET/POST 路由、D1 撤销/审计、业务浏览器 Session smoke 已通过 | 真实密码登录签发 Session 仍受 KDF Gate 阻断 |
 | 账号禁用 / 启用 / 终态归档 | API/D1 事务、审计、Session 撤销和 Chromium 管理员目录操作均已接入 | 本地/隔离 Worker 端到端已通过；真实员工账号操作仍须等生产认证、部署和数据授权 |
-| 账号创建 KDF fail-closed | 管理员与团队经理账号创建 API 复用同一凭据签发门禁；本轮新增有效 Session 下的 HTTP 503、响应字段白名单和 D1 无部分写入断言 | 待 Product Worker 新 SHA 复验；真实凭据签发仍受 KDF Gate 阻断 |
+| 账号创建 KDF fail-closed | 管理员与团队经理账号创建 API 复用同一凭据签发门禁；有效 Session 下的 HTTP 503、响应字段白名单、无 Cookie 和 D1 无部分写入断言均已通过 | 本地/隔离 Worker HTTP + D1 验收已通过；真实凭据签发仍受 KDF Gate 阻断 |
 | 首次 / 强制 / 主动改密 | Application、D1 Repository、POST 路由和页面已接线；改密 D1 transaction query、审计和 Session revoke 检查已通过 | KDF Gate 阻止生产验证与派生；真实密码旅程待 KDF 批准后执行 |
 | 管理员密码重置 | Application、D1 Repository、POST 路由、目录操作与一次性密码展示已接线；D1 guarded update/audit/session revoke 查询已通过 | KDF Gate 阻止凭据签发；真实一次性密码签发和浏览器重置旅程待 KDF 批准后执行 |
 | 管理员创建账号 | AccountCreationService、D1 原子创建、POST 路由、创建表单和上级选择已接线；pending 团队成员关系和 D1 创建 Batch 检查已通过 | KDF Gate 阻止初始凭据生成；真实初始密码签发与全角色浏览器创建旅程待 KDF 批准后执行 |
@@ -40,10 +40,10 @@
 ### ACCOUNT-CREATE-KDF-GATE：管理员与团队经理账号创建 fail-closed
 
 - [x] 应用服务先完成输入/授权上下文与层级规则校验，再调用初始凭据签发端口；凭据签发失败时不得调用原子持久化仓储（既有 Application 单测已覆盖）。
-- [ ] 管理员有效 Session 调用 `POST /api/admin/users`：KDF Gate 返回 HTTP 503 / `password_kdf_unavailable`，响应中的 user_id、username、display_name、manager_id、team_id、role、initial_password 全部为 null，不签发 Cookie。
-- [ ] 团队经理有效 Session 调用 `POST /api/manager/users` 创建直属下一层级账号：同样返回 503 / `password_kdf_unavailable`，不得签发初始密码或 Cookie。
-- [ ] 两条 HTTP 路径失败后直接查询 D1，目标 username 不存在，证明没有 users / membership / role / audit 部分写入。
-- 本轮新增代码位于 `crates/task-worker/scripts/ui-smoke.sh`；等待 Product Worker 完整验收通过后将以上 HTTP/D1 项勾选。此测试只证明安全失败行为，不证明真实账号创建可用。
+- [x] 管理员有效 Session 调用 `POST /api/admin/users`：KDF Gate 返回 HTTP 503 / `password_kdf_unavailable`，响应中的 user_id、username、display_name、manager_id、team_id、role、initial_password 全部为 null，不签发 Cookie。
+- [x] 团队经理有效 Session 调用 `POST /api/manager/users` 创建直属下一层级账号：同样返回 503 / `password_kdf_unavailable`，不得签发初始密码或 Cookie。
+- [x] 两条 HTTP 路径失败后直接查询 D1，目标 username 不存在，证明没有 users / membership / role / audit 部分写入。
+- 验收证据：Product Worker Run [#51919367186](https://github.com/yitao2/tasks-manager/actions/runs/51919367186)，代码 SHA `5508d7668cbae62c09a890ea0f91c8714ed9e926`，47/47 步骤成功；新增代码位于 `crates/task-worker/scripts/ui-smoke.sh`。此测试只证明安全失败行为，不证明真实账号创建可用。
 
 ### AUTH-BOOTSTRAP：首个系统管理员初始化
 - [x] Worker 本地 HTTP 对未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 的 Bootstrap 请求 fail closed：Worker `51710652443` 对 SHA `90b8d7c` 实测 503，错误码 `bootstrap_secret_unavailable`，响应未返回 user_id/username/initial_password 且 Cache-Control 为单一 no-store；该子测试在后续竞态测试脚本错误前已通过。

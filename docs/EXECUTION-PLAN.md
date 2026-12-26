@@ -1997,3 +1997,12 @@ Commit message：
 - D1 meta：list n=515，duration P95 1 ms、rows_read P95 184；三个进度写 batch 步骤 n=513，duration P95 0/0/1 ms，rows_read P95 1/2/11，rows_written P95 4/4/9。仅代表本地 Wrangler D1 元数据。
 - 真实 Age + Wrangler 本地 D1 round-trip 已覆盖合成用户、团队/成员、项目/成员、角色、任务、协作者、进展、任务事件、事件触发通知、Session、审计和汇报变更事件；源库与独立恢复库的关系 JSON 快照完全一致。密文篡改和错误 Age identity 均被拒绝。
 - 该轮负载是用户级并发（每用户顺序执行请求），不是 600 个 API 同时并发；本地 D1 元数据和本地延迟不能外推生产 Cloudflare 容量。远程 D1、Workers Free KDF、生产 Time Travel/异地备份和部署仍需 BLK-005/001/013/031 对应授权及实测。
+
+
+## 2026-12-26 账号创建 KDF fail-closed HTTP/D1 回归通过
+
+- Product Worker Run [#51919367186](https://github.com/yitao2/tasks-manager/actions/runs/51919367186) 对代码 SHA `5508d7668cbae62c09a890ea0f91c8714ed9e926` 全量 success，47/47 步骤完成、0 失败。
+- `ui-smoke.sh` 使用有效合成管理员 Session 调用 `POST /api/admin/users`，使用有效团队经理 Session 调用 `POST /api/manager/users`；两条路径均由 `WorkerKdfGate` 返回 HTTP 503 / `password_kdf_unavailable`。
+- 两条错误响应均符合完整字段白名单：user_id、username、display_name、manager_id、team_id、role、initial_password 均为 null；不签发 Session Cookie；随后直接查询本地 D1，两个目标 username 均不存在，证明凭据签发失败时没有账号/成员/角色/审计部分写入。
+- 该回归验证安全 fail-closed，不代表真实初始密码生成或账号创建可用。真实 KDF 仍需 BLK-001/013 的 Remote Dev CPU/内存/并发测量与算法审批。
+- 同一 Worker 还通过 Rustfmt、Wasm/Clippy、原生测试、依赖审计、Age + Wrangler 本地 D1 多表关系恢复、SSR/Chromium、组织资源生命周期、账号/Session/权限/限流专项、28 项 migrations/ledger 和 20/50/100 用户混合负载。

@@ -7,13 +7,13 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一产品主线：`main`；无其他开发分支、无开放 PR。最新 main HEAD：`5508d7668cbae62c09a890ea0f91c8714ed9e926`，本轮只新增认证账号创建 KDF fail-closed HTTP/D1 回归脚本和验收台账；最新 Product Worker Run #51919367186 正在对该 SHA 执行，当前 16/46 步骤完成，尚无失败，结论待完成后更新。
+- 当前唯一产品主线：`main`；无其他开发分支、无开放 PR。当前 main HEAD：`d4ae5b7464bf926e013eba98f09d855e1155c22a`（后续仅文档状态同步）；最新产品代码/测试 SHA：`5508d7668cbae62c09a890ea0f91c8714ed9e926`。Product Worker Run [#51919367186](https://github.com/yitao2/tasks-manager/actions/runs/51919367186) 已全量 success（47/47，0 失败），新增管理员/团队经理账号创建 KDF fail-closed HTTP + D1 无部分写入回归通过。
 - 最新完整通过证据：Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success（47/47），包含 Rustfmt/Wasm/Clippy/原生测试、依赖审计、真实 Age + Wrangler 本地 D1 多表关系快照恢复、账号终态归档真实 Chromium UI、28 项 migration/ledger 和 20/50/100 用户混合负载。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、统计 SQL/Scope/EXPLAIN 回归、migration 0024–0026 与三档容量基准通过。
 - 本地 D1 阻塞区间投影已由 Product Core #51898214242 通过；25k tasks/1.5m events/300k updates 压力数据集 Personal/Team/Project blocked-events P95 分别约 90.06/45.46/47.82 ms，均返回单行聚合结果。该结果不替代远程 D1 rows_read/duration/CPU/队列证据。
 - **已关闭产品决策：** BLK-016（Asia/Shanghai 与统计窗口口径）、BLK-035（账号终态归档方案 A，API/D1 与 Chromium 真实按钮旅程、重复归档 409、旧 Session 401 均通过）、BLK-037（Session 固定 30 天绝对期限方案 B，不滑动续期、不做原地 rotation）。
 - **仍开放的 B0 门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发证据及算法审批）、BLK-004（真实密码凭据认证闭环受 KDF Gate 约束）、BLK-005（远程 D1/部署/公网入口逐次授权）、BLK-031（生产容量、Time Travel、外部备份介质和远程恢复证据）。这些门禁不阻塞本地代码、测试、文档、CI 和隔离环境准备。
-- **M3 剩余：** 最新本地 Worker #519161 的 20/50/100 用户 × 五读一写 × 3 轮通过；100 用户档时间统计 P95 1,431.5 ms、任务列表 P95 1,001.3 ms、进度写入 P95 968.2 ms。D1 query meta P95 0–1 ms，list rows_read P95 184，进度写入各阶段 rows_read P95 1/2/11。以上均为本地 Wrangler D1/Worker 数据；仍须在 BLK-005 单次授权下取得隔离 Cloudflare D1 容量数据，未取得远程证据前不宣称 100 用户生产容量已通过。
+- **M3 剩余：** 最新本地 Worker #519193 的 20/50/100 用户 × 五读一写 × 3 轮通过；100 用户档个人统计 P95 1,308.1 ms、时间统计 P95 1,011.2 ms、任务列表 P95 944.3 ms、通知 P95 1,125.1 ms、进度写入 P95 1,013.4 ms。D1 query meta P95 0–1 ms，list rows_read P95 184，进度写入各阶段 rows_read P95 1/2/11。以上均为本地 Wrangler D1/Worker 数据；仍须在 BLK-005 单次授权下取得隔离 Cloudflare D1 容量数据，未取得远程证据前不宣称 100 用户生产容量已通过。
 
 ## 使用规则
 

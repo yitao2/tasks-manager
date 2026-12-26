@@ -1512,3 +1512,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 在管理员 Session 仍有效时重复归档，断言 HTTP 409 / `archived_account_immutable`；再用目标账号独立浏览器上下文验证旧 Session 立即返回 401 / `unauthenticated`。D1 归档事务专项与 UI smoke 同轮通过。
 - 首轮失败仅是 replay 断言位于管理员登出之后的测试时序问题；修复后完整 Worker Run 通过。**BLK-035 的方案决策、API/D1 事务和 Chromium UI 端到端验收现均关闭。**
 - 该证据仅来自本地 Wrangler + 隔离 D1 + 合成身份，不解除真实 KDF、远程 D1、生产备份/部署或员工 UAT 门禁。
+
+
+## 2026-12-26 账号创建安全失败路径与完整 Worker 验收更新
+
+- Product Worker Run [#51919367186](https://github.com/yitao2/tasks-manager/actions/runs/51919367186) 对代码 SHA `5508d7668cbae62c09a890ea0f91c8714ed9e926` 全量通过（47/47，0 失败）。
+- 新增管理员和团队经理两条有效 Session 账号创建 API 测试：KDF Gate 未获批准时均返回 503 `password_kdf_unavailable`，不返回一次性密码、不签发 Cookie，D1 中不存在对应目标用户。
+- 账号终态归档真实 Chromium UI 旅程已在前一轮 #519161 通过；本轮保持通过。
+- 生产 KDF、远程 D1、生产 Time Travel/异地备份、生产部署和员工 UAT 仍为独立授权/测量门禁，不能以本地 Worker 全量通过替代。
