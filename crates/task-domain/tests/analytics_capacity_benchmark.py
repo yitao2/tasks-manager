@@ -47,9 +47,33 @@ def build_tasks(profile, db):
     events_per_task = event_count // task_count
     updates_per_task = update_count // task_count
 
+    # Add a second team manager so selective personal/team Scope reads are benchmarked too.
+    db.execute(
+        """
+        INSERT INTO users (
+            id, username, username_normalized, display_name, password_hash,
+            status, force_password_reset, auth_version, created_at, updated_at
+        ) VALUES (5, 'capacity-manager-b', 'capacity-manager-b', '容量团队经理 B',
+                  'test-hash', 'active', 0, 0, 100, 100)
+        """
+    )
+    db.execute("INSERT INTO team_members (team_id, user_id, joined_at) VALUES (20, 5, 100)")
+    db.execute(
+        """
+        INSERT INTO user_roles (
+            user_id, role_id, scope_type, scope_id, granted_by, created_at
+        ) VALUES (5, 7, 'team', 20, 1, 100)
+        """
+    )
+
     task_rows = []
     for index in range(task_count):
         task_id = 10_000 + index
+        is_team_b = index % 10 == 0
+        team_id = 20 if is_team_b else 10
+        project_id = None if is_team_b else 100
+        creator_id = 5 if is_team_b else 2
+        assignee_id = 4 if is_team_b else 3
         is_blocked = index % 10 == 0
         is_done = index % 10 == 1
         status = "blocked" if is_blocked else ("done" if is_done else "in_progress")
@@ -62,10 +86,10 @@ def build_tasks(profile, db):
             task_id,
             f"CAP-{task_id}",
             f"容量基准任务 {task_id}",
-            10,
-            100,
-            2,
-            3,
+            team_id,
+            project_id,
+            creator_id,
+            assignee_id,
             "manager_assigned",
             status,
             "normal",
@@ -117,7 +141,7 @@ def build_tasks(profile, db):
                     event_type = "task.progress_updated"
                 yield (
                     task_id,
-                    2,
+                    5 if index % 10 == 0 else 2,
                     event_type,
                     None,
                     None,
@@ -147,7 +171,7 @@ def build_tasks(profile, db):
                 progress_after = min(100, progress_before + 1)
                 yield (
                     task_id,
-                    2,
+                    5 if index % 10 == 0 else 2,
                     progress_before,
                     progress_after,
                     f"容量基准进展 {update_index + 1}",
@@ -194,24 +218,33 @@ def benchmark_queries(test_case, repeats):
         "personal.trends": ("personal_task_time_trends.sql", (3, start, end, granularity)),
         "personal.blocked_reasons": ("personal_task_blocked_reasons.sql", (3,)),
         "personal.blocked_events": ("personal_task_blocked_events.sql", (3, start, end)),
+        "personal_selective.metrics": ("personal_task_time_metrics.sql", (4, TODAY, start, end, now)),
+        "personal_selective.trends": ("personal_task_time_trends.sql", (4, start, end, granularity)),
+        "personal_selective.blocked_reasons": ("personal_task_blocked_reasons.sql", (4,)),
+        "personal_selective.blocked_events": ("personal_task_blocked_events.sql", (4, start, end)),
     }
-    for scope_type, scope_id in (("team", 10), ("project", 100)):
+    for scope_type, scope_id, actor_id in (
+        ("team", 10, 2),
+        ("team_selective", 20, 5),
+        ("project", 100, 2),
+    ):
         prefix = scope_type
+        query_scope_type = "team" if scope_type.startswith("team") else "project"
         specs[f"{prefix}.metrics"] = (
             "scope_task_time_metrics.sql",
-            (2, scope_type, scope_id, TODAY, start, end, now),
+            (actor_id, query_scope_type, scope_id, TODAY, start, end, now),
         )
         specs[f"{prefix}.trends"] = (
             "scope_task_time_trends.sql",
-            (2, scope_type, scope_id, start, end, granularity),
+            (actor_id, query_scope_type, scope_id, start, end, granularity),
         )
         specs[f"{prefix}.blocked_reasons"] = (
             "scope_task_blocked_reasons.sql",
-            (2, scope_type, scope_id),
+            (actor_id, query_scope_type, scope_id),
         )
         specs[f"{prefix}.blocked_events"] = (
             "scope_task_blocked_events.sql",
-            (2, scope_type, scope_id, start, end),
+            (actor_id, query_scope_type, scope_id, start, end),
         )
 
     results = {}
