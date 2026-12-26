@@ -87,6 +87,30 @@ selected_events AS (
       AND event.created_at >= ?2
       AND event.created_at < ?3
 )
-SELECT id, task_id, event_type, created_at
-FROM selected_events
-ORDER BY task_id, created_at, id;
+-- 在 D1 内完成区间配对与求和，只向 Worker 返回一行聚合结果。
+-- 同一任务的阻塞/解除阻塞事件必须严格交替；首事件必须是 blocked。
+, ordered_events AS (
+    SELECT
+        task_id,
+        event_type,
+        created_at,
+        LAG(event_type) OVER (
+            PARTITION BY task_id ORDER BY created_at, id
+        ) AS previous_event_type,
+        LEAD(created_at) OVER (
+            PARTITION BY task_id ORDER BY created_at, id
+        ) AS next_event_at
+    FROM selected_events
+)
+SELECT
+    COALESCE(SUM(CASE
+        WHEN event_type = 'task.blocked'
+        THEN COALESCE(next_event_at, ?3) - created_at
+        ELSE 0
+    END), 0) AS blocked_duration_ms,
+    COALESCE(SUM(CASE
+        WHEN (previous_event_type IS NULL AND event_type <> 'task.blocked')
+          OR previous_event_type = event_type
+        THEN 1 ELSE 0
+    END), 0) AS invalid_event_sequence_count
+FROM ordered_events;
