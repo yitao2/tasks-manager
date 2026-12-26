@@ -1212,12 +1212,13 @@ try {
       && Array.from(document.querySelector("#project-membership-scope")?.options ?? [])
         .some((option) => option.value === String(projectId)),
     { teamId: membershipTeamId, projectId: membershipProjectId });
+    await managerPage.locator("#team-membership-scope").selectOption(String(membershipTeamId));
+    await managerPage.locator("#project-membership-scope").selectOption(String(membershipProjectId));
     assert.ok(
       !(await managerPage.locator("#project-membership-list").innerText()).includes(membershipTargetName),
       "移出团队后，目标用户不得继续出现在项目成员列表",
     );
 
-    await managerPage.locator("#team-membership-scope").selectOption(String(membershipTeamId));
     await managerPage.waitForFunction((targetId) =>
       Array.from(document.querySelector("#team-membership-candidate")?.options ?? [])
         .some((option) => option.value === String(targetId)),
@@ -1233,14 +1234,18 @@ try {
     assert.equal(teamRejoinResponse.status(), 200, "团队成员关系可重新加入");
     assert.equal((await teamRejoinResponse.json()).status, "active");
     await managerPage.reload({ waitUntil: "domcontentloaded" });
-    await managerPage.waitForFunction(({ teamId, projectId, targetId }) =>
+    await managerPage.waitForFunction(({ teamId, projectId }) =>
       Array.from(document.querySelector("#team-membership-scope")?.options ?? [])
         .some((option) => option.value === String(teamId))
       && Array.from(document.querySelector("#project-membership-scope")?.options ?? [])
-        .some((option) => option.value === String(projectId))
-      && Array.from(document.querySelector("#team-membership-list")?.querySelectorAll("li") ?? [])
+        .some((option) => option.value === String(projectId)),
+    { teamId: membershipTeamId, projectId: membershipProjectId });
+    await managerPage.locator("#team-membership-scope").selectOption(String(membershipTeamId));
+    await managerPage.locator("#project-membership-scope").selectOption(String(membershipProjectId));
+    await managerPage.waitForFunction((targetId) =>
+      Array.from(document.querySelector("#team-membership-list")?.querySelectorAll("li") ?? [])
         .some((item) => item.textContent?.includes(String(targetId))),
-    { teamId: membershipTeamId, projectId: membershipProjectId, targetId: membershipTargetId });
+    membershipTargetId);
     await managerPage.waitForFunction((targetId) =>
       Array.from(document.querySelector("#project-membership-candidate")?.options ?? [])
         .some((option) => option.value === String(targetId)),
