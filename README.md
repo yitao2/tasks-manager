@@ -15,10 +15,10 @@
 尚未关闭的关键门禁：
 
 - **M1 认证闭环**：登录、Session 查询/登出、首次/主动改密、管理员重置密码、账号创建和首个管理员初始化的 API/UI 已接线；但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断，真实登录与凭据签发尚不可用。
-- **M3 统计分析**：Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄已接入；migration 0024–0026 优化时间范围与阻塞事件索引。Core #51889032491 已通过三档本地 SQLite 容量基准（2k/50k/20k、10k/500k/100k、25k/1.5m/300k）；压力规模最慢 P95：metrics 239ms、trends 91ms、blocked reasons 5.7ms、blocked events 353ms。Worker #51889815957 已通过 20/50/100 用户 × 5 API × 3 轮只读并发；Worker #51895002467 又通过五读一写混合负载（含乐观锁进度更新）。远程 Cloudflare D1 rows_read/duration/并发证据仍待完成。
-- **M4 安全与可靠性**：Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 已全量通过 Wasm/Clippy/Rust/npm 审计、全量本地 D1 migrations/ledger、Age 加密备份与本地恢复、Topcoat SSR/Chromium、账号归档/权限/Session 和 20/50/100 用户并发测试。新增 migration 0025/0026 与 20/50/100 用户 × 5 API × 3 轮本地并发验收已由 [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) 全量通过。Workers Free 真实 KDF CPU/内存/并发、Cloudflare D1 线上容量、生产 Time Travel、外部备份介质和异地恢复证据仍开放。
+- **M3 统计分析**：Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。Core #51901782291 已通过 migration 0028 任务列表索引及 dense/sparse task-list 容量基准；阻塞区间投影容量由 Core #51898214242 通过。Worker #51922974987 全量 47/47 通过，并实际运行 Chromium 统计页：验证 7/30/90 天快捷窗口、7 天按周、按日/周/月趋势、90 天按月请求、上海周一桶边界及非法粒度拒绝。20/50/100 用户 × 五读一写 × 3 轮本地负载均通过；100 用户跨轮最差 P95：Session 794.8ms、个人统计 1,256.6ms、时间统计 1,295.1ms、任务列表 1,341.8ms、通知 614.9ms、进度写入 1,478.2ms。以上仅为本地 Wrangler/D1 数据，远程 Cloudflare D1 rows_read/duration/并发证据仍待授权和实测。
+- **M4 安全与可靠性**：最新 Product Worker Run [#51922974987](https://github.com/yitao2/tasks-manager/actions/runs/51922974987) 对精确代码 SHA `1f1873d67e9489254c1ea105857ba498dd33af85` 全量 47/47 通过，覆盖 Rustfmt、Wasm/Clippy、原生测试、Rust/npm 依赖审计、真实 Age + Wrangler 本地 D1 备份恢复、Topcoat SSR/Chromium、账号/组织/Session/限流/KDF fail-closed 回归、28 项 migrations/ledger 和 20/50/100 用户混合负载。账号归档 Chromium UI 已由 #51916148729 通过。Workers Free 真实 KDF CPU/内存/并发、Cloudflare D1 线上容量、生产 Time Travel、外部备份介质和异地恢复证据仍开放。
 - **M5 内部试用**：员工快速上手、管理员操作和事故 Runbook 已整理为验收草稿，但生产 KDF/真实登录、生产部署和容量/灾备门禁未解除；真实账号发放、员工旅程演练、小范围试用和用户验收尚未开始。
-- **最新安全矩阵：** Product Worker Run `51716632704` 对 SHA `0e95467` 已全量通过；真实本地 Wrangler HTTP smoke 已验证 Bootstrap HMAC Header 正反向、伪造 XFF 不改变可信 CF-Connecting-IP 来源桶、账号限流桶隔离、KDF fail-closed、无 Cookie/凭据/Secret 泄露。
+- **最新安全矩阵：** Product Worker [#51922974987](https://github.com/yitao2/tasks-manager/actions/runs/51922974987) 已对 SHA `1f1873d67e9489254c1ea105857ba498dd33af85` 全量通过；本地 Wrangler HTTP/D1 smoke 持续验证 Bootstrap、可信来源限流、账号创建/重置/首次改密的 KDF fail-closed 与无部分写入，Chromium 统计窗口交互和 Session E2E 均通过。该结果不解除生产 KDF 和远程操作门禁。
 
 当前日常开发主线为 `main`；普通功能直接在 `main` 小步提交，只有认证/密码学、破坏性迁移和远程实验等高风险工作才使用短期分支。代码合并不等于生产部署；当前未开放员工公网入口，也未执行生产 D1 操作或生产部署。
 

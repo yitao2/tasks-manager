@@ -20,7 +20,7 @@
 
 **当前已知发布门禁：** 生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断。即使账号 API/UI 已接线、D1 SQL 回归通过，也不能真实登录、签发初始密码或启动员工试用。
 
-**当前自动化验收证据（2026-12-26）：** Product Worker Run [#51920376856](https://github.com/yitao2/tasks-manager/actions/runs/51920376856) 对代码 SHA `91f9fbdf8511b2896f1e62f416ab59d4db2909a4` 全量通过（47/47 步骤，0 失败）。除 Wasm/Clippy/Rust 单测、Rust/npm 依赖审计、真实 Age + Wrangler 本地 D1 备份恢复、SSR/Chromium、Bootstrap/限流安全矩阵、账号/组织/Session D1 专项、28 项 migrations/ledger 和 20/50/100 用户混合负载外，前一轮已在 Chromium 中实际点击管理员账号目录的“归档账号”，验证 disabled→archived 状态变化、归档按钮消失、有效管理员 Session 下重复归档返回 409，以及被归档账号旧 Session 返回 401；本轮新增管理员/团队经理账号创建、管理员重置密码、pending 用户首次改密 KDF fail-closed HTTP + D1 状态不变验收。首轮 #51915515091 的 replay 断言时序问题已修复，不再作为未关闭缺陷。以上只证明本地/隔离测试链路，不解除 KDF、真实 Workers Free 容量、远程部署或员工试用授权门禁。
+**当前自动化验收证据（2026-12-26）：** Product Worker Run [#51922974987](https://github.com/yitao2/tasks-manager/actions/runs/51922974987) 对代码 SHA `1f1873d67e9489254c1ea105857ba498dd33af85` 全量通过（47/47 步骤，0 失败）。覆盖 Rustfmt、Wasm/Clippy/Rust 单测、Rust/npm 依赖审计、真实 Age + Wrangler 本地 D1 多表关系备份恢复、SSR/Chromium、Bootstrap/限流安全矩阵、账号/组织/Session D1 专项、28 项 migrations/ledger、账号归档真实 Chromium UI，以及 20/50/100 用户混合负载。统计页 Chromium 真实操作验证 90 天/按月 API 参数、窗口元数据和页面刷新；原有统计 smoke 继续验证 7/30/90 快捷窗口、周一周桶、日/周/月趋势和非法粒度拒绝。100 用户档跨轮最差 P95：Session 794.8ms、个人统计 1,256.6ms、时间统计 1,295.1ms、任务列表 1,341.8ms、通知 614.9ms、进度写入 1,478.2ms。以上仅为本地/隔离测试，不解除 KDF、真实 Workers Free 容量、远程部署或员工试用授权门禁。
 
 ## 2. 试用阶段
 

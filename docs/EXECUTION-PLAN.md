@@ -2015,3 +2015,14 @@ Commit message：
 - pending 用户有效 ChangePassword Session 调用 `POST /api/auth/change-password`，得到 HTTP 503 / `password_change_unavailable`，不签发 Cookie；D1 前后快照中的凭据、auth_version、Session 和密码审计完全一致。
 - 至此管理员创建、团队经理创建、管理员密码重置、pending 用户首次改密四条真实 HTTP KDF fail-closed 路径均已纳入 Worker smoke。真实 KDF 算法、Workers Free CPU/内存/并发和真实密码操作仍受 BLK-001/013 门禁约束。
 - 同一轮通过完整 Rust/Wasm/Clippy/原生测试、Rust/npm 依赖审计、Age + Wrangler 本地 D1 多表关系恢复、SSR/Chromium、组织资源生命周期、Session/权限/限流、28 项 migrations/ledger 和 20/50/100 用户混合负载。
+
+
+## 2026-12-26 统计报表浏览器窗口交互验收扩展
+
+- Product Worker Run [#51922974987](https://github.com/yitao2/tasks-manager/actions/runs/51922974987) 对 main SHA `1f1873d67e9489254c1ea105857ba498dd33af85` 全量 success（47/47，0 失败）。
+- 在管理员真实 Chromium 统计页面新增 90 天/按月交互断言：操作统计周期与趋势粒度控件，捕获 `GET /api/analytics/personal/time?days=90&granularity=month`，验证 HTTP 200、`window.span_days=90`、趋势桶均为 month，且页面窗口说明同步更新。
+- 随后恢复默认 30 天/按日并确认 API 参数和趋势粒度，避免后续报表操作受前置 UI 筛选污染。原有独立 `reports-time-analytics-browser-smoke.mjs` 已覆盖 7/30/90 选项、7 天周趋势、日/周/月粒度、周一桶起始日、非法粒度 400 和统计指标/CSV。
+- 100 用户档跨轮最差 P95：Session 794.8ms、个人统计 1,256.6ms、时间统计 1,295.1ms、任务列表 1,341.8ms、通知 614.9ms、进度写入 1,478.2ms；三轮总耗时 5,591/5,217/5,310ms。20/50 用户档与 100 用户档均完成三轮五读一写，每轮请求全部成功。
+- D1 meta：list n=515，duration P95 1ms、rows_read P95 184；progress_update_task n=513，1ms/1/4；progress_insert_update n=513，0ms/2/4；progress_insert_event n=513，1ms/11/9（依次为 duration_ms/rows_read/rows_written P95）。
+- 所有性能和元数据均来自 Wrangler local D1/合成数据，不代表 Cloudflare 生产 CPU、远程 D1、队列或成本余量。BLK-001/013、BLK-004、BLK-005、BLK-031 继续保持原门禁。
+- 下一批非阻塞工作：补齐 Team/Project 报表在窗口切换后的浏览器联动断言；继续管理员/员工手册操作演练和备份恢复 Runbook 校准。

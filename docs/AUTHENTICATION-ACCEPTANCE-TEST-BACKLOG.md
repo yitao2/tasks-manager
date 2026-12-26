@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-26
-> 状态：最新 Product Worker Run [#51920376856](https://github.com/yitao2/tasks-manager/actions/runs/51920376856) 对代码 SHA `91f9fbdf8511b2896f1e62f416ab59d4db2909a4` 全量 success（47/47 步骤，0 失败）。管理员/团队经理账号创建、管理员重置密码、pending 用户首次改密的 KDF fail-closed HTTP + D1 状态不变验收均已通过。生产密码 KDF 仍 fail-closed。
+> 状态：最新 Product Worker Run [#51922974987](https://github.com/yitao2/tasks-manager/actions/runs/51922974987) 对代码 SHA `1f1873d67e9489254c1ea105857ba498dd33af85` 全量 success（47/47 步骤，0 失败），原有管理员/团队经理账号创建、管理员重置密码、pending 用户首次改密的 KDF fail-closed HTTP + D1 状态不变验收继续通过。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
