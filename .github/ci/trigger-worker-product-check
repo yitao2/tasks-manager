@@ -95,3 +95,6 @@ source: 72b0c8db7275a42fed1b461f69df5bebb2bee3bc
 
 analytics-blocked-reasons-rustfmt: format CSV row capacity initialization and rerun full Worker acceptance
 source: f20611fdc466fa530a89cbd1c2d6aa0fde61616b
+
+analytics-blocked-age: verify current blocked-age buckets, status/event mismatch counter, fixed-clock SQL boundaries, latest-event index, JSON/CSV/20-card Chromium report
+source: 95c72348a7f5bd47f8dc52fabe40822804b9086a
