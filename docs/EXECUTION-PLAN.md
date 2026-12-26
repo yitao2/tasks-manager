@@ -48,3 +48,11 @@
 - Auth Benchmark 已实际执行 `worker-build`、Wasm artifact 构建和 `wrangler dev --local` Worker Runtime HTTP smoke；Workers 原生 Web Crypto PBKDF2-HMAC-SHA256 输出与独立参考向量逐字节一致。
 - 关闭范围仅限本地 Runtime 固定向量正确性。没有执行 Remote Dev、真实 Workers Free CPU/内存/并发测量或生产资源操作；不批准生产 KDF 参数，不解除 `WorkerKdfGate`。
 - 当前主线已更新至文档校准提交 `687b908eda9c5c8a7c5044965f36c5ac881207cb`。后续优先处理不依赖远程授权的认证失败路径测试、M5 手册可复现性与恢复后业务一致性；Session 签发失败后 Cookie 清理的真实 Worker Runtime 故障注入仍未关闭，需明确区分 KDF Gate 的阻断边界。
+
+
+## 2026-12-27 本地 D1 恢复业务不变量补强（专项步骤已通过，整轮 Worker 复验中）
+
+- 更新产品主计划、持续执行队列、认证验收 backlog、阻塞台账、管理员手册、员工快速上手、FAQ/事故 Runbook、灾备 Spec 和内部试用计划，校准 PBKDF2 Runtime 最新证据与生产门禁；所有手册仍标记验收草稿。
+- `test-backup-d1-wrangler-age.sh` 在原有真实 Age + Wrangler local D1 往返、SQLite integrity_check、foreign_key_check 和 15 类关系快照基础上，新增 10 项独立业务不变量；分别在源库和恢复库直接只读 SQLite 核对。覆盖任务/项目 Team Scope、负责人/进展作者/事件操作者有效成员关系、通知事件引用、Session auth_version、汇报关系、进度更新/事件一致性、Team/Project 角色成员关系。
+- Product Worker [#51976032205](https://github.com/yitao2/tasks-manager/actions/runs/51976032205) 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 的真实 Age + Wrangler local D1 备份恢复步骤已 success；Age/restore mock、Rustfmt、Wasm build、Wasm Clippy、Worker native tests、Rust/npm audit 及 Topcoat build 正在按完整工作流执行。整轮 Worker 未最终 success 前不宣称本轮完整验收关闭。
+- Session 签发失败 Cookie 清理仍未有真实 Worker Runtime 故障注入证据。现有正常登出 Chromium E2E 不等同于签发失败清理；真实登录仍受 KDF Gate 阻断，不允许新增生产绕过。
