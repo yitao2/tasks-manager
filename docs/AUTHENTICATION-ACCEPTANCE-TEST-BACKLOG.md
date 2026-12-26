@@ -101,7 +101,7 @@
 - [x] Session 生命周期决策已按 DEC-0023 冻结：固定 30 天绝对有效期；无空闲超时、无滑动续期、无静默 refresh、无原地 Token/Cookie rotation、无 last_seen_at；到期重新登录签发新 Session。
 - [x] D1 Session 签发 SQL 回归：覆盖 active/pending 用户 hash-only Session、disabled/archived/stale auth_version 拒绝、非法 Hash/无界 expiry 拒绝、重复 TokenHash、Session 与审计原子回滚及 append-only 审计。Product Core Run `51704561156` 的 146 项 migration/query 回归全部通过；真实登录 Cookie/Token 旅程仍受 KDF Gate 阻断。
 - [x] D1 签发竞态守卫：模拟读取凭据后账号被禁用或 auth_version 递增，旧凭据快照不得创建 Session，也不得写入 `session.created` 审计。Product Core Run [#51947534636](https://github.com/yitao2/tasks-manager/actions/runs/51947534636) 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success；测试 `test_account_status_or_auth_version_change_after_credential_read_blocks_session_issue` 通过。
-- [ ] Worker HTTP/运行时竞态与 Cookie 清理：验证并发禁用/改密与真实登录签发的交错行为，以及 Session Batch/审计失败时不发送成功 Cookie、无半提交记录；当前仍受 KDF Gate 阻断真实凭据登录旅程。
+- [ ] Worker HTTP/运行时竞态与 Cookie 清理：`identity_repository.rs::clear_failed_session_cookie` 已在 `topcoat::session::start` 成功后、有效期转换失败或 Session/D1 审计 Batch 失败时调用 `topcoat::session::stop`；若 stop 本身失败则统一返回 `StorageUnavailable`。仍需验证 D1 Batch/审计失败后的最终 HTTP `Set-Cookie` 行为、浏览器 Cookie jar 不保留新 Session、D1 无半提交记录；正常 logout 清 Cookie E2E 不可替代此项。真实登录路径当前受 KDF Gate 阻断，不得用合成 Session 冒充真实登录。
 - [ ] 浏览器：成功登录跳转、无效密码提示、限流提示、服务不可用提示、pending 用户强制改密跳转。
 - [x] D1 首次/主动改密查询回归：覆盖 pending 激活、强制改密标记清除、auth_version 竞争、旧 Session 撤销，以及 disabled/archived/过期/撤销/跨用户 Session 拒绝；Product Core Run `51704561156` 通过。此项不代表真实密码 KDF/HTTP 改密旅程通过。
 
