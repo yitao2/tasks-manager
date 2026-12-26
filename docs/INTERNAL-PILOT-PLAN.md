@@ -20,6 +20,8 @@
 
 **当前已知发布门禁：** 生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断。即使账号 API/UI 已接线、D1 SQL 回归通过，也不能真实登录、签发初始密码或启动员工试用。
 
+**当前自动化验收证据（2026-12-26）：** Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 已全量通过，包括 Wasm/Clippy/Rust 单测、依赖审计、D1 全量迁移、备份恢复、SSR/Chromium、任务生命周期、账号归档、权限/Session 与统计/CSV smoke。后续为多段真实阻塞事件配对增加的 Worker Run [#51877997112](https://github.com/yitao2/tasks-manager/actions/runs/51877997112) 正在执行。该证据只证明本地/隔离测试链路，不解除 KDF、真实 Workers Free 容量、远程部署或员工试用授权门禁。
+
 ## 2. 试用阶段
 
 ### 阶段 A：隔离环境测试账号验收
