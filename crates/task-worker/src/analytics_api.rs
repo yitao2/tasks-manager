@@ -1853,6 +1853,12 @@ async fn temporal_analytics_csv(
             CsvValue::Empty,
             CsvValue::Empty,
             CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
             CsvValue::Text(reason.reason.clone()),
             CsvValue::Number(reason.task_count.to_string()),
         ]);
