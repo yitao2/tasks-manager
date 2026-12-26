@@ -130,3 +130,12 @@
 - 2k/10k/25k 任务 profile 的 task-list.mine_only P95 从 2.28/10.72/26.92 ms 降至 0.09/0.09/0.10 ms；25k 任务 profile 文件增加约 0.52 MiB。
 - 当前基准测试用户有较高任务可见率；稀疏用户（只拥有少量任务，匹配项位于倒序索引尾部）仍需单独 profile。不得将当前 0.10 ms 当作所有真实用户查询上界。
 - Product Worker #51901037421 正在验收 migration 0028 和新增 D1 meta 日志；远程 D1 rows_read/duration/queue 仍受 BLK-005 单次授权约束。
+
+
+## 2026-12-26 task-list dense/sparse 容量结果
+
+- Product Core #51901782291 success，覆盖 migration 0028 与 task-list 执行计划。
+- Dense-user（能较快命中 51 条可见任务）P95：2k/10k/25k/history = 0.09/0.10/0.09/0.09 ms。
+- Sparse-user（仅 1 条可见任务，且排序时间位于最旧端）P95：2k/10k/25k/history = 0.46/2.75/9.79/2.83 ms，均返回 1 行。
+- 两类查询都使用 `idx_tasks_active_updated_id`，不再执行临时排序；sparse-user 仍需扫描索引前部直到找到匹配项，25k 本地 P95 约 9.79 ms。
+- 当前证据不支持继续堆叠 assignee/creator 索引；应先取得 Worker D1 meta 与远程 D1 rows_read/duration，再决定是否需要独立 mine-only 查询。

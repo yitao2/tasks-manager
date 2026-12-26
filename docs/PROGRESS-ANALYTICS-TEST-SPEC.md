@@ -219,3 +219,12 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - migration 0028 前 2k/10k/25k tasks P95 为 2.28/10.72/26.92 ms，EXPLAIN 为全表扫描并建立临时排序；迁移后 P95 为 0.09/0.09/0.10 ms，EXPLAIN 命中 `idx_tasks_active_updated_id` 且不再有临时排序。
 - 25k tasks profile DB 文件增加约 0.52 MiB。该结果适用于当前高可见率合成数据；低选择性 sparse-user 查询仍待补测。
 - Worker 对 migration 0028 与 D1 meta 观测的完整验收仍在 Run #51901037421 中。
+
+
+## 2026-12-26 dense/sparse task-list benchmark
+
+- Product Core #51901782291 success，验证 migration 0028 的 active updated index。
+- Dense-user P95：2k/10k/25k/history = 0.09/0.10/0.09/0.09 ms。
+- Sparse-user（仅一条、位于最旧端）P95：0.46/2.75/9.79/2.83 ms，返回 1 行。
+- EXPLAIN 均使用 `idx_tasks_active_updated_id`，没有 `USE TEMP B-TREE FOR ORDER BY`。
+- 25k sparse-user 本地 P95 约 9.79 ms，暂不新增额外索引；Worker D1 meta 汇总待 Run #51901782190 完成。

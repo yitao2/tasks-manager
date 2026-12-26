@@ -1945,3 +1945,12 @@ Commit message：
 - 容量 benchmark 新增 `task_list.mine_only`。2k/10k/25k tasks 优化前 P95 为 2.28/10.72/26.92 ms，计划为 `SCAN t` + `USE TEMP B-TREE FOR ORDER BY`；优化后 P95 为 0.09/0.09/0.10 ms，计划为 `SCAN t USING INDEX idx_tasks_active_updated_id`，无临时排序。
 - 25k stress profile 的 DB 文件增加约 544,768 bytes（约 0.52 MiB）。上述数据是本地 SQLite/合成任务用户，当前高可见率 profile 不能覆盖稀疏用户的最坏扫描；下一项增加 sparse-user 查询基准。
 - `task_api.rs` 与 `task_repository.rs` 增加不含业务标识的 D1 meta 日志，记录 task-list query 和 progress-write batch 各步骤的 duration/rows_read/rows_written。Worker #51901037421 正在对完整 Wasm/SSR/D1/浏览器 smoke 复验。
+
+
+## 2026-12-26 sparse-user task-list 容量基准通过
+
+- 新增隔离的 sparse user（team 30、仅一条自有任务），该任务时间戳被设置为整个任务索引中的最旧项，模拟 `mine_only=true` 第一页需要扫描到索引尾部才能找到唯一可见任务。
+- Product Core #51901782291 success。2k/10k/25k/history 任务 profile 中 sparse-user task-list P95 分别为 0.46/2.75/9.79/2.83 ms，均返回 1 行；dense-user profile P95 分别为 0.09/0.10/0.09/0.09 ms。
+- 所有执行计划均使用 `idx_tasks_active_updated_id`，无 ORDER BY 临时 B-tree。25k profile SQLite DB 约 283.55 MB（包含新增索引）。
+- 当前 25k 稀疏用户 P95 约 9.79 ms，暂不追加 assignee/creator 索引或复杂 mine-only SQL 分支；保留远程 D1 数据验证。
+- Product Worker #51901782190 正在验证 D1 meta 汇总器和完整 Worker smoke。

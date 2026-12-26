@@ -987,3 +987,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 该 profile 是高可见率测试用户，尚未覆盖稀疏用户扫描索引尾部的 worst-case；新增 sparse-user profile 是下一项本地容量任务。
 - 任务列表与进度写入现记录 D1 duration/rows_read/rows_written 固定标签，不记录业务标识；需等待当前 Worker #51901037421 全量 smoke 成功后，才能确认正式 Wasm/D1/SSR 接线。
 - 远程 D1 rows_read/duration/并发队列仍需 BLK-005 一次性授权；本地基准不能替代 Cloudflare Free 生产容量证据。
+
+
+## 2026-12-26 task-list sparse-user 验收
+
+- Core #51901782291 已通过 dense/sparse task-list benchmark。
+- sparse-user 场景只存在一条可见任务且位于索引尾端；25k tasks profile P95 9.79 ms，返回 1 行，使用活跃任务排序索引且无临时排序。
+- 当前不新增 assignee/creator 索引，等待 Worker D1 meta 与 BLK-005 远程 D1 证据后再决定。
+- D1 meta 汇总器已接入 Worker smoke，Run #51901782190 正在验收；其失败时必须保留日志并修复，不得跳过元数据断言。
