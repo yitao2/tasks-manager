@@ -331,38 +331,61 @@ SQL
 assert_database_integrity() {
   local cwd="$1"
   local label="$2"
-  local integrity_json
-  local foreign_key_json
 
-  integrity_json="$(
-    cd "$cwd"
-    "$real_npx" --no-install wrangler d1 execute DB --local \
-      --command "PRAGMA integrity_check;" --json
-  )"
-  node --input-type=commonjs - "$integrity_json" "$label" <<'NODE'
-const assert = require("node:assert/strict");
-const batches = JSON.parse(process.argv[2]);
-const rows = (Array.isArray(batches) ? batches : [batches])
-  .flatMap((batch) => batch.results ?? []);
-assert.equal(rows.length, 1, process.argv[3] + ": integrity_check must return one result row");
-assert.equal(rows[0].integrity_check, "ok",
-  process.argv[3] + ": SQLite integrity_check must report ok");
-NODE
+  # Wrangler D1 的 SQL API 不返回 PRAGMA 结果行；直接以只读 SQLite 连接检查
+  # Wrangler 创建的本地 D1 文件，避免把空的 D1 API results 误判为数据库损坏。
+  python3 - "$cwd" "$label" <<'PY'
+import pathlib
+import sqlite3
+import sys
 
-  foreign_key_json="$(
-    cd "$cwd"
-    "$real_npx" --no-install wrangler d1 execute DB --local \
-      --command "PRAGMA foreign_key_check;" --json
-  )"
-  node --input-type=commonjs - "$foreign_key_json" "$label" <<'NODE'
-const assert = require("node:assert/strict");
-const batches = JSON.parse(process.argv[2]);
-const rows = (Array.isArray(batches) ? batches : [batches])
-  .flatMap((batch) => batch.results ?? []);
-assert.deepEqual(rows, [],
-  process.argv[3] + ": foreign_key_check must not report orphaned references");
-NODE
-  printf '%s: SQLite integrity_check and foreign_key_check passed\\n' "$label"
+root = pathlib.Path(sys.argv[1]) / ".wrangler" / "state" / "v3" / "d1"
+label = sys.argv[2]
+candidates = [
+    path for path in root.rglob("*")
+    if path.is_file() and path.suffix.lower() in {".sqlite", ".sqlite3", ".db"}
+]
+valid = []
+for path in candidates:
+    try:
+        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            if {"users", "teams", "projects", "tasks"}.issubset(tables):
+                valid.append((path, connection))
+                connection = None
+        finally:
+            if connection is not None:
+                connection.close()
+    except sqlite3.Error:
+        continue
+
+if len(valid) != 1:
+    raise SystemExit(
+        f"{label}: expected exactly one local D1 SQLite file, found {len(valid)}"
+    )
+
+path, connection = valid[0]
+try:
+    integrity = connection.execute("PRAGMA integrity_check").fetchall()
+    if integrity != [("ok",)]:
+        raise SystemExit(f"{label}: integrity_check failed: {integrity!r}")
+
+    foreign_keys = connection.execute("PRAGMA foreign_key_check").fetchall()
+    if foreign_keys:
+        raise SystemExit(
+            f"{label}: foreign_key_check found violations: {foreign_keys!r}"
+        )
+finally:
+    connection.close()
+
+print(f"{label}: SQLite integrity_check and foreign_key_check passed ({path.name})")
+PY
 }
 
 # 备份前与恢复后分别执行 SQLite 完整性和外键核验，避免仅凭业务快照一致就判定恢复成功。
