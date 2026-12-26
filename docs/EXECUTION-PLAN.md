@@ -2121,3 +2121,9 @@ Commit message：
 - Product Worker [#51954507518](https://github.com/yitao2/tasks-manager/actions/runs/51954507518) 对 SHA `b761d0f908d160fbe342e0d697d42968cd93d3c7` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - 管理员账号创建 Playwright 回归覆盖 member 可无 Team、三个 team role 均 required、form reset 后状态恢复；完整本地 Wrangler/D1、SSR/Chromium、Age 备份恢复和 migration ledger 同轮通过。
 - 下一项无远程授权依赖工作：对 OriginLayer 默认非浏览器请求策略做 HTTP 回归，验证无 Origin/Fetch Metadata 时请求经过认证与 RBAC，而不是无条件放行；保留 CSRF 防护。
+
+## 2026-12-26 OriginPolicy 默认例外认证授权矩阵通过
+
+- Product Worker [#51956259000](https://github.com/yitao2/tasks-manager/actions/runs/51956259000) 对 SHA `812115be8c0585cbe9da412069f15f0aa7c0aa8b` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
+- 无 Origin/Fetch Metadata 的非浏览器账号创建 POST：匿名 401、普通成员 403、系统管理员 503 KDF Gate；无 Cookie/凭据泄露，D1 无半成品账号。
+- 测试夹具 token 正则已按实际 padded base64url 修正；产品代码未修改。下一项继续扩展 no-store/SSR 隐私覆盖，并处理 Session 真实 Cookie 清理故障注入的 KDF 依赖边界。
