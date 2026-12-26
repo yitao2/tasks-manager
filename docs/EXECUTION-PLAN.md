@@ -1817,3 +1817,14 @@ Commit message：
 - Product Worker Run [#51873226591](https://github.com/yitao2/tasks-manager/actions/runs/51873226591)：Rustfmt、Wasm build、Clippy、原生 Worker 单测通过；当前在依赖审计，后续 D1 migration、SSR/Chromium、JSON/CSV、备份恢复和完整 smoke 待最终验收。
 - 阻塞原因分布已接入个人/团队/项目 JSON、CSV 与报表 UI；按当前 blocked 任务最新 task_updates.blocker 聚合，空值为“未填写”，最多 10 个原因。未将历史原因误作当前阻塞状态。
 - M3 下一项：当前阻塞龄分布及 task.status 与末态事件不一致的异常计数；随后做真实规模 D1 查询扫描量/耗时与并发预算。
+
+
+## 2026-12-26 持续执行记录：当前阻塞龄与状态/事件异常指标
+
+- 本节写入前 main HEAD：`d9cf09b04a7aa52a6890c75e7edd2afee2329a13`。
+- 已在个人/团队/项目 metrics SQL、JSON、CSV 和报表 UI 加入当前阻塞龄分布：不足 1 天、1–3 天、4–7 天、8–14 天、15 天及以上。
+- 当前阻塞龄使用最近一次 task.blocked/task.unblocked 事件与 UTC now_ms 计算，不受历史报表窗口裁切；只将 task.status=blocked 且末态事件为 task.blocked 的任务纳入龄桶。
+- task.status 与阻塞末态事件不一致、或 blocked 任务没有末态事件的数量单独返回，不静默归入正常龄桶。
+- 新增固定时钟测试覆盖 0.5/1/4/8/15 天边界、末态 unblocked、缺失事件和状态不一致；metrics EXPLAIN 回归检查 `idx_task_events_task_created_id`。
+- Product Core Run [#51873920739](https://github.com/yitao2/tasks-manager/actions/runs/51873920739) 与 Product Worker Run [#51873924508](https://github.com/yitao2/tasks-manager/actions/runs/51873924508) 正在执行当前代码验收；最终结论前保持待验收。
+- M3 仅剩历史阻塞事件配对异常矩阵和真实规模 D1 读扫描/耗时/并发预算；其余统计风险分布已进入端到端验证。
