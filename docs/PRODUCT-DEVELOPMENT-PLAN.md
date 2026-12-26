@@ -1534,3 +1534,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 完整日志确认真实 Age + Wrangler 本地 D1 备份/恢复往返通过；源库与恢复库分别执行 SQLite `PRAGMA integrity_check`（结果 `ok`）和 `PRAGMA foreign_key_check`（空结果），并完成 15 类业务表关系快照一致性比较。
 - Topcoat Worker artifact、SSR/Chromium smoke、账号/组织/Session D1 专项及 28 项 migrations/ledger 均通过；Wrangler 报告 `No migrations to apply`。
 - 该轮仅验证本地 Wrangler/隔离 D1/合成数据。生产 D1 rows_read 与 CPU 资源、生产 Time Travel、外部异地密文介质、生产恢复/RPO/RTO、真实 KDF 和员工 UAT 仍未验收。
+
+
+## 2026-12-26 继续补齐认证竞态与统计导出一致性回归
+
+- Session 签发 SQL 新增凭据读取后竞态测试：账号在密码校验期间被禁用或 `auth_version` 递增时，旧快照不得签发 Session，也不得写入 `session.created`。Product Core Run [#51947534636](https://github.com/yitao2/tasks-manager/actions/runs/51947534636) 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success。
+- 统计报表 Chromium smoke 新增个人/团队/项目 CSV `summary` 行与同 Scope JSON summary 的逐字段比较，覆盖逾期、临近截止、逾期龄、陈旧任务、阻塞龄、完成事件、按时完成率和阻塞时长。代码提交 `ecd2680a5f0358d7119dba2b17baa9c8cf3f8964`；Product Worker Run [#51947711299](https://github.com/yitao2/tasks-manager/actions/runs/51947711299) 正在执行，完整 Worker 通过前不关闭该项。
+- 当前剩余非授权工作继续按 M5 文档/验收矩阵、备份恢复后业务一致性、认证/Session/限流回归推进；生产 KDF、远程 D1、Time Travel、异地备份和部署继续保持单次授权门禁。
