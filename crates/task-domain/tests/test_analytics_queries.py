@@ -535,6 +535,22 @@ class AnalyticsQueryTests(unittest.TestCase):
                     f"{query_name} must use {expected_index}; query plan:\\n{plan}",
                 )
 
+    def test_current_blocked_age_queries_use_latest_event_index(self):
+        now = 1_798_214_400_000
+        cases = [
+            ("personal_task_time_metrics.sql", (3, "2026-12-25", now - 30 * 86_400_000, now, now)),
+            ("scope_task_time_metrics.sql", (2, "team", 10, "2026-12-25",
+             now - 30 * 86_400_000, now, now)),
+        ]
+        for query_name, params in cases:
+            with self.subTest(query=query_name):
+                plan = self.explain_query(query_name, params)
+                self.assertIn(
+                    "idx_task_events_task_created_id",
+                    plan,
+                    f"{query_name} must use the latest task event index: {plan}",
+                )
+
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
         row = self.query("project_progress.sql", (2, 100)).fetchone()
         self.assertEqual(row, (100, "项目 A", 10, "团队 A", 4, 2, 0, 4, 270, 15000))
