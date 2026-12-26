@@ -7,13 +7,13 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一产品主线：`main`；无其他开发分支、无开放 PR。最新产品代码/测试 SHA：`4fac02ee2eed663fa672abfc5f4bb2cc453fd826`。Product Worker Run [#51925649890](https://github.com/yitao2/tasks-manager/actions/runs/51925649890) 已对精确 SHA 全量 success（47/47，0 失败）；个人/团队/项目报表窗口和粒度联动通过，另验证无 Team/Project Scope 普通成员只读取个人统计、团队/项目列表为空、空状态正确且不触发跨 Scope 统计请求。
+- 当前唯一产品主线：`main`；无其他开发分支、无开放 PR。最新产品代码/测试 SHA：`e9cacb6d6d3ec15beb86d7ec1ace9af290979711`。Product Worker Run [#51927043595](https://github.com/yitao2/tasks-manager/actions/runs/51927043595) 已对精确 SHA 全量 success（47/47，0 失败）；个人/团队/项目报表窗口和粒度联动、无 Scope 页面空状态通过；手工构造团队/项目统计 JSON 与 CSV 请求均被服务端以 403 permission_denied 拒绝，未返回 CSV 下载响应。
 - 最新完整通过证据：Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success（47/47），包含 Rustfmt/Wasm/Clippy/原生测试、依赖审计、真实 Age + Wrangler 本地 D1 多表关系快照恢复、账号终态归档真实 Chromium UI、28 项 migration/ledger 和 20/50/100 用户混合负载。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、统计 SQL/Scope/EXPLAIN 回归、migration 0024–0026 与三档容量基准通过。
 - 本地 D1 阻塞区间投影已由 Product Core #51898214242 通过；25k tasks/1.5m events/300k updates 压力数据集 Personal/Team/Project blocked-events P95 分别约 90.06/45.46/47.82 ms，均返回单行聚合结果。该结果不替代远程 D1 rows_read/duration/CPU/队列证据。
 - **已关闭产品决策：** BLK-016（Asia/Shanghai 与统计窗口口径）、BLK-035（账号终态归档方案 A，API/D1 与 Chromium 真实按钮旅程、重复归档 409、旧 Session 401 均通过）、BLK-037（Session 固定 30 天绝对期限方案 B，不滑动续期、不做原地 rotation）。
 - **仍开放的 B0 门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发证据及算法审批）、BLK-004（真实密码凭据认证闭环受 KDF Gate 约束）、BLK-005（远程 D1/部署/公网入口逐次授权）、BLK-031（生产容量、Time Travel、外部备份介质和远程恢复证据）。这些门禁不阻塞本地代码、测试、文档、CI 和隔离环境准备。
-- **M3 剩余：** 最新本地 Worker #519256 的 20/50/100 用户 × 五读一写 × 3 轮全部通过。100 用户档 Session/个人统计/时间统计/任务列表/通知/进度写入跨轮最差 P95 分别为 578.3/695.6/1,144.5/1,169.3/752.5/985.1 ms；三轮总耗时 3,264/3,093/3,223 ms。20 用户档三轮耗时 692/668/620 ms，50 用户档 1,605/1,534/1,555 ms。D1 query meta P95 0–1 ms，list rows_read P95 184，进度写入各阶段 rows_read P95 1/2/11。与相邻运行相比本地端到端延迟存在波动，D1 meta 仍为 0–1ms；不能将端到端时间直接等同 D1 SQL 执行时间。以上均为本地 Wrangler D1/Worker 数据；仍须在 BLK-005 单次授权下取得隔离 Cloudflare D1 容量数据，未取得远程证据前不宣称 100 用户生产容量已通过。
+- **M3 剩余：** 最新本地 Worker #519270 的 20/50/100 用户 × 五读一写 × 3 轮全部通过。100 用户档 Session/个人统计/时间统计/任务列表/通知/进度写入跨轮最差 P95 分别为 747.3/1,308.7/1,605.5/1,670.2/1,080.4/1,122.1 ms；三轮总耗时 5,374/4,342/4,228 ms。20 用户档三轮耗时 930/828/853 ms，50 用户档 2,223/2,022/2,072 ms。D1 query meta P95 0–1 ms，list rows_read P95 184，进度写入各阶段 rows_read P95 1/2/11。端到端延迟随运行环境波动，不能将端到端时间直接等同 D1 SQL 执行时间。以上均为本地 Wrangler D1/Worker 数据；仍须在 BLK-005 单次授权下取得隔离 Cloudflare D1 容量数据，未取得远程证据前不宣称 100 用户生产容量已通过。
 
 ## 使用规则
 

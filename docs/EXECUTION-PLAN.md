@@ -2048,3 +2048,12 @@ Commit message：
 - 同一 Worker 继续通过 Rustfmt、Wasm/Clippy、原生测试、依赖审计、真实 Age + Wrangler local D1 备份恢复、账号/组织/Session/权限/限流、账号归档 UI、28 项 migration/ledger，以及 20/50/100 用户五读一写三轮混合负载。
 - 100 用户跨轮最差 P95：Session 578.3ms、个人统计 695.6ms、时间统计 1,144.5ms、任务列表 1,169.3ms、通知 752.5ms、进度写入 985.1ms；三轮总耗时 3,264/3,093/3,223ms。D1 query meta P95 0–1ms。均为本地 Wrangler/D1，不代表生产容量。
 - 下一步转入统计 API 部分失败/空数据与 CSV 授权边界、管理员/员工手册逐项操作演练；生产 KDF、远程 D1、Time Travel/异地介质和部署仍按现有门禁。
+
+
+## 2026-12-26 无 Scope 统计 JSON/CSV 越权请求拒绝验收通过
+
+- Product Worker Run [#51927043595](https://github.com/yitao2/tasks-manager/actions/runs/51927043595) 对 main SHA `e9cacb6d6d3ec15beb86d7ec1ace9af290979711` 全量 success（47/47，0 失败）。
+- 对无 Team/Project membership 的普通成员，浏览器脚本直接构造团队统计 JSON、项目统计 JSON、团队统计 CSV、项目统计 CSV 四类请求；四类均要求 HTTP 403、permission_denied，且响应不包含 Content-Disposition 下载头。四项断言全部通过。
+- 页面本身继续验证个人统计可用、Team/Project 列表为空、对应空状态显示，且不主动发起任何 Scope 统计请求。由此覆盖页面行为与服务端授权边界两层。
+- 100 用户 × 五读一写 × 3 轮本地负载通过，跨轮最差 P95：Session 747.3ms、个人统计 1,308.7ms、时间统计 1,605.5ms、任务列表 1,670.2ms、通知 1,080.4ms、进度写入 1,122.1ms；三轮总耗时 5,374/4,342/4,228ms。D1 query meta P95 0–1ms。均为本地 Wrangler/D1，不代表生产容量。
+- 下一步检查导出拒绝路径不写入审计记录、部分统计维度失败的 UI 降级和空 CSV 行为，再继续 M5 手册逐项操作演练。
