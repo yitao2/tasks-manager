@@ -1556,4 +1556,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - 登录来源限流的过期摘要清理与额度预留新增两项事务模型测试，分别覆盖清理失败和额度 INSERT 失败；两种失败都不得留下部分删除或新额度桶。
 - Product Core [#51949383244](https://github.com/yitao2/tasks-manager/actions/runs/51949383244) 对 SHA `f984f30ff9b50f82126addb89453909cc3433586` success。
-- 尚待 Worker D1 Batch 运行时故障注入，以及 Session Cookie 清理故障注入；不影响当前限流逻辑 fail-closed 实现状态，但对应完整验收项不关闭。
+- Worker D1 Batch 运行时故障注入已由 Product Worker #51950036349 通过，cleanup/reservation 两种失败均 fail closed 且无部分写入；剩余认证验收重点转为 Session Cookie 清理故障注入（真实登录仍受 KDF Gate 限制）。
+
+
+## 2026-12-26 Worker D1 Batch 故障注入通过
+
+- Product Worker [#51950036349](https://github.com/yitao2/tasks-manager/actions/runs/51950036349) 对 SHA `cb584a5cf577190ceee388db6c5df65b52970b14` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
+- 本地 Wrangler D1 注入 cleanup DELETE 与 source reservation INSERT 两种失败，登录 HTTP 均返回 fail-closed 503，Cookie/凭据不泄露，限流表完整快照不变。
+- Session Cookie 清理故障注入仍未完成；真实 KDF/登录成功闭环仍受授权门禁限制。
