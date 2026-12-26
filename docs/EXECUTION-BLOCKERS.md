@@ -1054,3 +1054,8 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Worker #51954507518 完整通过；管理员账号表单 member/team role 的团队 required 状态与 reset 恢复回归关闭。
 - 本轮仅覆盖合成管理员 Session 下的前端表单状态，不代表真实账号创建/初始密码签发已通过；BLK-001/013 与 BLK-004 继续保持 KDF/认证门禁。
 - 下一项本地回归为 OriginLayer 无 Origin/Fetch Metadata 的非浏览器请求默认策略；不得将其扩展为对跨站请求的放行。
+
+## 2026-12-26 OriginPolicy 默认例外安全矩阵通过
+
+- Product Worker #51956259000 完整通过；无 Origin/Fetch Metadata 的非浏览器请求仍必须经过 Session/RBAC/KDF Gate，匿名 401、普通成员 403、系统管理员 503；无 Cookie/凭据泄露、无 D1 半成品账号。
+- 该项关闭的是 OriginPolicy 默认例外边界的本地 HTTP 回归，不改变跨站请求拒绝策略，也不解除真实 KDF、远程 D1、生产部署和灾备授权门禁。
