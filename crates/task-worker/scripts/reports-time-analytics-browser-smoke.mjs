@@ -386,7 +386,8 @@ try {
   // 单个 Team 时间统计 API 失败时，页面应保留其他成功维度和团队工作量摘要。
   if (reportScopeIds.team != null) {
     const failedTeamTimePath = `/api/teams/${reportScopeIds.team}/analytics/time`;
-    await page.route((url) => url.pathname === failedTeamTimePath, async (route) => {
+    const isFailedTeamTimeRequest = (url) => url.pathname === failedTeamTimePath;
+    await page.route(isFailedTeamTimeRequest, async (route) => {
       await route.fulfill({
         status: 503,
         contentType: "application/json",
@@ -412,7 +413,7 @@ try {
       "团队时间统计失败不得清除个人状态统计");
     assert.ok(await page.locator("#reports-personal-time-summary .metric-card").count() > 0,
       "团队时间统计失败不得清除个人时间统计");
-    await page.unroute((url) => url.pathname === failedTeamTimePath);
+    await page.unroute(isFailedTeamTimeRequest);
   }
 
   const invalidGranularityResponse = await context.request.get(
