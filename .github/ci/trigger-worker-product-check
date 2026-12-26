@@ -104,3 +104,6 @@ source: 1fb8b52451295eb900bdd4c3572cfd3d43a6502c
 
 analytics-blocked-age-rustfmt-final: remove extra blank line in analytics_spec.rs and rerun all blocked-age and event-pair tests
 source: 1dba19593768852cb8cdda412ef4198aaa37cc4d
+
+analytics-d1-telemetry: compile and test D1ResultMeta logging for personal/team/project metrics, trends, blocked reasons and blocked events; logs must exclude user/scope identifiers and bound parameters
+source: 23b869f08738fe49d0053515d3e5fd19e1a97b5c
