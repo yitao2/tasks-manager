@@ -99,3 +99,14 @@
 4. **持续全量回归：** 每次代码变更运行对应 Core/Worker 检查，Rust 文件变更先执行 `cargo fmt --all`；测试状态同步开发计划与验收台账。
 5. **授权门禁保持关闭：** Workers Free KDF CPU/内存/并发测量与算法审批、真实认证闭环、远程 D1 容量/生产操作、生产 Time Travel/异地备份、正式部署和员工 UAT 需要逐项单次授权。其他本地工作继续推进。
 
+
+## 2026-12-27 M5 手册路由与 API 契约静态核对
+
+本轮已将手册中的页面路径与当前 Worker 路由声明逐项对照，结果如下：
+
+- 员工手册页面：`/`、`/my-tasks`、`/work-logs`、`/tasks/{task_id}`、`/teams`、`/projects`、`/notifications`、`/reports` 均存在于 `crates/task-worker/src/ui.rs`。
+- 管理员手册页面：`/admin/users`、`/admin/settings`、`/setup`、`/login`、`/change-password` 均存在于当前 UI 路由声明。
+- 团队/项目资源 API：`POST /api/teams`、`PATCH /api/teams/{team_id}`、Team archive/restore、Team 下创建 Project、`PATCH /api/projects/{project_id}`、Project archive/restore 均存在于 `organization_resource_api.rs`；本地 Chromium 10 项生命周期断言由 #51987697197 通过。
+- 站内通知 API：列表、未读数、单条已读、全部已读路由均存在；统计 API 的个人/Team/Project 汇总、CSV 和时间序列路由均存在于 `analytics_api.rs`。
+- 这轮是对源码路由声明与文档路径的静态核对，不是部署后人工点击演练；不证明生产 URL、账号权限或实际运行环境已验收。下一步继续核对手册命令的脚本参数、前置条件、清理行为和错误恢复路径，再把需要真实环境的步骤标为授权后人工演练。
+
