@@ -1854,3 +1854,12 @@ Commit message：
 - D1 最终快照断言 task.blocked=2、task.unblocked=2，并使用 `LAG(event_type) OVER (ORDER BY created_at,id)` 验证每条 unblocked 紧邻前一条 blocked；同时校验事件序列严格交替、任务最终版本为 8 且状态回到 in_progress。
 - 本轮事件测试代码：`67483b77889fe8877b0de8f9c220e417738a8cb7`；Product Worker Run [#51877997112](https://github.com/yitao2/tasks-manager/actions/runs/51877997112) 正在执行，Rustfmt、Wasm build、Clippy 已通过，当前执行 cargo-audit。
 - 本轮使用 Python SQLite 独立验证 LAG 配对 SQL：两段正确序列得到 pair_count=2，事件顺序字符串为 `task.blocked,task.unblocked,task.blocked,task.unblocked`；这只验证断言 SQL 语义，不替代 Worker D1 集成 Run。
+
+
+## 2026-12-26 持续执行记录：真实事件配对与 20/50/100 用户负载验收
+
+- Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 对代码 SHA `37dec82df52e94efedca35b04841b32fd6c6bbbc` 全量 success。Rustfmt、Wasm build、Clippy、原生单测、Rust/npm 依赖审计、Age/Wrangler 本地备份恢复、SSR/Chromium、账号归档、Session/权限和全量 D1 migrations 均通过。
+- 真实任务 API smoke 已覆盖同一任务两段阻塞周期 `blocked → unblocked → blocked → unblocked`，D1 快照校验 blocked/unblocked 各 2 条、相邻配对 2 组、严格事件顺序和最终 task version/status。
+- 本地 Wrangler D1 并发档位：20 用户每轮 80 请求、50 用户每轮 200 请求、100 用户每轮 400 请求；每档 3 轮，每接口记录 P50/P95/P99/max。三档全部通过。三档最慢接口 P95 上限分别约 427 ms、1,102 ms、2,389 ms；100 用户第三轮总用时 2,397 ms。该结果不代表 Cloudflare 生产延迟/CPU/D1 余量。
+- Product Core Run [#51878375979](https://github.com/yitao2/tasks-manager/actions/runs/51878375979) success：Rustfmt、workspace tests、Clippy、cargo-audit 和 identity/RBAC migration/query 契约回归通过。
+- 剩余容量工作：建立 2k/10k/25k tasks、50k/500k/1.5m task_events、20k/100k/300k task_updates 三档数据集，测本地 SQL p50/p95/p99/EXPLAIN；之后按 BLK-005 授权准备隔离 Cloudflare D1 rows_read/duration/并发队列测量。

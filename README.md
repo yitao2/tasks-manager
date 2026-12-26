@@ -16,7 +16,7 @@
 
 - **M1 认证闭环**：登录、Session 查询/登出、首次/主动改密、管理员重置密码、账号创建和首个管理员初始化的 API/UI 已接线；但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断，真实登录与凭据签发尚不可用。
 - **M3 统计分析**：Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄已接入；Core #51874368551 与 Worker #51875602489 全量通过。D1 三档合成负载与隔离 Cloudflare D1 rows_read/p95/并发容量证据仍待完成。
-- **M4 安全与可靠性**：Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 已全量通过，覆盖正式 Wasm 构建/Clippy/Rust 单测、Rust/npm 依赖审计、全量本地 D1 migrations/ledger、Age 加密备份与本地恢复、Topcoat SSR/Chromium、任务生命周期、账号归档、权限/Session、统计 JSON/CSV 等专项。该结果仍不能替代 Workers Free 真实 KDF CPU/内存/并发、Cloudflare D1 线上容量、生产 Time Travel、外部备份介质和异地恢复证据；这些门禁仍开放。
+- **M4 安全与可靠性**：Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 已全量通过，除 Wasm/Clippy/Rust/npm 审计、全量本地 D1 migrations/ledger、Age 加密备份与本地恢复、Topcoat SSR/Chromium、账号归档/权限/Session 外，还通过 20/50/100 用户 × 4 只读 API × 3 轮本地并发测试。该结果仍不能替代 Workers Free 真实 KDF CPU/内存/并发、Cloudflare D1 线上容量、生产 Time Travel、外部备份介质和异地恢复证据；这些门禁仍开放。
 - **M5 内部试用**：员工快速上手、管理员操作和事故 Runbook 已整理为验收草稿，但生产 KDF/真实登录、生产部署和容量/灾备门禁未解除；真实账号发放、员工旅程演练、小范围试用和用户验收尚未开始。
 - **最新安全矩阵：** Product Worker Run `51716632704` 对 SHA `0e95467` 已全量通过；真实本地 Wrangler HTTP smoke 已验证 Bootstrap HMAC Header 正反向、伪造 XFF 不改变可信 CF-Connecting-IP 来源桶、账号限流桶隔离、KDF fail-closed、无 Cookie/凭据/Secret 泄露。
 

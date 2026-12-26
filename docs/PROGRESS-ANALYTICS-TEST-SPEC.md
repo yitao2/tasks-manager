@@ -139,7 +139,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 3. 已阻塞的团队任务由主管转为 InProgress，验证 `task.unblocked`。
 4. 验证最终自主任务仍为 Done、progress=100、version=6；团队任务解除阻塞后版本和状态同步更新。
 
-当前 smoke 已由 Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 全量通过；新增真实业务链路 `blocked → unblocked → blocked → unblocked` 多段区间断言，按 `(created_at,id)` 检查事件序列必须严格交替、两段均成功配对，Product Worker Run [#51877997112](https://github.com/yitao2/tasks-manager/actions/runs/51877997112) 待验收。不得将测试代码提交等同于测试结果。
+当前 smoke 已由 Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 全量通过；新增真实业务链路 `blocked → unblocked → blocked → unblocked` 多段区间断言，按 `(created_at,id)` 检查事件序列必须严格交替、两段均成功配对，Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 已全量 success。不得将测试代码提交等同于测试结果。
 
 
 ## 2026-12-25 最新 CI 结果：真实事件 smoke 已纳入待执行验收
@@ -180,3 +180,9 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 验证 blocked 状态但没有 task.blocked 末态事件、非 blocked 状态但末态事件为 task.blocked、blocked 状态但末态事件为 task.unblocked，均进入状态/事件不一致计数。
 - metrics 查询使用 `idx_task_events_task_created_id` 读取每个可见任务最后一条阻塞状态事件；个人/Team/Project 继续按当前 Scope 过滤。
 - Worker smoke 将验证 JSON 字段、CSV summary 列及个人报表 20 个统计卡片。
+
+
+## 2026-12-26 Worker 负载回归：20/50/100 用户分层通过
+
+- `session-load-smoke.mjs` 已改为 20、50、100 用户三档，每档 3 轮，每用户并发访问 Session、个人统计、任务列表、未读通知 4 个只读 API；每个 endpoint 记录 P50/P95/P99/max。
+- Product Worker #51879046862 全量通过。三档最慢接口 P95 上限：20 用户约 427 ms、50 用户约 1,102 ms、100 用户约 2,389 ms。该结果仅为本地 Wrangler D1/Worker 基线。

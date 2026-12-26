@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
-> 更新日期：2026-12-25
-> 状态（2026-12-25）：Product Core Run `51727066674` 对 Rust SHA `1b9b32d86f382954a75da9477c176d3928049a1a` 全量通过（13/13）；Product Worker Run `51727069526` 对同一 SHA 全量通过（43/43 执行步骤）。Worker 新增 `cargo test --locked --lib` 原生适配器单测步骤，34/34 通过，实际执行账号创建/Bootstrap 仓储字段边界与统计 CSV 百分比格式测试。动态 no-store/安全响应头、8 KiB BodyLimit、限流 Secret 缺失/过短 fail-closed HTTP 矩阵均已通过。生产密码 KDF 仍 fail-closed。
+> 更新日期：2026-12-26
+> 状态：Product Core Run [#51878375979](https://github.com/yitao2/tasks-manager/actions/runs/51878375979) success；Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 全量 success（对 SHA `37dec82d`），覆盖正式 Worker Wasm/Clippy/Rust 单测、依赖审计、D1 migration、SSR/Chromium、账号归档、Session/权限和 20/50/100 用户本地并发。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -12,7 +12,7 @@
 | 功能 | 当前代码状态 | 完整可用状态 |
 |---|---|---|
 | 登录应用服务、HMAC 共享限流、D1 凭据读取 | 应用服务、D1 适配器、限流清理和登录 HTTP 路由已接入；登录限流 D1 并发检查已通过 Worker | 生产 PasswordVerifier 仍为 fail-closed KDF Gate；真实登录不可用 |
-| Session 签发 | Topcoat Token/Cookie、TokenHash D1 Batch 与创建审计已接线；Session 原子签发 SQL 和 migration ledger 已通过 Worker | 真实登录仍受 KDF Gate 阻断；Session 轮换/并发 Cookie 语义待决策（BLK-037） |
+| Session 签发 | Topcoat Token/Cookie、TokenHash D1 Batch 与创建审计已接线；Session 原子签发 SQL 和 migration ledger 已通过 Worker | 真实登录仍受 KDF Gate 阻断；Session 固定 30 天绝对期限，不滑动续期、不做原地 rotation（BLK-037 已按 DEC-0023 关闭） |
 | 当前 Session / 登出 | GET/POST 路由、D1 撤销/审计、业务浏览器 Session smoke 已通过 | 真实密码登录签发 Session 仍受 KDF Gate 阻断 |
 | 首次 / 强制 / 主动改密 | Application、D1 Repository、POST 路由和页面已接线；改密 D1 transaction query、审计和 Session revoke 检查已通过 | KDF Gate 阻止生产验证与派生；真实密码旅程待 KDF 批准后执行 |
 | 管理员密码重置 | Application、D1 Repository、POST 路由、目录操作与一次性密码展示已接线；D1 guarded update/audit/session revoke 查询已通过 | KDF Gate 阻止凭据签发；真实一次性密码签发和浏览器重置旅程待 KDF 批准后执行 |
@@ -63,7 +63,7 @@
 - [ ] 来源额度预留时，同一 D1 Batch 清理 `updated_at` 早于 7 天保留窗口的 source/account HMAC 桶；7 天大于所有限流窗口；删除或预留任一步失败均 fail closed。
 - [x] D1 登录限流仓储回归：覆盖额度边界/重置、source/account 桶独立、时间回拨、7 天过期清理、HMAC 域分离、存储摘要脱敏、参数拒绝和并发不超发。Product Core Run `51704561156` 全量 `test_*.py` 回归通过；该组测试不等同于 Worker HTTP 层对 `CF-Connecting-IP` 与伪造 `X-Forwarded-For` 的真实请求验收。
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
-- [ ] Session 生命周期轮换语义：明确轮换触发条件、最大绝对/空闲时长、并发轮换线性化、旧 Token 失效时间和 Cookie 更新原子性；当前主线只有签发/撤销与 30 天绝对有效期，未提供独立 rotate API，不得假定已完成轮换。
+- [x] Session 生命周期决策已按 DEC-0023 冻结：固定 30 天绝对有效期；无空闲超时、无滑动续期、无静默 refresh、无原地 Token/Cookie rotation、无 last_seen_at；到期重新登录签发新 Session。
 - [x] D1 Session 签发 SQL 回归：覆盖 active/pending 用户 hash-only Session、disabled/archived/stale auth_version 拒绝、非法 Hash/无界 expiry 拒绝、重复 TokenHash、Session 与审计原子回滚及 append-only 审计。Product Core Run `51704561156` 的 146 项 migration/query 回归全部通过；真实登录 Cookie/Token 旅程仍受 KDF Gate 阻断。
 - [ ] 竞争：读取凭据后 auth_version/账号状态变化不能签发 Session；Session Batch 或审计失败时 Cookie 清理成功且无半提交记录。
 - [ ] 浏览器：成功登录跳转、无效密码提示、限流提示、服务不可用提示、pending 用户强制改密跳转。

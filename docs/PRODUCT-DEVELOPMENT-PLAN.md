@@ -19,19 +19,19 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`dfff54ca63ad259a10b321c4ea1d0b6abaff26cd`。
+- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。本次状态快照代码 HEAD：`37dec82df52e94efedca35b04841b32fd6c6bbbc`。
 - **通知生命周期：** 修复 `d9d94b5` 已由 Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量通过；自主创建事件本身不生成通知，后续其他操作者触发的四个生命周期事件正确生成四条通知。
 - **最新统计开发：** 新增未来 3 个上海自然日内到期任务数、逾期龄 1–3/4–7/8–14/15–30/31+ 天分布、超过 7×24 小时未更新任务数；个人/团队/项目 JSON、CSV 与 `/reports` UI 已接线。完成/取消/归档任务不计入逾期和临近截止分布；陈旧任务使用 UTC 毫秒差值。
 - **查询计划优化：** 首轮 EXPLAIN 暴露时间统计事件查询全表扫描，已新增 migration `0024_task_event_analytics_range_idx.sql`，建立 `idx_task_events_created_task_type(created_at, task_id, event_type)`；时间范围 metrics/trends SQL 使用新索引，阻塞事件区间查询继续使用 `idx_task_events_task_created`。
-- **最新 Core：** Product Core Run [#51874368551](https://github.com/yitao2/tasks-manager/actions/runs/51874368551) success：Rustfmt、Rust workspace tests（含 3 项阻塞时长配对异常单测）、Clippy、cargo-audit、76 项 Python/SQLite 测试、风险统计固定时钟边界、Team/Project Scope 和八条 EXPLAIN 索引回归均通过。前序测试夹具 FK 与 Rustfmt 问题已修复，不再是开放问题。
-- **最新 Worker：** Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) success：统计查询 `db.batch()` 与 D1ResultMeta 遥测、完整 D1 migrations、SSR/Chromium、CSV、备份恢复、账号/权限/Session 专项全部通过。个人/Team/Project 的 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一次 D1 batch。`wrangler.jsonc` 启用 Workers Logs 10% head sampling。最新事件配对增强 Worker Run [#51877525778](https://github.com/yitao2/tasks-manager/actions/runs/51877525778) 已触发，等待新断言验收。
+- **最新 Core：** Product Core Run [#51878375979](https://github.com/yitao2/tasks-manager/actions/runs/51878375979) success：Rustfmt、workspace tests、Clippy、cargo-audit、identity/RBAC migration/query 契约回归通过；统计/阻塞原因 SQL 注释参数契约校准未改变查询行为。此前完整 analytics Core Run #51874368551 仍提供 76 项 Python/SQLite、固定时钟边界、Scope 与八条 EXPLAIN 回归通过证据。
+- **最新 Worker：** Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) success（对 SHA `37dec82d`）：Rustfmt、正式 Wasm build、Clippy、原生单测、cargo-audit、npm audit、Age/Wrangler 本地备份恢复、Topcoat SSR/Chromium、账号归档/权限/Session/全量 D1 migrations 均通过。真实任务 API smoke 验证同一任务两段 `blocked → unblocked → blocked → unblocked` 事件严格按 `(created_at,id)` 配对；20/50/100 用户 × 4 只读 API × 3 轮本地并发测试全部通过。
 - **统计已接入基线：** Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、按时完成样本/比例、累计阻塞时长、逾期龄、临近截止和陈旧任务；Team/Project Scope 在 SQL 内重新校验。风险统计、阻塞原因与阻塞龄的 Core/Worker 既有实现已通过 #51874368551 / #51875602489；本轮仅新增真实 blocked→unblocked 配对断言待新 Worker Run 验证。
 - **阻塞原因新增：** 当前阻塞任务按最新 task_updates.blocker 聚合，空值归类为“未填写”，最多返回前 10 个原因；个人/团队/项目 JSON、CSV 和报表 UI 已接线，SQL 使用既有 `idx_task_updates_task_created_id`，跨 Scope 仍在 SQL 层重新校验。Core 与 Worker 端到端验收通过（#51874368551 / #51875602489）。
 - **阻塞龄新增：** 当前阻塞任务按最近一次 task.blocked/task.unblocked 事件计算不足 1 天、1–3、4–7、8–14、15 天及以上分布；task.status 与末态事件不一致、缺失末态事件单独计数。统计不受所选历史窗口裁切，固定时钟测试和最新事件索引回归已加入当前 Core/Worker run。
-- **M3 剩余：** 真实 `task.blocked` → `task.unblocked` 同一任务事件配对顺序断言已补入 Worker 本地 D1 smoke，等待 Run #51877525778；随后补齐必要异常写入矩阵。真实规模 D1 rows_read/SQL duration/p95/并发队列预算仍未完成。已建立 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md`，明确 Free 计划限额和三档合成数据集；尚未声称 100 用户容量通过。
-- **D1 Free 容量与观测：** 已建立 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md`，确认免费额度和单线程约束；统计 API 的 D1 duration/rows_read/rows_written 遥测、10% Workers Logs 采样和四查询单批次执行已由 Worker #51875602489 全量验收。三档本地合成数据集与隔离远程 D1 实测仍未完成。
+- **M3 剩余：** 真实任务 API 的两段阻塞/解除阻塞事件配对、事件时间顺序和任务最终版本断言已由 Worker #51879046862 通过；重复 blocked、缺少前置 blocked 的 unblocked、跨任务、乱序和 cutoff 异常由 Rust 领域单测覆盖。20/50/100 用户并发只读 API 本地基线已通过。仍需完成 2k/10k/25k 任务及 50k/500k/1.5m 事件规模的本地 D1/SQLite 查询扫描/耗时基线，以及隔离 Cloudflare D1 `rows_read`/`duration`/p95/并发队列预算。
+- **D1 Free 容量与观测：** D1 duration/rows_read/rows_written 遥测、10% Workers Logs 采样和四查询单批次执行已由 Worker #51875602489 验收。Worker #51879046862 本地 20/50/100 用户测试三档均通过；各档最慢 API P95 上限分别约 427 ms、1,102 ms、2,389 ms。大规模事件历史数据集和隔离远程 D1 实测仍未完成。
 - **认证与发布门禁：** `WorkerKdfGate` 继续 fail closed。Workers Free 真实 CPU/内存/并发证据与 KDF 算法审批未完成前，不开放真实密码验证、登录成功、初始凭据签发、改密和重置。尚未执行远程 Cloudflare 部署、真实 D1 数据迁移或员工 UAT。
-- **下一步：** (1) 关闭 Run #51877525778 的真实 blocked/unblocked 事件配对验收；(2) 建立三档本地 D1/SQLite 合成数据基线，再按 BLK-005 授权门禁准备隔离远程 D1 测量；(3) 继续补齐 M4 账号/权限/Session/HTTP 安全回归与 M5 手册演练；(4) 准备不接触真实员工凭据的隔离 UAT；(5) KDF Gate、生产容量/灾备证据和部署授权全部通过前，不开放真实认证/员工试用或执行远程部署。
+- **下一步：** (1) 建立并运行三档任务/事件/更新历史数据集，量化统计查询扫描量和 SQL 耗时；(2) 在不接触生产数据的前提下完成 M4 安全回归与恢复手册演练；(3) 优化并复测 100 用户下任务列表和统计查询延迟；(4) 按 BLK-005 单次授权门禁准备隔离远程 D1 测量；(5) KDF Gate、远程容量/灾备证据和部署授权全部通过前，不开放真实认证/员工试用或执行远程部署。
 
 ---
 
@@ -112,7 +112,7 @@ UI 不得直接访问 D1，也不得自行决定角色或资源权限。Domain �
 | AUTH-01 | 管理员初始化 | 首个系统管理员安全初始化流程 | 初始化后不能被普通请求重复接管 |
 | AUTH-02 | 密码凭据 | 安全 KDF、随机 salt、算法/参数版本、验证与升级 | 正确/错误密码、异常参数、升级和资源测试通过 |
 | AUTH-03 | 登录/登出 | 登录表单、限流、Session 创建/撤销、Cookie | 匿名拒绝；登出后旧 Session 失效 |
-| AUTH-04 | Session 生命周期 | 高熵 Token、仅存 TokenHash、过期、轮换、并发语义 | 并发轮换、重放、过期、撤销测试通过 |
+| AUTH-04 | Session 生命周期 | 高熵 Token、仅存 TokenHash、固定 30 天绝对期限、到期/撤销 | 到期边界、不滑动续期、重新登录签发新 Session、撤销测试通过 |
 | AUTH-05 | 账号安全操作 | 首次改密、管理员重置、禁用/启用 | auth_version 变化后旧 Session 失效 |
 | AUTH-06 | Web 安全 | CSRF、Origin、Secure/HttpOnly/SameSite Cookie、安全错误 | 跨站请求和伪造 Origin 测试通过 |
 | AUTH-07 | 管理员保护 | 初始化保护、最后管理员保护、敏感操作审计 | 不能删除/降权最后管理员 |
@@ -399,7 +399,7 @@ UI 不得直接访问 D1，也不得自行决定角色或资源权限。Domain �
 | Worker 集成测试 | Cookie、Session、SSR、Procedure、D1 Binding | Worker Runtime 行为成立 |
 | UI E2E | 登录、创建用户/团队/项目/任务、更新、统计 | 核心用户旅程可重复 |
 | 安全测试 | CSRF、Origin、Session、RBAC、越权、XSS、限流 | 无未解决高危问题 |
-| 并发测试 | 用户名创建、任务版本、Session 轮换 | 无重复/丢失更新/部分写入 |
+| 并发测试 | 用户名创建、任务版本、Session 签发/撤销 | 无重复/丢失更新/部分写入 |
 | 性能测试 | 登录、SSR、列表、任务更新、统计 | 符合平台限额并有余量 |
 | 恢复测试 | D1 导出、恢复到新库、数据核对 | 关键关系与抽样数据一致 |
 | 发布冒烟 | 真实 Worker/D1 关键路径 | 指定版本和环境可追溯 |
@@ -458,7 +458,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | Worker D1 Adapter | `crates/task-worker` 正式 D1 repositories / APIs | 正式 Worker 已接入任务、组织/成员、RBAC/代理、通知、统计/审计、账号状态与设置/备份 API；当前 Worker #332 正验证最新应用 SHA 的完整 Wrangler/浏览器 smoke |
 | 账号领域 | identity-domain / identity-application + D1 RBAC、账号创建/成员关系/角色/代理仓储 | RBAC、层级角色、直属上级维护、团队/项目成员关系和代理授权已接入；生产账号创建与凭据签发仍等待 KDF/Session 门禁 |
 | 认证 KDF | `poc/auth-benchmark` + 官方 Workers/OWASP 平台核查 | 候选正确性、Wasm 与本地 CI 已通过；Workers Free 每请求 10 ms CPU / 128 MB 内存，Argon2 原生 Node Crypto 不支持，PBKDF2 Web Crypto 可用但 600,000 次迭代耗时未知；真实 Workers CPU/内存/并发仍未测，生产算法未冻结 |
-| 真实认证流程 | Auth Spec、正式 Worker Session/账号状态 API 与本地 Chromium smoke | 当前 main 已接入登录、Session 查询/登出、改密、管理员重置、账号创建、首个管理员初始化及其 UI；生产 KDF 仍 fail closed，Session 原地轮换为 BLK-037，当前 SHA 完整 Worker/Chromium/D1 验收待集中执行 |
+| 真实认证流程 | Auth Spec、正式 Worker Session/账号状态 API 与本地 Chromium smoke | 当前 main 已接入登录、Session 查询/登出、改密、管理员重置、账号创建、首个管理员初始化及其 UI；生产 KDF 仍 fail closed，Session 按 DEC-0023 固定 30 天绝对期限，不做原地轮换；真实密码登录仍受 KDF Gate 阻断 |
 | Topcoat 产品 UI | 正式 Worker Topcoat SSR 与 `assets/tasks.js` | 工作台、任务详情/历史、组织成员管理、角色/代理、通知中心、报表/审计 CSV、设置/备份入口均已接入；通知浏览器 E2E、管理员审计 CSV 和登出旅程已在本地 Worker 执行，当前 SHA 的完整 Smoke 由 #332 重跑中 |
 | 真实 D1 业务 Schema | 正式 Worker migrations 与 D1 ledger | 最新前序 SHA 已在本地 D1 应用迁移；#331 的全量 migration/ledger 因后续浏览器 Smoke 失败而跳过，当前 SHA #332 需完成步骤 18/19。生产 D1 migration 未执行 |
 | 统计分析 | 正式 Worker 统计 SQL/API、`/reports` 与审计 UI | 个人/团队/项目聚合、三类 CSV、审计列表/导出 API/UI 已接入；本地管理员 Session 下审计 CSV 下载已运行成功。逾期/按时完成/趋势仍待业务时区与统计窗口冻结，跨 Scope 组合和生产容量仍待验收 |
@@ -521,7 +521,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 以下项目全部通过，才可宣布第一版正式交付：
 
 - [ ] 管理员可安全初始化系统并创建/管理账号。
-- [ ] 用户可登录、登出、修改密码；Session 过期/撤销/轮换正确。
+- [ ] 用户可登录、登出、修改密码；Session 固定 30 天绝对期限、到期边界和撤销正确；不做滑动续期/静默 refresh/原地轮换。
 - [ ] RBAC 和团队/项目资源 Scope 在所有服务端入口强制执行。
 - [ ] 经理→主管→组长→成员逐级账号创建与角色授予可用；每级只能创建直属下一层，不能跳级、自我提权或跨团队创建。
 - [ ] 代理权限具备 scope、权限白名单、有效期限、撤销和审计；不能转授或代理系统管理员权限。

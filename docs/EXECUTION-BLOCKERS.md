@@ -7,14 +7,12 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一开发主线：`main`，当前 HEAD：`08ccfa8bdc3fff939a0e394601ee408c19e142a4`。
-- 任务生命周期/通知验收：Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量成功。
-- 统计风险、阻塞原因与阻塞龄：Product Core Run [#51874368551](https://github.com/yitao2/tasks-manager/actions/runs/51874368551) success，Rustfmt、Rust tests、Clippy、cargo-audit、76 项 Python/SQLite、固定时钟边界、Scope 隔离及八条 EXPLAIN 索引回归通过。
-- Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 已全量 success，验证 D1 Batch、`D1ResultMeta` 遥测、D1 migrations、SSR/Chromium、CSV、备份恢复与任务/账号/权限/Session smoke。
-- 最新 Worker Run [#51877525778](https://github.com/yitao2/tasks-manager/actions/runs/51877525778) 正在验收真实 `task.blocked` → `task.unblocked` 同任务事件配对顺序断言。
-- `wrangler.jsonc` 已启用 Workers Logs 10% head sampling；统计遥测只记录 query key、duration、rows_read、rows_written，不记录用户/Scope ID 或参数。
-- **已关闭产品决策：** BLK-016（Asia/Shanghai 与趋势窗口）、BLK-035（账号终态归档方案 A）、BLK-037（Session 固定 30 天绝对期限方案 B）。
-- **仍开放的 B0/B1 门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发证据及算法审批）、BLK-004（生产凭据认证闭环受 KDF Gate 约束）、BLK-005（远程 D1/部署/公网入口逐次授权）、BLK-031（生产容量、Time Travel、外部备份介质和远程恢复证据）。这些门禁不阻塞本地代码、测试、文档、CI 和隔离环境准备。
+- 当前唯一产品主线：`main`；状态快照代码 HEAD：`37dec82df52e94efedca35b04841b32fd6c6bbbc`。当前仅 `main` 一个分支，无开放 PR。
+- Product Core Run [#51878375979](https://github.com/yitao2/tasks-manager/actions/runs/51878375979) success。
+- Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) success：真实双区间 blocked/unblocked API smoke、20/50/100 用户分层本地并发、SSR/Chromium、备份恢复、账号归档、权限/Session 和 D1 migrations 均通过。
+- D1 Batch/遥测已由 #51875602489 全量通过；当前容量仍需大规模事件历史数据集和隔离远程 D1 证据，不能以本地并发测试替代。
+- **已关闭产品决策：** BLK-016（Asia/Shanghai 与趋势窗口）、BLK-035（账号终态归档方案 A）、BLK-037（Session 固定 30 天绝对期限方案 B，不滑动续期、不做原地 rotation）。
+- **仍开放的 B0 门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发证据及算法审批）、BLK-004（真实密码凭据认证闭环受 KDF Gate 约束）、BLK-005（远程 D1/部署/公网入口逐次授权）、BLK-031（生产容量、Time Travel、外部备份介质和远程恢复证据）。这些门禁不阻塞本地代码、测试、文档、CI 和隔离环境准备。
 
 
 ## 使用规则

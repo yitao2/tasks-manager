@@ -77,10 +77,11 @@
 ## 5. 当前状态
 
 - SQL 索引和 EXPLAIN QUERY PLAN 回归已纳入 Core CI。
-- Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489)，代码 SHA `cf37a8df`：本地 Wrangler D1 以 100 个合成用户同时请求 4 个只读 API（Session、个人统计、任务列表、未读通知），共 400 个并发请求，整体 3,468 ms。各 API p95：Session 3,106.7 ms、个人统计 3,106.7 ms、任务列表 3,429.0 ms、未读通知 3,106.1 ms；最大样本 3,436.8 ms。该数据是本地单机并发基线，说明高并发下请求排队明显；不代表 Cloudflare 远程延迟或 D1 真实 rows_read/CPU 余量。后续应在相同数据与请求矩阵下对比 D1 Batch 前后，并按 20/50/100 用户分层测量。
+- Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489)，代码 SHA `cf37a8df`：本地 Wrangler D1 100 用户 × 4 只读 API 共 400 并发请求，整体 3,468 ms；各 API P95 约 3,106–3,429 ms。该单轮旧基线仅作历史参考，不与不同 runner 的后续数据直接比较。
+- Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862)：20/50/100 用户三档，每档 3 轮，每用户同时请求 Session、个人统计、任务列表、未读通知 4 个只读 API；分别为 80/200/400 个并发请求。各档最慢接口 P95 上限约 427 ms / 1,102 ms / 2,389 ms，P99 上限约 429 ms / 1,106 ms / 2,391 ms。100 用户第三轮整体用时 2,397 ms。仅为本地 Wrangler D1/Worker 基线，不代表 Cloudflare 远程延迟、CPU 或 rows_read 额度。
 - 当前风险统计、阻塞原因、阻塞龄 API/CSV/UI 已接线。
 - 统计 API 已开始记录 D1 `meta.duration`、`meta.rows_read`、`meta.rows_written`，日志仅包含 query key 和聚合元数据，不记录用户 ID、Scope ID 或参数；覆盖个人/Team/Project metrics、trend、blocked reason、blocked events 查询。
 - 个人/Team/Project 统计 API 已将 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一次 `db.batch()`；按 D1 SDK 保证的 statement 顺序解析结果，并逐条记录 meta。该设计将每次统计 API 的 D1 invocation query 从 4 次降为 1 次，同时在同一批次读取，减少往返与单线程排队。Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 全量成功，覆盖 Wasm build、Clippy、Rust 单测、D1 migrations、SSR/Chromium、CSV、备份恢复和相关 API smoke。
-- 最新真实业务事件配对断言已提交，Product Worker Run [#51877525778](https://github.com/yitao2/tasks-manager/actions/runs/51877525778) 正在验收。
+- 真实业务双区间事件配对断言与 20/50/100 用户并发基线已由 Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 全量通过。
 - 尚未完成上述三档合成数据集的扫描量/耗时基线，也未完成真实 Workers Free 额度下的并发/CPU 证据。
 - 未完成真实容量验证前，不宣称 100 用户负载已通过；部署门禁保持关闭。
