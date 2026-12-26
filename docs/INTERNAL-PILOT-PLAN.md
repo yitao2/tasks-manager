@@ -20,7 +20,7 @@
 
 **当前已知发布门禁：** 生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断。即使账号 API/UI 已接线、D1 SQL 回归通过，也不能真实登录、签发初始密码或启动员工试用。
 
-**当前自动化验收证据（2026-12-27）：** Product Core #51969076044、Product Worker #51969079038 和 Auth Benchmark #51969081825 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 均成功；PBKDF2 Web Crypto 本地 Worker Runtime 固定参考向量逐字节比较通过，但生产 KDF 资源测量/算法审批仍未完成。近期 Worker 增量证据包括账号终态归档 Chromium #51916148729、统计 CSV/JSON 一致性 #51948408552、登录限流 D1 Batch 故障注入 #51950036349、管理员表单约束 #51954507518、OriginPolicy 默认例外认证/RBAC #51956259000。真实 Age + Wrangler 本地 D1 备份恢复、SQLite integrity/foreign-key 检查及 15 类关系快照由 #51939514837 通过。当前正在通过 Product Worker #51976032205 验证新增的 10 项恢复后 TeamWork 业务不变量；该 Run 成功前不关闭此子项。所有证据均来自本地/隔离环境和合成身份，不解除 KDF、远程 D1、生产部署或员工试用门禁。
+**当前自动化验收证据（2026-12-27）：** Product Core #51969076044、Product Worker #51969079038 和 Auth Benchmark #51969081825 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 均成功；PBKDF2 Web Crypto 本地 Worker Runtime 固定参考向量逐字节比较通过，但生产 KDF 资源测量/算法审批仍未完成。近期 Worker 增量证据包括账号终态归档 Chromium #51916148729、统计 CSV/JSON 一致性 #51948408552、登录限流 D1 Batch 故障注入 #51950036349、管理员表单约束 #51954507518、OriginPolicy 默认例外认证/RBAC #51956259000。真实 Age + Wrangler 本地 D1 备份恢复、SQLite integrity/foreign-key 检查及 15 类关系快照由 #51939514837 通过。Product Worker #51976032205 的真实 Age + Wrangler 恢复步骤已通过新增的 10 项恢复后 TeamWork 业务不变量；整轮 Worker 后续检查仍在执行。所有证据均来自本地/隔离环境和合成身份，不解除 KDF、远程 D1、生产部署或员工试用门禁。
 
 ## 2. 试用阶段
 
@@ -34,7 +34,7 @@
 | 组织与 RBAC | 多层级管理、Scope 授权、团队/项目归档恢复及 D1 原子回滚相关测试；账号归档真实 Chromium UI | 管理员和各层级角色在真实目标环境中的端到端人工操作；实际业务组织数据核对 |
 | 任务与通知 | Worker API/D1 真实任务状态、首次/重复完成、重新打开、阻塞区间事件；事件触发通知及收件人隔离回归 | 管理者分配、员工自主创建、协作、验收、通知已读等完整角色旅程的人工可用性确认 |
 | 统计与导出 | Product Worker #51931656713 已通过 Chromium 窗口/粒度联动、无 Scope 空状态、跨 Scope JSON/CSV 403、拒绝 CSV 不写审计、部分失败双向故障注入和可选 summary 缺失回退 | 真实业务数据复算、导出内容人工核对 |
-| 备份恢复 | 真实 Age 加密/校验、Wrangler 本地 D1 导出并恢复到独立 store、SQLite integrity/foreign_key 检查、15 类关系快照逐项一致；新增 10 项业务不变量由 Worker #51976032205 验收中 | 新增不变量 CI 通过后关闭本地业务一致性子项；外部备份介质登记、生产 Time Travel、生产恢复和 RPO/RTO 实测仍待授权 |
+| 备份恢复 | 真实 Age 加密/校验、Wrangler 本地 D1 导出并恢复到独立 store、SQLite integrity/foreign_key 检查、15 类关系快照逐项一致；新增 10 项业务不变量已由 Worker #51976032205 的真实 Age + Wrangler 步骤通过 | 本地业务一致性自动核对子项通过；外部备份介质登记、生产 Time Travel、生产恢复和 RPO/RTO 实测仍待授权 |
 | 平台与容量 | Rustfmt、Wasm build/Clippy、依赖审计、28 项 migrations、SSR/Chromium、20/50/100 用户本地 Worker/D1 混合负载 | Cloudflare 远程 D1 rows_read/duration/队列、Workers Free 资源余量及目标环境容量证据 |
 
 ### 自动化证据定位
