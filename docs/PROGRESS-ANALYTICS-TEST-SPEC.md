@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：业务时区/趋势窗口、migration 0025–0028、阻塞区间投影、窗口裁剪、30/365 天容量 profile、dense/sparse task-list EXPLAIN、20/50/100 用户本地 Worker 容量及四组 D1 meta 汇总均已通过；远程 D1 容量证据仍需 BLK-005 单次授权
+> 状态（2026-12-27）：Asia/Shanghai/窗口与日周月趋势、风险指标（逾期龄/临近截止/陈旧任务）、当前阻塞原因/阻塞龄/状态事件不一致、JSON/CSV 一致性、部分失败 UI、无 Scope 空状态、migration 0025–0028、阻塞区间投影、EXPLAIN、dense/sparse 查询和 20/50/100 用户本地容量均已有 Core/Worker 通过证据；Product Worker #51976032205 完整 success。远程 D1 容量与生产数据复算仍需 BLK-005 单次授权。
 > 依据：`docs/PROGRESS-ANALYTICS-SPEC.md`
 
 ## 1. 数据集
@@ -122,12 +122,14 @@
 ### Worker 浏览器验收（2026-12-26 更新）
 Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 对统计 D1 Batch、D1 元数据遥测、完整 D1 migrations、SSR/Chromium、CSV 和现有任务/账号/权限/备份恢复 smoke 全量成功。
 
-### 尚待补齐的测试
-1. 逾期龄分桶、临近截止窗口和超过 7×24 小时未更新统计已加入 SQL/API/UI 与独立测试；Product Core #51874368551 与 Product Worker #51875602489 均通过对应主线验收。
-2. 当前阻塞原因聚合与阻塞龄分布已通过 Core #51874368551、Worker #51875602489；Rust 单测覆盖重复 blocked、无前置 blocked 的 unblocked、跨任务、乱序、cutoff 早于末事件和开放区间。另增真实 API 阻塞→解除阻塞事件配对断言，等待新 Worker Run #待触发。
+### 已完成的独立测试与剩余边界
+1. 逾期龄分桶、未来 3 个上海自然日临近截止、超过 7×24 小时未更新：已加入 SQL/API/JSON/CSV/UI；Core #51874368551 与 Worker #51875602489 通过，后续 Worker #51931656713、#51976032205 全量回归继续通过。
+2. 当前阻塞原因、阻塞龄分布与状态/事件不一致计数：已通过 Core #51874368551、Worker #51875602489；Rust 单测覆盖重复 blocked、无前置 blocked 的 unblocked、跨任务、乱序、cutoff 和开放区间；浏览器 smoke 校验个人/Team/Project JSON/CSV 字段。
 3. due-soon 当前仅提供统计，不触发站内通知；自动提醒属于 M6，不进入 V1。
-4. 事件写入链路：真实 Worker API smoke 已覆盖首次完成、重新打开、重复完成、协作者阻塞和主管解除阻塞；本轮新增按 `(created_at,id)` 顺序检查同一 task_id 下 blocked/unblocked 配对的断言，待新 SHA Worker CI 通过后关闭。
-5. D1 索引/EXPLAIN 与真实规模、并发压力测试；记录查询耗时和扫描量预算。
+4. 真实 Worker API smoke 已覆盖首次完成、重新打开、重复完成、协作者阻塞和主管解除阻塞，并按 `(created_at,id)` 校验 blocked/unblocked 配对；Product Worker #51905962967 及后续 #51976032205 全量 success。
+5. 本地 D1 索引/EXPLAIN、30/365 天 profile、dense/sparse task-list 和 20/50/100 用户容量已通过 Core/Worker（包括 #51901782291、#51939514837、#51976032205）。这些数据只代表本地 Wrangler/D1，不替代远程 Cloudflare D1 rows_read/duration/CPU/队列测量。
+
+仍开放：BLK-005 授权后的远程 D1 容量/扫描量测量；使用真实业务样本进行独立人工复算（当前自动化均为合成数据）；生产员工 UAT。
 
 
 

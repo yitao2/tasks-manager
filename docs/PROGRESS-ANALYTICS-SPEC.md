@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态（2026-12-26）：个人/团队/项目时间统计 API、日/周/月趋势、CSV、逾期龄、临近截止、7×24h 陈旧任务、当前阻塞原因、当前阻塞龄及状态/事件不一致计数已接入；Asia/Shanghai 与统计窗口口径已冻结；Core SQL/EXPLAIN 回归已通过，当前 Worker 端到端与最新阻塞龄 Core 回归正在验收。
+> 状态（2026-12-27）：个人/团队/项目时间统计 API、日/周/月趋势、CSV、逾期龄、临近截止、7×24h 陈旧任务、当前阻塞原因、当前阻塞龄及状态/事件不一致计数均已接入；Asia/Shanghai 与统计窗口口径已冻结；Core SQL/EXPLAIN、Chromium、CSV/JSON、部分失败 UI、无 Scope 空状态和 Product Worker #51976032205 全量回归通过。远程 D1 容量和真实业务数据人工复算仍未完成。
 > 依据：`docs/TASK-PROJECT-DOMAIN-SPEC.md`
 
 ## 1. 统计原则
@@ -272,16 +272,16 @@
 - Product Core #51763860525 对产品代码 SHA `fcf11d5` 全量通过，包含 Rustfmt、Rust tests、Clippy、依赖审计和 D1 analytics SQL 检查。
 - Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 已全量 success，覆盖风险统计、阻塞原因/龄 JSON、CSV、报表 Chromium、D1 migrations、SSR 与相关任务/权限 smoke。
 
-### 尚未完成的 Spec 项
-- 逾期天数/逾期龄分布、临近截止风险分布和提醒策略。
-- 长期未更新/陈旧任务分布；阻塞原因及阻塞持续时间分层。
-- 统计事件类型在真实任务写入路径的完整性核查（created/first completion/repeated completion/block/unblock）。
-- D1 索引与 EXPLAIN 计划、真实规模数据和并发查询性能验收。
-- 当前 Worker 精确 SHA 的最终 SSR/浏览器 smoke。
+### 已完成项与仍开放的验收边界
+- 逾期龄分布、临近截止风险、7×24h 陈旧任务、当前阻塞原因和阻塞龄均已进入 SQL/API/JSON/CSV/UI，并有 Core/Worker/Chromium 证据。
+- created/first completion/repeated completion/block/unblock 真实 Worker API 事件链路及顺序配对已由 #51905962967、#51976032205 验收通过。
+- D1 索引/EXPLAIN、30/365 天本地 profile、dense/sparse task-list 和 20/50/100 用户本地并发验收已通过；本地基准不可外推 Cloudflare 生产容量。
+- 当前完整 Worker SSR/Chromium 与 D1 回归由 Product Worker #51976032205 通过。
+- 仍开放：BLK-005 远程 D1 rows_read/duration/CPU/队列测量；使用真实业务数据的独立人工复算；生产员工 UAT。
 
 
 
-## 2026-12-26 风险统计实现增补（等待当前 SHA CI）
+## 2026-12-26 风险统计实现增补（已由后续 Worker 全量验收覆盖）
 
 - 个人/团队/项目时间统计新增 `due_soon_task_count`，范围为今天至未来第 2 个上海自然日，含今天共 3 个自然日。
 - 新增逾期龄桶：1–3、4–7、8–14、15–30、31 天及以上；done/cancelled/archived 不计入。
@@ -291,7 +291,7 @@
 - Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) 与 Product Worker Run [#51872135934](https://github.com/yitao2/tasks-manager/actions/runs/51872135934) 正在执行当前代码的 SQL/EXPLAIN、Rustfmt/Wasm、Worker/Chromium/CSV 验收。未完成前不关闭测试状态。
 
 
-## 2026-12-26 阻塞原因聚合实现增补（等待 Worker 验收）
+## 2026-12-26 阻塞原因聚合实现增补（已由后续 Worker 全量验收覆盖）
 
 - 新增个人/团队/项目当前阻塞原因分布查询，取每个阻塞任务最新一条进展记录的 blocker；缺失归类为“未填写”，最多返回前 10 个原因。
 - 复用 migration 0003 已建立的 `idx_task_updates_task_created_id`，按 task_id + created_at DESC + id DESC 读取最新进展记录，无需重复建索引。
