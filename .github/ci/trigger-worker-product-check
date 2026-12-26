@@ -277,3 +277,6 @@ source: this-main-commit
 
 organization-resource-lifecycle-edit-and-scope-isolation: cover Team/Project PATCH UI and explicitly select membership test Team Scope
 source: this-main-commit
+
+membership-browser-smoke-explicit-scopes: select intended Team/Project after every reload when manager has multiple Teams
+source: this-main-commit
