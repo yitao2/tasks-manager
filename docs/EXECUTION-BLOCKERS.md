@@ -5,6 +5,15 @@
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
+## 2026-12-26 当前状态校准（优先于后续历史快照）
+
+- 当前唯一开发主线：`main`。本次校准提交前 HEAD 为 `0a9c61fe03ea31f3d78f7920b67f1d0193aed65c`。
+- 最新任务生命周期/通知验收：Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 对 SHA `9b6b61c4` 全量成功；自主创建任务通知断言已修复，真实 D1 生命周期与通知 smoke 已通过。
+- 新增统计 SQL 查询计划回归后，Product Core Run [#51871244964](https://github.com/yitao2/tasks-manager/actions/runs/51871244964) 与 Product Worker Run [#51871251477](https://github.com/yitao2/tasks-manager/actions/runs/51871251477) 正在执行；只有精确 SHA 的最终结果才能关闭本轮查询计划验收。
+- **已关闭产品决策：** BLK-016（Asia/Shanghai 与趋势窗口）、BLK-035（账号终态归档方案 A）、BLK-037（Session 固定 30 天绝对期限方案 B）。决策已冻结，剩余事项属于实现/测试验收，不需要再次向用户询问同一决策。
+- **仍开放的 B0/B1 门禁：** BLK-001/013（真实 Workers Free KDF CPU/内存/并发证据及算法审批）、BLK-004（生产凭据认证闭环受 KDF Gate 约束）、BLK-005（远程 D1/部署/公网入口逐次授权）、BLK-031（生产容量、Time Travel、外部备份介质和远程恢复证据）。
+- 以上门禁不阻塞本地代码、SQL、测试、文档、CI 和隔离环境准备；不得把“需要授权的远程动作”扩大解释为暂停其他产品工作。
+
 ## 使用规则
 
 - B0：安全、授权、付费或公网发布门禁；不可绕过。
