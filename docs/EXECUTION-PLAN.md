@@ -1888,3 +1888,12 @@ Commit message：
 - Product Worker Run [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) success：20/50/100 用户 × 5 API × 3 轮，分别每轮 100/250/500 个并发请求，全部通过；migration 0025/0026 fresh D1 migrations、Wasm、Clippy、Rust/npm audit、备份恢复、SSR/Chromium、账号/组织/权限/Session/统计专项均通过。
 - 五接口矩阵各档跨轮最慢接口 P95 上限约 472.1 ms / 1,224.6 ms / 2,603.7 ms；最慢接口是任务列表。完整时间统计报表接口 P95 上限约 442.4 ms / 1,146.0 ms / 2,408.3 ms。100 用户三轮整体耗时 2,441 / 2,657 / 2,542 ms。该数据仅为 Wrangler local D1/Worker 基线，不代表远程 Cloudflare D1/CPU/rows_read。
 - 当前已验证并发只读报表链路；下一项是加入任务写事务与报表请求的混合负载，重点观察 D1 顺序执行下的写入排队、冲突率和 p95；远程 D1 容量仍受 BLK-005 单次授权门禁约束。
+
+
+## 2026-12-26 持续执行记录：阻塞区间统计下推 D1 聚合
+
+- 将个人与 Team/Project 两条 blocked-events SQL 改为 D1 内完成窗口裁剪、同任务事件配对、区间求和与序列完整性校验；Worker 只解析 `blocked_duration_ms` 和 `invalid_event_sequence_count` 两个字段，不再创建数十万条事件的 `BTreeMap<TaskId, Vec<TaskEvent>>`。
+- Core Run [#51894648199](https://github.com/yitao2/tasks-manager/actions/runs/51894648199) success：Rustfmt、workspace tests、Clippy、cargo-audit、个人/Scope 聚合结果、未配对 unblocked、重复 blocked、EXPLAIN 与三档容量 benchmark 均通过。压力规模 personal/team/project blocked-events 每次查询均只返回 1 行，旧版约返回 345k 行。
+- 当前性能权衡必须如实保留：聚合 SQL 本地 SQLite P95 约 1,020.94 / 1,072.61 / 1,106.78 ms（personal/team/project），高于旧版最慢约 353.48 ms。结果传输和 Worker 堆内存显著降低，但 SQL 内窗口排序开销上升；这不是最终性能关闭标准，下一轮优化 SQL 计划/索引顺序并重新跑三档 benchmark。
+- 已将本地并发脚本扩展为每用户同时发起五个只读 API（包含完整时间统计报表）和一次带乐观锁版本校验的 `POST /api/tasks/progress`，以 20/50/100 用户 × 3 轮测读写混合负载。Product Worker Run 待完成。
+- 以上仍是本地 SQLite/Wrangler 证据；Cloudflare D1 的 rows_read、duration、远程队列和生产容量仍需 BLK-005 单次授权，不作推断。
