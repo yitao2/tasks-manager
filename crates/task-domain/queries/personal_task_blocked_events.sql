@@ -57,7 +57,7 @@ WITH visible_tasks AS (
               )
           )
       )
-),
+ )
 SELECT
     (
         SELECT COALESCE(SUM(
