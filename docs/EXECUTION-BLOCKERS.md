@@ -11,7 +11,7 @@
 - 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
 - Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；签发后 D1 持久化失败的 Cookie 清理函数已实现，但真实 Worker Runtime 故障注入仍未完成。真实登录路径受 KDF Gate 阻断，不得以合成 Session 冒充。
 - 本地 Age + Wrangler D1 备份恢复、源/恢复 SQLite 完整性/外键和 15 类关系快照已通过 #51939514837；生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
-- Product Worker #51976032205 的真实 Age + Wrangler local D1 恢复步骤已通过新增 10 项业务不变量（Team Scope、成员关系、通知/事件引用、Session auth_version、汇报历史、进度事实、Scope 角色成员关系）；整轮 Worker 其余步骤仍在执行，未将专项步骤成功误写为整轮成功。
+- Product Worker #51976032205 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 已完整 success；真实 Age + Wrangler local D1 源库/恢复库 10 项业务不变量、SQLite 完整性/外键、15 类关系快照以及整轮 Worker Wasm/Clippy/SSR/Chromium/D1/migrations 均通过。该结果只关闭本地灾备自动核对子项，不解除生产 Time Travel/外部介质/远程恢复/RPO-RTO 门禁。
 - 仍开放 B0：BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）

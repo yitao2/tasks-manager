@@ -19,17 +19,17 @@
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
-- **唯一开发主线：** `main`。本次开始前 HEAD 为 `5f920d7e0cc6441c752810bcffafc176a54dc295`；后续文档/测试提交已直接整合到 main，仓库仅保留 main 分支；所有新增工作继续直接整合到 main，不长期堆积功能分支。
+- **唯一开发主线：** `main`。当前 HEAD 为 `e881f28a3668ee545676a01b0a116d0171c716f7`；仓库仅保留 main 分支，仓库仅保留 main 分支；所有新增工作继续直接整合到 main，不长期堆积功能分支。
 - **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
-- **最近完整产品 Worker 证据：** Product Worker #51969079038 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success；覆盖正式 Worker Wasm build/Clippy、原生测试、依赖审计、Age + Wrangler 本地 D1 备份恢复、SSR/Chromium、账号/组织/Session/限流专项、migrations/ledger 和本地容量 smoke。Product Core #51969076044 同 SHA success。后续文档提交没有改变产品代码；仍需在下一次完整 Worker CI 中对当前 main HEAD 复验。
+- **最近完整产品 Worker 证据：** Product Worker #51976032205 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 完整 success，覆盖 Rustfmt、Wasm build/Clippy、原生测试、Rust/npm audit、Age + Wrangler 本地 D1 备份恢复、两端 SQLite integrity/foreign_key、15 类业务快照、10 项业务不变量、Topcoat build、SSR/Chromium、账号/组织/Session/限流专项和 migrations/ledger。Product Core #51969076044、Product Worker #51969079038、Auth Benchmark #51969081825 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 也均 success。当前 main 的新增文档静态校验由 Product Worker #51976864946 对 HEAD `e881f28a3668ee545676a01b0a116d0171c716f7` 执行中；产品代码未因这些文档/CI 变更改变。
 - **已通过的近期增量验收：** 账号终态归档 Chromium 旅程 #51916148729；统计 CSV/JSON 一致性 #51947711299 与百分比容差 #51948408552；登录限流 D1 Batch cleanup/reservation 故障注入 #51950036349；PBKDF2 格式解析与 `/setup` 匿名页 #51952667299；管理员角色/Team 表单约束 #51954507518；OriginPolicy 默认无来源头请求认证/RBAC 边界 #51956259000。以上均为本地隔离 D1/合成身份验收，不代表生产认证。
 - **Session Cookie 验收边界：** `identity_repository.rs` 已实现 `clear_failed_session_cookie()`，在 Session start 后遇到无效期限、D1 Session/audit 持久化失败时调用 `topcoat::session::stop()`；现有 Chromium E2E 证明的是正常 logout 清 Cookie 与即时撤销。签发失败后的 Cookie 清理尚无真实 Worker Runtime 故障注入证据，不能标记为通过。真实登录路由目前先被 `WorkerKdfGate` 阻断，不允许用合成 Session 或测试专用生产旁路冒充真实登录。
-- **灾备本地验收：** Product Worker #51939514837 已通过真实 Age 加密/解密、独立 Wrangler local D1 store 恢复、两端 SQLite `integrity_check` / `foreign_key_check`、15 类业务关系快照一致性、篡改密文与错误 identity 拒绝。新增 10 项业务不变量（任务/项目 Team Scope、有效成员关系、通知事件引用、Session auth_version、汇报历史、进度事实、Scope 角色成员关系）已由 Product Worker #51976032205 的真实 Age + Wrangler local D1 步骤通过；整轮 Worker 后续步骤仍在执行。外部异地介质、生产 Time Travel、远程恢复和真实 RPO/RTO 未验收。
+- **灾备本地验收：** Product Worker #51939514837 已通过真实 Age 加密/解密、独立 Wrangler local D1 store 恢复、两端 SQLite `integrity_check` / `foreign_key_check`、15 类业务关系快照一致性、篡改密文与错误 identity 拒绝。新增 10 项业务不变量（任务/项目 Team Scope、有效成员关系、通知事件引用、Session auth_version、汇报历史、进度事实、Scope 角色成员关系）已由 Product Worker #51976032205 的真实 Age + Wrangler local D1 步骤及整轮 Worker success 通过。外部异地介质、生产 Time Travel、远程恢复和真实 RPO/RTO 未验收。
 - **M5 文档状态：** 管理员手册、员工快速上手、FAQ/事故 Runbook 均仍是验收草稿。现有文档可用于本地验收准备，但未经过生产环境或真实员工事故演练；不得改称正式操作手册。需继续核对页面行为、角色权限、命令可复现性、故障恢复检查和文档状态/证据链接。
 - **当前无授权依赖的执行队列：**
   1. 补 Session 签发后 D1 Batch 失败时 Cookie 清理的可测试边界；先评估不绕过 KDF Gate 的 Worker Runtime 注入方式，无法安全触达真实登录路径时，增加明确的应用层/适配器契约测试并保留 Runtime 项为未验收。
   2. 继续增强恢复后统计结果的独立复算：10 项关系/状态不变量已通过；下一步用独立 fixture 计算任务完成、逾期、阻塞龄和通知/审计关联预期值，与恢复库查询结果比较。
-  3. 校准管理员/员工/FAQ Runbook 的当前状态、命令、路径、角色限制和验收证据；逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
+  3. 校准管理员/员工/FAQ Runbook 的当前状态、命令、路径、角色限制和验收证据；核心文档链接/code fence 校验脚本已加入 main，等待 Product Worker #51976864946 完整复验。逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
   4. 复核统计真实业务数据人工复算准备项，明确输入数据、公式、预期结果和审计方式；合成 CSV/JSON 一致性不能替代业务口径人工复算。
   5. 每次产品代码变更后运行对应 Rustfmt/Core/Worker 全量检查；每项功能的测试状态同步进入开发计划和验收台账。
 - **独立授权门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发测量及算法审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量）、BLK-031（生产 Time Travel/异地备份/恢复）、生产部署/公网开放和员工 UAT 均不得自动执行。需要用户对明确目标、环境和动作进行单次授权；在此之前继续完成所有不依赖授权的本地工作。

@@ -2,8 +2,8 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 唯一主线：`main`。本次执行开始时 HEAD 为 `5f920d7e0cc6441c752810bcffafc176a54dc295`；仅保留 main 分支。
-- 最新产品代码验收基线：Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success；Auth Benchmark #51969081825 同 SHA success。其后提交是计划/执行台账文档校准，不改变产品代码；下一次 Worker 全量 CI 必须对当前 main HEAD 再验证。
+- 唯一主线：`main`。当前 HEAD：`e881f28a3668ee545676a01b0a116d0171c716f7`；仅保留 main 分支。
+- 最新完整产品 Worker 验收：Product Worker #51976032205 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 完整 success；包含 10 项恢复业务不变量、Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、Wasm/Clippy/native tests、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger。Product Core #51969076044、Product Worker #51969079038、Auth Benchmark #51969081825 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。新增文档静态校验脚本已加入 main，Product Worker #51976864946 对当前 HEAD `e881f28a3668ee545676a01b0a116d0171c716f7` 正在验收。
 - PBKDF2 Web Crypto 本地 Runtime 固定向量逐字节比较已通过。该项仅关闭输出正确性，不等于 Workers Free CPU/内存/并发性能测量、算法审批或生产 KDF 通过；WorkerKdfGate 保持 fail closed。
 - Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；Session 签发后持久化失败时的 Cookie 清理实现存在，但尚无真实 Worker Runtime 故障注入证据。登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
 - 本地灾备：Age + Wrangler 独立 local D1 恢复、源/恢复 SQLite integrity_check、foreign_key_check、15 类关系快照比对由 #51939514837 通过；新增 10 项恢复业务不变量由 #51976032205 的 Age/Wrangler 步骤通过。生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
@@ -56,3 +56,13 @@
 - `test-backup-d1-wrangler-age.sh` 在原有真实 Age + Wrangler local D1 往返、SQLite integrity_check、foreign_key_check 和 15 类关系快照基础上，新增 10 项独立业务不变量；分别在源库和恢复库直接只读 SQLite 核对。覆盖任务/项目 Team Scope、负责人/进展作者/事件操作者有效成员关系、通知事件引用、Session auth_version、汇报关系、进度更新/事件一致性、Team/Project 角色成员关系。
 - Product Worker [#51976032205](https://github.com/yitao2/tasks-manager/actions/runs/51976032205) 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 的真实 Age + Wrangler local D1 备份恢复步骤已 success；Age/restore mock、Rustfmt、Wasm build、Wasm Clippy、Worker native tests、Rust/npm audit 及 Topcoat build 正在按完整工作流执行。整轮 Worker 未最终 success 前不宣称本轮完整验收关闭。
 - Session 签发失败 Cookie 清理仍未有真实 Worker Runtime 故障注入证据。现有正常登出 Chromium E2E 不等同于签发失败清理；真实登录仍受 KDF Gate 阻断，不允许新增生产绕过。
+
+
+## 2026-12-27 Product Worker #51976032205 完整验收关闭
+
+- Product Worker [#51976032205](https://github.com/yitao2/tasks-manager/actions/runs/51976032205) 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 完整 success；唯一 skipped 为 cargo-audit 安装步骤命中工具缓存，依赖审计步骤实际执行并通过。
+- 真实 Age + Wrangler local D1 源库/恢复库均通过 SQLite `integrity_check`、`foreign_key_check` 和 10 项 TeamWork 业务不变量；15 类业务关系 JSON 快照一致。日志明确输出 source D1 / restored D1 两端 10 项业务不变量全部通过。
+- Rustfmt、Worker Wasm build/Clippy、原生测试、Rust/npm 依赖审计、Age/Wrangler 备份恢复、Topcoat artifact、SSR/Chromium、组织生命周期、账号/Session D1 专项、fresh migrations 与 ledger 全部成功。
+- 此项只关闭本地灾备业务一致性自动核对子项，不解除生产 Time Travel、外部异地介质、远程恢复、RPO/RTO、真实 KDF、部署和员工 UAT 门禁。
+- 新增 `scripts/check-docs.py`，并接入 Product Worker CI 的核心文档本地链接/code fence 检查；当前 main SHA `e881f28a3668ee545676a01b0a116d0171c716f7` 对应 Product Worker #51976864946 正在复验。
+
