@@ -16,6 +16,7 @@
 | 单条 D1 SQL 最大执行时间 | 30 秒 | 不允许用长查询掩盖索引/查询设计问题 |
 | 单个 D1 数据库并发 | 单线程顺序处理 | 并发请求会排队；吞吐取决于 SQL 执行时间 |
 | Workers Free 每日请求数 | 100,000 | 所有 Worker 请求共享 |
+| Workers Logs Free | 0.5 GB/day ingestion，7 天保留 | 与其他 Observability 产品共享账户额度，需采样控制日志体积 |
 | Workers Free 单次 CPU 时间 | 10 ms | 密码 KDF 必须先验证算法成本与部署环境预算 |
 
 官方来源：
