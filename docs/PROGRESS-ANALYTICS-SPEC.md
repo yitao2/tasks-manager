@@ -270,7 +270,7 @@
 ### UI 与质量证据
 - `/reports` 支持 7/30/90 天和 day/week/month 选择；个人、团队、项目卡片展示时间摘要与趋势；提供三种时间统计 CSV 下载。
 - Product Core #51763860525 对产品代码 SHA `fcf11d5` 全量通过，包含 Rustfmt、Rust tests、Clippy、依赖审计和 D1 analytics SQL 检查。
-- Product Worker #51763862915 对同一 SHA 尚未最终完成；当前最后观测为 Worker artifact build 仍在执行。浏览器/SSR/完整 Worker 验收状态以该 Run 最终结论为准。
+- Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 已全量 success，覆盖风险统计、阻塞原因/龄 JSON、CSV、报表 Chromium、D1 migrations、SSR 与相关任务/权限 smoke。
 
 ### 尚未完成的 Spec 项
 - 逾期天数/逾期龄分布、临近截止风险分布和提醒策略。
