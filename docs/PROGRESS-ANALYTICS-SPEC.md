@@ -170,6 +170,7 @@
 - 所有查询都要带授权 scope；不能先读取全公司事件再在应用层过滤。
 - 第一版先用 D1 SQL 聚合，不创建快照表或后台统计任务；实际查询瓶颈出现后再考虑缓存/快照。
 - Cloudflare D1 Free 有每日 rows_read/rows_written 限额，且单个数据库单线程执行；性能验收必须记录 D1 meta.duration、meta.rows_read、meta.rows_written，不能只看 Worker 响应时间。当前限额与容量矩阵见 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md`。
+- metrics、trend、blocked reasons、blocked events 四条只读查询已合并为一次 D1 `batch()`，每个统计 API 的 D1 invocation query 从 4 次降为 1 次；结果按 batch statement 顺序解析，并保留每条 statement 的 D1 meta。
 
 ## 9. 独立测试验收
 
