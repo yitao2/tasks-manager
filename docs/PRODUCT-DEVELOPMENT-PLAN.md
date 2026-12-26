@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **产品主线：** 唯一交付主线为 `main`。最新全量 Worker 验收对应 main SHA：`e9cacb6d6d3ec15beb86d7ec1ace9af290979711`；Product Worker #51927043595 对该 SHA 47/47 步骤全部成功。所有 Rust 变更由 Product Core/Worker CI 执行 Rustfmt、tests、Clippy 和依赖审计。
+- **产品主线：** 唯一交付主线为 `main`。当前 HEAD：`12bede1c5da55fa2bb52559d78482b49dc7d5482`。上一完整验收 SHA `e9cacb6d6d3ec15beb86d7ec1ace9af290979711` 的 Product Worker #51927043595 为 47/47 success；当前 HEAD 的 Product Worker #51928778330 已触发、等待执行，覆盖新增的统计 CSV 越权拒绝不写审计及统计部分失败 Chromium 故障注入。所有 Rust 变更仍由 Product Core/Worker CI 执行 Rustfmt、tests、Clippy 和依赖审计。
 - **统计业务口径：** Asia/Shanghai、上海自然日、周一起始、默认 30 天、7/30/90 快捷、365 天最大跨度、左闭右开区间保持冻结。个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、首次/重复完成、按时完成、阻塞时长、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。
 - **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
 - **任务列表索引：** migration 0028 新增 `idx_tasks_active_updated_id`，覆盖未归档任务的全局 `updated_at DESC, id DESC` 排序。EXPLAIN 回归确认使用该索引且不再建立临时排序。
