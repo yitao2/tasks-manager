@@ -139,7 +139,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 3. 已阻塞的团队任务由主管转为 InProgress，验证 `task.unblocked`。
 4. 验证最终自主任务仍为 Done、progress=100、version=6；团队任务解除阻塞后版本和状态同步更新。
 
-当前 smoke 已由 Worker Run #51875602489 全量通过；新增的 blocked/unblocked 配对断言将在下一轮 Worker Run 中单独验收。不得将测试代码提交等同于测试结果。
+当前 smoke 已由 Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 全量通过；新增真实业务链路 `blocked → unblocked → blocked → unblocked` 多段区间断言，按 `(created_at,id)` 检查事件序列必须严格交替、两段均成功配对，Product Worker Run [#51877997112](https://github.com/yitao2/tasks-manager/actions/runs/51877997112) 待验收。不得将测试代码提交等同于测试结果。
 
 
 ## 2026-12-25 最新 CI 结果：真实事件 smoke 已纳入待执行验收
