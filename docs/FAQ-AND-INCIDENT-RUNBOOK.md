@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 2026-12-26 Product Worker #51931656713、#51932910376、#51933737120 均全量成功，覆盖统计窗口/Scope/CSV 拒绝、管理员账号创建 KDF fail-closed 浏览器旅程等。Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功（46/47 success、0 failure、1 cache-hit skipped），并通过真实 Age + Wrangler 本地 D1 备份恢复、源/恢复库 SQLite 完整性和外键检查、15 类关系快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migration ledger。Session 签发竞态 SQL 回归已由 Product Core #51947534636 通过；统计 CSV/JSON 汇总一致性浏览器断言已由 Product Worker #51947711299 完整通过。百分比两位小数容差修订由最新 Worker #51948408552 复验中。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
+> 2026-12-26 Product Worker #51931656713、#51932910376、#51933737120 均全量成功，覆盖统计窗口/Scope/CSV 拒绝、管理员账号创建 KDF fail-closed 浏览器旅程等。Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功（46/47 success、0 failure、1 cache-hit skipped），并通过真实 Age + Wrangler 本地 D1 备份恢复、源/恢复库 SQLite 完整性和外键检查、15 类关系快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migration ledger。Session 签发竞态 SQL 回归已由 Product Core #51947534636 通过；统计 CSV/JSON 汇总一致性浏览器断言已由 Product Worker #51947711299 完整通过。百分比两位小数容差修订已由 Product Worker #51948408552 完整通过（46/47 success、0 failure、1 cache-hit skipped）。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
 
 ## 1. 适用范围与安全原则
 
@@ -252,3 +252,5 @@
 ## 2026-12-26 统计导出验收补充
 
 Product Worker #51947711299 完整成功，个人/团队/项目 CSV summary 与 JSON summary 一致性断言通过。该项只证明本地隔离合成数据的接口输出一致，不证明真实公司数据的业务计算正确。
+
+- Product Worker #51948408552 已通过 CSV 百分比两位小数容差复验；本地隔离环境的 CSV/JSON 一致性自动检查关闭。
