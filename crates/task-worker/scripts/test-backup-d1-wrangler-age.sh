@@ -449,25 +449,25 @@ try:
         "task_progress_update_mismatches": """
             SELECT COUNT(*) FROM tasks AS task
             WHERE task.id = 401
-              AND task.progress != (
+              AND task.progress != COALESCE((
                   SELECT update_row.progress_after
                   FROM task_updates AS update_row
                   WHERE update_row.task_id = task.id
                   ORDER BY update_row.created_at DESC, update_row.id DESC
                   LIMIT 1
-              )
+              ), -1)
         """,
         "task_progress_event_mismatches": """
             SELECT COUNT(*) FROM tasks AS task
             WHERE task.id = 401
-              AND task.progress != CAST((
+              AND task.progress != COALESCE(CAST((
                   SELECT event.new_value
                   FROM task_events AS event
                   WHERE event.task_id = task.id
                     AND event.event_type = 'task.progress_updated'
                   ORDER BY event.created_at DESC, event.id DESC
                   LIMIT 1
-              ) AS INTEGER)
+              ) AS INTEGER), -1)
         """,
         "role_scope_missing_active_membership": """
             SELECT COUNT(*) FROM user_roles AS role
