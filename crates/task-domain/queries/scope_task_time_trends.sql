@@ -131,7 +131,7 @@ event_local_days AS (
     SELECT
         event.event_type,
         date(event.created_at / 1000, 'unixepoch', '+8 hours') AS local_day
-    FROM task_events event
+    FROM task_events event INDEXED BY idx_task_events_created_task_type
     JOIN visible_tasks visible ON visible.id = event.task_id
     WHERE event.created_at >= ?4
       AND event.created_at < ?5
