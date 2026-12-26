@@ -32,7 +32,7 @@
 3. 高频事件查询必须命中索引。当前时间范围统计使用 `idx_task_events_created_task_type`；任务时间线/最新阻塞状态使用 `idx_task_events_task_created_id`；最新进展原因使用 `idx_task_updates_task_created_id`。
 4. 统计页面应避免每个卡片单独请求；一个统计 API 返回 summary、trend、blocked reason breakdown，CSV 复用同一查询结果。
 5. 同一统计 API 内的 metrics、trend、blocked reasons、blocked events 应优先使用 D1 `batch()` 合并为一次 Worker→D1 调用；Free 每次 Worker invocation 默认最多 1,000 次 D1 query，而一个 batch 计为一次。
-6. D1 是单线程执行模型。不能仅以 Worker 并发能力推断数据库吞吐；必须测量 SQL duration、rows_read、队列等待和端到端 p95。
+6. D1 是单线程执行模型。不能仅以 Worker 并发能力推断数据库吞吐；必须测量 SQL duration、rows_read、队列等待和端到端 p95。 Cloudflare 给出的粗略上限示例是 SQL 平均 1 ms 约 1,000 queries/s，100 ms 约 10 queries/s，实际还要扣除请求开销与排队。
 7. 7 天 Time Travel 只用于短期误操作恢复；长期备份必须写入独立 R2/外部介质并验证恢复。
 
 ## 3. 必须采集的运行指标
