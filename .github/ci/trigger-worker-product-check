@@ -268,3 +268,6 @@ source: this-main-commit
 
 organization-resource-lifecycle-member-id-assertions: use the actual OrganizationMemberView id field in Chromium checks
 source: this-main-commit
+
+organization-resource-lifecycle-select-wait: wait for dynamic manager/leader options through selectOption
+source: this-main-commit
