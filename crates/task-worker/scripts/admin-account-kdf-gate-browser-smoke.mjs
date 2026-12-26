@@ -58,8 +58,12 @@ try {
   assert.equal(body.user_id, null, "失败响应不得返回账号 ID");
   assert.equal(body.initial_password, null, "失败响应不得返回一次性初始密码");
 
+  await page.waitForFunction(() =>
+    document.querySelector("#account-create-message")?.textContent?.includes(
+      "生产密码 KDF 尚未完成 Workers Free 资源验收，账号凭据操作保持关闭。",
+    ) === true,
+  );
   const message = page.locator("#account-create-message");
-  await message.waitFor({ state: "visible" });
   assert.match(
     await message.textContent(),
     /生产密码 KDF 尚未完成 Workers Free 资源验收，账号凭据操作保持关闭。/,
