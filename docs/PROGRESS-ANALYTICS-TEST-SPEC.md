@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：业务时区/趋势窗口、migration 0025–0027、阻塞区间投影、窗口裁剪及 30/365 天容量 profile 已通过 Core；迁移 0027 后 100 用户混合负载曾出现一次 HTTP 500，当前 Worker 复验中；隔离远程 D1 容量证据仍待单次授权
+> 状态：业务时区/趋势窗口、migration 0025–0028、阻塞区间投影、窗口裁剪、30/365 天容量 profile、dense/sparse task-list EXPLAIN、20/50/100 用户本地 Worker 容量及四组 D1 meta 汇总均已通过；远程 D1 容量证据仍需 BLK-005 单次授权
 > 依据：`docs/PROGRESS-ANALYTICS-SPEC.md`
 
 ## 1. 数据集
@@ -228,3 +228,12 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - Sparse-user（仅一条、位于最旧端）P95：0.46/2.75/9.79/2.83 ms，返回 1 行。
 - EXPLAIN 均使用 `idx_tasks_active_updated_id`，没有 `USE TEMP B-TREE FOR ORDER BY`。
 - 25k sparse-user 本地 P95 约 9.79 ms，暂不新增额外索引；Worker D1 meta 汇总待 Run #51901782190 完成。
+
+
+## 2026-12-26 Worker 全量验收：生命周期事件、容量与 D1 meta 关闭
+
+- Product Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 对 SHA `3a0f665da27c240a5a4cad2379d6e3697bc435cc` 全量 success（47/47 步骤）。
+- 本地 20/50/100 用户各 3 轮，每个用户顺序执行 Session、个人统计、个人时间统计、任务列表、通知未读数和进度写入。100 用户每轮 600 请求全部通过；第三轮 P95：task-list 2507.0ms、progress-write 2146.8ms、personal temporal analytics 2033.1ms。只代表 Wrangler/Miniflare local D1 合成负载。
+- D1 meta 四组：list n=515 / duration P95 1ms / rows_read P95 184 / rows_written P95 0；progress_update_task n=513 / 0ms / 1 / 4；progress_insert_update n=513 / 0ms / 2 / 4；progress_insert_event n=513 / 1ms / 11 / 9。
+- Worker API 真实事件链路通过：自主任务首次完成、重新打开、重复完成；另一任务 blocked→unblocked→blocked→unblocked，两段严格配对；最终状态、progress=100、version=6 断言通过。此项不是 SQL fixture。
+- 历史记录中 Run #51805349360、#51901782190 等“仍在执行/待复验”状态均为当时快照；本节结果覆盖本轮容量与 D1 meta 测试，不改变远程 D1、生产 KDF、生产灾备和 UAT 门禁。

@@ -995,3 +995,12 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - sparse-user 场景只存在一条可见任务且位于索引尾端；25k tasks profile P95 9.79 ms，返回 1 行，使用活跃任务排序索引且无临时排序。
 - 当前不新增 assignee/creator 索引，等待 Worker D1 meta 与 BLK-005 远程 D1 证据后再决定。
 - D1 meta 汇总器已接入 Worker smoke，Run #51901782190 正在验收；其失败时必须保留日志并修复，不得跳过元数据断言。
+
+
+## 2026-12-26 本地容量、D1 元数据与 Worker 验收状态校准
+
+- Product Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 对 SHA `3a0f665da27c240a5a4cad2379d6e3697bc435cc` 全量 success（47/47 步骤）。20/50/100 用户 × 3 轮 × 5 只读 API + 1 进度写 API 均通过；每用户顺序请求，100 用户每轮 600 请求全部成功。
+- D1 元数据汇总器四组完整输出：list n=515、duration P95 1ms、rows_read P95 184；progress_update_task n=513、0ms/1/4；progress_insert_update n=513、0ms/2/4；progress_insert_event n=513、1ms/11/9（duration P95 / rows_read P95 / rows_written P95）。这只证明本地 Wrangler D1 观测链路可用。
+- `ui-smoke.sh` 的真实任务生命周期 API + D1 断言通过：首次完成、重新打开、再次完成，以及两段 blocked/unblocked 严格配对和最终状态/版本核对。
+- 之前 #51901782190 的 600 HTTP 同时并发模型失败，已通过修正为用户间并发、单用户内顺序请求后由 #51905962967 全量复验关闭。并未降低用户数或删除断言。
+- **仍开放的真正阻塞：** BLK-005 远程 D1 容量测量需一次性明确授权；BLK-001/013 Workers Free KDF CPU/内存/并发测量和算法审批；BLK-004 真实凭据认证闭环依赖 KDF；BLK-031 生产 Time Travel/异地密文/恢复演练与部署授权。上述事项不阻塞本地工作。

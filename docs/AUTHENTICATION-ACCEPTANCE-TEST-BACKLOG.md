@@ -262,3 +262,11 @@
 - Product Core 同时通过 AccountCreationService 无效输入在凭据签发前拒绝、仓储错误 `InvalidInput -> InvalidIdentifier` 映射及 Bootstrap 无效输入不读取数据库/不签发凭据等应用层回归。
 - Worker Step 24 再次通过 Bootstrap HMAC、可信登录来源、动态 401/403 no-store/六项安全响应头、8 KiB BodyLimit、限流 Secret 缺失/过短 fail-closed HTTP 矩阵；后续账号/组织/Session D1 专项、fresh migrations 和 ledger 通过。
 - 该结果只证明本地 Worker / 合成数据 / CI 代码验收；真实 Workers Free KDF CPU/内存/并发、生产凭据操作、远程 D1、生产灾备和部署/公网发布仍未完成。
+
+
+## 2026-12-26 当前 Worker 认证安全矩阵复验通过
+
+- Product Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 对 SHA `3a0f665da27c240a5a4cad2379d6e3697bc435cc` 全量成功（47/47 步骤）。其中 Step 25 的 Topcoat SSR/Chromium smoke 覆盖 Bootstrap HMAC、可信登录来源、动态 401/403 no-store、安全响应头、8 KiB BodyLimit、缺失/过短 `AUTH_RATE_LIMIT_HMAC_KEY` fail-closed HTTP 矩阵、真实浏览器 Session E2E 和 20/50/100 用户本地负载。
+- 缺失/过短限流 Secret 均返回 fail-closed 结果；不签发 Session Cookie、不泄露凭据/Secret，也不修改限流摘要桶。该测试证明安全失败行为，不证明真实密码登录可用。
+- 组织成员/代理授权生命周期、账号创建 Batch、Bootstrap 并发与回滚、登录限流并发、凭据查询、管理员账号资料审计、密码改密审计、账号状态权限、终态归档 D1 Batch、Session 签发审计和管理员详情权限复验均在后续 D1 专项步骤通过。
+- 仍未关闭：Workers Free 真实 KDF CPU/内存/并发与算法审批、真实密码验证及凭据签发、首次/强制改密完整浏览器旅程、管理员重置和账号创建真实凭据交付。WorkerKdfGate 继续 fail closed；不得把安全矩阵通过写成真实登录可用。

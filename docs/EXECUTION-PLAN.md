@@ -1961,3 +1961,12 @@ Commit message：
 - Run [#51901782190](https://github.com/yitao2/tasks-manager/actions/runs/51901782190) 在 100 用户第 3 轮的 task-list/progress-write 路径出现 200/600 个请求失败，响应为 Miniflare `Network connection lost`；前置 Rust/Wasm/依赖/备份步骤通过。
 - 将负载生成器调整为 100 个用户并发，每个用户依次执行 5 个只读 API 与 1 个写 API，三轮重复；该模型更贴近用户级并发，不再让每位用户同时发起 6 个请求。仍保留 20/50/100 三档及所有 API 断言。
 - 新 Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 正在全量复验。未通过前，不关闭 M4 容量 Smoke；通过后只记录为本地用户级并发证据。
+
+
+## 2026-12-26 当前执行队列：本地容量与 D1 观测验收完成
+
+- Product Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 对 SHA `3a0f665da27c240a5a4cad2379d6e3697bc435cc` 全量通过，47/47 步骤成功。Rustfmt、Wasm/Clippy、原生测试、cargo-audit、npm audit、Age + Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、组织/账号/Session/限流专项、28 项 fresh migrations 和 ledger 全部通过。
+- 容量 Smoke 已关闭：20/50/100 用户各 3 轮，每用户顺序执行 5 个只读 API 和 1 个进度写 API；每轮所有请求成功。100 用户第三轮 task-list P95 2507.0ms、progress-write P95 2146.8ms、personal temporal analytics P95 2033.1ms。
+- D1 meta 已实际采集四组；list duration P95 1ms/rows_read P95 184；progress_update_task 0ms/1/4；progress_insert_update 0ms/2/4；progress_insert_event 1ms/11/9（duration/rows_read/rows_written）。仅作为 local D1 观测，不能替代远程 D1 真实负载。
+- 任务生命周期真实 API 事件、首次/重复完成、重新打开、阻塞/解除阻塞事件顺序、最终状态版本断言均随 Worker smoke 通过。npm lockfile 持久化 Run #51906659824 success，锁文件已存在 main。
+- 下一执行批次：A. 检查统计趋势/风险/阻塞龄业务事件和真实 UI 覆盖是否与 WBS 一致；B. 继续账号归档/恢复、组织资源生命周期和 RBAC 浏览器端回归；C. 完善备份管理与生产/异地恢复的本地可重复演练；D. 清理过期状态快照和手册；E. 保持 KDF、远程 D1、生产部署/公网与员工 UAT 授权门禁。非授权工作持续执行，不等待用户逐项确认。
