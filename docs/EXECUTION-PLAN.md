@@ -1846,3 +1846,11 @@ Commit message：
 - 复核真实业务写入路径：协作者通过 `/api/tasks/status` 将任务转为 `blocked`，主管再通过同一真实 Worker API 转为 `in_progress`；同一 task_id 的 `task.blocked` 与 `task.unblocked` 已存在于 D1 smoke 路径。当前补充严格断言：两事件计数各为 1，且按 `(created_at,id)` 顺序 unblocked 晚于 blocked。
 - 新增事件配对断言代码：`f7ff137d4f686c42406bf7ad13c7899e3c32a63f`；Product Worker Run [#51877525778](https://github.com/yitao2/tasks-manager/actions/runs/51877525778) 正在验收，成功后关闭该集成测试项。
 - D1 容量仍按 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md` 三档数据集执行。Core EXPLAIN/索引回归已通过；SQLite 本地合成数据耗时只能作为基线，Cloudflare D1 `rows_read`/`duration`/并发队列仍需隔离远程 D1 证据，不能以本地结果代替。
+
+
+## 2026-12-26 持续执行记录：真实阻塞多区间配对回归
+
+- 真实 Worker API smoke 从单次 blocked→unblocked 扩展为同一任务连续两段：`blocked → unblocked → blocked → unblocked`。
+- D1 最终快照断言 task.blocked=2、task.unblocked=2，并使用 `LAG(event_type) OVER (ORDER BY created_at,id)` 验证每条 unblocked 紧邻前一条 blocked；同时校验事件序列严格交替、任务最终版本为 8 且状态回到 in_progress。
+- 本轮事件测试代码：`67483b77889fe8877b0de8f9c220e417738a8cb7`；Product Worker Run [#51877997112](https://github.com/yitao2/tasks-manager/actions/runs/51877997112) 正在执行，Rustfmt、Wasm build、Clippy 已通过，当前执行 cargo-audit。
+- 本轮使用 Python SQLite 独立验证 LAG 配对 SQL：两段正确序列得到 pair_count=2，事件顺序字符串为 `task.blocked,task.unblocked,task.blocked,task.unblocked`；这只验证断言 SQL 语义，不替代 Worker D1 集成 Run。
