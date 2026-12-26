@@ -1965,6 +1965,22 @@ NODE
 
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$(cat "$state_dir/smoke-empty-scope.token")"
+denied_scope_export_audits="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_id = 950000001 AND action = 'audit.exported' AND target_type IN ('team', 'project') AND target_id IN ('910000201', '910000203')" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(String(rows[0]?.count ?? -1));
+    });
+  ')"
+if [[ "$denied_scope_export_audits" != "0" ]]; then
+  echo "Denied team/project CSV requests must not create audit.exported records." >&2
+  exit 1
+fi
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
 # 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。
 archive_target_session_token="$(cat "$state_dir/smoke-archive-target.token")"
