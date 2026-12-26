@@ -458,7 +458,7 @@ try {
     await page.unroute(isFailedProjectProgressRequest);
   }
 
-  // 空项目统计是有效空状态，不应被误报为服务失败；同一项目时间统计仍须展示。
+  // 防御性兼容：成功响应的可选 summary 缺失时，不应被误报为服务失败；同一项目时间统计仍须展示。
   if (reportScopeIds.project != null) {
     const emptyProjectProgressPath = `/api/projects/${reportScopeIds.project}/analytics/progress`;
     const isEmptyProjectProgressRequest = (url) => url.pathname === emptyProjectProgressPath;
