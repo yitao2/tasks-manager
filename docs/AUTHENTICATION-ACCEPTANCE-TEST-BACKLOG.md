@@ -312,3 +312,10 @@
 - 当前 SHA 的 Chromium/HTTP smoke 已复验 Bootstrap HMAC、可信登录来源、账号归档端点认证、动态 no-store/安全头、8 KiB 身份路由 BodyLimit、缺失/过短 `AUTH_RATE_LIMIT_HMAC_KEY` fail-closed、登出清 Cookie 与 Session 即时撤销。
 - 应用层未知账号 dummy KDF 和通用认证失败语义已有单测；Worker 登录 HTTP 当前因 `WorkerKdfGate` fail closed 返回 503 是预期安全状态，不应把它误判为真实密码登录成功或失败。
 - 仍未关闭：Workers Free 真实 KDF CPU/内存/并发测量、算法审批、真实凭据验证/签发、首次/强制改密真实浏览器旅程和员工账号凭据交付。以上属于发布门禁，不能用本地模拟 Session 或合成密码绕过。
+
+## 2026-12-26 管理员账号创建 KDF fail-closed 浏览器交互回归（待 Worker #51932910376）
+
+- 新增 `admin-account-kdf-gate-browser-smoke.mjs`，使用本地合成管理员 Session 打开 `/admin/users`，通过真实 Chromium 表单提交创建普通成员账号。
+- 预期 POST `/api/admin/users` 返回 503 `password_kdf_unavailable`；页面展示清晰的 KDF 门禁提示，恢复提交按钮，不展示一次性凭据，不产生未处理 JavaScript 异常。
+- `ui-smoke.sh` 随后查询隔离 D1，断言该测试用户名的 users 行数仍为 0，防止凭据不可用时写入半成品账号。
+- 该用例只验证安全门禁关闭时的 UI/事务失败行为，不执行真实 KDF、不创建账号、不解除生产认证门禁；等待 Product Worker #51932910376 完整验收。
