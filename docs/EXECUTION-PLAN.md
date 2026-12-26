@@ -1785,3 +1785,13 @@ Commit message：
 - Product Core Run [#51805349342](https://github.com/yitao2/tasks-manager/actions/runs/51805349342)：success。覆盖当前主线 Rustfmt、Core tests、Clippy 与相关检查。
 - Product Worker Run [#51805349360](https://github.com/yitao2/tasks-manager/actions/runs/51805349360)：仍在执行；最后观测停在 `Install cargo-audit`，尚未进入新增生命周期 API/D1 smoke。不得提前标记 Worker 通过。
 - 上一完整 Worker 通过证据 Run [#51765470186](https://github.com/yitao2/tasks-manager/actions/runs/51765470186) 对 SHA `37234b2` 有效，但不覆盖本轮新增的生命周期测试。
+
+
+## 2026-12-26 持续执行记录：任务生命周期通知验收关闭与下一批统计质量工作
+
+- **当前主线：** `main`；本记录提交前 HEAD 为 `c3392b5e6fb54fb8a48a062393d7ac7228833f2e`。
+- **通知 smoke 修复：** `d9d94b5` 将自主创建通知与后续操作者触发通知分开统计，修复了测试将任务生命周期总通知数误判为零的问题；业务通知触发器和生产 API 未被关闭或放宽。
+- **Worker 最终证据：** Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 对精确 SHA `9b6b61c4d77ef73bcfdd31892cc5fc2f195e5a6d` 全量成功。Rustfmt、Wasm build、Clippy、Worker 原生单测、依赖审计、备份恢复、SSR/Chromium、真实任务生命周期与通知 D1 断言、账号/权限/Session/统计专项、fresh D1 migrations 和 ledger 全部通过。
+- **状态纠正：** 本文前面关于 #51763862915、#51805349360、#51865717183“仍在执行/待最终结果”的记录均为历史观测；以本节及产品主计划最新状态为准。不得将旧 run 的部分状态覆盖本次成功证据。
+- **下一执行项：** 继续统计数据质量与查询性能：先为现有时间统计查询建立 SQLite EXPLAIN QUERY PLAN 基线，确认实际使用索引；根据证据决定是否增加最小必要 D1 索引；再补充风险分布与阻塞异常边界测试。阈值未在产品 Spec 冻结前，不把任意阈值硬编码为员工风险等级。
+- **持续并行：** 复核 AUTH/ORG/TASK 测试台账、M5 备份恢复/运维文档和隔离 UAT 准备。生产 KDF、远程 D1、Cloudflare 部署、公网入口、真实员工凭据和生产灾备仍受原授权门禁约束。
