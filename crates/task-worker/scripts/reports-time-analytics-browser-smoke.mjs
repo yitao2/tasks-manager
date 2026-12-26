@@ -7,6 +7,50 @@ assert.ok(sessionToken, "必须传入仅供本地 smoke 的管理员 Session Tok
 assert.ok(emptyScopeSessionToken, "必须传入无团队/项目范围的本地 smoke Session Token");
 assert.equal(new URL(baseUrl).hostname, "localhost", "统计浏览器 smoke 只能访问本地 Worker");
 
+const csvSummaryFields = [
+  "overdue_task_count",
+  "due_soon_task_count",
+  "overdue_1_3_days_count",
+  "overdue_4_7_days_count",
+  "overdue_8_14_days_count",
+  "overdue_15_30_days_count",
+  "overdue_31_plus_days_count",
+  "stale_task_count",
+  "blocked_under_1_day_count",
+  "blocked_1_3_days_count",
+  "blocked_4_7_days_count",
+  "blocked_8_14_days_count",
+  "blocked_15_plus_days_count",
+  "blocked_state_event_mismatch_count",
+  "created_task_count",
+  "first_completed_task_count",
+  "repeated_completed_task_count",
+  "on_time_eligible_count",
+  "on_time_completed_count",
+  "on_time_completion_percent",
+  "blocked_duration_ms",
+];
+
+function assertCsvSummaryMatchesJson(csvText, summary, scopeLabel) {
+  const lines = csvText.replace(/^\\uFEFF/, "").trimEnd().split(/\\r?\\n/);
+  const headers = lines[0]?.split(",") ?? [];
+  const summaryRow = lines
+    .slice(1)
+    .map((line) => line.split(","))
+    .find((row) => row[7] === "summary");
+  assert.ok(summaryRow, `${scopeLabel} CSV 必须包含 summary 行`);
+
+  for (const field of csvSummaryFields) {
+    const column = headers.indexOf(field);
+    assert.notEqual(column, -1, `${scopeLabel} CSV 必须包含 ${field}`);
+    const actual = summaryRow[column];
+    const expected = field === "on_time_completion_percent"
+      ? (summary[field] === null ? "" : Number(summary[field]).toFixed(2))
+      : String(summary[field]);
+    assert.equal(actual, expected, `${scopeLabel} CSV 的 ${field} 必须与 JSON summary 一致`);
+  }
+}
+
 const browser = await chromium.launch({
   headless: true,
   args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
@@ -129,6 +173,7 @@ try {
   );
   assert.ok(Array.isArray(initialBody.blocked_reason_breakdown),
     "个人统计必须返回阻塞原因分布");
+  assertCsvSummaryMatchesJson(personalCsvText, initialBody.summary, "个人");
   assert.ok(initialBody.blocked_reason_breakdown.every((item) =>
     typeof item.reason === "string" && Number.isSafeInteger(item.task_count) && item.task_count >= 0,
   ), "阻塞原因分布必须返回文本原因与非负任务数");
@@ -181,6 +226,7 @@ try {
     const body = await response.json();
     assert.equal(body.ok, true);
     assert.equal(body.window.span_days, 30);
+    assertCsvSummaryMatchesJson(teamCsv, body.summary, "团队");
     assert.ok(Number.isSafeInteger(body.summary.overdue_task_count));
     assert.ok(Number.isSafeInteger(body.summary.due_soon_task_count));
     assert.ok(Number.isSafeInteger(body.summary.overdue_31_plus_days_count));
@@ -230,6 +276,7 @@ try {
     const body = await response.json();
     assert.equal(body.ok, true);
     assert.equal(body.window.span_days, 30);
+    assertCsvSummaryMatchesJson(projectCsv, body.summary, "项目");
     assert.ok(Number.isSafeInteger(body.summary.overdue_task_count));
     assert.ok(Number.isSafeInteger(body.summary.due_soon_task_count));
     assert.ok(Number.isSafeInteger(body.summary.overdue_31_plus_days_count));
