@@ -7,12 +7,14 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一开发主线：`main`。本次校准提交前 HEAD 为 `0a9c61fe03ea31f3d78f7920b67f1d0193aed65c`。
-- 最新任务生命周期/通知验收：Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 对 SHA `9b6b61c4` 全量成功；自主创建任务通知断言已修复，真实 D1 生命周期与通知 smoke 已通过。
-- 新增统计 SQL 查询计划回归后，Product Core Run [#51871244964](https://github.com/yitao2/tasks-manager/actions/runs/51871244964) 与 Product Worker Run [#51871251477](https://github.com/yitao2/tasks-manager/actions/runs/51871251477) 正在执行；只有精确 SHA 的最终结果才能关闭本轮查询计划验收。
+- 当前唯一开发主线：`main`，当前 HEAD：`5e07093c5f2c1ab53408abe4393405a22b07667d`。
+- 最新任务生命周期/通知验收：Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量成功；自主创建任务通知断言修复已关闭。
+- 统计风险与性能回归：Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) success，Rustfmt、Rust tests、Clippy、Rust 依赖审计、SQLite analytics 和六条 EXPLAIN 索引回归通过。Product Worker Run [#51872135934](https://github.com/yitao2/tasks-manager/actions/runs/51872135934) 仍在依赖审计步骤，待 D1/SSR/Chromium/CSV 后续结果。
+- 本轮已实现临近截止 3 个上海自然日、逾期龄分桶、超过 7×24 小时未更新统计，以及 migration 0024 事件时间范围索引。当前新增 Worker 端到端验收未结束，不能提前关闭。
 - **已关闭产品决策：** BLK-016（Asia/Shanghai 与趋势窗口）、BLK-035（账号终态归档方案 A）、BLK-037（Session 固定 30 天绝对期限方案 B）。决策已冻结，剩余事项属于实现/测试验收，不需要再次向用户询问同一决策。
 - **仍开放的 B0/B1 门禁：** BLK-001/013（真实 Workers Free KDF CPU/内存/并发证据及算法审批）、BLK-004（生产凭据认证闭环受 KDF Gate 约束）、BLK-005（远程 D1/部署/公网入口逐次授权）、BLK-031（生产容量、Time Travel、外部备份介质和远程恢复证据）。
 - 以上门禁不阻塞本地代码、SQL、测试、文档、CI 和隔离环境准备；不得把“需要授权的远程动作”扩大解释为暂停其他产品工作。
+
 
 ## 使用规则
 
