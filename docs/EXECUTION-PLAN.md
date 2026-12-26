@@ -2,13 +2,13 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 唯一主线：`main`。当前 HEAD：`416b49f943ce45761f772b72a8fe8de666b030b5`；仅保留 main 分支。
-- 最新完整产品 Worker 验收：Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，含 Session Cookie 清理适配器测试；Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、10 项业务不变量、Wasm/Clippy、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger 全部通过。Product Core #51978741263 success；Auth Benchmark #51978746392 仍在执行。Product Worker #51976864946 完整 success，文档静态检查 14 份核心文档/60 个本地链接/code fence 全通过。
+- 唯一主线：`main`；仅保留 main 分支、无开放 PR。最新完整 Worker 验收 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3`（#519804）；最新 Core 测试 SHA `7f482582e25fba78d734c3ee83ca5731541e2c68`（#519811）。
+- 最新完整产品 Worker 验收：Product Worker #51980436988 对 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3` 完整 success，15 份核心文档/60 个本地链接/code fence 全部通过；此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，含 Session Cookie 清理适配器测试；Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、10 项业务不变量、Wasm/Clippy、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger 全部通过。Product Core #51978741263、#51979925456、#51981103018 success；Auth Benchmark #51978746392 success。Product Worker #51976864946 完整 success，文档静态检查 14 份核心文档/60 个本地链接/code fence 全通过。
 - PBKDF2 Web Crypto 本地 Runtime 固定向量逐字节比较已通过。该项仅关闭输出正确性，不等于 Workers Free CPU/内存/并发性能测量、算法审批或生产 KDF 通过；WorkerKdfGate 保持 fail closed。
 - Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；新增 Topcoat CookieJar 适配器级失败清理测试已由 Product Worker #51978743802 完整 success，40/40 原生测试通过，验证 token state/CookieJar/final Set-Cookie 均不保留未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
 - 本地灾备：Age + Wrangler 独立 local D1 恢复、源/恢复 SQLite integrity_check、foreign_key_check、15 类关系快照比对由 #51939514837 通过；新增 10 项恢复业务不变量由 #51976032205 的 Age/Wrangler 步骤通过。生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
 - 已通过的近期增量证据：账号终态归档 Chromium #51916148729；统计 CSV/JSON 一致性 #51947711299、百分比容差 #51948408552；登录限流 D1 Batch 故障注入 #51950036349；PBKDF2 格式解析与 /setup 匿名页 #51952667299；管理员账号角色/Team 表单 #51954507518；OriginPolicy 默认无来源头认证/RBAC #51956259000。
-- M5 管理员手册、员工快速上手和 FAQ/事故 Runbook 仍为验收草稿；文档内容需要对照当前 main、真实路由/权限与可复现脚本逐项校准。未部署、未完成真实认证前，不得转正式员工手册。
+- M5 管理员手册、员工快速上手和 FAQ/事故 Runbook 仍为验收草稿；15 份核心文档/60 个本地链接/code fence 静态校验通过，但真实路由/权限人工演练和员工 UAT 仍待授权。未部署、未完成真实认证前，不得转正式员工手册。
 
 ## 当前执行队列（持续推进）
 
