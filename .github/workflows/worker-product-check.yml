@@ -36,6 +36,8 @@ jobs:
         working-directory: crates/task-worker
     steps:
       - uses: actions/checkout@v4
+      - name: Validate core Markdown documentation
+        run: python3 ../../scripts/check-docs.py
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.98.1"

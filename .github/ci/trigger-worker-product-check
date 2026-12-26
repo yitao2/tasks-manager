@@ -247,3 +247,6 @@ source: 500a9168ad72342af65ad9d81721d672e712477e
 
 restore-business-invariants: validate task/team/project scope, assignee and author memberships, event/notification linkage, Session auth_version, manager history and task progress consistency on both source and restored D1 files
 source: this-main-commit
+
+docs-static-check: validate core manual/spec links and fenced Markdown code blocks
+source: this-main-commit
