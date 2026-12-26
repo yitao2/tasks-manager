@@ -220,3 +220,6 @@ source: 7dbf0a8540f9a550c4007a50eeb45c2f733814cc
 
 analytics-csv-json-summary-consistency: compare personal/team/project time analytics CSV summary rows against the same-scope JSON summary fields in Chromium Worker smoke
 source: ecd2680a5f0358d7119dba2b17baa9c8cf3f8964
+
+analytics-csv-json-summary-precision: rerun the full Worker/Chromium acceptance on current main after tightening CSV percentage comparison to two-decimal tolerance
+source: 24364de10b65b0beb7727a46523a2cc24b452574
