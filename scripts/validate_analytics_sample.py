@@ -321,6 +321,14 @@ def validate_dataset(root: Path) -> dict[str, int]:
         if identity in collaborator_keys:
             errors.append(f"task_collaborators.csv:{line}: duplicate task/user relation")
         collaborator_keys.add(identity)
+        task = tasks.get(row["task_key"])
+        if task is not None:
+            if membership_statuses.get((row["user_key"], "team", task["team_key"])) != "active":
+                errors.append(f"task_collaborators.csv:{line}: collaborator requires active Team membership")
+            if task["project_key"] and membership_statuses.get(
+                (row["user_key"], "project", task["project_key"])
+            ) != "active":
+                errors.append(f"task_collaborators.csv:{line}: Project task collaborator requires active Project membership")
 
     notification_keys: set[str] = set()
     for line, row in rows["notifications.csv"]:

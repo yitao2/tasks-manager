@@ -105,6 +105,15 @@ class AnalyticsSampleValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "UTC timestamp"):
             validate_dataset(self.root)
 
+    def test_collaborator_requires_active_team_and_project_membership(self):
+        self._write("scope_memberships.csv", [
+            "user_key", "scope_type", "scope_key", "membership_status", "grant_status", "permission_key",
+        ], [
+            ["usr_000000000001", "team", "team_000000000001", "active", "active", "task:read"],
+        ])
+        with self.assertRaisesRegex(ValidationError, "collaborator requires active Team membership"):
+            validate_dataset(self.root)
+
     def test_active_project_membership_requires_active_parent_team(self):
         self._write("scope_memberships.csv", [
             "user_key", "scope_type", "scope_key", "membership_status", "grant_status", "permission_key",

@@ -175,3 +175,6 @@ source: this-main-commit
 
 analytics-sample-validator: run Core unit tests for strict schema, pseudonym and reference validation
 source: this-main-commit
+
+analytics-sample-collaborator-scope: validate task collaborator membership invariants
+source: this-main-commit
