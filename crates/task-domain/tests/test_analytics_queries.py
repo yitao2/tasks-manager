@@ -570,6 +570,26 @@ class AnalyticsQueryTests(unittest.TestCase):
                     f"{query_name} must use the latest task event index: {plan}",
                 )
 
+    def test_blocked_event_history_uses_per_task_latest_event_index_seek(self):
+        now = 1_798_214_400_000
+        cases = [
+            ("personal_task_blocked_events.sql", (3, now - 30 * 86_400_000, now)),
+            ("scope_task_blocked_events.sql", (2, "team", 10, now - 30 * 86_400_000, now)),
+        ]
+        for query_name, params in cases:
+            with self.subTest(query=query_name):
+                plan = self.explain_query(query_name, params)
+                self.assertIn(
+                    "SEARCH candidate USING INDEX idx_task_events_task_created_id",
+                    plan,
+                    f"{query_name} must seek the latest blocked event per task: {plan}",
+                )
+                self.assertNotIn(
+                    "SCAN event USING INDEX idx_task_events_task_created_id",
+                    plan,
+                    f"{query_name} must not rank-scan all historical blocked events: {plan}",
+                )
+
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
         row = self.query("project_progress.sql", (2, 100)).fetchone()
         self.assertEqual(row, (100, "项目 A", 10, "团队 A", 4, 2, 0, 4, 270, 15000))
