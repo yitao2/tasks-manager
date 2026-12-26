@@ -256,3 +256,6 @@ source: this-main-commit
 
 session-cookie-cleanup-lock: rerun locked Worker Wasm build and native tests after dev-dependency lock correction
 source: this-main-commit
+
+real-data-recalculation-doc: validate the new anonymized analytics data and independent recalculation protocol
+source: this-main-commit
