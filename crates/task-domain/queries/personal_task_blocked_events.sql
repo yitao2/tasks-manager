@@ -1,6 +1,4 @@
--- Personal blocked intervals clipped to a Shanghai business window.
--- A synthetic task.blocked row at window start is returned when the latest prior event
--- says that a currently visible task was already blocked at the start boundary.
+-- Personal blocked intervals are read from the transactionally maintained interval projection.
 -- Bind: ?1 actor_id, ?2 window_start_utc_ms, ?3 window_end_exclusive_utc_ms.
 WITH visible_tasks AS (
     SELECT t.id
@@ -60,76 +58,27 @@ WITH visible_tasks AS (
           )
       )
 ),
-prior_events AS (
-    SELECT event.id, event.task_id, event.event_type, event.created_at
-    FROM visible_tasks visible
-    JOIN task_events event ON event.id = (
-        SELECT candidate.id
-        FROM task_events candidate INDEXED BY idx_task_events_blocked_task_latest
-        WHERE candidate.task_id = visible.id
-          AND candidate.event_type IN ('task.blocked', 'task.unblocked')
-          AND candidate.created_at < ?2
-        ORDER BY candidate.created_at DESC, candidate.id DESC
-        LIMIT 1
-    )
-),
-
--- D1 按任务索引顺序读取窗口事件，避免 UNION ALL 后对全部历史事件做临时排序。
--- prior_events 表示窗口开始前每个任务的最后阻塞状态；窗口内第一条事件用它校验配对。
-ordered_events AS (
-    SELECT
-        event.task_id,
-        event.event_type,
-        event.created_at,
-        prior.event_type AS prior_event_type,
-        LAG(event.event_type) OVER (
-            PARTITION BY event.task_id ORDER BY event.created_at, event.id
-        ) AS previous_event_type,
-        LEAD(event.created_at) OVER (
-            PARTITION BY event.task_id ORDER BY event.created_at, event.id
-        ) AS next_event_at
-    FROM visible_tasks visible
-    CROSS JOIN task_events event INDEXED BY idx_task_events_blocked_task_latest
-    LEFT JOIN prior_events prior ON prior.task_id = visible.id
-    WHERE event.task_id = visible.id
-      AND event.event_type IN ('task.blocked', 'task.unblocked')
-      AND event.created_at >= ?2
-      AND event.created_at < ?3
-    ORDER BY visible.id, event.created_at, event.id
-),
-window_totals AS (
-    SELECT
-        COALESCE(SUM(CASE
-            WHEN event_type = 'task.blocked'
-            THEN COALESCE(next_event_at, ?3) - created_at
-            ELSE 0
-        END), 0) AS blocked_duration_ms,
-        COALESCE(SUM(CASE
-            WHEN (COALESCE(previous_event_type, prior_event_type) IS NULL
-                  AND event_type <> 'task.blocked')
-              OR COALESCE(previous_event_type, prior_event_type) = event_type
-            THEN 1 ELSE 0
-        END), 0) AS invalid_event_sequence_count
-    FROM ordered_events
-),
-prior_open_totals AS (
-    SELECT COALESCE(SUM(COALESCE((
-        SELECT candidate.created_at
-        FROM task_events candidate INDEXED BY idx_task_events_blocked_task_latest
-        WHERE candidate.task_id = prior.task_id
-          AND candidate.event_type IN ('task.blocked', 'task.unblocked')
-          AND candidate.created_at >= ?2
-          AND candidate.created_at < ?3
-        ORDER BY candidate.created_at, candidate.id
-        LIMIT 1
-    ), ?3) - ?2), 0) AS blocked_duration_ms
-    FROM prior_events prior
-    WHERE prior.event_type = 'task.blocked'
-)
 SELECT
-    window_totals.blocked_duration_ms + prior_open_totals.blocked_duration_ms
-        AS blocked_duration_ms,
-    window_totals.invalid_event_sequence_count
-        AS invalid_event_sequence_count
-FROM window_totals
-CROSS JOIN prior_open_totals;
+    (
+        SELECT COALESCE(SUM(
+            MIN(interval.ended_at, ?3) - MAX(interval.started_at, ?2)
+        ), 0)
+        FROM visible_tasks visible
+        CROSS JOIN task_blocked_intervals interval
+            INDEXED BY idx_task_blocked_intervals_closed_overlap
+        WHERE interval.task_id = visible.id
+          AND interval.ended_at IS NOT NULL
+          AND interval.ended_at > ?2
+          AND interval.started_at < ?3
+    )
+    +
+    (
+        SELECT COALESCE(SUM(?3 - interval.started_at), 0)
+        FROM visible_tasks visible
+        CROSS JOIN task_blocked_intervals interval
+            INDEXED BY idx_task_blocked_intervals_open_task
+        WHERE interval.task_id = visible.id
+          AND interval.ended_at IS NULL
+          AND interval.started_at < ?3
+    ) AS blocked_duration_ms,
+    0 AS invalid_event_sequence_count;
