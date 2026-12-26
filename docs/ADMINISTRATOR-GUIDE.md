@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
+> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。2026-12-26 已通过账号终态归档 Chromium UI 端到端验收及真实 Age + Wrangler 本地多表关系数据恢复验收；但生产 KDF、远程 D1/Time Travel、外部备份介质和生产部署仍未验收。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
 
 ## 1. 管理职责与授权原则
 

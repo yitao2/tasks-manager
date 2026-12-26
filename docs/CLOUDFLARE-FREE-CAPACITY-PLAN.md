@@ -147,3 +147,22 @@
 - 已改为 20/50/100 个用户并发，每个用户依次执行 Session、个人统计、个人时间统计、任务列表、通知未读数和进度写入；每档 3 轮。每轮总请求数仍为 120/300/600，但峰值并发请求数为 20/50/100。
 - 新 Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 正在执行。此项若通过，证据范围为本地 Wrangler Worker/D1 的 100 用户交互序列；不替代 600 API 同时并发，也不替代隔离 Cloudflare D1 真实 rows_read/duration/queue 测量。
 - D1 meta 汇总器必须在完整 Worker smoke 成功后实际输出 `list`、`progress_update_task`、`progress_insert_update`、`progress_insert_event` 四组数据；若缺组或日志采集失败，继续定位，不得移除断言。
+
+
+## 2026-12-26 最新 Worker 混合负载与 D1 元数据验收
+
+Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 main SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量通过。容量 smoke 使用 20/50/100 个合成用户，每个用户在每轮执行 5 个只读 API（Session、个人统计、个人时间统计、任务列表、未读通知）和 1 次带 expected_version 的任务进度写入，每档 3 轮：
+
+| 用户数 | 每轮请求数 | 三轮端到端耗时 | 各接口跨轮最差 P95 |
+|---:|---:|---:|---|
+| 20 | 120 | 867 / 795 / 758 ms | Session 130.8 ms；个人统计 138.7 ms；时间统计 241.8 ms；任务列表 182.6 ms；通知 145.5 ms；进度写入 258.0 ms |
+| 50 | 300 | 2,057 / 1,919 / 1,938 ms | Session 287.5 ms；个人统计 433.8 ms；时间统计 663.5 ms；任务列表 538.4 ms；通知 367.7 ms；进度写入 574.7 ms |
+| 100 | 600 | 4,272 / 3,959 / 4,035 ms | Session 524.1 ms；个人统计 901.7 ms；时间统计 1,431.5 ms；任务列表 1,001.3 ms；通知 529.2 ms；进度写入 968.2 ms |
+
+同一轮实际输出的 D1 meta 聚合：
+- `list`: n=515，duration P95 1 ms，rows_read P95 184，rows_written P95 0。
+- `progress_update_task`: n=513，duration P95 0 ms，rows_read P95 1，rows_written P95 4。
+- `progress_insert_update`: n=513，duration P95 0 ms，rows_read P95 2，rows_written P95 4。
+- `progress_insert_event`: n=513，duration P95 1 ms，rows_read P95 11，rows_written P95 9。
+
+本轮 20/50/100 用户 × 5 读 1 写全部通过，端到端 P95 相较前轮有所下降；但 D1 meta 的 0–1 ms 是本地 Wrangler D1 的查询执行元数据，不能直接解释端到端排队/网络/Worker 时间，也不能据此认定 Cloudflare 远程 D1 容量已通过。100 用户档是用户级并发、每用户顺序请求，不是 600 个 API 同时并发。BLK-005 远程 D1 证据和授权门禁保持开放。

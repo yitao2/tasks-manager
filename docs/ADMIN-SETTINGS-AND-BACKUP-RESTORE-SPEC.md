@@ -207,3 +207,11 @@ BLK-031 的只读 `/admin/settings` 页面、系统状态 API、外部备份登�
 - 测试要求页面只出现刷新按钮，以上请求全部为 GET，并确认 Runbook 展示禁止通过浏览器执行远程 D1 操作的说明；普通成员 Session 读取 settings API 必须得到 403。
 - 当前代码 SHA `db2e6f3b88ecab0b3564165ce1df6a09404f8ef4` 的 Product Core #459 已通过；Product Worker #494 尚待执行，完成前不将本轮新增浏览器回归标记为通过。
 - 第一版 manifest 可继续存放在应用数据库之外的受控介质；应用侧未登记时 `manifest_registered=false` 仅表示本应用没有 registry 记录。不得由此推断外部备份不存在。第一版仍不实现浏览器上传、远程备份/恢复或任意 D1 写入 API。
+
+## 2026-12-26 真实 Age 与 Wrangler 本地 D1 关系数据恢复验收更新
+
+Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 的真实 Age + Wrangler 本地 D1 备份恢复步骤通过。集成脚本使用真实 `age-keygen` / `age` 生成密钥、加密、解密验证，并使用真实 Wrangler 在两个独立临时 Worker cwd/store 中执行源库导出与目标本地 D1 导入；没有执行任何 Cloudflare 远程 D1 命令。
+
+合成关系数据集覆盖 users、teams/team_members、projects/project_members、user_roles、tasks、task_collaborators、task_updates、task_events、由真实事件触发生成的 notifications、sessions、audit_logs 和 manager_change_events。测试对源库与恢复库生成相同的 JSON 快照并逐字节比较，核对关键关系、状态、事件、通知收件人、Session token hash 和审计字段；另验证密文被篡改时校验失败、使用错误 Age identity 时解密失败。恢复后明文 SQL 清理，临时数据目录由测试清理。
+
+这将原先“真实 Age + Wrangler 本地恢复已通过”的证据细化为**真实密码学 + 独立本地 D1 store + 多表关系快照一致性**。仍不代表生产 Cloudflare D1、外部异地存储介质、Time Travel restore、生产 RPO/RTO 或远程恢复演练已通过；BLK-031 保持开放。

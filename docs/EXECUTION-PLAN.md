@@ -1988,3 +1988,12 @@ Commit message：
 - 本轮也通过 Rustfmt、正式 Worker Wasm build/Clippy、原生测试、Rust/npm audit、Age + Wrangler 本地 D1 备份恢复、SSR、账号/组织/Session/限流专项、28 项 migrations/ledger、20/50/100 用户五读一写混合负载。
 - 100 用户档仍为本地 Wrangler D1 序列用户负载，不等同于 600 API 同时并发或 Cloudflare 生产容量；远程 D1/CPU/队列仍受 BLK-005 授权门禁。
 - 下一轮转入 M3 统计/任务性能分段观测与 M5 运维/员工文档验收，同时保持 BLK-001/013、BLK-004、BLK-005、BLK-031 的安全和授权边界。
+
+
+## 2026-12-26 20/50/100 用户混合负载与灾备关系快照验收
+
+- Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 全量通过。20/50/100 用户 × 3 轮 × 5 个只读 API + 1 个任务进度写 API，每轮请求数分别 120/300/600。
+- 各档跨轮最差 P95：20 用户 Session/个人统计/时间统计/任务列表/通知/进度写入分别为 130.8/138.7/241.8/182.6/145.5/258.0 ms；50 用户为 287.5/433.8/663.5/538.4/367.7/574.7 ms；100 用户为 524.1/901.7/1,431.5/1,001.3/529.2/968.2 ms。100 用户三轮耗时 4,272/3,959/4,035 ms。
+- D1 meta：list n=515，duration P95 1 ms、rows_read P95 184；三个进度写 batch 步骤 n=513，duration P95 0/0/1 ms，rows_read P95 1/2/11，rows_written P95 4/4/9。仅代表本地 Wrangler D1 元数据。
+- 真实 Age + Wrangler 本地 D1 round-trip 已覆盖合成用户、团队/成员、项目/成员、角色、任务、协作者、进展、任务事件、事件触发通知、Session、审计和汇报变更事件；源库与独立恢复库的关系 JSON 快照完全一致。密文篡改和错误 Age identity 均被拒绝。
+- 该轮负载是用户级并发（每用户顺序执行请求），不是 600 个 API 同时并发；本地 D1 元数据和本地延迟不能外推生产 Cloudflare 容量。远程 D1、Workers Free KDF、生产 Time Travel/异地备份和部署仍需 BLK-005/001/013/031 对应授权及实测。
