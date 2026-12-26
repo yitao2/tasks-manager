@@ -161,6 +161,17 @@ class AnalyticsQueryTests(unittest.TestCase):
             """,
             [(task_id, task_no, title, due_date, due_date) for task_id, task_no, title, due_date in rows],
         )
+        now = 1_798_214_400_000
+        cutoff = now - 7 * 24 * 60 * 60 * 1_000
+        self.db.executemany(
+            "UPDATE tasks SET updated_at = ? WHERE id = ?",
+            [
+                (cutoff, 6),
+                (cutoff - 1, 8),
+                (cutoff + 1, 10),
+                (cutoff + 1, 12),
+            ],
+        )
 
     def test_personal_time_metrics_use_business_date_and_visible_task_scope(self):
         self._insert_risk_tasks()
@@ -184,9 +195,9 @@ class AnalyticsQueryTests(unittest.TestCase):
         )
         row = self.query(
             "personal_task_time_metrics.sql",
-            (3, "2026-12-25", start, end),
+            (3, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(row, (6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1))
+        self.assertEqual(row, (6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6))
 
     def test_personal_blocked_events_clip_intervals_to_the_selected_window(self):
         start = 1_795_622_400_000
@@ -243,15 +254,15 @@ class AnalyticsQueryTests(unittest.TestCase):
 
         row = self.query(
             "scope_task_time_metrics.sql",
-            (2, "team", 10, "2026-12-25", start, end),
+            (2, "team", 10, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1))
+        self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6))
 
         denied = self.query(
             "scope_task_time_metrics.sql",
             (4, "team", 10, "2026-12-25", start, end),
         ).fetchone()
-        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     def test_project_time_metrics_require_project_membership_or_team_scope_grant(self):
         self._insert_risk_tasks()
@@ -262,7 +273,7 @@ class AnalyticsQueryTests(unittest.TestCase):
 
         row = self.query(
             "scope_task_time_metrics.sql",
-            (2, "project", 100, "2026-12-25", start, end),
+            (2, "project", 100, "2026-12-25", start, end, end),
         ).fetchone()
         self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1))
 
@@ -423,9 +434,9 @@ class AnalyticsQueryTests(unittest.TestCase):
         start = 1_795_622_400_000
         end = 1_798_214_400_000
         cases = [
-            ("personal_task_time_metrics.sql", (3, "2026-12-25", start, end),
+            ("personal_task_time_metrics.sql", (3, "2026-12-25", start, end, end),
              "idx_task_events_created_task_type"),
-            ("scope_task_time_metrics.sql", (2, "team", 10, "2026-12-25", start, end),
+            ("scope_task_time_metrics.sql", (2, "team", 10, "2026-12-25", start, end, end),
              "idx_task_events_created_task_type"),
             ("personal_task_time_trends.sql", (3, start, end, "day"),
              "idx_task_events_created_task_type"),
