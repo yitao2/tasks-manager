@@ -595,9 +595,9 @@ class AnalyticsQueryTests(unittest.TestCase):
                     f"{query_name} must seek the latest blocked event per task: {plan}",
                 )
                 self.assertIn(
-                    "SCAN event USING INDEX idx_task_events_blocked_task_latest",
+                    "SEARCH event USING INDEX idx_task_events_blocked_task_latest",
                     plan,
-                    f"{query_name} must preserve task/time ordering from the partial index: {plan}",
+                    f"{query_name} must seek blocked events by visible task and time range: {plan}",
                 )
                 self.assertNotIn(
                     "USE TEMP B-TREE FOR ORDER BY",
