@@ -554,6 +554,25 @@ class AnalyticsQueryTests(unittest.TestCase):
                     f"{query_name} must use {expected_index}; query plan:\\n{plan}",
                 )
 
+    def test_blocked_reason_queries_seek_latest_update_per_task(self):
+        cases = [
+            ("personal_task_blocked_reasons.sql", (3,)),
+            ("scope_task_blocked_reasons.sql", (2, "team", 10)),
+        ]
+        for query_name, params in cases:
+            with self.subTest(query=query_name):
+                plan = self.explain_query(query_name, params)
+                self.assertIn(
+                    "SEARCH candidate USING INDEX idx_task_updates_task_created_id",
+                    plan,
+                    f"{query_name} must seek the latest update per task: {plan}",
+                )
+                self.assertNotIn(
+                    "SCAN task_update USING INDEX idx_task_updates_task_created_id",
+                    plan,
+                    f"{query_name} must not rank-scan all historical updates: {plan}",
+                )
+
     def test_current_blocked_age_queries_use_latest_event_index(self):
         now = 1_798_214_400_000
         cases = [
