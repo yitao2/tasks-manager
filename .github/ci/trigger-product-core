@@ -129,3 +129,6 @@ source: dbb3d059c256f72cfd7f3e1b194fc752daef451e
 
 analytics-blocked-interval-projection-migration: validate migration 0027 historical backfill guard, trigger-maintained blocked intervals, overlap-only personal/team/project queries and three-scale selective-scope benchmark; run full Worker D1/SSR/mixed-load smoke
 source: c52e013345a86973d12e82bf24dbbe702be184c6
+
+analytics-blocked-interval-projection-sql-fix: rerun SQL query tests, projection backfill/transition trigger regression, benchmark and full Worker acceptance after CTE syntax correction
+source: 57523a7328691199833e7b7e6611816ed00650f1
