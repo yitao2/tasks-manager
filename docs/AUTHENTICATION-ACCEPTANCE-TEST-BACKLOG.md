@@ -87,7 +87,8 @@
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
 - [x] 登录限流 HTTP 来源隔离：两次本地合成登录请求携带不同 `X-Forwarded-For`，但 D1 只有一个可信 `CF-Connecting-IP` 来源摘要桶（attempt_count=2）；两个规范化账号产生独立 account 摘要桶（各 1 次）。KDF Gate 返回 503，未签发 Cookie、未回显密码/Secret。Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）综合 HTTP smoke 通过。
 - [x] 限流 Secret 缺失/过短的 HTTP 路由响应边界：独立 Wrangler 本地 Worker 分别省略 `AUTH_RATE_LIMIT_HMAC_KEY`、配置短值；两个场景均返回 503 `authentication_unavailable`、no-store、无 Cookie/用户名/密码回显，且请求前后 D1 全部限流 HMAC 摘要桶完全不变。Product Worker Run `51721299824` Step 23 日志分别输出 `Login HTTP with missing AUTH_RATE_LIMIT_HMAC_KEY failed closed...` 与 `Login HTTP with short AUTH_RATE_LIMIT_HMAC_KEY failed closed...`。
-- [ ] 来源额度预留时，同一 D1 Batch 清理 `updated_at` 早于 7 天保留窗口的 source/account HMAC 桶；7 天大于所有限流窗口；删除或预留任一步失败均 fail closed。
+- [x] 限流清理与来源额度预留的事务原子性模型：模拟清理成功但 source INSERT 失败、以及清理本身失败，两种情况下均回滚删除且不得产生来源额度桶。Product Core [#51949383244](https://github.com/yitao2/tasks-manager/actions/runs/51949383244) 对 SHA `f984f30ff9b50f82126addb89453909cc3433586` success；新增两个 `test_auth_login_rate_limit` 回归通过。
+- [ ] Worker D1 Batch 运行时故障注入：验证 cleanup/reserve 任一 statement 失败时 `db.batch` 结果检查 fail closed，且不会产生成功登录；当前代码已检查结果数量和每项 success，但尚未做 Worker 运行时故障注入。
 - [x] D1 登录限流仓储回归：覆盖额度边界/重置、source/account 桶独立、时间回拨、7 天过期清理、HMAC 域分离、存储摘要脱敏、参数拒绝和并发不超发。Product Core Run `51704561156` 全量 `test_*.py` 回归通过；该组测试不等同于 Worker HTTP 层对 `CF-Connecting-IP` 与伪造 `X-Forwarded-For` 的真实请求验收。
 - [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
 - [x] Session 生命周期决策已按 DEC-0023 冻结：固定 30 天绝对有效期；无空闲超时、无滑动续期、无静默 refresh、无原地 Token/Cookie rotation、无 last_seen_at；到期重新登录签发新 Session。
@@ -342,3 +343,10 @@
 - CSV 百分比断言已改为两位小数容差，避免浮点格式边界导致误报；最新 Worker #51948408552 正在复验。
 
 - Product Worker #51948408552 最终通过 CSV 百分比两位小数容差回归；统计 CSV/JSON 汇总一致性项关闭。
+
+
+## 2026-12-26 登录限流清理/预留原子性补强
+
+- 新增两个 SQLite 事务模型测试：清理旧 HMAC 桶后来源额度 INSERT 失败，必须整体回滚；清理语句本身失败时，不得继续预留来源额度。
+- Product Core #51949383244 对 SHA `f984f30ff9b50f82126addb89453909cc3433586` 完整 success，两个新增测试均通过。
+- Worker D1 Batch 真实运行时故障注入仍待补齐；这两个测试只证明数据库事务原子性模型，不冒充 Cloudflare D1 Batch 故障注入。
