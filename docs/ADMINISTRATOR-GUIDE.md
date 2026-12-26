@@ -222,3 +222,8 @@ Product Worker #51939514837 已完整通过（46/47 success、0 failure、1 cach
 个人、团队、项目统计 CSV summary 与 JSON summary 的逐字段一致性检查已由 Product Worker #51947711299 完整通过。百分比比较的两位小数容差修订等待 #51948408552 复验。该证据使用本地隔离 D1 合成数据，不代替真实业务数据人工复算。
 
 - Product Worker #51948408552 已通过统计 CSV 百分比两位小数容差复验；本地合成数据 CSV/JSON 一致性验收关闭。
+
+
+## 2026-12-26 晚间验收状态更新
+
+Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整成功（46/47 success、0 failure、1 cargo-audit cache-hit skipped）。本地登录限流 D1 Batch 两种故障注入、PBKDF2 候选格式解析单测、`/setup` 拒绝路径、管理员账号表单角色/Team 约束和 OriginPolicy 默认例外认证授权矩阵均通过。手册仍为验收草稿：KDF 真实资源/算法审批、真实凭据登录、生产 D1/Time Travel、外部备份介质、部署和员工 UAT 未完成。
