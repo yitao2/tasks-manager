@@ -1897,3 +1897,12 @@ Commit message：
 - 当前性能权衡必须如实保留：聚合 SQL 本地 SQLite P95 约 1,020.94 / 1,072.61 / 1,106.78 ms（personal/team/project），高于旧版最慢约 353.48 ms。结果传输和 Worker 堆内存显著降低，但 SQL 内窗口排序开销上升；这不是最终性能关闭标准，下一轮优化 SQL 计划/索引顺序并重新跑三档 benchmark。
 - 已将本地并发脚本扩展为每用户同时发起五个只读 API（包含完整时间统计报表）和一次带乐观锁版本校验的 `POST /api/tasks/progress`，以 20/50/100 用户 × 3 轮测读写混合负载。Product Worker Run 待完成。
 - 以上仍是本地 SQLite/Wrangler 证据；Cloudflare D1 的 rows_read、duration、远程队列和生产容量仍需 BLK-005 单次授权，不作推断。
+
+
+## 2026-12-26 持续执行记录：任务写入与统计报表混合并发
+
+- `session-load-smoke.mjs` 增加真实认证 Session 下的 `POST /api/tasks/progress`，每个合成用户在每轮并发执行 Session、个人统计、完整时间统计报表、任务列表、未读通知五个 GET，并提交一次任务进度写入；写请求带 Origin、JSON body、expected_version，验证响应任务 ID、进度和版本号递增。
+- Product Worker Run [#51895002467](https://github.com/yitao2/tasks-manager/actions/runs/51895002467) success：20/50/100 用户 × 五读一写 × 3 轮，分别每轮 120/300/600 个并发请求，所有读写响应与乐观锁断言通过。
+- 跨轮最慢写接口 P95 上限：20 用户 503.0 ms、50 用户 1,503.5 ms、100 用户 3,229.3 ms；最慢读接口为任务列表，100 用户档 P95 上限约 2,919.8 ms。100 用户三轮整体耗时 3,191 / 3,272 / 3,153 ms。
+- 该结果证明本地 Wrangler D1 在报表读取并发时可以完成分散任务的并发进度写入，且没有版本冲突；不是 Cloudflare 远程 D1 延迟、CPU、rows_read、队列或生产容量证据。
+- 下一项继续优化 blocked-events 聚合 SQL 的本地约 1 秒压力查询耗时，并评估区间投影表；远程 D1 仍受 BLK-005 单次授权门禁约束。
