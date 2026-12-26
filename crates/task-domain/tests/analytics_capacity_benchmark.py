@@ -69,13 +69,13 @@ def build_tasks(profile, db):
     task_rows = []
     for index in range(task_count):
         task_id = 10_000 + index
-        is_team_b = index % 10 == 0
+        is_team_b = index % 5 == 0
         team_id = 20 if is_team_b else 10
         project_id = None if is_team_b else 100
         creator_id = 5 if is_team_b else 2
         assignee_id = 4 if is_team_b else 3
-        is_blocked = index % 10 == 0
-        is_done = index % 10 == 1
+        is_blocked = index % 10 in (0, 2)
+        is_done = index % 10 in (1, 3)
         status = "blocked" if is_blocked else ("done" if is_done else "in_progress")
         progress = 100 if is_done else 40
         created_at = START_MS + (index % 30) * DAY_MS
@@ -119,8 +119,8 @@ def build_tasks(profile, db):
     def event_rows():
         for index in range(task_count):
             task_id = 10_000 + index
-            is_blocked = index % 10 == 0
-            is_done = index % 10 == 1
+            is_blocked = index % 10 in (0, 2)
+            is_done = index % 10 in (1, 3)
             created_at = START_MS + (index % 30) * DAY_MS
             for event_index in range(events_per_task):
                 if event_index == 0:
@@ -141,7 +141,7 @@ def build_tasks(profile, db):
                     event_type = "task.progress_updated"
                 yield (
                     task_id,
-                    5 if index % 10 == 0 else 2,
+                    5 if index % 5 == 0 else 2,
                     event_type,
                     None,
                     None,
