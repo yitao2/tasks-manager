@@ -221,3 +221,10 @@
 ## 2026-12-26 登录限流 D1 Batch 故障注入通过
 
 Product Worker #51950036349 完整通过：本地 Wrangler D1 对 cleanup DELETE 与 source reservation INSERT 分别注入失败，登录 API 均 fail closed 返回 503，不签发 Cookie、不回显凭据，完整限流摘要桶快照保持不变。该证据不代表远程/生产 D1。
+
+## 2026-12-26 PBKDF2 解析与初始化页面安全 smoke 通过
+
+- Product Worker #51952667299 对 SHA `78331c920ec7ad73bb5f5195e68815a2a2c51d48` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
+- 3 项 PBKDF2 固定格式解析/hex codec Worker 原生单测通过；这不代表 Web Crypto PBKDF2 派生、Workers Free 资源或生产 KDF 选型已验收。
+- `/setup` 匿名动态页面 HTTP smoke 与 Bootstrap API 无/错/超长令牌拒绝路径通过；不代表首个管理员真实初始化成功或一次性凭据已能签发。
+- 内部试用仍未启动：生产 KDF、真实员工账号、远程/生产部署、容量和生产灾备门禁未解除。

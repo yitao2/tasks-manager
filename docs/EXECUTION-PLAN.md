@@ -2106,3 +2106,12 @@ Commit message：
 - Product Core #51949383244 完整成功；Worker D1 Batch 运行时故障注入随后由 Product Worker #51950036349 完整通过，cleanup/reservation 两种失败均返回 503 且 D1 快照不变。
 
 - Product Worker #51950036349 对 SHA `cb584a5cf577190ceee388db6c5df65b52970b14` 完整成功；本地 Wrangler D1 cleanup/reservation 两种 Batch 故障注入均返回 503 且 D1 快照不变。
+
+## 当前执行状态（2026-12-26 最新校准）
+
+- 唯一主线：`main`。当前代码验收 SHA：`78331c920ec7ad73bb5f5195e68815a2a2c51d48`。
+- Product Core [#51952004876](https://github.com/yitao2/tasks-manager/actions/runs/51952004876) success；Rustfmt、workspace tests、Clippy、依赖审计与事务/容量专项通过。
+- Product Worker [#51952667299](https://github.com/yitao2/tasks-manager/actions/runs/51952667299) 完整 success（46/47 success、0 failure、1 cache-hit skipped）；覆盖 Wasm build/Clippy、39 项 Worker 原生单测、npm/Rust 依赖审计、Age + Wrangler 本地 D1 备份恢复、SSR/Chromium、账号/组织/Session/限流 D1 专项、完整 migrations/ledger 与本地容量 smoke。
+- 新增 PBKDF2 哈希解析/hex codec 3 项原生单测全部通过；新增 `/setup` 匿名动态页面安全响应 smoke 同轮通过。
+- 之前的 Product Worker #51952007522 因更新的代码提交触发同组并发工作流而取消，不作为验收证据；以 #51952667299 为准。
+- 下一项无授权依赖工作：补齐管理员账号创建表单 member/team role 的团队必填状态与 reset 后状态恢复 Chromium 回归，并同步验收台账。真实 KDF、真实登录/Session Cookie 清理、远程 D1、生产 Time Travel、外部备份介质、生产部署和员工 UAT 仍按各自门禁处理。

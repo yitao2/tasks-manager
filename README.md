@@ -16,9 +16,9 @@
 
 - **M1 认证闭环**：登录、Session 查询/登出、首次/主动改密、管理员重置密码、账号创建和首个管理员初始化的 API/UI 已接线；但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断，真实登录与凭据签发尚不可用。
 - **M3 统计分析**：Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。Core #51901782291 已通过 migration 0028 任务列表索引及 dense/sparse task-list 容量基准；阻塞区间投影容量由 Core #51898214242 通过。Product Worker #51939514837 全量 46/47 通过（0 failure、1 cache-hit skipped），并复验个人/团队/项目统计窗口、无 Scope 空状态、双向部分失败和跨 Scope 403。20/50/100 用户 × 六 API × 3 轮本地负载均通过；100 用户跨轮最差 P95：Session 662.0ms、个人统计 1,080.1ms、时间统计 1,385.2ms、任务列表 1,233.0ms、通知 1,185.5ms、进度写入 1,506.2ms。100 用户三轮总耗时 4,439/4,899/4,679ms。以上仅为本地 Wrangler/D1 数据，不代表生产容量；远程 Cloudflare D1 rows_read/duration/并发证据仍待授权和实测。
-- **M4 安全与可靠性**：Product Worker #51950036349 对 SHA `cb584a5cf577190ceee388db6c5df65b52970b14` 全量成功（46/47 success、0 failure、1 cache-hit skipped），覆盖完整 `ui-smoke.sh`，新增本地 D1 Batch cleanup/reservation 两种故障注入均返回 503、无 Cookie/凭据泄露且 D1 快照不变；此前 #519395 灾备完整性、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migrations/ledger 通过，#519477/#519484 统计 CSV/JSON 一致性与百分比容差通过。Workers Free 真实 KDF CPU/内存/并发、Cloudflare D1 线上容量、生产 Time Travel、外部备份介质和异地恢复证据仍开放。
+- **M4 安全与可靠性**：Product Worker #51952667299 对 SHA `78331c920ec7ad73bb5f5195e68815a2a2c51d48` 全量成功（46/47 success、0 failure、1 cache-hit skipped）；覆盖 PBKDF2 哈希解析 3 项 Worker 原生单测、`/setup` 匿名页面安全响应、Age + Wrangler 本地 D1 备份恢复、SSR/Chromium、账号/组织/Session/限流 D1 专项、migrations/ledger 和本地容量 smoke。Product Worker #51950036349 已通过登录限流 D1 Batch cleanup/reservation 两种故障注入，均 fail closed 且 D1 快照不变。Workers Free 真实 KDF CPU/内存/并发、Cloudflare D1 线上容量、生产 Time Travel、外部备份介质和异地恢复证据仍开放。
 - **M5 内部试用**：员工快速上手、管理员操作和事故 Runbook 已整理为验收草稿，但生产 KDF/真实登录、生产部署和容量/灾备门禁未解除；真实账号发放、员工旅程演练、小范围试用和用户验收尚未开始。
-- **最新安全矩阵：** Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 全量通过；本地 Wrangler HTTP/D1 smoke 验证 Bootstrap、可信来源限流、账号创建/重置/首次改密的 KDF fail-closed 与无部分写入，Chromium 统计窗口交互和 Session E2E 均通过。Session 签发时账号状态/auth_version 竞态 SQL 回归由 Product Core #51947534636 通过。上述结果不解除生产 KDF 和远程操作门禁。
+- **最新安全矩阵：** Product Worker #51952667299 的本地匿名 `/setup` 页面安全响应与 Bootstrap 错误令牌拒绝路径通过；Product Core #51952004876 的 Core 验收通过。此前账号创建/重置/首次改密 KDF fail-closed、可信来源限流、Session 签发竞态 SQL、统计 CSV/JSON 一致性及限流 D1 Batch 故障注入均有独立通过证据。上述结果不解除生产 KDF、真实凭据发放和远程操作门禁。
 
 当前日常开发主线为 `main`；普通功能直接在 `main` 小步提交，只有认证/密码学、破坏性迁移和远程实验等高风险工作才使用短期分支。代码合并不等于生产部署；当前未开放员工公网入口，也未执行生产 D1 操作或生产部署。
 

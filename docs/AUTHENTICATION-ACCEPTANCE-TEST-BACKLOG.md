@@ -63,7 +63,8 @@
 - [x] 两个并发 bootstrap 请求只能有一个成功；失败请求不能留下额外 users/user_roles/audit 记录。（Product Worker `51727069526` Step 27 Bootstrap D1 Batch/并发/回滚验收通过；Core SQL 回归 `51704561156` 6/6 通过。）
 - [x] user INSERT、system_admin role grant 或 audit 写入任一失败时，整批回滚，空库状态保持不变。（Product Worker `51727069526` Step 27 Bootstrap D1 Batch/并发/回滚验收通过；Core SQL 回归 `51704561156` 6/6 通过。）
 - [x] 初始化成功后的重复请求返回稳定 `already_initialized`；清除或重新设置 Worker Secret 不能重置数据库初始化状态。（Product Worker `51727069526` Step 27 Bootstrap D1 Batch/并发/回滚验收通过；Core SQL 回归 `51704561156` 6/6 通过。）
-- [ ] `/setup` 页面不构成公开注册：无 Secret 无法创建账号；成功后一次性密码只显示一次且可复制。
+- [x] `/setup` 匿名页面与 Bootstrap API 拒绝路径：本地 Worker HTTP smoke 验证 `/setup` 返回 200、`no-store` 与安全响应头、无 Session Cookie/Secret 回显；Bootstrap API 对缺失、过短、错误、超长令牌拒绝，正确令牌在已初始化数据库上返回 `already_initialized`。Product Worker [#51952667299](https://github.com/yitao2/tasks-manager/actions/runs/51952667299) 对 SHA `78331c920ec7ad73bb5f5195e68815a2a2c51d48` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
+- [ ] 首个管理员初始化成功路径：仅空库 + 正确 Secret 创建首个管理员；一次性初始密码只在成功响应展示一次且可复制，后续请求不能重取。当前生产 KDF Gate 仍 fail closed，真实成功路径未验收。
 - [ ] 首个管理员登录后只能进入改密流程；首次改密后可访问 BusinessApi，旧 Session 撤销。
 - [ ] 初始化成功后按运维手册删除 `AUTH_BOOTSTRAP_TOKEN` Worker Secret；KDF Gate 未关闭前此流程必须返回 503 且不得写库。
 - [x] D1 Bootstrap Repository 原子批次/并发回归：直接提取正式 Rust 仓储 SQL 并应用全部正式 migration，覆盖空库创建、既有普通用户阻止接管、重复执行无第二组记录、角色写入失败回滚、审计写入失败回滚及两个并发初始化只有一个成功。Product Core Run `51704561156`（SHA `81a19545b20ac53abb255012469fe75e7e3aaccc`）通过 6/6；当前 Worker Run `51727069526` Step 27 再次通过 D1 Batch/并发/回滚测试。HTTP Secret/HMAC 由 Step 24 单独验收，真实凭据签发仍受 KDF Gate 阻断。
@@ -72,7 +73,8 @@
 
 **Worker PBKDF2 候选适配器（未启用、未选型）**
 
-- [ ] `WorkerPbkdf2Candidate` 版本化哈希编码：固定 `pbkdf2-sha256/v=1/i=600000`、16-byte 随机 salt、32-byte derived key；拒绝算法/版本/迭代次数/盐长度/输出长度/十六进制格式不匹配。
+- [x] `WorkerPbkdf2Candidate` 固定版本哈希解析与十六进制 codec：拒绝错误算法/版本/迭代次数、salt/digest 长度、大小写/非法十六进制及尾随字段；3 项 Worker 原生单测已通过 Product Worker #51952667299。此项仅证明编码解析，不证明 PBKDF2 派生正确性或生产算法已获批准。
+- [ ] 候选密码哈希生成与 Web Crypto 正确性：验证 16-byte CSPRNG salt、32-byte derived key、独立参考向量、同密码不同 salt、正确/错误密码验证及 Worker Runtime 行为。
 - [ ] Web Crypto 正确性：与独立参考向量一致；同密码不同 salt 得到不同哈希；同一 hash 正确密码验证成功、错误密码失败。
 - [ ] 常量时间比较、未知账号 dummy KDF、损坏存储哈希路径、空密码 dummy 输入及 KDF runtime failure 的错误分类。
 - [ ] CSPRNG：salt 与初始密码使用 Workers `crypto.getRandomValues`；初始密码熵、长度、随机性检查；明文不进入 D1、日志或审计。
@@ -357,3 +359,11 @@
 - 在本地隔离 D1 注入两种失败：过期桶 DELETE trigger abort；source quota INSERT trigger abort。
 - 登录 HTTP 两个场景都返回 503 `authentication_unavailable`，无 Cookie、无用户名/密码回显；完整 `auth_login_rate_limits` 快照在请求前后保持一致，证明 cleanup/reservation 没有部分提交。
 - Product Worker #51950036349 对 SHA `cb584a5cf577190ceee388db6c5df65b52970b14` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。该项仅是本地 Wrangler D1 故障注入，不代表远程/生产 D1。
+
+## 2026-12-26 PBKDF2 哈希解析与管理员初始化页面匿名验收
+
+- Product Core [#51952004876](https://github.com/yitao2/tasks-manager/actions/runs/51952004876) 对 SHA `a657c236bea7af84aa8537d2ad84fa86803adae5` success；Rustfmt、workspace tests、Clippy 与 Core 容量/事务检查通过。
+- Product Worker [#51952667299](https://github.com/yitao2/tasks-manager/actions/runs/51952667299) 对 SHA `78331c920ec7ad73bb5f5195e68815a2a2c51d48` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
+- Worker 原生测试中新增的 3 项 PBKDF2 固定格式解析/十六进制 codec 测试通过；Wasm build、Wasm Clippy、Worker 原生单测和完整 SSR/Chromium/D1/migration smoke 均通过。
+- `/setup` 已加入匿名动态页面 HTTP smoke，验证安全响应头、`no-store`、无 Session Cookie 和无 Secret 回显；Bootstrap API 缺失/错误/过长令牌拒绝测试同轮通过。
+- 不得将上述结果解释为真实 KDF 已批准、首个管理员凭据已可签发或真实登录已可用。Web Crypto 正确性、真实 Workers Free CPU/内存/并发、初始化成功路径和真实员工登录仍保持未验收。

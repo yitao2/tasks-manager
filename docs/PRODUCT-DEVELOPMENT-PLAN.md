@@ -1564,3 +1564,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Product Worker [#51950036349](https://github.com/yitao2/tasks-manager/actions/runs/51950036349) 对 SHA `cb584a5cf577190ceee388db6c5df65b52970b14` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - 本地 Wrangler D1 注入 cleanup DELETE 与 source reservation INSERT 两种失败，登录 HTTP 均返回 fail-closed 503，Cookie/凭据不泄露，限流表完整快照不变。
 - Session Cookie 清理故障注入仍未完成；真实 KDF/登录成功闭环仍受授权门禁限制。
+
+## 2026-12-26 最新增量验收：PBKDF2 解析与初始化入口安全
+
+- Product Core [#51952004876](https://github.com/yitao2/tasks-manager/actions/runs/51952004876) 对 SHA `a657c236bea7af84aa8537d2ad84fa86803adae5` success。
+- Product Worker [#51952667299](https://github.com/yitao2/tasks-manager/actions/runs/51952667299) 对 SHA `78331c920ec7ad73bb5f5195e68815a2a2c51d48` 完整成功：46/47 success、0 failure、1 skipped（cargo-audit 安装命中缓存）。
+- 新增 PBKDF2 固定格式哈希解析/hex codec 3 项 Worker 原生单测，覆盖正确编码往返、拒绝大写/非法/错误长度，以及拒绝错误算法/版本/迭代次数/salt/digest 长度/尾随字段。
+- `/setup` 加入匿名动态页面 HTTP smoke；同轮确认安全响应头、`no-store`、无 Session Cookie/Secret 回显。Bootstrap API 无令牌/错误令牌拒绝路径仍通过。
+- 此轮没有启用 PBKDF2 候选实现；生产 KDF Gate 继续 fail closed。Web Crypto 参考向量、真实 Workers Free CPU/内存/并发测量、真实登录/初始化成功凭据发放仍未验收。
+- 下一项可在本地继续完成：管理员账号创建表单中，member 可不选团队、team role 必须选择团队，以及表单 reset 后 required 状态恢复的 Chromium 回归；Session 签发/清理真实 Cookie 失败路径仍受 KDF Gate 阻断，继续补不依赖真实登录的 SQL/应用层测试。
