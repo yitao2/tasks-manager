@@ -74,3 +74,6 @@ source: 9235ce3ec862c7b2cf7986cda7c50f61a1b29fd8
 
 analytics-latest-event-index-seek: verify latest blocked/unblocked lookup uses per-task indexed seek instead of historical window ranking; run three-scale SQLite analytics benchmark and full Core checks
 source: 19b90deee27f3d09cfc96f22a3df8fa06a8ccb30
+
+analytics-latest-update-index-seek: verify blocked reason queries seek latest task_update per blocked task rather than ranking all history; rerun full 3-scale benchmark and Core checks
+source: 2536a2aefb334e0ccae264c0849d0ca8c8d57cc5
