@@ -262,3 +262,6 @@ source: this-main-commit
 
 manager-account-creation-docs: validate admin guide and FAQ hierarchy/account creation instructions
 source: this-main-commit
+
+organization-resource-lifecycle-browser-e2e: exercise Team/Project create, archive, restore and membership revocation in Chromium
+source: this-main-commit
