@@ -185,6 +185,41 @@ const routeDefinitions = [
   },
 ];
 
+async function requestProgressWrite(session, round) {
+  const expectedVersion = 1 + round - 1;
+  const progress = 35 + round;
+  const startedAt = performance.now();
+  const response = await fetch(`${baseUrl}/api/tasks/progress`, {
+    method: "POST",
+    headers: {
+      cookie: `__Host-session=${session.token}`,
+      origin: baseUrl,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      task_id: session.taskId,
+      expected_version: expectedVersion,
+      progress,
+      content: `并发容量测试进展记录 round=${round}`,
+      blocker: null,
+      next_step: `并发容量测试下一步 round=${round}`,
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  assert.equal(
+    response.status,
+    200,
+    `用户 ${session.username} 的 task-progress-write 请求应返回 HTTP 200，实际为 ${response.status}`,
+  );
+  const body = await response.json();
+  assert.equal(body.ok, true, `用户 ${session.username} 的任务进度写入必须成功：${body.error}`);
+  assert.equal(body.error, null);
+  assert.equal(body.task.id, session.taskId);
+  assert.equal(body.task.version, expectedVersion + 1);
+  assert.equal(body.task.progress, progress);
+  return { route: "task-progress-write", elapsedMs: performance.now() - startedAt };
+}
+
 async function requestRoute(session, route) {
   const startedAt = performance.now();
   const response = await fetch(`${baseUrl}${route.path}`, {
@@ -210,16 +245,18 @@ async function requestRoute(session, route) {
 for (let round = 1; round <= rounds; round += 1) {
   const batchStartedAt = performance.now();
   const measurements = await Promise.all(
-    sessions.flatMap((session) =>
-      routeDefinitions.map((route) => requestRoute(session, route))
-    ),
+    sessions.flatMap((session) => [
+      ...routeDefinitions.map((route) => requestRoute(session, route)),
+      requestProgressWrite(session, round),
+    ]),
   );
   const elapsedMs = Math.round(performance.now() - batchStartedAt);
-  assert.equal(measurements.length, userCount * routeDefinitions.length);
+  const measuredRoutes = [...routeDefinitions.map((route) => route.key), "task-progress-write"];
+  assert.equal(measurements.length, userCount * measuredRoutes.length);
 
-  for (const route of routeDefinitions) {
+  for (const routeKey of measuredRoutes) {
     const samples = measurements
-      .filter((sample) => sample.route === route.key)
+      .filter((sample) => sample.route === routeKey)
       .map((sample) => sample.elapsedMs)
       .sort((left, right) => left - right);
     assert.equal(samples.length, userCount);
@@ -228,7 +265,7 @@ for (let round = 1; round <= rounds; round += 1) {
       Math.ceil(samples.length * ratio) - 1,
     )];
     console.log(
-      `本地并发基线 users=${userCount} round=${round}/${rounds} route=${route.key}: n=${samples.length}, p50=${percentile(0.50).toFixed(1)} ms, p95=${percentile(0.95).toFixed(1)} ms, p99=${percentile(0.99).toFixed(1)} ms, max=${samples.at(-1).toFixed(1)} ms。`,
+      `本地并发基线 users=${userCount} round=${round}/${rounds} route=${routeKey}: n=${samples.length}, p50=${percentile(0.50).toFixed(1)} ms, p95=${percentile(0.95).toFixed(1)} ms, p99=${percentile(0.99).toFixed(1)} ms, max=${samples.at(-1).toFixed(1)} ms。`,
     );
   }
 
@@ -238,6 +275,6 @@ for (let round = 1; round <= rounds; round += 1) {
 }
 
 console.log(
-  `本地业务 API 容量 smoke 全部通过：${userCount} 个合成用户、${routeDefinitions.length} 个只读 API、${rounds} 轮。`,
+  `本地业务 API 容量 smoke 全部通过：${userCount} 个合成用户、${routeDefinitions.length} 个只读 API + 1 个任务进度写 API、${rounds} 轮。`,
 );
 console.log("该结果只作为 Wrangler 本地 D1/Worker 并发基线，不代表 Cloudflare 生产延迟、CPU、D1 资源余量或 KDF 性能。");
