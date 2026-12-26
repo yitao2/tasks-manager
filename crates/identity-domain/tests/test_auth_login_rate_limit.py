@@ -138,6 +138,94 @@ class AuthLoginRateLimitTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual([row[0] for row in rows], ["source"])
 
+    def test_source_cleanup_and_reservation_roll_back_together_when_reservation_fails(self):
+        reserve_attempt(self.connection, "account", self.account_digest, 1_000, 60_000, 5)
+        source_digest = digest_key(self.secret, "source", "203.0.113.8")
+        now_ms = 700_000_000
+        cutoff = now_ms - 7 * 24 * 60 * 60 * 1_000
+        self.connection.execute(
+            """
+            CREATE TRIGGER reject_source_bucket_insert
+            BEFORE INSERT ON auth_login_rate_limits
+            WHEN NEW.dimension = 'source'
+            BEGIN
+                SELECT RAISE(ABORT, 'source reservation unavailable');
+            END
+            """
+        )
+
+        self.connection.execute("BEGIN IMMEDIATE")
+        try:
+            self.connection.execute(CLEANUP_SQL, (cutoff,))
+            reserve_attempt(self.connection, "source", source_digest, now_ms, 300_000, 5)
+            self.connection.commit()
+            self.fail("source reservation failure must abort the complete batch")
+        except sqlite3.IntegrityError:
+            self.connection.rollback()
+
+        # Cleanup happened first, but its deletion must roll back with the failed reservation.
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM auth_login_rate_limits "
+                "WHERE dimension = 'account' AND key_digest = ?",
+                (self.account_digest,),
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM auth_login_rate_limits "
+                "WHERE dimension = 'source' AND key_digest = ?",
+                (source_digest,),
+            ).fetchone()[0],
+            0,
+        )
+
+    def test_cleanup_failure_prevents_source_quota_reservation(self):
+        source_digest = digest_key(self.secret, "source", "203.0.113.9")
+        self.connection.execute(
+            "INSERT INTO auth_login_rate_limits "
+            "(dimension, key_digest, window_started_at, attempt_count, updated_at) "
+            "VALUES ('account', ?, 1_000, 1, 1_000)",
+            (self.account_digest,),
+        )
+        self.connection.execute(
+            """
+            CREATE TRIGGER reject_expired_bucket_cleanup
+            BEFORE DELETE ON auth_login_rate_limits
+            WHEN OLD.updated_at < 200_000
+            BEGIN
+                SELECT RAISE(ABORT, 'rate-limit cleanup unavailable');
+            END
+            """
+        )
+
+        self.connection.execute("BEGIN IMMEDIATE")
+        try:
+            self.connection.execute(CLEANUP_SQL, (200_000,))
+            reserve_attempt(self.connection, "source", source_digest, 1_000_000, 300_000, 5)
+            self.connection.commit()
+            self.fail("cleanup failure must stop source quota reservation")
+        except sqlite3.IntegrityError:
+            self.connection.rollback()
+
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM auth_login_rate_limits "
+                "WHERE dimension = 'account' AND key_digest = ?",
+                (self.account_digest,),
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM auth_login_rate_limits "
+                "WHERE dimension = 'source' AND key_digest = ?",
+                (source_digest,),
+            ).fetchone()[0],
+            0,
+        )
+
     def test_digest_key_is_domain_separated_by_dimension(self):
         account = digest_key(self.secret, "account", "same-identity")
         source = digest_key(self.secret, "source", "same-identity")
