@@ -2115,3 +2115,9 @@ Commit message：
 - 新增 PBKDF2 哈希解析/hex codec 3 项原生单测全部通过；新增 `/setup` 匿名动态页面安全响应 smoke 同轮通过。
 - 之前的 Product Worker #51952007522 因更新的代码提交触发同组并发工作流而取消，不作为验收证据；以 #51952667299 为准。
 - 下一项无授权依赖工作：补齐管理员账号创建表单 member/team role 的团队必填状态与 reset 后状态恢复 Chromium 回归，并同步验收台账。真实 KDF、真实登录/Session Cookie 清理、远程 D1、生产 Time Travel、外部备份介质、生产部署和员工 UAT 仍按各自门禁处理。
+
+## 2026-12-26 最新 Worker 验收：管理员账号表单角色/团队矩阵
+
+- Product Worker [#51954507518](https://github.com/yitao2/tasks-manager/actions/runs/51954507518) 对 SHA `b761d0f908d160fbe342e0d697d42968cd93d3c7` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
+- 管理员账号创建 Playwright 回归覆盖 member 可无 Team、三个 team role 均 required、form reset 后状态恢复；完整本地 Wrangler/D1、SSR/Chromium、Age 备份恢复和 migration ledger 同轮通过。
+- 下一项无远程授权依赖工作：对 OriginLayer 默认非浏览器请求策略做 HTTP 回归，验证无 Origin/Fetch Metadata 时请求经过认证与 RBAC，而不是无条件放行；保留 CSRF 防护。
