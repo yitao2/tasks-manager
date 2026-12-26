@@ -53,3 +53,6 @@ source: 276aacf9b373b618a78a49643ddab3cde203a5d4
 
 analytics-blocked-reasons-final: verify corrected personal/scope query placement, reuse migration 0003 task_updates index, SQLite scope/order/EXPLAIN tests, Worker JSON/CSV/UI
 source: 72b0c8db7275a42fed1b461f69df5bebb2bee3bc
+
+analytics-blocked-age: verify current blocked-age buckets, status/event mismatch counter, fixed-clock SQL boundaries, latest-event index, JSON/CSV/20-card Chromium report
+source: 95c72348a7f5bd47f8dc52fabe40822804b9086a
