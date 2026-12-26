@@ -83,3 +83,6 @@ source: 74221d744461d5458bfb566a75ddc51def74cdb8
 
 analytics-risk-index: run Rustfmt/Core tests/Clippy, D1 migrations, EXPLAIN plan regression, risk bucket SQL and Chromium/CSV report acceptance
 source: 7ac62e8a6920b3369ce24e811c3dcba8a21fc98c
+
+analytics-risk-and-stale: verify due-soon window, overdue aging buckets, seven-day stale tasks, range index migration, SQL EXPLAIN and JSON/CSV/Chromium end-to-end
+source: 1ad6e3b5220e85341fb51761ad75cc553996ff73
