@@ -8,6 +8,7 @@
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
 - 当前唯一产品主线：`main`；统计/权限与管理员账号创建 KDF fail-closed 浏览器验收分别由 Product Worker #51931656713、#51933737120 全量通过（后者 46/47 success、0 failure、1 cache-hit skipped）。#51933737120 已完成 KDF 提示渲染等待断言稳定化复验，不再处于排队状态。灾备增强代码 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 对应 Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 已完整成功（46/47 success、0 failure、1 cache-hit skipped）；真实 Age/Wrangler 本地 D1 备份恢复、两端 SQLite `integrity_check`/`foreign_key_check`、15 类业务表快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migrations/ledger 全部通过。
+- **最新回归补充：** Product Core #51947534636 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success，凭据读取后账号状态/auth_version 变化时禁止旧快照签发 Session 的 SQL 测试通过。Product Worker #51947711299 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 完整成功（46/47 success、0 failure、1 cache-hit skipped），个人/团队/项目统计 CSV summary 与 JSON summary 一致性检查通过；百分比两位小数容差修订由 Worker #51948408552 复验中。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、统计 SQL/Scope/EXPLAIN 回归、migration 0024–0026 与三档容量基准通过。
 - 本地 D1 阻塞区间投影已由 Product Core #51898214242 通过；25k tasks/1.5m events/300k updates 压力数据集 Personal/Team/Project blocked-events P95 分别约 90.06/45.46/47.82 ms，均返回单行聚合结果。该结果不替代远程 D1 rows_read/duration/CPU/队列证据。
 - **已关闭产品决策：** BLK-016（Asia/Shanghai 与统计窗口口径）、BLK-035（账号终态归档方案 A，API/D1 与 Chromium 真实按钮旅程、重复归档 409、旧 Session 401 均通过）、BLK-037（Session 固定 30 天绝对期限方案 B，不滑动续期、不做原地 rotation）。
