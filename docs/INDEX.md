@@ -76,3 +76,14 @@ npm run dev
 - D1 migrations：`crates/task-worker/migrations/` 下全部 `.sql` 按 Wrangler ledger 实际顺序执行（当前 29 个 SQL migration 文件，版本前缀 `0001`–`0028`，其中 `0007` 有两个独立迁移；最新包括 `0027_task_blocked_intervals.sql` 和 `0028_task_list_active_order_idx.sql`。锁文件已提交，使用 `npm ci` 保持依赖可复现）。不要只手动应用前三项。
 - `wrangler.jsonc` 关闭 workers.dev 与 preview URL；以上命令只操作本地 Worker 和本地 D1。
 - 不要使用 `--remote`，除非已获得针对具体迁移/部署的单次明确授权。
+
+
+## 文档静态检查
+
+在仓库根目录执行：
+
+```bash
+python3 scripts/check-docs.py
+```
+
+脚本检查 14 份核心文档的本地 Markdown 链接和 fenced code block；Product Worker CI 的 `Validate core Markdown documentation` 步骤会自动执行。此检查不替代实际操作演练。

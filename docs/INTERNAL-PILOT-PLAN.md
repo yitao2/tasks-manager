@@ -241,3 +241,10 @@ Product Worker #51956259000 完整通过：无 Origin/Fetch Metadata 的非浏�
 ## 2026-12-26 晚间自动化验收更新
 
 Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整成功（46/47 success、0 failure、1 cargo-audit cache-hit skipped）。新增/复验登录限流 D1 Batch cleanup/reservation 故障注入、PBKDF2 候选格式解析、`/setup` 拒绝路径、管理员账号角色/Team 表单和 OriginPolicy 默认例外认证授权边界。所有测试仍是本地隔离环境与合成身份；生产 KDF/真实凭据、远程 D1、生产部署、生产灾备和真实员工 UAT 均未通过或未获授权，内部试用仍不得启动。
+
+
+## 2026-12-27 文档静态检查自动化
+
+- 新增 `scripts/check-docs.py`，对 14 份核心文档执行本地链接与 Markdown code fence 检查；命令和适用范围已加入 `docs/INDEX.md`。
+- Product Worker #51976864946 的 `Validate core Markdown documentation` 步骤已通过；整轮 Worker 仍在执行，完整结果以 Actions Run 结束状态为准。
+- 文档静态检查通过不等于管理员/员工手册人工操作演练完成；真实认证、生产部署和 UAT 门禁仍未解除。
