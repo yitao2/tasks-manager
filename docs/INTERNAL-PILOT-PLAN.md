@@ -207,3 +207,10 @@
 - Product Worker #51947711299 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。Chromium smoke 对个人、团队、项目三个 Scope 的 CSV summary 行与 JSON summary 逐字段比较通过。
 - 该结果是隔离合成数据的一致性验收，不等于真实公司业务数据人工复算；真实业务数据复核仍需经授权后在受控数据集上进行。
 - 百分比比较现已使用两位小数容差，最新 Product Worker #51948408552 正在排队复验。
+
+
+## 2026-12-26 管理与试用文档静态校验
+
+- 对 README、文档索引、管理员手册、员工快速上手、FAQ/Runbook、内部试用计划、产品主计划、执行计划、阻塞台账、灾备 Spec、统计 Spec/测试 Spec、认证验收 backlog 和 KDF Runbook 共 14 份文档执行本地链接与 Markdown 代码围栏检查。
+- 共检查 61 个本地 Markdown 链接，0 个失效；14 份文档的 fenced code block 均成对闭合。
+- 检查发现 `docs/INDEX.md` 的本地开发命令代码块结束符多一个反引号，已修复并复验通过。该结果只覆盖文档结构与链接，不代表人工操作演练完成。
