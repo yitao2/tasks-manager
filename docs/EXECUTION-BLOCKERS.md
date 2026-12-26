@@ -7,7 +7,7 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一产品主线：`main`；当前 HEAD：`f79a5cf3b3c24b6449ed99843090a4d72e59e368`。上一轮 Product Worker #51929219261 失败于新增项目空状态浏览器注入测试夹具错误读取 `body.result.summary`；真实 `ProjectProgressResponse` 是顶层 `summary`。已修正为断言 `body.ok` 和顶层 `summary` 字段，并置空 `body.summary`。新 HEAD 的 Worker 验收尚待触发/取得结果；旧失败 Run 不覆盖修正后的代码。n [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success（47/47），包含 Rustfmt/Wasm/Clippy/原生测试、依赖审计、真实 Age + Wrangler 本地 D1 多表关系快照恢复、账号终态归档真实 Chromium UI、28 项 migration/ledger 和 20/50/100 用户混合负载。
+- 当前唯一产品主线：`main`；当前文档 HEAD：`3b87c10e2cd975bc24d25a40f2a10352290f4bac`；最近产品/测试代码 SHA：`f79a5cf3b3c24b6449ed99843090a4d72e59e368`。Product Worker Run [#51931656713](https://github.com/yitao2/tasks-manager/actions/runs/51931656713) success（46/47 success、0 failure、1 skipped 为 cargo-audit 安装缓存命中）；统计窗口/粒度、无 Scope 空状态、双向部分失败降级和可选 summary 缺失回退的 Chromium smoke 已通过。此前 #51929219261 仅因测试夹具读取错误字段失败，修正为顶层 `summary` 后已由新 Run 通过。测试 SHA 后只有注释与文档更新，无行为代码变化。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、统计 SQL/Scope/EXPLAIN 回归、migration 0024–0026 与三档容量基准通过。
 - 本地 D1 阻塞区间投影已由 Product Core #51898214242 通过；25k tasks/1.5m events/300k updates 压力数据集 Personal/Team/Project blocked-events P95 分别约 90.06/45.46/47.82 ms，均返回单行聚合结果。该结果不替代远程 D1 rows_read/duration/CPU/队列证据。
 - **已关闭产品决策：** BLK-016（Asia/Shanghai 与统计窗口口径）、BLK-035（账号终态归档方案 A，API/D1 与 Chromium 真实按钮旅程、重复归档 409、旧 Session 401 均通过）、BLK-037（Session 固定 30 天绝对期限方案 B，不滑动续期、不做原地 rotation）。
