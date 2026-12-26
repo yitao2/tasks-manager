@@ -283,3 +283,6 @@ source: this-main-commit
 
 m5-documentation-lifecycle-evidence: validate current admin/employee/incident/pilot documentation against the latest Team/Project Chromium acceptance run #51987697197
 source: this-main-commit
+
+m5-manual-baseline-and-session-gate-audit: validate refreshed admin/employee/incident manuals, pilot plan, auth acceptance backlog and current session-cookie KDF boundary
+source: this-main-commit
