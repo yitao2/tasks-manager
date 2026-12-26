@@ -206,12 +206,20 @@ async function requestProgressWrite(session, round) {
     }),
     signal: AbortSignal.timeout(20_000),
   });
-  assert.equal(
-    response.status,
-    200,
-    `用户 ${session.username} 的 task-progress-write 请求应返回 HTTP 200，实际为 ${response.status}`,
-  );
-  const body = await response.json();
+  const responseText = await response.text();
+  if (response.status !== 200) {
+    throw new Error(
+      `用户 ${session.username} 的 task-progress-write 请求返回 HTTP ${response.status}，响应体：${responseText.slice(0, 2_000)}`,
+    );
+  }
+  let body;
+  try {
+    body = JSON.parse(responseText);
+  } catch {
+    throw new Error(
+      `用户 ${session.username} 的 task-progress-write 返回非 JSON 响应：${responseText.slice(0, 2_000)}`,
+    );
+  }
   assert.equal(body.ok, true, `用户 ${session.username} 的任务进度写入必须成功：${body.error}`);
   assert.equal(body.error, null);
   assert.equal(body.task.id, session.taskId);
@@ -230,12 +238,20 @@ async function requestRoute(session, route) {
     },
     signal: AbortSignal.timeout(20_000),
   });
-  assert.equal(
-    response.status,
-    200,
-    `用户 ${session.username} 的 ${route.key} 请求应返回 HTTP 200，实际为 ${response.status}`,
-  );
-  const body = await response.json();
+  const responseText = await response.text();
+  if (response.status !== 200) {
+    throw new Error(
+      `用户 ${session.username} 的 ${route.key} 请求返回 HTTP ${response.status}，响应体：${responseText.slice(0, 2_000)}`,
+    );
+  }
+  let body;
+  try {
+    body = JSON.parse(responseText);
+  } catch {
+    throw new Error(
+      `用户 ${session.username} 的 ${route.key} 返回非 JSON 响应：${responseText.slice(0, 2_000)}`,
+    );
+  }
   assert.equal(body.ok, true, `用户 ${session.username} 的 ${route.key} 响应必须成功`);
   assert.equal(body.error, null);
   route.validate(body, session);
@@ -244,7 +260,7 @@ async function requestRoute(session, route) {
 
 for (let round = 1; round <= rounds; round += 1) {
   const batchStartedAt = performance.now();
-  const measurements = await Promise.all(
+  const settled = await Promise.allSettled(
     sessions.flatMap((session) => [
       ...routeDefinitions.map((route) => requestRoute(session, route)),
       requestProgressWrite(session, round),
@@ -252,20 +268,36 @@ for (let round = 1; round <= rounds; round += 1) {
   );
   const elapsedMs = Math.round(performance.now() - batchStartedAt);
   const measuredRoutes = [...routeDefinitions.map((route) => route.key), "task-progress-write"];
-  assert.equal(measurements.length, userCount * measuredRoutes.length);
+  assert.equal(settled.length, userCount * measuredRoutes.length);
+  const measurements = settled
+    .filter((result) => result.status === "fulfilled")
+    .map((result) => result.value);
+  const failures = settled.filter((result) => result.status === "rejected");
 
   for (const routeKey of measuredRoutes) {
     const samples = measurements
       .filter((sample) => sample.route === routeKey)
       .map((sample) => sample.elapsedMs)
       .sort((left, right) => left - right);
-    assert.equal(samples.length, userCount);
+    if (samples.length === 0) {
+      console.log(`本地并发基线 users=${userCount} round=${round}/${rounds} route=${routeKey}: n=0，全部失败。`);
+      continue;
+    }
     const percentile = (ratio) => samples[Math.min(
       samples.length - 1,
       Math.ceil(samples.length * ratio) - 1,
     )];
     console.log(
       `本地并发基线 users=${userCount} round=${round}/${rounds} route=${routeKey}: n=${samples.length}, p50=${percentile(0.50).toFixed(1)} ms, p95=${percentile(0.95).toFixed(1)} ms, p99=${percentile(0.99).toFixed(1)} ms, max=${samples.at(-1).toFixed(1)} ms。`,
+    );
+  }
+
+  if (failures.length > 0) {
+    const details = failures.slice(0, 20).map((failure, index) =>
+      `[${index + 1}] ${failure.reason?.stack ?? String(failure.reason)}`
+    );
+    throw new Error(
+      `本地业务 API 容量 smoke 失败：users=${userCount}, round=${round}/${rounds}, ${failures.length}/${settled.length} 请求失败，elapsed=${elapsedMs} ms。\n${details.join("\n")}`,
     );
   }
 

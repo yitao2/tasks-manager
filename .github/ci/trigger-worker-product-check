@@ -176,3 +176,7 @@ source: 2026-12-26
 
 blocked-interval-query-plan: validate Worker analytics reads from task_blocked_intervals projection after migration 0027
 source: 2026-12-26
+
+
+worker-load-failure-diagnostics: preserve all concurrent responses and error bodies before stopping Wrangler after a mixed-load failure
+source: 2026-12-26
