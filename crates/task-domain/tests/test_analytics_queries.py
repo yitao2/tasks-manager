@@ -284,6 +284,38 @@ class AnalyticsQueryTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
+    def test_current_blocked_age_buckets_and_state_event_mismatches(self):
+        now = 1_798_214_400_000
+        day = 24 * 60 * 60 * 1_000
+        self.db.execute(
+            "UPDATE tasks SET status = 'blocked' WHERE id IN (2, 3, 5, 6, 7, 9)"
+        )
+        self.db.execute(
+            "UPDATE tasks SET status = 'in_progress' WHERE id = 8"
+        )
+        self.db.executemany(
+            """
+            INSERT INTO task_events (task_id, actor_id, event_type, created_at)
+            VALUES (?, 2, ?, ?)
+            """,
+            [
+                (1, "task.blocked", now - day // 2),
+                (2, "task.blocked", now - day),
+                (3, "task.blocked", now - 4 * day),
+                (5, "task.blocked", now - 8 * day),
+                (6, "task.blocked", now - 15 * day),
+                (8, "task.blocked", now - 2 * day),
+                (9, "task.blocked", now - 20 * day),
+                (9, "task.unblocked", now - 19 * day),
+            ],
+        )
+
+        row = self.query(
+            "personal_task_time_metrics.sql",
+            (3, "2026-12-25", now - 30 * day, now, now),
+        ).fetchone()
+        self.assertEqual(row[13:19], (1, 1, 1, 1, 1, 3))
+
     def test_blocked_reason_distribution_uses_latest_update_and_enforces_scope(self):
         self.db.execute("UPDATE tasks SET status = 'blocked' WHERE id = 2")
         self.db.executemany(
