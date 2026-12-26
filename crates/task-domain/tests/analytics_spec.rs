@@ -1,5 +1,6 @@
 use teamwork_task_domain::{
-    ProjectProgressError, TaskProgressSample, TaskStatus, calculate_project_progress,
+    BlockedDurationError, ProjectProgressError, TaskEvent, TaskEventType, TaskProgressSample,
+    TaskStatus, calculate_blocked_duration_ms, calculate_project_progress,
 };
 
 #[test]
@@ -165,4 +166,76 @@ fn on_time_completion_uses_inclusive_business_deadline_and_skips_missing_deadlin
     assert_eq!(is_on_time_completion(Some(10_000), 10_001), Some(false));
     assert_eq!(is_on_time_completion(Some(10_000), 9_999), Some(true));
     assert_eq!(is_on_time_completion(None, 9_999), None);
+}
+
+
+fn blocked_event(task_id: i64, id: i64, event_type: TaskEventType, created_at: i64) -> TaskEvent {
+    TaskEvent {
+        id,
+        task_id,
+        actor_id: 1,
+        delegator_id: None,
+        event_type,
+        field_name: None,
+        old_value: None,
+        new_value: None,
+        reason: None,
+        created_at,
+    }
+}
+
+#[test]
+fn blocked_duration_pairs_intervals_and_closes_open_interval_at_cutoff() {
+    let events = [
+        blocked_event(10, 1, TaskEventType::Blocked, 1_000),
+        blocked_event(10, 2, TaskEventType::Unblocked, 2_500),
+        blocked_event(10, 3, TaskEventType::Blocked, 4_000),
+    ];
+
+    assert_eq!(calculate_blocked_duration_ms(&events, 6_000), Ok(3_500));
+}
+
+#[test]
+fn blocked_duration_rejects_repeated_blocked_and_unblocked_without_open_interval() {
+    let repeated = [
+        blocked_event(10, 1, TaskEventType::Blocked, 1_000),
+        blocked_event(10, 2, TaskEventType::Blocked, 2_000),
+    ];
+    assert_eq!(
+        calculate_blocked_duration_ms(&repeated, 3_000),
+        Err(BlockedDurationError::RepeatedBlocked)
+    );
+
+    let unmatched = [blocked_event(10, 3, TaskEventType::Unblocked, 1_000)];
+    assert_eq!(
+        calculate_blocked_duration_ms(&unmatched, 2_000),
+        Err(BlockedDurationError::UnblockedWithoutBlocked)
+    );
+}
+
+#[test]
+fn blocked_duration_rejects_mixed_tasks_out_of_order_and_early_cutoff() {
+    let mixed_tasks = [
+        blocked_event(10, 1, TaskEventType::Blocked, 1_000),
+        blocked_event(11, 2, TaskEventType::Unblocked, 2_000),
+    ];
+    assert_eq!(
+        calculate_blocked_duration_ms(&mixed_tasks, 3_000),
+        Err(BlockedDurationError::MultipleTasks)
+    );
+
+    let out_of_order = [
+        blocked_event(10, 1, TaskEventType::Blocked, 2_000),
+        blocked_event(10, 2, TaskEventType::Unblocked, 1_000),
+    ];
+    assert_eq!(
+        calculate_blocked_duration_ms(&out_of_order, 3_000),
+        Err(BlockedDurationError::EventsOutOfOrder)
+    );
+
+    let early_cutoff = [blocked_event(10, 1, TaskEventType::Blocked, 2_000)];
+    assert_eq!(
+        calculate_blocked_duration_ms(&early_cutoff, 1_999),
+        Err(BlockedDurationError::CutoffBeforeLastEvent)
+    );
 }
