@@ -280,3 +280,6 @@ source: this-main-commit
 
 membership-browser-smoke-explicit-scopes: select intended Team/Project after every reload when manager has multiple Teams
 source: this-main-commit
+
+m5-documentation-lifecycle-evidence: validate current admin/employee/incident/pilot documentation against the latest Team/Project Chromium acceptance run #51987697197
+source: this-main-commit
