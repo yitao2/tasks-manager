@@ -1,0 +1,80 @@
+# Cloudflare Workers Free / D1 容量与性能验收
+
+> 校准日期：2026-12-26。以下限额以 Cloudflare 官方文档当前公布值为准；正式部署前再次核对。
+
+## 1. 已核实的免费计划约束
+
+| 项目 | Workers Free / D1 Free 限额 | 对系统的影响 |
+|---|---:|---|
+| D1 单数据库最大容量 | 500 MB | 全公司任务、事件、审计和通知共用一个库时必须控制保留策略 |
+| D1 账户总存储 | 5 GB | 同账户所有 D1 数据库合计 |
+| D1 每日读取行数 | 5,000,000 rows/day | 全表扫描会直接消耗免费读取额度 |
+| D1 每日写入行数 | 100,000 rows/day | 任务事件、审计、通知及索引维护均需计入 |
+| D1 数据库数量 | 10 | 不采用每用户一个数据库的设计 |
+| D1 Time Travel | 7 天 | 不能代替长期异地备份 |
+| Worker 单次调用 D1 查询数 | 默认 1,000 | 同一请求内应合并/批量执行，避免无意义往返 |
+| 单条 D1 SQL 最大执行时间 | 30 秒 | 不允许用长查询掩盖索引/查询设计问题 |
+| 单个 D1 数据库并发 | 单线程顺序处理 | 并发请求会排队；吞吐取决于 SQL 执行时间 |
+| Workers Free 每日请求数 | 100,000 | 所有 Worker 请求共享 |
+| Workers Free 单次 CPU 时间 | 10 ms | 密码 KDF 必须先验证算法成本与部署环境预算 |
+
+官方来源：
+- D1 定价与行读取/写入计数：<https://developers.cloudflare.com/d1/platform/pricing/>
+- D1 容量、查询数、单线程和 SQL 时间限制：<https://developers.cloudflare.com/d1/platform/limits/>
+- Workers Free 请求数与 CPU 时间：<https://developers.cloudflare.com/workers/platform/pricing/>
+- D1 超过 Free 每日读取/写入限额后请求会失败，额度在 UTC 午夜重置：<https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/>
+
+## 2. 架构约束
+
+1. V1 采用一个公司级 D1 数据库，不按用户拆库；20–100 名内部用户的业务数据由 team/project Scope 隔离。
+2. 每个查询必须在 SQL 层执行权限与 Scope 过滤，不能先读取全公司事件再在 Worker 内存中过滤。
+3. 高频事件查询必须命中索引。当前时间范围统计使用 `idx_task_events_created_task_type`；任务时间线/最新阻塞状态使用 `idx_task_events_task_created_id`；最新进展原因使用 `idx_task_updates_task_created_id`。
+4. 统计页面应避免每个卡片单独请求；一个统计 API 返回 summary、trend、blocked reason breakdown，CSV 复用同一查询结果。
+5. D1 是单线程执行模型。不能仅以 Worker 并发能力推断数据库吞吐；必须测量 SQL duration、rows_read、队列等待和端到端 p95。
+6. 7 天 Time Travel 只用于短期误操作恢复；长期备份必须写入独立 R2/外部介质并验证恢复。
+
+## 3. 必须采集的运行指标
+
+每条 D1 查询至少记录/汇总：
+- endpoint / query key；
+- `meta.duration`；
+- `meta.rows_read`；
+- `meta.rows_written`；
+- 成功/失败与 D1 overload / quota 错误分类。
+
+每日聚合：
+- rows_read / 5,000,000；
+- rows_written / 100,000；
+- Worker requests / 100,000；
+- D1 数据库大小 / 500 MB；
+- 统计 API p50/p95/p99；
+- 同一数据库并发排队与 overload 次数。
+
+达到 70% 时进入观察；达到 85% 时限制非必要报表刷新并清理可过期数据；达到 95% 时进入容量处置，不允许等到超过限额后才处理。此处阈值是本项目的运维预警策略，不是 Cloudflare 平台默认值。
+
+## 4. 合成负载验收矩阵
+
+至少使用以下数据规模做本地 D1/SQLite 与隔离 Cloudflare D1 双层测试：
+
+| 数据集 | 任务数 | task_events | task_updates | 目标 |
+|---|---:|---:|---:|---|
+| 小型 | 2,000 | 50,000 | 20,000 | 基本功能与索引计划 |
+| 目标规模 | 10,000 | 500,000 | 100,000 | 对应约 100 用户、每人约 100 个任务的保守数据量 |
+| 压力规模 | 25,000 | 1,500,000 | 300,000 | 检查事件历史增长与统计查询退化 |
+
+每种规模分别测试：
+- 个人统计、Team 统计、Project 统计；
+- 日/周/月趋势；
+- 当前阻塞龄、阻塞原因；
+- CSV 导出；
+- 20 个并发报告请求；
+- 任务创建、进度更新、阻塞/解除阻塞等写入事务。
+
+记录每个 endpoint 的 p50/p95/p99、rows_read、rows_written、SQL duration、错误率。SQLite 本地结果只能用于发现 SQL/索引退化，不能替代隔离 Cloudflare D1 的实际测量。
+
+## 5. 当前状态
+
+- SQL 索引和 EXPLAIN QUERY PLAN 回归已纳入 Core CI。
+- 当前风险统计、阻塞原因、阻塞龄 API/CSV/UI 已接线。
+- 尚未完成上述三档合成数据集的扫描量/耗时基线，也未完成真实 Workers Free 额度下的并发/CPU 证据。
+- 未完成真实容量验证前，不宣称 100 用户负载已通过；部署门禁保持关闭。
