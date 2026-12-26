@@ -113,3 +113,6 @@ source: 2e8af82f8017b2f233153c346a2cee600850701c
 
 analytics-real-event-pairing: run Worker Chromium/local-D1 smoke proving a real API task.blocked followed by task.unblocked is persisted in timestamp/id order; assert exact counts and pairing; rerun all Worker checks
 source: f7ff137d4f686c42406bf7ad13c7899e3c32a63f
+
+analytics-real-event-multiple-intervals: verify actual Worker API performs blocked->unblocked->blocked->unblocked, persisted event sequence is exactly alternating by (created_at,id), pair count is 2, final task version/status match
+source: 67483b77889fe8877b0de8f9c220e417738a8cb7
