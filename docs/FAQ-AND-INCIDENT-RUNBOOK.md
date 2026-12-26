@@ -2,9 +2,9 @@
 
 > 状态：内部验收草稿，**未经过生产部署或真实员工事故演练**。
 > 适用对象：系统管理员、值班支持和受授权运维人员。
-> 版本基线：`main`；编写日期：2026-12-25。
+> 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 当前验收基线：Product Core #51969076044、Product Worker #51969079038 与 Auth Benchmark #51969081825 已对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 通过；PBKDF2 Web Crypto 本地 Worker Runtime 固定向量逐字节比较通过。此前账号归档 Chromium #51916148729、统计 CSV/JSON 一致性 #51948408552、登录限流 D1 Batch 故障注入 #51950036349、PBKDF2 格式解析及 `/setup` 匿名页 #51952667299、管理员角色/Team 表单 #51954507518、OriginPolicy 默认例外认证/RBAC #51956259000 均已通过。Age + Wrangler 本地 D1 恢复、SQLite 完整性/外键检查和 15 类关系快照由 #51939514837 通过。上述均为本地隔离环境证据。真实 Workers Free KDF 测量/审批、真实登录、远程 D1、生产 Time Travel、外部异地介质、生产部署和员工 UAT 仍未完成；Session 签发失败后的 Cookie 清理也没有真实 Worker Runtime 故障注入证据。本文仍是未经过生产部署或真实员工事故演练的验收草稿；当前状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。
+> 当前本地隔离验收基线：Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；Team/Project 生命周期、授权编辑、归档级联、恢复边界和跨 Team Scope 隔离的 Chromium 旅程通过，Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age/Wrangler local D1、SSR/Chromium 和 migration ledger 同轮通过。真实 Workers Free KDF 测量/审批、真实登录、远程 D1、生产 Time Travel、外部异地介质、生产部署和员工 UAT 仍未完成/未获授权；Session 签发失败后的 Cookie 清理目前只有 Topcoat CookieJar 适配器级测试，没有真实 Worker HTTP D1 Batch 故障注入证据。本文未经过生产部署或真实员工事故演练，仍为验收草稿；当前状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。
 
 ## 1. 适用范围与安全原则
 
