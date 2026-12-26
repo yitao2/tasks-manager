@@ -88,3 +88,6 @@ analytics-lifecycle-partial-index: apply migration 0025 and verify metrics/trend
 source: bb98ab0f67e69ebce723c4c0e04e67f43422095c
 
 analytics-partial-index-predicate: explicitly constrain metrics period events to indexed create/complete event types so SQLite and D1 can use the partial index
+
+analytics-blocked-partial-index: apply migration 0026 and assert blocked event range and per-task latest state use dedicated partial indexes; rerun 3-scale benchmark
+source: dd5d2f0e8746311ab62c6a6be261ee8fa41fb3e7
