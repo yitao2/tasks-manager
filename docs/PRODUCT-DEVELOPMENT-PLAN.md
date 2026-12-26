@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`818731e521528c516bce8d00e6d8f57b572cb605`。
+- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`dee8eb5196a55d4485e8827c3dffb8530ba12b30`。
 - **通知生命周期：** 修复 `d9d94b5` 已由 Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量通过；自主创建事件本身不生成通知，后续其他操作者触发的四个生命周期事件正确生成四条通知。
 - **最新统计开发：** 新增未来 3 个上海自然日内到期任务数、逾期龄 1–3/4–7/8–14/15–30/31+ 天分布、超过 7×24 小时未更新任务数；个人/团队/项目 JSON、CSV 与 `/reports` UI 已接线。完成/取消/归档任务不计入逾期和临近截止分布；陈旧任务使用 UTC 毫秒差值。
 - **查询计划优化：** 首轮 EXPLAIN 暴露时间统计事件查询全表扫描，已新增 migration `0024_task_event_analytics_range_idx.sql`，建立 `idx_task_events_created_task_type(created_at, task_id, event_type)`；时间范围 metrics/trends SQL 使用新索引，阻塞事件区间查询继续使用 `idx_task_events_task_created`。
@@ -28,7 +28,7 @@
 - **统计已接入基线：** Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、按时完成样本/比例、累计阻塞时长、逾期龄、临近截止和陈旧任务；Team/Project Scope 在 SQL 内重新校验。当前新加风险统计仍待精确 SHA CI 最终结论。
 - **阻塞原因新增：** 当前阻塞任务按最新 task_updates.blocker 聚合，空值归类为“未填写”，最多返回前 10 个原因；个人/团队/项目 JSON、CSV 和报表 UI 已接线，SQL 使用既有 `idx_task_updates_task_created_id`，跨 Scope 仍在 SQL 层重新校验。Core 测试通过，Worker 浏览器验收待结束。
 - **阻塞龄新增：** 当前阻塞任务按最近一次 task.blocked/task.unblocked 事件计算不足 1 天、1–3、4–7、8–14、15 天及以上分布；task.status 与末态事件不一致、缺失末态事件单独计数。统计不受所选历史窗口裁切，固定时钟测试和最新事件索引回归已加入当前 Core/Worker run。
-- **M3 剩余：** 历史事件配对异常边界的完整独立矩阵、真实规模 D1 EXPLAIN/扫描量/查询耗时和并发预算。
+- **M3 剩余：** 历史事件写入链路配对异常的完整集成矩阵；真实规模 D1 rows_read/SQL duration/p95/并发队列预算。已建立 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md`，明确 Free 计划限额和三档合成数据集；尚未声称 100 用户容量通过。
 - **认证与发布门禁：** `WorkerKdfGate` 继续 fail closed。Workers Free 真实 CPU/内存/并发证据与 KDF 算法审批未完成前，不开放真实密码验证、登录成功、初始凭据签发、改密和重置。尚未执行远程 Cloudflare 部署、真实 D1 数据迁移或员工 UAT。
 - **下一步：** (1) 关闭当前 Core/Worker 风险统计验收；(2) 完成阻塞原因与时长分层及事件异常回归；(3) 完成 D1 真实规模性能预算；(4) 复核账号生命周期、权限/Session、HTTP 安全和 M5 运维手册；(5) 准备隔离 UAT；(6) 所有发布门禁通过且取得准确 commit 的单次授权后才安排远程部署。
 
