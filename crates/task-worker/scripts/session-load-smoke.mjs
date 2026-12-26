@@ -8,7 +8,12 @@ const [stateDir, baseUrl] = process.argv.slice(2);
 assert.ok(stateDir, "需要隔离 Wrangler D1 persist 目录");
 assert.ok(baseUrl, "需要本地 Worker URL");
 
-const userCount = 100;
+const userCount = Number(process.env.TASK_LOAD_USER_COUNT ?? 100);
+const fixtureOffset = Number(process.env.TASK_LOAD_FIXTURE_OFFSET ?? 0);
+const rounds = Number(process.env.TASK_LOAD_ROUNDS ?? 3);
+assert.ok(Number.isInteger(userCount) && userCount >= 1 && userCount <= 100, "并发用户数必须在 1–100 之间");
+assert.ok(Number.isSafeInteger(fixtureOffset) && fixtureOffset >= 0, "合成数据偏移必须为非负整数");
+assert.ok(Number.isInteger(rounds) && rounds >= 1 && rounds <= 10, "测试轮数必须在 1–10 之间");
 const now = Date.now();
 const expiresAt = now + 60 * 60 * 1000;
 const sql = [];
@@ -19,8 +24,8 @@ function sqlText(value) {
 }
 
 for (let index = 0; index < userCount; index += 1) {
-  const userId = 920000001 + index;
-  const suffix = String(index + 1).padStart(3, "0");
+  const userId = 920000001 + fixtureOffset + index;
+  const suffix = `${String(fixtureOffset).padStart(5, "0")}-${String(index + 1).padStart(3, "0")}`;
   const username = `capacity-user-${suffix}`;
   const rawToken = randomBytes(32);
   // 与 Topcoat 0.9 Token::encode / URL_SAFE 完全一致：保留标准 Base64 padding。
@@ -44,18 +49,18 @@ for (let index = 0; index < userCount; index += 1) {
 }
 
 // 准备一组真实 Scope 授权和业务数据，避免统计、任务列表和通知 API 只测空结果。
-const teamId = 920900001;
+const teamId = 920900001 + fixtureOffset;
 sql.push(
   "INSERT INTO teams (id, team_key, name, status, created_by, created_at, updated_at) VALUES (" +
-    teamId + ", " + sqlText("capacity-load-smoke-" + now) + ", " +
+    teamId + ", " + sqlText("capacity-load-smoke-" + fixtureOffset + "-" + now) + ", " +
     sqlText("百用户本地容量测试团队") + ", 'active', 910000001, " + now + ", " + now + ")",
 );
 
 for (let index = 0; index < userCount; index += 1) {
   const session = sessions[index];
   const suffix = String(index + 1).padStart(3, "0");
-  const membershipId = 920100001 + index;
-  const userRoleId = 920200001 + index;
+  const membershipId = 920100001 + fixtureOffset + index;
+  const userRoleId = 920200001 + fixtureOffset + index;
   const taskId = session.taskId;
   sql.push(
     "INSERT INTO team_members (id, team_id, user_id, status, joined_at, joined_by, left_at) VALUES (" +
@@ -181,31 +186,37 @@ async function requestRoute(session, route) {
   return { route: route.key, elapsedMs: performance.now() - startedAt };
 }
 
-const batchStartedAt = performance.now();
-const measurements = await Promise.all(
-  sessions.flatMap((session) =>
-    routeDefinitions.map((route) => requestRoute(session, route))
-  ),
-);
-const elapsedMs = Math.round(performance.now() - batchStartedAt);
-assert.equal(measurements.length, userCount * routeDefinitions.length);
+for (let round = 1; round <= rounds; round += 1) {
+  const batchStartedAt = performance.now();
+  const measurements = await Promise.all(
+    sessions.flatMap((session) =>
+      routeDefinitions.map((route) => requestRoute(session, route))
+    ),
+  );
+  const elapsedMs = Math.round(performance.now() - batchStartedAt);
+  assert.equal(measurements.length, userCount * routeDefinitions.length);
 
-for (const route of routeDefinitions) {
-  const samples = measurements
-    .filter((sample) => sample.route === route.key)
-    .map((sample) => sample.elapsedMs)
-    .sort((left, right) => left - right);
-  assert.equal(samples.length, userCount);
-  const percentile = (ratio) => samples[Math.min(
-    samples.length - 1,
-    Math.ceil(samples.length * ratio) - 1,
-  )];
+  for (const route of routeDefinitions) {
+    const samples = measurements
+      .filter((sample) => sample.route === route.key)
+      .map((sample) => sample.elapsedMs)
+      .sort((left, right) => left - right);
+    assert.equal(samples.length, userCount);
+    const percentile = (ratio) => samples[Math.min(
+      samples.length - 1,
+      Math.ceil(samples.length * ratio) - 1,
+    )];
+    console.log(
+      `本地并发基线 users=${userCount} round=${round}/${rounds} route=${route.key}: n=${samples.length}, p50=${percentile(0.50).toFixed(1)} ms, p95=${percentile(0.95).toFixed(1)} ms, p99=${percentile(0.99).toFixed(1)} ms, max=${samples.at(-1).toFixed(1)} ms。`,
+    );
+  }
+
   console.log(
-    `本地并发基线 ${route.key}: n=${samples.length}, p50=${percentile(0.50).toFixed(1)} ms, p95=${percentile(0.95).toFixed(1)} ms, max=${samples.at(-1).toFixed(1)} ms。`,
+    `本地业务 API 容量 smoke 轮次通过：users=${userCount}, round=${round}/${rounds}, 并发请求数=${measurements.length}, elapsed=${elapsedMs} ms。`,
   );
 }
 
 console.log(
-  `本地业务 API 容量 smoke 通过：${userCount} 个合成用户同时请求 ${routeDefinitions.length} 个只读 API，共 ${measurements.length} 个并发请求，用时 ${elapsedMs} ms。`,
+  `本地业务 API 容量 smoke 全部通过：${userCount} 个合成用户、${routeDefinitions.length} 个只读 API、${rounds} 轮。`,
 );
 console.log("该结果只作为 Wrangler 本地 D1/Worker 并发基线，不代表 Cloudflare 生产延迟、CPU、D1 资源余量或 KDF 性能。");
