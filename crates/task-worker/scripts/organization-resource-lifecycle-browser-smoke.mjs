@@ -190,7 +190,7 @@ try {
     adminPage, team.id, adminProjectKey, `Admin Project ${suffix}`, managerId,
   );
   const initialProjectMembers = (await apiJson(adminPage, `/api/projects/${adminProject.id}/members`)).members;
-  assert.ok(initialProjectMembers.some((member) => Number(member.user_id) === managerId),
+  assert.ok(initialProjectMembers.some((member) => Number(member.id) === managerId),
     "initial Project leader membership must be created");
 
   // Team 归档必须级联归档所有子 Project；恢复 Team 不得自动恢复 Project。
@@ -220,7 +220,7 @@ try {
   const restoredTeams = (await apiJson(adminPage, "/api/teams?status=active")).teams;
   assert.ok(restoredTeams.some((candidate) => candidate.team_key === teamKey && candidate.status === "active"));
   const restoredTeamMembers = (await apiJson(adminPage, `/api/teams/${team.id}/members`)).members;
-  assert.ok(restoredTeamMembers.some((member) => Number(member.user_id) === managerId),
+  assert.ok(restoredTeamMembers.some((member) => Number(member.id) === managerId),
     "Team restore must create the selected new initial manager membership");
 
   const archivedProjectsAfterTeamRestore = (await apiJson(adminPage, "/api/projects?status=archived")).projects;
