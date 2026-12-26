@@ -127,3 +127,5 @@
 ### 备份测试远程边界补充
 
 进一步检查 `test-backup-d1-wrangler-age.sh` 后，明确其并非远程 D1 验收：测试通过严格的 `npx` shim 模拟 `backup-d1.sh` 所需的远程 D1 info、Time Travel bookmark、migration ledger 和 export 命令；shim 会拒绝非预期命令，并把 SQL export/import/query 映射为真实 Wrangler `--local` 操作。Age 加密/解密使用真实 Age。另一个 `test-restore-d1-wrangler-local.sh` 用测试 Age mock，真实 Wrangler `--local` 完成本地导入和查询。管理员手册已补充此差异，防止将本地测试误读为远程 D1 或生产备份验收。
+
+- 补充确认：`backup-d1.sh` 默认交互要求输入 `yes`；`CONFIRM_D1_EXPORT_DOWNTIME=yes` 仅跳过交互提示，绝不构成远程操作授权。管理员手册已明确要求先取得针对目标数据库、维护窗口和该次导出的单次授权，并保留操作人与复核人记录。
