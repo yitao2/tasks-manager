@@ -1580,3 +1580,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Chromium 回归验证管理员 `member` 允许无 Team，`team_leader` / `team_supervisor` / `team_manager` 均将 Team 设为 required；模拟创建成功后的 form reset + team change，验证角色回到 `member` 且 required 恢复 false。
 - 此测试不绕过 KDF Gate、不创建真实账号；一次性初始密码和真实账号发放仍未验收。
 - 下一项本地安全回归：验证 OriginLayer 对无 Origin 且无 Fetch Metadata 的非浏览器请求的既定默认策略，同时确保有效 Session、RBAC 与 KDF Gate 仍生效；不引入绕过 CSRF 的代码改动。
+
+## 2026-12-26 OriginPolicy 默认例外边界回归通过
+
+- Product Worker [#51956259000](https://github.com/yitao2/tasks-manager/actions/runs/51956259000) 对 SHA `812115be8c0585cbe9da412069f15f0aa7c0aa8b` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
+- 本地 Worker HTTP smoke 对完全不带 Origin/Fetch Metadata 的账号创建 POST，验证匿名 401、普通成员 403、系统管理员 503 `password_kdf_unavailable`；所有响应无 Cookie/凭据泄露，D1 无账号写入。
+- 这证明 Topcoat OriginPolicy 的非浏览器默认例外不会绕过 Session、RBAC 或 KDF Gate；跨站请求仍按既有矩阵拒绝。没有降低 CSRF 防护。
+- 测试首次失败是 harness 对带 padding 的 base64url Session Token 格式断言错误，修正后完整重跑通过；不是产品运行时缺陷。
