@@ -123,7 +123,7 @@ prior_events AS (
 
 -- D1 按任务索引顺序读取窗口事件，避免 UNION ALL 后对全部历史事件做临时排序。
 -- prior_events 表示窗口开始前每个任务的最后阻塞状态；窗口内第一条事件用它校验配对。
-, window_events AS (
+window_events AS (
     SELECT
         event.id,
         event.task_id,
