@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 当前本地隔离验收基线：Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；Team/Project 生命周期、授权编辑、归档级联、恢复边界和跨 Team Scope 隔离的 Chromium 旅程通过，Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age/Wrangler local D1、SSR/Chromium 和 migration ledger 同轮通过。真实 Workers Free KDF 测量/审批、真实登录、远程 D1、生产 Time Travel、外部异地介质、生产部署和员工 UAT 仍未完成/未获授权；Session 签发失败后的 Cookie 清理目前只有 Topcoat CookieJar 适配器级测试，没有真实 Worker HTTP D1 Batch 故障注入证据。本文未经过生产部署或真实员工事故演练，仍为验收草稿；当前状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。
+> 当前文档所引用的最近完整产品 Worker 验收：Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；其产品代码基线的组织资源生命周期 Chromium 验收由 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）覆盖。真实 Workers Free KDF 测量/审批、真实登录、远程 D1、生产 Time Travel、外部异地介质、生产部署和员工 UAT 仍未完成/未获授权；Session 签发失败后的 Cookie 清理目前只有 Topcoat CookieJar 适配器级测试，没有真实 Worker HTTP D1 Batch 故障注入证据。本文未经过生产部署或真实员工事故演练，仍为验收草稿；当前状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。
 
 ## 1. 适用范围与安全原则
 
