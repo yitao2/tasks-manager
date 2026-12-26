@@ -163,7 +163,7 @@
 - [ ] 初始密码仅在本次创建成功响应展示一次；日志、审计、后续目录/详情均无明文密码或哈希。
 - [ ] Chromium：管理员创建、直属管理者创建、无权限用户拒绝、团队/角色选项随授权变化、一次性密码复制、安全交付指引。
   - [x] KDF Gate 关闭时管理员账号创建失败路径：Playwright 使用本地合成管理员 Session 提交表单，验证 503 `password_kdf_unavailable`、不返回账号 ID/一次性密码、不显示凭据面板、错误提示完成异步渲染、表单恢复可操作且 D1 无半成品账号；Product Worker #51933737120（SHA `00d95af8fd409b404dc8ec4b3fe74e415139d5d1`）全量成功。此子项不代表真实 KDF 成功创建/凭据签发/首次登录已验收。
-- [ ] 管理员选择 member 时允许不选团队；选择 team_leader/team_supervisor/team_manager 时团队字段必须变为 required；重置表单后 required 状态恢复正确。
+- [x] 管理员选择 member 时允许不选团队；选择 team_leader/team_supervisor/team_manager 时团队字段必须变为 required；表单 reset 并按成功路径派发 team change 后 required 状态恢复正确。Playwright 本地合成管理员 Session 回归由 Product Worker [#51954507518](https://github.com/yitao2/tasks-manager/actions/runs/51954507518) 对 SHA `b761d0f908d160fbe342e0d697d42968cd93d3c7` 完整通过（46/47 success、0 failure、1 cache-hit skipped）。该测试不创建真实账号，真实初始凭据签发仍受 KDF Gate 阻断。
 - [ ] 首次登录后只能访问 ChangePassword API；完成改密后账号 active、force_password_reset=0、旧 Session 失效并重新登录。
 - [x] D1 账号创建仓储回归：覆盖系统管理员创建顶层经理、经理/主管/组长只能创建直属下一层、组长不能创建主管、创建者不能被请求体替换为直属上级、审计失败回滚，以及 pending 成员关系不能提前重新激活。Product Core Run `51704561156` 通过；真实凭据签发/首次登录仍受 KDF Gate 阻断。
 
@@ -367,3 +367,10 @@
 - Worker 原生测试中新增的 3 项 PBKDF2 固定格式解析/十六进制 codec 测试通过；Wasm build、Wasm Clippy、Worker 原生单测和完整 SSR/Chromium/D1/migration smoke 均通过。
 - `/setup` 已加入匿名动态页面 HTTP smoke，验证安全响应头、`no-store`、无 Session Cookie 和无 Secret 回显；Bootstrap API 缺失/错误/过长令牌拒绝测试同轮通过。
 - 不得将上述结果解释为真实 KDF 已批准、首个管理员凭据已可签发或真实登录已可用。Web Crypto 正确性、真实 Workers Free CPU/内存/并发、初始化成功路径和真实员工登录仍保持未验收。
+
+
+## 2026-12-26 管理员账号创建角色/团队必填状态验收通过
+
+- Playwright 覆盖管理员创建 `member` 时团队可留空；`team_leader`、`team_supervisor`、`team_manager` 均要求团队；模拟成功创建后的 form reset + team change 后，角色恢复 `member` 且团队不再 required。
+- Product Worker #51954507518 对 SHA `b761d0f908d160fbe342e0d697d42968cd93d3c7` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
+- 只验收前端表单状态；未调用成功账号创建 API，真实初始凭据签发仍受 KDF Gate 阻断。
