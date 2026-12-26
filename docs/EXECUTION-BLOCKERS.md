@@ -972,3 +972,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 两组数据均使用 `task_blocked_intervals` closed-overlap/open-task 索引；结果仅代表本地 SQLite/CI runner。
 - 迁移 0027 后 100 用户混合负载有一次 progress-write HTTP 500，当前 Worker Run #51899349888 正在用 all-settled 与响应体诊断复验。
 - BLK-005 仍需一次性授权，在隔离远程 D1 上测量 rows_read、duration、20/50/100 用户混合读写、错误率和队列等待；取得证据前不执行生产数据迁移。
+
+
+## 2026-12-26 Product Worker 复验结论
+
+- Run [#51899349888](https://github.com/yitao2/tasks-manager/actions/runs/51899349888) 全量成功：20/50/100 用户三档、每档三轮、5 只读 API + 1 任务进度写入，3,060 个请求全部通过。先前 migration 0027 后 100 用户第二轮 progress-write HTTP 500 未复现，关闭该次暂态失败记录。
+- 100 用户档 progress-write P95 最高约 4,576.8 ms，task-list P95 最高约 4,085.2 ms。成功率通过但本地延迟仍偏高，需补分段计时/D1 meta/EXPLAIN，不降低负载量来美化结果。
+- 本地 Wasm/Worker、D1 migration 0027、SSR/Chromium 与 Age/Wrangler 备份恢复已通过。生产认证/KDF、远程 D1 容量、生产灾备和员工 UAT 仍未通过。

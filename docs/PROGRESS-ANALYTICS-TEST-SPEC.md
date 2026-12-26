@@ -203,3 +203,11 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 验证首事件 unblocked、重复事件及时间倒序导致 migration fail closed。
 - 验证数据库触发器拒绝重复 blocked、无 open interval 的 unblocked，以及时间倒序事件。
 - 验证 personal/team/project 统计只读取窗口重叠的 closed intervals，并将 open interval 从窗口起点裁剪。
+
+
+## 2026-12-26 Worker 复验与容量性能待办
+
+- Product Worker #51899349888 全量通过：20/50/100 用户 × 3 轮 × 6 API，共 3,060 请求；100 用户档 progress-write P95 最高 4,576.8 ms，task-list P95 最高 4,085.2 ms。
+- migration 0027 后前一轮 100 用户 progress-write HTTP 500 未复现，Worker 全量测试现已通过。
+- 当前不是成功率阻塞，而是本地 Wrangler D1/Worker 高并发端到端延迟偏高。下一步拆分 D1 `meta.duration/rows_read/rows_written`、SQL 执行和请求调度耗时，并对 task-list 授权 EXISTS 查询、progress-write 乐观锁事务做 EXPLAIN/索引审查。
+- 该本地结果不等于 Cloudflare 生产容量；BLK-005 远程 D1 rows_read/duration/queue 仍需一次性授权。

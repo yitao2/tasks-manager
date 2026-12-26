@@ -1927,3 +1927,12 @@ Commit message：
 - 迁移 0027 后首次 100 用户混合负载 Run [#51898214296](https://github.com/yitao2/tasks-manager/actions/runs/51898214296) 在第二轮出现一次 progress-write HTTP 500；第一轮全部通过，但整次 Run 判定 failure。失败后 Promise.all 提前退出导致清理 Wrangler，后续 ProxyWorker network-lost 属于级联诊断噪声，不能当作多个独立业务失败。
 - 已将 load smoke 改为 `Promise.allSettled`，所有请求完成后统一报告，并在非 200 时输出响应体；新 Worker Run [#51899349888](https://github.com/yitao2/tasks-manager/actions/runs/51899349888) 正在复验。
 - 下一步先定位真实 HTTP 500 响应体；保持 100 用户与 5-read/1-write 压力不降级，不以重试或降低并发掩盖失败。
+
+
+## 2026-12-26 Product Worker 全量复验通过
+
+- Product Worker Run [#51899349888](https://github.com/yitao2/tasks-manager/actions/runs/51899349888) 对功能基线 `8631e0854a52cd37c52896425145c04af6df1970` 全量成功；46/47 步骤执行成功，1 个条件性 cargo-audit 安装步骤因缓存命中而跳过。
+- 正式 Wasm/Worker artifact、原生 Worker 测试、migration 0027、Age/Wrangler 本地备份恢复、SSR/Chromium、认证 HTTP smoke、全量本地 migration ledger 均通过。
+- 20/50/100 用户各 3 轮混合负载全部通过，每轮 6 路 API（5 只读 + 1 任务进度写入），每轮请求数 120/300/600，总计 3,060 个请求；此前 100 用户第二轮 progress-write HTTP 500 未复现。
+- 100 用户档 progress-write P95 最高 4,576.8 ms，task-list P95 最高 4,085.2 ms。测试运行于 GitHub runner + Wrangler 本地 Worker/D1；不能解释为 Cloudflare 生产延迟，但提示本地端到端负载下的排队/执行延迟需要进一步拆分。
+- 下一步针对 task-list 与 progress-write 加强分段计时、D1 meta（duration/rows_read/rows_written）与 SQL EXPLAIN 观测，定位是本地 D1 队列、授权查询或写事务竞争，再决定是否改 SQL/索引/批处理；保持 100 用户并发，不降低负载阈值。

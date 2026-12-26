@@ -112,3 +112,12 @@
 - 30 天 stress profile 仍为 25k tasks / 1.5m events / 300k updates，blocked-events P95 — Personal 90.06 ms、Team 45.46 ms、Project 47.82 ms；SQLite 文件 283,004,928 bytes（约 270 MiB）。
 - 365 天数据表明 closed interval 的 `ended_at > window_start` overlap 索引能把窗口外历史排除在查询范围之外；open interval 仍按窗口起点裁剪。
 - 以上为本地 SQLite/CI runner 数据，不代表 Cloudflare D1 rows_read、duration、Worker CPU 或 Free 配额。BLK-005 远程隔离测量仍待单次授权。
+
+
+## 2026-12-26 Product Worker 混合负载复验
+
+- Product Worker #51899349888 全量成功；20/50/100 用户 × 3 轮 × 6 路 API（Session、个人统计、个人时间统计、任务列表、通知未读数、任务进度写入），共 3,060 个请求全部成功。
+- 100 用户档 progress-write P95 各轮约 4,411.3 / 4,576.8 / 4,210.1 ms；task-list P95 各轮约 4,257.1 / 4,085.2 / 3,735.9 ms。该值是本地 Wrangler D1/Worker 端到端耗时，包含 runner、Worker、D1 本地队列与请求调度，不能直接映射 Cloudflare 生产 API latency。
+- migration 0027 已在 Worker 本地 D1 完整应用；Age/Wrangler 本地备份恢复、SSR/Chromium、认证 HTTP 和 API smoke 通过。
+- 下一项保留现有 100 用户负载，拆分 request duration、D1 `meta.duration/rows_read/rows_written` 与 SQL 查询计划，优先调查 task_list 权限 EXISTS 查询和 progress-write 的事务/乐观锁路径。
+- BLK-005 的远程 D1 隔离测量仍需单次授权；本地成功不等于 Cloudflare Free 生产容量验收。
