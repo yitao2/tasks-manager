@@ -19,12 +19,12 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`22da1fa177696434ab0d26e79ddd91a7eb7517c0`。
+- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`5cd7f651860818974cd42c226d41e99ca70a9243`。
 - **通知生命周期：** 修复 `d9d94b5` 已由 Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量通过；自主创建事件本身不生成通知，后续其他操作者触发的四个生命周期事件正确生成四条通知。
 - **最新统计开发：** 新增未来 3 个上海自然日内到期任务数、逾期龄 1–3/4–7/8–14/15–30/31+ 天分布、超过 7×24 小时未更新任务数；个人/团队/项目 JSON、CSV 与 `/reports` UI 已接线。完成/取消/归档任务不计入逾期和临近截止分布；陈旧任务使用 UTC 毫秒差值。
 - **查询计划优化：** 首轮 EXPLAIN 暴露时间统计事件查询全表扫描，已新增 migration `0024_task_event_analytics_range_idx.sql`，建立 `idx_task_events_created_task_type(created_at, task_id, event_type)`；时间范围 metrics/trends SQL 使用新索引，阻塞事件区间查询继续使用 `idx_task_events_task_created`。
-- **最新 Core：** Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) 对本轮统计风险代码执行中。Rustfmt、Rust workspace tests、Clippy 已通过；当前在依赖审计步骤，后续需完成 Python/SQLite analytics tests 与 EXPLAIN 回归。
-- **最新 Worker：** Product Worker Run [#51872135934](https://github.com/yitao2/tasks-manager/actions/runs/51872135934) 对本轮统计风险代码执行中。Rustfmt、Worker Wasm build、Clippy、原生 Worker 单测已通过；后续需完成依赖审计、D1 迁移、SSR/Chromium/CSV 与完整 smoke。
+- **最新 Core：** Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) success。Rustfmt、Rust workspace tests、Clippy、依赖审计、Python/SQLite analytics tests 和六条 EXPLAIN 索引回归全部通过。
+- **最新 Worker：** Product Worker Run [#51872135934](https://github.com/yitao2/tasks-manager/actions/runs/51872135934) 对本轮统计风险代码执行中。Rustfmt、Worker Wasm build、Clippy、原生 Worker 单测已通过；当前在依赖审计，后续仍需完成 D1 迁移、SSR/Chromium/CSV 与完整 smoke。
 - **统计已接入基线：** Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、按时完成样本/比例、累计阻塞时长、逾期龄、临近截止和陈旧任务；Team/Project Scope 在 SQL 内重新校验。当前新加风险统计仍待精确 SHA CI 最终结论。
 - **M3 剩余：** 阻塞持续时间分层、阻塞原因聚合、异常事件配对边界、真实规模 D1 EXPLAIN/扫描量/查询耗时和并发预算。
 - **认证与发布门禁：** `WorkerKdfGate` 继续 fail closed。Workers Free 真实 CPU/内存/并发证据与 KDF 算法审批未完成前，不开放真实密码验证、登录成功、初始凭据签发、改密和重置。尚未执行远程 Cloudflare 部署、真实 D1 数据迁移或员工 UAT。
