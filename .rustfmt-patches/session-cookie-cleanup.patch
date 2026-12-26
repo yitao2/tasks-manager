@@ -1,7 +1,7 @@
 diff --git a/crates/task-worker/src/identity_repository.rs b/crates/task-worker/src/identity_repository.rs
 --- a/crates/task-worker/src/identity_repository.rs
 +++ b/crates/task-worker/src/identity_repository.rs
-@@ -382,3 +382,72 @@
+@@ -382,3 +382,90 @@
          Ok(())
      }
  }
