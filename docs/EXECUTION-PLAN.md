@@ -3,7 +3,7 @@
 ## 当前执行状态（2026-12-27 最新校准）
 
 - 唯一主线：`main`；仅保留 main 分支、无开放 PR。最新完整 Worker 验收 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3`（#519804）；最新 Core 测试 SHA `7f482582e25fba78d734c3ee83ca5731541e2c68`（#519811）。
-- 最新完整产品 Worker 验收：Product Worker #51980436988 对 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3` 完整 success，15 份核心文档/60 个本地链接/code fence 全部通过；此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，含 Session Cookie 清理适配器测试；Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、10 项业务不变量、Wasm/Clippy、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger 全部通过。Product Core #51978741263、#51979925456、#51981103018 success；Auth Benchmark #51978746392 success。Product Worker #51976864946 完整 success，文档静态检查 14 份核心文档/60 个本地链接/code fence 全通过。
+- 最新完整产品 Worker 验收：Product Worker #51980436988 对 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3` 完整 success，15 份核心文档/60 个本地链接/code fence 全部通过；此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，含 Session Cookie 清理适配器测试；Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、10 项业务不变量、Wasm/Clippy、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger 全部通过。Product Core #51978741263、#51979925456、#51981103018 success；Auth Benchmark #51978746392 success。
 - PBKDF2 Web Crypto 本地 Runtime 固定向量逐字节比较已通过。该项仅关闭输出正确性，不等于 Workers Free CPU/内存/并发性能测量、算法审批或生产 KDF 通过；WorkerKdfGate 保持 fail closed。
 - Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；新增 Topcoat CookieJar 适配器级失败清理测试已由 Product Worker #51978743802 完整 success，40/40 原生测试通过，验证 token state/CookieJar/final Set-Cookie 均不保留未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
 - 本地灾备：Age + Wrangler 独立 local D1 恢复、源/恢复 SQLite integrity_check、foreign_key_check、15 类关系快照比对由 #51939514837 通过；新增 10 项恢复业务不变量由 #51976032205 的 Age/Wrangler 步骤通过。生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
@@ -64,7 +64,7 @@
 - 真实 Age + Wrangler local D1 源库/恢复库均通过 SQLite `integrity_check`、`foreign_key_check` 和 10 项 TeamWork 业务不变量；15 类业务关系 JSON 快照一致。日志明确输出 source D1 / restored D1 两端 10 项业务不变量全部通过。
 - Rustfmt、Worker Wasm build/Clippy、原生测试、Rust/npm 依赖审计、Age/Wrangler 备份恢复、Topcoat artifact、SSR/Chromium、组织生命周期、账号/Session D1 专项、fresh migrations 与 ledger 全部成功。
 - 此项只关闭本地灾备业务一致性自动核对子项，不解除生产 Time Travel、外部异地介质、远程恢复、RPO/RTO、真实 KDF、部署和员工 UAT 门禁。
-- 新增 `scripts/check-docs.py`，并接入 Product Worker CI 的核心文档本地链接/code fence 检查；当前 main SHA `e881f28a3668ee545676a01b0a116d0171c716f7` 对应 Product Worker #51976864946 正在复验。
+- 新增 `scripts/check-docs.py`，并接入 Product Worker CI；Product Worker #51980436988 完整 success，15 份核心文档、60 个本地链接和 code fence 全部通过。
 
 
 

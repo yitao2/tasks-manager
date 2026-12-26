@@ -257,6 +257,6 @@ Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` �
 
 ## 2026-12-27 文档静态校验纳入 CI
 
-- 新增 `scripts/check-docs.py`，覆盖 14 份核心文档的本地 Markdown 链接与 fenced code block 检查。
-- Product Worker #51976864946 完整 success，文档校验 14 份/60 个链接全部通过；Product Worker #51978743802 也已完整 success，40/40 原生测试通过，含 Session Cookie 适配器级失败清理。真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。
+- 新增 `scripts/check-docs.py`，覆盖 15 份核心文档的本地 Markdown 链接与 fenced code block 检查。
+- Product Worker #51980436988 完整 success，文档校验 15 份/60 个链接全部通过；Product Worker #51978743802 也已完整 success，40/40 原生测试通过，含 Session Cookie 适配器级失败清理。真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。
 - 该静态校验不替代管理员/员工在真实部署环境中的人工操作演练；所有手册继续保持验收草稿。

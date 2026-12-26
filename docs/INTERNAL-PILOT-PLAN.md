@@ -245,6 +245,6 @@ Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` �
 
 ## 2026-12-27 文档静态检查自动化
 
-- 新增 `scripts/check-docs.py`，对 14 份核心文档执行本地链接与 Markdown code fence 检查；命令和适用范围已加入 `docs/INDEX.md`。
-- Product Worker #51976864946 完整 success；`Validate core Markdown documentation` 对 14 份核心文档、60 个本地链接和 code fence 全部通过。个人/Team/Project 时间统计独立 Python 参考复算由 Product Core #51979925456 通过。
+- 新增 `scripts/check-docs.py`，对 15 份核心文档执行本地链接与 Markdown code fence 检查；命令和适用范围已加入 `docs/INDEX.md`。
+- Product Worker #51980436988 完整 success；`Validate core Markdown documentation` 对 15 份核心文档、60 个本地链接和 code fence 全部通过。个人/Team/Project 时间统计独立 Python 参考复算由 Product Core #51979925456 通过。
 - 文档静态检查通过不等于管理员/员工手册人工操作演练完成；真实认证、生产部署和 UAT 门禁仍未解除。
