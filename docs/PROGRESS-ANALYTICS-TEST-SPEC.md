@@ -258,3 +258,9 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 对一个有效项目的 progress API 使用 Playwright route.fulfill 将成功响应中的 result.summary 置为 null，保持 HTTP 200。
 - 断言项目卡片显示“当前项目暂无可用任务统计。”，独立项目时间统计仍显示，页面全局状态保持 success 而不是 warning/error。
 - 此用例区分“合法空数据”与“服务端失败”，避免把空数据误报成故障。
+
+## 2026-12-26 修正空项目统计故障注入夹具
+
+- 上一轮 Worker Chromium smoke 在项目空数据注入处失败，原因是测试错误读取 `body.result.summary`。
+- 正式 `ProjectProgressResponse` JSON 契约为顶层 `ok`、`error`、`summary`；测试现校验 `body.ok === true` 与顶层 `summary` 字段，再将 `body.summary` 置为 null。
+- 该失败属于测试夹具契约错误；修正后的用例仍须在新 SHA 的 Product Worker Chromium smoke 中通过后才可关闭。
