@@ -1827,4 +1827,4 @@ Commit message：
 - task.status 与阻塞末态事件不一致、或 blocked 任务没有末态事件的数量单独返回，不静默归入正常龄桶。
 - 新增固定时钟测试覆盖 0.5/1/4/8/15 天边界、末态 unblocked、缺失事件和状态不一致；metrics EXPLAIN 回归检查 `idx_task_events_task_created_id`。
 - Product Core Run [#51873920739](https://github.com/yitao2/tasks-manager/actions/runs/51873920739) 与 Product Worker Run [#51873924508](https://github.com/yitao2/tasks-manager/actions/runs/51873924508) 正在执行当前代码验收；最终结论前保持待验收。
-- M3 仅剩历史阻塞事件配对异常矩阵和真实规模 D1 读扫描/耗时/并发预算；其余统计风险分布已进入端到端验证。
+- M3 当前阻塞龄分布与状态/末态事件不一致计数已加入 SQL/API/CSV/UI；Rust 单测覆盖重复 blocked、无前置 blocked 的 unblocked、跨任务、乱序、cutoff 早于末事件和开放区间。仍需补齐真实事件写入链路的集成配对矩阵，以及真实规模 D1 读扫描/耗时/并发预算；其余统计风险分布已进入端到端验证。
