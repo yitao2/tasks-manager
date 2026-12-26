@@ -115,18 +115,17 @@ period_events AS (
       AND event.created_at < ?6
 ),
 latest_block_events AS (
-    SELECT
-        event.task_id,
-        event.event_type,
-        event.created_at,
-        ROW_NUMBER() OVER (
-            PARTITION BY event.task_id
-            ORDER BY event.created_at DESC, event.id DESC
-        ) AS event_rank
-    FROM task_events event INDEXED BY idx_task_events_task_created_id
-    JOIN visible_tasks visible ON visible.id = event.task_id
-    WHERE event.event_type IN ('task.blocked', 'task.unblocked')
-      AND event.created_at <= ?7
+    SELECT event.task_id, event.event_type, event.created_at
+    FROM visible_tasks visible
+    JOIN task_events event ON event.id = (
+        SELECT candidate.id
+        FROM task_events candidate INDEXED BY idx_task_events_task_created_id
+        WHERE candidate.task_id = visible.id
+          AND candidate.event_type IN ('task.blocked', 'task.unblocked')
+          AND candidate.created_at <= ?7
+        ORDER BY candidate.created_at DESC, candidate.id DESC
+        LIMIT 1
+    )
 ),
 current_blocked AS (
     SELECT
