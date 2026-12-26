@@ -65,6 +65,7 @@ period_events AS (
     JOIN visible_tasks visible ON visible.id = event.task_id
     WHERE event.created_at >= ?3
       AND event.created_at < ?4
+      AND event.event_type IN ('task.created', 'task.completed_first', 'task.completed_again')
 ),
 latest_block_events AS (
     SELECT event.task_id, event.event_type, event.created_at
