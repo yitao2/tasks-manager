@@ -19,18 +19,18 @@
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
-- **唯一开发主线：** `main`。当前 HEAD 为 `2d8e9a2334b6c98a91aef69695b4e38f165631ed`；仓库仅保留 main 分支；所有新增工作继续直接整合到 main，不长期堆积功能分支。
+- **唯一开发主线：** `main`。当前 HEAD 为 `416b49f943ce45761f772b72a8fe8de666b030b5`；仓库仅保留 main 分支；所有新增工作继续直接整合到 main，不长期堆积功能分支。
 - **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
-- **最近完整产品 Worker 证据：** Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success；40 项 Worker 原生测试 40/40 通过（包含 `failed_d1_session_persistence_clears_the_new_cookie`），Rustfmt、Wasm build/Clippy、依赖审计、Age + Wrangler local D1 恢复、两端 SQLite integrity/foreign_key、15 类业务快照、10 项业务不变量、Topcoat artifact、SSR/Chromium、账号/组织/Session/限流 D1 专项和 migrations/ledger 全部通过。Product Core #51978741263 success；Auth Benchmark #51978746392 正在执行。此前 Product Worker #51976864946 已完整 success，核心文档静态检查为 14 份文档、60 个本地链接、全部 code fence 闭合。
+- **最近完整产品 Worker 证据：** Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success；40 项 Worker 原生测试 40/40 通过（包含 `failed_d1_session_persistence_clears_the_new_cookie`），Rustfmt、Wasm build/Clippy、依赖审计、Age + Wrangler local D1 恢复、两端 SQLite integrity/foreign_key、15 类业务快照、10 项业务不变量、Topcoat artifact、SSR/Chromium、账号/组织/Session/限流 D1 专项和 migrations/ledger 全部通过。Product Core #51978741263 success；Auth Benchmark #51978746392 success。此前 Product Worker #51976864946 已完整 success，核心文档静态检查为 14 份文档、60 个本地链接、全部 code fence 闭合。
 - **已通过的近期增量验收：** 账号终态归档 Chromium 旅程 #51916148729；统计 CSV/JSON 一致性 #51947711299 与百分比容差 #51948408552；登录限流 D1 Batch cleanup/reservation 故障注入 #51950036349；PBKDF2 格式解析与 `/setup` 匿名页 #51952667299；管理员角色/Team 表单约束 #51954507518；OriginPolicy 默认无来源头请求认证/RBAC 边界 #51956259000。以上均为本地隔离 D1/合成身份验收，不代表生产认证。
 - **Session Cookie 验收边界：** `identity_repository.rs` 的 `clear_failed_session_cookie()` 已有 Topcoat CookieJar 适配器级测试；Product Worker #51978743802 完整 success，40/40 Worker 原生测试通过，断言 token state/CookieJar/final Set-Cookie 不包含未持久化 Token。现有 Chromium E2E 另行证明正常 logout 清 Cookie 与即时撤销。真实 Worker HTTP D1 Batch 故障注入仍未完成；真实登录路由受 `WorkerKdfGate` 阻断，不允许用合成 Session 或测试专用生产旁路冒充真实登录。
 - **灾备本地验收：** Product Worker #51939514837 已通过真实 Age 加密/解密、独立 Wrangler local D1 store 恢复、两端 SQLite `integrity_check` / `foreign_key_check`、15 类业务关系快照一致性、篡改密文与错误 identity 拒绝。新增 10 项业务不变量（任务/项目 Team Scope、有效成员关系、通知事件引用、Session auth_version、汇报历史、进度事实、Scope 角色成员关系）已由 Product Worker #51976032205 的真实 Age + Wrangler local D1 步骤及整轮 Worker success 通过。外部异地介质、生产 Time Travel、远程恢复和真实 RPO/RTO 未验收。
 - **M5 文档状态：** 管理员手册、员工快速上手、FAQ/事故 Runbook 均仍是验收草稿。现有文档可用于本地验收准备，但未经过生产环境或真实员工事故演练；不得改称正式操作手册。需继续核对页面行为、角色权限、命令可复现性、故障恢复检查和文档状态/证据链接。
 - **当前无授权依赖的执行队列：**
   1. 继续补 Session 签发后 D1 Batch 失败的真实 Worker HTTP 故障注入；Topcoat CookieJar 适配器级测试已通过 #51978743802，真实 HTTP 旅程仍待在不绕过 KDF Gate 的前提下验证。
-  2. 继续增强统计结果独立复算：个人 Scope 的 19 个统计字段已由独立 Python 参考计算与产品 SQL 对照，Product Core #51978166802 通过；下一步扩展 Team/Project Scope，并补真实业务样本人工复算。
+  2. 个人/Team/Project Scope 的 19 项统计结果均已由独立 Python 参考计算与产品 SQL 对照，Product Core #51979925456 success；剩余工作转为真实业务样本人工复算和远程 D1 授权后容量测量。
   3. 校准管理员/员工/FAQ Runbook 的当前状态、命令、路径、角色限制和验收证据；核心文档链接/code fence 校验脚本已加入 main，并由 Product Worker #51976864946 完整验收通过。逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
-  4. 复核统计真实业务数据人工复算准备项，明确输入数据、公式、预期结果和审计方式；个人 Scope 独立 Python 复算已通过，Team/Project 独立参考与真实样本人工复算仍待完成。
+  4. 准备真实业务数据人工复算：明确匿名化输入样本、公式、预期结果、边界案例和审计记录；合成 fixture 自动复算已覆盖个人/Team/Project，但不能替代真实业务口径复核。
   5. 每次产品代码变更后运行对应 Rustfmt/Core/Worker 全量检查；每项功能的测试状态同步进入开发计划和验收台账。
 - **独立授权门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发测量及算法审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量）、BLK-031（生产 Time Travel/异地备份/恢复）、生产部署/公网开放和员工 UAT 均不得自动执行。需要用户对明确目标、环境和动作进行单次授权；在此之前继续完成所有不依赖授权的本地工作。
 

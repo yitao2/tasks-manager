@@ -277,9 +277,9 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 同一 Run 的 `ui-smoke.sh` 在统计 Chromium smoke 后读取隔离 D1 的 `audit_logs`，断言被拒绝的 Team/Project CSV 导出没有产生 `audit.exported` 记录；完整 Worker Run 成功，故该断言通过。
 
 
-## 2026-12-27 统计指标独立 Python 参考复算（个人 Scope 已通过）
+## 2026-12-27 统计指标独立 Python 参考复算（个人/Team/Project Scope 已通过）
 
-- 在 `test_analytics_queries.py` 新增独立 Python 参考计算器：仅读取原始 tasks/task_events 事实，不调用产品统计 SQL；独立计算逾期总量、创建/首次完成/重复完成事件、按时完成样本、临近截止、逾期龄分桶、陈旧任务、当前阻塞龄和状态/事件不一致数。
-- 个人时间统计 fixture 的 19 个结果字段同时与固定预期值、独立 Python 计算值逐项比较；上海自然日截止时间使用 `zoneinfo.ZoneInfo("Asia/Shanghai")` 计算。
-- Product Core #51978166802 对 SHA `1b173f4fe992fb1ba417f9df84d534f607601c30` success；日志确认 `test_personal_time_metrics_use_business_date_and_visible_task_scope` 通过。
-- 当前只关闭个人 Scope 合成 fixture 的独立复算子项；Team/Project Scope 独立参考计算和真实业务数据人工复算仍待完成，远程 D1/生产容量仍受 BLK-005 授权门禁。
+- 在 `test_analytics_queries.py` 新增独立 Python 参考计算器：仅读取原始 tasks/task_events 事实，不调用产品统计 SQL；分别按个人 assignee、Team team_id、Project project_id 形成基础事实集，独立计算逾期总量、创建/首次完成/重复完成事件、按时完成样本、临近截止、逾期龄分桶、陈旧任务、当前阻塞龄和状态/事件不一致数。
+- 个人时间统计及 Team/Project Scope 时间统计 fixture 的 19 个业务结果字段均与独立 Python 计算值逐项比较；另在阻塞龄状态/事件夹具中对个人、Team、Project 三个 Scope 完整结果进行复算。上海自然日截止时间使用 `zoneinfo.ZoneInfo("Asia/Shanghai")` 计算。
+- Product Core #51978166802 对个人 Scope 初版 success；扩展后的个人/Team/Project 参考复算由 Product Core #51979925456 对 SHA `416b49f943ce45761f772b72a8fe8de666b030b5` 完整 success。日志确认个人、团队、项目时间统计和当前阻塞龄测试均通过。
+- 关闭个人/Team/Project Scope 合成 fixture 的独立复算子项；真实业务数据人工复算仍待完成，远程 D1/生产容量仍受 BLK-005 授权门禁。

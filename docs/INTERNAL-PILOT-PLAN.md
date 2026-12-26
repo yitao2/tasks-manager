@@ -20,7 +20,7 @@
 
 **当前已知发布门禁：** 生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断。即使账号 API/UI 已接线、D1 SQL 回归通过，也不能真实登录、签发初始密码或启动员工试用。
 
-**当前自动化验收证据（2026-12-27）：** Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success（40/40 原生测试通过，包含 Session Cookie 适配器级失败清理）；Product Core #51978741263 success。PBKDF2 Web Crypto 本地 Worker Runtime 固定参考向量逐字节比较由 #51969081825 通过，但生产 KDF 资源测量/算法审批仍未完成。近期 Worker 增量证据包括账号终态归档 Chromium #51916148729、统计 CSV/JSON 一致性 #51948408552、登录限流 D1 Batch 故障注入 #51950036349、管理员表单约束 #51954507518、OriginPolicy 默认例外认证/RBAC #51956259000。Age + Wrangler local D1 备份恢复、SQLite integrity/foreign-key、15 类关系快照和 10 项业务不变量由 #51978743802 全量通过。Product Worker #51976864946 完整通过 14 份核心文档/60 个本地链接/code fence 检查。所有证据均来自本地/隔离环境和合成身份，不解除 KDF、远程 D1、生产部署或员工试用门禁。
+**当前自动化验收证据（2026-12-27）：** Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success（40/40 原生测试通过，包含 Session Cookie 适配器级失败清理）；Product Core #51978741263、#51979925456 success；Auth Benchmark #51978746392 success。PBKDF2 Web Crypto 本地 Worker Runtime 固定参考向量逐字节比较由 #51969081825 通过，但生产 KDF 资源测量/算法审批仍未完成。近期 Worker 增量证据包括账号终态归档 Chromium #51916148729、统计 CSV/JSON 一致性 #51948408552、登录限流 D1 Batch 故障注入 #51950036349、管理员表单约束 #51954507518、OriginPolicy 默认例外认证/RBAC #51956259000。Age + Wrangler local D1 备份恢复、SQLite integrity/foreign-key、15 类关系快照和 10 项业务不变量由 #51978743802 全量通过。Product Worker #51976864946 完整通过 14 份核心文档/60 个本地链接/code fence 检查。所有证据均来自本地/隔离环境和合成身份，不解除 KDF、远程 D1、生产部署或员工试用门禁。
 
 ## 2. 试用阶段
 
@@ -246,5 +246,5 @@ Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` �
 ## 2026-12-27 文档静态检查自动化
 
 - 新增 `scripts/check-docs.py`，对 14 份核心文档执行本地链接与 Markdown code fence 检查；命令和适用范围已加入 `docs/INDEX.md`。
-- Product Worker #51976864946 完整 success；`Validate core Markdown documentation` 对 14 份核心文档、60 个本地链接和 code fence 全部通过。
+- Product Worker #51976864946 完整 success；`Validate core Markdown documentation` 对 14 份核心文档、60 个本地链接和 code fence 全部通过。个人/Team/Project 时间统计独立 Python 参考复算由 Product Core #51979925456 通过。
 - 文档静态检查通过不等于管理员/员工手册人工操作演练完成；真实认证、生产部署和 UAT 门禁仍未解除。
