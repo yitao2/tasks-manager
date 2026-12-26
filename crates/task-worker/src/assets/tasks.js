@@ -2935,28 +2935,46 @@ if (reportsRoot) {
         const outcome = teamResults[index];
         const team = teams[index];
         const timeOutcome = teamTimeResults[index];
-        if (outcome.status !== "fulfilled") {
+        const card = reportCard(team.name, team.team_key);
+        let members = [];
+
+        if (outcome.status === "fulfilled") {
+          members = Array.isArray(outcome.value.result.members) ? outcome.value.result.members : [];
+          const totals = members.reduce((sum, member) => ({
+            active: sum.active + Number(member.active_task_count || 0),
+            blocked: sum.blocked + Number(member.blocked_count || 0),
+            estimated: sum.estimated + Number(member.estimated_minutes || 0),
+          }), { active: 0, blocked: 0, estimated: 0 });
+          const summary = document.createElement("p");
+          summary.className = "directory-description";
+          summary.textContent = `未完成任务 ${totals.active} · 阻塞 ${totals.blocked} · 预计工时 ${totals.estimated} 分钟`;
+          card.append(summary);
+          card.append(reportTable(
+            ["成员", "待处理", "进行中", "阻塞", "待验收", "预计工时（分钟）"],
+            members.map((member) => [
+              member.display_name,
+              member.todo_count,
+              member.in_progress_count,
+              member.blocked_count,
+              member.review_count,
+              member.estimated_minutes,
+            ]),
+          ));
+          if (members.length === 0) {
+            const empty = document.createElement("p");
+            empty.className = "directory-hint";
+            empty.textContent = "当前团队没有有效成员或可统计任务。";
+            card.append(empty);
+          }
+        } else {
           hasErrors = true;
-          const card = reportCard(team.name, team.team_key);
           const error = document.createElement("p");
           error.className = "dashboard-message";
           error.dataset.state = "error";
-          error.textContent = outcome.reason instanceof Error ? outcome.reason.message : "团队统计暂时不可用。";
+          error.textContent = outcome.reason instanceof Error ? outcome.reason.message : "团队成员工作量暂时不可用。";
           card.append(error);
-          teamCards.push(card);
-          continue;
         }
-        const members = Array.isArray(outcome.value.result.members) ? outcome.value.result.members : [];
-        const totals = members.reduce((sum, member) => ({
-          active: sum.active + Number(member.active_task_count || 0),
-          blocked: sum.blocked + Number(member.blocked_count || 0),
-          estimated: sum.estimated + Number(member.estimated_minutes || 0),
-        }), { active: 0, blocked: 0, estimated: 0 });
-        const card = reportCard(team.name, team.team_key);
-        const summary = document.createElement("p");
-        summary.className = "directory-description";
-        summary.textContent = `未完成任务 ${totals.active} · 阻塞 ${totals.blocked} · 预计工时 ${totals.estimated} 分钟`;
-        card.append(summary);
+
         if (timeOutcome?.status === "fulfilled"
           && timeOutcome.value.summary
           && timeOutcome.value.window) {
@@ -2978,25 +2996,10 @@ if (reportsRoot) {
           hasErrors = true;
           const timeError = document.createElement("p");
           timeError.className = "directory-hint";
-          timeError.textContent = "团队时间统计暂时不可用；成员工作量仍可查看。";
+          timeError.textContent = outcome.status === "fulfilled"
+            ? "团队时间统计暂时不可用；成员工作量仍可查看。"
+            : "团队时间统计暂时不可用。";
           card.append(timeError);
-        }
-        card.append(reportTable(
-          ["成员", "待处理", "进行中", "阻塞", "待验收", "预计工时（分钟）"],
-          members.map((member) => [
-            member.display_name,
-            member.todo_count,
-            member.in_progress_count,
-            member.blocked_count,
-            member.review_count,
-            member.estimated_minutes,
-          ]),
-        ));
-        if (members.length === 0) {
-          const empty = document.createElement("p");
-          empty.className = "directory-hint";
-          empty.textContent = "当前团队没有有效成员或可统计任务。";
-          card.append(empty);
         }
         teamCards.push(card);
       }
@@ -3043,42 +3046,42 @@ if (reportsRoot) {
         const timeOutcome = projectTimeResults[index];
         const project = projects[index];
         const card = reportCard(project.name, project.project_key);
-        if (outcome.status !== "fulfilled") {
+
+        if (outcome.status === "fulfilled") {
+          const summary = outcome.value.result.summary;
+          if (!summary) {
+            const empty = document.createElement("p");
+            empty.className = "directory-hint";
+            empty.textContent = "当前项目暂无可用任务统计。";
+            card.append(empty);
+          } else {
+            card.append(reportTable(
+              ["指标", "数值"],
+              [
+                ["有效任务", summary.active_task_count],
+                ["已完成", summary.completed_task_count],
+                ["已取消", summary.cancelled_task_count],
+                ["任务完成率", reportPercent(summary.task_completion_percent)],
+                ["预计工时覆盖率", reportPercent(summary.estimate_coverage_percent)],
+                ["工时加权进度", reportPercent(summary.weighted_progress_percent)],
+              ],
+            ));
+            if (summary.is_partial_estimate) {
+              const note = document.createElement("p");
+              note.className = "directory-hint";
+              note.textContent = "部分任务未填写预计工时；工时加权进度仅代表已估算任务。";
+              card.append(note);
+            }
+          }
+        } else {
           hasErrors = true;
           const error = document.createElement("p");
           error.className = "dashboard-message";
           error.dataset.state = "error";
-          error.textContent = outcome.reason instanceof Error ? outcome.reason.message : "项目统计暂时不可用。";
+          error.textContent = outcome.reason instanceof Error ? outcome.reason.message : "项目进度统计暂时不可用。";
           card.append(error);
-          projectCards.push(card);
-          continue;
         }
-        const summary = outcome.value.result.summary;
-        if (!summary) {
-          const empty = document.createElement("p");
-          empty.className = "directory-hint";
-          empty.textContent = "当前项目暂无可用任务统计。";
-          card.append(empty);
-          projectCards.push(card);
-          continue;
-        }
-        card.append(reportTable(
-          ["指标", "数值"],
-          [
-            ["有效任务", summary.active_task_count],
-            ["已完成", summary.completed_task_count],
-            ["已取消", summary.cancelled_task_count],
-            ["任务完成率", reportPercent(summary.task_completion_percent)],
-            ["预计工时覆盖率", reportPercent(summary.estimate_coverage_percent)],
-            ["工时加权进度", reportPercent(summary.weighted_progress_percent)],
-          ],
-        ));
-        if (summary.is_partial_estimate) {
-          const note = document.createElement("p");
-          note.className = "directory-hint";
-          note.textContent = "部分任务未填写预计工时；工时加权进度仅代表已估算任务。";
-          card.append(note);
-        }
+
         if (timeOutcome?.status === "fulfilled"
           && timeOutcome.value.summary
           && timeOutcome.value.window) {
@@ -3100,7 +3103,9 @@ if (reportsRoot) {
           hasErrors = true;
           const timeError = document.createElement("p");
           timeError.className = "directory-hint";
-          timeError.textContent = "项目时间统计暂时不可用；项目进度仍可查看。";
+          timeError.textContent = outcome.status === "fulfilled"
+            ? "项目时间统计暂时不可用；项目进度仍可查看。"
+            : "项目时间统计暂时不可用。";
           card.append(timeError);
         }
         projectCards.push(card);
