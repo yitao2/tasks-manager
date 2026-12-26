@@ -125,3 +125,5 @@ source: 85c1eee14d7954c5d48f99422e1b913eee858855
 
 analytics-lifecycle-partial-index: verify migration 0025 in fresh local D1, Worker Wasm, SSR/Chromium, analytics API and CSV smoke
 source: bb98ab0f67e69ebce723c4c0e04e67f43422095c
+
+analytics-partial-index-predicate: rerun full D1/Worker SSR and Chromium acceptance after explicit lifecycle event type predicate enables migration 0025 partial index
