@@ -1,10 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::BTreeMap;
 use teamwork_task_domain::{
-    TaskEvent, TaskEventType,
     analytics_time::{AnalyticsWindowError, BusinessWindow},
-    calculate_blocked_duration_ms,
 };
 use topcoat::{
     Result,
@@ -1075,11 +1072,11 @@ struct PersonalTemporalMetricsRow {
 }
 
 #[derive(Deserialize)]
-struct PersonalBlockedEventRow {
-    id: i64,
-    task_id: i64,
-    event_type: String,
-    created_at: i64,
+struct BlockedDurationAggregateRow {
+    /// D1 内按任务配对并裁剪到统计窗口后的阻塞总时长。
+    blocked_duration_ms: i64,
+    /// 首事件不是 blocked 或相邻事件类型未交替的任务事件数。
+    invalid_event_sequence_count: i64,
 }
 
 fn personal_temporal_failure(
@@ -1303,44 +1300,19 @@ async fn query_personal_temporal_analytics(
         .next()
         .ok_or_else(|| topcoat::Error::msg("个人阻塞事件批次结果缺失"))?;
     log_d1_query_meta("personal.blocked_events", &blocked_result);
-    let blocked_rows = blocked_result
-        .results::<PersonalBlockedEventRow>()
-        .map_err(|_| topcoat::Error::msg("个人阻塞事件解析失败"))?;
-
-    let mut task_events: BTreeMap<i64, Vec<TaskEvent>> = BTreeMap::new();
-    for row in blocked_rows {
-        let event_type = match row.event_type.as_str() {
-            "task.blocked" => TaskEventType::Blocked,
-            "task.unblocked" => TaskEventType::Unblocked,
-            _ => {
-                return Ok(personal_temporal_failure(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "analytics_data_integrity_error",
-                ));
-            }
-        };
-        task_events.entry(row.task_id).or_default().push(TaskEvent {
-            id: row.id,
-            task_id: row.task_id,
-            actor_id,
-            delegator_id: None,
-            event_type,
-            field_name: None,
-            old_value: None,
-            new_value: None,
-            reason: None,
-            created_at: row.created_at,
-        });
+    let blocked_aggregate = blocked_result
+        .results::<BlockedDurationAggregateRow>()
+        .map_err(|_| topcoat::Error::msg("个人阻塞时长聚合结果解析失败"))?
+        .into_iter()
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("个人阻塞时长聚合结果缺失"))?;
+    if blocked_aggregate.invalid_event_sequence_count > 0 {
+        return Ok(personal_temporal_failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "analytics_data_integrity_error",
+        ));
     }
-
-    let mut blocked_duration_ms = 0_i64;
-    for events in task_events.values() {
-        let duration = calculate_blocked_duration_ms(events, blocked_cutoff)
-            .map_err(|_| topcoat::Error::msg("个人任务阻塞事件顺序或配对异常"))?;
-        blocked_duration_ms = blocked_duration_ms
-            .checked_add(duration)
-            .ok_or_else(|| topcoat::Error::msg("个人任务累计阻塞时长溢出"))?;
-    }
+    let blocked_duration_ms = blocked_aggregate.blocked_duration_ms;
 
     let on_time_completion_percent = (metrics.on_time_eligible_count > 0).then(|| {
         metrics.on_time_completed_count as f64 / metrics.on_time_eligible_count as f64 * 100.0
@@ -1577,44 +1549,19 @@ async fn query_scoped_temporal_analytics(
         .next()
         .ok_or_else(|| topcoat::Error::msg("范围阻塞事件批次结果缺失"))?;
     log_d1_query_meta("scope.blocked_events", &blocked_result);
-    let blocked_rows = blocked_result
-        .results::<PersonalBlockedEventRow>()
-        .map_err(|_| topcoat::Error::msg("范围阻塞事件解析失败"))?;
-
-    let mut task_events: BTreeMap<i64, Vec<TaskEvent>> = BTreeMap::new();
-    for row in blocked_rows {
-        let event_type = match row.event_type.as_str() {
-            "task.blocked" => TaskEventType::Blocked,
-            "task.unblocked" => TaskEventType::Unblocked,
-            _ => {
-                return Ok(personal_temporal_failure(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "analytics_data_integrity_error",
-                ));
-            }
-        };
-        task_events.entry(row.task_id).or_default().push(TaskEvent {
-            id: row.id,
-            task_id: row.task_id,
-            actor_id,
-            delegator_id: None,
-            event_type,
-            field_name: None,
-            old_value: None,
-            new_value: None,
-            reason: None,
-            created_at: row.created_at,
-        });
+    let blocked_aggregate = blocked_result
+        .results::<BlockedDurationAggregateRow>()
+        .map_err(|_| topcoat::Error::msg("范围阻塞时长聚合结果解析失败"))?
+        .into_iter()
+        .next()
+        .ok_or_else(|| topcoat::Error::msg("范围阻塞时长聚合结果缺失"))?;
+    if blocked_aggregate.invalid_event_sequence_count > 0 {
+        return Ok(personal_temporal_failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "analytics_data_integrity_error",
+        ));
     }
-
-    let mut blocked_duration_ms = 0_i64;
-    for events in task_events.values() {
-        let duration = calculate_blocked_duration_ms(events, blocked_cutoff)
-            .map_err(|_| topcoat::Error::msg("范围任务阻塞事件顺序或配对异常"))?;
-        blocked_duration_ms = blocked_duration_ms
-            .checked_add(duration)
-            .ok_or_else(|| topcoat::Error::msg("范围累计阻塞时长溢出"))?;
-    }
+    let blocked_duration_ms = blocked_aggregate.blocked_duration_ms;
 
     let on_time_completion_percent = (metrics.on_time_eligible_count > 0).then(|| {
         metrics.on_time_completed_count as f64 / metrics.on_time_eligible_count as f64 * 100.0
