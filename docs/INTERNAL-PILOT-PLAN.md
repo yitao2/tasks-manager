@@ -33,9 +33,22 @@
 | 认证与账号 | 有效合成 Session 下创建/重置/首次改密的 KDF fail-closed HTTP/D1 回归；账号禁用/归档和旧 Session 撤销的 Chromium 旅程 | Workers Free 真实 KDF CPU/内存/并发测量、正式算法审批、真实凭据登录/首次改密/重置密码旅程 |
 | 组织与 RBAC | 多层级管理、Scope 授权、团队/项目归档恢复及 D1 原子回滚相关测试；账号归档真实 Chromium UI | 管理员和各层级角色在真实目标环境中的端到端人工操作；实际业务组织数据核对 |
 | 任务与通知 | Worker API/D1 真实任务状态、首次/重复完成、重新打开、阻塞区间事件；事件触发通知及收件人隔离回归 | 管理者分配、员工自主创建、协作、验收、通知已读等完整角色旅程的人工可用性确认 |
-| 统计与导出 | Chromium 窗口/粒度联动、无 Scope 空状态、跨 Scope JSON/CSV 403；部分失败双向故障注入与空数据状态新增用例等待当前 SHA Worker CI | 当前 SHA 的新增故障注入验收；真实业务数据复算、导出内容人工核对 |
+| 统计与导出 | Chromium 窗口/粒度联动、无 Scope 空状态、跨 Scope JSON/CSV 403；部分失败双向故障注入与可选 summary 缺失回退已加入浏览器用例，等待修正后 Worker CI | 修正后 SHA 的新增故障注入验收；真实业务数据复算、导出内容人工核对 |
 | 备份恢复 | 真实 Age 加密/校验、Wrangler 本地 D1 导出并恢复到独立 store、多表关系 JSON 快照逐项一致 | 外部备份介质登记、生产 Time Travel、生产恢复和 RPO/RTO 实测 |
 | 平台与容量 | Rustfmt、Wasm build/Clippy、依赖审计、28 项 migrations、SSR/Chromium、20/50/100 用户本地 Worker/D1 混合负载 | Cloudflare 远程 D1 rows_read/duration/队列、Workers Free 资源余量及目标环境容量证据 |
+
+### 自动化证据定位
+
+| 验收能力 | 当前自动化入口 | 数据/身份边界 |
+|---|---|---|
+| 登录 HTTP 安全、Bootstrap HMAC、可信来源、BodyLimit、no-store、限流 Secret fail-closed | `crates/task-worker/scripts/auth-http-security-smoke.mjs`、`auth-rate-limit-secret-fail-closed-smoke.mjs`，由 `ui-smoke.sh` 编排 | 仅本地 Wrangler、隔离 D1、合成凭据；不执行真实密码 KDF |
+| Session 登录态、登出、账号禁用/归档后的旧 Session 拒绝 | `crates/task-worker/scripts/browser-logout-smoke.mjs` | 本地 Chromium 注入合成 Session Cookie；验证业务授权和撤销，不证明真实登录 |
+| 任务协作角色与页面控件隔离 | `crates/task-worker/scripts/task-collaboration-ui-smoke.mjs` | 本地 Chromium + 合成 Session；分别覆盖 observer/collaborator |
+| 统计窗口/粒度、无 Scope 空状态、双向部分失败、可选 summary 缺失回退 | `crates/task-worker/scripts/reports-time-analytics-browser-smoke.mjs` | 本地 Chromium、隔离 D1；故障注入仅修改本地响应 |
+| 备份密文校验、真实 Age 加密、Wrangler 本地 D1 独立恢复 | `test-backup-d1-age.sh`、`test-backup-d1-wrangler-age.sh`、`test-restore-d1-wrangler-local.sh` | 合成多表数据；不访问远程 D1、不触发生产恢复 |
+| 团队/项目归档、恢复和 D1 原子回滚 | `test-organization-resource-lifecycle.py` 与 Worker D1 smoke | 本地隔离数据库；不代表真实业务组织数据已核对 |
+
+上述脚本只能作为隔离环境自动化证据。使用 SQL 直接构造 Session fixture 是测试手段，不能用于生产账号初始化，也不能替代真实 KDF、真实登录与员工操作验收。
 
 **人工验收执行限制：** 当前生产 KDF Gate 仍 fail closed，且未授权远程部署/公网入口，因此不能创建真实员工凭据或启动真实员工试用。不得使用模拟 Session、手工 D1 写入或降低密码参数来伪造人工验收完成。可继续在本地/隔离环境完善自动化旅程和手册；只有真实凭据与目标环境门禁通过后，才执行真实角色人工演练。
 
