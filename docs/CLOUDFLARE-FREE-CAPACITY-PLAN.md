@@ -31,8 +31,9 @@
 2. 每个查询必须在 SQL 层执行权限与 Scope 过滤，不能先读取全公司事件再在 Worker 内存中过滤。
 3. 高频事件查询必须命中索引。当前时间范围统计使用 `idx_task_events_created_task_type`；任务时间线/最新阻塞状态使用 `idx_task_events_task_created_id`；最新进展原因使用 `idx_task_updates_task_created_id`。
 4. 统计页面应避免每个卡片单独请求；一个统计 API 返回 summary、trend、blocked reason breakdown，CSV 复用同一查询结果。
-5. D1 是单线程执行模型。不能仅以 Worker 并发能力推断数据库吞吐；必须测量 SQL duration、rows_read、队列等待和端到端 p95。
-6. 7 天 Time Travel 只用于短期误操作恢复；长期备份必须写入独立 R2/外部介质并验证恢复。
+5. 同一统计 API 内的 metrics、trend、blocked reasons、blocked events 应优先使用 D1 `batch()` 合并为一次 Worker→D1 调用；Free 每次 Worker invocation 默认最多 1,000 次 D1 query，而一个 batch 计为一次。
+6. D1 是单线程执行模型。不能仅以 Worker 并发能力推断数据库吞吐；必须测量 SQL duration、rows_read、队列等待和端到端 p95。
+7. 7 天 Time Travel 只用于短期误操作恢复；长期备份必须写入独立 R2/外部介质并验证恢复。
 
 ## 3. 必须采集的运行指标
 
@@ -78,5 +79,6 @@
 - SQL 索引和 EXPLAIN QUERY PLAN 回归已纳入 Core CI。
 - 当前风险统计、阻塞原因、阻塞龄 API/CSV/UI 已接线。
 - 统计 API 已开始记录 D1 `meta.duration`、`meta.rows_read`、`meta.rows_written`，日志仅包含 query key 和聚合元数据，不记录用户 ID、Scope ID 或参数；覆盖个人/Team/Project metrics、trend、blocked reason、blocked events 查询。
+- 当前统计 API 仍按 4 条 D1 查询顺序执行；下一步将合并为一次 `db.batch()`，降低 D1 请求往返和单线程排队，并验证 batch 返回结果顺序及每条语句 meta。
 - 尚未完成上述三档合成数据集的扫描量/耗时基线，也未完成真实 Workers Free 额度下的并发/CPU 证据。
 - 未完成真实容量验证前，不宣称 100 用户负载已通过；部署门禁保持关闭。
