@@ -216,6 +216,7 @@ const dynamicPageRoutes = [
   "/admin/users",
   "/reports",
   "/admin/settings",
+  "/setup",
   "/tasks/1",
 ];
 
