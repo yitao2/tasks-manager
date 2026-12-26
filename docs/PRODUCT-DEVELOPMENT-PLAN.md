@@ -29,7 +29,7 @@
 - **当前无授权依赖的执行队列：**
   1. 继续补 Session 签发后 D1 Batch 失败的真实 Worker HTTP 故障注入；Topcoat CookieJar 适配器级测试已通过 #51978743802，真实 HTTP 旅程仍待在不绕过 KDF Gate 的前提下验证。
   2. 个人/Team/Project Scope 的 19 项统计结果均已由独立 Python 参考计算与产品 SQL 对照，Product Core #51979925456 success；剩余工作转为真实业务样本人工复算和远程 D1 授权后容量测量。
-  3. 继续逐条人工核对管理员/员工/FAQ Runbook 的当前 UI 路径、角色限制、命令参数和故障处置可复现性；文档顶部状态与最新组织资源证据已更新，静态链接/code fence 检查由 #51987697197 再次通过（15 份文档/60 个本地链接）。逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
+  3. 继续逐条人工核对管理员/员工/FAQ Runbook 的当前 UI 路径、角色限制、命令参数和故障处置可复现性；文档顶部状态与最新组织资源证据已更新，静态链接/code fence 检查由 #51987697197 再次通过（40 份 Markdown 文档/62 个本地链接）。逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
   4. 真实业务数据复算协议和 `scripts/validate_analytics_sample.py` 已新增；Product Core #51981103018 的 9 项样本校验单测通过。仍等待经批准的匿名化样本与第二位复核人，未获得样本前不冒充真实业务验收。
   5. 每次产品代码变更后运行对应 Rustfmt/Core/Worker 全量检查；每项功能的测试状态同步进入开发计划和验收台账。
 - **独立授权门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发测量及算法审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量）、BLK-031（生产 Time Travel/异地备份/恢复）、生产部署/公网开放和员工 UAT 均不得自动执行。需要用户对明确目标、环境和动作进行单次授权；在此之前继续完成所有不依赖授权的本地工作。
@@ -470,7 +470,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 统计分析 | 正式 Worker 统计 SQL/API、`/reports`、JSON/CSV | 个人/Team/Project 聚合、时间趋势、风险/阻塞龄、CSV/JSON 一致性已接入；独立 Python 参考复算由 Product Core #51979925456 通过；真实业务样本人工复算和远程 D1 容量仍待完成 |
 | 站内通知 | Worker D1 TaskEvent trigger、`notification_api` 与 `/notifications` UI | 仅站内通知；事件映射、收件人隔离、列表/未读数/单条和全部已读 API/UI 及 D1 原子性回归通过 |
 | 备份恢复 | Age + Wrangler local D1 加密/核验/独立恢复脚本 | 源/恢复库 SQLite integrity/foreign_key、15 类关系快照和 10 项业务不变量通过；生产 Time Travel、外部独立密文介质、远程恢复和 RPO/RTO 未验收 |
-| 文档与内部试用 | 管理员/员工/FAQ/试用手册、真实数据复算协议 | 15 份核心文档/60 个本地链接/code fence 静态检查由 Product Worker #51987697197 再次通过；手册状态/资源生命周期证据已校准，仍为验收草稿，真实员工 UAT 未开始 |
+| 文档与内部试用 | 管理员/员工/FAQ/试用手册、真实数据复算协议 | 40 份 Markdown 文档/62 个本地链接/code fence 静态检查由 Product Worker #51987697197 再次通过；手册状态/资源生命周期证据已校准，仍为验收草稿，真实员工 UAT 未开始 |
 
 
 #### 历史正式 Worker 验收记录（2026-12-19）
