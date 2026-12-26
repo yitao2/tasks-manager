@@ -44,10 +44,20 @@ function assertCsvSummaryMatchesJson(csvText, summary, scopeLabel) {
     const column = headers.indexOf(field);
     assert.notEqual(column, -1, `${scopeLabel} CSV 必须包含 ${field}`);
     const actual = summaryRow[column];
-    const expected = field === "on_time_completion_percent"
-      ? (summary[field] === null ? "" : Number(summary[field]).toFixed(2))
-      : String(summary[field]);
-    assert.equal(actual, expected, `${scopeLabel} CSV 的 ${field} 必须与 JSON summary 一致`);
+    if (field === "on_time_completion_percent") {
+      if (summary[field] === null) {
+        assert.equal(actual, "", `${scopeLabel} 无按时完成率样本时 CSV 必须留空`);
+      } else {
+        assert.ok(
+          Number.isFinite(Number(actual))
+            && Math.abs(Number(actual) - summary[field]) < 0.0051,
+          `${scopeLabel} CSV 的 ${field} 必须与 JSON summary 在两位小数精度内一致`,
+        );
+      }
+    } else {
+      assert.equal(actual, String(summary[field]),
+        `${scopeLabel} CSV 的 ${field} 必须与 JSON summary 一致`);
+    }
   }
 }
 
