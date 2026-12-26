@@ -285,6 +285,7 @@ class AnalyticsQueryTests(unittest.TestCase):
         self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     def test_current_blocked_age_buckets_and_state_event_mismatches(self):
+        self._insert_risk_tasks()
         now = 1_798_214_400_000
         day = 24 * 60 * 60 * 1_000
         self.db.execute(
