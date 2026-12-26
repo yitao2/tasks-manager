@@ -202,14 +202,13 @@ class AnalyticsQueryTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(row, (6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6, 0, 0, 0, 0, 0, 1))
 
-    def test_personal_blocked_events_clip_intervals_to_the_selected_window(self):
+    def test_personal_blocked_events_are_aggregated_inside_sql_and_clipped(self):
         start = 1_795_622_400_000
         end = 1_798_214_400_000
         self.db.executemany(
             """
-            INSERT INTO task_events (
-                task_id, actor_id, event_type, created_at
-            ) VALUES (?, 2, ?, ?)
+            INSERT INTO task_events (task_id, actor_id, event_type, created_at)
+            VALUES (?, 2, ?, ?)
             """,
             [
                 (1, "task.blocked", start - 100),
@@ -217,19 +216,28 @@ class AnalyticsQueryTests(unittest.TestCase):
                 (2, "task.unblocked", start + 1_500),
             ],
         )
-        rows = self.query(
+        row = self.query(
             "personal_task_blocked_events.sql",
             (3, start, end),
-        ).fetchall()
-        self.assertEqual(
-            [(row[1], row[2], row[3]) for row in rows],
-            [
-                (1, "task.blocked", start),
-                (2, "task.blocked", start + 1_000),
-                (2, "task.unblocked", start + 1_500),
-            ],
+        ).fetchone()
+        self.assertEqual(row, (end - start + 500, 0))
+
+    def test_personal_blocked_events_reject_unpaired_transitions(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        self.db.execute(
+            """
+            INSERT INTO task_events (task_id, actor_id, event_type, created_at)
+            VALUES (2, 2, 'task.unblocked', ?)
+            """,
+            (start + 1_000,),
         )
-        self.assertEqual([row[0] for row in rows], [1, 2, 3])
+        row = self.query(
+            "personal_task_blocked_events.sql",
+            (3, start, end),
+        ).fetchone()
+        self.assertEqual(row[0], 0)
+        self.assertEqual(row[1], 1)
 
     def _insert_time_events(self, start, deadline_exclusive):
         self.db.executemany(
@@ -378,14 +386,13 @@ class AnalyticsQueryTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual(denied, [])
 
-    def test_scope_blocked_events_preserve_event_ids_clip_windows_and_isolate_scope(self):
+    def test_scope_blocked_events_are_aggregated_and_isolated(self):
         start = 1_795_622_400_000
         end = 1_798_214_400_000
         self.db.executemany(
             """
-            INSERT INTO task_events (
-                task_id, actor_id, event_type, created_at
-            ) VALUES (?, 2, ?, ?)
+            INSERT INTO task_events (task_id, actor_id, event_type, created_at)
+            VALUES (?, 2, ?, ?)
             """,
             [
                 (1, "task.blocked", start - 100),
@@ -394,48 +401,27 @@ class AnalyticsQueryTests(unittest.TestCase):
                 (4, "task.blocked", start + 1_200),
             ],
         )
-        rows = self.query(
+        row = self.query(
             "scope_task_blocked_events.sql",
             (2, "team", 10, start, end),
-        ).fetchall()
-        self.assertEqual(
-            [(row[1], row[2], row[3]) for row in rows],
-            [
-                (1, "task.blocked", start),
-                (2, "task.blocked", start + 1_000),
-                (2, "task.unblocked", start + 1_500),
-            ],
-        )
-        self.assertEqual([row[0] for row in rows], [1, 2, 3])
+        ).fetchone()
+        self.assertEqual(row, (end - start + 500, 0))
 
-    def test_personal_blocked_events_return_event_ids_expected_by_worker_dto(self):
+        denied = self.query(
+            "scope_task_blocked_events.sql",
+            (4, "team", 10, start, end),
+        ).fetchone()
+        self.assertEqual(denied, (0, 0))
+
+    def test_personal_blocked_events_return_aggregate_dto_shape(self):
         start = 1_795_622_400_000
         end = 1_798_214_400_000
-        self.db.executemany(
-            """
-            INSERT INTO task_events (
-                task_id, actor_id, event_type, created_at
-            ) VALUES (?, 2, ?, ?)
-            """,
-            [
-                (1, "task.blocked", start - 100),
-                (2, "task.blocked", start + 1_000),
-                (2, "task.unblocked", start + 1_500),
-            ],
-        )
-        rows = self.query(
+        row = self.query(
             "personal_task_blocked_events.sql",
             (3, start, end),
-        ).fetchall()
-        self.assertEqual(
-            [(row[1], row[2], row[3]) for row in rows],
-            [
-                (1, "task.blocked", start),
-                (2, "task.blocked", start + 1_000),
-                (2, "task.unblocked", start + 1_500),
-            ],
-        )
-        self.assertEqual([row[0] for row in rows], [1, 2, 3])
+        ).fetchone()
+        self.assertEqual(row, (0, 0))
+
 
     def _insert_trend_events(self, start):
         day = 86_400_000
