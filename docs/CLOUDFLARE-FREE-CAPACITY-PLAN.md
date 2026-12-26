@@ -77,6 +77,7 @@
 ## 5. 当前状态
 
 - SQL 索引和 EXPLAIN QUERY PLAN 回归已纳入 Core CI。
+- Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489)，代码 SHA `cf37a8df`：本地 Wrangler D1 以 100 个合成用户同时请求 4 个只读 API（Session、个人统计、任务列表、未读通知），共 400 个并发请求，整体 3,468 ms。各 API p95：Session 3,106.7 ms、个人统计 3,106.7 ms、任务列表 3,429.0 ms、未读通知 3,106.1 ms；最大样本 3,436.8 ms。该数据是本地单机并发基线，说明高并发下请求排队明显；不代表 Cloudflare 远程延迟或 D1 真实 rows_read/CPU 余量。后续应在相同数据与请求矩阵下对比 D1 Batch 前后，并按 20/50/100 用户分层测量。
 - 当前风险统计、阻塞原因、阻塞龄 API/CSV/UI 已接线。
 - 统计 API 已开始记录 D1 `meta.duration`、`meta.rows_read`、`meta.rows_written`，日志仅包含 query key 和聚合元数据，不记录用户 ID、Scope ID 或参数；覆盖个人/Team/Project metrics、trend、blocked reason、blocked events 查询。
 - 个人/Team/Project 统计 API 已将 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一次 `db.batch()`；按 D1 SDK 保证的 statement 顺序解析结果，并逐条记录 meta。该设计将每次统计 API 的 D1 invocation query 从 4 次降为 1 次，同时在同一批次读取，减少往返与单线程排队。Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 全量成功，覆盖 Wasm build、Clippy、Rust 单测、D1 migrations、SSR/Chromium、CSV、备份恢复和相关 API smoke。
