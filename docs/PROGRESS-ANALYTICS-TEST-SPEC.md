@@ -152,7 +152,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 上一完整 Worker 通过证据 Run [#51765470186](https://github.com/yitao2/tasks-manager/actions/runs/51765470186) 对 SHA `37234b2` 有效，但不覆盖本轮新增的生命周期测试。
 
 
-## 2026-12-26 EXPLAIN QUERY PLAN 回归增补（待 CI 最终验收）
+## 2026-12-26 EXPLAIN QUERY PLAN 回归增补（已通过后续 Core/Worker 验收）
 
 - `test_analytics_queries.py` 新增对个人/团队/项目时间指标、趋势和阻塞事件六条正式 SQL 的 `EXPLAIN QUERY PLAN` 检查。
 - 当前验收要求时间范围查询实际使用 `idx_task_events_created_task_type`，阻塞区间查询使用 `idx_task_events_task_created`，当前阻塞原因查询使用 `idx_task_updates_task_created_id`；仅确认索引定义存在不算通过。
@@ -160,7 +160,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - Product Core Run [#51871244964](https://github.com/yitao2/tasks-manager/actions/runs/51871244964) 和 Product Worker Run [#51871251477](https://github.com/yitao2/tasks-manager/actions/runs/51871251477) 正在执行对应提交；结果出来前保持待验收。
 
 
-## 2026-12-26 当前阻塞原因聚合测试增补（待 Worker 最终验收）
+## 2026-12-26 当前阻塞原因聚合测试增补（已通过后续 Worker 验收）
 
 - SQLite 独立测试验证每个阻塞任务只取最新 task_updates.blocker，空值/缺失归类为“未填写”。
 - Team/Project 查询必须继续执行授权 Scope，跨团队/未授权范围返回空结果。
@@ -168,7 +168,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - Worker 浏览器 smoke 检查个人/团队/项目 JSON 响应、CSV blocked_reason 行和个人报表阻塞原因表格。
 
 
-## 2026-12-26 当前阻塞龄分布测试（已实现，等待当前 SHA CI）
+## 2026-12-26 当前阻塞龄分布测试（已通过后续 Worker 验收）
 
 - 固定 now_ms，验证不足 1 天、恰好 1 天、3 天、4 天、7 天、8 天、14 天、15 天边界。
 - 验证按任务最后一条 task.blocked/task.unblocked 事件判定当前阻塞状态，按 (created_at,id) 确定同毫秒顺序。
@@ -176,7 +176,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 当前阻塞龄不受历史报表窗口裁切；历史累计阻塞时长仍按 [start,end) 进行窗口裁切。
 
 
-## 2026-12-26 当前阻塞龄测试增补（待当前 SHA 验收）
+## 2026-12-26 当前阻塞龄测试增补（已通过后续 Worker 验收）
 
 - 固定 now_ms，验证不足 1 天、恰好 1 天、4 天、8 天、15 天五个分桶边界。
 - 验证 blocked 状态但没有 task.blocked 末态事件、非 blocked 状态但末态事件为 task.blocked、blocked 状态但末态事件为 task.unblocked，均进入状态/事件不一致计数。
@@ -207,7 +207,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 验证 personal/team/project 统计只读取窗口重叠的 closed intervals，并将 open interval 从窗口起点裁剪。
 
 
-## 2026-12-26 Worker 复验与容量性能待办
+## 2026-12-26 Worker 复验与容量性能观察（本地通过，远程仍待授权）
 
 - Product Worker #51899349888 全量通过：20/50/100 用户 × 3 轮 × 6 API，共 3,060 请求；100 用户档 progress-write P95 最高 4,576.8 ms，task-list P95 最高 4,085.2 ms。
 - migration 0027 后前一轮 100 用户 progress-write HTTP 500 未复现，Worker 全量测试现已通过。
@@ -229,7 +229,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - Dense-user P95：2k/10k/25k/history = 0.09/0.10/0.09/0.09 ms。
 - Sparse-user（仅一条、位于最旧端）P95：0.46/2.75/9.79/2.83 ms，返回 1 行。
 - EXPLAIN 均使用 `idx_tasks_active_updated_id`，没有 `USE TEMP B-TREE FOR ORDER BY`。
-- 25k sparse-user 本地 P95 约 9.79 ms，暂不新增额外索引；Worker D1 meta 汇总待 Run #51901782190 完成。
+- 25k sparse-user 本地 P95 约 9.79 ms，暂不新增额外索引；Worker D1 meta 汇总随后由 #51905962967、#51939514837 全量验收通过。
 
 
 ## 2026-12-26 Worker 全量验收：生命周期事件、容量与 D1 meta 关闭
