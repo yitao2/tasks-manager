@@ -1863,3 +1863,10 @@ Commit message：
 - 本地 Wrangler D1 并发档位：20 用户每轮 80 请求、50 用户每轮 200 请求、100 用户每轮 400 请求；每档 3 轮，每接口记录 P50/P95/P99/max。三档全部通过。三档最慢接口 P95 上限分别约 427 ms、1,102 ms、2,389 ms；100 用户第三轮总用时 2,397 ms。该结果不代表 Cloudflare 生产延迟/CPU/D1 余量。
 - Product Core Run [#51878375979](https://github.com/yitao2/tasks-manager/actions/runs/51878375979) success：Rustfmt、workspace tests、Clippy、cargo-audit 和 identity/RBAC migration/query 契约回归通过。
 - 剩余容量工作：建立 2k/10k/25k tasks、50k/500k/1.5m task_events、20k/100k/300k task_updates 三档数据集，测本地 SQL p50/p95/p99/EXPLAIN；之后按 BLK-005 授权准备隔离 Cloudflare D1 rows_read/duration/并发队列测量。
+
+
+## 2026-12-26 持续执行记录：CI 工具缓存优化
+
+- 发现 Product Core 与 Product Worker 每轮均从 crates.io 源码编译 `cargo-audit 0.23.0`，Worker `npm run build` 还会从源码安装 `worker-build 0.8.7`；前者单次编译约 3 分 16 秒，后者构建链路约 3 分 28 秒，增加重复 CI 等待。
+- 已在两个 workflow 中引入 SHA 固定的 `actions/cache v6.1.0`：Core 缓存 `~/.cargo/bin/cargo-audit`；Worker 同时缓存 `cargo-audit` 与 `worker-build`。缓存 key 固定工具版本、runner OS/arch 与 Worker Rust toolchain。
+- 缓存配置变更提交 `cc2cdb2c4d75e15b4683c885f277b3fe5629e48f`；Product Core Run [#51880407419](https://github.com/yitao2/tasks-manager/actions/runs/51880407419) 与 Product Worker Run [#51880407384](https://github.com/yitao2/tasks-manager/actions/runs/51880407384) 正在验证 cache miss 首次安装/保存路径；后续同 key 主线运行应恢复二进制并跳过源码编译。

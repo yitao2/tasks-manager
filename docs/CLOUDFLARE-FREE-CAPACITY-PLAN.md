@@ -84,4 +84,4 @@
 - 个人/Team/Project 统计 API 已将 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一次 `db.batch()`；按 D1 SDK 保证的 statement 顺序解析结果，并逐条记录 meta。该设计将每次统计 API 的 D1 invocation query 从 4 次降为 1 次，同时在同一批次读取，减少往返与单线程排队。Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 全量成功，覆盖 Wasm build、Clippy、Rust 单测、D1 migrations、SSR/Chromium、CSV、备份恢复和相关 API smoke。
 - 真实业务双区间事件配对断言与 20/50/100 用户并发基线已由 Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 全量通过。
 - 尚未完成上述三档合成数据集的扫描量/耗时基线，也未完成真实 Workers Free 额度下的并发/CPU 证据。
-- 未完成真实容量验证前，不宣称 100 用户负载已通过；部署门禁保持关闭。
+- 本地 Wrangler D1 的 20/50/100 用户 × 4 API × 3 轮并发 smoke 已通过；但在完成大规模事件历史数据集与隔离 Cloudflare D1 rows_read/CPU/并发队列测量前，不宣称 100 用户生产容量已通过，部署门禁保持关闭。
