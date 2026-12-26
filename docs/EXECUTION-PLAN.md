@@ -2087,3 +2087,10 @@ Commit message：
 - Run #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 已完整成功（46/47 success、0 failure、1 cache-hit skipped）。完整覆盖本地 Age + Wrangler D1 备份恢复、SQLite 完整性/外键检查、15 类关系快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migration ledger。
 - 这次 CI 完成后不停止整体开发。下一队列：继续管理员/员工文档与验收矩阵校准；补充恢复后业务一致性可重复检查；继续认证应用层/Session/限流测试；复核统计真实事件与 CSV 内容验收缺口；持续处理所有不依赖 B0 授权的本地工作。
 - B0 边界继续隔离：真实 Workers Free KDF 测量、远程 D1、生产 Time Travel/异地备份、部署和公网入口不自动执行。
+
+
+## 2026-12-26 持续执行增补：Session 竞态与 CSV/JSON 一致性
+
+- 已完成：新增 `test_account_status_or_auth_version_change_after_credential_read_blocks_session_issue`，模拟凭据读取后账号被禁用或 auth_version 变化；旧快照不能签发 Session，也不能生成 `session.created` 审计。Product Core #51947534636 success。
+- 验收中：统计浏览器 smoke 新增个人/团队/项目 CSV summary 与 JSON summary 逐字段一致性检查。Product Worker #51947711299 正在运行，等待完整 44 步结果。
+- 下一步：根据 Worker 日志处理失败；成功后关闭 CSV/JSON 一致性子项。随后继续检查认证 backlog 中未关闭项目，按“已通过证据/仅实现/受 KDF 门禁/需要远程授权”四类逐项校准，不能把历史未完成标记或旧 CI 状态直接当成当前事实。
