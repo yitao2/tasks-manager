@@ -26,6 +26,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "0024_task_event_analytics_range_idx.sql",
             "0025_task_event_analytics_event_type_idx.sql",
             "0026_task_event_blocked_partial_idx.sql",
+            "0027_task_blocked_intervals.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
@@ -225,22 +226,110 @@ class AnalyticsQueryTests(unittest.TestCase):
     def test_personal_blocked_events_reject_unpaired_transitions(self):
         start = 1_795_622_400_000
         end = 1_798_214_400_000
-        self.db.executemany(
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """
+                INSERT INTO task_events (task_id, actor_id, event_type, created_at)
+                VALUES (2, 2, 'task.unblocked', ?)
+                """,
+                (start + 1_000,),
+            )
+        self.db.execute(
             """
             INSERT INTO task_events (task_id, actor_id, event_type, created_at)
-            VALUES (?, 2, ?, ?)
+            VALUES (3, 2, 'task.blocked', ?)
             """,
-            [
-                (2, "task.unblocked", start + 1_000),
-                (3, "task.blocked", start + 1_000),
-                (3, "task.blocked", start + 2_000),
-            ],
+            (start + 1_000,),
         )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """
+                INSERT INTO task_events (task_id, actor_id, event_type, created_at)
+                VALUES (3, 2, 'task.blocked', ?)
+                """,
+                (start + 2_000,),
+            )
         row = self.query(
             "personal_task_blocked_events.sql",
             (3, start, end),
         ).fetchone()
-        self.assertEqual(row[1], 2)
+        self.assertEqual(row, (end - start - 1_000, 0))
+
+    def test_blocked_interval_migration_backfills_and_guards_event_history(self):
+        migration_sql = (MIGRATIONS / "0027_task_blocked_intervals.sql").read_text(
+            encoding="utf-8"
+        )
+        db = sqlite3.connect(":memory:")
+        db.execute("PRAGMA foreign_keys = ON")
+        db.executescript(
+            """
+            CREATE TABLE tasks (id INTEGER PRIMARY KEY);
+            CREATE TABLE task_events (
+                id INTEGER PRIMARY KEY,
+                task_id INTEGER NOT NULL,
+                event_type TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            INSERT INTO tasks (id) VALUES (1);
+            INSERT INTO task_events (id, task_id, event_type, created_at) VALUES
+                (1, 1, 'task.blocked', 100),
+                (2, 1, 'task.unblocked', 200),
+                (3, 1, 'task.blocked', 300);
+            """
+        )
+        db.executescript(migration_sql)
+        intervals = db.execute(
+            """
+            SELECT task_id, blocked_event_id, unblocked_event_id, started_at, ended_at
+            FROM task_blocked_intervals ORDER BY started_at
+            """
+        ).fetchall()
+        self.assertEqual(intervals, [(1, 1, 2, 100, 200), (1, 3, None, 300, None)])
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.execute(
+                "INSERT INTO task_events (task_id, event_type, created_at) VALUES (1, 'task.blocked', 400)"
+            )
+        db.execute(
+            "INSERT INTO task_events (task_id, event_type, created_at) VALUES (1, 'task.unblocked', 400)"
+        )
+        self.assertEqual(
+            db.execute(
+                "SELECT unblocked_event_id, ended_at FROM task_blocked_intervals WHERE blocked_event_id=3"
+            ).fetchone(),
+            (5, 400),
+        )
+        db.close()
+
+        for invalid_events in (
+            [(1, "task.unblocked", 100)],
+            [(1, "task.blocked", 100), (1, "task.blocked", 200)],
+            [
+                (1, "task.blocked", 100),
+                (1, "task.unblocked", 200),
+                (1, "task.unblocked", 300),
+            ],
+        ):
+            invalid_db = sqlite3.connect(":memory:")
+            invalid_db.execute("PRAGMA foreign_keys = ON")
+            invalid_db.executescript(
+                """
+                CREATE TABLE tasks (id INTEGER PRIMARY KEY);
+                CREATE TABLE task_events (
+                    id INTEGER PRIMARY KEY,
+                    task_id INTEGER NOT NULL,
+                    event_type TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                );
+                INSERT INTO tasks (id) VALUES (1);
+                """
+            )
+            invalid_db.executemany(
+                "INSERT INTO task_events (task_id, event_type, created_at) VALUES (?, ?, ?)",
+                invalid_events,
+            )
+            with self.assertRaises(sqlite3.IntegrityError):
+                invalid_db.executescript(migration_sql)
+            invalid_db.close()
 
     def _insert_time_events(self, start, deadline_exclusive):
         self.db.executemany(
@@ -580,7 +669,7 @@ class AnalyticsQueryTests(unittest.TestCase):
                     f"{query_name} must use the latest task event index: {plan}",
                 )
 
-    def test_blocked_event_history_uses_per_task_latest_event_index_seek(self):
+    def test_blocked_interval_queries_use_overlap_indexes(self):
         now = 1_798_214_400_000
         cases = [
             ("personal_task_blocked_events.sql", (3, now - 30 * 86_400_000, now)),
@@ -590,19 +679,19 @@ class AnalyticsQueryTests(unittest.TestCase):
             with self.subTest(query=query_name):
                 plan = self.explain_query(query_name, params)
                 self.assertIn(
-                    "SEARCH candidate USING INDEX idx_task_events_blocked_task_latest",
+                    "idx_task_blocked_intervals_closed_overlap",
                     plan,
-                    f"{query_name} must seek the latest blocked event per task: {plan}",
+                    f"{query_name} must range-seek closed intervals by task/end time: {plan}",
                 )
                 self.assertIn(
-                    "SEARCH event USING INDEX idx_task_events_blocked_task_latest",
+                    "idx_task_blocked_intervals_open_task",
                     plan,
-                    f"{query_name} must seek blocked events by visible task and time range: {plan}",
+                    f"{query_name} must seek the single open interval per visible task: {plan}",
                 )
                 self.assertNotIn(
-                    "SCAN event USING INDEX idx_task_events_blocked_task_latest",
+                    "SCAN task_blocked_intervals",
                     plan,
-                    f"{query_name} must not scan blocked-event history outside the visible task set: {plan}",
+                    f"{query_name} must not scan the global interval projection: {plan}",
                 )
 
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
