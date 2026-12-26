@@ -226,3 +226,6 @@ source: 24364de10b65b0beb7727a46523a2cc24b452574
 
 login-rate-limit-d1-batch-failure-injection: exercise local Worker HTTP login against injected D1 cleanup and source-reservation trigger failures; assert fail-closed response and unchanged bucket snapshot
 source: 14a5301c9b8ccce85f1f3fdb6c39acc0fe6da051
+
+admin-setup-anonymous-page-security: include /setup in anonymous dynamic-page smoke; assert no-store security headers, no Session Cookie and no synthetic secret reflection
+source: ccbc5427ec3ae82f893b8f8f61f72302f56f9bcb
