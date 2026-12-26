@@ -83,5 +83,10 @@
 - 统计 API 已开始记录 D1 `meta.duration`、`meta.rows_read`、`meta.rows_written`，日志仅包含 query key 和聚合元数据，不记录用户 ID、Scope ID 或参数；覆盖个人/Team/Project metrics、trend、blocked reason、blocked events 查询。
 - 个人/Team/Project 统计 API 已将 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一次 `db.batch()`；按 D1 SDK 保证的 statement 顺序解析结果，并逐条记录 meta。该设计将每次统计 API 的 D1 invocation query 从 4 次降为 1 次，同时在同一批次读取，减少往返与单线程排队。Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 全量成功，覆盖 Wasm build、Clippy、Rust 单测、D1 migrations、SSR/Chromium、CSV、备份恢复和相关 API smoke。
 - 真实业务双区间事件配对断言与 20/50/100 用户并发基线已由 Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 全量通过。
-- 尚未完成上述三档合成数据集的扫描量/耗时基线，也未完成真实 Workers Free 额度下的并发/CPU 证据。
-- 本地 Wrangler D1 的 20/50/100 用户 × 4 API × 3 轮并发 smoke 已通过；但在完成大规模事件历史数据集与隔离 Cloudflare D1 rows_read/CPU/并发队列测量前，不宣称 100 用户生产容量已通过，部署门禁保持关闭。
+- 三档本地 SQLite 容量基线已由 Product Core Run [#51887409819](https://github.com/yitao2/tasks-manager/actions/runs/51887409819) 成功执行，JSON artifact 已上传；覆盖个人/Team/Project metrics、trends、blocked reasons、blocked events，每条 SQL 预热后重复 3 次并记录 P50/P95/P99/max 与 EXPLAIN。
+- 首轮基线暴露历史事件/进展的窗口排名扫描：压力规模 metrics P95 约 1,078 ms、trends 201 ms、blocked reasons 286 ms、blocked events 571 ms。
+- 已新增 migration 0025 生命周期事件部分索引、0026 阻塞事件时间范围与任务末态部分索引；metrics/trends/blocked-events 使用按事件类型过滤的索引，当前阻塞龄与阻塞原因采用每任务索引点查，避免对全部历史记录执行 ROW_NUMBER 排名。
+- 优化后 Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success，包含完整 Core、SQL/EXPLAIN 回归和三档 benchmark。压力规模（25k tasks / 1.5m events / 300k updates，SQLite 约 259 MiB）各查询类型跨个人/Team/Project 的最慢 P95：metrics 239.1 ms、trends 91.05 ms、blocked reasons 5.67 ms、blocked events 353.48 ms。目标规模（10k/500k/100k）最慢 P95 分别约 63.35 / 34.24 / 1.88 / 108.18 ms。相对首轮压力规模，metrics 降约 78%、trends 降约 55%、blocked reasons 降约 98%、blocked events 降约 38%。
+- 以上均为本地 SQLite/CI runner 的查询耗时，不等于 Cloudflare D1 rows_read、D1 duration、Worker CPU 或远程并发队列。压力数据库 259 MiB 也不能直接视为 D1 生产占用率；D1 schema、索引和实际数据编码会改变存储量。
+- Product Worker Run [#51889128946](https://github.com/yitao2/tasks-manager/actions/runs/51889128946) 正在对 migration 0025/0026 和最终 SQL 执行正式 Wasm、D1、SSR/Chromium 与 API smoke，最终结论以该 Run 完成为准。
+- 本地 Wrangler D1 的 20/50/100 用户 × 4 API × 3 轮并发 smoke 已通过；仍需完成 20 个并发报表请求/写事务混合负载，以及按 BLK-005 单次授权执行隔离 Cloudflare D1 rows_read/duration/p95/并发队列测量。未取得远程证据前不宣称 100 用户生产容量已通过，部署门禁保持关闭。
