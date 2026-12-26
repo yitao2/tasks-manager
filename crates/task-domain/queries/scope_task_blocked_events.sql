@@ -167,14 +167,17 @@ window_totals AS (
     FROM ordered_events
 ),
 prior_open_totals AS (
-    SELECT COALESCE(SUM(COALESCE(first_event.first_event_at, ?5) - ?4), 0)
-        AS blocked_duration_ms
+    SELECT COALESCE(SUM(COALESCE((
+        SELECT candidate.created_at
+        FROM task_events candidate INDEXED BY idx_task_events_blocked_task_latest
+        WHERE candidate.task_id = prior.task_id
+          AND candidate.event_type IN ('task.blocked', 'task.unblocked')
+          AND candidate.created_at >= ?4
+          AND candidate.created_at < ?5
+        ORDER BY candidate.created_at, candidate.id
+        LIMIT 1
+    ), ?5) - ?4), 0) AS blocked_duration_ms
     FROM prior_events prior
-    LEFT JOIN (
-        SELECT task_id, MIN(created_at) AS first_event_at
-        FROM window_events
-        GROUP BY task_id
-    ) first_event ON first_event.task_id = prior.task_id
     WHERE prior.event_type = 'task.blocked'
 )
 SELECT
