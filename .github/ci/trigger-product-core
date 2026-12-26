@@ -136,3 +136,7 @@ source: 57523a7328691199833e7b7e6611816ed00650f1
 
 blocked-interval-projection-0027: validate SQL syntax, window clipping, migration guards, trigger invariants and overlap indexes
 source: 2026-12-26
+
+
+blocked-interval-query-plan: assert closed/open interval overlap indexes; task_events latest-event index remains for current blocked-age queries
+source: 2026-12-26
