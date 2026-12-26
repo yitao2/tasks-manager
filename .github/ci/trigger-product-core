@@ -152,3 +152,7 @@ source: 2026-12-26
 
 analytics-task-list-plan-benchmark: include the production mine_only first-page query in the 30/365-day SQLite capacity profiles
 source: 2026-12-26
+
+
+analytics-task-list-active-order-index: add migration 0028 active-task updated_at/id index and assert task-list query plan avoids temp sort
+source: 2026-12-26

@@ -184,3 +184,7 @@ source: 2026-12-26
 
 task-query-d1-observability: log task-list query and progress-write batch D1 duration/rows_read/rows_written without identifiers
 source: 2026-12-26
+
+
+task-list-active-order-index: validate migration 0028 in Worker Wasm/D1/SSR/API smoke
+source: 2026-12-26

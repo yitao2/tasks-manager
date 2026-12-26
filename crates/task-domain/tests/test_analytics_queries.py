@@ -27,6 +27,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "0025_task_event_analytics_event_type_idx.sql",
             "0026_task_event_blocked_partial_idx.sql",
             "0027_task_blocked_intervals.sql",
+            "0028_task_list_active_order_idx.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(

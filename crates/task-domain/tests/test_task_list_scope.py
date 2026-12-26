@@ -29,6 +29,7 @@ class TaskListScopeTests(unittest.TestCase):
         )
         self.db.executescript((MIGRATIONS / "0002_organization_rbac.sql").read_text(encoding="utf-8"))
         self.db.executescript((MIGRATIONS / "0003_task_domain.sql").read_text(encoding="utf-8"))
+        self.db.executescript((MIGRATIONS / "0028_task_list_active_order_idx.sql").read_text(encoding="utf-8"))
         self.db.executemany(
             "INSERT INTO teams(id, team_key, name, created_by, created_at, updated_at) VALUES (?, ?, ?, 1, 100, 100)",
             [(10, "engineering", "研发团队"), (11, "operations", "运营团队")],
@@ -342,6 +343,23 @@ class TaskListScopeTests(unittest.TestCase):
         self.assertEqual([row["task_no"] for row in project_rows], ["TW-1"])
 
 
+
+    def test_task_list_uses_active_updated_index_without_temporary_sort(self):
+        params = (
+            1, None, None, None, 1, None, None, None, None, 51, None, None
+        )
+        plan = [
+            row[3]
+            for row in self.db.execute("EXPLAIN QUERY PLAN " + self.query, params)
+        ]
+        self.assertTrue(
+            any("idx_tasks_active_updated_id" in detail for detail in plan),
+            plan,
+        )
+        self.assertFalse(
+            any("USE TEMP B-TREE FOR ORDER BY" in detail for detail in plan),
+            plan,
+        )
 
     def test_archived_team_is_not_visible_to_team_member(self):
         self.db.execute("UPDATE teams SET status='archived' WHERE id=10")
