@@ -1770,29 +1770,8 @@ node --check "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs"
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
+# 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。
 archive_target_session_token="$(cat "$state_dir/smoke-archive-target.token")"
-archive_status="$(curl --silent --output "$state_dir/account-archived.json" --write-out "%{http_code}" \
-  --request POST \
-  --header "Cookie: __Host-session=$admin_session_token" \
-  --header "Origin: $base_url" \
-  --header "Sec-Fetch-Site: same-origin" \
-  "$base_url/api/admin/users/910000005/archive")"
-if [[ "$archive_status" != "200" ]]; then
-  echo "Expected system admin to archive a disabled account, received $archive_status." >&2
-  cat "$state_dir/account-archived.json"
-  exit 1
-fi
-node --input-type=commonjs - "$state_dir/account-archived.json" <<'NODE'
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-assert.equal(body.ok, true);
-assert.equal(body.user_id, 910000005);
-assert.equal(body.status, "archived");
-assert.equal(Object.hasOwn(body, "token"), false);
-assert.equal(Object.hasOwn(body, "token_hash"), false);
-NODE
-
 archived_session_status="$(curl --silent --output "$state_dir/archived-session.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$archive_target_session_token" \
   "$base_url/api/auth/session")"
