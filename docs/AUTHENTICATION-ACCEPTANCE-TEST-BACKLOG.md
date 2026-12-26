@@ -382,3 +382,11 @@
 - 匿名、普通成员、系统管理员分别得到 401、403、503 `password_kdf_unavailable`；证明无来源头例外只允许请求进入应用路由，不能绕过身份认证、RBAC 或 KDF Gate。
 - 所有响应均 `no-store`、无 Set-Cookie/凭据回显；请求前后 D1 均不存在测试账号。
 - Product Worker #51956259000 对 SHA `812115be8c0585cbe9da412069f15f0aa7c0aa8b` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。首次测试失败仅因测试夹具错误地拒绝了带 `=` 填充的 base64url Session Token，修正为现有 token 编码格式后重跑通过；产品代码未因该夹具错误修改。
+
+
+## 2026-12-26 晚间认证安全回归
+
+- Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整成功（46/47 success、0 failure、1 cargo-audit cache-hit skipped），Rust 单测 39/39 通过。
+- PBKDF2 候选实现新增并通过 3 项本地 Rust 单测：小写 hex 编解码、拒绝大写/非法/长度错误输入、严格限制算法/版本/迭代参数/salt/derived-key 长度及额外字段。此为纯解析测试，不是 Web Crypto KDF 正确性、资源测量或算法批准。
+- Worker HTTP smoke 新增登录限流 D1 Batch cleanup 与 source reservation 两种故障注入，均 fail closed 503、无 Cookie/凭据回显、D1 限流桶快照不变。
+- 当前尚未关闭：Session 签发失败后真实 Cookie 清理的 Worker Runtime 旅程；KDF Gate 仍阻断真实密码登录，相关测试需保持真实边界，不可用合成 Session 替代。
