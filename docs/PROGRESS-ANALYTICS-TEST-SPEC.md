@@ -244,14 +244,14 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 时间统计失败：断言报表总状态显示部分失败警告；该团队的成员工作量摘要仍保留，并显示时间统计不可用提示；个人状态统计和个人时间统计仍正常渲染。
 - 反向失败：同时将一个 Team workload 与一个 Project progress API 注入 HTTP 503；断言团队/项目时间统计仍分别显示，且页面明确提示工作量/项目进度不可用而时间统计仍可查看。
 - 两个方向均验证单一查询失败不会因提前 continue 丢弃同一 Scope 内另一条成功查询，也不会清空其他成功维度。
-- 该用例验证 Promise.allSettled 的 UI 降级行为，不模拟或掩盖数据库故障；正式结论以包含该脚本的 Product Worker 全量 CI 为准。
+- 该用例验证 Promise.allSettled 的 UI 降级行为，不模拟或掩盖数据库故障；Product Worker #51931656713 对对应产品/测试 SHA 全量成功，故该项关闭。
 
 ## 2026-12-26 统计查询双向部分失败隔离修复（已通过 Worker #51931656713）
 
 - 代码审查发现 Team workload 失败会提前 continue，隐藏已成功的 Team time 结果；Project progress 失败或返回空 summary 也会隐藏已成功的 Project time 结果。
 - 已将两条统计维度独立渲染：各自成功时展示各自数据，各自失败时展示独立错误提示；不再因一条查询失败跳过同 Scope 的另一条结果。
 - 浏览器 smoke 增加反向故障注入：Team workload 与 Project progress 分别返回 HTTP 503，断言 Team/Project 时间统计表仍然展示；另将 Project progress 的成功响应改为 summary=null，验证页面显示正常空状态、仍展示项目时间统计且不出现全局失败警告。
-- 修复及新增用例等待当前 main SHA 的 Product Worker 全量验收；在 CI 通过前不关闭该项。
+- 修复及新增用例已由 Product Worker #51931656713 全量验收通过；该项关闭。
 
 ## 2026-12-26 项目可选 summary 缺失的 UI 防御性回归（已通过 Worker #51931656713）
 
@@ -263,7 +263,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 
 - 上一轮 Worker Chromium smoke 在项目空数据注入处失败，原因是测试错误读取 `body.result.summary`。
 - 正式 `ProjectProgressResponse` JSON 契约为顶层 `ok`、`error`、`summary`；测试现校验 `body.ok === true` 与顶层 `summary` 字段，再将 `body.summary` 置为 null。
-- 该失败属于测试夹具契约错误；修正后的用例仍须在新 SHA 的 Product Worker Chromium smoke 中通过后才可关闭。
+- 该失败属于测试夹具契约错误；修正后的用例已由 Product Worker #51931656713 的 Chromium smoke 通过。
 
 ## 2026-12-26 Product Worker #51931656713 最终验收结果
 
