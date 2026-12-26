@@ -86,3 +86,6 @@ source: 7ac62e8a6920b3369ce24e811c3dcba8a21fc98c
 
 analytics-risk-and-stale: verify due-soon window, overdue aging buckets, seven-day stale tasks, range index migration, SQL EXPLAIN and JSON/CSV/Chromium end-to-end
 source: 1ad6e3b5220e85341fb51761ad75cc553996ff73
+
+analytics-blocked-reasons: verify latest blocker aggregation, missing-reason fallback, Team/Project Scope, task-update index 0025, JSON/CSV and Chromium report tables
+source: 276aacf9b373b618a78a49643ddab3cde203a5d4
