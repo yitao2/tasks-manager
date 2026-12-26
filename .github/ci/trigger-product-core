@@ -93,3 +93,6 @@ analytics-blocked-partial-index: apply migration 0026 and assert blocked event r
 source: dd5d2f0e8746311ab62c6a6be261ee8fa41fb3e7
 
 analytics-blocked-index-plan-assertion: ensure blocked latest state and window queries use the dedicated partial indexes without historical window scan
+
+analytics-blocked-interval-sql-aggregation: verify personal/team/project blocked duration is paired and aggregated in D1, returns one DTO row, preserves malformed transition detection, EXPLAIN indexes and three-scale benchmark
+source: this-main-commit
