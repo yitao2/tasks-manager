@@ -254,3 +254,10 @@
 Product Worker #51947711299 完整成功，个人/团队/项目 CSV summary 与 JSON summary 一致性断言通过。该项只证明本地隔离合成数据的接口输出一致，不证明真实公司数据的业务计算正确。
 
 - Product Worker #51948408552 已通过 CSV 百分比两位小数容差复验；本地隔离环境的 CSV/JSON 一致性自动检查关闭。
+
+
+## 2026-12-26 晚间本地回归状态
+
+- Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整成功（46/47 success、0 failure、1 cargo-audit cache-hit skipped）。
+- 本地 Wrangler D1 登录限流 cleanup/reservation 两类故障注入均 fail closed，快照无部分写入；PBKDF2 候选格式解析单测、`/setup` 匿名页、OriginPolicy 默认例外认证授权矩阵、SSR/Chromium 与组织生命周期 smoke 通过。
+- 以上不改变生产 KDF、真实登录、远程 D1、Time Travel、外部备份、部署与员工试用尚未验收的状态。
