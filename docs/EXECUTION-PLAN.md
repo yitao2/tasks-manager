@@ -2026,3 +2026,14 @@ Commit message：
 - D1 meta：list n=515，duration P95 1ms、rows_read P95 184；progress_update_task n=513，1ms/1/4；progress_insert_update n=513，0ms/2/4；progress_insert_event n=513，1ms/11/9（依次为 duration_ms/rows_read/rows_written P95）。
 - 所有性能和元数据均来自 Wrangler local D1/合成数据，不代表 Cloudflare 生产 CPU、远程 D1、队列或成本余量。BLK-001/013、BLK-004、BLK-005、BLK-031 继续保持原门禁。
 - 下一批非阻塞工作：补齐 Team/Project 报表在窗口切换后的浏览器联动断言；继续管理员/员工手册操作演练和备份恢复 Runbook 校准。
+
+
+## 2026-12-26 个人/团队/项目统计窗口联动浏览器验收通过
+
+- Product Worker Run [#51924323697](https://github.com/yitao2/tasks-manager/actions/runs/51924323697) 对 main SHA `9b9f51ebfb001a3843d363dbc1dbb3f024cc0f00` 全量 success（47/47，0 失败）。
+- 扩展 `reports-time-analytics-browser-smoke.mjs`：在真实 Chromium 中切换 7 天窗口及 day/week/month 粒度，分别等待个人、团队、项目时间统计 API 请求；验证三类 Scope 的响应均为 HTTP 200、`window.span_days=7`、趋势桶粒度与选择一致。
+- 周趋势仍验证每个桶从上海自然周周一开始；月趋势验证桶起始日为自然月第一天；Team/Project 报表卡片必须完成时间窗口渲染。原有 90 天/月、7/30/90 快捷窗口和非法粒度 400 断言继续通过。
+- 100 用户档跨轮最差 P95：Session 2,557.5ms、个人统计 1,444.7ms、时间统计 1,939.3ms、任务列表 1,972.2ms、通知 1,505.6ms、进度写入 1,737.1ms；三轮总耗时 7,982/6,748/6,963ms。20/50 用户档三轮也全部通过。
+- 本轮端到端延迟较 #519229 有明显波动，而 D1 query meta P95 仍为 0–1ms；该差异需要后续在获授权的隔离远程环境中拆分 Worker 执行、排队、网络和 D1 成本，不能凭本地结果盲目增加索引。
+- 所有数据来自 Wrangler local D1 与合成账号，不构成生产容量证明。BLK-001/013、BLK-004、BLK-005、BLK-031 发布门禁不变。
+- 下一步转向 M5 管理员/员工手册逐项操作演练、备份恢复后业务一致性核对和统计异常/空数据状态验收。
