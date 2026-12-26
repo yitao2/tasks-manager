@@ -83,3 +83,19 @@
 - Product Core #51979925456 完整 success：个人/Team/Project Scope 的独立 Python 统计参考复算通过。Product Core #51981103018 完整 success：匿名统计样本校验器 9 项单元测试通过。
 - Auth Benchmark #51978746392 success；只证明本地 Worker Runtime 固定参考向量正确，不代表 Workers Free 真实 CPU/内存/并发测量或生产算法审批。
 - 仍未关闭的事项：真实 Worker HTTP D1 Batch Cookie 清理故障注入、真实业务样本人工复算、生产 KDF、远程 D1、生产 Time Travel/异地介质、正式部署和员工 UAT。所有非授权本地工作继续推进，不把门禁项冒充完成。
+
+
+## 2026-12-27 组织资源生命周期 Chromium 全量验收通过
+
+- Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，Job `check` success。Rustfmt、Worker Wasm build/Clippy、40 项原生 adapter tests、Rust/npm audit、Age/Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、账号/组织/Session D1 专项、fresh migrations/ledger、文档链接/code fence 检查均通过；cargo-audit 安装因缓存跳过，但依赖审计本身实际执行成功。
+- Chromium 组织资源旅程通过 10 项断言：管理员创建 Team 并指定初始经理；团队经理编辑授权 Team/Project；团队经理不能创建/归档 Team；团队经理创建/编辑/归档/筛选/恢复 Project；归档 Project 的跨 Team Scope 隔离；Team 归档级联子 Project；Team 恢复指定新经理且不恢复子 Project；团队经理恢复授权 Team 内 Project；Project 恢复不复活旧成员或 Scope 角色。
+- 此轮没有运行远程 D1、Remote Dev、生产 migration、Worker 部署、公网开放或真实员工账号操作。
+
+### 当前执行队列（按依赖继续，不因授权门禁停止本地工作）
+
+1. **M5 文档可复现性审查：** 逐项对照当前页面、API、权限矩阵和脚本，修订管理员手册、员工快速上手、FAQ/事故 Runbook；明确哪些步骤只在隔离环境可执行，哪些必须等待生产授权。静态链接检查不能代替人工路径核对。
+2. **Session 签发失败 Cookie 清理：** 现有 Topcoat CookieJar 适配器级测试已通过；继续评估正式 Worker HTTP 旅程的安全注入点。若必须越过真实 KDF Gate 才能触达，不添加测试旁路，保留为授权后验收并记录阻塞原因。
+3. **真实业务样本复算准备：** 匿名统计 CSV 校验器 9 项单测已通过；完善样本脱敏/字段映射/双人复核流程。未获批准样本前不运行、不伪造真实业务结论。
+4. **持续全量回归：** 每次代码变更运行对应 Core/Worker 检查，Rust 文件变更先执行 `cargo fmt --all`；测试状态同步开发计划与验收台账。
+5. **授权门禁保持关闭：** Workers Free KDF CPU/内存/并发测量与算法审批、真实认证闭环、远程 D1 容量/生产操作、生产 Time Travel/异地备份、正式部署和员工 UAT 需要逐项单次授权。其他本地工作继续推进。
+
