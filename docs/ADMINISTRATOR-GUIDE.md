@@ -240,7 +240,7 @@ KEEP_LOCAL_RESTORE=yes \
 
 ## 2026-12-27 当前本地验收状态（覆盖下方历史记录）
 
-Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，包含 Session Cookie 适配器级失败清理；Age + Wrangler D1 恢复、SQLite integrity/foreign_key、15 类关系快照、10 项业务不变量、SSR/Chromium、账号/组织/Session D1 专项及 migration ledger 全部通过。Product Core #51979925456 success，个人/Team/Project 统计独立 Python 参考复算通过；Auth Benchmark #51978746392 success。Product Worker #51980436988 完整 success，文档静态校验覆盖 15 份核心文档、60 个本地链接和 code fence。本文仍是验收草稿；真实 KDF 资源测量/审批、真实凭据操作、远程/生产 D1、Time Travel、外部备份介质和生产部署未获验收/授权。
+Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；Team/Project 生命周期 Chromium 10 项断言通过，文档静态检查覆盖 README + docs 下全部 39 份文档（共 40 份 Markdown 文档）、62 个本地链接及全部 code fence。此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，包含 Session Cookie 适配器级失败清理；Age + Wrangler D1 恢复、SQLite integrity/foreign_key、15 类关系快照、10 项业务不变量、SSR/Chromium、账号/组织/Session D1 专项及 migration ledger 全部通过。Product Core #51979925456 success，个人/Team/Project 统计独立 Python 参考复算通过；Auth Benchmark #51978746392 success。本文仍是验收草稿；真实 KDF 资源测量/审批、真实凭据操作、远程/生产 D1、Time Travel、外部备份介质和生产部署未获验收/授权。
 
 
 ## 2026-12-26 统计导出验收补充
