@@ -205,3 +205,14 @@
 - 恢复不恢复原成员、角色、代理。Team restore 必须由 system_admin 指定新 active team_manager，创建新 membership/role；Project restore 只恢复资源状态，不恢复 project_members。
 - Team restore 不自动恢复子项目；每个项目必须单独恢复。
 - 实施前置决策已全部关闭；剩余工作是实现与验证，不应再把本 Spec 标注为“待用户确认”。
+
+
+## 11. 当前实现与浏览器验收状态（2026-12-27）
+
+- Team 资源已接入创建、编辑、归档、恢复；Project 资源已接入创建、编辑、归档、恢复。正式 Worker API 分别位于 `/api/teams`、`/api/projects` 及对应子资源路由；Topcoat 页面入口为 `/teams` 和 `/projects`。
+- Team archive 通过 D1 trigger 级联归档所有子 Project，并撤销成员关系、Scope 角色和代理；Team restore 必须指定新的 active 初始经理，只重建该经理的 Team membership 与 `team_manager` 角色，不恢复子 Project。
+- Project restore 只恢复资源状态，不自动恢复历史 Project membership、角色或代理。
+- 修复团队经理项目目录的状态筛选权限：具有授权 Team `team:manage` 的团队经理可以筛选本 Team 的 archived Project 并执行恢复；其他角色不会因此获得恢复权限，服务端仍按 Team Scope 过滤。
+- 新增 `crates/task-worker/scripts/organization-resource-lifecycle-browser-smoke.mjs` 并接入 `ui-smoke.sh`，真实 Chromium 旅程覆盖 Team/Project 创建、编辑、归档、恢复、Team 级联归档、Team 恢复不恢复 Project、Project 恢复不复活成员/角色，以及 archived Project 跨 Team 隔离。Product Worker #51986854533 正在执行该旅程的全量验收。
+- `test-organization-resource-lifecycle.py` 继续覆盖 D1 事务回滚、恢复时重新指定经理、历史角色/成员不复活和级联关系；Product Worker #51980436988 已通过 Age/Wrangler local D1 round-trip、SQLite integrity/foreign_key 与 15 类关系快照。
+- 以上均为本地 Wrangler/D1 和合成账号证据；生产远程 D1、生产 Time Travel/异地介质、正式部署和员工 UAT 仍未验收。
