@@ -85,8 +85,7 @@ current_blocked AS (
         CAST(?5 AS INTEGER) - latest.created_at AS blocked_age_ms
     FROM latest_block_events latest
     JOIN visible_tasks visible ON visible.id = latest.task_id
-    WHERE latest.event_rank = 1
-      AND latest.event_type = 'task.blocked'
+    WHERE latest.event_type = 'task.blocked'
       AND visible.status = 'blocked'
 )
 
@@ -170,7 +169,7 @@ SELECT
         SELECT COUNT(*)
         FROM visible_tasks task
         LEFT JOIN latest_block_events latest
-          ON latest.task_id = task.id AND latest.event_rank = 1
+          ON latest.task_id = task.id
         WHERE (task.status = 'blocked'
                AND (latest.task_id IS NULL OR latest.event_type != 'task.blocked'))
            OR (task.status != 'blocked' AND latest.event_type = 'task.blocked')
