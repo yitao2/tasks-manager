@@ -68,7 +68,7 @@ latest_updates AS (
             PARTITION BY task_update.task_id
             ORDER BY task_update.created_at DESC, task_update.id DESC
         ) AS update_rank
-    FROM task_updates task_update
+    FROM task_updates task_update INDEXED BY idx_task_updates_task_created_id
     JOIN visible_tasks visible ON visible.id = task_update.task_id
 )
 SELECT
