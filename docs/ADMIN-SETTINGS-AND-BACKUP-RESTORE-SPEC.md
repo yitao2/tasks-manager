@@ -234,3 +234,11 @@ Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/action
 - Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。此前本节中“整轮仍在执行”的记录已由本节最终结果覆盖。
 - 完整日志确认：真实 Age 加密/解密、Wrangler 本地 D1 导出与独立 store 恢复通过；源库与恢复库 SQLite `integrity_check` 均为 `ok`、`foreign_key_check` 均为空，15 类业务表快照一致；独立恢复演练、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migrations/ledger 通过。
 - 该证据只关闭本地恢复完整性与本地恢复可重复性子项。生产 D1 Time Travel、外部异地存储介质、生产恢复演练、真实 RPO/RTO、远程 D1 查询和部署仍未执行，需单独授权；不得据此声称生产灾备已验收。
+
+
+## 2026-12-27 本地恢复业务不变量自动核对（待本轮 Worker CI）
+
+- 在真实 Age + Wrangler local D1 往返测试中，除源库/恢复库 SQLite 完整性、外键检查和 15 类业务表 JSON 快照一致性外，新增只读 SQLite 业务不变量核对。
+- 新增核对项：任务与项目所属团队一致；任务负责人、进展作者和事件操作者均为有效团队成员；通知引用的任务事件存在且属于同一任务；Session auth_version 与用户当前 auth_version 一致；最新汇报变更事件与 users.manager_id 一致；任务当前进度与最新 task_update、最新 task.progress_updated 事件一致；Team/Project Scope 角色必须有对应 active membership。
+- 每个不变量在备份源库与独立恢复库分别执行；任何非零不一致均使测试失败。该检查直接只读打开 Wrangler 生成的 SQLite 文件，不通过 D1 SQL API 的 PRAGMA 空结果推断状态，也不访问远程资源。
+- 代码提交 `c8a7f3f` / `ba962ad`，Worker 触发提交 `e08453a`；Product Worker #51976032205 正在对 SHA `e08453a6d85520809069e2278f36c2f766252740` 执行完整验收。CI 成功前不关闭此子项。
