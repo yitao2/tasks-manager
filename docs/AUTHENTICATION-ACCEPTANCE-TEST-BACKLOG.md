@@ -404,3 +404,12 @@
 - `.github/workflows/auth-benchmark.yml` 增加 `wrangler dev --local` HTTP smoke，运行固定合成密码/salt，断言 32-byte 输出且参考向量匹配。此流程不执行远程 KDF、Cloudflare CPU/内存测量或生产认证。
 - Rustfmt handoff [#51969025173](https://github.com/yitao2/tasks-manager/actions/runs/51969025173) 成功，Rust 变更已格式化并提交 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1`。
 - Product Core #51969076044 已 success；Product Worker #51969079038 仍运行；Auth Benchmark #51969081825 已通过格式/原生测试和 Wasm Clippy，当前在安装 `worker-build`。本地 Wrangler Runtime smoke 尚待执行，故此项保持进行中。
+
+
+## 2026-12-27 Session Cookie 失败清理验收边界复核
+
+- Product Worker #51978743802 已通过 `identity_repository::tests::failed_d1_session_persistence_clears_the_new_cookie`：使用 Topcoat `CxTestBuilder`、真实 `SessionConfig` / `CookieTokenStore` 与生产 `clear_failed_session_cookie()`，确认 Session token state 清空、CookieJar 无 `__Host-session`，最终 `Set-Cookie` 不含未持久化原始 Token。
+- 当前正式登录路由 `POST /api/auth/login` 固定构造 `LoginService` 并注入 `WorkerKdfGate`；该 Gate 在真实 Workers Free CPU/内存/并发测量与算法审批前对密码验证 fail closed。因此正常生产路由无法到达 `start_and_persist_session()` 的 D1 Batch 失败分支。
+- 不新增生产路由参数、环境变量或测试专用认证旁路来关闭 KDF Gate；也不使用伪造成功验证的身份声称完成真实登录旅程。真实 Worker HTTP D1 Batch Cookie 清理注入暂列为 KDF 授权后的专项验收。可继续在不改变认证边界的前提下维护适配器测试和 D1 原子性测试。
+- Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，组织资源生命周期 Chromium 旅程通过；该轮没有新增或关闭 Session HTTP Cookie 清理验收项。
+
