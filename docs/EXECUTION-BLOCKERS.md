@@ -7,7 +7,7 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一产品主线：`main`；统计/权限与管理员账号创建 KDF fail-closed 浏览器验收分别由 Product Worker #51931656713、#51933737120 全量通过（后者 46/47 success、0 failure、1 cache-hit skipped）。#51933737120 已完成 KDF 提示渲染等待断言稳定化复验，不再处于排队状态。最新灾备增强代码 SHA `7dbf0a8540f9a550c4007a50eeb45c2f733814cc` 对应 Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 正在执行：新增源库/恢复库 SQLite `integrity_check` 与 `foreign_key_check`、15 类业务表快照比对已在步骤 21/46 通过；其余 Worker SSR/Chromium/D1 专项仍在执行，最终状态待完整 Run 结束。
+- 当前唯一产品主线：`main`；统计/权限与管理员账号创建 KDF fail-closed 浏览器验收分别由 Product Worker #51931656713、#51933737120 全量通过（后者 46/47 success、0 failure、1 cache-hit skipped）。#51933737120 已完成 KDF 提示渲染等待断言稳定化复验，不再处于排队状态。灾备增强代码 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 对应 Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 已完整成功（46/47 success、0 failure、1 cache-hit skipped）；真实 Age/Wrangler 本地 D1 备份恢复、两端 SQLite `integrity_check`/`foreign_key_check`、15 类业务表快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migrations/ledger 全部通过。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、统计 SQL/Scope/EXPLAIN 回归、migration 0024–0026 与三档容量基准通过。
 - 本地 D1 阻塞区间投影已由 Product Core #51898214242 通过；25k tasks/1.5m events/300k updates 压力数据集 Personal/Team/Project blocked-events P95 分别约 90.06/45.46/47.82 ms，均返回单行聚合结果。该结果不替代远程 D1 rows_read/duration/CPU/队列证据。
 - **已关闭产品决策：** BLK-016（Asia/Shanghai 与统计窗口口径）、BLK-035（账号终态归档方案 A，API/D1 与 Chromium 真实按钮旅程、重复归档 409、旧 Session 401 均通过）、BLK-037（Session 固定 30 天绝对期限方案 B，不滑动续期、不做原地 rotation）。
@@ -1029,3 +1029,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Playwright 管理员账号创建 UI 现在等待 `#account-create-message` 实际包含 KDF 门禁提示后再断言；避免仅等待元素可见造成异步渲染竞态。验证 503 `password_kdf_unavailable`、不返回 user_id/initial_password、不显示一次性凭据、表单恢复可操作且 D1 无半成品账号。
 - 本轮仅关闭“管理员账号创建在 KDF Gate 关闭时的浏览器失败 UX”子项。真实 KDF 选型/Workers Free CPU 与内存测量、真实登录/改密/凭据签发、真实员工账号创建仍由 BLK-001/013/004 阻塞；不允许以此测试替代成功路径验收。
 - 同一 Worker Run 同时复验 Rustfmt、Worker Wasm build/Clippy、原生测试、依赖审计、真实 Age + Wrangler 本地 D1 多表关系备份恢复、Topcoat artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migrations/ledger。
+
+
+## 2026-12-26 Product Worker #51939514837 最终状态
+
+- Run 已完成，Job `check` success；46/47 success、0 failure、1 skipped（cargo-audit 安装缓存命中）。完整日志未发现失败步骤。
+- BLK-031 的本地 Age + Wrangler D1 恢复完整性子项关闭：源/恢复库 SQLite integrity_check 均为 `ok`，foreign_key_check 均无违规，15 类关系快照一致；SSR/Chromium、账号/组织/Session D1 专项及 28 项 migration ledger 同轮通过。
+- 不关闭 BLK-001/013（真实 Workers Free KDF CPU/内存/并发及算法审批）、BLK-004（真实凭据认证闭环）、BLK-005（远程 D1/部署/公网授权）、BLK-031 的生产 Time Travel/外部异地介质/生产恢复与 RPO/RTO 子项。
