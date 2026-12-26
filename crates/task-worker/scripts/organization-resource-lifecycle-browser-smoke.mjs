@@ -1,0 +1,275 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { randomBytes } from "node:crypto";
+
+const [baseUrl, adminToken, managerToken, managerIdRaw] = process.argv.slice(2);
+if (!baseUrl || !adminToken || !managerToken || !managerIdRaw) {
+  throw new Error("Usage: node organization-resource-lifecycle-browser-smoke.mjs <base-url> <admin-token> <manager-token> <manager-id>");
+}
+const managerId = Number(managerIdRaw);
+assert.ok(Number.isSafeInteger(managerId) && managerId > 0, "manager id must be a positive integer");
+
+async function seedSessionCookie(context, token) {
+  const page = await context.newPage();
+  const session = await context.newCDPSession(page);
+  const result = await session.send("Network.setCookie", {
+    name: "__Host-session",
+    value: token,
+    url: baseUrl,
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+    path: "/",
+  });
+  assert.equal(result.success, true, "session cookie must be installed");
+  await session.detach();
+  await page.close();
+}
+
+async function openContext(token) {
+  const context = await browser.newContext();
+  await seedSessionCookie(context, token);
+  const page = await context.newPage();
+  page.on("dialog", async (dialog) => {
+    await dialog.accept();
+  });
+  return { context, page };
+}
+
+async function expectMutation(page, method, path, action) {
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) => {
+      const url = new URL(candidate.url());
+      return url.pathname === path && candidate.request().method() === method;
+    }),
+    action(),
+  ]);
+  assert.ok(response.status() >= 200 && response.status() < 300,
+    `${method} ${path} expected success, got ${response.status()}`);
+  return response;
+}
+
+async function apiJson(page, path) {
+  const response = await page.request.get(new URL(path, baseUrl).toString());
+  assert.equal(response.status(), 200, `GET ${path} expected 200, got ${response.status()}`);
+  const body = await response.json();
+  assert.equal(body.ok, true, `GET ${path} must return ok=true`);
+  return body;
+}
+
+async function cardFor(page, directory, key) {
+  const card = page.locator(`${directory} article.directory-card`).filter({ hasText: key }).first();
+  await card.waitFor({ state: "visible" });
+  return card;
+}
+
+async function selectStatus(page, formSelector, selectSelector, status, endpoint) {
+  await page.locator(selectSelector).selectOption(status);
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) => {
+      const url = new URL(candidate.url());
+      return url.pathname === endpoint
+        && url.searchParams.get("status") === status
+        && candidate.request().method() === "GET";
+    }),
+    page.locator(`${formSelector} button[type="submit"]`).click(),
+  ]);
+  assert.equal(response.status(), 200, `status filter ${status} must succeed`);
+}
+
+async function createProject(page, teamId, projectKey, projectName, initialLeaderId = null) {
+  await page.goto(new URL("/projects", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  const form = page.locator("#project-resource-create-form");
+  await form.waitFor({ state: "visible" });
+  await page.locator("#project-resource-team").selectOption(String(teamId));
+  await page.locator("#project-resource-key").fill(projectKey);
+  await page.locator("#project-resource-name").fill(projectName);
+  await page.locator("#project-resource-description").fill("Synthetic browser lifecycle acceptance fixture");
+  if (initialLeaderId !== null) {
+    assert.equal(await page.locator("#project-resource-leader-field").isVisible(), true,
+      "system administrator must be able to choose an initial project leader");
+    await page.locator(`#project-resource-leader option[value="${initialLeaderId}"]`).waitFor();
+    await page.locator("#project-resource-leader").selectOption(String(initialLeaderId));
+  } else {
+    assert.equal(await page.locator("#project-resource-leader-field").isVisible(), false,
+      "team manager must not choose an arbitrary initial project leader");
+  }
+  await expectMutation(
+    page,
+    "POST",
+    `/api/teams/${teamId}/projects`,
+    () => form.locator('button[type="submit"]').click(),
+  );
+  const projects = (await apiJson(page, "/api/projects?status=active")).projects;
+  const project = projects.find((candidate) => candidate.project_key === projectKey);
+  assert.ok(project, `created project ${projectKey} must be returned by the authorized project directory`);
+  return project;
+}
+
+async function archiveProject(page, project, projectKey) {
+  await page.goto(new URL("/projects", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  const card = await cardFor(page, "#project-directory", projectKey);
+  await expectMutation(
+    page,
+    "POST",
+    `/api/projects/${project.id}/archive`,
+    () => card.getByRole("button", { name: "归档项目" }).click(),
+  );
+  await card.waitFor({ state: "detached" });
+}
+
+async function restoreProject(page, project, projectKey) {
+  const card = await cardFor(page, "#project-directory", projectKey);
+  await expectMutation(
+    page,
+    "POST",
+    `/api/projects/${project.id}/restore`,
+    () => card.getByRole("button", { name: "恢复项目" }).click(),
+  );
+  await card.waitFor({ state: "detached" });
+}
+
+const browser = await chromium.launch({ headless: true });
+let adminContext;
+let managerContext;
+try {
+  adminContext = await openContext(adminToken);
+  managerContext = await openContext(managerToken);
+  const adminPage = adminContext.page;
+  const managerPage = managerContext.page;
+  const suffix = randomBytes(5).toString("hex");
+  const teamKey = `ui-lifecycle-${suffix}`;
+  const managerProjectKey = `ui-manager-project-${suffix}`;
+  const adminProjectKey = `ui-admin-project-${suffix}`;
+
+  // 系统管理员通过真实表单创建 Team，并指定初始团队经理。
+  await adminPage.goto(new URL("/teams", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  const teamForm = adminPage.locator("#team-resource-create-form");
+  await teamForm.waitFor({ state: "visible" });
+  await adminPage.locator(`#team-resource-manager option[value="${managerId}"]`).waitFor();
+  await adminPage.locator("#team-resource-key").fill(teamKey);
+  await adminPage.locator("#team-resource-name").fill(`Lifecycle ${suffix}`);
+  await adminPage.locator("#team-resource-description").fill("Synthetic team resource lifecycle browser fixture");
+  await adminPage.locator("#team-resource-manager").selectOption(String(managerId));
+  await expectMutation(adminPage, "POST", "/api/teams", () => teamForm.locator('button[type="submit"]').click());
+  const teams = (await apiJson(adminPage, "/api/teams?status=active")).teams;
+  const team = teams.find((candidate) => candidate.team_key === teamKey);
+  assert.ok(team, "new Team must appear in the administrator directory");
+
+  // 团队经理不能创建 Team 或归档 Team，但可以在授权 Team 内创建 Project。
+  await managerPage.goto(new URL("/teams", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await managerPage.locator("#team-directory").waitFor({ state: "visible" });
+  assert.equal(await managerPage.locator("#team-resource-create-form").isVisible(), false,
+    "team manager must not see the system-admin-only Team create form");
+  const managerTeamCard = await cardFor(managerPage, "#team-directory", teamKey);
+  assert.equal(await managerTeamCard.getByRole("button", { name: "归档团队" }).count(), 0,
+    "team manager must not receive Team archive controls");
+
+  await managerPage.goto(new URL("/projects", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await managerPage.locator("#project-resource-create-form").waitFor({ state: "visible" });
+  assert.equal(await managerPage.locator("#project-resource-filter-form").isVisible(), true,
+    "team manager must be able to filter archived Projects in their authorized Teams");
+  const managerProject = await createProject(
+    managerPage, team.id, managerProjectKey, `Manager Project ${suffix}`,
+  );
+
+  // 团队经理归档后仍能筛选并恢复自己 Team 内的项目；外部 Team 的归档项目不应泄漏。
+  await archiveProject(managerPage, managerProject, managerProjectKey);
+  await selectStatus(
+    managerPage, "#project-resource-filter-form", "#project-resource-status", "archived", "/api/projects",
+  );
+  await cardFor(managerPage, "#project-directory", managerProjectKey);
+  const visibleArchivedProjects = (await apiJson(managerPage, "/api/projects?status=archived")).projects;
+  assert.ok(visibleArchivedProjects.some((candidate) => candidate.project_key === managerProjectKey));
+  assert.ok(!visibleArchivedProjects.some((candidate) => candidate.project_key === "membership-smoke-foreign-archived-project"),
+    "team manager must not see archived Projects from another Team");
+  await restoreProject(managerPage, managerProject, managerProjectKey);
+
+  // 系统管理员创建一个带初始项目负责人的 Project，供级联归档/恢复验证成员与角色不复活。
+  const adminProject = await createProject(
+    adminPage, team.id, adminProjectKey, `Admin Project ${suffix}`, managerId,
+  );
+  const initialProjectMembers = (await apiJson(adminPage, `/api/projects/${adminProject.id}/members`)).members;
+  assert.ok(initialProjectMembers.some((member) => Number(member.user_id) === managerId),
+    "initial Project leader membership must be created");
+
+  // Team 归档必须级联归档所有子 Project；恢复 Team 不得自动恢复 Project。
+  await adminPage.goto(new URL("/teams", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  const activeTeamCard = await cardFor(adminPage, "#team-directory", teamKey);
+  await expectMutation(
+    adminPage,
+    "POST",
+    `/api/teams/${team.id}/archive`,
+    () => activeTeamCard.getByRole("button", { name: "归档团队" }).click(),
+  );
+  await activeTeamCard.waitFor({ state: "detached" });
+
+  await adminPage.goto(new URL("/teams", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  await selectStatus(adminPage, "#team-resource-filter-form", "#team-resource-status", "archived", "/api/teams");
+  const archivedTeamCard = await cardFor(adminPage, "#team-directory", teamKey);
+  const restoreManagerSelect = archivedTeamCard.locator("form select").first();
+  await restoreManagerSelect.selectOption(String(managerId));
+  await expectMutation(
+    adminPage,
+    "POST",
+    `/api/teams/${team.id}/restore`,
+    () => archivedTeamCard.getByRole("button", { name: "恢复团队" }).click(),
+  );
+  await archivedTeamCard.waitFor({ state: "detached" });
+
+  const restoredTeams = (await apiJson(adminPage, "/api/teams?status=active")).teams;
+  assert.ok(restoredTeams.some((candidate) => candidate.team_key === teamKey && candidate.status === "active"));
+  const restoredTeamMembers = (await apiJson(adminPage, `/api/teams/${team.id}/members`)).members;
+  assert.ok(restoredTeamMembers.some((member) => Number(member.user_id) === managerId),
+    "Team restore must create the selected new initial manager membership");
+
+  const archivedProjectsAfterTeamRestore = (await apiJson(adminPage, "/api/projects?status=archived")).projects;
+  assert.ok(archivedProjectsAfterTeamRestore.some((candidate) => candidate.project_key === managerProjectKey));
+  assert.ok(archivedProjectsAfterTeamRestore.some((candidate) => candidate.project_key === adminProjectKey),
+    "restoring a Team must not automatically restore its child Projects");
+
+  // Team 恢复后，团队经理可筛选并逐个恢复 Project；历史 Project 成员/角色不得自动复活。
+  await managerPage.goto(new URL("/projects", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  assert.equal(await managerPage.locator("#project-resource-filter-form").isVisible(), true);
+  await selectStatus(
+    managerPage, "#project-resource-filter-form", "#project-resource-status", "archived", "/api/projects",
+  );
+  await cardFor(managerPage, "#project-directory", managerProjectKey);
+  await cardFor(managerPage, "#project-directory", adminProjectKey);
+  const managerArchivedProject = (await apiJson(managerPage, "/api/projects?status=archived")).projects
+    .find((candidate) => candidate.project_key === managerProjectKey);
+  const adminArchivedProject = (await apiJson(managerPage, "/api/projects?status=archived")).projects
+    .find((candidate) => candidate.project_key === adminProjectKey);
+  assert.ok(managerArchivedProject && adminArchivedProject,
+    "team manager must see archived Projects only within the restored Team Scope");
+  await restoreProject(managerPage, managerArchivedProject, managerProjectKey);
+  await restoreProject(managerPage, adminArchivedProject, adminProjectKey);
+
+  const finalProjects = (await apiJson(adminPage, "/api/projects?status=active")).projects;
+  assert.ok(finalProjects.some((candidate) => candidate.project_key === managerProjectKey));
+  assert.ok(finalProjects.some((candidate) => candidate.project_key === adminProjectKey));
+  const finalAdminProjectMembers = (await apiJson(adminPage, `/api/projects/${adminProject.id}/members`)).members;
+  assert.equal(finalAdminProjectMembers.length, 0,
+    "Project restore must not revive historical Project membership or Project Scope roles");
+
+  console.log(JSON.stringify({
+    result: "passed",
+    team_key: teamKey,
+    manager_project_key: managerProjectKey,
+    admin_project_key: adminProjectKey,
+    assertions: [
+      "admin Team create with initial manager",
+      "team manager cannot create/archive Team",
+      "team manager Project create/archive/filter/restore",
+      "archived Project directory Scope isolation",
+      "Team archive cascades to child Projects",
+      "Team restore requires a new manager and does not restore child Projects",
+      "team manager can restore Projects after Team restore",
+      "Project restore does not revive old members or Scope roles",
+    ],
+  }));
+} finally {
+  if (managerContext) await managerContext.context.close();
+  if (adminContext) await adminContext.context.close();
+  await browser.close();
+}

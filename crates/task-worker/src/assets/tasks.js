@@ -1447,7 +1447,7 @@ if (projectDirectory && projectMessage) {
       );
       projectResourcePanel.hidden = !canManageAnyProject;
       projectResourceCreateForm.hidden = !canCreateProject;
-      projectResourceFilterForm.hidden = !projectResourceAdmin;
+      projectResourceFilterForm.hidden = !canCreateProject;
       projectResourceLeaderField.hidden = !projectResourceAdmin;
       fillResourceSelect(projectResourceTeam, projectResourceTeams, (team) => team.name, "选择所属团队");
       if (projectResourceAdmin) await updateProjectLeaderCandidates();
