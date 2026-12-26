@@ -132,3 +132,6 @@ analytics-blocked-partial-index: verify migration 0026 on fresh local D1 and ful
 source: dd5d2f0e8746311ab62c6a6be261ee8fa41fb3e7
 
 analytics-blocked-index-test-sync: rerun Worker acceptance against the final blocked partial-index EXPLAIN assertions and migration 0026
+
+capacity-temporal-report-load: include authenticated personal 30-day temporal analytics batch (metrics/trends/blocked reasons/blocked events) in 20/50/100-user × 5 read-only API × 3-round load profile
+source: c7328e9971821bac0014c7bc396f80170fe413d9
