@@ -106,7 +106,7 @@ visible_tasks AS (
                 OR (?2 = 'project' AND scope.project_id = task.project_id)
             )
       )
-),
+ )
 SELECT
     (
         SELECT COALESCE(SUM(
