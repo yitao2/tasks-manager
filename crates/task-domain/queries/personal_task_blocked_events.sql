@@ -3,7 +3,7 @@
 -- says that a currently visible task was already blocked at the start boundary.
 -- Bind: ?1 actor_id, ?2 window_start_utc_ms, ?3 window_end_exclusive_utc_ms.
 WITH visible_tasks AS (
-    SELECT DISTINCT t.id
+    SELECT t.id
     FROM tasks t
     WHERE t.archived_at IS NULL
       AND (t.assignee_id = ?1 OR EXISTS (
@@ -83,12 +83,14 @@ window_events AS (
         event.event_type,
         event.created_at,
         prior.event_type AS prior_event_type
-    FROM task_events event INDEXED BY idx_task_events_blocked_task_latest
-    JOIN visible_tasks visible ON visible.id = event.task_id
-    LEFT JOIN prior_events prior ON prior.task_id = event.task_id
-    WHERE event.event_type IN ('task.blocked', 'task.unblocked')
+    FROM visible_tasks visible
+    CROSS JOIN task_events event INDEXED BY idx_task_events_blocked_task_latest
+    LEFT JOIN prior_events prior ON prior.task_id = visible.id
+    WHERE event.task_id = visible.id
+      AND event.event_type IN ('task.blocked', 'task.unblocked')
       AND event.created_at >= ?2
       AND event.created_at < ?3
+    ORDER BY visible.id, event.created_at, event.id
 ),
 ordered_events AS (
     SELECT
