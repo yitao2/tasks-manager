@@ -35,7 +35,14 @@ jobs:
       - name: Run product core Clippy
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
+      - name: Restore cargo-audit binary cache
+        id: cargo-audit-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-0.23.0-${{ runner.os }}-${{ runner.arch }}-stable
       - name: Install cargo-audit
+        if: steps.cargo-audit-cache.outputs.cache-hit != 'true'
         run: cargo install cargo-audit --version 0.23.0 --locked
       - name: Audit product core Rust dependencies
         run: cargo audit --file Cargo.lock

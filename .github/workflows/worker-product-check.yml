@@ -51,7 +51,16 @@ jobs:
       - name: Run native Worker adapter unit tests
         run: cargo test --locked --lib
 
+      - name: Restore Worker build tools cache
+        id: worker-tools-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-audit
+            ~/.cargo/bin/worker-build
+          key: worker-tools-audit-0.23.0-build-0.8.7-${{ runner.os }}-${{ runner.arch }}-rust-1.98.1
       - name: Install cargo-audit
+        if: steps.worker-tools-cache.outputs.cache-hit != 'true'
         run: cargo install cargo-audit --version 0.23.0 --locked
       - name: Audit formal Worker Rust dependencies
         run: cargo audit --file Cargo.lock
