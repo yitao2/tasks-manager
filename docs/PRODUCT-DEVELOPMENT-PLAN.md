@@ -19,12 +19,12 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`7103f20f15cfa18b097fa592498444b0b150bbd4`。
+- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`382544edb9bbd6036f3fd2850d3eb53320f235ce`。
 - **通知生命周期：** 修复 `d9d94b5` 已由 Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量通过；自主创建事件本身不生成通知，后续其他操作者触发的四个生命周期事件正确生成四条通知。
 - **最新统计开发：** 新增未来 3 个上海自然日内到期任务数、逾期龄 1–3/4–7/8–14/15–30/31+ 天分布、超过 7×24 小时未更新任务数；个人/团队/项目 JSON、CSV 与 `/reports` UI 已接线。完成/取消/归档任务不计入逾期和临近截止分布；陈旧任务使用 UTC 毫秒差值。
 - **查询计划优化：** 首轮 EXPLAIN 暴露时间统计事件查询全表扫描，已新增 migration `0024_task_event_analytics_range_idx.sql`，建立 `idx_task_events_created_task_type(created_at, task_id, event_type)`；时间范围 metrics/trends SQL 使用新索引，阻塞事件区间查询继续使用 `idx_task_events_task_created`。
-- **最新 Core：** Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) 对逾期龄/临近截止/陈旧任务功能 success，包含 Rustfmt、Rust tests、Clippy、依赖审计、Python/SQLite analytics tests 和六条 EXPLAIN 索引回归。阻塞原因查询新增后的 Product Core Run [#51873188768](https://github.com/yitao2/tasks-manager/actions/runs/51873188768) 已通过 Rustfmt、Rust tests、Clippy，正在依赖审计和后续 Python/SQLite 回归。
-- **最新 Worker：** Product Worker Run [#51873226591](https://github.com/yitao2/tasks-manager/actions/runs/51873226591) 正在复验阻塞原因聚合与报表；前一轮 Worker Rustfmt 曾发现 CSV 容量初始化一行需要换行，已按 rustfmt 输出修正并重新触发。当前 run 尚待完成 Rustfmt、Wasm/Clippy、D1/SSR/Chromium/CSV。
+- **最新 Core：** Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) 对逾期龄/临近截止/陈旧任务功能 success，包含 Rustfmt、Rust tests、Clippy、依赖审计、Python/SQLite analytics tests 和六条 EXPLAIN 索引回归。阻塞原因查询新增后的 Product Core Run [#51873188768](https://github.com/yitao2/tasks-manager/actions/runs/51873188768) 已通过 Rustfmt、Rust tests、Clippy、依赖审计及 Python/SQLite 全量回归；阻塞原因最新记录、Scope 隔离和八条 EXPLAIN 索引检查均通过，当前正在完成 D1 Migration 专项检查。
+- **最新 Worker：** Product Worker Run [#51873226591](https://github.com/yitao2/tasks-manager/actions/runs/51873226591) 正在复验阻塞原因聚合与报表；前一轮 Worker Rustfmt 曾发现 CSV 容量初始化一行需要换行，已按 rustfmt 输出修正并重新触发。当前 run 已通过 Rustfmt、Wasm build、Clippy、原生 Worker 单测，正在依赖审计，后续仍需 D1/SSR/Chromium/CSV。
 - **统计已接入基线：** Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、按时完成样本/比例、累计阻塞时长、逾期龄、临近截止和陈旧任务；Team/Project Scope 在 SQL 内重新校验。当前新加风险统计仍待精确 SHA CI 最终结论。
 - **阻塞原因新增：** 当前阻塞任务按最新 task_updates.blocker 聚合，空值归类为“未填写”，最多返回前 10 个原因；个人/团队/项目 JSON、CSV 和报表 UI 已接线，SQL 使用既有 `idx_task_updates_task_created_id`，跨 Scope 仍在 SQL 层重新校验。该批次待当前 Core/Worker 最终验收。
 - **M3 剩余：** 阻塞持续时间分层、历史事件配对异常边界、真实规模 D1 EXPLAIN/扫描量/查询耗时和并发预算。
