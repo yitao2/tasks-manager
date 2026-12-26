@@ -50,6 +50,18 @@ jobs:
       - name: Verify task creation D1 transaction semantics
         run: python3 -m unittest discover -s crates/task-domain/tests -p 'test_*.py' -v
 
+      - name: Benchmark analytics query scaling on synthetic SQLite datasets
+        run: |
+          python3 crates/task-domain/tests/analytics_capacity_benchmark.py --profile all --repeats 3 > /tmp/analytics-capacity-baseline.json
+          cat /tmp/analytics-capacity-baseline.json
+      - name: Upload analytics capacity baseline
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: analytics-capacity-baseline
+          path: /tmp/analytics-capacity-baseline.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Verify identity and Session D1 schema
         run: python3 -m unittest discover -s crates/identity-domain/tests -p 'test_identity_migration.py' -v
 
