@@ -44,6 +44,7 @@
 | actor_key | string | 操作者伪名 |
 | event_type | string | 至少保留 task.created、task.completed_first、task.completed_again、task.blocked、task.unblocked |
 | created_at_utc | timestamp | 事件时间 |
+| event_order | integer | 同一任务内稳定事件顺序，必须与数据库排序一致 |
 | old_value | string/null | 仅保留复算所需状态/数值 |
 | new_value | string/null | 仅保留复算所需状态/数值 |
 
@@ -66,14 +67,22 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | user_key | string | 用户伪名 |
-| scope_type | enum | team / project |
-| scope_key | string | Team/Project 伪名 |
+| scope_type | enum | global / team / project |
+| scope_key | string/null | Team/Project 伪名；global 为空 |
 | membership_status | enum | active / inactive |
 | permission_key | string | 当前复算所需的最小权限键；不得导出角色描述或个人资料 |
 
-### 2.5 可选 `notifications.csv`
+### 2.5 `task_collaborators.csv`
+
+个人 Scope 的可见任务可能来自负责人或有效协作关系；因此必须提供：`task_key`、`user_key`、`participant_role`（collaborator / observer）、`status`（active / inactive）。不得导出参与者姓名或备注。
+
+### 2.6 可选 `notifications.csv`
 
 仅当需要核对事件触发通知时提供：`notification_key`、`event_key`、`recipient_key`、`created_at_utc`、`read_at_utc`。不得导出通知正文。
+
+### 2.7 可选 `audit_logs.csv`
+
+仅当需要核对关键操作审计关联时提供：`audit_key`、`actor_key`、`action_key`、`target_type`、`target_key`、`created_at_utc`。不得导出原始 metadata、IP、User-Agent、邮箱或其他可识别信息。
 
 ## 3. 固定复算参数
 
@@ -88,7 +97,7 @@
 
 ## 4. 独立计算规则
 
-1. **Scope 可见任务**：个人 Scope 按当前用户可见的负责人/协作者关系及有效权限；Team Scope 按 Team 全部非归档任务；Project Scope 按 Project 全部非归档任务。无权 Scope 必须拒绝，不能返回看似正常的零值。
+1. **Scope 可见任务**：个人 Scope 按当前用户作为负责人或 task_collaborators 中 active participant 的可见任务，并核对相应权限；Team Scope 按 Team 全部非归档任务；Project Scope 按 Project 全部非归档任务。scope_memberships 必须包含有效 membership 和 permission_key。无权 Scope 必须拒绝，不能返回看似正常的零值。
 2. **逾期任务**：`due_date_shanghai < business_date_shanghai` 且状态不是 done/cancelled。
 3. **临近截止**：截止日期在业务日当天至未来两个上海自然日内，且状态不是 done/cancelled。
 4. **陈旧任务**：未完成任务的 `updated_at_utc < as_of_utc - 7×24h`。
@@ -108,9 +117,9 @@
 - blocked_under_1 / 1_3 / 4_7 / 8_14 / 15_plus；
 - blocked_state_event_mismatch_count；
 - on_time_eligible_count、on_time_completed_count、on_time_rate；
-- notifications_count（仅提供 notifications.csv 时）。
+- notifications_count（仅提供 notifications.csv 时）；audit_events_count（仅提供 audit_logs.csv 时）。
 
-将独立计算结果分别与产品 JSON、CSV、页面展示比较。差异必须记录 Scope、字段、期望值、实际值、样本版本和复核结论；不得通过调整期望值来迎合产品输出。
+将独立计算结果分别与产品 JSON、CSV、页面展示比较。若提供 notifications.csv/audit_logs.csv，还要独立核对 event_key/target_key 引用完整性、收件人 Scope 和审计动作关联。差异必须记录 Scope、字段、期望值、实际值、样本版本和复核结论；不得通过调整期望值来迎合产品输出。
 
 ## 6. 验收关闭标准与当前状态
 
