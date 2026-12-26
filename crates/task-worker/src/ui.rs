@@ -895,7 +895,7 @@ fn render_page(
                                     <div id="reports-project-summary" class="reports-grid"></div>
                                 </section>
                                 <p class="directory-hint">
-                                    "个人、团队和项目时间统计统一使用上海业务日期与所选自然日窗口；按时完成无有效样本时显示“暂无样本”。日/周/月趋势 bucket、逾期分布和截止日期风险分析仍在接入中。"
+                                    "个人、团队和项目时间统计统一使用上海业务日期与所选自然日窗口；按时完成无有效样本时显示“暂无样本”。当前提供日/周/月趋势、逾期龄、临近截止、长期未更新和阻塞原因分布；自动提醒不属于 V1。"
                                 </p>
                             </section>
                         } else {
