@@ -19,11 +19,11 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`08726100e2f827befcf5be10e690bd73f9a576e8`。
+- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`818731e521528c516bce8d00e6d8f57b572cb605`。
 - **通知生命周期：** 修复 `d9d94b5` 已由 Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量通过；自主创建事件本身不生成通知，后续其他操作者触发的四个生命周期事件正确生成四条通知。
 - **最新统计开发：** 新增未来 3 个上海自然日内到期任务数、逾期龄 1–3/4–7/8–14/15–30/31+ 天分布、超过 7×24 小时未更新任务数；个人/团队/项目 JSON、CSV 与 `/reports` UI 已接线。完成/取消/归档任务不计入逾期和临近截止分布；陈旧任务使用 UTC 毫秒差值。
 - **查询计划优化：** 首轮 EXPLAIN 暴露时间统计事件查询全表扫描，已新增 migration `0024_task_event_analytics_range_idx.sql`，建立 `idx_task_events_created_task_type(created_at, task_id, event_type)`；时间范围 metrics/trends SQL 使用新索引，阻塞事件区间查询继续使用 `idx_task_events_task_created`。
-- **最新 Core：** Product Core Run [#51874368551](https://github.com/yitao2/tasks-manager/actions/runs/51874368551) 已触发，等待 Rustfmt、Rust 单测、Python/SQLite 风险与阻塞龄固定时钟回归、EXPLAIN 和迁移检查。前序 Core Run #51873188768 对阻塞原因聚合通过；#51873920739 暴露阻塞龄测试未插入风险任务夹具，已补齐；#51874218668/#51874301474 暴露测试辅助函数 Rustfmt 空行/签名差异，已按输出修正。
+- **最新 Core：** Product Core Run [#51874368551](https://github.com/yitao2/tasks-manager/actions/runs/51874368551) success：Rustfmt、Rust workspace tests（含 3 项阻塞时长配对异常单测）、Clippy、cargo-audit、76 项 Python/SQLite 测试、风险统计固定时钟边界、Team/Project Scope 和八条 EXPLAIN 索引回归均通过。前序测试夹具 FK 与 Rustfmt 问题已修复，不再是开放问题。
 - **最新 Worker：** Product Worker Run [#51874372269](https://github.com/yitao2/tasks-manager/actions/runs/51874372269) 正在执行。此前 Worker Rustfmt、Wasm build、Clippy、原生单测已通过；当前 run 重新覆盖最新阻塞龄 SQL、API、CSV、UI 和 20 个统计卡片，后续需完成依赖审计、D1/SSR/Chromium/CSV 与完整 smoke。
 - **统计已接入基线：** Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、按时完成样本/比例、累计阻塞时长、逾期龄、临近截止和陈旧任务；Team/Project Scope 在 SQL 内重新校验。当前新加风险统计仍待精确 SHA CI 最终结论。
 - **阻塞原因新增：** 当前阻塞任务按最新 task_updates.blocker 聚合，空值归类为“未填写”，最多返回前 10 个原因；个人/团队/项目 JSON、CSV 和报表 UI 已接线，SQL 使用既有 `idx_task_updates_task_created_id`，跨 Scope 仍在 SQL 层重新校验。Core 测试通过，Worker 浏览器验收待结束。
