@@ -416,6 +416,48 @@ try {
     await page.unroute(isFailedTeamTimeRequest);
   }
 
+  // 反向故障注入：成员工作量/项目进度失败时，独立成功的时间统计仍必须展示。
+  if (reportScopeIds.team != null && reportScopeIds.project != null) {
+    const failedTeamWorkloadPath = `/api/teams/${reportScopeIds.team}/analytics/workload`;
+    const failedProjectProgressPath = `/api/projects/${reportScopeIds.project}/analytics/progress`;
+    const isFailedTeamWorkloadRequest = (url) => url.pathname === failedTeamWorkloadPath;
+    const isFailedProjectProgressRequest = (url) => url.pathname === failedProjectProgressPath;
+    const failWithUnavailable = async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: false, error: "analytics_unavailable" }),
+      });
+    };
+    await page.route(isFailedTeamWorkloadRequest, failWithUnavailable);
+    await page.route(isFailedProjectProgressRequest, failWithUnavailable);
+    const failedWorkloadPromise = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === failedTeamWorkloadPath);
+    const failedProgressPromise = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === failedProjectProgressPath);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const [failedWorkloadResponse, failedProgressResponse] = await Promise.all([
+      failedWorkloadPromise,
+      failedProgressPromise,
+    ]);
+    assert.equal(failedWorkloadResponse.status(), 503);
+    assert.equal(failedProgressResponse.status(), 503);
+    await page.getByText("部分统计数据加载失败；已保留成功加载的统计维度，可刷新重试。")
+      .waitFor({ state: "visible" });
+    const teamCard = page.locator("#reports-team-summary .directory-card").first();
+    await teamCard.getByText("团队成员工作量暂时不可用；时间统计仍可查看。")
+      .waitFor({ state: "visible" });
+    assert.match(await teamCard.textContent(), /团队时间指标/,
+      "团队工作量失败时仍须展示成功的团队时间统计");
+    const projectCard = page.locator("#reports-project-summary .directory-card").first();
+    await projectCard.getByText("项目进度统计暂时不可用；项目时间统计仍可查看。")
+      .waitFor({ state: "visible" });
+    assert.match(await projectCard.textContent(), /项目时间指标/,
+      "项目进度失败时仍须展示成功的项目时间统计");
+    await page.unroute(isFailedTeamWorkloadRequest);
+    await page.unroute(isFailedProjectProgressRequest);
+  }
+
   const invalidGranularityResponse = await context.request.get(
     new URL("/api/analytics/personal/time?days=7&granularity=quarter", baseUrl).href,
   );
