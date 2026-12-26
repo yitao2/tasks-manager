@@ -225,19 +225,23 @@ class AnalyticsQueryTests(unittest.TestCase):
     def test_personal_blocked_events_reject_unpaired_transitions(self):
         start = 1_795_622_400_000
         end = 1_798_214_400_000
-        self.db.execute(
+        self.db.executemany(
             """
             INSERT INTO task_events (task_id, actor_id, event_type, created_at)
-            VALUES (2, 2, 'task.unblocked', ?)
+            VALUES (?, 2, ?, ?)
             """,
-            (start + 1_000,),
+            [
+                (2, "task.unblocked", start + 1_000),
+                (3, "task.blocked", start + 1_000),
+                (3, "task.blocked", start + 2_000),
+            ],
         )
         row = self.query(
             "personal_task_blocked_events.sql",
             (3, start, end),
         ).fetchone()
-        self.assertEqual(row[0], 0)
-        self.assertEqual(row[1], 1)
+        self.assertEqual(row[0], 1_000)
+        self.assertEqual(row[1], 2)
 
     def _insert_time_events(self, start, deadline_exclusive):
         self.db.executemany(
