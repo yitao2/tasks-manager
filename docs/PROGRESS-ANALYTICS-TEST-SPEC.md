@@ -81,7 +81,7 @@
 - 空结果、单条记录、大批量分页边界正确。
 - 日期边界覆盖闰年、跨月、跨年和适用的夏令时变化。
 - 趋势查询限制最大时间范围，避免全表无界扫描。
-- 查询计划验证常用过滤条件命中预期索引。
+- 查询计划验证常用过滤条件命中预期索引；对个人/Team/Project 的 metrics、trends、blocked-events 六条正式 SQL 执行 SQLite `EXPLAIN QUERY PLAN`，确认事件关联使用 `idx_task_events_task_created`，并记录查询计划而不是只检查索引存在。
 
 
 ## 9. 当前正式查询回归测试补充（2026-12-18）
@@ -148,3 +148,10 @@ Worker 本地 D1 smoke 现在通过真实 API 请求执行以下序列，并在 
 - Product Core Run [#51805349342](https://github.com/yitao2/tasks-manager/actions/runs/51805349342)：success。覆盖当前主线 Rustfmt、Core tests、Clippy 与相关检查。
 - Product Worker Run [#51805349360](https://github.com/yitao2/tasks-manager/actions/runs/51805349360)：仍在执行；最后观测停在 `Install cargo-audit`，尚未进入新增生命周期 API/D1 smoke。不得提前标记 Worker 通过。
 - 上一完整 Worker 通过证据 Run [#51765470186](https://github.com/yitao2/tasks-manager/actions/runs/51765470186) 对 SHA `37234b2` 有效，但不覆盖本轮新增的生命周期测试。
+
+
+## 2026-12-26 EXPLAIN QUERY PLAN 回归增补（待 CI 最终验收）
+
+- `test_analytics_queries.py` 新增对个人/团队/项目时间指标、趋势和阻塞事件六条正式 SQL 的 `EXPLAIN QUERY PLAN` 检查。
+- 当前验收要求计划实际使用 `idx_task_events_task_created`，仅确认索引定义存在不算通过。
+- Product Core Run [#51871244964](https://github.com/yitao2/tasks-manager/actions/runs/51871244964) 和 Product Worker Run [#51871251477](https://github.com/yitao2/tasks-manager/actions/runs/51871251477) 正在执行对应提交；结果出来前保持待验收。
