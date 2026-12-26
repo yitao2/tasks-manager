@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-26
-> 状态：Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 全量成功（46/47 success、0 failure、1 cache-hit skipped）；Product Core #51947534636 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success，新增 Session 签发竞态 SQL 回归通过。Worker #51947711299 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 已完整成功（46/47 success、0 failure、1 cache-hit skipped），统计 CSV/JSON 汇总一致性浏览器断言通过；百分比两位小数容差修订由最新 Worker #51948408552 复验中。生产密码 KDF 仍 fail-closed。
+> 状态：Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 全量成功（46/47 success、0 failure、1 cache-hit skipped）；Product Core #51947534636 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success，新增 Session 签发竞态 SQL 回归通过。Worker #51947711299 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 已完整成功（46/47 success、0 failure、1 cache-hit skipped），统计 CSV/JSON 汇总一致性浏览器断言通过；百分比两位小数容差修订已由 Product Worker #51948408552 对 SHA `37e1f1a6ec578ce8040aa8f4b7ae0462bd79529e` 完整通过（46/47 success、0 failure、1 cache-hit skipped）。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -340,3 +340,5 @@
 
 - Product Worker #51947711299 完整成功，个人/团队/项目 CSV summary 与对应 JSON summary 逐字段一致性检查通过。
 - CSV 百分比断言已改为两位小数容差，避免浮点格式边界导致误报；最新 Worker #51948408552 正在复验。
+
+- Product Worker #51948408552 最终通过 CSV 百分比两位小数容差回归；统计 CSV/JSON 汇总一致性项关闭。
