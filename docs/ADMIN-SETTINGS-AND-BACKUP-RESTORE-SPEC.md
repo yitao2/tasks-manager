@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：只读设置页/API 与备份辅助工具已实现；Product Worker CI、全量本地 migration 和真实 Wrangler 本地 D1 合成恢复读回已在 commit `4ab255e` 通过；真实 Age/完整业务数据恢复/异地介质仍待完成
+> 状态：只读设置页/API 与备份辅助工具已实现；Product Worker #51916148729 已通过真实 Age + Wrangler 本地 D1 多表关系数据加密备份/独立恢复与快照比对；生产 D1、Time Travel、外部异地介质和生产 RPO/RTO 仍待完成
 > 对照：产品主计划 /admin/settings、BLK-031、Phase 0 安全门禁
 
 ## 1. 目标与边界
@@ -198,7 +198,7 @@ bash scripts/restore-d1-local.sh <database-name> <encrypted.sql.age> <manifest.t
 
 ## 9. 当前验收边界
 
-BLK-031 的只读 `/admin/settings` 页面、系统状态 API、外部备份登记状态 API 和版本化 Runbook API 已实现；页面不触发远程 D1 命令、不读取密钥，且在尚未登记外部介质时明确返回 `not_registered`。仓库提供本地加密 D1 export helper、独立密文核验器和隔离 restore 脚本。commit `4ab255e` 的 Product Worker Run `50453635477` 已通过正式 Worker Smoke、全量本地 migrations/ledger，并用真实 Wrangler `--local --persist-to` 完成合成 SQL 导入和查询读回；测试使用 Age mock，因此不构成真实 Age 密码学验收，也不等于完整业务数据导出/恢复关系核对。仍待真实 Age identity 加解密、完整合成业务数据 export/import 到独立本地 D1 并核对身份/组织/任务/通知/审计关系、外部密文介质登记。尚未对用户 Cloudflare 账号执行 backend 查询或远程导出；远程 D1、部署和公网操作保持关闭。
+BLK-031 的只读 `/admin/settings` 页面、系统状态 API、外部备份登记状态 API 和版本化 Runbook API 已实现；页面不触发远程 D1 命令、不读取密钥，且在尚未登记外部介质时明确返回 `not_registered`。仓库提供本地加密 D1 export helper、独立密文核验器和隔离 restore 脚本。Product Worker Run `51916148729` 已通过真实 Age identity 加解密、真实 Wrangler local D1 export/import 到独立 store，并对 users、组织成员、项目成员、角色、任务、协作者、进度、事件、通知、Session、审计和汇报变更事件的源/恢复 JSON 快照逐项比较；密文篡改和错误 identity 均按预期拒绝。尚未对用户 Cloudflare 账号执行 backend 查询或远程导出，外部密文介质登记、Time Travel、生产恢复演练和 RPO/RTO 仍未完成；远程 D1、部署和公网操作保持关闭。
 
 
 ## 2026-12-24 管理员设置页面浏览器验收扩展

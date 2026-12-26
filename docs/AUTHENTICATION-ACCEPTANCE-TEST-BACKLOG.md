@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-26
-> 状态：Product Core Run [#51878375979](https://github.com/yitao2/tasks-manager/actions/runs/51878375979) success；Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 全量 success（对 SHA `37dec82d`），覆盖正式 Worker Wasm/Clippy/Rust 单测、依赖审计、D1 migration、SSR/Chromium、账号归档、Session/权限和 20/50/100 用户本地并发。生产密码 KDF 仍 fail-closed。
+> 状态：最新 Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 main SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success（47/47 步骤），覆盖 Rustfmt/Wasm/Clippy/原生测试、Rust/npm audit、真实 Age + Wrangler 本地 D1 多表关系快照恢复、SSR/Chromium、账号终态归档 UI、Session/权限/限流、28 项 migration/ledger 和 20/50/100 用户五读一写混合负载。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -14,6 +14,7 @@
 | 登录应用服务、HMAC 共享限流、D1 凭据读取 | 应用服务、D1 适配器、限流清理和登录 HTTP 路由已接入；登录限流 D1 并发检查已通过 Worker | 生产 PasswordVerifier 仍为 fail-closed KDF Gate；真实登录不可用 |
 | Session 签发 | Topcoat Token/Cookie、TokenHash D1 Batch 与创建审计已接线；Session 原子签发 SQL 和 migration ledger 已通过 Worker | 真实登录仍受 KDF Gate 阻断；Session 固定 30 天绝对期限，不滑动续期、不做原地 rotation（BLK-037 已按 DEC-0023 关闭） |
 | 当前 Session / 登出 | GET/POST 路由、D1 撤销/审计、业务浏览器 Session smoke 已通过 | 真实密码登录签发 Session 仍受 KDF Gate 阻断 |
+| 账号禁用 / 启用 / 终态归档 | API/D1 事务、审计、Session 撤销和 Chromium 管理员目录操作均已接入 | 本地/隔离 Worker 端到端已通过；真实员工账号操作仍须等生产认证、部署和数据授权 |
 | 首次 / 强制 / 主动改密 | Application、D1 Repository、POST 路由和页面已接线；改密 D1 transaction query、审计和 Session revoke 检查已通过 | KDF Gate 阻止生产验证与派生；真实密码旅程待 KDF 批准后执行 |
 | 管理员密码重置 | Application、D1 Repository、POST 路由、目录操作与一次性密码展示已接线；D1 guarded update/audit/session revoke 查询已通过 | KDF Gate 阻止凭据签发；真实一次性密码签发和浏览器重置旅程待 KDF 批准后执行 |
 | 管理员创建账号 | AccountCreationService、D1 原子创建、POST 路由、创建表单和上级选择已接线；pending 团队成员关系和 D1 创建 Batch 检查已通过 | KDF Gate 阻止初始凭据生成；真实初始密码签发与全角色浏览器创建旅程待 KDF 批准后执行 |
@@ -23,6 +24,17 @@
 **KDF 安全门禁不是普通测试欠账。** `WorkerKdfGate` 当前对验证、哈希和初始凭据签发均返回 unavailable。此门禁用于阻止在真实 Workers Free CPU/内存/并发数据和算法批准前开放生产密码操作。不得以弱哈希、模拟验证或固定测试密码替代。
 
 ## 2. 集中测试执行清单
+
+### ACCOUNT-ARCHIVE：账号禁用与终态归档
+
+- [x] 只能从 disabled 状态归档；active/pending 账号直接归档必须拒绝。
+- [x] 全局 `user:archive:all` 直接权限检查、最后一名 active system_admin 保护、直属 active 下级前置调整要求。
+- [x] 归档 D1 Batch 原子级联：status=archived、auth_version 递增、Session 撤销、Team/Project 成员关系终止、Team/Project Scope 角色及双向代理授权撤销、append-only 审计写入。
+- [x] D1 事务失败回滚、审计失败回滚、不可重放与归档不可恢复边界。
+- [x] Chromium 管理员目录 E2E：筛选 disabled 账号、实际点击“归档账号”、POST 200、切换 archived 目录、状态显示“已归档”、归档按钮消失。
+- [x] 在管理员 Session 仍有效时重放归档请求，返回 409 `archived_account_immutable`；使用目标账号独立浏览器上下文验证旧 Session 返回 401 `unauthenticated`。
+- 验收证据：Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729)，main SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab`，47/47 步骤成功；代码修复提交 `1900d4e`、`bd0c06c`、`2bbafee`，触发提交 `bc3f21e`。
+- 说明：以上是本地 Wrangler + 隔离 D1 + 合成账号验收，不代表已授权操作真实员工账号或生产数据库。
 
 ### AUTH-BOOTSTRAP：首个系统管理员初始化
 - [x] Worker 本地 HTTP 对未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 的 Bootstrap 请求 fail closed：Worker `51710652443` 对 SHA `90b8d7c` 实测 503，错误码 `bootstrap_secret_unavailable`，响应未返回 user_id/username/initial_password 且 Cache-Control 为单一 no-store；该子测试在后续竞态测试脚本错误前已通过。
