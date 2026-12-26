@@ -936,8 +936,20 @@ pub struct AnalyticsWindowView {
 /// 个人时间敏感统计结果。
 #[derive(Debug, Serialize)]
 pub struct PersonalTemporalAnalyticsSummary {
-    /// 当前逾期任务数。
+    /// 当前逾期未完成任务数。
     pub overdue_task_count: i64,
+    /// 今天起未来三个上海自然日内到期的未完成任务数。
+    pub due_soon_task_count: i64,
+    /// 逾期 1–3 个上海自然日的未完成任务数。
+    pub overdue_1_3_days_count: i64,
+    /// 逾期 4–7 个上海自然日的未完成任务数。
+    pub overdue_4_7_days_count: i64,
+    /// 逾期 8–14 个上海自然日的未完成任务数。
+    pub overdue_8_14_days_count: i64,
+    /// 逾期 15–30 个上海自然日的未完成任务数。
+    pub overdue_15_30_days_count: i64,
+    /// 逾期 31 个上海自然日及以上的未完成任务数。
+    pub overdue_31_plus_days_count: i64,
     /// 统计窗口内创建任务数。
     pub created_task_count: i64,
     /// 统计窗口内首次完成任务数。
@@ -1001,6 +1013,12 @@ struct PersonalTemporalMetricsRow {
     repeated_completed_task_count: i64,
     on_time_eligible_count: i64,
     on_time_completed_count: i64,
+    due_soon_task_count: i64,
+    overdue_1_3_days_count: i64,
+    overdue_4_7_days_count: i64,
+    overdue_8_14_days_count: i64,
+    overdue_15_30_days_count: i64,
+    overdue_31_plus_days_count: i64,
 }
 
 #[derive(Deserialize)]
@@ -1254,6 +1272,12 @@ async fn query_personal_temporal_analytics(
             }),
             summary: Some(PersonalTemporalAnalyticsSummary {
                 overdue_task_count: metrics.overdue_task_count,
+                due_soon_task_count: metrics.due_soon_task_count,
+                overdue_1_3_days_count: metrics.overdue_1_3_days_count,
+                overdue_4_7_days_count: metrics.overdue_4_7_days_count,
+                overdue_8_14_days_count: metrics.overdue_8_14_days_count,
+                overdue_15_30_days_count: metrics.overdue_15_30_days_count,
+                overdue_31_plus_days_count: metrics.overdue_31_plus_days_count,
                 created_task_count: metrics.created_task_count,
                 first_completed_task_count: metrics.first_completed_task_count,
                 repeated_completed_task_count: metrics.repeated_completed_task_count,
@@ -1277,6 +1301,12 @@ struct ScopedTemporalMetricsRow {
     repeated_completed_task_count: i64,
     on_time_eligible_count: i64,
     on_time_completed_count: i64,
+    due_soon_task_count: i64,
+    overdue_1_3_days_count: i64,
+    overdue_4_7_days_count: i64,
+    overdue_8_14_days_count: i64,
+    overdue_15_30_days_count: i64,
+    overdue_31_plus_days_count: i64,
 }
 
 /// 查询有权访问的团队/项目全部任务的时间敏感指标。
@@ -1468,6 +1498,12 @@ async fn query_scoped_temporal_analytics(
             }),
             summary: Some(PersonalTemporalAnalyticsSummary {
                 overdue_task_count: metrics.overdue_task_count,
+                due_soon_task_count: metrics.due_soon_task_count,
+                overdue_1_3_days_count: metrics.overdue_1_3_days_count,
+                overdue_4_7_days_count: metrics.overdue_4_7_days_count,
+                overdue_8_14_days_count: metrics.overdue_8_14_days_count,
+                overdue_15_30_days_count: metrics.overdue_15_30_days_count,
+                overdue_31_plus_days_count: metrics.overdue_31_plus_days_count,
                 created_task_count: metrics.created_task_count,
                 first_completed_task_count: metrics.first_completed_task_count,
                 repeated_completed_task_count: metrics.repeated_completed_task_count,
@@ -1595,6 +1631,12 @@ async fn temporal_analytics_csv(
         "row_type",
         "bucket_start",
         "overdue_task_count",
+        "due_soon_task_count",
+        "overdue_1_3_days_count",
+        "overdue_4_7_days_count",
+        "overdue_8_14_days_count",
+        "overdue_15_30_days_count",
+        "overdue_31_plus_days_count",
         "created_task_count",
         "first_completed_task_count",
         "repeated_completed_task_count",
@@ -1615,6 +1657,12 @@ async fn temporal_analytics_csv(
         CsvValue::Text("summary".to_owned()),
         CsvValue::Empty,
         CsvValue::Number(summary.overdue_task_count.to_string()),
+        CsvValue::Number(summary.due_soon_task_count.to_string()),
+        CsvValue::Number(summary.overdue_1_3_days_count.to_string()),
+        CsvValue::Number(summary.overdue_4_7_days_count.to_string()),
+        CsvValue::Number(summary.overdue_8_14_days_count.to_string()),
+        CsvValue::Number(summary.overdue_15_30_days_count.to_string()),
+        CsvValue::Number(summary.overdue_31_plus_days_count.to_string()),
         CsvValue::Number(summary.created_task_count.to_string()),
         CsvValue::Number(summary.first_completed_task_count.to_string()),
         CsvValue::Number(summary.repeated_completed_task_count.to_string()),
@@ -1634,6 +1682,12 @@ async fn temporal_analytics_csv(
             CsvValue::Text(bucket.granularity.clone()),
             CsvValue::Text("trend".to_owned()),
             CsvValue::Text(bucket.bucket_start.clone()),
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
+            CsvValue::Empty,
             CsvValue::Empty,
             CsvValue::Number(bucket.created_task_count.to_string()),
             CsvValue::Number(bucket.first_completed_task_count.to_string()),
