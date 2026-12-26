@@ -96,3 +96,6 @@ analytics-blocked-index-plan-assertion: ensure blocked latest state and window q
 
 analytics-blocked-interval-sql-aggregation: verify personal/team/project blocked duration is paired and aggregated in D1, returns one DTO row, preserves malformed transition detection, EXPLAIN indexes and three-scale benchmark
 source: this-main-commit
+
+analytics-blocked-transition-integrity: assert D1 aggregation rejects unpaired unblock and repeated blocked transitions
+source: 059ac1ca41a344e155087e0baf3c55ef6599b048
