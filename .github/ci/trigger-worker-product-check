@@ -110,3 +110,6 @@ source: 23b869f08738fe49d0053515d3e5fd19e1a97b5c
 
 analytics-d1-batch: verify 4 read-only analytics statements are executed in one D1 batch, results remain ordered, per-statement D1ResultMeta is logged, and Workers Logs sampling config is valid
 source: 2e8af82f8017b2f233153c346a2cee600850701c
+
+analytics-real-event-pairing: run Worker Chromium/local-D1 smoke proving a real API task.blocked followed by task.unblocked is persisted in timestamp/id order; assert exact counts and pairing; rerun all Worker checks
+source: f7ff137d4f686c42406bf7ad13c7899e3c32a63f
