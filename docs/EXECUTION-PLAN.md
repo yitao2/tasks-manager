@@ -1833,5 +1833,6 @@ Commit message：
 ## 2026-12-26 持续执行记录：Workers Free / D1 容量计划
 
 - 已建立 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md`，核对 D1 Free 的每日 rows_read/rows_written、单库/账户存储、Time Travel、单线程并发和 Worker Free CPU/请求约束。
+- 个人/Team/Project 统计 API 已接入 D1 `meta.duration`、`meta.rows_read`、`meta.rows_written` 遥测，日志只包含 query key 和执行元数据，不记录用户/Scope ID 或参数；最新 Worker Run [#51875082334](https://github.com/yitao2/tasks-manager/actions/runs/51875082334) 待编译验证。
 - 计划明确要求按 endpoint 采集 D1 `meta.duration`、`meta.rows_read`、`meta.rows_written`，并使用 2k/50k/20k、10k/500k/100k、25k/1.5m/300k 三档任务/事件/更新数据集做容量验收。
 - 当前 EXPLAIN/索引回归已通过；三档合成负载和隔离 Cloudflare D1 的 rows_read、p95、并发队列测量仍待执行。未测量前不宣称 100 用户容量通过。
