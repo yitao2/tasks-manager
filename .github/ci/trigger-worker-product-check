@@ -89,3 +89,6 @@ source: 1ad6e3b5220e85341fb51761ad75cc553996ff73
 
 analytics-blocked-reasons: verify latest blocker aggregation, missing-reason fallback, Team/Project Scope, task-update index 0025, JSON/CSV and Chromium report tables
 source: 276aacf9b373b618a78a49643ddab3cde203a5d4
+
+analytics-blocked-reasons-final: verify corrected personal/scope query placement, reuse migration 0003 task_updates index, SQLite scope/order/EXPLAIN tests, Worker JSON/CSV/UI
+source: 72b0c8db7275a42fed1b461f69df5bebb2bee3bc
