@@ -1539,7 +1539,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 ## 2026-12-26 继续补齐认证竞态与统计导出一致性回归
 
 - Session 签发 SQL 新增凭据读取后竞态测试：账号在密码校验期间被禁用或 `auth_version` 递增时，旧快照不得签发 Session，也不得写入 `session.created`。Product Core Run [#51947534636](https://github.com/yitao2/tasks-manager/actions/runs/51947534636) 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success。
-- 统计报表 Chromium smoke 新增个人/团队/项目 CSV `summary` 行与同 Scope JSON summary 的逐字段比较，覆盖逾期、临近截止、逾期龄、陈旧任务、阻塞龄、完成事件、按时完成率和阻塞时长。Product Worker Run [#51947711299](https://github.com/yitao2/tasks-manager/actions/runs/51947711299) 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 完整成功（46/47 success、0 failure、1 cache-hit skipped），该一致性检查已通过；百分比字段随后调整为两位小数容差，当前代码由 #51948408552 复验中。
+- 统计报表 Chromium smoke 新增个人/团队/项目 CSV `summary` 行与同 Scope JSON summary 的逐字段比较，覆盖逾期、临近截止、逾期龄、陈旧任务、阻塞龄、完成事件、按时完成率和阻塞时长。Product Worker Run [#51947711299](https://github.com/yitao2/tasks-manager/actions/runs/51947711299) 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 完整成功（46/47 success、0 failure、1 cache-hit skipped），该一致性检查已通过；百分比字段随后调整为两位小数容差，当前代码由 Product Worker [#51948408552](https://github.com/yitao2/tasks-manager/actions/runs/51948408552) 对 SHA `37e1f1a6ec578ce8040aa8f4b7ae0462bd79529e` 完整通过（46/47 success、0 failure、1 cache-hit skipped），百分比两位小数容差修订也已关闭。
 - 当前剩余非授权工作继续按 M5 文档/验收矩阵、备份恢复后业务一致性、认证/Session/限流回归推进；生产 KDF、远程 D1、Time Travel、异地备份和部署继续保持单次授权门禁。
 
 
@@ -1548,3 +1548,5 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Product Worker [#51947711299](https://github.com/yitao2/tasks-manager/actions/runs/51947711299) 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。该轮完整执行 `ui-smoke.sh`、Chromium 个人/团队/项目统计旅程、全部账号/组织/Session D1 专项、28 项 migrations/ledger。
 - 新增 CSV summary 行与同 Scope JSON summary 的逐字段一致性检查在该轮通过；百分比字段随后改为两位小数容差比较，当前 Product Worker #51948408552 对最新 marker SHA 复验中。
 - Session 签发竞态 D1 SQL 子项由 Product Core #51947534636 success。
+
+- Product Worker #51948408552 对当前 CSV 百分比两位小数容差修订完整成功，统计 CSV/JSON summary 一致性验收最终基线为 SHA `37e1f1a6ec578ce8040aa8f4b7ae0462bd79529e`。
