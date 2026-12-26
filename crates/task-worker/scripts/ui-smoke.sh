@@ -1483,80 +1483,6 @@ if [[ "$member_archive_status" != "403" ]]; then
   exit 1
 fi
 
-archive_target_session_token="$(cat "$state_dir/smoke-archive-target.token")"
-archive_status="$(curl --silent --output "$state_dir/account-archived.json" --write-out "%{http_code}" \
-  --request POST \
-  --header "Cookie: __Host-session=$admin_session_token" \
-  --header "Origin: $base_url" \
-  --header "Sec-Fetch-Site: same-origin" \
-  "$base_url/api/admin/users/910000005/archive")"
-if [[ "$archive_status" != "200" ]]; then
-  echo "Expected system admin to archive a disabled account, received $archive_status." >&2
-  cat "$state_dir/account-archived.json"
-  exit 1
-fi
-node --input-type=commonjs - "$state_dir/account-archived.json" <<'NODE'
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-assert.equal(body.ok, true);
-assert.equal(body.user_id, 910000005);
-assert.equal(body.status, "archived");
-assert.equal(Object.hasOwn(body, "token"), false);
-assert.equal(Object.hasOwn(body, "token_hash"), false);
-NODE
-
-archived_session_status="$(curl --silent --output "$state_dir/archived-session.json" --write-out "%{http_code}" \
-  --header "Cookie: __Host-session=$archive_target_session_token" \
-  "$base_url/api/auth/session")"
-if [[ "$archived_session_status" != "401" ]]; then
-  echo "Expected account archival to revoke the target Session, received $archived_session_status." >&2
-  cat "$state_dir/archived-session.json"
-  exit 1
-fi
-
-archive_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_id = 910000005) AS archive_audits FROM users WHERE id = 910000005" --json | \
-  node -e '
-    let input = "";
-    process.stdin.on("data", (chunk) => input += chunk);
-    process.stdin.on("end", () => {
-      const parsed = JSON.parse(input);
-      const batches = Array.isArray(parsed) ? parsed : [parsed];
-      const rows = batches.flatMap((batch) => batch.results ?? []);
-      process.stdout.write(JSON.stringify(rows[0] ?? null));
-    });
-  ')"
-node --input-type=commonjs - "$archive_snapshot" <<'NODE'
-const assert = require("node:assert/strict");
-const snapshot = JSON.parse(process.argv[2]);
-assert.deepEqual(snapshot, {
-  status: "archived",
-  auth_version: 1,
-  active_sessions: 0,
-  archive_audits: 1,
-});
-NODE
-
-archive_replay_status="$(curl --silent --output "$state_dir/archive-replay.json" --write-out "%{http_code}" \
-  --request POST \
-  --header "Cookie: __Host-session=$admin_session_token" \
-  --header "Origin: $base_url" \
-  --header "Sec-Fetch-Site: same-origin" \
-  "$base_url/api/admin/users/910000005/archive")"
-if [[ "$archive_replay_status" != "409" ]]; then
-  echo "Expected archived account to be immutable on replay (409), received $archive_replay_status." >&2
-  cat "$state_dir/archive-replay.json"
-  exit 1
-fi
-node --input-type=commonjs - "$state_dir/archive-replay.json" <<'NODE'
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-assert.equal(body.ok, false);
-assert.equal(body.error, "archived_account_immutable");
-NODE
-
 # 有效 Session 登出必须先完成 D1 撤销与审计，再清理 Cookie；重复登出保持幂等。
 admin_logout_status="$(curl --silent --output "$state_dir/admin-logout.json" --write-out "%{http_code}" \
   --request POST \
@@ -1843,7 +1769,81 @@ node --check "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token"
-node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token"
+node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
+archive_target_session_token="$(cat "$state_dir/smoke-archive-target.token")"
+archive_status="$(curl --silent --output "$state_dir/account-archived.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000005/archive")"
+if [[ "$archive_status" != "200" ]]; then
+  echo "Expected system admin to archive a disabled account, received $archive_status." >&2
+  cat "$state_dir/account-archived.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/account-archived.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user_id, 910000005);
+assert.equal(body.status, "archived");
+assert.equal(Object.hasOwn(body, "token"), false);
+assert.equal(Object.hasOwn(body, "token_hash"), false);
+NODE
+
+archived_session_status="$(curl --silent --output "$state_dir/archived-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$archive_target_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$archived_session_status" != "401" ]]; then
+  echo "Expected account archival to revoke the target Session, received $archived_session_status." >&2
+  cat "$state_dir/archived-session.json"
+  exit 1
+fi
+
+archive_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_id = 910000005) AS archive_audits FROM users WHERE id = 910000005" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$archive_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, {
+  status: "archived",
+  auth_version: 1,
+  active_sessions: 0,
+  archive_audits: 1,
+});
+NODE
+
+archive_replay_status="$(curl --silent --output "$state_dir/archive-replay.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000005/archive")"
+if [[ "$archive_replay_status" != "409" ]]; then
+  echo "Expected archived account to be immutable on replay (409), received $archive_replay_status." >&2
+  cat "$state_dir/archive-replay.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/archive-replay.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "archived_account_immutable");
+NODE
+
 
 profile_snapshot_sql="$(cat <<'SQL'
 SELECT json_object(
