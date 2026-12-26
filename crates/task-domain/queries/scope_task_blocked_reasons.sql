@@ -1,7 +1,5 @@
 -- Current blocked-task reason distribution for an authorized team or project scope.
--- Scope-level time-sensitive metrics for all non-archived tasks in an authorized team or project.
--- Bind: ?1 actor_id, ?2 scope_type ('team'|'project'), ?3 scope_id,
--- ?4 current Shanghai business date, ?5 window_start_utc_ms, ?6 window_end_exclusive_utc_ms, ?7 now_utc_ms.
+-- Bind: ?1 actor_id, ?2 scope_type ('team'|'project'), ?3 scope_id.
 WITH authorized_scope AS (
     SELECT team_scope.id AS team_id, NULL AS project_id
     FROM teams team_scope
