@@ -195,4 +195,4 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 已把最新 blocked/unblocked 与最新 task_updates 查询改为按 visible task 的相关子查询 + 对应复合索引点查，去除 ROW_NUMBER 对所有历史行排名；新增 migration 0025（创建/首次完成/重复完成事件部分索引）与 0026（blocked/unblocked 时间范围及 per-task latest 部分索引）。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、全部 D1/SQLite analytics tests、索引查询计划断言及三档容量基准通过。
 - 优化后压力规模最慢 P95：metrics 239.1 ms、trends 91.05 ms、blocked reasons 5.67 ms、blocked events 353.48 ms；目标规模最慢 P95 分别约 63.35 / 34.24 / 1.88 / 108.18 ms。上述为本地 SQLite 耗时，不可代替 Cloudflare D1 rows_read/duration/CPU/队列指标。
-- Worker Run [#51889128946](https://github.com/yitao2/tasks-manager/actions/runs/51889128946) 正在验收 0025/0026 fresh D1 migration、Wasm、SSR/Chromium 和 API/CSV smoke。
+- Worker Run [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) 正在验收 0025/0026 fresh D1 migration、Wasm、SSR/Chromium 和 API/CSV smoke。
