@@ -235,3 +235,6 @@ source: d5d2cc0fecf75029ab5249b20e2f2ba517767d33
 
 admin-account-form-all-team-roles-required: extend Playwright matrix to team_leader, team_supervisor and team_manager; each must require team, member remains optional, reset restores member default
 source: 77c54eeb294d46bae432f6cc3c6b560c6f9f9419
+
+originless-auth-rbac-kdf-boundary: local Wrangler HTTP smoke sends no-Origin/no-Fetch-Metadata account-create requests as anonymous, member and system_admin; expect 401/403/503 respectively, no Cookie or credential output, and no D1 account row
+source: dda803632c764ac95576d7e022eb6822bbb9aaa6
