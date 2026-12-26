@@ -270,3 +270,11 @@ Product Worker #51947711299 完整成功，个人/团队/项目 CSV summary 与 
 - PBKDF2 Web Crypto 本地 Worker Runtime 固定向量由 Auth Benchmark #51969081825 和 #51978746392 通过；不等于真实 Workers Free CPU/内存/并发测量或生产算法审批。
 - 核心文档静态校验脚本已加入 Worker CI，#51980436988 完整 success：15 份核心文档、60 个本地链接、code fence 全部通过。真实业务数据复算协议与严格匿名 CSV 校验器已加入仓库，但尚无真实匿名样本。
 - Session 签发失败后的 Cookie 清理仍缺真实 Worker Runtime 故障注入证据；生产 KDF、真实登录、远程 D1、Time Travel/异地备份、部署和员工 UAT 均未通过/未获授权。本文仍是验收草稿。
+
+
+## 2026-12-27 最新组织资源生命周期验收证据
+
+Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success。组织资源 Chromium 旅程验证了 Team/Project 编辑与生命周期、团队经理授权边界、归档项目跨 Team Scope 隔离、Team 归档级联、Team 恢复指定新经理且不恢复子 Project，以及 Project 恢复不复活旧成员和 Scope 角色。该轮还通过 Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age/Wrangler local D1 恢复、SSR/Chromium 和 migration ledger。
+
+本地隔离验收不能替代生产事故演练。真实登录/KDF、远程 D1、生产 Time Travel/异地备份、部署和员工 UAT 仍未通过或未获授权。任何生产恢复、密钥轮换、远程迁移和部署仍须按具体目标取得单次授权；不能因本轮 CI 通过而执行。
+
