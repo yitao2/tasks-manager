@@ -154,3 +154,11 @@ Team/Project 查询会校验资源本身处于 active 状态；不能仅凭 memb
 - [ ] 真实业务样本复算不等于远程 D1/生产容量验收；后者仍受 BLK-005 授权门禁。
 
 在匿名样本和授权未到位前，真实业务数据人工复算保持待办，不使用合成数据结果冒充真实业务验收。
+
+
+## 7. 样本校验器自动化测试
+
+- 新增 `scripts/validate_analytics_sample.py`，严格检查 required/optional CSV headers、伪名格式、UTC 时间戳、枚举、Scope 资源与成员权限关系、task/event/update/collaborator/notification/audit 引用完整性。
+- 验证器拒绝额外 PII 列和无表头附加字段；输出只包含文件行数统计，不输出任何样本行值或伪名。
+- Product Core #51981103018 对 SHA `7f482582e25fba78d734c3ee83ca5731541e2c68` 完整 success；新增验证器 9 项单元测试全部通过。
+- 校验器通过只说明匿名样本格式/关联符合约定，不证明匿名化本身安全，也不代表已取得真实样本或完成真实业务复算。

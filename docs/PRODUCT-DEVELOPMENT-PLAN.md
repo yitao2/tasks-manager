@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
-- **唯一开发主线：** `main`。当前 HEAD 为 `fb6e3dfb21e18decf815bb3998270e85255aa0fd`；仓库仅保留 main 分支、无开放 PR；PR #1 已合并，所有新增工作继续直接整合到 main，不长期堆积功能分支。
+- **唯一开发主线：** `main`。当前 HEAD 为 `7f482582e25fba78d734c3ee83ca5731541e2c68`；仓库仅保留 main 分支、无开放 PR；PR #1 已合并，所有新增工作继续直接整合到 main，不长期堆积功能分支。
 - **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
 - **最近完整产品 Worker 证据：** Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success；40 项 Worker 原生测试 40/40 通过（包含 `failed_d1_session_persistence_clears_the_new_cookie`），Rustfmt、Wasm build/Clippy、依赖审计、Age + Wrangler local D1 恢复、两端 SQLite integrity/foreign_key、15 类业务快照、10 项业务不变量、Topcoat artifact、SSR/Chromium、账号/组织/Session/限流 D1 专项和 migrations/ledger 全部通过。Product Core #51978741263 success；Auth Benchmark #51978746392 success。此前 Product Worker #51976864946 已完整 success，核心文档静态检查为 14 份文档、60 个本地链接、全部 code fence 闭合。
 - **已通过的近期增量验收：** 账号终态归档 Chromium 旅程 #51916148729；统计 CSV/JSON 一致性 #51947711299 与百分比容差 #51948408552；登录限流 D1 Batch cleanup/reservation 故障注入 #51950036349；PBKDF2 格式解析与 `/setup` 匿名页 #51952667299；管理员角色/Team 表单约束 #51954507518；OriginPolicy 默认无来源头请求认证/RBAC 边界 #51956259000。以上均为本地隔离 D1/合成身份验收，不代表生产认证。
@@ -30,7 +30,7 @@
   1. 继续补 Session 签发后 D1 Batch 失败的真实 Worker HTTP 故障注入；Topcoat CookieJar 适配器级测试已通过 #51978743802，真实 HTTP 旅程仍待在不绕过 KDF Gate 的前提下验证。
   2. 个人/Team/Project Scope 的 19 项统计结果均已由独立 Python 参考计算与产品 SQL 对照，Product Core #51979925456 success；剩余工作转为真实业务样本人工复算和远程 D1 授权后容量测量。
   3. 校准管理员/员工/FAQ Runbook 的当前状态、命令、路径、角色限制和验收证据；核心文档链接/code fence 校验脚本已加入 main，并由 Product Worker #51976864946 完整验收通过。逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
-  4. 真实业务数据人工复算协议已新增 `docs/ANALYTICS-REAL-DATA-RECALCULATION.md`；等待经批准的匿名化样本与第二位复核人，未获得样本前不冒充真实业务验收。
+  4. 真实业务数据复算协议和 `scripts/validate_analytics_sample.py` 已新增；Product Core #51981103018 的 9 项样本校验单测通过。仍等待经批准的匿名化样本与第二位复核人，未获得样本前不冒充真实业务验收。
   5. 每次产品代码变更后运行对应 Rustfmt/Core/Worker 全量检查；每项功能的测试状态同步进入开发计划和验收台账。
 - **独立授权门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发测量及算法审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量）、BLK-031（生产 Time Travel/异地备份/恢复）、生产部署/公网开放和员工 UAT 均不得自动执行。需要用户对明确目标、环境和动作进行单次授权；在此之前继续完成所有不依赖授权的本地工作。
 
