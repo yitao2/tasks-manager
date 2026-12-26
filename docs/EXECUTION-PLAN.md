@@ -1880,3 +1880,11 @@ Commit message：
 - 新增 migration 0025：创建/首次完成/重复完成事件部分索引；新增 migration 0026：blocked/unblocked 时间范围索引与 per-task latest 部分索引。优化后压力规模最慢 P95：metrics 239.1 ms、trends 91.05 ms、blocked reasons 5.67 ms、blocked events 353.48 ms。
 - 优化结果只属于本地 SQLite/CI runner 基线，不是 Cloudflare D1 rows_read/duration/CPU 证据。压力规模 blocked-events 仍返回大量事件行，继续评估 SQL 端聚合或 interval projection，降低单次报表的 D1 读取与 Worker 内存开销。
 - Product Worker Run [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) 正在验收 migration 0025/0026、Wasm、D1、SSR/Chromium 与 API/CSV；最终 Worker 结论待该 Run 完成后补记。
+
+
+## 2026-12-26 持续执行记录：五接口真实统计报表并发验收
+
+- 将 `/api/analytics/personal/time?days=30&granularity=day` 纳入 `session-load-smoke.mjs`，实际经过一个 D1 batch 执行 metrics、trends、blocked reasons、blocked events 四条查询；每用户同时请求 Session、个人统计、时间统计报表、任务列表、未读通知五个只读 API。
+- Product Worker Run [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) success：20/50/100 用户 × 5 API × 3 轮，分别每轮 100/250/500 个并发请求，全部通过；migration 0025/0026 fresh D1 migrations、Wasm、Clippy、Rust/npm audit、备份恢复、SSR/Chromium、账号/组织/权限/Session/统计专项均通过。
+- 五接口矩阵各档跨轮最慢接口 P95 上限约 472.1 ms / 1,224.6 ms / 2,603.7 ms；最慢接口是任务列表。完整时间统计报表接口 P95 上限约 442.4 ms / 1,146.0 ms / 2,408.3 ms。100 用户三轮整体耗时 2,441 / 2,657 / 2,542 ms。该数据仅为 Wrangler local D1/Worker 基线，不代表远程 Cloudflare D1/CPU/rows_read。
+- 当前已验证并发只读报表链路；下一项是加入任务写事务与报表请求的混合负载，重点观察 D1 顺序执行下的写入排队、冲突率和 p95；远程 D1 容量仍受 BLK-005 单次授权门禁约束。
