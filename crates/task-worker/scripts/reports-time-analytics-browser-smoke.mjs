@@ -383,6 +383,38 @@ try {
     );
   }
 
+  // 单个 Team 时间统计 API 失败时，页面应保留其他成功维度和团队工作量摘要。
+  if (reportScopeIds.team != null) {
+    const failedTeamTimePath = `/api/teams/${reportScopeIds.team}/analytics/time`;
+    await page.route((url) => url.pathname === failedTeamTimePath, async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: false, error: "analytics_unavailable" }),
+      });
+    });
+    const failedTeamTimeResponsePromise = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === failedTeamTimePath
+        && response.request().method() === "GET");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const failedTeamTimeResponse = await failedTeamTimeResponsePromise;
+    assert.equal(failedTeamTimeResponse.status(), 503,
+      "故障注入必须只影响指定团队的时间统计 API");
+    await page.getByText("部分统计数据加载失败；已保留成功加载的统计维度，可刷新重试。")
+      .waitFor({ state: "visible" });
+    const failedTeamCard = page.locator("#reports-team-summary .directory-card").first();
+    await failedTeamCard.waitFor({ state: "visible" });
+    await failedTeamCard.getByText("团队时间统计暂时不可用；成员工作量仍可查看。")
+      .waitFor({ state: "visible" });
+    assert.match(await failedTeamCard.textContent(), /未完成任务/,
+      "团队时间统计失败不得清除仍成功的成员工作量摘要");
+    assert.ok(await page.locator("#reports-personal-summary .metric-card").count() > 0,
+      "团队时间统计失败不得清除个人状态统计");
+    assert.ok(await page.locator("#reports-personal-time-summary .metric-card").count() > 0,
+      "团队时间统计失败不得清除个人时间统计");
+    await page.unroute((url) => url.pathname === failedTeamTimePath);
+  }
+
   const invalidGranularityResponse = await context.request.get(
     new URL("/api/analytics/personal/time?days=7&granularity=quarter", baseUrl).href,
   );
