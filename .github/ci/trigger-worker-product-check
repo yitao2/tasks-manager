@@ -122,3 +122,6 @@ source: a42add30398f7d77d1a49b350b06042d0c5e0bba
 
 analytics-index-seek-query-regression: run full Worker Wasm/Clippy/SSR/Chromium/D1 smoke after rewriting metrics blocked-event and blocked-reason history lookups to per-task indexed seeks
 source: 85c1eee14d7954c5d48f99422e1b913eee858855
+
+analytics-lifecycle-partial-index: verify migration 0025 in fresh local D1, Worker Wasm, SSR/Chromium, analytics API and CSV smoke
+source: bb98ab0f67e69ebce723c4c0e04e67f43422095c
