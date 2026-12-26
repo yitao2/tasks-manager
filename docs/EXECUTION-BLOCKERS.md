@@ -1059,3 +1059,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 
 - Product Worker #51956259000 完整通过；无 Origin/Fetch Metadata 的非浏览器请求仍必须经过 Session/RBAC/KDF Gate，匿名 401、普通成员 403、系统管理员 503；无 Cookie/凭据泄露、无 D1 半成品账号。
 - 该项关闭的是 OriginPolicy 默认例外边界的本地 HTTP 回归，不改变跨站请求拒绝策略，也不解除真实 KDF、远程 D1、生产部署和灾备授权门禁。
+
+
+## 2026-12-26 晚间认证与 Worker 全量回归
+
+- Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整成功（46/47 success、0 failure、1 cargo-audit cache-hit skipped）。本地登录限流 D1 Batch cleanup/reservation 两种故障注入、PBKDF2 候选哈希格式解析、`/setup` 拒绝路径、管理员角色/Team 表单、OriginPolicy 无来源头默认例外均已有独立验收证据。
+- #51955752951 曾因 smoke harness 对 padded base64url Session Token 的断言过严而失败；修复提交 `3acfc9e` 后 #51956259000、#51957023660 全量通过。该项为测试夹具问题，已关闭。
+- 仍开放的 B0 门禁不变：Workers Free KDF CPU/内存/并发与算法审批；真实密码登录/凭据签发；远程 D1/部署/公网入口逐次授权；生产 Time Travel/外部备份/RPO-RTO。
