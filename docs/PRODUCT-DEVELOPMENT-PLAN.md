@@ -17,25 +17,22 @@
 
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
-## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
+## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
-- **KDF 本地正确性补强（进行中）：** Auth Benchmark POC 的 `/bench/pbkdf2-webcrypto` 已新增 Workers Web Crypto 输出与独立 PBKDF2-HMAC-SHA256 参考向量逐字节比较；`auth-benchmark.yml` 新增本地 Wrangler Runtime smoke，只有本地合成密码/salt，不连接 D1、不执行 Remote Dev 或生产资源测量。Product Core #51969076044 success；Product Worker #51969079038 运行中；Auth Benchmark #51969081825 已完整 success：格式/原生测试、Wasm Clippy、PBKDF2 Web Crypto 固定参考向量逐字节比较、Worker Wasm 构建，以及 Wrangler 本地 Worker Runtime HTTP smoke 全部通过。该结果只证明 Workers Web Crypto PBKDF2 输出与独立参考向量一致，不代表真实 KDF 性能/CPU/内存/并发测量完成，也不解除生产 KDF Gate。
-
-- **产品主线：** 唯一交付主线为 `main`。统计/权限与管理员账号创建 KDF fail-closed 浏览器验收分别由 Product Worker #51931656713、#51933737120 全量通过（#51933737120 为 46/47 success、0 failure、1 cache-hit skipped）。后者已复验 KDF 提示异步渲染等待断言，确认 503 `password_kdf_unavailable`、不泄露一次性凭据、表单恢复且 D1 无半成品账号。灾备增强代码 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 对应 Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 已完整成功（46/47 success、0 failure、1 skipped 为 cargo-audit 工具缓存命中）；真实 Age + Wrangler 本地 D1 备份恢复、源库/恢复库 SQLite `integrity_check`、`foreign_key_check`、15 类业务表快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migrations/ledger 均通过。该结果仅覆盖本地隔离环境，不代表生产 D1/Time Travel/远程恢复验收。#51931656713 已验证 Personal/Team/Project 时间统计窗口与粒度、无 Scope 空状态、双向部分失败隔离、可选 summary 缺失回退，以及跨 Scope CSV 403 且拒绝请求不写入 `audit.exported`。
-- **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
-- **任务列表索引：** migration 0028 新增 `idx_tasks_active_updated_id`，覆盖未归档任务的全局 `updated_at DESC, id DESC` 排序。EXPLAIN 回归确认使用该索引且不再建立临时排序。
-- **Core 最新验收：** Product Core Run [#51901782291](https://github.com/yitao2/tasks-manager/actions/runs/51901782291) success：Rustfmt、workspace tests、Clippy、cargo-audit、task-list 执行计划回归、migration 0028 相关 schema/SQL、30 天压力、365 天历史跨度及 dense/sparse task-list benchmark 全部通过。
-- **阻塞统计容量：** 30 天压力规模 25,000 tasks / 1,500,000 task_events / 300,000 task_updates，SQLite 文件约 270 MiB；Personal/Team/Project blocked-events P95 分别为 90.06 / 45.46 / 47.82 ms。365 天历史规模 10,000 tasks / 500,000 events / 100,000 updates，SQLite 文件约 89.4 MiB；Personal/Personal selective/Team/Team selective/Project blocked-events P95 分别为 20.43 / 8.06 / 6.85 / 3.74 / 7.26 ms。
-- **任务列表容量：** migration 0028 前，2k/10k/25k tasks 的 dense-user P95 为 2.28/10.72/26.92 ms，计划为全表扫描 + 临时排序；优化后 dense-user P95 为 0.09/0.09/0.10 ms。新增 sparse-user（仅一条且位于索引尾端）P95 为 0.46/2.75/9.79 ms。25k profile 数据库因新索引增加约 0.52 MiB。均为本地 SQLite/合成数据，不代表 D1 生产耗时。
-- **最新 Worker 全量验收：** Product Worker Run [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` success（46/47 success、0 failure、1 skipped 为 cargo-audit 工具缓存命中）。覆盖 Rustfmt、Wasm build/Clippy、原生测试、Rust/npm 依赖审计、真实 Age + Wrangler 本地 D1 备份恢复、两端 SQLite 完整性/外键检查、15 类业务关系快照、Topcoat artifact、SSR/Chromium、账号/组织/Session D1 专项、28 项 migrations/ledger 和 20/50/100 用户 × 六 API × 3 轮混合负载。统计 CSV/JSON summary 一致性浏览器回归随后由 #51947711299 完整通过；百分比容差修订由 #51948408552 完整通过；登录限流 D1 Batch cleanup/reservation 故障注入由 #51950036349 完整通过；PBKDF2 固定编码解析、`/setup` 匿名页拒绝路径由 #51952667299 通过；管理员角色/团队表单约束由 #51954507518 通过；OriginPolicy 无来源头默认例外矩阵由 #51956259000 通过；最新 Worker 全量回归由 #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整通过（46/47 success、0 failure、1 cargo-audit cache-hit skipped）。
-- **D1 观测结果：** `task_api.rs` 记录任务列表 D1 duration/rows_read/rows_written；`task_repository.rs` 对进度写入 batch 三个步骤分别记录相同元数据。Product Worker #51939514837 输出：list n=515，duration P95=1ms、rows_read P95=184；progress_update_task n=513，duration P95=0ms、rows_read P95=1、rows_written P95=4；progress_insert_update n=513，duration P95=0ms、rows_read P95=2、rows_written P95=4；progress_insert_event n=513，duration P95=1ms、rows_read P95=11、rows_written P95=9。统计查询遥测：personal blocked_events/blocked_reasons/metrics/trends 分别 n=527，rows_read P95=366/179/238/281；scope blocked_events/blocked_reasons/metrics/trends 分别 n=58/58/62/58，rows_read P95=27/13/145/204；所有统计查询 duration P95 为 0–1ms。日志只含固定 query key 和执行元数据，不含用户、任务、Scope ID 或参数；以上是本地 Wrangler D1 的计时粒度，不能外推为远程 D1 性能。
-- **前轮失败处理：** Product Worker #51901782190 的 600 并发请求放大模型在 100 用户第三轮触发 Miniflare `Network connection lost`。已改为 100 个用户同时活跃、每用户顺序执行 5 个只读 API 与 1 个写 API，保留每档 3 轮和全部响应断言；随后 #51905962967 全量通过。该修正验证用户级交互并发，不代表 600 个 API 同时并发。
-- **远程容量与发布门禁：** D1 真实 rows_read、duration、并发队列和 Free 配额仍受 BLK-005 单次授权约束；未执行远程 D1 迁移或生产部署。WorkerKdfGate 继续 fail closed，真实 Workers Free CPU/内存/并发证据及 KDF 审批完成前，不开放真实密码验证、登录成功或凭据签发。
-- **灾备与 UAT：** 本地 Age/Wrangler 备份恢复已通过；生产 Time Travel、外部异地备份、恢复演练和员工 UAT 尚未完成。
-- **下一步：** (1) 完成 M5 管理员/员工手册与逐项验收证据映射，静态文档校验已覆盖 14 份文档、61 个本地链接且无失效；继续补实际操作演练的未完成边界；(2) 继续备份恢复后业务一致性自动核对与可重复恢复证据；(3) 继续 M1 认证 backlog，优先补 Session Cookie 清理故障注入、登录限流清理与并发边界等不依赖真实 KDF 的测试；(4) 对统计 CSV/JSON 一致性已通过，继续保留真实业务数据人工复算为独立未完成项；(5) BLK-001/013 KDF 真实资源测量、BLK-005 远程 D1/部署/公网入口和 BLK-031 生产灾备仍按准确目标与操作逐次授权。
-
----
-
+- **唯一开发主线：** `main`。本次开始前 HEAD 为 `5f920d7e0cc6441c752810bcffafc176a54dc295`，仓库仅保留 main 分支；所有新增工作继续直接整合到 main，不长期堆积功能分支。
+- **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
+- **最近完整产品 Worker 证据：** Product Worker #51969079038 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success；覆盖正式 Worker Wasm build/Clippy、原生测试、依赖审计、Age + Wrangler 本地 D1 备份恢复、SSR/Chromium、账号/组织/Session/限流专项、migrations/ledger 和本地容量 smoke。Product Core #51969076044 同 SHA success。后续文档提交没有改变产品代码；仍需在下一次完整 Worker CI 中对当前 main HEAD 复验。
+- **已通过的近期增量验收：** 账号终态归档 Chromium 旅程 #51916148729；统计 CSV/JSON 一致性 #51947711299 与百分比容差 #51948408552；登录限流 D1 Batch cleanup/reservation 故障注入 #51950036349；PBKDF2 格式解析与 `/setup` 匿名页 #51952667299；管理员角色/Team 表单约束 #51954507518；OriginPolicy 默认无来源头请求认证/RBAC 边界 #51956259000。以上均为本地隔离 D1/合成身份验收，不代表生产认证。
+- **Session Cookie 验收边界：** `identity_repository.rs` 已实现 `clear_failed_session_cookie()`，在 Session start 后遇到无效期限、D1 Session/audit 持久化失败时调用 `topcoat::session::stop()`；现有 Chromium E2E 证明的是正常 logout 清 Cookie 与即时撤销。签发失败后的 Cookie 清理尚无真实 Worker Runtime 故障注入证据，不能标记为通过。真实登录路由目前先被 `WorkerKdfGate` 阻断，不允许用合成 Session 或测试专用生产旁路冒充真实登录。
+- **灾备本地验收：** Product Worker #51939514837 已通过真实 Age 加密/解密、独立 Wrangler local D1 store 恢复、两端 SQLite `integrity_check` / `foreign_key_check`、15 类业务关系快照一致性、篡改密文与错误 identity 拒绝。只关闭本地恢复完整性/可重复性子项；外部异地介质、生产 Time Travel、远程恢复和真实 RPO/RTO 未验收。
+- **M5 文档状态：** 管理员手册、员工快速上手、FAQ/事故 Runbook 均仍是验收草稿。现有文档可用于本地验收准备，但未经过生产环境或真实员工事故演练；不得改称正式操作手册。需继续核对页面行为、角色权限、命令可复现性、故障恢复检查和文档状态/证据链接。
+- **当前无授权依赖的执行队列：**
+  1. 补 Session 签发后 D1 Batch 失败时 Cookie 清理的可测试边界；先评估不绕过 KDF Gate 的 Worker Runtime 注入方式，无法安全触达真实登录路径时，增加明确的应用层/适配器契约测试并保留 Runtime 项为未验收。
+  2. 增强本地备份恢复后的业务核对：除 SQLite 完整性、外键和表快照外，补充关键业务不变量/统计复算的自动断言，并确认失败时不把恢复报告为成功。
+  3. 校准管理员/员工/FAQ Runbook 的当前状态、命令、路径、角色限制和验收证据；逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
+  4. 复核统计真实业务数据人工复算准备项，明确输入数据、公式、预期结果和审计方式；合成 CSV/JSON 一致性不能替代业务口径人工复算。
+  5. 每次产品代码变更后运行对应 Rustfmt/Core/Worker 全量检查；每项功能的测试状态同步进入开发计划和验收台账。
+- **独立授权门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发测量及算法审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量）、BLK-031（生产 Time Travel/异地备份/恢复）、生产部署/公网开放和员工 UAT 均不得自动执行。需要用户对明确目标、环境和动作进行单次授权；在此之前继续完成所有不依赖授权的本地工作。
 
 ## 1. 产品目标与交付边界
 
