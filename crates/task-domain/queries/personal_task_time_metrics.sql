@@ -2,7 +2,7 @@
 -- Bind: ?1 actor_id, ?2 Shanghai business date (YYYY-MM-DD),
 -- ?3 window_start_utc_ms, ?4 window_end_exclusive_utc_ms.
 WITH visible_tasks AS (
-    SELECT DISTINCT t.id, t.status, t.due_date, t.original_due_date
+    SELECT DISTINCT t.id, t.status, t.due_date, t.original_due_date, t.updated_at
     FROM tasks t
     WHERE t.archived_at IS NULL
       AND (t.assignee_id = ?1 OR EXISTS (
@@ -132,5 +132,9 @@ SELECT
         WHEN due_date IS NOT NULL
          AND status NOT IN ('done', 'cancelled')
          AND CAST(julianday(?2) - julianday(due_date) AS INTEGER) >= 31
-        THEN 1 ELSE 0 END), 0) AS overdue_31_plus_days_count
+        THEN 1 ELSE 0 END), 0) AS overdue_31_plus_days_count,
+    COALESCE(SUM(CASE
+        WHEN status NOT IN ('done', 'cancelled')
+         AND updated_at < CAST(?5 AS INTEGER) - 604800000
+        THEN 1 ELSE 0 END), 0) AS stale_task_count
 FROM visible_tasks;
