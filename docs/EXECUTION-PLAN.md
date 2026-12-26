@@ -1795,3 +1795,15 @@ Commit message：
 - **状态纠正：** 本文前面关于 #51763862915、#51805349360、#51865717183“仍在执行/待最终结果”的记录均为历史观测；以本节及产品主计划最新状态为准。不得将旧 run 的部分状态覆盖本次成功证据。
 - **下一执行项：** 继续统计数据质量与查询性能：先为现有时间统计查询建立 SQLite EXPLAIN QUERY PLAN 基线，确认实际使用索引；根据证据决定是否增加最小必要 D1 索引；再补充风险分布与阻塞异常边界测试。阈值未在产品 Spec 冻结前，不把任意阈值硬编码为员工风险等级。
 - **持续并行：** 复核 AUTH/ORG/TASK 测试台账、M5 备份恢复/运维文档和隔离 UAT 准备。生产 KDF、远程 D1、Cloudflare 部署、公网入口、真实员工凭据和生产灾备仍受原授权门禁约束。
+
+
+## 2026-12-26 持续执行记录：逾期风险分布、临近截止与陈旧任务
+
+- **当前主线：** `main`；本节写入前 HEAD 为 `2a637ce954cf1817260f6dd1f1735a8c783596e3`。
+- **已实现：** 个人/团队/项目时间统计 SQL 新增未来 3 个上海自然日（含今天）的临近截止数量；逾期龄按 1–3、4–7、8–14、15–30、31+ 天分桶；长期未更新按超过 7×24 小时未修改的未完成任务统计。
+- **端到端接线：** JSON 响应、时间统计 CSV summary、个人/团队/项目报表卡片已增加以上指标；Team/Project 继续在 SQL 层按当前成员关系和 RBAC Scope 过滤。CSV trend 行对非趋势风险指标留空，不复制汇总值到每个周期。
+- **数据边界：** 完成/取消/归档任务不进入当前逾期龄和临近截止分布；临近截止窗口右边界明确为今天 + 2 个自然日；陈旧任务使用 UTC Unix 毫秒差值，不受浏览器时区影响。以上指标仅作工作跟进，不形成绩效排名，也不触发自动提醒。
+- **查询性能修复：** 首轮 `EXPLAIN QUERY PLAN` 回归实际发现 metrics 和范围趋势对 task_events 全表扫描。已新增 migration `0024_task_event_analytics_range_idx.sql`，建立 `idx_task_events_created_task_type(created_at, task_id, event_type)`；时间范围查询显式使用该索引，阻塞事件区间查询保留 `idx_task_events_task_created`。
+- **测试增补：** SQLite fixtures 覆盖 3 日临近截止左/右边界、全部逾期龄桶、完成任务排除、7×24 小时陈旧边界；六条正式 metrics/trends/blocked-events SQL 执行 EXPLAIN QUERY PLAN 并断言选择对应索引。Worker Chromium smoke 校验 JSON 字段、CSV 列和 14 个个人统计指标。
+- **当前验收：** Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) 与 Product Worker Run [#51872135934](https://github.com/yitao2/tasks-manager/actions/runs/51872135934) 正在对本轮代码执行 Rustfmt、Core/SQL、Wasm/Clippy、D1 migrations 和浏览器验收；最终结论出来前维持待验收。
+- **剩余 M3 工作：** 阻塞持续时间分层、阻塞原因聚合和异常事件配对边界；真实规模 D1 EXPLAIN/读扫描与并发耗时预算。远程 Workers Free 容量、生产 KDF、远程 D1/部署与异地灾备不因本地 CI 通过而自动关闭。
