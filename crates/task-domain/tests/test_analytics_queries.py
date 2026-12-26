@@ -527,9 +527,9 @@ class AnalyticsQueryTests(unittest.TestCase):
             ("scope_task_time_trends.sql", (2, "team", 10, start, end, "day"),
              "idx_task_events_analytics_event_range"),
             ("personal_task_blocked_events.sql", (3, start, end),
-             "idx_task_events_blocked_range"),
+             "idx_task_events_blocked_task_latest"),
             ("scope_task_blocked_events.sql", (2, "team", 10, start, end),
-             "idx_task_events_blocked_range"),
+             "idx_task_events_blocked_task_latest"),
             ("personal_task_blocked_reasons.sql", (3,),
              "idx_task_updates_task_created_id"),
             ("scope_task_blocked_reasons.sql", (2, "team", 10),
@@ -594,10 +594,15 @@ class AnalyticsQueryTests(unittest.TestCase):
                     plan,
                     f"{query_name} must seek the latest blocked event per task: {plan}",
                 )
-                self.assertNotIn(
+                self.assertIn(
                     "SCAN event USING INDEX idx_task_events_blocked_task_latest",
                     plan,
-                    f"{query_name} must not rank-scan all historical blocked events: {plan}",
+                    f"{query_name} must preserve task/time ordering from the partial index: {plan}",
+                )
+                self.assertNotIn(
+                    "USE TEMP B-TREE FOR ORDER BY",
+                    plan,
+                    f"{query_name} must not sort the full blocked-event window: {plan}",
                 )
 
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
