@@ -2006,3 +2006,12 @@ Commit message：
 - 两条错误响应均符合完整字段白名单：user_id、username、display_name、manager_id、team_id、role、initial_password 均为 null；不签发 Session Cookie；随后直接查询本地 D1，两个目标 username 均不存在，证明凭据签发失败时没有账号/成员/角色/审计部分写入。
 - 该回归验证安全 fail-closed，不代表真实初始密码生成或账号创建可用。真实 KDF 仍需 BLK-001/013 的 Remote Dev CPU/内存/并发测量与算法审批。
 - 同一 Worker 还通过 Rustfmt、Wasm/Clippy、原生测试、依赖审计、Age + Wrangler 本地 D1 多表关系恢复、SSR/Chromium、组织资源生命周期、账号/Session/权限/限流专项、28 项 migrations/ledger 和 20/50/100 用户混合负载。
+
+
+## 2026-12-26 管理员重置与首次改密 KDF fail-closed HTTP/D1 验收通过
+
+- Product Worker Run [#51920376856](https://github.com/yitao2/tasks-manager/actions/runs/51920376856) 对代码 SHA `91f9fbdf8511b2896f1e62f416ab59d4db2909a4` 全量 success，47/47 步骤完成、0 失败。
+- 管理员有效 Session 调用 `POST /api/admin/users/910000002/reset-password`，得到 HTTP 503 / `password_kdf_unavailable`，不返回一次性密码、不签发 Cookie；D1 前后快照中的 status、force_password_reset、auth_version、password_hash、active Session 数和 password.reset/password.changed 审计数完全一致。
+- pending 用户有效 ChangePassword Session 调用 `POST /api/auth/change-password`，得到 HTTP 503 / `password_change_unavailable`，不签发 Cookie；D1 前后快照中的凭据、auth_version、Session 和密码审计完全一致。
+- 至此管理员创建、团队经理创建、管理员密码重置、pending 用户首次改密四条真实 HTTP KDF fail-closed 路径均已纳入 Worker smoke。真实 KDF 算法、Workers Free CPU/内存/并发和真实密码操作仍受 BLK-001/013 门禁约束。
+- 同一轮通过完整 Rust/Wasm/Clippy/原生测试、Rust/npm 依赖审计、Age + Wrangler 本地 D1 多表关系恢复、SSR/Chromium、组织资源生命周期、Session/权限/限流、28 项 migrations/ledger 和 20/50/100 用户混合负载。

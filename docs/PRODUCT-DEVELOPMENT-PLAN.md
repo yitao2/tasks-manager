@@ -1520,3 +1520,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新增管理员和团队经理两条有效 Session 账号创建 API 测试：KDF Gate 未获批准时均返回 503 `password_kdf_unavailable`，不返回一次性密码、不签发 Cookie，D1 中不存在对应目标用户。
 - 账号终态归档真实 Chromium UI 旅程已在前一轮 #519161 通过；本轮保持通过。
 - 生产 KDF、远程 D1、生产 Time Travel/异地备份、生产部署和员工 UAT 仍为独立授权/测量门禁，不能以本地 Worker 全量通过替代。
+
+
+## 2026-12-26 认证 KDF fail-closed HTTP 覆盖扩展
+
+- Product Worker Run [#51920376856](https://github.com/yitao2/tasks-manager/actions/runs/51920376856) 对代码 SHA `91f9fbdf8511b2896f1e62f416ab59d4db2909a4` 全量通过（47/47，0 失败）。
+- KDF 未获批准时，管理员/团队经理创建账号、管理员重置账号密码、pending 用户首次改密均通过有效合成 Session 的真实 HTTP 失败关闭检查；错误响应不返回初始密码、不签发 Cookie，D1 凭据、auth_version、Session 与审计前后快照保持一致。
+- 这些测试只证明 fail-closed，不表示真实登录、初始凭据签发、密码重置或首次改密已可用。BLK-001/013 保持开放。

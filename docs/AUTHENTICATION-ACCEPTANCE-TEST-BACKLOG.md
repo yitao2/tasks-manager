@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-26
-> 状态：最新 Product Worker Run [#51919367186](https://github.com/yitao2/tasks-manager/actions/runs/51919367186) 对代码 SHA `5508d7668cbae62c09a890ea0f91c8714ed9e926` 全量 success（47/47 步骤，0 失败）。管理员/团队经理账号创建 KDF fail-closed HTTP + D1 无部分写入验收已通过。生产密码 KDF 仍 fail-closed。
+> 状态：最新 Product Worker Run [#51920376856](https://github.com/yitao2/tasks-manager/actions/runs/51920376856) 对代码 SHA `91f9fbdf8511b2896f1e62f416ab59d4db2909a4` 全量 success（47/47 步骤，0 失败）。管理员/团队经理账号创建、管理员重置密码、pending 用户首次改密的 KDF fail-closed HTTP + D1 状态不变验收均已通过。生产密码 KDF 仍 fail-closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -47,9 +47,9 @@
 
 ### AUTH-KDF-HTTP-GATE：管理员重置与首次改密的 fail-closed 回归
 
-- [ ] 有效系统管理员 Session 调用 `POST /api/admin/users/{id}/reset-password`：KDF Gate 返回 503 / `password_kdf_unavailable`，不返回一次性密码、不签发 Cookie；目标用户 password_hash、auth_version、Session 和 password.reset 审计均保持不变。
-- [ ] 有效 pending ChangePassword Session 调用 `POST /api/auth/change-password`：KDF Gate 返回 503 / `password_change_unavailable`，不签发 Cookie；目标用户 password_hash、auth_version、Session 和 password.changed 审计均保持不变。
-- 本轮新增 HTTP/D1 快照回归位于 `crates/task-worker/scripts/ui-smoke.sh`，等待 Product Worker 复验。该测试只证明 KDF 安全失败路径，不代表真实密码重置或改密可用。
+- [x] 有效系统管理员 Session 调用 `POST /api/admin/users/{id}/reset-password`：KDF Gate 返回 503 / `password_kdf_unavailable`，不返回一次性密码、不签发 Cookie；目标用户 password_hash、auth_version、Session 和 password.reset 审计均保持不变。
+- [x] 有效 pending ChangePassword Session 调用 `POST /api/auth/change-password`：KDF Gate 返回 503 / `password_change_unavailable`，不签发 Cookie；目标用户 password_hash、auth_version、Session 和 password.changed 审计均保持不变。
+- 验收证据：Product Worker Run [#51920376856](https://github.com/yitao2/tasks-manager/actions/runs/51920376856)，代码 SHA `91f9fbdf8511b2896f1e62f416ab59d4db2909a4`，47/47 步骤成功。管理员重置与 pending 改密 HTTP/D1 快照回归位于 `crates/task-worker/scripts/ui-smoke.sh`。该测试只证明 KDF 安全失败路径，不代表真实密码重置或改密可用。
 
 ### AUTH-BOOTSTRAP：首个系统管理员初始化
 - [x] Worker 本地 HTTP 对未配置/未提供 `AUTH_BOOTSTRAP_TOKEN` 的 Bootstrap 请求 fail closed：Worker `51710652443` 对 SHA `90b8d7c` 实测 503，错误码 `bootstrap_secret_unavailable`，响应未返回 user_id/username/initial_password 且 Cache-Control 为单一 no-store；该子测试在后续竞态测试脚本错误前已通过。
