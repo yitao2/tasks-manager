@@ -24,6 +24,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "0009_manager_change_events.sql",
             "0021_task_updates_author_idx.sql",
             "0024_task_event_analytics_range_idx.sql",
+            "0025_task_event_analytics_event_type_idx.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
         self.db.executemany(
@@ -528,13 +529,13 @@ class AnalyticsQueryTests(unittest.TestCase):
         end = 1_798_214_400_000
         cases = [
             ("personal_task_time_metrics.sql", (3, "2026-12-25", start, end, end),
-             "idx_task_events_created_task_type"),
+             "idx_task_events_analytics_event_range"),
             ("scope_task_time_metrics.sql", (2, "team", 10, "2026-12-25", start, end, end),
-             "idx_task_events_created_task_type"),
+             "idx_task_events_analytics_event_range"),
             ("personal_task_time_trends.sql", (3, start, end, "day"),
-             "idx_task_events_created_task_type"),
+             "idx_task_events_analytics_event_range"),
             ("scope_task_time_trends.sql", (2, "team", 10, start, end, "day"),
-             "idx_task_events_created_task_type"),
+             "idx_task_events_analytics_event_range"),
             ("personal_task_blocked_events.sql", (3, start, end),
              "idx_task_events_task_created"),
             ("scope_task_blocked_events.sql", (2, "team", 10, start, end),
