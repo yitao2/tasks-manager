@@ -188,3 +188,7 @@ source: 2026-12-26
 
 task-list-active-order-index: validate migration 0028 in Worker Wasm/D1/SSR/API smoke
 source: 2026-12-26
+
+
+worker-d1-meta-summary: surface task-list and progress-write D1 duration/rows_read/rows_written percentiles from the isolated Wrangler load run
+source: 2026-12-26

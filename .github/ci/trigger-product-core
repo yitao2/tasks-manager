@@ -156,3 +156,7 @@ source: 2026-12-26
 
 analytics-task-list-active-order-index: add migration 0028 active-task updated_at/id index and assert task-list query plan avoids temp sort
 source: 2026-12-26
+
+
+analytics-task-list-sparse-profile: benchmark mine_only task list for a user with one oldest matching task among the full synthetic task set
+source: 2026-12-26

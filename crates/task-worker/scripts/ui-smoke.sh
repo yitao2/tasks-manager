@@ -1989,6 +1989,49 @@ for load_profile in "20:0" "50:10000" "100:50000"; do
     node "$(dirname "$0")/session-load-smoke.mjs" "$state_dir" "http://localhost:${port}"
 done
 
+# 输出任务列表与进度写入的 D1 元数据分位数；日志只包含固定查询步骤标签，不含业务标识。
+node - "$log_file" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const lines = fs.readFileSync(process.argv[2], "utf8").split(/\r?\n/);
+const groups = new Map();
+const pattern = /d1_task(?:_write)? (?:query|step)=([a-z_]+) duration_ms=(\d+) rows_read=(\d+) rows_written=(\d+)/g;
+
+for (const line of lines) {
+  for (const match of line.matchAll(pattern)) {
+    const [, key, duration, rowsRead, rowsWritten] = match;
+    const samples = groups.get(key) ?? [];
+    samples.push({
+      duration: Number(duration),
+      rowsRead: Number(rowsRead),
+      rowsWritten: Number(rowsWritten),
+    });
+    groups.set(key, samples);
+  }
+}
+
+const required = ["list", "progress_update_task", "progress_insert_update", "progress_insert_event"];
+for (const key of required) {
+  assert.ok(groups.has(key), `缺少 D1 元数据日志：${key}`);
+}
+
+function percentile(values, ratio) {
+  const ordered = [...values].sort((a, b) => a - b);
+  return ordered[Math.min(ordered.length - 1, Math.ceil(ordered.length * ratio) - 1)];
+}
+
+for (const key of required) {
+  const samples = groups.get(key);
+  const durations = samples.map((sample) => sample.duration);
+  const rowsRead = samples.map((sample) => sample.rowsRead);
+  const rowsWritten = samples.map((sample) => sample.rowsWritten);
+  console.log(
+    `D1 容量元数据 query=${key} n=${samples.length} duration_ms_p50=${percentile(durations, 0.50)} duration_ms_p95=${percentile(durations, 0.95)} duration_ms_max=${Math.max(...durations)} rows_read_p95=${percentile(rowsRead, 0.95)} rows_written_p95=${percentile(rowsWritten, 0.95)}`,
+  );
+}
+NODE
+
 # 登录限流 Secret 缺失/过短：分别重启本地 Worker，验证 HTTP fail closed，
 # 并在请求前后比对整个 D1 限流摘要表，确保没有半写入或明文身份记录。
 rate_limit_snapshot() {

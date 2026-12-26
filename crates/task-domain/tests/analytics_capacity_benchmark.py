@@ -69,6 +69,24 @@ def build_tasks(profile, db):
     db.execute("INSERT INTO team_members (team_id, user_id, joined_at) VALUES (20, 5, 100)")
     db.execute(
         """
+        INSERT INTO users (
+            id, username, username_normalized, display_name, password_hash,
+            status, force_password_reset, auth_version, created_at, updated_at
+        ) VALUES (6, 'capacity-sparse-user', 'capacity-sparse-user', '稀疏任务用户',
+                  'test-hash', 'active', 0, 0, 100, 100)
+        """
+    )
+    db.execute(
+        "INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at) "
+        "VALUES (30, 'capacity-sparse-team', '稀疏任务团队', 1, 100, 100)"
+    )
+    db.execute("INSERT INTO team_members (team_id, user_id, joined_at) VALUES (30, 6, 100)")
+    db.execute(
+        "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) "
+        "VALUES (6, 4, 'team', 30, 1, 100)"
+    )
+    db.execute(
+        """
         INSERT INTO user_roles (
             user_id, role_id, scope_type, scope_id, granted_by, created_at
         ) VALUES (5, 7, 'team', 20, 1, 100)
@@ -123,6 +141,21 @@ def build_tasks(profile, db):
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         task_rows,
+    )
+
+    # Sparse-user fixture is intentionally the oldest visible task, forcing an ordered
+    # first-page query to walk past the rest of the task index before finding one row.
+    sparse_task_id = 10_000 + task_count + 10_000
+    db.execute(
+        """
+        INSERT INTO tasks (
+            id, task_no, title, team_id, project_id, creator_id, assignee_id,
+            source, status, priority, progress, estimate_minutes,
+            requires_review, version, created_at, updated_at
+        ) VALUES (?, 'CAP-SPARSE', '稀疏用户唯一任务', 30, NULL, 6, 6,
+                  'self_created', 'in_progress', 'normal', 40, 30, 0, 1, ?, ?)
+        """,
+        (sparse_task_id, history_start_ms, history_start_ms),
     )
 
     def event_rows():
@@ -224,6 +257,10 @@ def benchmark_queries(test_case, repeats):
         "task_list.mine_only": (
             "task_list.sql",
             (3, None, None, None, 1, None, None, None, None, 51, None, None),
+        ),
+        "task_list.mine_only_sparse": (
+            "task_list.sql",
+            (6, None, None, None, 1, None, None, None, None, 51, None, None),
         ),
         "personal.metrics": ("personal_task_time_metrics.sql", (3, TODAY, start, end, now)),
         "personal.trends": ("personal_task_time_trends.sql", (3, start, end, granularity)),
