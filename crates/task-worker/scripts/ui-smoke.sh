@@ -112,7 +112,7 @@ cleanup() {
   fi
   stop_wrangler
   rm -rf "$state_dir"
-  rm -f "$log_file" "$home_file"
+  rm -f "$log_file" "$analytics_meta_file" "$home_file"
 }
 trap cleanup EXIT
 

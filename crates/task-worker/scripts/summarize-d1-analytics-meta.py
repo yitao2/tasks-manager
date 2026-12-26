@@ -10,7 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 
 PATTERN = re.compile(
-    r"d1_analytics query=([a-z.]+) duration_ms=(\d+) rows_read=(\d+) rows_written=(\d+)"
+    r"d1_analytics query=([a-z_.]+) duration_ms=(\d+) rows_read=(\d+) rows_written=(\d+)"
 )
 REQUIRED = (
     "personal.metrics",
