@@ -160,6 +160,24 @@ const archiveTarget = {
   id: 910000005,
   username: "smoke-archive-target",
 };
+const emptyScopeActor = {
+  id: 950000001,
+  username: "smoke-empty-scope",
+};
+statements.push(
+  "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
+    emptyScopeActor.id + ", " + quote(emptyScopeActor.username) + ", " + quote(emptyScopeActor.username) + ", " +
+    quote("无团队项目范围验收用户") + ", 'local-smoke-only-not-a-password-hash', 'active', 0, 0, " + now + ", " + now + ")",
+  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
+    emptyScopeActor.id + ", 2, 'global', NULL, " + actors[0].id + ", " + now + ")",
+);
+const emptyScopeSession = tokenFor(0x4b);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    emptyScopeActor.id + ", X'" + emptyScopeSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
+);
+fs.writeFileSync(path.join(stateDir, "smoke-empty-scope.token"), emptyScopeSession.token);
+
 statements.push(
   "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
     pendingActor.id + ", " + quote(pendingActor.username) + ", " + quote(pendingActor.username) + ", " +
@@ -1946,7 +1964,7 @@ assert.deepEqual(snapshot, {
 NODE
 
 browser_base_url="http://localhost:${port}"
-node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token"
+node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$(cat "$state_dir/smoke-empty-scope.token")"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
 # 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。
 archive_target_session_token="$(cat "$state_dir/smoke-archive-target.token")"

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const [baseUrl, sessionToken] = process.argv.slice(2);
+const [baseUrl, sessionToken, emptyScopeSessionToken] = process.argv.slice(2);
 assert.ok(baseUrl, "必须传入本地 Wrangler Worker URL");
 assert.ok(sessionToken, "必须传入仅供本地 smoke 的管理员 Session Token");
+assert.ok(emptyScopeSessionToken, "必须传入无团队/项目范围的本地 smoke Session Token");
 assert.equal(new URL(baseUrl).hostname, "localhost", "统计浏览器 smoke 只能访问本地 Worker");
 
 const browser = await chromium.launch({
@@ -390,7 +391,70 @@ try {
   assert.deepEqual(pageErrors, [], "统计页面不应产生未处理的 JavaScript 异常");
 
   await context.close();
-  console.log("Personal time-sensitive analytics report and 7/30/90-day selector smoke passed.");
+
+  // 无 Team/Project Scope 的普通成员应保留个人统计，并显示明确空状态，不发起任何 Scope 统计请求。
+  const emptyContext = await browser.newContext();
+  const emptyPage = await emptyContext.newPage();
+  const emptyCdp = await emptyContext.newCDPSession(emptyPage);
+  const emptyCookie = await emptyCdp.send("Network.setCookie", {
+    name: "__Host-session",
+    value: emptyScopeSessionToken,
+    url: baseUrl,
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+  });
+  await emptyCdp.detach();
+  assert.equal(emptyCookie.success, true, "Chromium 必须接受无 Scope 用户 Session Cookie");
+  const emptyPageErrors = [];
+  const emptyScopeRequests = [];
+  emptyPage.on("pageerror", (error) => emptyPageErrors.push(error.message));
+  emptyPage.on("request", (request) => {
+    const url = new URL(request.url());
+    if (request.method() === "GET"
+      && /^\/api\/(teams|projects)\/[^/]+\/analytics\/(time|workload|progress)$/.test(url.pathname)) {
+      emptyScopeRequests.push(url.pathname);
+    }
+  });
+  const emptyPersonalPromise = emptyPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/analytics/personal"
+      && response.request().method() === "GET");
+  const emptyTimePromise = emptyPage.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/analytics/personal/time"
+      && url.searchParams.get("days") === "30"
+      && url.searchParams.get("granularity") === "day";
+  });
+  const emptyTeamsPromise = emptyPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/teams");
+  const emptyProjectsPromise = emptyPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/projects");
+  const emptyPageResponse = await emptyPage.goto(new URL("/reports", baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(emptyPageResponse?.status(), 200, "无 Scope 用户也应能打开个人报表页");
+  const [emptyPersonalResponse, emptyTimeResponse, emptyTeamsResponse, emptyProjectsResponse] =
+    await Promise.all([emptyPersonalPromise, emptyTimePromise, emptyTeamsPromise, emptyProjectsPromise]);
+  for (const response of [emptyPersonalResponse, emptyTimeResponse, emptyTeamsResponse, emptyProjectsResponse]) {
+    assert.equal(response.status(), 200, "无 Scope 用户的个人统计和 Scope 列表请求必须成功");
+  }
+  const [emptyPersonalBody, emptyTimeBody, emptyTeamsBody, emptyProjectsBody] = await Promise.all([
+    emptyPersonalResponse.json(), emptyTimeResponse.json(), emptyTeamsResponse.json(), emptyProjectsResponse.json(),
+  ]);
+  assert.equal(emptyPersonalBody.ok, true);
+  assert.equal(emptyPersonalBody.summary.total_task_count, 0);
+  assert.equal(emptyTimeBody.ok, true);
+  assert.equal(emptyTimeBody.window.span_days, 30);
+  assert.deepEqual(emptyTeamsBody.teams, [], "无 Team Scope 用户不得看到团队");
+  assert.deepEqual(emptyProjectsBody.projects, [], "无 Project Scope 用户不得看到项目");
+  await emptyPage.getByText("当前账号没有可访问的团队。").waitFor({ state: "visible" });
+  await emptyPage.getByText("当前账号没有可访问的项目。").waitFor({ state: "visible" });
+  await emptyPage.getByText("个人状态与时间统计、团队工作量和项目进度已更新。").waitFor({ state: "visible" });
+  assert.deepEqual(emptyScopeRequests, [], "无 Scope 用户不得触发任何团队/项目统计请求");
+  assert.deepEqual(emptyPageErrors, [], "无 Scope 用户统计页面不应产生未处理异常");
+  await emptyContext.close();
+
+  console.log("Personal/team/project time analytics scope and empty-state browser smoke passed.");
 } finally {
   await browser.close();
 }
