@@ -227,3 +227,10 @@ Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/action
 
 - Product Worker [#51931656713](https://github.com/yitao2/tasks-manager/actions/runs/51931656713) 对产品/测试 SHA `f79a5cf3b3c24b6449ed99843090a4d72e59e368` 全量成功（46/47 success、0 failure、1 skipped 为 cargo-audit 工具缓存命中）。
 - 本次完整复验再次通过真实 Age + Wrangler 本地 D1 多表关系数据加密备份/独立恢复、Topcoat artifact、SSR/Chromium、fresh migrations/ledger；不改变生产 D1、外部异地介质、Time Travel、生产恢复与 RPO/RTO 的未验收状态。
+
+
+## 2026-12-26 Product Worker #51939514837 完整灾备验收结论
+
+- Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。此前本节中“整轮仍在执行”的记录已由本节最终结果覆盖。
+- 完整日志确认：真实 Age 加密/解密、Wrangler 本地 D1 导出与独立 store 恢复通过；源库与恢复库 SQLite `integrity_check` 均为 `ok`、`foreign_key_check` 均为空，15 类业务表快照一致；独立恢复演练、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migrations/ledger 通过。
+- 该证据只关闭本地恢复完整性与本地恢复可重复性子项。生产 D1 Time Travel、外部异地存储介质、生产恢复演练、真实 RPO/RTO、远程 D1 查询和部署仍未执行，需单独授权；不得据此声称生产灾备已验收。
