@@ -61,24 +61,22 @@ WITH visible_tasks AS (
       )
 ),
 prior_events AS (
-    SELECT
-        event.id,
-        event.task_id,
-        event.event_type,
-        event.created_at,
-        ROW_NUMBER() OVER (
-            PARTITION BY event.task_id
-            ORDER BY event.created_at DESC, event.id DESC
-        ) AS event_rank
-    FROM task_events event
-    JOIN visible_tasks visible ON visible.id = event.task_id
-    WHERE event.event_type IN ('task.blocked', 'task.unblocked')
-      AND event.created_at < ?2
+    SELECT event.id, event.task_id, event.event_type, event.created_at
+    FROM visible_tasks visible
+    JOIN task_events event ON event.id = (
+        SELECT candidate.id
+        FROM task_events candidate INDEXED BY idx_task_events_task_created_id
+        WHERE candidate.task_id = visible.id
+          AND candidate.event_type IN ('task.blocked', 'task.unblocked')
+          AND candidate.created_at < ?2
+        ORDER BY candidate.created_at DESC, candidate.id DESC
+        LIMIT 1
+    )
 ),
 selected_events AS (
     SELECT id, task_id, 'task.blocked' AS event_type, ?2 AS created_at
     FROM prior_events
-    WHERE event_rank = 1 AND event_type = 'task.blocked'
+    WHERE event_type = 'task.blocked'
 
     UNION ALL
 
