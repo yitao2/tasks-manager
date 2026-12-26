@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 2026-12-26 Product Worker #51931656713、#51932910376、#51933737120 均全量成功，覆盖统计窗口/Scope/CSV 拒绝、管理员账号创建 KDF fail-closed 浏览器旅程等。Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功（46/47 success、0 failure、1 cache-hit skipped），并通过真实 Age + Wrangler 本地 D1 备份恢复、源/恢复库 SQLite 完整性和外键检查、15 类关系快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migration ledger。Session 签发竞态 SQL 回归已由 Product Core #51947534636 通过；统计 CSV/JSON 汇总一致性浏览器断言已由 Product Worker #51947711299 完整通过。百分比两位小数容差修订已由 Product Worker #51948408552 完整通过（46/47 success、0 failure、1 cache-hit skipped）。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
+> 当前验收基线：Product Core #51969076044、Product Worker #51969079038 与 Auth Benchmark #51969081825 已对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 通过；PBKDF2 Web Crypto 本地 Worker Runtime 固定向量逐字节比较通过。此前账号归档 Chromium #51916148729、统计 CSV/JSON 一致性 #51948408552、登录限流 D1 Batch 故障注入 #51950036349、PBKDF2 格式解析及 `/setup` 匿名页 #51952667299、管理员角色/Team 表单 #51954507518、OriginPolicy 默认例外认证/RBAC #51956259000 均已通过。Age + Wrangler 本地 D1 恢复、SQLite 完整性/外键检查和 15 类关系快照由 #51939514837 通过。上述均为本地隔离环境证据。真实 Workers Free KDF 测量/审批、真实登录、远程 D1、生产 Time Travel、外部异地介质、生产部署和员工 UAT 仍未完成；Session 签发失败后的 Cookie 清理也没有真实 Worker Runtime 故障注入证据。本文仍是未经过生产部署或真实员工事故演练的验收草稿；当前状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。
 
 ## 1. 适用范围与安全原则
 
