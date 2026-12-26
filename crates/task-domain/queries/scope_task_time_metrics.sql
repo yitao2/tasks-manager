@@ -94,7 +94,7 @@ WITH authorized_scope AS (
       )
 ),
 visible_tasks AS (
-    SELECT task.id, task.status, task.due_date, task.original_due_date
+    SELECT task.id, task.status, task.due_date, task.original_due_date, task.updated_at
     FROM tasks task
     WHERE task.archived_at IS NULL
       AND EXISTS (
@@ -181,5 +181,9 @@ SELECT
         WHEN due_date IS NOT NULL
          AND status NOT IN ('done', 'cancelled')
          AND CAST(julianday(?4) - julianday(due_date) AS INTEGER) >= 31
-        THEN 1 ELSE 0 END), 0) AS overdue_31_plus_days_count
+        THEN 1 ELSE 0 END), 0) AS overdue_31_plus_days_count,
+    COALESCE(SUM(CASE
+        WHEN status NOT IN ('done', 'cancelled')
+         AND updated_at < CAST(?7 AS INTEGER) - 604800000
+        THEN 1 ELSE 0 END), 0) AS stale_task_count
 FROM visible_tasks;
