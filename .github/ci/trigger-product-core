@@ -86,3 +86,5 @@ analytics-blocker-reason-plan-assertion: accept SQLite's covering-index plan wor
 
 analytics-lifecycle-partial-index: apply migration 0025 and verify metrics/trends use the partial created/completed event index; rerun three-scale query benchmark
 source: bb98ab0f67e69ebce723c4c0e04e67f43422095c
+
+analytics-partial-index-predicate: explicitly constrain metrics period events to indexed create/complete event types so SQLite and D1 can use the partial index
