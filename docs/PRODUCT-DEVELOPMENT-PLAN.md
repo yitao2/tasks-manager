@@ -19,14 +19,14 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`cf37a8df381f7986185e4cb5bf8af02a831381c3`。
+- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`a2af47dc700f90fae43814980c8a326311f4251a`。
 - **通知生命周期：** 修复 `d9d94b5` 已由 Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量通过；自主创建事件本身不生成通知，后续其他操作者触发的四个生命周期事件正确生成四条通知。
 - **最新统计开发：** 新增未来 3 个上海自然日内到期任务数、逾期龄 1–3/4–7/8–14/15–30/31+ 天分布、超过 7×24 小时未更新任务数；个人/团队/项目 JSON、CSV 与 `/reports` UI 已接线。完成/取消/归档任务不计入逾期和临近截止分布；陈旧任务使用 UTC 毫秒差值。
 - **查询计划优化：** 首轮 EXPLAIN 暴露时间统计事件查询全表扫描，已新增 migration `0024_task_event_analytics_range_idx.sql`，建立 `idx_task_events_created_task_type(created_at, task_id, event_type)`；时间范围 metrics/trends SQL 使用新索引，阻塞事件区间查询继续使用 `idx_task_events_task_created`。
 - **最新 Core：** Product Core Run [#51874368551](https://github.com/yitao2/tasks-manager/actions/runs/51874368551) success：Rustfmt、Rust workspace tests（含 3 项阻塞时长配对异常单测）、Clippy、cargo-audit、76 项 Python/SQLite 测试、风险统计固定时钟边界、Team/Project Scope 和八条 EXPLAIN 索引回归均通过。前序测试夹具 FK 与 Rustfmt 问题已修复，不再是开放问题。
-- **最新 Worker：** Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 正在验证统计查询 `db.batch()` 与 D1ResultMeta 遥测；本轮把个人/Team/Project 的 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一次 D1 batch，减少请求往返并共享批次读取。`wrangler.jsonc` 启用 Workers Logs 10% head sampling。
-- **统计已接入基线：** Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、按时完成样本/比例、累计阻塞时长、逾期龄、临近截止和陈旧任务；Team/Project Scope 在 SQL 内重新校验。当前新加风险统计仍待精确 SHA CI 最终结论。
-- **阻塞原因新增：** 当前阻塞任务按最新 task_updates.blocker 聚合，空值归类为“未填写”，最多返回前 10 个原因；个人/团队/项目 JSON、CSV 和报表 UI 已接线，SQL 使用既有 `idx_task_updates_task_created_id`，跨 Scope 仍在 SQL 层重新校验。Core 测试通过，Worker 浏览器验收待结束。
+- **最新 Worker：** Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) success：统计查询 `db.batch()` 与 D1ResultMeta 遥测、完整 D1 migrations、SSR/Chromium、CSV、备份恢复、账号/权限/Session 专项全部通过。个人/Team/Project 的 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一次 D1 batch。`wrangler.jsonc` 启用 Workers Logs 10% head sampling。最新事件配对增强 Worker Run [#51877525778](https://github.com/yitao2/tasks-manager/actions/runs/51877525778) 已触发，等待新断言验收。
+- **统计已接入基线：** Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、按时完成样本/比例、累计阻塞时长、逾期龄、临近截止和陈旧任务；Team/Project Scope 在 SQL 内重新校验。风险统计、阻塞原因与阻塞龄的 Core/Worker 既有实现已通过 #51874368551 / #51875602489；本轮仅新增真实 blocked→unblocked 配对断言待新 Worker Run 验证。
+- **阻塞原因新增：** 当前阻塞任务按最新 task_updates.blocker 聚合，空值归类为“未填写”，最多返回前 10 个原因；个人/团队/项目 JSON、CSV 和报表 UI 已接线，SQL 使用既有 `idx_task_updates_task_created_id`，跨 Scope 仍在 SQL 层重新校验。Core 与 Worker 端到端验收通过（#51874368551 / #51875602489）。
 - **阻塞龄新增：** 当前阻塞任务按最近一次 task.blocked/task.unblocked 事件计算不足 1 天、1–3、4–7、8–14、15 天及以上分布；task.status 与末态事件不一致、缺失末态事件单独计数。统计不受所选历史窗口裁切，固定时钟测试和最新事件索引回归已加入当前 Core/Worker run。
 - **M3 剩余：** 历史事件写入链路配对异常的完整集成矩阵；真实规模 D1 rows_read/SQL duration/p95/并发队列预算。已建立 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md`，明确 Free 计划限额和三档合成数据集；尚未声称 100 用户容量通过。
 - **D1 Free 容量与观测：** 已建立 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md`，确认免费额度和单线程约束；统计 API 记录 duration/rows_read/rows_written，当前正在验证批次执行和日志元数据。
