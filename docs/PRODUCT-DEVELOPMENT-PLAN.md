@@ -19,8 +19,7 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **产品主线：** 唯一交付主线为 `main`。当前 HEAD：`e113b770345fd4efa3f345ee8db3641ffeeef9c4`；该 SHA 相对产品/测试验收 SHA `91941355ba8bed7dab7f29f1982e17d449c9aa91` 仅更新管理员/员工手册说明。Product Worker #51929219261 正在验收精确产品/测试 SHA `91941355`，当前已通过 Rustfmt、Wasm build、Clippy、原生单测和依赖审计前置步骤，正在构建 Topcoat Worker artifact；尚未完成 SSR/Chromium 与全量 D1 smoke。上一完整 Worker 验收 SHA `e9cacb6d6d3ec15beb86d7ec1ace9af290979711` 的 #51927043595 为 47/47 success。当前待验收覆盖统计 CSV 越权拒绝不写审计、双向部分失败降级及项目异常空数据状态。
-- **统计业务口径：** Asia/Shanghai、上海自然日、周一起始、默认 30 天、7/30/90 快捷、365 天最大跨度、左闭右开区间保持冻结。个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、首次/重复完成、按时完成、阻塞时长、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。
+- **产品主线：** 唯一交付主线为 `main`。当前 HEAD：`f79a5cf3b3c24b6449ed99843090a4d72e59e368`。上一轮 Product Worker #51929219261 对产品/测试 SHA `91941355ba8bed7dab7f29f1982e17d449c9aa91` 失败于新增项目空状态 Chromium 注入夹具：测试错误假设 API 返回 `body.result.summary`，而正式 API 契约为顶层 `body.summary`；日志未显示统计业务断言失败。已按真实契约修正夹具，当前 HEAD 的新 Worker 验收待 GitHub Actions 建立。不得将失败 Run 计为通过。当前待验收仍包括 CSV 越权拒绝不写审计、统计双向部分失败降级及项目异常空数据状态。nghai、上海自然日、周一起始、默认 30 天、7/30/90 快捷、365 天最大跨度、左闭右开区间保持冻结。个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、首次/重复完成、按时完成、阻塞时长、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。
 - **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
 - **任务列表索引：** migration 0028 新增 `idx_tasks_active_updated_id`，覆盖未归档任务的全局 `updated_at DESC, id DESC` 排序。EXPLAIN 回归确认使用该索引且不再建立临时排序。
 - **Core 最新验收：** Product Core Run [#51901782291](https://github.com/yitao2/tasks-manager/actions/runs/51901782291) success：Rustfmt、workspace tests、Clippy、cargo-audit、task-list 执行计划回归、migration 0028 相关 schema/SQL、30 天压力、365 天历史跨度及 dense/sparse task-list benchmark 全部通过。
