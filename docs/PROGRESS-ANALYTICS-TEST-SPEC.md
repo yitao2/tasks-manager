@@ -166,7 +166,7 @@ Worker 本地 D1 smoke 现在通过真实 API 请求执行以下序列，并在 
 - Worker 浏览器 smoke 检查个人/团队/项目 JSON 响应、CSV blocked_reason 行和个人报表阻塞原因表格。
 
 
-## 2026-12-26 当前阻塞龄分布测试设计（待实现）
+## 2026-12-26 当前阻塞龄分布测试（已实现，等待当前 SHA CI）
 
 - 固定 now_ms，验证不足 1 天、恰好 1 天、3 天、4 天、7 天、8 天、14 天、15 天边界。
 - 验证按任务最后一条 task.blocked/task.unblocked 事件判定当前阻塞状态，按 (created_at,id) 确定同毫秒顺序。
