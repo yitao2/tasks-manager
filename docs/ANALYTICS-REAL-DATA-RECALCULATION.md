@@ -14,7 +14,7 @@
 
 ## 2. 最小数据集
 
-每个文件 UTF-8 CSV，第一行为列名。除下列字段外不要增加 PII 或业务文本字段。
+每个文件 UTF-8 CSV，第一行为列名。除下列字段外不要增加 PII 或业务文本字段。运行 `python3 scripts/validate_analytics_sample.py <sample-directory>` 可检查严格列名、伪名格式、UTC 时间戳、枚举、引用完整性和可选通知/审计关系；验证器不输出任何行值。
 
 ### 2.1 `users.csv`
 

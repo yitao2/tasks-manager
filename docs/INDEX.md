@@ -94,3 +94,9 @@ python3 scripts/check-docs.py
 - 复算协议：`docs/ANALYTICS-REAL-DATA-RECALCULATION.md`。
 - 仅接受经批准的匿名化样本；不导出姓名、邮箱、任务正文、密码哈希、Session Token 或 Secret。
 - 真实数据复算与远程 D1/生产容量验收是两项独立工作；不得将合成 fixture 结果冒充真实业务结论。
+
+
+## 真实统计样本校验
+
+- 样本字段与复算规则：`docs/ANALYTICS-REAL-DATA-RECALCULATION.md`。
+- 匿名样本目录可用 `python3 scripts/validate_analytics_sample.py <sample-directory>` 做严格列名、伪名、UTC 时间戳、枚举和关联完整性校验；不输出样本行值。
