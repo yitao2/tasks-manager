@@ -2069,3 +2069,9 @@ Commit message：
 - 修复 Team workload 失败提前 continue 导致成功的 Team time 被隐藏的问题；修复 Project progress 失败/空 summary 提前 continue 导致成功的 Project time 被隐藏的问题。
 - 两个查询结果现独立渲染，分别保留成功数据与显示失败提示；不因同一 Scope 内单项服务故障丢弃另一项成功结果。
 - Chromium 故障注入已覆盖两个方向：Team time 503 时保留成员工作量；Team workload + Project progress 503 时仍展示 Team/Project 时间统计。等待当前 main SHA Product Worker 全量验收。
+
+## 2026-12-26 统计异常空数据状态回归（待验收）
+
+- 新增 Chromium 项目统计空状态注入：基础项目 progress API 返回 HTTP 200，但 result.summary=null。
+- 断言项目显示明确空状态、项目时间统计仍展示，且页面全局状态保持成功；该结果不得计为统计服务失败。
+- 与双向 HTTP 503 故障注入一并等待 Product Worker 全量验收。
