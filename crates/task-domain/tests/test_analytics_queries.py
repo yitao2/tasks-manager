@@ -139,7 +139,29 @@ class AnalyticsQueryTests(unittest.TestCase):
         )
         self.assertEqual(self.query("team_member_workload.sql", (4, 10, None)).fetchall(), [])
 
+    def _insert_risk_tasks(self):
+        rows = [
+            (6, "A-6", "临近截止", "2026-12-27"),
+            (7, "A-7", "逾期四天", "2026-12-21"),
+            (8, "A-8", "逾期七天", "2026-12-18"),
+            (9, "A-9", "逾期八天", "2026-12-17"),
+            (10, "A-10", "逾期十五天", "2026-12-10"),
+            (11, "A-11", "逾期三十一天", "2026-11-24"),
+        ]
+        self.db.executemany(
+            """
+            INSERT INTO tasks (
+                id, task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, estimate_minutes,
+                requires_review, version, created_at, updated_at, due_date, original_due_date
+            ) VALUES (?, ?, ?, 10, 100, 2, 3, 'manager_assigned', 'in_progress',
+                'normal', 20, 30, 0, 1, 100, 100, ?, ?)
+            """,
+            [(task_id, task_no, title, due_date, due_date) for task_id, task_no, title, due_date in rows],
+        )
+
     def test_personal_time_metrics_use_business_date_and_visible_task_scope(self):
+        self._insert_risk_tasks()
         start = 1_795_622_400_000
         end = 1_798_214_400_000
         deadline_exclusive = 1_798_128_000_000
@@ -162,7 +184,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "personal_task_time_metrics.sql",
             (3, "2026-12-25", start, end),
         ).fetchone()
-        self.assertEqual(row, (1, 2, 2, 1, 2, 1))
+        self.assertEqual(row, (6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1))
 
     def test_personal_blocked_events_clip_intervals_to_the_selected_window(self):
         start = 1_795_622_400_000
@@ -211,6 +233,7 @@ class AnalyticsQueryTests(unittest.TestCase):
         )
 
     def test_team_time_metrics_include_all_team_tasks_and_enforce_team_scope(self):
+        self._insert_risk_tasks()
         start = 1_795_622_400_000
         end = 1_798_214_400_000
         deadline_exclusive = 1_798_128_000_000
@@ -220,15 +243,16 @@ class AnalyticsQueryTests(unittest.TestCase):
             "scope_task_time_metrics.sql",
             (2, "team", 10, "2026-12-25", start, end),
         ).fetchone()
-        self.assertEqual(row, (1, 1, 2, 2, 1, 2, 1))
+        self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1))
 
         denied = self.query(
             "scope_task_time_metrics.sql",
             (4, "team", 10, "2026-12-25", start, end),
         ).fetchone()
-        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0))
+        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     def test_project_time_metrics_require_project_membership_or_team_scope_grant(self):
+        self._insert_risk_tasks()
         start = 1_795_622_400_000
         end = 1_798_214_400_000
         deadline_exclusive = 1_798_128_000_000
