@@ -126,3 +126,6 @@ source: 9fbb2c6ab0f6cb4d43e107d7544ceed4a21b107f
 
 analytics-selective-scope-balanced-fixtures: distribute blocked/done states across both 80% and 20% task scopes in benchmark data
 source: dbb3d059c256f72cfd7f3e1b194fc752daef451e
+
+analytics-blocked-interval-projection-migration: validate migration 0027 historical backfill guard, trigger-maintained blocked intervals, overlap-only personal/team/project queries and three-scale selective-scope benchmark; run full Worker D1/SSR/mixed-load smoke
+source: c52e013345a86973d12e82bf24dbbe702be184c6
