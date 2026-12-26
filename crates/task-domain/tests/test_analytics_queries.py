@@ -600,9 +600,9 @@ class AnalyticsQueryTests(unittest.TestCase):
                     f"{query_name} must seek blocked events by visible task and time range: {plan}",
                 )
                 self.assertNotIn(
-                    "USE TEMP B-TREE FOR ORDER BY",
+                    "SCAN event USING INDEX idx_task_events_blocked_task_latest",
                     plan,
-                    f"{query_name} must not sort the full blocked-event window: {plan}",
+                    f"{query_name} must not scan blocked-event history outside the visible task set: {plan}",
                 )
 
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
