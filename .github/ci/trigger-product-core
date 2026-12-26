@@ -83,3 +83,6 @@ analytics-latest-event-seek-fix: remove obsolete window rank predicates after co
 analytics-blocker-query-cte-fix: validate blocked-reason query CTE syntax after latest-update index-seek rewrite; full Core and capacity benchmark
 
 analytics-blocker-reason-plan-assertion: accept SQLite's covering-index plan wording while requiring indexed per-task lookup and forbidding full historical scan
+
+analytics-lifecycle-partial-index: apply migration 0025 and verify metrics/trends use the partial created/completed event index; rerun three-scale query benchmark
+source: bb98ab0f67e69ebce723c4c0e04e67f43422095c
