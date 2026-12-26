@@ -56,3 +56,6 @@ source: 72b0c8db7275a42fed1b461f69df5bebb2bee3bc
 
 analytics-blocked-age: verify current blocked-age buckets, status/event mismatch counter, fixed-clock SQL boundaries, latest-event index, JSON/CSV/20-card Chromium report
 source: 95c72348a7f5bd47f8dc52fabe40822804b9086a
+
+analytics-blocked-age-fixture-fix: include risk-task fixtures in blocked-age test and rerun domain event-pair unit tests, SQL boundary/Scope/EXPLAIN suite
+source: 012935cd8427c60c3e02d71717437429340987da
