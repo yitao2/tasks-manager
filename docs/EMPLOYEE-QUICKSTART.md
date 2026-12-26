@@ -2,9 +2,9 @@
 
 > 状态：内部验收草稿，**不是已发布的员工操作手册**。
 > 目标读者：普通成员、任务负责人、协作人员。
-> 编写日期：2026-12-25。
+> 状态校准日期：2026-12-27。
 >
-> 当前验收基线和 Worker CI 进度以 `docs/EXECUTION-PLAN.md` 为准。Product Core #51969076044、Product Worker #51969079038 和 Auth Benchmark #51969081825 已对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 通过；本地 PBKDF2 Web Crypto 固定向量已通过，但生产 KDF 测量/审批未完成，`WorkerKdfGate` 仍 fail closed，真实凭据发放、员工登录与生产访问尚不可用。本文仅用于本地测试和 UAT 准备；正式开放前还需补充内部访问地址、支持联系人、真实页面截图和试用反馈，并完成真实员工试用。
+> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，团队/项目生命周期与管理权限边界的 Chromium 自动化旅程通过；该证据来自本地隔离 D1 和合成身份，不是员工 UAT。生产 KDF 测量/审批未完成，`WorkerKdfGate` 仍 fail closed，真实凭据发放、员工登录与生产访问尚不可用。本文仅用于本地测试和 UAT 准备；正式开放前还需补充内部访问地址、支持联系人、真实页面截图和试用反馈，并完成真实员工试用。
 
 ## 1. 系统用途
 
