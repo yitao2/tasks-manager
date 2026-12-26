@@ -1837,3 +1837,12 @@ Commit message：
 - 个人/Team/Project 统计 API 已把 metrics、trend、blocked reasons、blocked events 四条只读语句合并为一个 `db.batch()`，每个统计请求的 D1 invocation query 从 4 次降为 1 次，并按 statement 顺序逐条解析与记录 meta；Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 正在验收。
 - 计划明确要求按 endpoint 采集 D1 `meta.duration`、`meta.rows_read`、`meta.rows_written`，并使用 2k/50k/20k、10k/500k/100k、25k/1.5m/300k 三档任务/事件/更新数据集做容量验收。
 - 当前 EXPLAIN/索引回归已通过；三档合成负载和隔离 Cloudflare D1 的 rows_read、p95、并发队列测量仍待执行。未测量前不宣称 100 用户容量通过。
+
+
+## 2026-12-26 持续执行记录：统计 D1 Batch 全量通过与真实事件配对增强
+
+- Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 已全量 success。通过项包括 Rustfmt、正式 Worker Wasm build、Clippy、原生 Worker 单测、Rust/npm 依赖审计、完整 D1 migrations/ledger、备份加密校验与真实/隔离恢复、Topcoat SSR、Chromium smoke、任务/账号/权限/Session/统计专项和 CSV 验收。
+- 统计 API 四条只读查询（metrics、trends、blocked reasons、blocked events）已合并为一个 D1 `batch()`；每条结果仍独立读取 `D1ResultMeta`，日志仅含 query key、duration、rows_read、rows_written，不记录用户/Scope ID 或参数。
+- 复核真实业务写入路径：协作者通过 `/api/tasks/status` 将任务转为 `blocked`，主管再通过同一真实 Worker API 转为 `in_progress`；同一 task_id 的 `task.blocked` 与 `task.unblocked` 已存在于 D1 smoke 路径。当前补充严格断言：两事件计数各为 1，且按 `(created_at,id)` 顺序 unblocked 晚于 blocked。
+- 新增事件配对断言代码：`f7ff137d4f686c42406bf7ad13c7899e3c32a63f`；Product Worker Run [#51877525778](https://github.com/yitao2/tasks-manager/actions/runs/51877525778) 正在验收，成功后关闭该集成测试项。
+- D1 容量仍按 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md` 三档数据集执行。Core EXPLAIN/索引回归已通过；SQLite 本地合成数据耗时只能作为基线，Cloudflare D1 `rows_read`/`duration`/并发队列仍需隔离远程 D1 证据，不能以本地结果代替。
