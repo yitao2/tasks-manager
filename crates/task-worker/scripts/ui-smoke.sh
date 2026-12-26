@@ -58,6 +58,7 @@ bash -n "$0"
 node --check "$(dirname "$0")/../src/assets/tasks.js"
 node --check "$(dirname "$0")/auth-http-security-smoke.mjs"
 node --check "$(dirname "$0")/auth-rate-limit-secret-fail-closed-smoke.mjs"
+node --check "$(dirname "$0")/auth-rate-limit-batch-fail-closed-smoke.mjs"
 
 # Dynamic API data must use safe DOM text nodes, not HTML or code execution sinks.
 source_js="$(dirname "$0")/../src/assets/tasks.js"
@@ -2307,8 +2308,49 @@ start_local_worker_with_env "$auth_rate_limit_short_env_file" "short Secret"
 node "$(dirname "$0")/auth-rate-limit-secret-fail-closed-smoke.mjs" "$base_url" short
 rate_limit_snapshot "$rate_limit_after_short"
 assert_rate_limit_snapshot_unchanged "$rate_limit_baseline" "$rate_limit_after_short"
+
+# 验证正式 D1 Batch：cleanup 或 source quota reservation 任一步失败，都必须 fail closed 且不留下部分状态。
+stop_wrangler
+cat > "$state_dir/rate-limit-seed.sql" <<'SQL'
+INSERT INTO auth_login_rate_limits
+  (dimension, key_digest, window_started_at, attempt_count, updated_at)
+VALUES ('account', zeroblob(32), 1, 1, 1);
+SQL
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/rate-limit-seed.sql" --yes
+cat > "$state_dir/rate-limit-reject-cleanup.sql" <<'SQL'
+CREATE TRIGGER reject_expired_rate_limit_cleanup
+BEFORE DELETE ON auth_login_rate_limits
+WHEN OLD.updated_at < 1000000000000
+BEGIN
+  SELECT RAISE(ABORT, 'injected rate-limit cleanup failure');
+END;
+SQL
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/rate-limit-reject-cleanup.sql" --yes
+rate_limit_snapshot "$state_dir/rate-limit-before-cleanup-failure.json"
+start_local_worker_with_env "$auth_smoke_env_file" "D1 Batch cleanup failure"
+node "$(dirname "$0")/auth-rate-limit-batch-fail-closed-smoke.mjs" "$base_url" cleanup
+rate_limit_snapshot "$state_dir/rate-limit-after-cleanup-failure.json"
+assert_rate_limit_snapshot_unchanged "$state_dir/rate-limit-before-cleanup-failure.json" "$state_dir/rate-limit-after-cleanup-failure.json"
+
+stop_wrangler
+cat > "$state_dir/rate-limit-reject-reservation.sql" <<'SQL'
+DROP TRIGGER reject_expired_rate_limit_cleanup;
+CREATE TRIGGER reject_source_rate_limit_reservation
+BEFORE INSERT ON auth_login_rate_limits
+WHEN NEW.dimension = 'source'
+BEGIN
+  SELECT RAISE(ABORT, 'injected source reservation failure');
+END;
+SQL
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/rate-limit-reject-reservation.sql" --yes
+rate_limit_snapshot "$state_dir/rate-limit-before-reservation-failure.json"
+start_local_worker_with_env "$auth_smoke_env_file" "D1 Batch reservation failure"
+node "$(dirname "$0")/auth-rate-limit-batch-fail-closed-smoke.mjs" "$base_url" reservation
+rate_limit_snapshot "$state_dir/rate-limit-after-reservation-failure.json"
+assert_rate_limit_snapshot_unchanged "$state_dir/rate-limit-before-reservation-failure.json" "$state_dir/rate-limit-after-reservation-failure.json"
+
 capture_d1_analytics_meta
 stop_wrangler
 python3 "$(dirname "$0")/summarize-d1-analytics-meta.py" "$analytics_meta_file"
 
-echo "Topcoat SSR, HMAC, trusted-source, account creation/reset/change KDF fail-closed, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
+echo "Topcoat SSR, HMAC, trusted-source, login rate-limit D1 Batch failure injection, account creation/reset/change KDF fail-closed, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
