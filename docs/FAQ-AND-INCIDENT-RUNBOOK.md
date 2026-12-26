@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 2026-12-26 Product Worker #51931656713（产品/测试 SHA `f79a5cf3b3c24b6449ed99843090a4d72e59e368`）与 #51932910376（账号创建 KDF fail-closed UI SHA `bf33e77f9e43b1dc843a72b4cfcc1983eb0e8263`）均全量成功（各 46/47 success、0 failure、1 cargo-audit 工具缓存命中 skipped）。覆盖账号归档与 KDF 门禁失败 UI、个人/团队/项目统计窗口与粒度联动、无 Scope 空状态与请求隔离、跨 Scope JSON/CSV 403 且拒绝导出不写审计、统计双向部分失败、真实 Age + Wrangler 本地 D1 多表关系恢复、20/50/100 用户混合负载和 28 项 migration/ledger。Worker #51933737120（SHA `00d95af8fd409b404dc8ec4b3fe74e415139d5d1`）已全量成功，KDF 提示文案等待断言稳定化复验通过（46/47 success、0 failure、1 cache-hit skipped）。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
+> 2026-12-26 Product Worker #51931656713、#51932910376、#51933737120 均全量成功，覆盖统计窗口/Scope/CSV 拒绝、管理员账号创建 KDF fail-closed 浏览器旅程等。Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功（46/47 success、0 failure、1 cache-hit skipped），并通过真实 Age + Wrangler 本地 D1 备份恢复、源/恢复库 SQLite 完整性和外键检查、15 类关系快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migration ledger。当前新增 Session 签发竞态 SQL 回归和统计 CSV/JSON 汇总一致性浏览器断言分别由 Product Core #51947534636、Product Worker #51947711299 验收中。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
 
 ## 1. 适用范围与安全原则
 
@@ -240,3 +240,10 @@
 - 统计 API 会输出 `d1_analytics` 结构化日志，字段包含 query key、duration_ms、rows_read、rows_written；使用 `wrangler tail` 或 Workers Logs 查询 `d1_analytics`，按 query key 找到高扫描/高耗时 SQL。日志不含用户 ID、Scope ID 或查询参数。
 - Workers Logs Free 每日 ingestion 额度为 0.5 GB，保留 7 天；`wrangler.jsonc` 已配置 `head_sampling_rate=0.1`。排查时若需更高采样率，只在隔离环境或短时窗口调整，避免长期把采样设为 1.0。
 - 达到项目预警阈值（70%/85%/95%）时按容量计划处置；不能只通过增加重试解决额度耗尽。
+
+
+## 2026-12-26 当前验收校准
+
+- Product Worker #51939514837 已完整成功（46/47 success、0 failure、1 cache-hit skipped）；本地灾备完整性、外键、关系快照、SSR/Chromium、账号/组织/Session D1 专项及 migration ledger 通过。
+- 新增 Session 签发竞态 SQL 回归与统计 CSV/JSON 汇总一致性浏览器断言已提交 main，分别等待 Product Core #51947534636、Product Worker #51947711299 最终结果。
+- 本地 CI 通过不等于生产可用；KDF、真实登录/凭据签发、生产 D1/Time Travel、外部异地备份、部署和员工 UAT 仍受安全与授权门禁约束。
