@@ -216,3 +216,8 @@
 - 检查发现 `docs/INDEX.md` 的本地开发命令代码块结束符多一个反引号，已修复并复验通过。该结果只覆盖文档结构与链接，不代表人工操作演练完成。
 
 - 最新 Product Worker #51948408552 已通过两位小数容差复验；CSV summary 与 JSON summary 在个人/团队/项目三个 Scope 的一致性自动验收关闭。真实公司业务数据人工复算仍为独立待办。
+
+
+## 2026-12-26 登录限流 D1 Batch 故障注入通过
+
+Product Worker #51950036349 完整通过：本地 Wrangler D1 对 cleanup DELETE 与 source reservation INSERT 分别注入失败，登录 API 均 fail closed 返回 503，不签发 Cookie、不回显凭据，完整限流摘要桶快照保持不变。该证据不代表远程/生产 D1。
