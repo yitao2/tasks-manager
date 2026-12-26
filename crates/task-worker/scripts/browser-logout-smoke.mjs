@@ -367,6 +367,13 @@ try {
     "归档后目录必须显示终态状态");
   assert.equal(await archiveTargetRow().getByRole("button", { name: "归档账号" }).count(), 0,
     "归档账号不得再次出现归档操作");
+  const archiveReplayResponse = await page.request.post(
+    new URL(`/api/admin/users/${archiveTargetId}/archive`, baseUrl).href,
+    { data: {} },
+  );
+  assert.equal(archiveReplayResponse.status(), 409,
+    "归档后的重复请求必须在仍有效的管理员 Session 下返回 409");
+  assert.equal((await archiveReplayResponse.json()).error, "archived_account_immutable");
 
   // 归档后，原目标 Session 必须立即失效；使用独立浏览器上下文避免管理员 Cookie 污染。
   const archiveTargetContext = await browser.newContext();
