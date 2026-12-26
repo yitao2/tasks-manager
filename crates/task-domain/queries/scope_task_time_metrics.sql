@@ -113,7 +113,32 @@ period_events AS (
     JOIN visible_tasks visible ON visible.id = event.task_id
     WHERE event.created_at >= ?5
       AND event.created_at < ?6
+),
+latest_block_events AS (
+    SELECT
+        event.task_id,
+        event.event_type,
+        event.created_at,
+        ROW_NUMBER() OVER (
+            PARTITION BY event.task_id
+            ORDER BY event.created_at DESC, event.id DESC
+        ) AS event_rank
+    FROM task_events event INDEXED BY idx_task_events_task_created_id
+    JOIN visible_tasks visible ON visible.id = event.task_id
+    WHERE event.event_type IN ('task.blocked', 'task.unblocked')
+      AND event.created_at <= ?7
+),
+current_blocked AS (
+    SELECT
+        latest.task_id,
+        CAST(?7 AS INTEGER) - latest.created_at AS blocked_age_ms
+    FROM latest_block_events latest
+    JOIN visible_tasks visible ON visible.id = latest.task_id
+    WHERE latest.event_rank = 1
+      AND latest.event_type = 'task.blocked'
+      AND visible.status = 'blocked'
 )
+
 SELECT
     (SELECT COUNT(*) FROM authorized_scope) AS scope_access_count,
     COALESCE(SUM(CASE
@@ -185,5 +210,19 @@ SELECT
     COALESCE(SUM(CASE
         WHEN status NOT IN ('done', 'cancelled')
          AND updated_at < CAST(?7 AS INTEGER) - 604800000
-        THEN 1 ELSE 0 END), 0) AS stale_task_count
+        THEN 1 ELSE 0 END), 0) AS stale_task_count,
+    COALESCE((SELECT COUNT(*) FROM current_blocked WHERE blocked_age_ms >= 0 AND blocked_age_ms < 86400000), 0) AS blocked_under_1_day_count,
+    COALESCE((SELECT COUNT(*) FROM current_blocked WHERE blocked_age_ms >= 86400000 AND blocked_age_ms < 345600000), 0) AS blocked_1_3_days_count,
+    COALESCE((SELECT COUNT(*) FROM current_blocked WHERE blocked_age_ms >= 345600000 AND blocked_age_ms < 691200000), 0) AS blocked_4_7_days_count,
+    COALESCE((SELECT COUNT(*) FROM current_blocked WHERE blocked_age_ms >= 691200000 AND blocked_age_ms < 1296000000), 0) AS blocked_8_14_days_count,
+    COALESCE((SELECT COUNT(*) FROM current_blocked WHERE blocked_age_ms >= 1296000000), 0) AS blocked_15_plus_days_count,
+    COALESCE((
+        SELECT COUNT(*)
+        FROM visible_tasks task
+        LEFT JOIN latest_block_events latest
+          ON latest.task_id = task.id AND latest.event_rank = 1
+        WHERE (task.status = 'blocked'
+               AND (latest.task_id IS NULL OR latest.event_type != 'task.blocked'))
+           OR (task.status != 'blocked' AND latest.event_type = 'task.blocked')
+    ), 0) AS blocked_state_event_mismatch_count
 FROM visible_tasks;
