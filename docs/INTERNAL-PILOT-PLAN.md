@@ -192,3 +192,11 @@
 - Product Worker Run [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 的步骤 21/46 已通过真实 Age + Wrangler 本地 D1 备份恢复往返；源库和恢复库分别执行 SQLite `integrity_check` 与 `foreign_key_check`，均满足 `ok` / 无违规记录，且 15 类业务表关系快照一致。
 - 新增检查由 Python 标准库 sqlite3 只读检查 Wrangler 本地 D1 SQLite 文件；未使用 Wrangler D1 SQL API 读取 PRAGMA 结果，因为该接口对 PRAGMA 返回空 results。
 - 整轮 Worker 的 SSR/Chromium、账号/组织/Session D1 专项和 migration ledger 尚待结束；本记录仅关闭本地恢复完整性子项，不代表生产 Time Travel、异地密文或远程恢复已完成。
+
+
+## 2026-12-26 Product Worker #51939514837 验收矩阵更新
+
+- **本地隔离环境已通过：** Product Worker #51939514837（SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34`）46/47 success、0 failure、1 cache-hit skipped；覆盖 Worker artifact、SSR/Chromium、账号/组织/Session D1 专项、28 项 migrations/ledger，以及真实 Age + Wrangler 本地 D1 备份恢复。
+- **灾备恢复校验已通过：** 源库/恢复库 SQLite integrity_check 均为 `ok`，foreign_key_check 均无违规，15 类业务表关系快照一致。
+- **不得误标为完成：** 真实 KDF 与登录/凭据签发、生产 D1 容量、生产 Time Travel、外部异地密文介质、生产恢复演练、真实员工账号和员工 UAT 仍未开始/未获授权。合成 Session 浏览器测试不能替代真实员工旅程。
+- **后续执行：** 继续完成管理员/员工手册与验收矩阵逐项映射、离线恢复证据和业务一致性核对；远程/生产步骤保持单次授权门禁。
