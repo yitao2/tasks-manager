@@ -1879,4 +1879,4 @@ Commit message：
 - 已将最新 blocked/unblocked 与最新 task_updates 查询改为 per-task 复合索引点查，移除 ROW_NUMBER 对全历史记录排序；Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success，证明查询结果、Scope 隔离、索引计划和三档 benchmark 均通过。
 - 新增 migration 0025：创建/首次完成/重复完成事件部分索引；新增 migration 0026：blocked/unblocked 时间范围索引与 per-task latest 部分索引。优化后压力规模最慢 P95：metrics 239.1 ms、trends 91.05 ms、blocked reasons 5.67 ms、blocked events 353.48 ms。
 - 优化结果只属于本地 SQLite/CI runner 基线，不是 Cloudflare D1 rows_read/duration/CPU 证据。压力规模 blocked-events 仍返回大量事件行，继续评估 SQL 端聚合或 interval projection，降低单次报表的 D1 读取与 Worker 内存开销。
-- Product Worker Run [#51889128946](https://github.com/yitao2/tasks-manager/actions/runs/51889128946) 正在验收 migration 0025/0026、Wasm、D1、SSR/Chromium 与 API/CSV；最终 Worker 结论待该 Run 完成后补记。
+- Product Worker Run [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) 正在验收 migration 0025/0026、Wasm、D1、SSR/Chromium 与 API/CSV；最终 Worker 结论待该 Run 完成后补记。
