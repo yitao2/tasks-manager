@@ -4,6 +4,7 @@
 > 日期：2026-12-17
 > 状态：账号规则已冻结；账号终态归档（BLK-035 方案 A）已于 2026-12-25 确认，自动化测试与 Worker/UI 验收持续补齐
 > 依据：`docs/ACCOUNT-MANAGEMENT-DESIGN.md`
+> 当前证据（2026-12-27）：Product Core #51981103018 success，覆盖 manager→supervisor→leader→member 逐级创建、禁止跳级、manager_id 防伪造和 D1 Batch 审计失败整体回滚；Product Worker #51954507518 通过管理员创建表单角色/团队必填矩阵，#51919367186/#51920376856 通过管理员与团队管理者账号创建 KDF fail-closed HTTP/D1 验收。真实创建成功/初始凭据发放仍受 WorkerKdfGate 阻断。
 
 ## 1. 测试约束
 
