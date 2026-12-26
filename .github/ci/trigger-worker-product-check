@@ -135,3 +135,6 @@ analytics-blocked-index-test-sync: rerun Worker acceptance against the final blo
 
 capacity-temporal-report-load: include authenticated personal 30-day temporal analytics batch (metrics/trends/blocked reasons/blocked events) in 20/50/100-user × 5 read-only API × 3-round load profile
 source: c7328e9971821bac0014c7bc396f80170fe413d9
+
+analytics-blocked-interval-sql-aggregation: verify D1 aggregate DTO parsing, malformed event fail-closed behavior, Wasm build, local D1, SSR/Chromium and analytics API/CSV smoke
+source: a8cc0059817dffb6b06c958eb3932c6fbac45ce6
