@@ -2075,3 +2075,8 @@ Commit message：
 - 新增 Chromium 项目统计空状态注入：基础项目 progress API 返回 HTTP 200，但 result.summary=null。
 - 断言项目显示明确空状态、项目时间统计仍展示，且页面全局状态保持成功；该结果不得计为统计服务失败。
 - 与双向 HTTP 503 故障注入一并等待 Product Worker 全量验收。
+
+## 2026-12-26 项目空统计浏览器夹具修正
+
+- Product Worker #51929219261 的新增空状态注入测试因读取错误响应字段失败；根据 `ProjectProgressResponse` 真实 JSON 结构，修正为顶层 `summary`。
+- 修正后需重新运行完整 Worker：Rust/wasm、备份恢复、SSR、Chromium、D1 与 migrations，不引用旧 SHA 的失败结果。
