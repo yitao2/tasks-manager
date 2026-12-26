@@ -34,6 +34,14 @@
   5. 每次产品代码变更后运行对应 Rustfmt/Core/Worker 全量检查；每项功能的测试状态同步进入开发计划和验收台账。
 - **独立授权门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发测量及算法审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量）、BLK-031（生产 Time Travel/异地备份/恢复）、生产部署/公网开放和员工 UAT 均不得自动执行。需要用户对明确目标、环境和动作进行单次授权；在此之前继续完成所有不依赖授权的本地工作。
 
+### 2026-12-27 组织资源生命周期最新浏览器验收（Product Worker #51987697197）
+
+- Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；Job `check` 全部必需步骤成功，唯一 skipped 是 cargo-audit 安装步骤命中工具缓存，后续 Rust 依赖审计实际执行并通过。
+- 新增组织资源生命周期 Chromium 旅程断言通过：管理员创建 Team 并指定初始经理；团队经理编辑授权 Team 与 Project；团队经理不能创建/归档 Team；团队经理创建、编辑、归档、筛选和恢复授权 Project；归档 Project 目录跨 Team Scope 隔离；Team 归档级联子 Project；Team 恢复必须指定新经理且不恢复子 Project；团队经理可恢复授权 Team 内 Project；Project 恢复不复活旧成员或 Scope 角色。
+- 同轮通过 Rustfmt、Worker Wasm build/Clippy、原生 Worker adapter tests、Rust/npm 依赖审计、Age + Wrangler local D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、账号/Session/组织 D1 专项、fresh migrations 和 ledger。文档静态校验亦通过。
+- 该证据只关闭本地隔离 D1/合成身份下的组织资源生命周期自动化验收，不代表远程 D1、生产部署或员工 UAT。
+- 当前仍需推进：M5 管理员/员工/事故手册逐项可复现性审查；真实 Worker HTTP Session 签发失败 Cookie 清理故障注入（不得绕过 KDF Gate）；真实业务样本人工复算（需获批匿名样本及第二复核人）。生产 KDF/真实认证、远程 D1、生产灾备、部署和 UAT 仍受独立授权门禁限制。
+
 ## 1. 产品目标与交付边界
 
 ### 1.1 第一版目标
