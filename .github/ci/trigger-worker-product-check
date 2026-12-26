@@ -250,3 +250,6 @@ source: this-main-commit
 
 docs-static-check: validate core manual/spec links and fenced Markdown code blocks
 source: this-main-commit
+
+session-cookie-cleanup: verify Topcoat start/stop removes an unpersisted Session cookie before response headers are emitted
+source: this-main-commit
