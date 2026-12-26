@@ -2971,7 +2971,9 @@ if (reportsRoot) {
           const error = document.createElement("p");
           error.className = "dashboard-message";
           error.dataset.state = "error";
-          error.textContent = "团队成员工作量暂时不可用；时间统计仍可查看。";
+          error.textContent = timeOutcome?.status === "fulfilled"
+            ? "团队成员工作量暂时不可用；时间统计仍可查看。"
+            : "团队成员工作量暂时不可用。";
           card.append(error);
         }
 
@@ -3078,7 +3080,9 @@ if (reportsRoot) {
           const error = document.createElement("p");
           error.className = "dashboard-message";
           error.dataset.state = "error";
-          error.textContent = "项目进度统计暂时不可用；项目时间统计仍可查看。";
+          error.textContent = timeOutcome?.status === "fulfilled"
+            ? "项目进度统计暂时不可用；项目时间统计仍可查看。"
+            : "项目进度统计暂时不可用。";
           card.append(error);
         }
 
