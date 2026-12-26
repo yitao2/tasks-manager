@@ -177,7 +177,7 @@
 
 完整程序以 `ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 为准。
 
-- Product Worker #51924323697 已通过真实 Age + Wrangler local D1 的合成多表关系数据加密备份/独立恢复和源/恢复快照比对；这不代表生产 D1 已备份或异地恢复已演练。
+- Product Worker #51924323697 已通过真实 Age + Wrangler local D1 的合成多表关系数据加密备份/独立恢复和源/恢复快照比对；后续 #51939514837 又通过源/恢复库 SQLite 完整性、外键和 15 类关系快照。Product Worker #51976032205 的真实 Age + Wrangler 恢复步骤进一步通过 10 项业务不变量核对；整轮 Worker 尚待最终完成。这些结果不代表生产 D1 已备份或异地恢复已演练。
 - 生产 SQL export、Time Travel restore、远程 migration、切换数据库绑定和部署都是高风险破坏性操作。
 - 恢复前必须记录当前 bookmark、migration ledger、关键数据基线，并由操作人与复核者确认目标数据库/恢复点。
 - 优先恢复到隔离新数据库验证 schema、行数、账号/组织关系、任务/事件/通知/审计，再决定后续生产动作。
