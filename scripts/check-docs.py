@@ -98,7 +98,7 @@ def markdown_prose_for_links(content: str) -> str:
             active_length = 0
         output.append("")
 
-    return "\\n".join(output)
+    return "\n".join(output)
 
 
 def check_links(path: Path, content: str) -> tuple[list[str], int]:
