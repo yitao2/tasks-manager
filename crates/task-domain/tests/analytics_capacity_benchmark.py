@@ -10,7 +10,7 @@ import json
 import statistics
 import time
 
-from test_analytics_queries import AnalyticsQueryTests
+from test_analytics_queries import AnalyticsQueryTests, QUERIES
 
 
 DAY_MS = 24 * 60 * 60 * 1000
@@ -218,13 +218,7 @@ def benchmark_queries(test_case, repeats):
 
     results = {}
     for key, (query_name, params) in specs.items():
-        sql = (test_case.__class__.__module__ and
-               __import__("pathlib").Path(test_case.__class__.__module__.replace(".", "/")).parent)
-        del sql
-        query_sql = (test_case.queries_dir / query_name).read_text(encoding="utf-8") if hasattr(test_case, "queries_dir") else None
-        if query_sql is None:
-            from test_analytics_queries import QUERIES
-            query_sql = (QUERIES / query_name).read_text(encoding="utf-8")
+        query_sql = (QUERIES / query_name).read_text(encoding="utf-8")
 
         plan = [row[3] for row in db.execute("EXPLAIN QUERY PLAN " + query_sql, params).fetchall()]
         db.execute(query_sql, params).fetchall()  # warm cache once
