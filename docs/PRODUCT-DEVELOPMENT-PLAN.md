@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **产品主线：** 唯一交付主线为 `main`。统计/权限与管理员账号创建 KDF fail-closed 浏览器验收分别由 Product Worker #51931656713、#51933737120 全量通过（#51933737120 为 46/47 success、0 failure、1 cache-hit skipped）。后者已复验 KDF 提示异步渲染等待断言，确认 503 `password_kdf_unavailable`、不泄露一次性凭据、表单恢复且 D1 无半成品账号。最新灾备增强代码 SHA `7dbf0a8540f9a550c4007a50eeb45c2f733814cc` 对应 Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 正在执行；步骤 21/46 的真实 Age + Wrangler 本地 D1 备份恢复已通过，新增源库/恢复库 SQLite `integrity_check`、`foreign_key_check` 和 15 类业务表快照比对均通过；Worker artifact、SSR/Chromium、账号/组织/Session D1 专项及 migrations/ledger 尚待整轮结束。#51931656713 已验证 Personal/Team/Project 时间统计窗口与粒度、无 Scope 空状态、双向部分失败隔离、可选 summary 缺失回退，以及跨 Scope CSV 403 且拒绝请求不写入 `audit.exported`。
+- **产品主线：** 唯一交付主线为 `main`。统计/权限与管理员账号创建 KDF fail-closed 浏览器验收分别由 Product Worker #51931656713、#51933737120 全量通过（#51933737120 为 46/47 success、0 failure、1 cache-hit skipped）。后者已复验 KDF 提示异步渲染等待断言，确认 503 `password_kdf_unavailable`、不泄露一次性凭据、表单恢复且 D1 无半成品账号。灾备增强代码 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 对应 Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 已完整成功（46/47 success、0 failure、1 skipped 为 cargo-audit 工具缓存命中）；真实 Age + Wrangler 本地 D1 备份恢复、源库/恢复库 SQLite `integrity_check`、`foreign_key_check`、15 类业务表快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migrations/ledger 均通过。该结果仅覆盖本地隔离环境，不代表生产 D1/Time Travel/远程恢复验收。#51931656713 已验证 Personal/Team/Project 时间统计窗口与粒度、无 Scope 空状态、双向部分失败隔离、可选 summary 缺失回退，以及跨 Scope CSV 403 且拒绝请求不写入 `audit.exported`。
 - **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
 - **任务列表索引：** migration 0028 新增 `idx_tasks_active_updated_id`，覆盖未归档任务的全局 `updated_at DESC, id DESC` 排序。EXPLAIN 回归确认使用该索引且不再建立临时排序。
 - **Core 最新验收：** Product Core Run [#51901782291](https://github.com/yitao2/tasks-manager/actions/runs/51901782291) success：Rustfmt、workspace tests、Clippy、cargo-audit、task-list 执行计划回归、migration 0028 相关 schema/SQL、30 天压力、365 天历史跨度及 dense/sparse task-list benchmark 全部通过。
@@ -1526,3 +1526,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Product Worker Run [#51920376856](https://github.com/yitao2/tasks-manager/actions/runs/51920376856) 对代码 SHA `91f9fbdf8511b2896f1e62f416ab59d4db2909a4` 全量通过（47/47，0 失败）。
 - KDF 未获批准时，管理员/团队经理创建账号、管理员重置账号密码、pending 用户首次改密均通过有效合成 Session 的真实 HTTP 失败关闭检查；错误响应不返回初始密码、不签发 Cookie，D1 凭据、auth_version、Session 与审计前后快照保持一致。
 - 这些测试只证明 fail-closed，不表示真实登录、初始凭据签发、密码重置或首次改密已可用。BLK-001/013 保持开放。
+
+
+## 2026-12-26 Product Worker #51939514837 完整验收关闭
+
+- Product Worker [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 对精确 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功：46/47 success、0 failure、1 skipped（cargo-audit 安装步骤命中缓存）；Job `check` 结论为 success。
+- 完整日志确认真实 Age + Wrangler 本地 D1 备份/恢复往返通过；源库与恢复库分别执行 SQLite `PRAGMA integrity_check`（结果 `ok`）和 `PRAGMA foreign_key_check`（空结果），并完成 15 类业务表关系快照一致性比较。
+- Topcoat Worker artifact、SSR/Chromium smoke、账号/组织/Session D1 专项及 28 项 migrations/ledger 均通过；Wrangler 报告 `No migrations to apply`。
+- 该轮仅验证本地 Wrangler/隔离 D1/合成数据。生产 D1 rows_read 与 CPU 资源、生产 Time Travel、外部异地密文介质、生产恢复/RPO/RTO、真实 KDF 和员工 UAT 仍未验收。
