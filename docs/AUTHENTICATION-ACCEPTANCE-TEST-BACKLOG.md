@@ -158,6 +158,7 @@
 - [x] D1 AccountRepository 二次拒绝未 trim 的 username/display_name/email，并拒绝 lowercase 规范化后超过 128 字节的用户名；仓储返回 `InvalidInput`，Application 映射为 `InvalidIdentifier`。Product Worker `51727069526` Step 7 原生单测实际执行 `account_repository::tests` 与 `admin_bootstrap_repository::tests`，34/34 全部通过。
 - [ ] 初始密码仅在本次创建成功响应展示一次；日志、审计、后续目录/详情均无明文密码或哈希。
 - [ ] Chromium：管理员创建、直属管理者创建、无权限用户拒绝、团队/角色选项随授权变化、一次性密码复制、安全交付指引。
+  - [x] KDF Gate 关闭时管理员账号创建失败路径：Playwright 使用本地合成管理员 Session 提交表单，验证 503 `password_kdf_unavailable`、不返回账号 ID/一次性密码、不显示凭据面板、错误提示完成异步渲染、表单恢复可操作且 D1 无半成品账号；Product Worker #51933737120（SHA `00d95af8fd409b404dc8ec4b3fe74e415139d5d1`）全量成功。此子项不代表真实 KDF 成功创建/凭据签发/首次登录已验收。
 - [ ] 管理员选择 member 时允许不选团队；选择 team_leader/team_supervisor/team_manager 时团队字段必须变为 required；重置表单后 required 状态恢复正确。
 - [ ] 首次登录后只能访问 ChangePassword API；完成改密后账号 active、force_password_reset=0、旧 Session 失效并重新登录。
 - [x] D1 账号创建仓储回归：覆盖系统管理员创建顶层经理、经理/主管/组长只能创建直属下一层、组长不能创建主管、创建者不能被请求体替换为直属上级、审计失败回滚，以及 pending 成员关系不能提前重新激活。Product Core Run `51704561156` 通过；真实凭据签发/首次登录仍受 KDF Gate 阻断。
