@@ -381,10 +381,124 @@ try:
         raise SystemExit(
             f"{label}: foreign_key_check found violations: {foreign_keys!r}"
         )
+
+    # Integrity/foreign-key checks do not prove that restored rows still express
+    # valid TeamWork business relationships. Recompute these invariants directly
+    # from the SQLite file, independently of the export snapshot serializer.
+    business_invariants = {
+        "task_project_team_scope_mismatches": """
+            SELECT COUNT(*) FROM tasks AS task
+            INNER JOIN projects AS project ON project.id = task.project_id
+            WHERE task.team_id != project.team_id
+        """,
+        "task_assignee_missing_active_team_membership": """
+            SELECT COUNT(*) FROM tasks AS task
+            WHERE task.id = 401 AND NOT EXISTS (
+                SELECT 1 FROM team_members AS membership
+                WHERE membership.team_id = task.team_id
+                  AND membership.user_id = task.assignee_id
+                  AND membership.status = 'active'
+            )
+        """,
+        "task_update_author_missing_active_team_membership": """
+            SELECT COUNT(*) FROM task_updates AS update_row
+            INNER JOIN tasks AS task ON task.id = update_row.task_id
+            WHERE task.id = 401 AND NOT EXISTS (
+                SELECT 1 FROM team_members AS membership
+                WHERE membership.team_id = task.team_id
+                  AND membership.user_id = update_row.author_id
+                  AND membership.status = 'active'
+            )
+        """,
+        "task_event_actor_missing_active_team_membership": """
+            SELECT COUNT(*) FROM task_events AS event
+            INNER JOIN tasks AS task ON task.id = event.task_id
+            WHERE task.id = 401 AND NOT EXISTS (
+                SELECT 1 FROM team_members AS membership
+                WHERE membership.team_id = task.team_id
+                  AND membership.user_id = event.actor_id
+                  AND membership.status = 'active'
+            )
+        """,
+        "orphaned_task_notifications": """
+            SELECT COUNT(*) FROM notifications AS notification
+            WHERE notification.task_id = 401
+              AND NOT EXISTS (
+                  SELECT 1 FROM task_events AS event
+                  WHERE event.id = notification.event_id
+                    AND event.task_id = notification.task_id
+              )
+        """,
+        "session_auth_version_mismatches": """
+            SELECT COUNT(*) FROM sessions AS session
+            INNER JOIN users AS user ON user.id = session.user_id
+            WHERE session.user_id = 102
+              AND session.auth_version != user.auth_version
+        """,
+        "latest_manager_event_mismatches": """
+            SELECT COUNT(*) FROM users AS user
+            WHERE user.id = 102
+              AND (
+                  SELECT event.new_manager_id
+                  FROM manager_change_events AS event
+                  WHERE event.user_id = user.id
+                  ORDER BY event.created_at DESC, event.id DESC
+                  LIMIT 1
+              ) IS NOT user.manager_id
+        """,
+        "task_progress_update_mismatches": """
+            SELECT COUNT(*) FROM tasks AS task
+            WHERE task.id = 401
+              AND task.progress != (
+                  SELECT update_row.progress_after
+                  FROM task_updates AS update_row
+                  WHERE update_row.task_id = task.id
+                  ORDER BY update_row.created_at DESC, update_row.id DESC
+                  LIMIT 1
+              )
+        """,
+        "task_progress_event_mismatches": """
+            SELECT COUNT(*) FROM tasks AS task
+            WHERE task.id = 401
+              AND task.progress != CAST((
+                  SELECT event.new_value
+                  FROM task_events AS event
+                  WHERE event.task_id = task.id
+                    AND event.event_type = 'task.progress_updated'
+                  ORDER BY event.created_at DESC, event.id DESC
+                  LIMIT 1
+              ) AS INTEGER)
+        """,
+        "role_scope_missing_active_membership": """
+            SELECT COUNT(*) FROM user_roles AS role
+            WHERE (role.scope_type = 'team' AND NOT EXISTS (
+                SELECT 1 FROM team_members AS membership
+                WHERE membership.team_id = role.scope_id
+                  AND membership.user_id = role.user_id
+                  AND membership.status = 'active'
+            ))
+            OR (role.scope_type = 'project' AND NOT EXISTS (
+                SELECT 1 FROM project_members AS membership
+                WHERE membership.project_id = role.scope_id
+                  AND membership.user_id = role.user_id
+                  AND membership.status = 'active'
+            ))
+        """,
+    }
+    failures = {
+        name: connection.execute(query).fetchone()[0]
+        for name, query in business_invariants.items()
+    }
+    failures = {name: count for name, count in failures.items() if count != 0}
+    if failures:
+        raise SystemExit(f"{label}: TeamWork business invariants failed: {failures!r}")
 finally:
     connection.close()
 
-print(f"{label}: SQLite integrity_check and foreign_key_check passed ({path.name})")
+print(
+    f"{label}: SQLite integrity_check, foreign_key_check and "
+    f"10 TeamWork business invariants passed ({path.name})"
+)
 PY
 }
 
