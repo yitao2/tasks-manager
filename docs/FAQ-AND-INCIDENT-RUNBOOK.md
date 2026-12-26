@@ -214,3 +214,11 @@
 - [ ] 本文经系统管理员实际演练后修订并转正式版本。
 
 在上述项目完成前，本文仅作为验收草稿。
+
+
+### D1 Free 额度与容量告警
+
+- D1 Free 当前公开限额：每日 5,000,000 rows read、100,000 rows written；单库最大 500 MB、账户总存储 5 GB；Time Travel 7 天；单数据库单线程执行。Workers Free 另有每日请求数与 CPU 时间限制。具体值以 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md` 的官方来源链接为准。
+- D1 超出免费每日读取/写入额度后，查询会失败直至 UTC 午夜额度重置；不能将其视为偶发数据库故障。
+- 排查时优先查看 Cloudflare Dashboard → D1 数据库 → Metrics → Row Metrics，按 rows_read / rows_written 判断是否因全表扫描或写入放大触顶。
+- 达到项目预警阈值（70%/85%/95%）时按容量计划处置；不能只通过增加重试解决额度耗尽。
