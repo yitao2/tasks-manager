@@ -1,6 +1,8 @@
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 import sqlite3
 import unittest
+from zoneinfo import ZoneInfo
 
 
 MIGRATIONS = Path(__file__).parents[2] / "task-worker" / "migrations"
@@ -118,6 +120,145 @@ class AnalyticsQueryTests(unittest.TestCase):
         rows = self.db.execute("EXPLAIN QUERY PLAN " + sql, params).fetchall()
         return "\\n".join(str(row[3]) for row in rows)
 
+    def reference_personal_time_metrics(
+        self, actor_id, business_date, start, end, now
+    ):
+        """用原始任务/事件事实独立复算个人统计，不复用产品统计 SQL。"""
+        task_rows = self.db.execute(
+            """
+            SELECT id, status, due_date, original_due_date, updated_at
+            FROM tasks
+            WHERE assignee_id = ? AND archived_at IS NULL
+            """,
+            (actor_id,),
+        ).fetchall()
+        tasks = {
+            row[0]: {
+                "status": row[1],
+                "due_date": date.fromisoformat(row[2]) if row[2] else None,
+                "original_due_date": (
+                    date.fromisoformat(row[3]) if row[3] else None
+                ),
+                "updated_at": row[4],
+            }
+            for row in task_rows
+        }
+        visible_ids = set(tasks)
+        current_date = date.fromisoformat(business_date)
+        period_events = [
+            row
+            for row in self.db.execute(
+                """
+                SELECT task_id, event_type, created_at
+                FROM task_events
+                WHERE created_at >= ? AND created_at < ?
+                """,
+                (start, end),
+            ).fetchall()
+            if row[0] in visible_ids
+        ]
+
+        overdue = 0
+        due_soon = 0
+        overdue_buckets = [0, 0, 0, 0, 0]
+        stale = 0
+        for task in tasks.values():
+            if task["status"] in ("done", "cancelled"):
+                continue
+            due_date = task["due_date"]
+            if due_date is not None:
+                days_overdue = (current_date - due_date).days
+                if days_overdue > 0:
+                    overdue += 1
+                    if days_overdue <= 3:
+                        overdue_buckets[0] += 1
+                    elif days_overdue <= 7:
+                        overdue_buckets[1] += 1
+                    elif days_overdue <= 14:
+                        overdue_buckets[2] += 1
+                    elif days_overdue <= 30:
+                        overdue_buckets[3] += 1
+                    else:
+                        overdue_buckets[4] += 1
+                elif 0 <= (due_date - current_date).days <= 2:
+                    due_soon += 1
+            if task["updated_at"] < now - 7 * 24 * 60 * 60 * 1_000:
+                stale += 1
+
+        created = [event for event in period_events if event[1] == "task.created"]
+        first_completed = [
+            event for event in period_events if event[1] == "task.completed_first"
+        ]
+        repeated_completed = [
+            event for event in period_events if event[1] == "task.completed_again"
+        ]
+        eligible = [
+            event
+            for event in first_completed
+            if tasks[event[0]]["original_due_date"] is not None
+        ]
+        on_time = 0
+        for event in eligible:
+            original_due_date = tasks[event[0]]["original_due_date"]
+            deadline = datetime.combine(
+                original_due_date + timedelta(days=1),
+                time.min,
+                tzinfo=ZoneInfo("Asia/Shanghai"),
+            )
+            if event[2] < int(deadline.timestamp() * 1_000):
+                on_time += 1
+
+        latest_block_events = {}
+        for task_id, event_type, created_at in self.db.execute(
+            """
+            SELECT task_id, event_type, created_at
+            FROM task_events
+            WHERE event_type IN ('task.blocked', 'task.unblocked')
+              AND created_at <= ?
+            ORDER BY created_at, id
+            """,
+            (now,),
+        ).fetchall():
+            if task_id in visible_ids:
+                latest_block_events[task_id] = (event_type, created_at)
+
+        blocked_buckets = [0, 0, 0, 0, 0]
+        mismatches = 0
+        for task_id, task in tasks.items():
+            latest = latest_block_events.get(task_id)
+            is_blocked = task["status"] == "blocked"
+            if is_blocked and (latest is None or latest[0] != "task.blocked"):
+                mismatches += 1
+            elif not is_blocked and latest is not None and latest[0] == "task.blocked":
+                mismatches += 1
+            if is_blocked and latest is not None and latest[0] == "task.blocked":
+                age = now - latest[1]
+                if 0 <= age < 86_400_000:
+                    blocked_buckets[0] += 1
+                elif age < 345_600_000:
+                    blocked_buckets[1] += 1
+                elif age < 691_200_000:
+                    blocked_buckets[2] += 1
+                elif age < 1_296_000_000:
+                    blocked_buckets[3] += 1
+                else:
+                    blocked_buckets[4] += 1
+
+        return (
+            overdue,
+            len(created),
+            len(first_completed),
+            len(repeated_completed),
+            len(eligible),
+            on_time,
+            due_soon,
+            *overdue_buckets,
+            stale,
+            *blocked_buckets,
+            mismatches,
+        )
+
+
     def test_personal_summary_only_counts_assigned_or_collaborative_visible_tasks(self):
         self.db.execute(
             "INSERT INTO task_collaborators (task_id, user_id, role, created_at) VALUES (1, 2, 'observer', 100)"
@@ -202,7 +343,14 @@ class AnalyticsQueryTests(unittest.TestCase):
             "personal_task_time_metrics.sql",
             (3, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(row, (6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6, 0, 0, 0, 0, 0, 1))
+        expected = self.reference_personal_time_metrics(
+            3, "2026-12-25", start, end, end
+        )
+        self.assertEqual(
+            expected,
+            (6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6, 0, 0, 0, 0, 0, 1),
+        )
+        self.assertEqual(row, expected)
 
     def test_personal_blocked_events_are_aggregated_inside_sql_and_clipped(self):
         start = 1_795_622_400_000
