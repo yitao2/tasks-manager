@@ -1021,3 +1021,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 管理员 Session 仍有效时重放归档请求得到 409 / `archived_account_immutable`；目标账号独立上下文中的原 Session 得到 401 / `unauthenticated`。
 - 首轮 #51915515091 失败为测试顺序错误：重放检查放在管理员登出后。修复后 #51916148729 通过，失败不属于产品业务缺陷。
 - 关闭范围不包括真实生产账号操作；真实 KDF、远程 D1、生产部署与员工 UAT 仍受对应门禁约束。
+
+
+## 2026-12-26 KDF 门禁账号创建浏览器失败路径复验
+
+- Product Worker Run [#51933737120](https://github.com/yitao2/tasks-manager/actions/runs/51933737120) 对 SHA `00d95af8fd409b404dc8ec4b3fe74e415139d5d1` 全量成功（46/47 success、0 failure、1 skipped：cargo-audit 安装步骤命中缓存，后续依赖审计步骤通过）。
+- Playwright 管理员账号创建 UI 现在等待 `#account-create-message` 实际包含 KDF 门禁提示后再断言；避免仅等待元素可见造成异步渲染竞态。验证 503 `password_kdf_unavailable`、不返回 user_id/initial_password、不显示一次性凭据、表单恢复可操作且 D1 无半成品账号。
+- 本轮仅关闭“管理员账号创建在 KDF Gate 关闭时的浏览器失败 UX”子项。真实 KDF 选型/Workers Free CPU 与内存测量、真实登录/改密/凭据签发、真实员工账号创建仍由 BLK-001/013/004 阻塞；不允许以此测试替代成功路径验收。
+- 同一 Worker Run 同时复验 Rustfmt、Worker Wasm build/Clippy、原生测试、依赖审计、真实 Age + Wrangler 本地 D1 多表关系备份恢复、Topcoat artifact、SSR/Chromium、账号/组织/Session D1 专项及 28 项 migrations/ledger。
