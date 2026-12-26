@@ -2,7 +2,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 唯一主线：`main`；仅保留 main 分支、无开放 PR。最新完整 Worker 验收 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`（#519876）；最新 Core 测试 SHA `7f482582e25fba78d734c3ee83ca5731541e2c68`（#519811）。#519804 是此前文档静态检查首次纳入 CI 的完整 Worker 验收。
+- 唯一主线：`main`；仅保留 main 分支、无开放 PR。当前 HEAD `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`；Product Worker #52020847689 对该精确 SHA 完整 success，npm lockfile 持久化工作流 #52021751303 success。代码级完整 Worker 验收基线仍为 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`），覆盖 Team/Project 生命周期 Chromium 10 项断言及完整本地 Worker/灾备/文档检查。
 - 最新完整产品 Worker 验收：Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，文档静态检查覆盖 README + docs 下全部 39 份 Markdown 文档（共 40 份 Markdown 文档、62 个本地链接）且 code fence 全部闭合；Team/Project 生命周期 Chromium 10 项断言通过。此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，含 Session Cookie 清理适配器测试；Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、10 项业务不变量、Wasm/Clippy、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger 全部通过。Product Core #51978741263、#51979925456、#51981103018 success；Auth Benchmark #51978746392 success。
 - PBKDF2 Web Crypto 本地 Runtime 固定向量逐字节比较已通过。该项仅关闭输出正确性，不等于 Workers Free CPU/内存/并发性能测量、算法审批或生产 KDF 通过；WorkerKdfGate 保持 fail closed。
 - Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；新增 Topcoat CookieJar 适配器级失败清理测试已由 Product Worker #51978743802 完整 success，40/40 原生测试通过，验证 token state/CookieJar/final Set-Cookie 均不保留未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
@@ -129,3 +129,10 @@
 进一步检查 `test-backup-d1-wrangler-age.sh` 后，明确其并非远程 D1 验收：测试通过严格的 `npx` shim 模拟 `backup-d1.sh` 所需的远程 D1 info、Time Travel bookmark、migration ledger 和 export 命令；shim 会拒绝非预期命令，并把 SQL export/import/query 映射为真实 Wrangler `--local` 操作。Age 加密/解密使用真实 Age。另一个 `test-restore-d1-wrangler-local.sh` 用测试 Age mock，真实 Wrangler `--local` 完成本地导入和查询。管理员手册已补充此差异，防止将本地测试误读为远程 D1 或生产备份验收。
 
 - 补充确认：`backup-d1.sh` 默认交互要求输入 `yes`；`CONFIRM_D1_EXPORT_DOWNTIME=yes` 仅跳过交互提示，绝不构成远程操作授权。管理员手册已明确要求先取得针对目标数据库、维护窗口和该次导出的单次授权，并保留操作人与复核人记录。
+
+
+## 2026-12-27 当前 HEAD / CI 复核
+
+- `main` 当前 HEAD `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`；无其他分支、无开放 PR。
+- Product Worker [#52020847689](https://github.com/yitao2/tasks-manager/actions/runs/52020847689) 对该精确 SHA 完整 success；npm lockfile 持久化工作流 [#52021751303](https://github.com/yitao2/tasks-manager/actions/runs/52021751303) success。
+- 该提交主要校准 M5 文档与验收状态。继续队列不变：手册逐条可复现性审查、Session 签发失败 Cookie 清理边界评估、匿名真实业务样本双人复算准备；不得跨越 KDF/远程 D1/生产灾备/部署/UAT 授权门禁。

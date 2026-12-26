@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
-- **唯一开发主线：** `main`；仓库仅保留 main 分支、无开放 PR；PR #1 已合并。最新完整 Worker 验收 SHA 为 `7901c13627dcdd2aaa8eb983879b5b1d8630065f`（#519876），最新 Core 测试 SHA 为 `7f482582e25fba78d734c3ee83ca5731541e2c68`（#519811）；#519804 是此前文档静态检查纳入 CI 的验收记录，后续文档提交不改变代码验收证据。
+- **唯一开发主线：** `main`；仓库仅保留 main 分支、无开放 PR；PR #1 已合并。当前 HEAD 为 `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`（2026-12-26 22:51:59 UTC，`ci: 验收最终 M5 文档与完整产品计划`）。Product Worker #52020847689 对该精确 SHA 完整 success；Product Worker npm lockfile 持久化工作流 #52021751303 亦 success。当前 HEAD 为文档/CI 验收提交，不改变前一轮代码级完整验收基线 `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 的产品代码范围。
 - **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
 - **最近完整产品 Worker 证据：** Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；新增 Team/Project 生命周期 Chromium 旅程的 10 项断言通过，覆盖 Team/Project 编辑、归档/恢复、团队经理权限边界、跨 Team Scope 隔离、Team 级联归档和恢复后成员/角色不复活。同轮 Rustfmt、Wasm build/Clippy、原生 Worker adapter tests、Rust/npm 依赖审计、Age + Wrangler local D1 恢复、Topcoat artifact、SSR/Chromium、账号/组织/Session D1 专项、fresh migrations/ledger 与文档静态检查全部通过；唯一 skipped 是 cargo-audit 安装缓存步骤，依赖审计实际执行成功。此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试包含 `failed_d1_session_persistence_clears_the_new_cookie`；该适配器级测试不等于真实 Worker HTTP 故障注入。Product Core #51979925456、#51981103018 success；#51981103018 的 9 项匿名统计样本校验器测试通过。Auth Benchmark #51978746392 success。Product Worker #51980436988 对 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3` 完整 success，核心文档静态检查为 15 份文档、60 个本地链接、全部 code fence 闭合。
 - **已通过的近期增量验收：** 账号终态归档 Chromium 旅程 #51916148729；统计 CSV/JSON 一致性 #51947711299 与百分比容差 #51948408552；登录限流 D1 Batch cleanup/reservation 故障注入 #51950036349；PBKDF2 格式解析与 `/setup` 匿名页 #51952667299；管理员角色/Team 表单约束 #51954507518；OriginPolicy 默认无来源头请求认证/RBAC 边界 #51956259000。以上均为本地隔离 D1/合成身份验收，不代表生产认证。
@@ -1611,3 +1611,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - `/bench/pbkdf2-webcrypto` 的 Worker Runtime 输出与独立 PBKDF2-HMAC-SHA256 参考向量逐字节比较通过；测试仅使用本地合成密码与 salt，不连接 D1、不执行 Remote Dev、不访问生产资源。
 - 该结果关闭“Workers Web Crypto PBKDF2 固定向量正确性”验收项；不代表真实 Workers Free CPU/内存/并发性能测量完成，不批准生产算法/参数，也不解除 `WorkerKdfGate`。真实认证仍保持 fail closed。
 - 当前产品主线仍为 `main`，仓库仅保留 `main` 分支；Product Core #51969076044、Product Worker #51969079038 均对同一 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 完整 success。
+
+### 2026-12-27 当前主线 HEAD 与 CI 状态复核
+
+- GitHub 当前 `main` HEAD：`9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`；仓库仅有 `main` 分支、无开放 PR。
+- Product Worker [#52020847689](https://github.com/yitao2/tasks-manager/actions/runs/52020847689) 对上述精确 HEAD 完整 success；Job `check` success，`Install cargo-audit` 因工具缓存命中而 skipped，后续依赖审计步骤成功执行。Worker npm lockfile 持久化工作流 [#52021751303](https://github.com/yitao2/tasks-manager/actions/runs/52021751303) success。
+- 本轮复核没有执行远程 D1、Remote Dev、生产迁移、部署、公网开放或真实员工操作；所有 KDF/真实认证、远程 D1、生产灾备与 UAT 门禁保持原状。
