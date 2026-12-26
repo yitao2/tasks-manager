@@ -81,3 +81,5 @@ source: 2536a2aefb334e0ccae264c0849d0ca8c8d57cc5
 analytics-latest-event-seek-fix: remove obsolete window rank predicates after converting latest blocked event lookup to per-task indexed seek; run SQL regression and three-scale benchmark
 
 analytics-blocker-query-cte-fix: validate blocked-reason query CTE syntax after latest-update index-seek rewrite; full Core and capacity benchmark
+
+analytics-blocker-reason-plan-assertion: accept SQLite's covering-index plan wording while requiring indexed per-task lookup and forbidding full historical scan
