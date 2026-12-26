@@ -2127,3 +2127,11 @@ Commit message：
 - Product Worker [#51956259000](https://github.com/yitao2/tasks-manager/actions/runs/51956259000) 对 SHA `812115be8c0585cbe9da412069f15f0aa7c0aa8b` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - 无 Origin/Fetch Metadata 的非浏览器账号创建 POST：匿名 401、普通成员 403、系统管理员 503 KDF Gate；无 Cookie/凭据泄露，D1 无半成品账号。
 - 测试夹具 token 正则已按实际 padded base64url 修正；产品代码未修改。下一项继续扩展 no-store/SSR 隐私覆盖，并处理 Session 真实 Cookie 清理故障注入的 KDF 依赖边界。
+
+
+## 2026-12-26 PBKDF2 Workers Web Crypto Runtime 固定向量验收关闭
+
+- Rustfmt handoff #51969025173、Product Core #51969076044、Product Worker #51969079038、Auth Benchmark #51969081825 均已成功；产品与基准测试使用相同 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1`。
+- Auth Benchmark 已实际执行 `worker-build`、Wasm artifact 构建和 `wrangler dev --local` Worker Runtime HTTP smoke；Workers 原生 Web Crypto PBKDF2-HMAC-SHA256 输出与独立参考向量逐字节一致。
+- 关闭范围仅限本地 Runtime 固定向量正确性。没有执行 Remote Dev、真实 Workers Free CPU/内存/并发测量或生产资源操作；不批准生产 KDF 参数，不解除 `WorkerKdfGate`。
+- 当前主线已更新至文档校准提交 `687b908eda9c5c8a7c5044965f36c5ac881207cb`。后续优先处理不依赖远程授权的认证失败路径测试、M5 手册可复现性与恢复后业务一致性；Session 签发失败后 Cookie 清理的真实 Worker Runtime 故障注入仍未关闭，需明确区分 KDF Gate 的阻断边界。
