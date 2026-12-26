@@ -71,3 +71,6 @@ source: 0a040b2ae836a1620c95565e171bf7d94e7ed8b8
 
 analytics-capacity-benchmark: execute small/target/stress SQLite datasets (2k/50k/20k, 10k/500k/100k, 25k/1.5m/300k tasks/events/updates), benchmark personal/team/project metrics, trends, blocked reasons/events, publish JSON artifact
 source: 9235ce3ec862c7b2cf7986cda7c50f61a1b29fd8
+
+analytics-latest-event-index-seek: verify latest blocked/unblocked lookup uses per-task indexed seek instead of historical window ranking; run three-scale SQLite analytics benchmark and full Core checks
+source: 19b90deee27f3d09cfc96f22a3df8fa06a8ccb30
