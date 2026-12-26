@@ -271,3 +271,5 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - Chromium 日志明确输出：`Personal/team/project time analytics scope and empty-state browser smoke passed.`
 - 因此统计时间窗口/粒度联动、无 Team/Project Scope 空状态、Team time 失败保留 workload、Team workload + Project progress 失败仍保留各自时间统计、可选 summary=null 的防御性 UI 回退均通过本地 Chromium/隔离 D1 验收。
 - 测试 SHA 后仅有测试注释和文档更新；无产品行为代码变更。真实业务数据复算、远程 D1、Workers Free KDF、生产灾备和真实员工 UAT 仍保持开放。
+
+- 同一 Run 的 `ui-smoke.sh` 在统计 Chromium smoke 后读取隔离 D1 的 `audit_logs`，断言被拒绝的 Team/Project CSV 导出没有产生 `audit.exported` 记录；完整 Worker Run 成功，故该断言通过。
