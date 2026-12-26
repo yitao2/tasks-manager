@@ -198,3 +198,4 @@ source: 2026-12-26
 2026-12-26 account-archive-replay-authenticated
 2026-12-26 KDF-gated account creation HTTP fail-closed and no-partial-write regression
 2026-12-26 password reset/change KDF fail-closed and credential state immutability regression
+2026-12-26 capture and aggregate D1 analytics query execution metadata in Worker smoke

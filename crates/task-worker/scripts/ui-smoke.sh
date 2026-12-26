@@ -5,6 +5,7 @@ port="${PORT:-8787}"
 base_url="http://127.0.0.1:${port}"
 state_dir="$(mktemp -d)"
 log_file="$(mktemp)"
+analytics_meta_file="$(mktemp)"
 home_file="$(mktemp)"
 auth_smoke_secrets_file="$state_dir/auth-smoke-secrets.json"
 auth_smoke_env_file="$state_dir/auth-smoke.env"
@@ -2200,9 +2201,14 @@ assert.deepEqual(
 );
 NODE
 }
+capture_d1_analytics_meta() {
+  grep -E "d1_analytics query=" "$log_file" >> "$analytics_meta_file" || true
+}
+
 start_local_worker_with_env() {
   local env_file=$1
   local label=$2
+  capture_d1_analytics_meta
   stop_wrangler
   : > "$log_file"
   setsid npx wrangler dev \
@@ -2248,6 +2254,8 @@ start_local_worker_with_env "$auth_rate_limit_short_env_file" "short Secret"
 node "$(dirname "$0")/auth-rate-limit-secret-fail-closed-smoke.mjs" "$base_url" short
 rate_limit_snapshot "$rate_limit_after_short"
 assert_rate_limit_snapshot_unchanged "$rate_limit_baseline" "$rate_limit_after_short"
+capture_d1_analytics_meta
 stop_wrangler
+python3 "$(dirname "$0")/summarize-d1-analytics-meta.py" "$analytics_meta_file"
 
-echo "Topcoat SSR, HMAC, trusted-source, account creation/reset/change KDF fail-closed, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
+echo "Topcoat SSR, HMAC, trusted-source, account creation/reset/change KDF fail-closed, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
