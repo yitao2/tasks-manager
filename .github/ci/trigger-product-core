@@ -111,3 +111,6 @@ source: 88670f0811cbfa4becdaccca06a8b7061b74efb3
 
 analytics-blocked-window-first-event-seek: optimize prior-open interval boundary via per-task indexed first-event seek; rerun three-scale SQL and complete Worker D1/SSR/mixed-load acceptance
 source: 08862981bee6c4e8af3ef6d7a359ac887bc14eef
+
+analytics-blocked-visible-task-range-seek: verify blocked events are range-seeked per visible task with no full-index scan; rerun all Core/Worker checks
+source: 3b46d1019fe63378fc99ce7e963e087516bd9560
