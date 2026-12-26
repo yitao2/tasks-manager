@@ -168,7 +168,6 @@ fn on_time_completion_uses_inclusive_business_deadline_and_skips_missing_deadlin
     assert_eq!(is_on_time_completion(None, 9_999), None);
 }
 
-
 fn blocked_event(task_id: i64, id: i64, event_type: TaskEventType, created_at: i64) -> TaskEvent {
     TaskEvent {
         id,
