@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。2026-12-26 已通过账号终态归档 Chromium UI、个人/团队/项目统计窗口联动、无 Team/Project Scope 用户空状态与请求隔离、跨 Scope 统计 JSON/CSV 403 越权拒绝，以及真实 Age + Wrangler 本地多表关系数据恢复验收；但生产 KDF、远程 D1/Time Travel、外部备份介质和生产部署仍未验收。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
+> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。2026-12-26 Product Worker #51931656713 已通过统计窗口/粒度联动、无 Scope 空状态、统计双向部分失败、跨 Scope CSV 403 且拒绝请求不写审计、真实 Age + Wrangler 本地多表关系恢复；#51932910376 已通过管理员账号创建 KDF fail-closed Chromium 表单旅程，验证 503 提示、无一次性密码泄露、表单恢复和 D1 无半成品账号；但生产 KDF、远程 D1/Time Travel、外部备份介质和生产部署仍未验收。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
 
 ## 1. 管理职责与授权原则
 
@@ -36,7 +36,7 @@
 
 首次安装入口为 `/setup`，由运维人员预先在 Worker Secret 中配置 `AUTH_BOOTSTRAP_TOKEN`，再使用一次性令牌创建首个系统管理员。该入口目前已接入代码，但因生产 KDF 门禁尚未通过，当前仍会 fail closed，不会写入管理员账号。数据库只要存在任意用户就永久关闭 bootstrap；成功后必须删除 Worker Secret。
 
-账号创建和重置密码依赖生产 KDF 与认证闭环，目前尚不能供真实员工使用。不得自行通过 D1 手工写入账号或使用明文、弱哈希初始密码。
+账号创建和重置密码依赖生产 KDF 与认证闭环，目前尚不能供真实员工使用。若 API 返回 503 `password_kdf_unavailable`，代表安全门禁主动关闭；本次不会创建账号记录或返回一次性初始密码。不得反复提交同一请求、通过 D1 手工写入账号或使用明文、弱哈希初始密码。
 
 ### 2.2 编辑账号资料
 
