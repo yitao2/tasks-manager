@@ -253,7 +253,7 @@ Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` �
 
 ## 2026-12-27 最新隔离验收基线
 
-Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success。团队/项目生命周期 Chromium 验收已覆盖授权 Team/Project 编辑、团队经理权限边界、Project 创建/编辑/归档/筛选/恢复、跨 Team Scope 隔离、Team 归档级联、Team 恢复指定新经理且不恢复子 Project，以及恢复 Project 不复活历史成员/角色。
+Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；同轮文档检查覆盖 40 份 Markdown 文档、62 个本地链接及全部 code fence。团队/项目生命周期 Chromium 验收已覆盖授权 Team/Project 编辑、团队经理权限边界、Project 创建/编辑/归档/筛选/恢复、跨 Team Scope 隔离、Team 归档级联、Team 恢复指定新经理且不恢复子 Project，以及恢复 Project 不复活历史成员/角色。
 
 此轮仍是本地 Wrangler、隔离 D1 和合成身份。**内部试用状态仍为未启动**：生产 KDF/真实登录、远程 D1 容量与生产数据、生产备份恢复、部署和内部访问授权均未完成。不得创建真实员工账号或邀请员工进入未获批准环境。试用启动必须在所有发布门禁通过后另行取得明确授权。
 
