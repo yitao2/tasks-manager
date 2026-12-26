@@ -950,6 +950,8 @@ pub struct PersonalTemporalAnalyticsSummary {
     pub overdue_15_30_days_count: i64,
     /// 逾期 31 个上海自然日及以上的未完成任务数。
     pub overdue_31_plus_days_count: i64,
+    /// 超过 7×24 小时没有更新的未完成任务数。
+    pub stale_task_count: i64,
     /// 统计窗口内创建任务数。
     pub created_task_count: i64,
     /// 统计窗口内首次完成任务数。
@@ -1019,6 +1021,7 @@ struct PersonalTemporalMetricsRow {
     overdue_8_14_days_count: i64,
     overdue_15_30_days_count: i64,
     overdue_31_plus_days_count: i64,
+    stale_task_count: i64,
 }
 
 #[derive(Deserialize)]
@@ -1150,12 +1153,14 @@ async fn query_personal_temporal_analytics(
     let start = D1Type::Text(start_value.as_str());
     let end_value = window.end_at_ms_exclusive.to_string();
     let end = D1Type::Text(end_value.as_str());
+    let now_value = now.to_string();
+    let now_param = D1Type::Text(now_value.as_str());
 
     let metrics = db
         .prepare(include_str!(
             "../../task-domain/queries/personal_task_time_metrics.sql"
         ))
-        .bind_refs([&actor, &today_value, &start, &end])
+        .bind_refs([&actor, &today_value, &start, &end, &now_param])
         .map_err(|_| topcoat::Error::msg("个人时间统计查询准备失败"))?
         .first::<PersonalTemporalMetricsRow>(None)
         .into_send()
@@ -1278,6 +1283,7 @@ async fn query_personal_temporal_analytics(
                 overdue_8_14_days_count: metrics.overdue_8_14_days_count,
                 overdue_15_30_days_count: metrics.overdue_15_30_days_count,
                 overdue_31_plus_days_count: metrics.overdue_31_plus_days_count,
+                stale_task_count: metrics.stale_task_count,
                 created_task_count: metrics.created_task_count,
                 first_completed_task_count: metrics.first_completed_task_count,
                 repeated_completed_task_count: metrics.repeated_completed_task_count,
@@ -1307,6 +1313,7 @@ struct ScopedTemporalMetricsRow {
     overdue_8_14_days_count: i64,
     overdue_15_30_days_count: i64,
     overdue_31_plus_days_count: i64,
+    stale_task_count: i64,
 }
 
 /// 查询有权访问的团队/项目全部任务的时间敏感指标。
@@ -1356,6 +1363,8 @@ async fn query_scoped_temporal_analytics(
     let start = D1Type::Text(start_value.as_str());
     let end_value = window.end_at_ms_exclusive.to_string();
     let end = D1Type::Text(end_value.as_str());
+    let now_value = now.to_string();
+    let now_param = D1Type::Text(now_value.as_str());
 
     let metrics = db
         .prepare(include_str!(
@@ -1368,6 +1377,7 @@ async fn query_scoped_temporal_analytics(
             &today_value,
             &start,
             &end,
+            &now_param,
         ])
         .map_err(|_| topcoat::Error::msg("范围时间统计查询准备失败"))?
         .first::<ScopedTemporalMetricsRow>(None)
@@ -1504,6 +1514,7 @@ async fn query_scoped_temporal_analytics(
                 overdue_8_14_days_count: metrics.overdue_8_14_days_count,
                 overdue_15_30_days_count: metrics.overdue_15_30_days_count,
                 overdue_31_plus_days_count: metrics.overdue_31_plus_days_count,
+                stale_task_count: metrics.stale_task_count,
                 created_task_count: metrics.created_task_count,
                 first_completed_task_count: metrics.first_completed_task_count,
                 repeated_completed_task_count: metrics.repeated_completed_task_count,
@@ -1637,6 +1648,7 @@ async fn temporal_analytics_csv(
         "overdue_8_14_days_count",
         "overdue_15_30_days_count",
         "overdue_31_plus_days_count",
+        "stale_task_count",
         "created_task_count",
         "first_completed_task_count",
         "repeated_completed_task_count",
@@ -1663,6 +1675,7 @@ async fn temporal_analytics_csv(
         CsvValue::Number(summary.overdue_8_14_days_count.to_string()),
         CsvValue::Number(summary.overdue_15_30_days_count.to_string()),
         CsvValue::Number(summary.overdue_31_plus_days_count.to_string()),
+        CsvValue::Number(summary.stale_task_count.to_string()),
         CsvValue::Number(summary.created_task_count.to_string()),
         CsvValue::Number(summary.first_completed_task_count.to_string()),
         CsvValue::Number(summary.repeated_completed_task_count.to_string()),
@@ -1682,6 +1695,7 @@ async fn temporal_analytics_csv(
             CsvValue::Text(bucket.granularity.clone()),
             CsvValue::Text("trend".to_owned()),
             CsvValue::Text(bucket.bucket_start.clone()),
+            CsvValue::Empty,
             CsvValue::Empty,
             CsvValue::Empty,
             CsvValue::Empty,
