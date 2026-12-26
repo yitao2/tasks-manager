@@ -459,8 +459,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7"
 dependencies = [
  "hmac",
- "http",
-
+]
 [[package]]
 name = "hmac"
 version = "0.12.1"
@@ -1269,6 +1268,7 @@ name = "teamwork-worker"
 version = "0.1.0"
 dependencies = [
  "hmac",
+ "http",
  "js-sys",
  "serde",
  "serde_json",
@@ -1284,7 +1284,6 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-time",
  "worker",
- "http",
 ]
 
 [[package]]
