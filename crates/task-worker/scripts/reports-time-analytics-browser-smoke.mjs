@@ -451,6 +451,23 @@ try {
   await emptyPage.getByText("当前账号没有可访问的项目。").waitFor({ state: "visible" });
   await emptyPage.getByText("个人状态与时间统计、团队工作量和项目进度已更新。").waitFor({ state: "visible" });
   assert.deepEqual(emptyScopeRequests, [], "无 Scope 用户不得触发任何团队/项目统计请求");
+
+  // 即使用户手工构造 URL，也不能读取无权访问的团队/项目 JSON 或 CSV。
+  async function assertForbiddenScopeExport(pathname) {
+    const response = await emptyPage.request.get(new URL(pathname, baseUrl).href);
+    assert.equal(response.status(), 403, `${pathname} 必须拒绝无 Scope 用户`);
+    const body = await response.json();
+    assert.equal(body.ok, false);
+    assert.equal(body.error, "permission_denied");
+    assert.equal(response.headers()["content-disposition"], undefined,
+      "被拒绝的 CSV 请求不得返回可下载文件");
+  }
+  await Promise.all([
+    assertForbiddenScopeExport("/api/teams/910000201/analytics/time?days=30&granularity=day"),
+    assertForbiddenScopeExport("/api/projects/910000203/analytics/time?days=30&granularity=day"),
+    assertForbiddenScopeExport("/api/teams/910000201/analytics/time.csv?days=30&granularity=day"),
+    assertForbiddenScopeExport("/api/projects/910000203/analytics/time.csv?days=30&granularity=day"),
+  ]);
   assert.deepEqual(emptyPageErrors, [], "无 Scope 用户统计页面不应产生未处理异常");
   await emptyContext.close();
 
