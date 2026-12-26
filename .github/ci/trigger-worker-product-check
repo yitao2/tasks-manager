@@ -217,3 +217,6 @@ source: c38125144773aa347f7838968f76919e2b06836a
 
 2026-12-26 D1 restore integrity-v2: run Python sqlite3 read-only PRAGMA integrity_check and foreign_key_check against Wrangler local D1 SQLite files; avoid D1 SQL API empty PRAGMA result sets
 source: 7dbf0a8540f9a550c4007a50eeb45c2f733814cc
+
+analytics-csv-json-summary-consistency: compare personal/team/project time analytics CSV summary rows against the same-scope JSON summary fields in Chromium Worker smoke
+source: ecd2680a5f0358d7119dba2b17baa9c8cf3f8964
