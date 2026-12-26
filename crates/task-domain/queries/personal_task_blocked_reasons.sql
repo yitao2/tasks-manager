@@ -57,7 +57,7 @@ WITH visible_tasks AS (
               )
           )
       )
-),
+)
 SELECT
     COALESCE(NULLIF(TRIM(latest.blocker), ''), '未填写') AS reason,
     COUNT(*) AS task_count
