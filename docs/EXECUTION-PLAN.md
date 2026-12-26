@@ -2,7 +2,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 唯一主线：`main`；仅保留 main 分支、无开放 PR。最新完整 Worker 验收 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3`（#519804）；最新 Core 测试 SHA `7f482582e25fba78d734c3ee83ca5731541e2c68`（#519811）。
+- 唯一主线：`main`；仅保留 main 分支、无开放 PR。最新完整 Worker 验收 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`（#519876）；最新 Core 测试 SHA `7f482582e25fba78d734c3ee83ca5731541e2c68`（#519811）。#519804 是此前文档静态检查首次纳入 CI 的完整 Worker 验收。
 - 最新完整产品 Worker 验收：Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，文档静态检查覆盖 README + docs 下全部 39 份 Markdown 文档（共 40 份 Markdown 文档、62 个本地链接）且 code fence 全部闭合；Team/Project 生命周期 Chromium 10 项断言通过。此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，含 Session Cookie 清理适配器测试；Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、10 项业务不变量、Wasm/Clippy、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger 全部通过。Product Core #51978741263、#51979925456、#51981103018 success；Auth Benchmark #51978746392 success。
 - PBKDF2 Web Crypto 本地 Runtime 固定向量逐字节比较已通过。该项仅关闭输出正确性，不等于 Workers Free CPU/内存/并发性能测量、算法审批或生产 KDF 通过；WorkerKdfGate 保持 fail closed。
 - Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；新增 Topcoat CookieJar 适配器级失败清理测试已由 Product Worker #51978743802 完整 success，40/40 原生测试通过，验证 token state/CookieJar/final Set-Cookie 均不保留未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
