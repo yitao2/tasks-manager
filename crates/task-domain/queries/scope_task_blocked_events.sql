@@ -123,13 +123,18 @@ prior_events AS (
 
 -- D1 按任务索引顺序读取窗口事件，避免 UNION ALL 后对全部历史事件做临时排序。
 -- prior_events 表示窗口开始前每个任务的最后阻塞状态；窗口内第一条事件用它校验配对。
-window_events AS (
+ordered_events AS (
     SELECT
-        event.id,
         event.task_id,
         event.event_type,
         event.created_at,
-        prior.event_type AS prior_event_type
+        prior.event_type AS prior_event_type,
+        LAG(event.event_type) OVER (
+            PARTITION BY event.task_id ORDER BY event.created_at, event.id
+        ) AS previous_event_type,
+        LEAD(event.created_at) OVER (
+            PARTITION BY event.task_id ORDER BY event.created_at, event.id
+        ) AS next_event_at
     FROM visible_tasks visible
     CROSS JOIN task_events event INDEXED BY idx_task_events_blocked_task_latest
     LEFT JOIN prior_events prior ON prior.task_id = visible.id
@@ -138,20 +143,6 @@ window_events AS (
       AND event.created_at >= ?4
       AND event.created_at < ?5
     ORDER BY visible.id, event.created_at, event.id
-),
-ordered_events AS (
-    SELECT
-        task_id,
-        event_type,
-        created_at,
-        prior_event_type,
-        LAG(event_type) OVER (
-            PARTITION BY task_id ORDER BY created_at, id
-        ) AS previous_event_type,
-        LEAD(created_at) OVER (
-            PARTITION BY task_id ORDER BY created_at, id
-        ) AS next_event_at
-    FROM window_events
 ),
 window_totals AS (
     SELECT
