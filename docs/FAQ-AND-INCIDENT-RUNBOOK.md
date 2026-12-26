@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 2026-12-26 Product Worker #51927043595 对 SHA `e9cacb6d6d3ec15beb86d7ec1ace9af290979711` 已全量通过（47/47），包括账号归档 Chromium UI、个人/团队/项目统计窗口与粒度联动、无 Team/Project Scope 用户空状态与请求隔离、跨 Scope JSON/CSV 403 越权拒绝、真实 Age + Wrangler 本地 D1 多表关系恢复、20/50/100 用户混合负载和 28 项 migration/ledger。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
+> 2026-12-26 Product Worker #51931656713（产品/测试 SHA `f79a5cf3b3c24b6449ed99843090a4d72e59e368`）与 #51932910376（账号创建 KDF fail-closed UI SHA `bf33e77f9e43b1dc843a72b4cfcc1983eb0e8263`）均全量成功（各 46/47 success、0 failure、1 cargo-audit 工具缓存命中 skipped）。覆盖账号归档与 KDF 门禁失败 UI、个人/团队/项目统计窗口与粒度联动、无 Scope 空状态与请求隔离、跨 Scope JSON/CSV 403 且拒绝导出不写审计、统计双向部分失败、真实 Age + Wrangler 本地 D1 多表关系恢复、20/50/100 用户混合负载和 28 项 migration/ledger。Worker #51933737120 正在复验 KDF 提示文案等待断言稳定化。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
 
 ## 1. 适用范围与安全原则
 
@@ -40,6 +40,15 @@
 - 不要尝试测试账号、模拟 Session 或弱哈希绕过生产门禁。
 - 若未来内部试用中发生单用户 401，先确认管理员是否发放账号、账号是否 active、浏览器是否保留有效 Session；不要发送 Session Cookie 给支持人员。
 - 若出现 503 或多个用户同时失败，升级为 S1，记录错误时间和请求 ID；检查 Worker 与 D1 可用性。不得仅凭 401/503 页面提示更改账号状态。
+
+### 3.1.1 管理员创建账号时提示生产 KDF 不可用
+
+在 Workers Free 真实 KDF 资源测量与算法审批完成前，`WorkerKdfGate` 会主动 fail closed。管理员或团队管理者提交账号创建后若收到 HTTP 503 `password_kdf_unavailable`：
+
+- 这是当前安全门禁的预期结果，不是密码输错或账号重名。
+- 本次不会创建账号记录，也不会返回一次性初始密码；不要尝试手工写入 D1、复用旧初始密码或降低 KDF 参数。
+- 不要反复提交同一账号请求；待正式 KDF 验收与授权完成后，再按正常账号创建流程操作。
+- 如果响应是其他错误码，按具体错误码和请求 ID 排查；不要将所有 503 都归类为 KDF 门禁。
 
 ### 3.2 看不到团队、项目或任务
 
