@@ -955,3 +955,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Core Run [#51805349342](https://github.com/yitao2/tasks-manager/actions/runs/51805349342)：success。覆盖当前主线 Rustfmt、Core tests、Clippy 与相关检查。
 - Product Worker Run [#51805349360](https://github.com/yitao2/tasks-manager/actions/runs/51805349360)：仍在执行；最后观测停在 `Install cargo-audit`，尚未进入新增生命周期 API/D1 smoke。不得提前标记 Worker 通过。
 - 上一完整 Worker 通过证据 Run [#51765470186](https://github.com/yitao2/tasks-manager/actions/runs/51765470186) 对 SHA `37234b2` 有效，但不覆盖本轮新增的生命周期测试。
+
+
+## 2026-12-26 BLK-005 容量状态更新
+
+- 本地 blocked-events 查询已从事件窗口配对改为 `task_blocked_intervals` 区间投影；Product Core #51898214242 在 25k tasks / 1.5m events / 300k updates 压力数据集通过，Personal/Team/Project P95 分别为 90.06 / 45.46 / 47.82 ms。
+- 当前 SQL 使用 closed-overlap 与 open-task 两类索引；本地结果不代表 D1 线上 rows_read/duration/队列，仍不得宣称 Free 生产容量已通过。
+- BLK-005 仍需一次性授权，在隔离远程 D1 上测量 20/50/100 用户混合读写、报表查询 rows_read、duration、错误率和队列等待；取得证据前不执行生产数据迁移。
+- 另需验证 365 天历史跨度的本地容量 profile，确认历史增长后索引仍只读取窗口重叠区间。

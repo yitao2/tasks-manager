@@ -19,19 +19,16 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前只有 main 分支、没有开放 PR。当前已通过完整 Core/Worker 验收的产品代码/测试基线 SHA：`f5e90716fa80d56d3b6774d9fcd3248c8c225129`；之后仅文档同步。
-- **通知生命周期：** 修复 `d9d94b5` 已由 Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量通过；自主创建事件本身不生成通知，后续其他操作者触发的四个生命周期事件正确生成四条通知。
-- **任务生命周期与账号组织：** 真实任务 API 两段 `blocked → unblocked → blocked → unblocked` 事件严格配对、最终任务版本/状态由 Worker #51879046862 通过。账号归档方案 A、组织资源归档/恢复、账号创建/禁用/重置/Session/权限等专项已由 #51880407384/#51880407419 与相关专项 smoke 验收；BLK-035 功能已实现，不再列为当前实现缺口。
-- **统计业务口径：** Asia/Shanghai、上海自然日、周一起始、默认 30 天、7/30/90 快捷、365 天最大跨度、左闭右开区间均已冻结。个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、首次/重复完成、按时完成样本/比例、累计阻塞时长、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄已接入。
-- **查询优化：** migration 0024 为时间窗口统计建立范围索引；migration 0025 为创建/首次完成/重复完成事件建立部分索引；migration 0026 为 blocked/unblocked 建立时间范围与 per-task latest 两个部分索引。metrics/trends 仅扫描需要的生命周期事件；最新阻塞状态、阻塞原因改为 per-task 索引点查，不再对全部历史事件/进展执行窗口排名。
-- **最新 Core：** Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、全量 Python/SQLite analytics 回归、migration 0024–0026、EXPLAIN 索引计划断言及三档容量基准全部通过。
-- **最新 Worker：** Product Worker Run [#51895002467](https://github.com/yitao2/tasks-manager/actions/runs/51895002467) success：Rustfmt、Wasm build、Clippy、原生 Worker 单测、Rust/npm 依赖审计、Age/Wrangler 本地备份恢复、SSR/Chromium、migration 0025/0026 fresh D1 migration/ledger、账号/组织/权限/Session/统计专项均通过；20/50/100 用户 × 5 只读 API + 1 任务进度写入 × 3 轮本地混合并发通过，覆盖完整个人时间统计报表和乐观锁版本递增。
-- **三档本地容量基线：** Product Core #51887409819 与优化后 #51889032491 均成功。数据集为 2k/50k/20k、10k/500k/100k、25k/1.5m/300k（tasks/events/updates）。压力规模优化后跨个人/Team/Project 最慢 P95：metrics 239.1 ms、trends 91.05 ms、blocked reasons 5.67 ms、blocked events 353.48 ms；目标规模最慢 P95 分别约 63.35 / 34.24 / 1.88 / 108.18 ms。首轮基线对应压力规模约 1,078 / 201 / 286 / 571 ms，优化后分别下降约 78% / 55% / 98% / 38%。这些均是本地 SQLite/CI runner 耗时，不代表 Cloudflare D1 线上 rows_read、duration、Worker CPU 或并发队列。
-- **20/50/100 用户并发：** Worker #51879046862 本地 Wrangler D1 并发测试三档、每档 3 轮、每用户 4 个只读 API 均通过；各档最慢 API P95 上限约 427 ms、1,102 ms、2,389 ms。该结果只作为本地基线。
-- **M3 剩余：** 20/50/100 用户 × 5 只读 API + 1 任务进度写入 × 3 轮本地混合负载已由 Worker #51895002467 全量通过，覆盖每用户乐观锁版本递增。100 用户档任务进度写入 P95 上限约 3.23 秒，任务列表约 2.92 秒；这是本地 Wrangler/D1 排队基线。阻塞事件查询已改为 D1 内配对/聚合，压力数据集返回行数从约 345k 降至固定 1 行；但 SQLite 本地聚合查询 P95 约 1.02–1.11 秒，高于旧版约 353 ms，仍需优化事件排序/索引访问。远程 D1 `rows_read`/`duration`/p95/并发队列仍须 BLK-005 单次授权证据。
-- **D1 Free 容量与观测：** D1 duration/rows_read/rows_written 遥测、10% Workers Logs 采样和四查询单批次执行已由 Worker #51875602489 验收。SQLite 压力数据库约 259 MiB 不能直接换算为 D1 生产占用率；远程 D1 容量证据仍未完成。
-- **认证与发布门禁：** `WorkerKdfGate` 继续 fail closed。Workers Free 真实 CPU/内存/并发证据与 KDF 算法审批未完成前，不开放真实密码验证、登录成功、初始凭据签发、改密和重置。尚未执行远程 Cloudflare 部署、真实 D1 数据迁移或员工 UAT。
-- **下一步：** (1) 优化 D1 阻塞区间聚合 SQL 计划，降低约 1 秒本地压力查询耗时，同时保持单行结果和事件配对校验；(2) 评估事件区间投影表/索引方案，以降低 D1 rows_read，而不引入不可靠的历史回填；(3) 在 BLK-005 单次授权下执行隔离远程 D1 rows_read/duration/队列容量测试；(4) 持续完成 M4 安全回归、生产 Time Travel 与外部备份恢复演练；(5) KDF Gate、远程容量/灾备证据和部署授权全部通过前，不开放真实认证/员工试用或执行远程部署。
+- **主线与代码基线：** 唯一产品主线为 `main`。当前主线 SHA：`d79d5479908bc06cbb5f8638e6fef7bc17d327d0`。近期 SQL/迁移/测试均直接进入 main。
+- **统计业务口径：** Asia/Shanghai、上海自然日、周一起始、默认 30 天、7/30/90 快捷、365 天最大跨度、左闭右开区间保持冻结。个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、首次/重复完成、按时完成、阻塞时长、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。
+- **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
+- **最新 Core：** Product Core Run [#51898214242](https://github.com/yitao2/tasks-manager/actions/runs/51898214242) success：Rustfmt、workspace tests、Clippy、cargo-audit、migration 0027、历史事件迁移 guard、触发器不变量、personal/team/project 统计、窗口裁剪、EXPLAIN 索引计划和三档容量基准全部通过。
+- **阻塞统计压力结果：** 25,000 tasks / 1,500,000 task_events / 300,000 task_updates，SQLite 文件 283,004,928 bytes（约 270 MiB）。Personal blocked-events P95 90.06 ms、Team 45.46 ms、Project 47.82 ms；查询计划命中 `idx_task_blocked_intervals_closed_overlap` 与 `idx_task_blocked_intervals_open_task`。相较前一版 D1 内窗口配对聚合的约 1.02–1.11 秒本地 P95，区间投影后约下降 91%–96%。这是本地 SQLite/CI runner 证据，不等于 Cloudflare D1 的 rows_read/duration。
+- **最新 Worker：** Product Worker Run [#51898214296](https://github.com/yitao2/tasks-manager/actions/runs/51898214296) 正在验收 migration 0027、正式 Wasm/Worker artifact、D1、Age/Wrangler 备份恢复、SSR/Chromium 与完整 API smoke；完成前不标记 Worker 最终验收通过。该 Run 基于功能代码 SHA `95c1195d57`；其后的主线提交仅补充 SQL 注释/空提交，不改变行为。
+- **混合并发：** Product Worker Run [#51895002467](https://github.com/yitao2/tasks-manager/actions/runs/51895002467) success：20/50/100 用户 × 5 只读 API + 1 次任务进度写入 × 3 轮，覆盖完整时间统计报表和乐观锁版本递增。各档最慢写接口 P95 上限约 503.0 ms / 1,503.5 ms / 3,229.3 ms；100 用户档任务列表 P95 上限约 2,919.8 ms。仅为本地 Wrangler D1/Worker 基线。
+- **远程容量与发布门禁：** D1 真实 rows_read、duration、并发队列和 Free 配额仍受 BLK-005 单次授权约束；未执行远程 D1 迁移或生产部署。WorkerKdfGate 继续 fail closed，真实 Workers Free CPU/内存/并发证据及 KDF 审批完成前，不开放真实密码验证、登录成功或凭据签发。
+- **灾备与 UAT：** 本地 Age/Wrangler 备份恢复在 Worker Run #51898214296 中复验；生产 Time Travel、外部异地备份、恢复演练和员工 UAT 尚未完成。
+- **下一步：** (1) 完成当前 Worker Run；(2) 增加长历史跨度（如 365 天）容量分布测试，确认区间索引在历史增长时仍保持窗口读取；(3) 在 BLK-005 单次授权下测量远程 D1 rows_read/duration/队列；(4) 完成 KDF 门禁与 M4 安全回归；(5) 完成生产灾备演练。所有远程授权门禁通过前，不开放真实认证/员工试用或执行远程部署。
 
 ---
 

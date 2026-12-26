@@ -1906,3 +1906,14 @@ Commit message：
 - 跨轮最慢写接口 P95 上限：20 用户 503.0 ms、50 用户 1,503.5 ms、100 用户 3,229.3 ms；最慢读接口为任务列表，100 用户档 P95 上限约 2,919.8 ms。100 用户三轮整体耗时 3,191 / 3,272 / 3,153 ms。
 - 该结果证明本地 Wrangler D1 在报表读取并发时可以完成分散任务的并发进度写入，且没有版本冲突；不是 Cloudflare 远程 D1 延迟、CPU、rows_read、队列或生产容量证据。
 - 下一项继续优化 blocked-events 聚合 SQL 的本地约 1 秒压力查询耗时，并评估区间投影表；远程 D1 仍受 BLK-005 单次授权门禁约束。
+
+
+## 2026-12-26 持续执行记录：migration 0027 阻塞区间物化投影
+
+- 新增 `task_blocked_intervals` 派生投影表，`task_events` 保留为审计事实源；数据库触发器在 blocked/unblocked 事件插入事务内同步创建、关闭区间。
+- migration 0027 对既有事件序列执行 fail-closed 校验，拒绝首事件 unblocked、重复 blocked/unblocked 和时间倒序历史；新增唯一 open interval、区间时间约束及 closed/open 两类查询索引。
+- 个人/团队/项目 blocked-events 查询改为读取区间投影；closed interval 使用窗口重叠条件，open interval 从 `MAX(started_at, window_start)` 裁剪，避免窗口前的阻塞时长重复计入。
+- Product Core Run [#51898214242](https://github.com/yitao2/tasks-manager/actions/runs/51898214242) success，覆盖 Rustfmt、workspace tests、Clippy、cargo-audit、migration guard、触发器、区间窗口裁剪、查询计划和三档 benchmark。
+- 压力规模 25k tasks / 1.5m events / 300k updates，SQLite DB 283,004,928 bytes；blocked-events P95：personal 90.06 ms、team 45.46 ms、project 47.82 ms。查询计划命中 closed-overlap 与 open-task 索引。
+- Product Worker Run [#51898214296](https://github.com/yitao2/tasks-manager/actions/runs/51898214296) 正在验证同一功能基线的 Wasm、D1、备份恢复、SSR/Chromium 与 API smoke，最终结论待 Run 完成。
+- 本地结果不能换算为 Cloudflare D1 rows_read、duration 或 Free 配额；下一步需补 365 天长历史分布测试，并在 BLK-005 单次授权下取得远程 D1 证据。

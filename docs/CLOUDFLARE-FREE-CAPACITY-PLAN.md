@@ -93,3 +93,13 @@
 - Product Worker Run [#51895002467](https://github.com/yitao2/tasks-manager/actions/runs/51895002467) success：20/50/100 用户 × 5 只读 API + 1 次 `POST /api/tasks/progress` × 3 轮，每轮 120/300/600 个并发请求；写入通过 expected_version 逐轮递增，覆盖任务写入与报表并发。各档最慢写接口 P95 上限约 503.0 ms / 1,503.5 ms / 3,229.3 ms；100 用户三轮整体耗时 3,191 / 3,272 / 3,153 ms。仅为本地 Wrangler D1/Worker 基线，不代表 Cloudflare 远程延迟、CPU 或 rows_read 额度。
 - 阻塞事件 SQL 已在 D1 内配对、聚合，压力规模查询结果由约 345k 行降至 1 行；但 SQLite 本地聚合 SQL P95 约 1.02–1.11 秒，高于旧版约 353 ms。当前优化已降低 Worker 响应载荷/堆内存，不代表 SQL 执行耗时或 D1 rows_read 已下降；后续需优化临时排序，并评估 interval projection 降低读取量。
 - 仍需在 BLK-005 单次授权下完成隔离远程 D1 rows_read/duration/p95/并发队列测量；未取得远程证据前不宣称 100 用户生产容量已通过，部署门禁保持关闭。
+
+
+## 2026-12-26 最新容量校准：blocked interval projection
+
+- 压力数据集：25,000 tasks、1,500,000 task_events、300,000 task_updates；SQLite 文件 283,004,928 bytes（约 270 MiB）。
+- migration 0027 引入 `task_blocked_intervals` 投影表，由 `task_events` 触发器维护；查询按可见 task_id 使用 `idx_task_blocked_intervals_closed_overlap` 与 `idx_task_blocked_intervals_open_task`。
+- 最新 Product Core #51898214242：Personal blocked-events P95 90.06 ms、Team 45.46 ms、Project 47.82 ms，均只返回单行聚合结果。
+- 相较前一版直接对事件做窗口配对聚合的约 1.02–1.11 秒本地 P95，当前本地压力 P95 下降约 91%–96%；投影表/索引使压力数据库体积增加，当前测得约 270 MiB。
+- 以上均为本地 SQLite/CI runner 数据。不能据此推断 Cloudflare D1 rows_read、duration、Worker CPU 或 Free 额度；BLK-005 远程隔离测量仍待单次授权。
+- 下一项增加 365 天历史跨度 profile，验证 closed interval 索引对历史数据的窗口裁剪；随后在隔离 D1 环境采集 rows_read/duration/p95/队列。
