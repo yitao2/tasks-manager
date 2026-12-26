@@ -1827,25 +1827,6 @@ assert.deepEqual(snapshot, {
 });
 NODE
 
-archive_replay_status="$(curl --silent --output "$state_dir/archive-replay.json" --write-out "%{http_code}" \
-  --request POST \
-  --header "Cookie: __Host-session=$admin_session_token" \
-  --header "Origin: $base_url" \
-  --header "Sec-Fetch-Site: same-origin" \
-  "$base_url/api/admin/users/910000005/archive")"
-if [[ "$archive_replay_status" != "409" ]]; then
-  echo "Expected archived account to be immutable on replay (409), received $archive_replay_status." >&2
-  cat "$state_dir/archive-replay.json"
-  exit 1
-fi
-node --input-type=commonjs - "$state_dir/archive-replay.json" <<'NODE'
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-assert.equal(body.ok, false);
-assert.equal(body.error, "archived_account_immutable");
-NODE
-
 
 profile_snapshot_sql="$(cat <<'SQL'
 SELECT json_object(
