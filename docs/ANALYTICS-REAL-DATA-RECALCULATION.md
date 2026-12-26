@@ -82,6 +82,8 @@
 | grant_status | enum | user_roles grant 的 active / revoked |
 | permission_key | string | 当前复算所需的最小权限键；不得导出角色描述或个人资料 |
 
+每行对应一条有效或已撤销的 user_roles grant，并携带对应 Team/Project membership 状态；同一用户/Scope 有多个 permission_key 时按权限拆成多行。若 membership active 但没有对应角色授权，permission_key 与 grant_status 留空；global scope 的 membership_status 留空。不得把角色名称替代权限键。
+
 ### 2.6 `task_collaborators.csv`
 
 个人 Scope 的可见任务可能来自负责人或协作关系；因此必须提供：`task_key`、`user_key`、`participant_role`（collaborator / observer）、`created_at_utc`。该表以关系行是否存在表达有效关系；成员移除时系统会删除对应关系，不额外提供 status 字段。不得导出参与者姓名或备注。
