@@ -194,3 +194,4 @@ worker-d1-meta-summary: surface task-list and progress-write D1 duration/rows_re
 source: 2026-12-26
 2026-12-26 session-load-per-user-sequential
 2026-12-26 account-archive-chromium-e2e
+2026-12-26 account-archive-pre-state
