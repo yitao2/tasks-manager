@@ -16,7 +16,7 @@
 
 - **M1 认证闭环**：登录、Session 查询/登出、首次/主动改密、管理员重置密码、账号创建和首个管理员初始化的 API/UI 已接线；但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断，真实登录与凭据签发尚不可用。
 - **M3 统计分析**：Asia/Shanghai 统计窗口、个人/团队/项目 JSON/CSV、日/周/月趋势、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄已接入；migration 0024–0026 优化时间范围与阻塞事件索引。Core #51889032491 已通过三档本地 SQLite 容量基准（2k/50k/20k、10k/500k/100k、25k/1.5m/300k）；压力规模最慢 P95：metrics 239ms、trends 91ms、blocked reasons 5.7ms、blocked events 353ms。远程 Cloudflare D1 rows_read/duration/并发证据与 20 并发报表/写事务混合负载仍待完成。
-- **M4 安全与可靠性**：Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 已全量通过 Wasm/Clippy/Rust/npm 审计、全量本地 D1 migrations/ledger、Age 加密备份与本地恢复、Topcoat SSR/Chromium、账号归档/权限/Session 和 20/50/100 用户并发测试。新增 migration 0025/0026 与 20/50/100 用户 × 5 API 并发验收由 [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) 执行中。Workers Free 真实 KDF CPU/内存/并发、Cloudflare D1 线上容量、生产 Time Travel、外部备份介质和异地恢复证据仍开放。
+- **M4 安全与可靠性**：Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862) 已全量通过 Wasm/Clippy/Rust/npm 审计、全量本地 D1 migrations/ledger、Age 加密备份与本地恢复、Topcoat SSR/Chromium、账号归档/权限/Session 和 20/50/100 用户并发测试。新增 migration 0025/0026 与 20/50/100 用户 × 5 API × 3 轮本地并发验收已由 [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) 全量通过。Workers Free 真实 KDF CPU/内存/并发、Cloudflare D1 线上容量、生产 Time Travel、外部备份介质和异地恢复证据仍开放。
 - **M5 内部试用**：员工快速上手、管理员操作和事故 Runbook 已整理为验收草稿，但生产 KDF/真实登录、生产部署和容量/灾备门禁未解除；真实账号发放、员工旅程演练、小范围试用和用户验收尚未开始。
 - **最新安全矩阵：** Product Worker Run `51716632704` 对 SHA `0e95467` 已全量通过；真实本地 Wrangler HTTP smoke 已验证 Bootstrap HMAC Header 正反向、伪造 XFF 不改变可信 CF-Connecting-IP 来源桶、账号限流桶隔离、KDF fail-closed、无 Cookie/凭据/Secret 泄露。
 
