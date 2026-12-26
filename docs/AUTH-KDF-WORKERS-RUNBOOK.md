@@ -125,3 +125,8 @@ Workers Logs 会将 CPU / wall durations 向下取整到整数毫秒；低于 1 
 - 所需仓库 Actions Secrets：`CLOUDFLARE_REMOTE_TEST_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。Token 仅允许 Workers Scripts:Edit 与 Account Analytics:Read，不授予 D1/KV/R2；不要复用生产部署 Token。
 - 工作流在远程执行前会校验 secrets、关闭 workers.dev/Preview、拒绝任何持久化资源 binding；如果校验不通过立即停止，不尝试替代部署方式。
 - 当前尚未启动 workflow_dispatch；GitHub 当前连接只支持读取 Actions 状态，无法代替仓库所有者点击手动 Run workflow。实际执行仍未完成，远程 CPU/memory 结果保持“未测量”。
+
+
+## 2026-12-26 本地 Web Crypto 参考向量验收扩展（进行中）
+
+Auth Benchmark POC 新增 Worker 端参考向量检查：本地 Wrangler Worker 调用 `/bench/pbkdf2-webcrypto` 时，Workers 原生 SubtleCrypto 派生结果必须与 Node Web Crypto 的固定独立向量逐字节一致。CI 已增加 `wrangler dev --local` HTTP smoke，禁止使用远程 Worker、D1 binding 或真实用户密码。当前 Auth Benchmark #51969081825 已通过 Rust 格式/原生测试与 Wasm Clippy，等待 `worker-build` 和本地 Worker HTTP smoke；未完成前不能声称 Workers Runtime 兼容性验收通过。该本地验证不代替 Workers Free CPU/内存/并发实测与算法审批。
