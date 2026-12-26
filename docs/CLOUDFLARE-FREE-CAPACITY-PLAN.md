@@ -121,3 +121,12 @@
 - migration 0027 已在 Worker 本地 D1 完整应用；Age/Wrangler 本地备份恢复、SSR/Chromium、认证 HTTP 和 API smoke 通过。
 - 下一项保留现有 100 用户负载，拆分 request duration、D1 `meta.duration/rows_read/rows_written` 与 SQL 查询计划，优先调查 task_list 权限 EXISTS 查询和 progress-write 的事务/乐观锁路径。
 - BLK-005 的远程 D1 隔离测量仍需单次授权；本地成功不等于 Cloudflare Free 生产容量验收。
+
+
+## 2026-12-26 migration 0028 任务列表索引容量校准
+
+- 新索引：`idx_tasks_active_updated_id(updated_at DESC, id DESC) WHERE archived_at IS NULL`，用于全局未归档任务倒序列表。
+- Product Core #51901037487 success。EXPLAIN 断言确认新索引被选中，且无 `USE TEMP B-TREE FOR ORDER BY`。
+- 2k/10k/25k 任务 profile 的 task-list.mine_only P95 从 2.28/10.72/26.92 ms 降至 0.09/0.09/0.10 ms；25k 任务 profile 文件增加约 0.52 MiB。
+- 当前基准测试用户有较高任务可见率；稀疏用户（只拥有少量任务，匹配项位于倒序索引尾部）仍需单独 profile。不得将当前 0.10 ms 当作所有真实用户查询上界。
+- Product Worker #51901037421 正在验收 migration 0028 和新增 D1 meta 日志；远程 D1 rows_read/duration/queue 仍受 BLK-005 单次授权约束。

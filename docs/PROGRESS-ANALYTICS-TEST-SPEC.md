@@ -211,3 +211,11 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - migration 0027 后前一轮 100 用户 progress-write HTTP 500 未复现，Worker 全量测试现已通过。
 - 当前不是成功率阻塞，而是本地 Wrangler D1/Worker 高并发端到端延迟偏高。下一步拆分 D1 `meta.duration/rows_read/rows_written`、SQL 执行和请求调度耗时，并对 task-list 授权 EXISTS 查询、progress-write 乐观锁事务做 EXPLAIN/索引审查。
 - 该本地结果不等于 Cloudflare 生产容量；BLK-005 远程 D1 rows_read/duration/queue 仍需一次性授权。
+
+
+## 2026-12-26 task-list 查询计划与容量基准
+
+- 新增 task-list.mine_only 基准，并由 Product Core #51901037487 验证 migration 0028。
+- migration 0028 前 2k/10k/25k tasks P95 为 2.28/10.72/26.92 ms，EXPLAIN 为全表扫描并建立临时排序；迁移后 P95 为 0.09/0.09/0.10 ms，EXPLAIN 命中 `idx_tasks_active_updated_id` 且不再有临时排序。
+- 25k tasks profile DB 文件增加约 0.52 MiB。该结果适用于当前高可见率合成数据；低选择性 sparse-user 查询仍待补测。
+- Worker 对 migration 0028 与 D1 meta 观测的完整验收仍在 Run #51901037421 中。

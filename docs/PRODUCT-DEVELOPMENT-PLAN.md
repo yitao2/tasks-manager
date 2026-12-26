@@ -19,17 +19,19 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **产品主线：** 唯一交付主线为 `main`。当前功能基线 `8631e0854a52cd37c52896425145c04af6df1970`；容量/验收文档同步提交不改变功能行为。
+- **产品主线：** 唯一交付主线为 `main`。当前功能基线：`c2944333090c8f43cdb3dbb9092c6ba5c0633e71`。所有 Rust 变更由 Product Core/Worker CI 执行 Rustfmt、tests、Clippy 和依赖审计。
 - **统计业务口径：** Asia/Shanghai、上海自然日、周一起始、默认 30 天、7/30/90 快捷、365 天最大跨度、左闭右开区间保持冻结。个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、首次/重复完成、按时完成、阻塞时长、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。
 - **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
-- **Core 验收：** Product Core Run [#51898991293](https://github.com/yitao2/tasks-manager/actions/runs/51898991293) success：Rustfmt、workspace tests、Clippy、cargo-audit、migration 0027、历史事件迁移 guard、触发器不变量、personal/team/project 统计、窗口裁剪、EXPLAIN、30 天压力与 365 天历史跨度基准全部通过。
-- **30 天压力结果：** 25,000 tasks / 1,500,000 task_events / 300,000 task_updates，SQLite 文件 283,004,928 bytes（约 270 MiB）。Personal blocked-events P95 90.06 ms、Team 45.46 ms、Project 47.82 ms。
-- **365 天历史结果：** 10,000 tasks / 500,000 task_events / 100,000 task_updates，SQLite 文件 93,773,824 bytes（约 89.4 MiB）。blocked-events P95：Personal 20.43 ms、Personal selective 8.06 ms、Team 6.85 ms、Team selective 3.74 ms、Project 7.26 ms。EXPLAIN 确认 Personal/Team/Project 主查询均使用 closed interval overlap 索引；Personal/Team 同时命中 open interval 索引。
-- **Worker 全量验收：** Product Worker Run [#51899349888](https://github.com/yitao2/tasks-manager/actions/runs/51899349888) 对功能基线 `8631e0854a52cd37c52896425145c04af6df1970` success，47 个步骤中 46 个执行成功、1 个条件性 cargo-audit 安装步骤 skipped（依赖缓存命中）；正式 Wasm/Worker artifact、原生测试、D1 migration 0027、Age/Wrangler 本地备份恢复、SSR/Chromium、认证与 API smoke 均通过。
-- **混合并发结果：** 同一 Worker Run 对 20/50/100 用户各执行 3 轮，每轮分别 120/300/600 个并发请求，覆盖 Session、个人统计、个人时间统计、任务列表、通知未读数和任务进度写入；共 3,060 个请求，全部成功，先前 100 用户第二轮的进度写入 HTTP 500 未复现。100 用户档 progress-write P95 最高约 4,576.8 ms，task-list P95 最高约 4,085.2 ms；本地 Wrangler D1/Worker 延迟偏高，列为下一轮优化对象，不能外推为 Cloudflare 生产延迟。
+- **任务列表索引：** migration 0028 新增 `idx_tasks_active_updated_id`，覆盖未归档任务的全局 `updated_at DESC, id DESC` 排序。任务列表执行计划回归已通过：使用该索引，不再出现 `USE TEMP B-TREE FOR ORDER BY`。后续还需补 sparse-user（单用户仅有极少任务、匹配记录处于索引尾部）容量 profile，验证低选择性用户场景。
+- **Core 验收：** Product Core Run [#51901037487](https://github.com/yitao2/tasks-manager/actions/runs/51901037487) success：Rustfmt、workspace tests、Clippy、cargo-audit、task-list 执行计划回归、migration 0028 相关 schema/SQL、30 天压力与 365 天历史跨度基准全部通过。
+- **阻塞统计容量：** 30 天压力规模 25,000 tasks / 1,500,000 task_events / 300,000 task_updates，SQLite 文件约 270 MiB；Personal/Team/Project blocked-events P95 分别为 90.06 / 45.46 / 47.82 ms。365 天历史规模 10,000 tasks / 500,000 events / 100,000 updates，SQLite 文件约 89.4 MiB；Personal/Personal selective/Team/Team selective/Project blocked-events P95 分别为 20.43 / 8.06 / 6.85 / 3.74 / 7.26 ms。
+- **任务列表 SQL 基准：** migration 0028 前，2k/10k/25k 任务数据 P95 为 2.28/10.72/26.92 ms，计划为全表扫描 + 临时排序；migration 0028 后对应 P95 为 0.09/0.09/0.10 ms，计划使用活跃任务排序索引，无临时排序。25k 任务 profile 数据库增加约 0.52 MiB。该合成基准中的测试用户有较高任务可见率，不能代表稀疏用户最坏扫描量。
+- **Worker 最新验收：** Product Worker Run [#51899349888](https://github.com/yitao2/tasks-manager/actions/runs/51899349888) 对 migration 0027 与诊断脚本全量成功，20/50/100 用户 × 3 轮 × 6 API 共 3,060 个请求全部成功；100 用户 progress-write P95 最高约 4,576.8 ms、task-list P95 最高约 4,085.2 ms。
+- **最新 Worker 复验：** Product Worker Run [#51901037421](https://github.com/yitao2/tasks-manager/actions/runs/51901037421) 正在验证当前 migration 0028、D1、Wasm/Worker artifact、Age/Wrangler 备份恢复、SSR/Chromium 与完整 API smoke；当前已通过 Rustfmt、Wasm build/Clippy、原生测试、依赖审计、备份恢复相关步骤，正在执行 SSR/本地 Wrangler smoke。尚未最终通过前不关闭 Worker 验收。
+- **D1 观测补强：** `task_api.rs` 已为任务列表记录固定标签的 D1 duration/rows_read/rows_written；`task_repository.rs` 已为进度写入 batch 的 task update、task_updates insert、task event insert 分别记录同类元数据。日志不输出用户、任务、Scope ID 或 SQL 参数。对应 Core Run #51900650923 success；其 Worker run 被更新的 migration 0028 提交取代，当前以 #51901037421 为准。
 - **远程容量与发布门禁：** D1 真实 rows_read、duration、并发队列和 Free 配额仍受 BLK-005 单次授权约束；未执行远程 D1 迁移或生产部署。WorkerKdfGate 继续 fail closed，真实 Workers Free CPU/内存/并发证据及 KDF 审批完成前，不开放真实密码验证、登录成功或凭据签发。
-- **灾备与 UAT：** 本地 Age/Wrangler 备份恢复通过；生产 Time Travel、外部异地备份、恢复演练和员工 UAT 尚未完成。
-- **下一步：** (1) 分析 100 用户 task-list/progress-write 延迟，补充 D1 meta、查询分段耗时和 EXPLAIN 证据，针对本地高延迟做安全优化；(2) 复验优化后完整 20/50/100 并发；(3) 在 BLK-005 单次授权下测量远程 D1 rows_read/duration/队列；(4) 完成 KDF 门禁与 M4 安全回归；(5) 完成生产灾备演练。所有远程授权门禁通过前，不开放真实认证/员工试用或执行远程部署。
+- **灾备与 UAT：** 本地 Age/Wrangler 备份恢复已通过；生产 Time Travel、外部异地备份、恢复演练和员工 UAT 尚未完成。
+- **下一步：** (1) 完成当前 Worker Run #51901037421；(2) 增加 sparse-user task-list profile，必要时评估 assignee/creator 候选集索引或独立 mine-only 查询；(3) 解析 task-list/progress-write 的 D1 meta，拆分本地 Worker/D1 排队与 SQL 耗时；(4) 复验优化后完整 20/50/100 并发；(5) 在 BLK-005 单次授权下测量远程 D1 rows_read/duration/队列；(6) 完成 KDF 门禁、安全回归、生产灾备演练。所有远程授权门禁通过前，不开放真实认证/员工试用或执行远程部署。
 
 ---
 

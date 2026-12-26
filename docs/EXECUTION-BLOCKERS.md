@@ -979,3 +979,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Run [#51899349888](https://github.com/yitao2/tasks-manager/actions/runs/51899349888) 全量成功：20/50/100 用户三档、每档三轮、5 只读 API + 1 任务进度写入，3,060 个请求全部通过。先前 migration 0027 后 100 用户第二轮 progress-write HTTP 500 未复现，关闭该次暂态失败记录。
 - 100 用户档 progress-write P95 最高约 4,576.8 ms，task-list P95 最高约 4,085.2 ms。成功率通过但本地延迟仍偏高，需补分段计时/D1 meta/EXPLAIN，不降低负载量来美化结果。
 - 本地 Wasm/Worker、D1 migration 0027、SSR/Chromium 与 Age/Wrangler 备份恢复已通过。生产认证/KDF、远程 D1 容量、生产灾备和员工 UAT 仍未通过。
+
+
+## 2026-12-26 任务列表性能门禁更新
+
+- migration 0028 的活跃任务全局排序索引已通过 Core 执行计划断言；2k/10k/25k 本地任务 profile P95 优化前为 2.28/10.72/26.92 ms，优化后为 0.09/0.09/0.10 ms。
+- 该 profile 是高可见率测试用户，尚未覆盖稀疏用户扫描索引尾部的 worst-case；新增 sparse-user profile 是下一项本地容量任务。
+- 任务列表与进度写入现记录 D1 duration/rows_read/rows_written 固定标签，不记录业务标识；需等待当前 Worker #51901037421 全量 smoke 成功后，才能确认正式 Wasm/D1/SSR 接线。
+- 远程 D1 rows_read/duration/并发队列仍需 BLK-005 一次性授权；本地基准不能替代 Cloudflare Free 生产容量证据。

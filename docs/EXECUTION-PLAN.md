@@ -1936,3 +1936,12 @@ Commit message：
 - 20/50/100 用户各 3 轮混合负载全部通过，每轮 6 路 API（5 只读 + 1 任务进度写入），每轮请求数 120/300/600，总计 3,060 个请求；此前 100 用户第二轮 progress-write HTTP 500 未复现。
 - 100 用户档 progress-write P95 最高 4,576.8 ms，task-list P95 最高 4,085.2 ms。测试运行于 GitHub runner + Wrangler 本地 Worker/D1；不能解释为 Cloudflare 生产延迟，但提示本地端到端负载下的排队/执行延迟需要进一步拆分。
 - 下一步针对 task-list 与 progress-write 加强分段计时、D1 meta（duration/rows_read/rows_written）与 SQL EXPLAIN 观测，定位是本地 D1 队列、授权查询或写事务竞争，再决定是否改 SQL/索引/批处理；保持 100 用户并发，不降低负载阈值。
+
+
+## 2026-12-26 migration 0028 与任务列表容量优化
+
+- migration 0028 新增 `idx_tasks_active_updated_id`：`(updated_at DESC, id DESC) WHERE archived_at IS NULL`，匹配默认任务列表的倒序稳定游标。
+- `test_task_list_scope.py` 新增 EXPLAIN 断言，要求任务列表使用该索引且不产生 ORDER BY 临时 B-tree；Product Core #51901037487 success，格式、workspace tests、Clippy、cargo-audit、SQL/schema 与容量基准通过。
+- 容量 benchmark 新增 `task_list.mine_only`。2k/10k/25k tasks 优化前 P95 为 2.28/10.72/26.92 ms，计划为 `SCAN t` + `USE TEMP B-TREE FOR ORDER BY`；优化后 P95 为 0.09/0.09/0.10 ms，计划为 `SCAN t USING INDEX idx_tasks_active_updated_id`，无临时排序。
+- 25k stress profile 的 DB 文件增加约 544,768 bytes（约 0.52 MiB）。上述数据是本地 SQLite/合成任务用户，当前高可见率 profile 不能覆盖稀疏用户的最坏扫描；下一项增加 sparse-user 查询基准。
+- `task_api.rs` 与 `task_repository.rs` 增加不含业务标识的 D1 meta 日志，记录 task-list query 和 progress-write batch 各步骤的 duration/rows_read/rows_written。Worker #51901037421 正在对完整 Wasm/SSR/D1/浏览器 smoke 复验。
