@@ -382,3 +382,12 @@ archived 是不可逆终态，不等同于禁用，也不保留任何可重新�
 9. 管理页面需区分 disabled 与 archived；归档后用户不能登录，不能作为成员、角色持有人或代理关系任一方重新参与授权。
 
 最低测试矩阵：状态前置与并发冲突；Session 全部失效；团队/项目成员关系终止；双向代理授权撤销和事件；直属下级未迁移拒绝；最后管理员保护；任务和审计历史保持；中途审计/关系写入故障时原子回滚。
+
+
+## 14. 当前正式 Worker 账号生命周期实现状态（2026-12-26，覆盖第 13 节历史快照）
+
+- 正式 Worker 已注册 `POST /api/admin/users` 与 `POST /api/manager/users`；创建服务和 D1 Batch 会写入 pending account、团队成员关系、基础/Scope 角色与审计。创建 API 仍受生产初始凭据/KDF Gate 约束，不代表真实凭据可以签发。
+- 正式 Worker 已注册管理员账号资料 PATCH、账号禁用/启用、管理员密码重置、账号详情和终态归档 API。`WorkerKdfGate` 继续 fail closed：涉及真实密码派生/验证/初始凭据签发的路径在算法审批和 Workers Free 资源证据通过前不能供员工使用。
+- BLK-035 已采用方案 A；账号归档 API 为 `POST /api/admin/users/{user_id}/archive`，只允许归档 disabled 账号，原子撤销 Session、Team/Project 成员关系、Scope 角色和双向代理授权，保留业务/审计历史，不可恢复。
+- Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489) 对当前账号/组织/权限/Session/归档相关代码的本地 D1、fresh migrations、SSR/Chromium 和专项 smoke 全量通过。该结果不解除 KDF Gate，也不代表远程 Cloudflare/生产凭据验收。
+- 历史第 13 节中“账号创建 HTTP API 尚未注册”“禁用/启用与密码重置 ports 尚未实现”等描述仅代表 2026-12-19 当时状态，不再作为当前实现结论。
