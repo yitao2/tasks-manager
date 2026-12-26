@@ -7,7 +7,7 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一产品主线：`main`；无其他开发分支、无开放 PR。当前功能代码/SQL 验收基线 SHA：`8a6c8694affcf4e3b466a6e7ebdede374c8ad574`；后续提交仅同步 CI 触发和文档。
+- 当前唯一产品主线：`main`；无其他开发分支、无开放 PR。当前已通过完整 Core/Worker 验收的产品代码/SQL 基线 SHA：`f5e90716fa80d56d3b6774d9fcd3248c8c225129`；后续提交仅同步文档。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、统计 SQL/Scope/EXPLAIN 回归、migration 0024–0026 与三档容量基准通过。
 - Product Worker Run [#51889815957](https://github.com/yitao2/tasks-manager/actions/runs/51889815957) success：migration 0025/0026、正式 Wasm、D1 fresh migrations/ledger、SSR/Chromium、统计 API/CSV、账号/组织/权限/Session 和备份恢复均通过；20/50/100 用户 × 5 只读 API × 3 轮本地并发矩阵通过。
 - 三档本地 SQLite 容量基准已完成（2k/50k/20k、10k/500k/100k、25k/1.5m/300k tasks/events/updates）。D1 阻塞区间查询已在 SQL 内配对并聚合，压力数据集返回行数从约 345k 降至 1 行；但当前聚合 SQL 本地 P95 约 1.02–1.11 秒，高于旧版约 353 ms，仍需优化 SQL 执行计划。该结果不替代远程 D1 rows_read/duration/CPU/队列证据。
