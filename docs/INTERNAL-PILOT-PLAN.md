@@ -181,8 +181,14 @@
 - Chromium 报表 smoke 明确通过个人/团队/项目统计窗口和粒度、无 Scope 空状态、双向部分失败隔离、可选 summary 缺失回退。
 - 本结果仍是本地 Wrangler/隔离 D1/合成身份；真实业务数据复算和 CSV 内容人工核对未关闭。
 
-## 2026-12-26 管理员账号创建失败路径自动化补强（已通过 Worker #51932910376；断言稳定化待复验）
+## 2026-12-26 管理员账号创建失败路径自动化补强（已通过 Worker #51933737120）
 
 - 新增真实 Chromium 表单旅程：系统管理员提交账号创建，生产 KDF Gate 返回 unavailable 时，页面必须展示明确提示、不得展示一次性初始密码，并恢复表单。
 - 本地 D1 复核断言该测试用户名没有任何 users 记录，确保 KDF 不可用时不会留下半成品账号。
-- Product Worker #51932910376 已通过：日志确认失败提示、凭据不泄露和表单恢复；同一 smoke 的 D1 零账号断言与完整 Worker 流程通过。该测试使用本地合成 Session，不代表真实登录或账号凭据发放可用。提示文案等待断言已稳定化，待 Worker #51933737120 复验。
+- Product Worker #51932910376 首轮通过；#51933737120 又通过提示文案异步渲染等待断言稳定化复验（46/47 success、0 failure、1 cache-hit skipped）。该测试使用本地合成 Session，不代表真实登录或账号凭据发放可用。
+
+## 2026-12-26 本地 D1 灾备恢复完整性验收（子项通过）
+
+- Product Worker Run [#51939514837](https://github.com/yitao2/tasks-manager/actions/runs/51939514837) 的步骤 21/46 已通过真实 Age + Wrangler 本地 D1 备份恢复往返；源库和恢复库分别执行 SQLite `integrity_check` 与 `foreign_key_check`，均满足 `ok` / 无违规记录，且 15 类业务表关系快照一致。
+- 新增检查由 Python 标准库 sqlite3 只读检查 Wrangler 本地 D1 SQLite 文件；未使用 Wrangler D1 SQL API 读取 PRAGMA 结果，因为该接口对 PRAGMA 返回空 results。
+- 整轮 Worker 的 SSR/Chromium、账号/组织/Session D1 专项和 migration ledger 尚待结束；本记录仅关闭本地恢复完整性子项，不代表生产 Time Travel、异地密文或远程恢复已完成。
