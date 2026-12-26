@@ -10,22 +10,9 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCUMENTS = (
-    "README.md",
-    "docs/INDEX.md",
-    "docs/ADMINISTRATOR-GUIDE.md",
-    "docs/EMPLOYEE-QUICKSTART.md",
-    "docs/FAQ-AND-INCIDENT-RUNBOOK.md",
-    "docs/INTERNAL-PILOT-PLAN.md",
-    "docs/PRODUCT-DEVELOPMENT-PLAN.md",
-    "docs/EXECUTION-PLAN.md",
-    "docs/EXECUTION-BLOCKERS.md",
-    "docs/ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md",
-    "docs/PROGRESS-ANALYTICS-SPEC.md",
-    "docs/PROGRESS-ANALYTICS-TEST-SPEC.md",
-    "docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md",
-    "docs/AUTH-KDF-WORKERS-RUNBOOK.md",
-    "docs/ANALYTICS-REAL-DATA-RECALCULATION.md",
+DOCUMENTS = ("README.md",) + tuple(
+    str(path.relative_to(ROOT))
+    for path in sorted((ROOT / "docs").glob("*.md"))
 )
 
 LINK_PATTERN = re.compile(r"!?(?:\[[^\]]*\])\(([^)]*)\)")

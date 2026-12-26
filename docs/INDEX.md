@@ -86,7 +86,7 @@ npm run dev
 python3 scripts/check-docs.py
 ```
 
-脚本检查 15 份核心文档的本地 Markdown 链接和 fenced code block；Product Worker CI 的 `Validate core Markdown documentation` 步骤会自动执行。此检查不替代实际操作演练。
+脚本动态检查 README.md 与 docs/*.md 下全部 Markdown 文档的本地链接和 fenced code block；Product Worker CI 的 `Validate core Markdown documentation` 步骤会自动执行。此检查不替代实际操作演练。
 
 
 ## 真实业务数据统计复算
