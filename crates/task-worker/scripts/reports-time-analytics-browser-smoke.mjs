@@ -204,6 +204,8 @@ try {
     assert.equal(body.ok, true);
     assert.equal(body.window.span_days, 30);
     assert.ok(Number.isSafeInteger(body.summary.overdue_task_count));
+    assert.ok(Number.isSafeInteger(body.summary.due_soon_task_count));
+    assert.ok(Number.isSafeInteger(body.summary.overdue_31_plus_days_count));
     assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
     assert.ok(body.trend.length > 0 && body.trend.every((bucket) => bucket.granularity === "day"));
   }
