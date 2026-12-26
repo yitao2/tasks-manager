@@ -222,4 +222,5 @@
 - D1 超出免费每日读取/写入额度后，查询会失败直至 UTC 午夜额度重置；不能将其视为偶发数据库故障。
 - 排查时优先查看 Cloudflare Dashboard → D1 数据库 → Metrics → Row Metrics，按 rows_read / rows_written 判断是否因全表扫描或写入放大触顶。
 - 统计 API 会输出 `d1_analytics` 结构化日志，字段包含 query key、duration_ms、rows_read、rows_written；使用 `wrangler tail` 或 Workers Logs 查询 `d1_analytics`，按 query key 找到高扫描/高耗时 SQL。日志不含用户 ID、Scope ID 或查询参数。
+- Workers Logs Free 每日 ingestion 额度为 0.5 GB，保留 7 天；`wrangler.jsonc` 已配置 `head_sampling_rate=0.1`。排查时若需更高采样率，只在隔离环境或短时窗口调整，避免长期把采样设为 1.0。
 - 达到项目预警阈值（70%/85%/95%）时按容量计划处置；不能只通过增加重试解决额度耗尽。
