@@ -15,7 +15,7 @@
 +        let salt = [0xab; SALT_BYTES];
 +        let derived = [0xcd; DERIVED_KEY_BYTES];
 +        format!(
-+            "{HASH_PREFIX}{}\${}",
++            "{HASH_PREFIX}{}${}",
 +            WorkerPbkdf2Candidate::encode_hex(&salt),
 +            WorkerPbkdf2Candidate::encode_hex(&derived),
 +        )
@@ -60,14 +60,14 @@
 +            valid.replace("pbkdf2-sha256", "scrypt"),
 +            valid.replace("v=1", "v=2"),
 +            valid.replace("i=600000", "i=600001"),
-+            format!("{HASH_PREFIX}00\${derived_hex}"),
-+            format!("{HASH_PREFIX}{}\${derived_hex}", format!("{salt_hex}00")),
-+            format!("{HASH_PREFIX}{salt_hex}\$00"),
++            format!("{HASH_PREFIX}00${derived_hex}"),
++            format!("{HASH_PREFIX}{}${derived_hex}", format!("{salt_hex}00")),
++            format!("{HASH_PREFIX}{salt_hex}$00"),
 +            format!(
-+                "{HASH_PREFIX}{}\${derived_hex}",
++                "{HASH_PREFIX}{}${derived_hex}",
 +                salt_hex.to_ascii_uppercase(),
 +            ),
-+            format!("{HASH_PREFIX}{}\${derived_hex}", "z".repeat(SALT_BYTES * 2)),
++            format!("{HASH_PREFIX}{}${derived_hex}", "z".repeat(SALT_BYTES * 2)),
 +            format!("{valid}$extra"),
 +        ];
 +
