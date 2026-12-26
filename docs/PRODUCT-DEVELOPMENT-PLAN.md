@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`a2af47dc700f90fae43814980c8a326311f4251a`。
+- **主线与 PR：** 唯一产品主线为 `main`；原 Draft PR #1 已于 2026-12-24 合并。当前主线 HEAD：`dfff54ca63ad259a10b321c4ea1d0b6abaff26cd`。
 - **通知生命周期：** 修复 `d9d94b5` 已由 Product Worker Run [#51865717183](https://github.com/yitao2/tasks-manager/actions/runs/51865717183) 全量通过；自主创建事件本身不生成通知，后续其他操作者触发的四个生命周期事件正确生成四条通知。
 - **最新统计开发：** 新增未来 3 个上海自然日内到期任务数、逾期龄 1–3/4–7/8–14/15–30/31+ 天分布、超过 7×24 小时未更新任务数；个人/团队/项目 JSON、CSV 与 `/reports` UI 已接线。完成/取消/归档任务不计入逾期和临近截止分布；陈旧任务使用 UTC 毫秒差值。
 - **查询计划优化：** 首轮 EXPLAIN 暴露时间统计事件查询全表扫描，已新增 migration `0024_task_event_analytics_range_idx.sql`，建立 `idx_task_events_created_task_type(created_at, task_id, event_type)`；时间范围 metrics/trends SQL 使用新索引，阻塞事件区间查询继续使用 `idx_task_events_task_created`。
