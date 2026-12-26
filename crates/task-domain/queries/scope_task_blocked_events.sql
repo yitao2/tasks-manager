@@ -134,30 +134,66 @@ selected_events AS (
       AND event.created_at >= ?4
       AND event.created_at < ?5
 )
--- 在 D1 内完成区间配对与求和，只向 Worker 返回一行聚合结果。
--- 同一任务的阻塞/解除阻塞事件必须严格交替；首事件必须是 blocked。
-, ordered_events AS (
+-- D1 按任务索引顺序读取窗口事件，避免 UNION ALL 后对全部历史事件做临时排序。
+-- prior_events 表示窗口开始前每个任务的最后阻塞状态；窗口内第一条事件用它校验配对。
+, window_events AS (
+    SELECT
+        event.id,
+        event.task_id,
+        event.event_type,
+        event.created_at,
+        prior.event_type AS prior_event_type
+    FROM task_events event INDEXED BY idx_task_events_blocked_task_latest
+    JOIN visible_tasks visible ON visible.id = event.task_id
+    LEFT JOIN prior_events prior ON prior.task_id = event.task_id
+    WHERE event.event_type IN ('task.blocked', 'task.unblocked')
+      AND event.created_at >= ?4
+      AND event.created_at < ?5
+),
+ordered_events AS (
     SELECT
         task_id,
         event_type,
         created_at,
+        prior_event_type,
         LAG(event_type) OVER (
             PARTITION BY task_id ORDER BY created_at, id
         ) AS previous_event_type,
         LEAD(created_at) OVER (
             PARTITION BY task_id ORDER BY created_at, id
         ) AS next_event_at
-    FROM selected_events
+    FROM window_events
+),
+window_totals AS (
+    SELECT
+        COALESCE(SUM(CASE
+            WHEN event_type = 'task.blocked'
+            THEN COALESCE(next_event_at, ?5) - created_at
+            ELSE 0
+        END), 0) AS blocked_duration_ms,
+        COALESCE(SUM(CASE
+            WHEN (COALESCE(previous_event_type, prior_event_type) IS NULL
+                  AND event_type <> 'task.blocked')
+              OR COALESCE(previous_event_type, prior_event_type) = event_type
+            THEN 1 ELSE 0
+        END), 0) AS invalid_event_sequence_count
+    FROM ordered_events
+),
+prior_open_totals AS (
+    SELECT COALESCE(SUM(COALESCE(first_event.first_event_at, ?5) - ?4), 0)
+        AS blocked_duration_ms
+    FROM prior_events prior
+    LEFT JOIN (
+        SELECT task_id, MIN(created_at) AS first_event_at
+        FROM window_events
+        GROUP BY task_id
+    ) first_event ON first_event.task_id = prior.task_id
+    WHERE prior.event_type = 'task.blocked'
 )
 SELECT
-    COALESCE(SUM(CASE
-        WHEN event_type = 'task.blocked'
-        THEN COALESCE(next_event_at, ?5) - created_at
-        ELSE 0
-    END), 0) AS blocked_duration_ms,
-    COALESCE(SUM(CASE
-        WHEN (previous_event_type IS NULL AND event_type <> 'task.blocked')
-          OR previous_event_type = event_type
-        THEN 1 ELSE 0
-    END), 0) AS invalid_event_sequence_count
-FROM ordered_events;
+    window_totals.blocked_duration_ms + prior_open_totals.blocked_duration_ms
+        AS blocked_duration_ms,
+    window_totals.invalid_event_sequence_count
+        AS invalid_event_sequence_count
+FROM window_totals
+CROSS JOIN prior_open_totals;
