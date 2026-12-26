@@ -140,3 +140,7 @@ source: 2026-12-26
 
 blocked-interval-query-plan: assert closed/open interval overlap indexes; task_events latest-event index remains for current blocked-age queries
 source: 2026-12-26
+
+
+analytics-capacity-long-history: add a 365-day event-history profile with a 30-day reporting window to verify interval overlap index pruning
+source: 2026-12-26

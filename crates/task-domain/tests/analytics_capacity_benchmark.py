@@ -22,6 +22,13 @@ PROFILES = {
     "small": {"tasks": 2_000, "events": 50_000, "updates": 20_000},
     "target": {"tasks": 10_000, "events": 500_000, "updates": 100_000},
     "stress": {"tasks": 25_000, "events": 1_500_000, "updates": 300_000},
+    # Target-scale event history across a full year while reports still query 30 days.
+    "history": {
+        "tasks": 10_000,
+        "events": 500_000,
+        "updates": 100_000,
+        "history_days": 365,
+    },
 }
 
 
@@ -41,6 +48,8 @@ def build_tasks(profile, db):
     task_count = profile["tasks"]
     event_count = profile["events"]
     update_count = profile["updates"]
+    history_days = profile.get("history_days", 30)
+    history_start_ms = NOW_MS - history_days * DAY_MS
     if event_count % task_count or update_count % task_count:
         raise ValueError("events and updates must divide evenly across tasks")
 
@@ -78,7 +87,7 @@ def build_tasks(profile, db):
         is_done = index % 10 in (1, 3)
         status = "blocked" if is_blocked else ("done" if is_done else "in_progress")
         progress = 100 if is_done else 40
-        created_at = START_MS + (index % 30) * DAY_MS
+        created_at = history_start_ms + (index % history_days) * DAY_MS
         updated_at = created_at + events_per_task * 1_000
         completed_at = updated_at if is_done else None
         due_date = "2026-12-25"
@@ -121,7 +130,7 @@ def build_tasks(profile, db):
             task_id = 10_000 + index
             is_blocked = index % 10 in (0, 2)
             is_done = index % 10 in (1, 3)
-            created_at = START_MS + (index % 30) * DAY_MS
+            created_at = history_start_ms + (index % history_days) * DAY_MS
             for event_index in range(events_per_task):
                 if event_index == 0:
                     event_type = "task.created"
@@ -161,7 +170,7 @@ def build_tasks(profile, db):
         for index in range(task_count):
             task_id = 10_000 + index
             is_blocked = index % 10 == 0
-            created_at = START_MS + (index % 30) * DAY_MS
+            created_at = history_start_ms + (index % history_days) * DAY_MS
             for update_index in range(updates_per_task):
                 progress_before = min(99, update_index * 5)
                 progress_after = min(100, progress_before + 1)
@@ -282,6 +291,7 @@ def run_profile(name, repeats):
         results = benchmark_queries(test_case, repeats)
         return {
             "profile": name,
+            "history_days": profile.get("history_days", 30),
             **counts,
             "database_size_bytes": page_count * page_size,
             "queries": results,
