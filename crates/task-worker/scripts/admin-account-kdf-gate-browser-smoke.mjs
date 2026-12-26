@@ -59,9 +59,12 @@ try {
   assert.equal(body.initial_password, null, "失败响应不得返回一次性初始密码");
 
   const message = page.locator("#account-create-message");
-  await message.getByText(
-    "生产密码 KDF 尚未完成 Workers Free 资源验收，账号凭据操作保持关闭。",
-  ).waitFor({ state: "visible" });
+  await message.waitFor({ state: "visible" });
+  assert.match(
+    await message.textContent(),
+    /生产密码 KDF 尚未完成 Workers Free 资源验收，账号凭据操作保持关闭。/,
+    "页面必须展示明确的 KDF 安全门禁提示",
+  );
   assert.equal(await page.locator("#one-time-credential").isVisible(), false,
     "KDF Gate 拒绝后不得展示一次性凭据面板");
   assert.equal(await page.locator("#account-create-submit").isEnabled(), true,
