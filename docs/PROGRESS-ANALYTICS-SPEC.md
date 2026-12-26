@@ -91,6 +91,14 @@
 - 只统计未归档且状态不是 done/cancelled 的任务；更新任务进度、状态、负责人、截止日期等正式字段后 updated_at 应刷新。
 - 该指标是工作跟进提示，不代表员工绩效或任务质量判断；V1 不自动发送通知。
 
+### 4.6 当前阻塞原因分布
+
+- 只统计当前 status=blocked 且未归档的任务。
+- 每个任务取 task_updates 中按 created_at DESC、id DESC 排序的最新进展记录；blocker 为空或没有进展记录时归入“未填写”。
+- 按阻塞原因文本聚合任务数，最多返回前 10 个原因；Team/Project 必须在 SQL 层重新应用当前 Scope。
+- 该分布描述当前阻塞状态，不代表历史所有阻塞区间；历史阻塞时长仍由 task.blocked/task.unblocked 事件配对计算。
+
+
 
 ## 5. 时间趋势与完成口径
 
@@ -271,3 +279,12 @@
 - JSON、CSV、`/reports` 页面共用同一查询结果；Team/Project 仍在 SQL 层执行 scope 约束。
 - 新增 D1 migration `0024_task_event_analytics_range_idx.sql`，时间窗口 metrics/trends 使用 `idx_task_events_created_task_type`；阻塞区间查询继续使用 `idx_task_events_task_created`。
 - Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) 与 Product Worker Run [#51872135934](https://github.com/yitao2/tasks-manager/actions/runs/51872135934) 正在执行当前代码的 SQL/EXPLAIN、Rustfmt/Wasm、Worker/Chromium/CSV 验收。未完成前不关闭测试状态。
+
+
+## 2026-12-26 阻塞原因聚合实现增补（等待 Worker 验收）
+
+- 新增个人/团队/项目当前阻塞原因分布查询，取每个阻塞任务最新一条进展记录的 blocker；缺失归类为“未填写”，最多返回前 10 个原因。
+- 新增 migration `0025_task_updates_task_created_idx.sql`，为按 task_id + created_at DESC + id DESC 读取最新进展记录提供索引。
+- JSON、CSV 新增 blocked_reason_breakdown/blocked_reason 行，个人/团队/项目报表增加阻塞原因表格。
+- SQLite 测试覆盖最新记录优先、空原因归类、跨 Team/Project Scope 拒绝和查询计划索引选择；Worker Chromium smoke 验证 JSON/CSV/UI。
+- Product Worker 当前仍需对这些新增查询和 UI 执行完整 D1/SSR/Chromium 验收。
