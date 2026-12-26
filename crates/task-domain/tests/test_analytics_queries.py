@@ -260,7 +260,7 @@ class AnalyticsQueryTests(unittest.TestCase):
 
         denied = self.query(
             "scope_task_time_metrics.sql",
-            (4, "team", 10, "2026-12-25", start, end),
+            (4, "team", 10, "2026-12-25", start, end, end),
         ).fetchone()
         self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
