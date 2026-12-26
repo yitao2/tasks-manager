@@ -1826,5 +1826,12 @@ Commit message：
 - 当前阻塞龄使用最近一次 task.blocked/task.unblocked 事件与 UTC now_ms 计算，不受历史报表窗口裁切；只将 task.status=blocked 且末态事件为 task.blocked 的任务纳入龄桶。
 - task.status 与阻塞末态事件不一致、或 blocked 任务没有末态事件的数量单独返回，不静默归入正常龄桶。
 - 新增固定时钟测试覆盖 0.5/1/4/8/15 天边界、末态 unblocked、缺失事件和状态不一致；metrics EXPLAIN 回归检查 `idx_task_events_task_created_id`。
-- Product Core Run [#51873920739](https://github.com/yitao2/tasks-manager/actions/runs/51873920739) 与 Product Worker Run [#51873924508](https://github.com/yitao2/tasks-manager/actions/runs/51873924508) 正在执行当前代码验收；最终结论前保持待验收。
+- Product Core Run [#51874368551](https://github.com/yitao2/tasks-manager/actions/runs/51874368551) success：Rustfmt、Rust tests、Clippy、cargo-audit、76 项 Python/SQLite、固定时钟边界、Team/Project Scope 与八条 EXPLAIN 索引回归通过。Product Worker Run [#51874372269](https://github.com/yitao2/tasks-manager/actions/runs/51874372269) 已通过 Rustfmt、Wasm build、Clippy、原生 Worker 单测，当前在 cargo-audit，后续 D1/SSR/Chromium/CSV 待验收。
 - M3 当前阻塞龄分布与状态/末态事件不一致计数已加入 SQL/API/CSV/UI；Rust 单测覆盖重复 blocked、无前置 blocked 的 unblocked、跨任务、乱序、cutoff 早于末事件和开放区间。仍需补齐真实事件写入链路的集成配对矩阵，以及真实规模 D1 读扫描/耗时/并发预算；其余统计风险分布已进入端到端验证。
+
+
+## 2026-12-26 持续执行记录：Workers Free / D1 容量计划
+
+- 已建立 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md`，核对 D1 Free 的每日 rows_read/rows_written、单库/账户存储、Time Travel、单线程并发和 Worker Free CPU/请求约束。
+- 计划明确要求按 endpoint 采集 D1 `meta.duration`、`meta.rows_read`、`meta.rows_written`，并使用 2k/50k/20k、10k/500k/100k、25k/1.5m/300k 三档任务/事件/更新数据集做容量验收。
+- 当前 EXPLAIN/索引回归已通过；三档合成负载和隔离 Cloudflare D1 的 rows_read、p95、并发队列测量仍待执行。未测量前不宣称 100 用户容量通过。
