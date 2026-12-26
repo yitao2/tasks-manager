@@ -172,7 +172,7 @@
 ## 10. 已冻结口径与剩余产品定义
 
 - BLK-016 的业务时区、日期边界、自然周起点、趋势默认窗口和最大查询范围已于 2026-12-25 冻结，具体规则见本文末尾“业务时区与趋势窗口规范”。这些规则不再是用户决策阻塞。
-- “临近截止日期”的默认展示窗口属于后续 UI 呈现细节，不改变逾期/趋势 API 的时间计算口径；可在对应页面实现时确定，不阻塞时间敏感统计服务开发。
+- 临近截止默认窗口、逾期龄分桶和长期未更新阈值已在 2026-12-26 的 V1 风险统计规范中冻结，分别为未来 3 个上海自然日（含今天）、逾期龄 1–3/4–7/8–14/15–30/31+ 天、超过 7×24 小时未更新。
 - task.completed_first / task.completed_again 的事件生成规则由服务层保证，并由唯一约束防重复；实现及数据回归仍需覆盖。
 
 
@@ -261,3 +261,13 @@
 - D1 索引与 EXPLAIN 计划、真实规模数据和并发查询性能验收。
 - 当前 Worker 精确 SHA 的最终 SSR/浏览器 smoke。
 
+
+
+## 2026-12-26 风险统计实现增补（等待当前 SHA CI）
+
+- 个人/团队/项目时间统计新增 `due_soon_task_count`，范围为今天至未来第 2 个上海自然日，含今天共 3 个自然日。
+- 新增逾期龄桶：1–3、4–7、8–14、15–30、31 天及以上；done/cancelled/archived 不计入。
+- 新增 `stale_task_count`：未归档且未完成任务超过 7×24 小时没有更新，按 UTC 毫秒时钟比较 tasks.updated_at。
+- JSON、CSV、`/reports` 页面共用同一查询结果；Team/Project 仍在 SQL 层执行 scope 约束。
+- 新增 D1 migration `0024_task_event_analytics_range_idx.sql`，时间窗口 metrics/trends 使用 `idx_task_events_created_task_type`；阻塞区间查询继续使用 `idx_task_events_task_created`。
+- Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) 与 Product Worker Run [#51872135934](https://github.com/yitao2/tasks-manager/actions/runs/51872135934) 正在执行当前代码的 SQL/EXPLAIN、Rustfmt/Wasm、Worker/Chromium/CSV 验收。未完成前不关闭测试状态。
