@@ -124,7 +124,7 @@
 
 ### 尚待补齐的测试
 1. 逾期龄分桶、临近截止窗口和超过 7×24 小时未更新统计已加入 SQL/API/UI 与独立测试，等待当前 SHA Core/Worker 最终结果。
-2. 当前阻塞原因聚合已加入 SQL/API/CSV/UI 与 SQLite Scope/EXPLAIN 测试，等待 Worker 最终验收；当前阻塞龄 1/1–3/4–7/8–14/15+ 天分布、任务状态与末态事件不一致计数、历史事件配对异常仍待补齐。
+2. 当前阻塞原因聚合已加入 SQL/API/CSV/UI 与 SQLite Scope/EXPLAIN 测试，等待 Worker 最终验收；当前阻塞龄 1/1–3/4–7/8–14/15+ 天分布与任务状态/末态事件不一致计数已加入 SQL/API/CSV/UI 和固定时钟测试，等待 Core/Worker 最终验收；历史事件配对异常边界仍待补齐。
 3. due-soon 当前仅提供统计，不触发站内通知；自动提醒属于 M6，不进入 V1。
 4. 事件写入链路集成测试：真实创建、首次完成、重复完成、阻塞、解除阻塞均需检查事件是否持久化及时间戳一致。
 5. D1 索引/EXPLAIN 与真实规模、并发压力测试；记录查询耗时和扫描量预算。
@@ -172,3 +172,11 @@ Worker 本地 D1 smoke 现在通过真实 API 请求执行以下序列，并在 
 - 验证按任务最后一条 task.blocked/task.unblocked 事件判定当前阻塞状态，按 (created_at,id) 确定同毫秒顺序。
 - 验证 task.status=blocked 但无 task.blocked 末态事件、或 task.status!=blocked 但末态事件为 task.blocked 时，进入数据异常计数而不是龄桶。
 - 当前阻塞龄不受历史报表窗口裁切；历史累计阻塞时长仍按 [start,end) 进行窗口裁切。
+
+
+## 2026-12-26 当前阻塞龄测试增补（待当前 SHA 验收）
+
+- 固定 now_ms，验证不足 1 天、恰好 1 天、4 天、8 天、15 天五个分桶边界。
+- 验证 blocked 状态但没有 task.blocked 末态事件、非 blocked 状态但末态事件为 task.blocked、blocked 状态但末态事件为 task.unblocked，均进入状态/事件不一致计数。
+- metrics 查询使用 `idx_task_events_task_created_id` 读取每个可见任务最后一条阻塞状态事件；个人/Team/Project 继续按当前 Scope 过滤。
+- Worker smoke 将验证 JSON 字段、CSV summary 列及个人报表 20 个统计卡片。
