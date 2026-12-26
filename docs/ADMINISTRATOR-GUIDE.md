@@ -158,6 +158,35 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 - 密文备份和解密密钥必须分离存放；生产备份必须位于 Cloudflare 账户/数据库之外的受控介质。
 - 本地 Age + Wrangler `--local` 恢复测试通过，不等同于生产/异地灾备已验收。
 
+### 7.1 本地合成数据恢复演练
+
+以下命令只用于本地/隔离环境，不连接 Cloudflare 远程 D1。先在仓库根目录确认依赖已安装，再执行：
+
+```bash
+cd crates/task-worker
+bash scripts/test-backup-d1-wrangler-age.sh
+bash scripts/test-restore-d1-wrangler-local.sh
+```
+
+第一条使用真实 Age 密钥与真实 Wrangler，在独立临时 Worker/D1 store 中验证合成多表数据的加密、解密、导出、导入和关系快照一致性；第二条验证隔离本地恢复脚本。测试结束会清理临时目录。
+
+若需核验一份已存在的密文备份，先将密文、manifest 和 Age 私钥放在仓库外且相互分离的位置，再执行：
+
+```bash
+AGE_IDENTITY_FILE="$HOME/.config/age/tasks-manager-backup.key" \
+  bash scripts/verify-d1-backup.sh "$BACKUP_FILE" "$MANIFEST_FILE"
+
+AGE_IDENTITY_FILE="$HOME/.config/age/tasks-manager-backup.key" \
+RESTORE_TMPDIR="$HOME/tmp" \
+KEEP_LOCAL_RESTORE=yes \
+  bash scripts/restore-d1-local.sh <database-name> "$BACKUP_FILE" "$MANIFEST_FILE"
+```
+
+其中 `BACKUP_FILE`、`MANIFEST_FILE` 必须指向实际密文和 manifest；`database-name` 必须与 manifest 中的数据库名一致。恢复脚本固定使用 Wrangler `--local` 并新建隔离 store；`KEEP_LOCAL_RESTORE=yes` 仅用于检查成功恢复的本地数据目录。检查完成后，应按受控机器的数据清理要求删除该目录。不要将这些命令改成 `--remote`。
+
+生产备份脚本 `backup-d1.sh` 会执行远程 D1 export，可能短时影响数据库可用性；只有获得针对目标数据库、维护窗口和该次导出的明确授权后才可运行。此处的本地测试命令不包含生产导出、Time Travel restore、远程 migration、Worker 部署或绑定切换。
+
+
 ## 8. 当前未完成事项与常见问题
 
 | 问题 | 当前处理 |

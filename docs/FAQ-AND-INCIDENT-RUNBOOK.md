@@ -168,12 +168,19 @@
 
 完整程序以 `ADMIN-SETTINGS-AND-BACKUP-RESTORE-SPEC.md` 为准。
 
-- Product Worker #51916148729 已通过真实 Age + Wrangler local D1 的合成多表关系数据加密备份/独立恢复和源/恢复快照比对；这不代表生产 D1 已备份或异地恢复已演练。
+- Product Worker #51924323697 已通过真实 Age + Wrangler local D1 的合成多表关系数据加密备份/独立恢复和源/恢复快照比对；这不代表生产 D1 已备份或异地恢复已演练。
 - 生产 SQL export、Time Travel restore、远程 migration、切换数据库绑定和部署都是高风险破坏性操作。
 - 恢复前必须记录当前 bookmark、migration ledger、关键数据基线，并由操作人与复核者确认目标数据库/恢复点。
 - 优先恢复到隔离新数据库验证 schema、行数、账号/组织关系、任务/事件/通知/审计，再决定后续生产动作。
 - 不将明文 SQL、密文备份、Age 私钥或 signed URL 上传到公开仓库、普通 CI artifact 或 Issue。
 - 未得到授权时，Runbook 只可用于本地合成数据恢复演练。
+
+### 6.1 本地恢复脚本使用边界
+
+- 在 `crates/task-worker` 目录运行 `bash scripts/test-backup-d1-wrangler-age.sh` 与 `bash scripts/test-restore-d1-wrangler-local.sh`，只验证合成数据、真实 Age 和 Wrangler local D1；两者不需要也不应访问远程 D1。
+- 对已有密文先运行 `AGE_IDENTITY_FILE="..." bash scripts/verify-d1-backup.sh <encrypted.sql.age> <manifest.txt>`，再按 `ADMINISTRATOR-GUIDE.md` 的本地恢复示例执行 `restore-d1-local.sh`。
+- `restore-d1-local.sh` 固定 `--local`、创建全新隔离 store，默认完成后清理；只有显式设置 `KEEP_LOCAL_RESTORE=yes` 才保留成功的本地 store。恢复成功不等于生产切换授权。
+- `backup-d1.sh` 不是本地测试脚本：它会对指定远程 D1 执行 export。没有针对目标和维护窗口的单次授权时不得运行。
 
 ## 7. 安全事件处置
 
