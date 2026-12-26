@@ -107,3 +107,6 @@ source: 1dba19593768852cb8cdda412ef4198aaa37cc4d
 
 analytics-d1-telemetry: compile and test D1ResultMeta logging for personal/team/project metrics, trends, blocked reasons and blocked events; logs must exclude user/scope identifiers and bound parameters
 source: 23b869f08738fe49d0053515d3e5fd19e1a97b5c
+
+analytics-d1-batch: verify 4 read-only analytics statements are executed in one D1 batch, results remain ordered, per-statement D1ResultMeta is logged, and Workers Logs sampling config is valid
+source: 2e8af82f8017b2f233153c346a2cee600850701c
