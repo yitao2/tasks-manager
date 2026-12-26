@@ -66,6 +66,12 @@ try {
     "overdue_15_30_days_count",
     "overdue_31_plus_days_count",
     "stale_task_count",
+    "blocked_under_1_day_count",
+    "blocked_1_3_days_count",
+    "blocked_4_7_days_count",
+    "blocked_8_14_days_count",
+    "blocked_15_plus_days_count",
+    "blocked_state_event_mismatch_count",
     "blocked_reason",
     "blocked_reason_task_count",
   ]) {
@@ -97,6 +103,12 @@ try {
     "overdue_15_30_days_count",
     "overdue_31_plus_days_count",
     "stale_task_count",
+    "blocked_under_1_day_count",
+    "blocked_1_3_days_count",
+    "blocked_4_7_days_count",
+    "blocked_8_14_days_count",
+    "blocked_15_plus_days_count",
+    "blocked_state_event_mismatch_count",
     "created_task_count",
     "first_completed_task_count",
     "repeated_completed_task_count",
@@ -172,6 +184,9 @@ try {
     assert.ok(Number.isSafeInteger(body.summary.due_soon_task_count));
     assert.ok(Number.isSafeInteger(body.summary.overdue_31_plus_days_count));
     assert.ok(Number.isSafeInteger(body.summary.stale_task_count));
+    assert.ok(Number.isSafeInteger(body.summary.blocked_under_1_day_count));
+    assert.ok(Number.isSafeInteger(body.summary.blocked_15_plus_days_count));
+    assert.ok(Number.isSafeInteger(body.summary.blocked_state_event_mismatch_count));
     assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
     assert.ok(Array.isArray(body.blocked_reason_breakdown));
     assert.ok(body.trend.length > 0 && body.trend.every((bucket) => bucket.granularity === "day"));
@@ -218,6 +233,9 @@ try {
     assert.ok(Number.isSafeInteger(body.summary.due_soon_task_count));
     assert.ok(Number.isSafeInteger(body.summary.overdue_31_plus_days_count));
     assert.ok(Number.isSafeInteger(body.summary.stale_task_count));
+    assert.ok(Number.isSafeInteger(body.summary.blocked_under_1_day_count));
+    assert.ok(Number.isSafeInteger(body.summary.blocked_15_plus_days_count));
+    assert.ok(Number.isSafeInteger(body.summary.blocked_state_event_mismatch_count));
     assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
     assert.ok(Array.isArray(body.blocked_reason_breakdown));
     assert.ok(body.trend.length > 0 && body.trend.every((bucket) => bucket.granularity === "day"));
@@ -228,7 +246,7 @@ try {
   assert.deepEqual(await periodSelect.locator("option").evaluateAll(
     (options) => options.map((option) => option.value),
   ), ["7", "30", "90"], "UI 仅提供 7/30/90 个上海自然日快捷窗口");
-  await page.locator("#reports-personal-time-summary .metric-card").nth(13)
+  await page.locator("#reports-personal-time-summary .metric-card").nth(19)
     .waitFor({ state: "visible" });
   const metricLabels = await page.locator("#reports-personal-time-summary .metric-label")
     .allTextContents();
@@ -241,6 +259,12 @@ try {
     "逾期 15–30 天",
     "逾期 31 天及以上",
     "超过 7 天未更新",
+    "阻塞不足 1 天",
+    "阻塞 1–3 天",
+    "阻塞 4–7 天",
+    "阻塞 8–14 天",
+    "阻塞 15 天及以上",
+    "阻塞状态事件异常",
     "窗口新增任务",
     "首次完成",
     "重复完成",
