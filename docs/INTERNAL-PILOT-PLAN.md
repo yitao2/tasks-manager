@@ -180,3 +180,9 @@
 - Product Worker Run [#51931656713](https://github.com/yitao2/tasks-manager/actions/runs/51931656713) 对产品/测试 SHA `f79a5cf3b3c24b6449ed99843090a4d72e59e368` 全量成功（46/47 success、0 failure、1 cache-hit skipped）。
 - Chromium 报表 smoke 明确通过个人/团队/项目统计窗口和粒度、无 Scope 空状态、双向部分失败隔离、可选 summary 缺失回退。
 - 本结果仍是本地 Wrangler/隔离 D1/合成身份；真实业务数据复算和 CSV 内容人工核对未关闭。
+
+## 2026-12-26 管理员账号创建失败路径自动化补强（待 Worker）
+
+- 新增真实 Chromium 表单旅程：系统管理员提交账号创建，生产 KDF Gate 返回 unavailable 时，页面必须展示明确提示、不得展示一次性初始密码，并恢复表单。
+- 本地 D1 复核断言该测试用户名没有任何 users 记录，确保 KDF 不可用时不会留下半成品账号。
+- 该测试使用本地合成 Session，不代表真实登录或账号凭据发放可用；Worker #51932910376 待验收。
