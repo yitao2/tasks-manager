@@ -1719,7 +1719,8 @@ async fn temporal_analytics_csv(
         "blocked_reason",
         "blocked_reason_task_count",
     ];
-    let mut rows = Vec::with_capacity(payload.trend.len() + payload.blocked_reason_breakdown.len() + 1);
+    let mut rows =
+        Vec::with_capacity(payload.trend.len() + payload.blocked_reason_breakdown.len() + 1);
     rows.push(vec![
         CsvValue::Text(scope_type.to_owned()),
         CsvValue::Number(scope_id.to_string()),
