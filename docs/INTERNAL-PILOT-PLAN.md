@@ -200,3 +200,10 @@
 - **灾备恢复校验已通过：** 源库/恢复库 SQLite integrity_check 均为 `ok`，foreign_key_check 均无违规，15 类业务表关系快照一致。
 - **不得误标为完成：** 真实 KDF 与登录/凭据签发、生产 D1 容量、生产 Time Travel、外部异地密文介质、生产恢复演练、真实员工账号和员工 UAT 仍未开始/未获授权。合成 Session 浏览器测试不能替代真实员工旅程。
 - **后续执行：** 继续完成管理员/员工手册与验收矩阵逐项映射、离线恢复证据和业务一致性核对；远程/生产步骤保持单次授权门禁。
+
+
+## 2026-12-26 统计 CSV 与 JSON 内容一致性通过
+
+- Product Worker #51947711299 对 SHA `e9ac4ebac3e74b2b121c1ee4a33795eda0431aec` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。Chromium smoke 对个人、团队、项目三个 Scope 的 CSV summary 行与 JSON summary 逐字段比较通过。
+- 该结果是隔离合成数据的一致性验收，不等于真实公司业务数据人工复算；真实业务数据复核仍需经授权后在受控数据集上进行。
+- 百分比比较现已使用两位小数容差，最新 Product Worker #51948408552 正在排队复验。
