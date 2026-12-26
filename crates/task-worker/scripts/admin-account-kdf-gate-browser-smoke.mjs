@@ -78,9 +78,11 @@ try {
   const roleSelect = page.locator("#account-create-role");
   const teamSelect = page.locator("#account-create-team");
   await roleSelect.locator('option[value="team_leader"]').waitFor({ state: "attached" });
-  await roleSelect.selectOption("team_leader");
-  assert.equal(await teamSelect.evaluate((element) => element.required), true,
-    "管理员选择团队角色时必须要求选择团队");
+  for (const role of ["team_leader", "team_supervisor", "team_manager"]) {
+    await roleSelect.selectOption(role);
+    assert.equal(await teamSelect.evaluate((element) => element.required), true,
+      `管理员选择 ${role} 时必须要求选择团队`);
+  }
   await roleSelect.selectOption("member");
   assert.equal(await teamSelect.evaluate((element) => element.required), false,
     "管理员选择普通成员时允许不绑定团队");
