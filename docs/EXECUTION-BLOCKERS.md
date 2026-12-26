@@ -7,7 +7,7 @@
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
-- 当前唯一产品主线：`main`；截至本次校准无其他开发分支、无开放 PR。当前 HEAD：`91941355ba8bed7dab7f29f1982e17d449c9aa91`。上一完整验收 SHA `e9cacb6d6d3ec15beb86d7ec1ace9af290979711` 的 Product Worker #51927043595 全量 success（47/47）。当前 HEAD 的 Product Worker #51929219261 已触发、排队中；旧 Run #51928778330 仍针对较早 SHA 执行，不覆盖当前 HEAD。当前待验收包括 CSV 越权拒绝不写审计、统计双向部分失败降级、项目异常空数据状态。
+- 当前唯一产品主线：`main`；截至本次校准无其他开发分支、无开放 PR。当前 HEAD：`e113b770345fd4efa3f345ee8db3641ffeeef9c4`；相对产品/测试 SHA `91941355ba8bed7dab7f29f1982e17d449c9aa91` 仅有管理员/员工手册文档更新。Product Worker #51929219261 正在验收产品/测试 SHA `91941355`，已通过 Rustfmt、Wasm build、Clippy、原生单测与依赖审计，当前在构建 Topcoat Worker artifact；全量浏览器/D1 验收尚未结束。待验收项为 CSV 越权拒绝不写审计、统计双向部分失败降级、项目异常空数据状态。
 - 最新完整通过证据：Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success（47/47），包含 Rustfmt/Wasm/Clippy/原生测试、依赖审计、真实 Age + Wrangler 本地 D1 多表关系快照恢复、账号终态归档真实 Chromium UI、28 项 migration/ledger 和 20/50/100 用户混合负载。
 - Product Core Run [#51889032491](https://github.com/yitao2/tasks-manager/actions/runs/51889032491) success：Rustfmt、workspace tests、Clippy、cargo-audit、统计 SQL/Scope/EXPLAIN 回归、migration 0024–0026 与三档容量基准通过。
 - 本地 D1 阻塞区间投影已由 Product Core #51898214242 通过；25k tasks/1.5m events/300k updates 压力数据集 Personal/Team/Project blocked-events P95 分别约 90.06/45.46/47.82 ms，均返回单行聚合结果。该结果不替代远程 D1 rows_read/duration/CPU/队列证据。
