@@ -107,6 +107,11 @@ class AnalyticsQueryTests(unittest.TestCase):
     def query(self, name, params):
         return self.db.execute((QUERIES / name).read_text(encoding="utf-8"), params)
 
+    def explain_query(self, name, params):
+        sql = (QUERIES / name).read_text(encoding="utf-8")
+        rows = self.db.execute("EXPLAIN QUERY PLAN " + sql, params).fetchall()
+        return "\\n".join(str(row[3]) for row in rows)
+
     def test_personal_summary_only_counts_assigned_or_collaborative_visible_tasks(self):
         self.db.execute(
             "INSERT INTO task_collaborators (task_id, user_id, role, created_at) VALUES (1, 2, 'observer', 100)"
@@ -387,6 +392,27 @@ class AnalyticsQueryTests(unittest.TestCase):
             ).fetchall(),
             [],
         )
+
+    def test_time_analytics_queries_use_task_event_lookup_index(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        cases = [
+            ("personal_task_time_metrics.sql", (3, "2026-12-25", start, end)),
+            ("scope_task_time_metrics.sql", (2, "team", 10, "2026-12-25", start, end)),
+            ("personal_task_time_trends.sql", (3, start, end, "day")),
+            ("scope_task_time_trends.sql", (2, "team", 10, start, end, "day")),
+            ("personal_task_blocked_events.sql", (3, start, end)),
+            ("scope_task_blocked_events.sql", (2, "team", 10, start, end)),
+        ]
+
+        for query_name, params in cases:
+            with self.subTest(query=query_name):
+                plan = self.explain_query(query_name, params)
+                self.assertIn(
+                    "idx_task_events_task_created",
+                    plan,
+                    f"{query_name} must use the task/time composite index; query plan:\\n{plan}",
+                )
 
     def test_project_progress_excludes_cancelled_from_active_count_and_isolates_scope(self):
         row = self.query("project_progress.sql", (2, 100)).fetchone()
