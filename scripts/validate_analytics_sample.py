@@ -83,11 +83,14 @@ def _read_csv(root: Path, name: str, expected: set[str], optional: bool, errors:
                     f"{name}: header mismatch (missing={sorted(missing)}, extra={sorted(extra)})"
                 )
                 return []
-            return [
-                (line_number, row)
-                for line_number, row in enumerate(reader, start=2)
-                if any(value not in (None, "") for value in row.values())
-            ]
+            result = []
+            for line_number, row in enumerate(reader, start=2):
+                if None in row:
+                    errors.append(f"{name}:{line_number}: unheaded extra columns are not allowed")
+                    continue
+                if any(value not in (None, "") for value in row.values()):
+                    result.append((line_number, row))
+            return result
     except (OSError, UnicodeError, csv.Error):
         errors.append(f"{name}: cannot read UTF-8 CSV")
         return []
@@ -258,6 +261,7 @@ def validate_dataset(root: Path) -> dict[str, int]:
         _timestamp(row["created_at_utc"], "task_updates.csv", line, "created_at_utc", errors)
 
     membership_keys: set[tuple[str, str, str, str]] = set()
+    membership_statuses: dict[tuple[str, str, str], str] = {}
     for line, row in rows["scope_memberships.csv"]:
         user_key, scope_type, scope_key = row["user_key"], row["scope_type"], row["scope_key"]
         _id(user_key, "user", "scope_memberships.csv", line, errors)
@@ -275,6 +279,14 @@ def validate_dataset(root: Path) -> dict[str, int]:
                 errors.append(f"scope_memberships.csv:{line}: unknown scope_key")
             if row["membership_status"] not in ("active", "inactive"):
                 errors.append(f"scope_memberships.csv:{line}: invalid membership_status")
+            membership_id = (user_key, scope_type, scope_key)
+            previous_status = membership_statuses.get(membership_id)
+            if previous_status is not None and previous_status != row["membership_status"]:
+                errors.append(f"scope_memberships.csv:{line}: inconsistent membership_status")
+            membership_statuses[membership_id] = row["membership_status"]
+            scope = scopes.get((scope_type, scope_key))
+            if scope and scope["status"] == "archived" and row["membership_status"] == "active":
+                errors.append(f"scope_memberships.csv:{line}: archived scope cannot have active membership")
         if row["grant_status"] not in ("", "active", "revoked"):
             errors.append(f"scope_memberships.csv:{line}: invalid grant_status")
         if bool(row["grant_status"]) != bool(row["permission_key"]):
@@ -283,6 +295,17 @@ def validate_dataset(root: Path) -> dict[str, int]:
         if identity in membership_keys:
             errors.append(f"scope_memberships.csv:{line}: duplicate scope permission row")
         membership_keys.add(identity)
+        if scope_type in ("team", "project") and row["grant_status"] == "active":
+            if row["membership_status"] != "active":
+                errors.append(f"scope_memberships.csv:{line}: active permission grant requires active membership")
+
+    for (user_key, scope_type, scope_key), status in membership_statuses.items():
+        if scope_type == "project" and status == "active":
+            project = scopes.get(("project", scope_key))
+            if project is not None:
+                team_status = membership_statuses.get((user_key, "team", project["parent_team_key"]))
+                if team_status != "active":
+                    errors.append("scope_memberships.csv: active Project membership requires active parent Team membership")
 
     collaborator_keys: set[tuple[str, str]] = set()
     for line, row in rows["task_collaborators.csv"]:
@@ -299,8 +322,12 @@ def validate_dataset(root: Path) -> dict[str, int]:
             errors.append(f"task_collaborators.csv:{line}: duplicate task/user relation")
         collaborator_keys.add(identity)
 
+    notification_keys: set[str] = set()
     for line, row in rows["notifications.csv"]:
         _id(row["notification_key"], "notification", "notifications.csv", line, errors)
+        if row["notification_key"] in notification_keys:
+            errors.append(f"notifications.csv:{line}: duplicate notification_key")
+        notification_keys.add(row["notification_key"])
         if row["event_key"] not in event_keys:
             errors.append(f"notifications.csv:{line}: unknown event_key")
         _id(row["recipient_key"], "user", "notifications.csv", line, errors)
@@ -311,8 +338,12 @@ def validate_dataset(root: Path) -> dict[str, int]:
         if created and read and read < created:
             errors.append(f"notifications.csv:{line}: read_at_utc precedes created_at_utc")
 
+    audit_keys: set[str] = set()
     for line, row in rows["audit_logs.csv"]:
         _id(row["audit_key"], "audit", "audit_logs.csv", line, errors)
+        if row["audit_key"] in audit_keys:
+            errors.append(f"audit_logs.csv:{line}: duplicate audit_key")
+        audit_keys.add(row["audit_key"])
         _id(row["actor_key"], "user", "audit_logs.csv", line, errors)
         if row["actor_key"] not in users:
             errors.append(f"audit_logs.csv:{line}: unknown actor_key")

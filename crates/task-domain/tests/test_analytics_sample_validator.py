@@ -49,6 +49,7 @@ class AnalyticsSampleValidatorTests(unittest.TestCase):
             "user_key", "scope_type", "scope_key", "membership_status", "grant_status", "permission_key",
         ], [
             ["usr_000000000001", "team", "team_000000000001", "active", "active", "task:read"],
+            ["usr_000000000002", "team", "team_000000000001", "active", "", ""],
             ["usr_000000000002", "project", "proj_000000000001", "active", "active", "task:read:project"],
         ])
         self._write("task_collaborators.csv", [
@@ -102,6 +103,22 @@ class AnalyticsSampleValidatorTests(unittest.TestCase):
             "event_order", "old_value", "new_value",
         ], [["event_000000000001", "task_000000000001", "usr_000000000001", "task.created", "2026-12-20T08:00:00+08:00", "1", "", ""]])
         with self.assertRaisesRegex(ValidationError, "UTC timestamp"):
+            validate_dataset(self.root)
+
+    def test_active_project_membership_requires_active_parent_team(self):
+        self._write("scope_memberships.csv", [
+            "user_key", "scope_type", "scope_key", "membership_status", "grant_status", "permission_key",
+        ], [
+            ["usr_000000000001", "team", "team_000000000001", "active", "active", "task:read"],
+            ["usr_000000000002", "project", "proj_000000000001", "active", "active", "task:read:project"],
+        ])
+        with self.assertRaisesRegex(ValidationError, "active Project membership requires active parent Team"):
+            validate_dataset(self.root)
+
+    def test_unheaded_extra_column_is_rejected(self):
+        with (self.root / "users.csv").open("a", encoding="utf-8") as stream:
+            stream.write("usr_000000000003,active,unheaded-pii-value\\n")
+        with self.assertRaisesRegex(ValidationError, "unheaded extra columns"):
             validate_dataset(self.root)
 
     def test_optional_notification_must_reference_event(self):

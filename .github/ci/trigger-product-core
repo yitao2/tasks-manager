@@ -172,3 +172,6 @@ source: this-main-commit
 
 analytics-independent-reference-scope: independently recompute personal, team and project metrics from raw tasks and task_events
 source: this-main-commit
+
+analytics-sample-validator: run Core unit tests for strict schema, pseudonym and reference validation
+source: this-main-commit
