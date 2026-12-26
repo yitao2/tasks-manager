@@ -14,10 +14,10 @@ assert.equal(baseUrl.hostname, "127.0.0.1",
 const secrets = JSON.parse(await readFile(secretsPath, "utf8"));
 const adminSessionToken = (await readFile(adminSessionPath, "utf8")).trim();
 const memberSessionToken = (await readFile(memberSessionPath, "utf8")).trim();
-assert.match(adminSessionToken, /^[A-Za-z0-9_-]{43}$/,
-  "本地管理员 Session 必须是合成的 256-bit base64url Token");
-assert.match(memberSessionToken, /^[A-Za-z0-9_-]{43}$/,
-  "本地成员 Session 必须是合成的 256-bit base64url Token");
+assert.match(adminSessionToken, /^[A-Za-z0-9_-]{43}=$/,
+  "本地管理员 Session 必须是合成的 256-bit padded base64url Token");
+assert.match(memberSessionToken, /^[A-Za-z0-9_-]{43}=$/,
+  "本地成员 Session 必须是合成的 256-bit padded base64url Token");
 const syntheticPassword = "synthetic-never-valid-password";
 assert.match(secrets.bootstrap, /^[0-9a-f]{64}$/,
   "Bootstrap smoke Secret 必须为 32 字节 CSPRNG 十六进制值");
