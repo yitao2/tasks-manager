@@ -65,6 +65,7 @@ try {
     "overdue_8_14_days_count",
     "overdue_15_30_days_count",
     "overdue_31_plus_days_count",
+    "stale_task_count",
   ]) {
     assert.ok(personalCsvText.includes(field), `CSV 必须导出风险统计字段 ${field}`);
   }
@@ -93,6 +94,7 @@ try {
     "overdue_8_14_days_count",
     "overdue_15_30_days_count",
     "overdue_31_plus_days_count",
+    "stale_task_count",
     "created_task_count",
     "first_completed_task_count",
     "repeated_completed_task_count",
@@ -162,6 +164,7 @@ try {
     assert.ok(Number.isSafeInteger(body.summary.overdue_task_count));
     assert.ok(Number.isSafeInteger(body.summary.due_soon_task_count));
     assert.ok(Number.isSafeInteger(body.summary.overdue_31_plus_days_count));
+    assert.ok(Number.isSafeInteger(body.summary.stale_task_count));
     assert.ok(Number.isSafeInteger(body.summary.blocked_duration_ms));
     assert.ok(body.trend.length > 0 && body.trend.every((bucket) => bucket.granularity === "day"));
   }
@@ -215,7 +218,7 @@ try {
   assert.deepEqual(await periodSelect.locator("option").evaluateAll(
     (options) => options.map((option) => option.value),
   ), ["7", "30", "90"], "UI 仅提供 7/30/90 个上海自然日快捷窗口");
-  await page.locator("#reports-personal-time-summary .metric-card").nth(12)
+  await page.locator("#reports-personal-time-summary .metric-card").nth(13)
     .waitFor({ state: "visible" });
   const metricLabels = await page.locator("#reports-personal-time-summary .metric-label")
     .allTextContents();
@@ -227,6 +230,7 @@ try {
     "逾期 8–14 天",
     "逾期 15–30 天",
     "逾期 31 天及以上",
+    "超过 7 天未更新",
     "窗口新增任务",
     "首次完成",
     "重复完成",
