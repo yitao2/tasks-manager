@@ -2063,3 +2063,9 @@ Commit message：
 - reports-time-analytics-browser-smoke.mjs 新增管理员 Chromium 故障注入：将一个已授权 Team 的时间统计 API 固定返回 HTTP 503。
 - 验收要求部分失败提示出现、团队成员工作量摘要仍保留、该团队显示时间统计不可用提示，且个人状态/时间统计仍成功渲染；故障路由在断言后移除。
 - 新增用例尚待当前 main SHA 对应 Product Worker 全量 CI；未通过前不关闭统计部分失败验收。
+
+## 2026-12-26 统计查询双向部分失败修复（待验收）
+
+- 修复 Team workload 失败提前 continue 导致成功的 Team time 被隐藏的问题；修复 Project progress 失败/空 summary 提前 continue 导致成功的 Project time 被隐藏的问题。
+- 两个查询结果现独立渲染，分别保留成功数据与显示失败提示；不因同一 Scope 内单项服务故障丢弃另一项成功结果。
+- Chromium 故障注入已覆盖两个方向：Team time 503 时保留成员工作量；Team workload + Project progress 503 时仍展示 Team/Project 时间统计。等待当前 main SHA Product Worker 全量验收。
