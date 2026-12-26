@@ -105,7 +105,7 @@ visible_tasks AS (
                 OR (?2 = 'project' AND scope.project_id = task.project_id)
             )
       )
-),
+)
 SELECT
     COALESCE(NULLIF(TRIM(latest.blocker), ''), '未填写') AS reason,
     COUNT(*) AS task_count
