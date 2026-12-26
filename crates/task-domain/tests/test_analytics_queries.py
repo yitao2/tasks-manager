@@ -304,7 +304,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "personal_task_blocked_reasons.sql",
             (3,),
         ).fetchall()
-        self.assertEqual(personal, [("需求待确认", 1), ("未填写", 1)])
+        self.assertEqual(personal, [("未填写", 1), ("需求待确认", 1)])
 
         team = self.query(
             "scope_task_blocked_reasons.sql",
