@@ -73,7 +73,30 @@ try {
     "KDF Gate 拒绝后不得展示一次性凭据面板");
   assert.equal(await page.locator("#account-create-submit").isEnabled(), true,
     "失败后表单必须恢复可操作状态");
-  assert.deepEqual(pageErrors, [], "账号创建失败提示不应产生未处理 JavaScript 异常");
+
+  // 系统管理员创建普通成员可不选团队；团队角色必须选择团队。
+  const roleSelect = page.locator("#account-create-role");
+  const teamSelect = page.locator("#account-create-team");
+  await roleSelect.locator('option[value="team_leader"]').waitFor({ state: "attached" });
+  await roleSelect.selectOption("team_leader");
+  assert.equal(await teamSelect.evaluate((element) => element.required), true,
+    "管理员选择团队角色时必须要求选择团队");
+  await roleSelect.selectOption("member");
+  assert.equal(await teamSelect.evaluate((element) => element.required), false,
+    "管理员选择普通成员时允许不绑定团队");
+
+  // 账号创建成功后页面会 reset 表单并派发 team change；复现这段真实 UI 状态恢复逻辑。
+  await roleSelect.selectOption("team_leader");
+  await page.locator("#account-create-form").evaluate((form) => {
+    form.reset();
+    document.querySelector("#account-create-team").dispatchEvent(new Event("change"));
+  });
+  assert.equal(await roleSelect.inputValue(), "member",
+    "表单 reset 后角色必须恢复默认普通成员");
+  assert.equal(await teamSelect.evaluate((element) => element.required), false,
+    "表单 reset 后团队 required 状态必须同步恢复");
+
+  assert.deepEqual(pageErrors, [], "账号创建失败与表单状态恢复不应产生未处理 JavaScript 异常");
 
   await context.close();
   console.log("Playwright admin account creation KDF fail-closed UX, no credential disclosure and form recovery passed.");
