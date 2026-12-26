@@ -44,6 +44,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1
+  },
   "workers_dev": false,
   "preview_urls": false,
   "send_metrics": false
