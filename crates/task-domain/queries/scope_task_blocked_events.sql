@@ -130,12 +130,14 @@ window_events AS (
         event.event_type,
         event.created_at,
         prior.event_type AS prior_event_type
-    FROM task_events event INDEXED BY idx_task_events_blocked_task_latest
-    JOIN visible_tasks visible ON visible.id = event.task_id
-    LEFT JOIN prior_events prior ON prior.task_id = event.task_id
-    WHERE event.event_type IN ('task.blocked', 'task.unblocked')
+    FROM visible_tasks visible
+    CROSS JOIN task_events event INDEXED BY idx_task_events_blocked_task_latest
+    LEFT JOIN prior_events prior ON prior.task_id = visible.id
+    WHERE event.task_id = visible.id
+      AND event.event_type IN ('task.blocked', 'task.unblocked')
       AND event.created_at >= ?4
       AND event.created_at < ?5
+    ORDER BY visible.id, event.created_at, event.id
 ),
 ordered_events AS (
     SELECT
