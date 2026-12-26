@@ -74,3 +74,6 @@ source: 7e006b1c870de9f3e613c097bf057e8ba5eaa351
 
 notification-self-create-regression: verify task.created does not notify its creator while subsequent actor-driven lifecycle events notify the creator
 source: d9d94b5fb990632bbf5d57baac9f58bf49312672
+
+analytics-query-plan: verify SQLite EXPLAIN uses task_events(task_id, created_at) for personal/team/project metrics, trends and blocked interval queries
+source: 5168c46446aa8c073d338f0a67605ac0e2323da9
