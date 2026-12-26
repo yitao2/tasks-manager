@@ -4,7 +4,7 @@
 > 目标读者：普通成员、任务负责人、协作人员。
 > 编写日期：2026-12-25。
 >
-> 当前验收基线和 Worker CI 进度以 `docs/EXECUTION-PLAN.md` 为准。登录、改密和账号创建页面已接线，但生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断，真实凭据发放、员工登录与生产访问尚不可用。本文仅用于本地测试和 UAT 准备；正式开放前还需补充内部访问地址、支持联系人、真实页面截图和试用反馈。
+> 当前验收基线和 Worker CI 进度以 `docs/EXECUTION-PLAN.md` 为准。Product Core #51969076044、Product Worker #51969079038 和 Auth Benchmark #51969081825 已对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 通过；本地 PBKDF2 Web Crypto 固定向量已通过，但生产 KDF 测量/审批未完成，`WorkerKdfGate` 仍 fail closed，真实凭据发放、员工登录与生产访问尚不可用。本文仅用于本地测试和 UAT 准备；正式开放前还需补充内部访问地址、支持联系人、真实页面截图和试用反馈，并完成真实员工试用。
 
 ## 1. 系统用途
 
