@@ -120,17 +120,22 @@ class AnalyticsQueryTests(unittest.TestCase):
         rows = self.db.execute("EXPLAIN QUERY PLAN " + sql, params).fetchall()
         return "\\n".join(str(row[3]) for row in rows)
 
-    def reference_personal_time_metrics(
-        self, actor_id, business_date, start, end, now
+    def reference_time_metrics(
+        self, scope_type, scope_id, business_date, start, end, now
     ):
-        """用原始任务/事件事实独立复算个人统计，不复用产品统计 SQL。"""
+        """用原始任务/事件事实独立复算统计，不复用产品统计 SQL。"""
+        scope_column = {
+            "personal": "assignee_id",
+            "team": "team_id",
+            "project": "project_id",
+        }[scope_type]
         task_rows = self.db.execute(
-            """
+            f"""
             SELECT id, status, due_date, original_due_date, updated_at
             FROM tasks
-            WHERE assignee_id = ? AND archived_at IS NULL
+            WHERE {scope_column} = ? AND archived_at IS NULL
             """,
-            (actor_id,),
+            (scope_id,),
         ).fetchall()
         tasks = {
             row[0]: {
@@ -343,8 +348,8 @@ class AnalyticsQueryTests(unittest.TestCase):
             "personal_task_time_metrics.sql",
             (3, "2026-12-25", start, end, end),
         ).fetchone()
-        expected = self.reference_personal_time_metrics(
-            3, "2026-12-25", start, end, end
+        expected = self.reference_time_metrics(
+            "personal", 3, "2026-12-25", start, end, end
         )
         self.assertEqual(
             expected,
@@ -521,6 +526,14 @@ class AnalyticsQueryTests(unittest.TestCase):
             (2, "team", 10, "2026-12-25", start, end, end),
         ).fetchone()
         self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6, 0, 0, 0, 0, 0, 1))
+        self.assertEqual(
+            row[1:],
+            self.reference_time_metrics("project", 100, "2026-12-25", start, end, end),
+        )
+        self.assertEqual(
+            row[1:],
+            self.reference_time_metrics("team", 10, "2026-12-25", start, end, end),
+        )
 
         denied = self.query(
             "scope_task_time_metrics.sql",
@@ -579,18 +592,30 @@ class AnalyticsQueryTests(unittest.TestCase):
             (3, "2026-12-25", now - 30 * day, now, now),
         ).fetchone()
         self.assertEqual(row[13:19], (1, 1, 1, 1, 1, 3))
+        self.assertEqual(
+            row,
+            self.reference_time_metrics("personal", 3, "2026-12-25", now - 30 * day, now, now),
+        )
 
         team = self.query(
             "scope_task_time_metrics.sql",
             (2, "team", 10, "2026-12-25", now - 30 * day, now, now),
         ).fetchone()
         self.assertEqual(team[-6:], (1, 1, 1, 1, 1, 3))
+        self.assertEqual(
+            team[1:],
+            self.reference_time_metrics("team", 10, "2026-12-25", now - 30 * day, now, now),
+        )
 
         project = self.query(
             "scope_task_time_metrics.sql",
             (2, "project", 100, "2026-12-25", now - 30 * day, now, now),
         ).fetchone()
         self.assertEqual(project[-6:], (1, 1, 1, 1, 1, 3))
+        self.assertEqual(
+            project[1:],
+            self.reference_time_metrics("project", 100, "2026-12-25", now - 30 * day, now, now),
+        )
 
         denied = self.query(
             "scope_task_time_metrics.sql",

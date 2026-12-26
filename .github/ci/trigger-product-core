@@ -169,3 +169,6 @@ source: 47e954412bb777f2758ce7dfdf012d1923b1e6a6
 
 analytics-independent-reference: compare personal analytics SQL against a pure-Python calculation from raw task/event facts
 source: this-main-commit
+
+analytics-independent-reference-scope: independently recompute personal, team and project metrics from raw tasks and task_events
+source: this-main-commit
