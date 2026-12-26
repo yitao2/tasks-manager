@@ -142,7 +142,7 @@
 - 默认按团队/项目和时间窗口过滤，避免全表扫描。
 - 当前状态视图使用 tasks(team_id,status,due_date)、tasks(assignee_id,status,due_date)、tasks(project_id,status) 索引。
 - 时间线使用 task_events(task_id,created_at)。
-- 趋势统计使用 task_events(event_type,created_at) 组合索引（经查询计划验证后增加）。
+- 时间窗口统计/趋势使用 `task_events(created_at, task_id, event_type)` 覆盖索引；阻塞区间按任务读取仍使用 `task_events(task_id, created_at)`。两者均通过 SQLite `EXPLAIN QUERY PLAN` 回归验证。
 - 所有查询都要带授权 scope；不能先读取全公司事件再在应用层过滤。
 - 第一版先用 D1 SQL 聚合，不创建快照表或后台统计任务；实际查询瓶颈出现后再考虑缓存/快照。
 
