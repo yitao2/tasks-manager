@@ -65,3 +65,6 @@ source: 1fb8b52451295eb900bdd4c3572cfd3d43a6502c
 
 analytics-blocked-age-rustfmt-final: remove extra blank line in analytics_spec.rs and rerun all blocked-age and event-pair tests
 source: 1dba19593768852cb8cdda412ef4198aaa37cc4d
+
+analytics-blocked-reason-query-contract: verify blocked reason SQL binding comments and parameter contracts match personal actor-only and scope actor/scope_type/scope_id queries; run full Core checks
+source: 0a040b2ae836a1620c95565e171bf7d94e7ed8b8
