@@ -387,8 +387,7 @@ impl SessionIssueRepository for D1SessionRepository<'_> {
 mod tests {
     use std::{
         future::Future,
-        sync::Arc,
-        task::{Context, Poll, Wake, Waker},
+        task::{Context, Poll, Waker},
     };
 
     use http::{HeaderMap, Request, header::SET_COOKIE};
@@ -401,15 +400,9 @@ mod tests {
     use super::clear_failed_session_cookie;
     use teamwork_identity_application::session_issue::SessionIssueError;
 
-    struct NoopWake;
-
-    impl Wake for NoopWake {
-        fn wake(self: Arc<Self>) {}
-    }
-
     fn poll_ready<F: Future>(future: F) -> F::Output {
-        let waker = Waker::from(Arc::new(NoopWake));
-        let mut context = Context::from_waker(&waker);
+        let waker = Waker::noop();
+        let mut context = Context::from_waker(waker);
         let mut future = Box::pin(future);
 
         match future.as_mut().poll(&mut context) {
