@@ -1012,3 +1012,13 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 首轮 Run [#51915515091](https://github.com/yitao2/tasks-manager/actions/runs/51915515091) 的归档 UI 动作和归档后 Session 检查已成功；但 Step 25 在归档后 replay 检查时因管理员 Session 已于浏览器登出步骤被撤销而返回 401，测试顺序错误，不是产品归档 API 错误。
 - 已将 replay 409 断言移动到 Chromium 管理员 Session 仍有效的阶段，并将归档前/后 D1 快照保留为独立断言。修复 SHA：`bd0c06c`、`2bbafee`；触发 SHA：`bc3f21e`。
 - Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 排队中。此项在新 Worker 全量成功前仍标记待验收。
+
+
+## 2026-12-26 BLK-035 账号终态归档端到端验收关闭
+
+- **状态：已关闭（方案决策 + API/D1 + Chromium UI E2E）。**
+- Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 main SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success（47/47）。
+- Chromium 实际在管理员账号目录筛选 disabled 账号并点击归档按钮，确认归档请求 200、目录可切换到 archived 并显示已归档、归档按钮消失。
+- 管理员 Session 仍有效时重放归档请求得到 409 / `archived_account_immutable`；目标账号独立上下文中的原 Session 得到 401 / `unauthenticated`。
+- 首轮 #51915515091 失败为测试顺序错误：重放检查放在管理员登出后。修复后 #51916148729 通过，失败不属于产品业务缺陷。
+- 关闭范围不包括真实生产账号操作；真实 KDF、远程 D1、生产部署与员工 UAT 仍受对应门禁约束。

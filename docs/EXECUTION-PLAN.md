@@ -1978,3 +1978,13 @@ Commit message：
 - 首轮 Worker Run [#51915515091](https://github.com/yitao2/tasks-manager/actions/runs/51915515091) 在 Step 25 失败，前置 Rustfmt/Wasm/Clippy/native tests、依赖审计、Age/Wrangler 备份恢复和 Worker artifact 均通过；浏览器归档动作本身成功，失败发生在后置 shell replay 检查：该检查放在浏览器登出之后，管理员 Session 已被撤销，因此收到 401 而不是预期 409。属于验收脚本时序错误，不是归档 API 缺陷。
 - 已将归档重复请求断言移入 Chromium 管理员 Session 仍有效的浏览器旅程，并移除登出后的重复请求；同时保留 D1 归档后 Session/审计快照检查。修复提交 `bd0c06c`、`2bbafee`，Worker 触发提交 `bc3f21e`。
 - 新 Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 已排队。通过前 BLK-035 浏览器端归档旅程仍保持待验收；不提前关闭。
+
+
+## 2026-12-26 Product Worker #51916148729 全量通过：账号归档 Chromium UI 端到端关闭
+
+- Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 main SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 完成 47/47 步骤，结论 success，0 failed。
+- Chromium 实际执行管理员账号目录旅程：disabled 筛选 → 选择目标账号 → 点击“归档账号”并确认 → 校验 POST 200 和归档结果 → archived 筛选 → 校验“已归档”且归档按钮消失。
+- 管理员 Session 尚有效时重复归档返回 409 / `archived_account_immutable`；另一个独立浏览器上下文使用目标账号原 Session 请求 `/api/auth/session` 返回 401 / `unauthenticated`。D1 归档级联、审计和事务回滚专项继续通过。
+- 本轮也通过 Rustfmt、正式 Worker Wasm build/Clippy、原生测试、Rust/npm audit、Age + Wrangler 本地 D1 备份恢复、SSR、账号/组织/Session/限流专项、28 项 migrations/ledger、20/50/100 用户五读一写混合负载。
+- 100 用户档仍为本地 Wrangler D1 序列用户负载，不等同于 600 API 同时并发或 Cloudflare 生产容量；远程 D1/CPU/队列仍受 BLK-005 授权门禁。
+- 下一轮转入 M3 统计/任务性能分段观测与 M5 运维/员工文档验收，同时保持 BLK-001/013、BLK-004、BLK-005、BLK-031 的安全和授权边界。

@@ -19,15 +19,15 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **产品主线：** 唯一交付主线为 `main`。当前已验收代码 SHA：`3a0f665da27c240a5a4cad2379d6e3697bc435cc`；当前文档 HEAD：`a53b6f44e9cbd0d32a8ff7049bd2e3aef3021fe5`。所有 Rust 变更由 Product Core/Worker CI 执行 Rustfmt、tests、Clippy 和依赖审计。
+- **产品主线：** 唯一交付主线为 `main`。最新全量 Worker 验收对应 main SHA：`bc3f21e584452c4d3297e858eb7e9d47c3ce8bab`；文档后续同步提交不改变该代码验收结论。所有 Rust 变更由 Product Core/Worker CI 执行 Rustfmt、tests、Clippy 和依赖审计。
 - **统计业务口径：** Asia/Shanghai、上海自然日、周一起始、默认 30 天、7/30/90 快捷、365 天最大跨度、左闭右开区间保持冻结。个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、首次/重复完成、按时完成、阻塞时长、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。
 - **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
 - **任务列表索引：** migration 0028 新增 `idx_tasks_active_updated_id`，覆盖未归档任务的全局 `updated_at DESC, id DESC` 排序。EXPLAIN 回归确认使用该索引且不再建立临时排序。
 - **Core 最新验收：** Product Core Run [#51901782291](https://github.com/yitao2/tasks-manager/actions/runs/51901782291) success：Rustfmt、workspace tests、Clippy、cargo-audit、task-list 执行计划回归、migration 0028 相关 schema/SQL、30 天压力、365 天历史跨度及 dense/sparse task-list benchmark 全部通过。
 - **阻塞统计容量：** 30 天压力规模 25,000 tasks / 1,500,000 task_events / 300,000 task_updates，SQLite 文件约 270 MiB；Personal/Team/Project blocked-events P95 分别为 90.06 / 45.46 / 47.82 ms。365 天历史规模 10,000 tasks / 500,000 events / 100,000 updates，SQLite 文件约 89.4 MiB；Personal/Personal selective/Team/Team selective/Project blocked-events P95 分别为 20.43 / 8.06 / 6.85 / 3.74 / 7.26 ms。
 - **任务列表容量：** migration 0028 前，2k/10k/25k tasks 的 dense-user P95 为 2.28/10.72/26.92 ms，计划为全表扫描 + 临时排序；优化后 dense-user P95 为 0.09/0.09/0.10 ms。新增 sparse-user（仅一条且位于索引尾端）P95 为 0.46/2.75/9.79 ms。25k profile 数据库因新索引增加约 0.52 MiB。均为本地 SQLite/合成数据，不代表 D1 生产耗时。
-- **最新 Worker 全量验收：** Product Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 对 SHA `3a0f665da27c240a5a4cad2379d6e3697bc435cc` 全量 success（47/47 步骤成功）。Rustfmt、Wasm build/Clippy、原生测试、Rust/npm 依赖审计、真实 Age 加密和 Age + Wrangler 本地 D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、Session E2E、组织/账号/限流/Session D1 专项、全量 28 项迁移及 ledger 均通过。
-- **D1 观测结果：** `task_api.rs` 记录任务列表 D1 duration/rows_read/rows_written；`task_repository.rs` 对进度写入 batch 三个步骤分别记录相同元数据。Run #51905962967 已实际输出四组聚合：list n=515，duration P95=1ms、rows_read P95=184；progress_update_task n=513，P95=0ms、rows_read=1、rows_written=4；progress_insert_update n=513，P95=0ms、rows_read=2、rows_written=4；progress_insert_event n=513，P95=1ms、rows_read=11、rows_written=9。仅有固定步骤标签，不包含用户、任务、Scope ID 或参数；以上是本地 Wrangler D1 的计时粒度，不能外推为远程 D1 性能。
+- **最新 Worker 全量验收：** Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 main SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success（47/47 步骤成功）。Rustfmt、Wasm build/Clippy、原生测试、Rust/npm 依赖审计、真实 Age 加密和 Age + Wrangler 本地 D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、Session E2E、组织/账号/限流/Session D1 专项、账号终态归档真实 Chromium UI、全量 28 项迁移及 ledger 均通过。
+- **D1 观测结果：** `task_api.rs` 记录任务列表 D1 duration/rows_read/rows_written；`task_repository.rs` 对进度写入 batch 三个步骤分别记录相同元数据。Run #51916148729 已实际输出四组聚合：list n=515，duration P95=1ms、rows_read P95=184；progress_update_task n=513，P95=0ms、rows_read=1、rows_written=4；progress_insert_update n=513，P95=0ms、rows_read=2、rows_written=4；progress_insert_event n=513，P95=1ms、rows_read=11、rows_written=9。仅有固定步骤标签，不包含用户、任务、Scope ID 或参数；以上是本地 Wrangler D1 的计时粒度，不能外推为远程 D1 性能。
 - **前轮失败处理：** Product Worker #51901782190 的 600 并发请求放大模型在 100 用户第三轮触发 Miniflare `Network connection lost`。已改为 100 个用户同时活跃、每用户顺序执行 5 个只读 API 与 1 个写 API，保留每档 3 轮和全部响应断言；随后 #51905962967 全量通过。该修正验证用户级交互并发，不代表 600 个 API 同时并发。
 - **远程容量与发布门禁：** D1 真实 rows_read、duration、并发队列和 Free 配额仍受 BLK-005 单次授权约束；未执行远程 D1 迁移或生产部署。WorkerKdfGate 继续 fail closed，真实 Workers Free CPU/内存/并发证据及 KDF 审批完成前，不开放真实密码验证、登录成功或凭据签发。
 - **灾备与 UAT：** 本地 Age/Wrangler 备份恢复已通过；生产 Time Travel、外部异地备份、恢复演练和员工 UAT 尚未完成。
@@ -1503,3 +1503,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 任务生命周期真实 Worker API smoke 在本轮通过：自主任务首次完成、重新打开、再次完成；另一任务两段 blocked/unblocked 区间按事件顺序配对；最终任务状态、进度和版本断言通过。
 - npm lockfile 持久化工作流 [#51906659824](https://github.com/yitao2/tasks-manager/actions/runs/51906659824) success，crates/task-worker/package-lock.json 已存在于 main，Worker 依赖安装使用 lockfile。
 - 当前本地 100 用户容量 Smoke 与 D1 观测项关闭。BLK-005 远程 D1、BLK-001/013 Workers Free KDF 实测、BLK-004 完整真实认证、BLK-031 生产/异地灾备、正式部署和员工 UAT 仍开放；不因本地 CI 通过而解除这些门禁。
+
+
+## 2026-12-26 账号终态归档浏览器验收关闭
+
+- Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 对 main SHA `bc3f21e584452c4d3297e858eb7e9d47c3ce8bab` 全量 success，47/47 步骤完成，无失败。
+- Chromium 使用管理员 Session 打开 `/admin/users`，筛选 disabled 账号，确认目标行显示已禁用并实际点击“归档账号”；断言归档 POST 返回 200、响应仅包含预期状态字段，随后切换 archived 筛选，确认行显示已归档且归档按钮消失。
+- 在管理员 Session 仍有效时重复归档，断言 HTTP 409 / `archived_account_immutable`；再用目标账号独立浏览器上下文验证旧 Session 立即返回 401 / `unauthenticated`。D1 归档事务专项与 UI smoke 同轮通过。
+- 首轮失败仅是 replay 断言位于管理员登出之后的测试时序问题；修复后完整 Worker Run 通过。**BLK-035 的方案决策、API/D1 事务和 Chromium UI 端到端验收现均关闭。**
+- 该证据仅来自本地 Wrangler + 隔离 D1 + 合成身份，不解除真实 KDF、远程 D1、生产备份/部署或员工 UAT 门禁。
