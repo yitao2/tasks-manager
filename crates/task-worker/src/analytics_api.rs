@@ -1246,26 +1246,6 @@ async fn query_personal_temporal_analytics(
         .collect();
 
     // 当前窗口内的阻塞时长截止到本次查询时刻；历史窗口截止到选择的结束边界。
-    let blocked_reason_result = db
-        .prepare(include_str!(
-            "../../task-domain/queries/scope_task_blocked_reasons.sql"
-        ))
-        .bind_refs([&actor, &scope_type_value, &scope])
-        .map_err(|_| topcoat::Error::msg("范围阻塞原因查询准备失败"))?
-        .all()
-        .into_send()
-        .await
-        .map_err(|_| topcoat::Error::msg("范围阻塞原因查询失败"))?;
-    let blocked_reason_breakdown = blocked_reason_result
-        .results::<BlockedReasonRow>()
-        .map_err(|_| topcoat::Error::msg("范围阻塞原因结果解析失败"))?
-        .into_iter()
-        .map(|row| BlockedReasonBreakdown {
-            reason: row.reason,
-            task_count: row.task_count,
-        })
-        .collect();
-
     let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
     let cutoff_value = blocked_cutoff.to_string();
     let cutoff = D1Type::Text(cutoff_value.as_str());
@@ -1498,6 +1478,26 @@ async fn query_scoped_temporal_analytics(
         .collect();
 
     // 当前窗口的阻塞时长截止于查询时刻，历史窗口截止于所选窗口的排他结束边界。
+    let blocked_reason_result = db
+        .prepare(include_str!(
+            "../../task-domain/queries/scope_task_blocked_reasons.sql"
+        ))
+        .bind_refs([&actor, &scope_type_value, &scope])
+        .map_err(|_| topcoat::Error::msg("范围阻塞原因查询准备失败"))?
+        .all()
+        .into_send()
+        .await
+        .map_err(|_| topcoat::Error::msg("范围阻塞原因查询失败"))?;
+    let blocked_reason_breakdown = blocked_reason_result
+        .results::<BlockedReasonRow>()
+        .map_err(|_| topcoat::Error::msg("范围阻塞原因结果解析失败"))?
+        .into_iter()
+        .map(|row| BlockedReasonBreakdown {
+            reason: row.reason,
+            task_count: row.task_count,
+        })
+        .collect();
+
     let blocked_cutoff = window.end_at_ms_exclusive.min(now).max(window.start_at_ms);
     let cutoff_value = blocked_cutoff.to_string();
     let cutoff = D1Type::Text(cutoff_value.as_str());
