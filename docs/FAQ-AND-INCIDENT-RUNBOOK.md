@@ -41,7 +41,7 @@
 - 若未来内部试用中发生单用户 401，先确认管理员是否发放账号、账号是否 active、浏览器是否保留有效 Session；不要发送 Session Cookie 给支持人员。
 - 若出现 503 或多个用户同时失败，升级为 S1，记录错误时间和请求 ID；检查 Worker 与 D1 可用性。不得仅凭 401/503 页面提示更改账号状态。
 
-### 3.1.1 管理员创建账号时提示生产 KDF 不可用
+### 3.1.1 管理员或团队管理者创建账号时提示生产 KDF 不可用
 
 在 Workers Free 真实 KDF 资源测量与算法审批完成前，`WorkerKdfGate` 会主动 fail closed。管理员或团队管理者提交账号创建后若收到 HTTP 503 `password_kdf_unavailable`：
 
