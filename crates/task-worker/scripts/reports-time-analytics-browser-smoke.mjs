@@ -278,20 +278,50 @@ try {
     "个人报表必须显示当前阻塞原因分布",
   );
 
+  const reportScopeIds = {
+    team: teams[0]?.id ?? null,
+    project: projects[0]?.id ?? null,
+  };
+  function waitForScopeTimeAnalytics(scope, scopeId, days, granularity) {
+    if (scopeId == null) return Promise.resolve(null);
+    return page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === `/api/${scope}/${scopeId}/analytics/time`
+        && url.searchParams.get("days") === String(days)
+        && url.searchParams.get("granularity") === granularity
+        && response.request().method() === "GET";
+    }).then(async (response) => {
+      assert.equal(response.status(), 200, `${scope} 时间统计 ${days} 天/${granularity} 必须成功`);
+      const body = await response.json();
+      assert.equal(body.ok, true);
+      assert.equal(body.window.span_days, days);
+      assert.ok(body.trend.length > 0);
+      assert.ok(body.trend.every((bucket) => bucket.granularity === granularity));
+      return body;
+    });
+  }
+
   const sevenDayAnalyticsPromise = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return url.pathname === "/api/analytics/personal/time"
       && url.searchParams.get("days") === "7"
+      && url.searchParams.get("granularity") === "day"
       && response.request().method() === "GET";
   });
+  const sevenDayTeamPromise = waitForScopeTimeAnalytics("teams", reportScopeIds.team, 7, "day");
+  const sevenDayProjectPromise = waitForScopeTimeAnalytics("projects", reportScopeIds.project, 7, "day");
   await periodSelect.selectOption("7");
-  const sevenDayResponse = await sevenDayAnalyticsPromise;
+  const [sevenDayResponse, sevenDayTeam, sevenDayProject] = await Promise.all([
+    sevenDayAnalyticsPromise, sevenDayTeamPromise, sevenDayProjectPromise,
+  ]);
   assert.equal(sevenDayResponse.status(), 200, "切换 7 天窗口必须成功");
   const sevenDayBody = await sevenDayResponse.json();
   assert.equal(sevenDayBody.window.span_days, 7, "切换后 API 必须返回 7 天窗口");
   await page.waitForFunction(() =>
     document.querySelector("#reports-personal-time-window")?.textContent?.includes("7 个上海自然日"),
   );
+  if (sevenDayTeam) assert.equal(sevenDayTeam.window.span_days, 7);
+  if (sevenDayProject) assert.equal(sevenDayProject.window.span_days, 7);
 
   const granularitySelect = page.locator("#reports-trend-granularity");
   assert.deepEqual(await granularitySelect.locator("option").evaluateAll(
@@ -304,8 +334,12 @@ try {
       && url.searchParams.get("granularity") === "week"
       && response.request().method() === "GET";
   });
+  const weeklyTeamPromise = waitForScopeTimeAnalytics("teams", reportScopeIds.team, 7, "week");
+  const weeklyProjectPromise = waitForScopeTimeAnalytics("projects", reportScopeIds.project, 7, "week");
   await granularitySelect.selectOption("week");
-  const weeklyResponse = await weeklyAnalyticsPromise;
+  const [weeklyResponse, weeklyTeam, weeklyProject] = await Promise.all([
+    weeklyAnalyticsPromise, weeklyTeamPromise, weeklyProjectPromise,
+  ]);
   assert.equal(weeklyResponse.status(), 200, "周趋势 API 必须成功");
   const weeklyBody = await weeklyResponse.json();
   assert.ok(weeklyBody.trend.length > 0);
@@ -313,6 +347,8 @@ try {
   assert.ok(weeklyBody.trend.every((bucket) =>
     new Date(`${bucket.bucket_start}T00:00:00Z`).getUTCDay() === 1,
   ), "周趋势必须以周一作为桶起始日");
+  if (weeklyTeam) assert.equal(weeklyTeam.window.span_days, 7);
+  if (weeklyProject) assert.equal(weeklyProject.window.span_days, 7);
 
   const monthlyAnalyticsPromise = page.waitForResponse((response) => {
     const url = new URL(response.url());
@@ -321,14 +357,30 @@ try {
       && url.searchParams.get("granularity") === "month"
       && response.request().method() === "GET";
   });
+  const monthlyTeamPromise = waitForScopeTimeAnalytics("teams", reportScopeIds.team, 7, "month");
+  const monthlyProjectPromise = waitForScopeTimeAnalytics("projects", reportScopeIds.project, 7, "month");
   await granularitySelect.selectOption("month");
-  const monthlyResponse = await monthlyAnalyticsPromise;
+  const [monthlyResponse, monthlyTeam, monthlyProject] = await Promise.all([
+    monthlyAnalyticsPromise, monthlyTeamPromise, monthlyProjectPromise,
+  ]);
   assert.equal(monthlyResponse.status(), 200, "月趋势 API 必须成功");
   const monthlyBody = await monthlyResponse.json();
   assert.ok(monthlyBody.trend.length > 0);
   assert.ok(monthlyBody.trend.every((bucket) => bucket.granularity === "month"));
   assert.ok(monthlyBody.trend.every((bucket) => bucket.bucket_start.endsWith("-01")),
     "月趋势必须使用自然月第一天作为桶起始日");
+  if (monthlyTeam) assert.equal(monthlyTeam.window.span_days, 7);
+  if (monthlyProject) assert.equal(monthlyProject.window.span_days, 7);
+  if (reportScopeIds.team != null) {
+    await page.waitForFunction(() =>
+      document.querySelector("#reports-team-summary")?.textContent?.includes("时间窗口："),
+    );
+  }
+  if (reportScopeIds.project != null) {
+    await page.waitForFunction(() =>
+      document.querySelector("#reports-project-summary")?.textContent?.includes("时间窗口："),
+    );
+  }
 
   const invalidGranularityResponse = await context.request.get(
     new URL("/api/analytics/personal/time?days=7&granularity=quarter", baseUrl).href,

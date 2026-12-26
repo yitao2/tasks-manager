@@ -201,3 +201,4 @@ source: 2026-12-26
 2026-12-26 capture and aggregate D1 analytics query execution metadata in Worker smoke
 2026-12-26 accept underscore query keys in D1 analytics metadata summarizer and clean temp file
 2026-12-26 Chromium 验证统计窗口 7/30/90 与日/周/月筛选参数及 UI 刷新
+2026-12-26 Chromium 验证个人/团队/项目统计窗口与日周月粒度同步联动
