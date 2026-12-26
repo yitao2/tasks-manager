@@ -1004,3 +1004,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - `ui-smoke.sh` 的真实任务生命周期 API + D1 断言通过：首次完成、重新打开、再次完成，以及两段 blocked/unblocked 严格配对和最终状态/版本核对。
 - 之前 #51901782190 的 600 HTTP 同时并发模型失败，已通过修正为用户间并发、单用户内顺序请求后由 #51905962967 全量复验关闭。并未降低用户数或删除断言。
 - **仍开放的真正阻塞：** BLK-005 远程 D1 容量测量需一次性明确授权；BLK-001/013 Workers Free KDF CPU/内存/并发测量和算法审批；BLK-004 真实凭据认证闭环依赖 KDF；BLK-031 生产 Time Travel/异地密文/恢复演练与部署授权。上述事项不阻塞本地工作。
+
+
+## 2026-12-26 BLK-035 账号归档 Chromium 端到端验收增补
+
+- 原有 API/D1 归档矩阵已在 #51905962967 之前的正式 Worker 测试中通过；本轮进一步补齐真实 Chromium 管理员 UI：筛选禁用账号、点击归档、确认不可逆提示、验证归档目录状态和按钮消失。
+- 首轮 Run [#51915515091](https://github.com/yitao2/tasks-manager/actions/runs/51915515091) 的归档 UI 动作和归档后 Session 检查已成功；但 Step 25 在归档后 replay 检查时因管理员 Session 已于浏览器登出步骤被撤销而返回 401，测试顺序错误，不是产品归档 API 错误。
+- 已将 replay 409 断言移动到 Chromium 管理员 Session 仍有效的阶段，并将归档前/后 D1 快照保留为独立断言。修复 SHA：`bd0c06c`、`2bbafee`；触发 SHA：`bc3f21e`。
+- Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 排队中。此项在新 Worker 全量成功前仍标记待验收。

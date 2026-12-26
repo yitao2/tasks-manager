@@ -20,7 +20,7 @@
 
 **当前已知发布门禁：** 生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断。即使账号 API/UI 已接线、D1 SQL 回归通过，也不能真实登录、签发初始密码或启动员工试用。
 
-**当前自动化验收证据（2026-12-26）：** Product Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 对 SHA `3a0f665da27c240a5a4cad2379d6e3697bc435cc` 全量通过（47/47 步骤），覆盖 Wasm/Clippy/Rust 单测、Rust/npm 依赖审计、真实 Age + Wrangler 本地 D1 备份恢复、SSR/Chromium、Bootstrap/限流安全矩阵、账号/组织/Session D1 专项、28 项 migrations/ledger、任务生命周期事件及 20/50/100 用户混合负载。D1 meta 四组汇总也已实际输出。新补充的账号终态归档 Chromium UI 旅程由 Worker Run [#51915515091](https://github.com/yitao2/tasks-manager/actions/runs/51915515091) 对当前 SHA `fcad241c57c2543f5b80625b845ea6f8acf10348` 复验中；通过前不关闭该 UI 验收项。以上只证明本地/隔离测试链路，不解除 KDF、真实 Workers Free 容量、远程部署或员工试用授权门禁。
+**当前自动化验收证据（2026-12-26）：** Product Worker Run [#51905962967](https://github.com/yitao2/tasks-manager/actions/runs/51905962967) 对 SHA `3a0f665da27c240a5a4cad2379d6e3697bc435cc` 全量通过（47/47 步骤），覆盖 Wasm/Clippy/Rust 单测、Rust/npm 依赖审计、真实 Age + Wrangler 本地 D1 备份恢复、SSR/Chromium、Bootstrap/限流安全矩阵、账号/组织/Session D1 专项、28 项 migrations/ledger、任务生命周期事件及 20/50/100 用户混合负载。D1 meta 四组汇总也已实际输出。账号终态归档 Chromium UI 首轮 Run [#51915515091](https://github.com/yitao2/tasks-manager/actions/runs/51915515091) 在归档成功后执行 replay 检查时错误地使用已登出的管理员 Session，导致脚本收到 401；归档 UI 动作本身成功。已修复检查顺序，新 Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 排队中。通过前不关闭该 UI 验收项。以上只证明本地/隔离测试链路，不解除 KDF、真实 Workers Free 容量、远程部署或员工试用授权门禁。
 
 ## 2. 试用阶段
 

@@ -1970,3 +1970,11 @@ Commit message：
 - D1 meta 已实际采集四组；list duration P95 1ms/rows_read P95 184；progress_update_task 0ms/1/4；progress_insert_update 0ms/2/4；progress_insert_event 1ms/11/9（duration/rows_read/rows_written）。仅作为 local D1 观测，不能替代远程 D1 真实负载。
 - 任务生命周期真实 API 事件、首次/重复完成、重新打开、阻塞/解除阻塞事件顺序、最终状态版本断言均随 Worker smoke 通过。npm lockfile 持久化 Run #51906659824 success，锁文件已存在 main。
 - 下一执行批次：A. 检查统计趋势/风险/阻塞龄业务事件和真实 UI 覆盖是否与 WBS 一致；B. 继续账号归档/恢复、组织资源生命周期和 RBAC 浏览器端回归；C. 完善备份管理与生产/异地恢复的本地可重复演练；D. 清理过期状态快照和手册；E. 保持 KDF、远程 D1、生产部署/公网与员工 UAT 授权门禁。非授权工作持续执行，不等待用户逐项确认。
+
+
+## 2026-12-26 账号终态归档 Chromium UI 旅程补强（复验中）
+
+- 新增真实浏览器操作：管理员筛选 disabled 账号、点击“归档账号”、确认不可逆操作、检查 archived 目录状态和归档后无归档按钮；归档前 D1 快照要求目标 Session 未撤销且无归档审计，归档后 D1 快照要求 Session 已撤销、auth_version 递增、审计恰好一条。
+- 首轮 Worker Run [#51915515091](https://github.com/yitao2/tasks-manager/actions/runs/51915515091) 在 Step 25 失败，前置 Rustfmt/Wasm/Clippy/native tests、依赖审计、Age/Wrangler 备份恢复和 Worker artifact 均通过；浏览器归档动作本身成功，失败发生在后置 shell replay 检查：该检查放在浏览器登出之后，管理员 Session 已被撤销，因此收到 401 而不是预期 409。属于验收脚本时序错误，不是归档 API 缺陷。
+- 已将归档重复请求断言移入 Chromium 管理员 Session 仍有效的浏览器旅程，并移除登出后的重复请求；同时保留 D1 归档后 Session/审计快照检查。修复提交 `bd0c06c`、`2bbafee`，Worker 触发提交 `bc3f21e`。
+- 新 Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/actions/runs/51916148729) 已排队。通过前 BLK-035 浏览器端归档旅程仍保持待验收；不提前关闭。
