@@ -2,9 +2,9 @@
 
 > 状态：内部验收草稿，**不是生产操作手册**。
 > 适用对象：系统管理员、获授权的团队/项目管理者。
-> 版本基线：`main`；编写日期：2026-12-25。
+> 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 发布前置条件：管理员资料、账号生命周期、组织资源、统计与备份辅助功能已接入并有本地自动化证据；但生产 KDF/真实登录与凭据签发仍由 fail-closed `WorkerKdfGate` 阻断，生产部署、远程 D1/Time Travel、外部异地介质和员工 UAT 未完成。Product Core #51969076044、Product Worker #51969079038、Auth Benchmark #51969081825 已对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 通过；PBKDF2 Web Crypto 本地 Runtime 固定向量已逐字节比对通过，但不构成生产 KDF 审批。账号归档 UI #51916148729、统计 CSV/JSON 一致性 #51948408552、登录限流 D1 Batch 故障注入 #51950036349、管理员账号表单 #51954507518、OriginPolicy 默认例外矩阵 #51956259000 均有独立通过证据。Session 正常登出 Cookie 清理已通过；签发失败后的 Cookie 清理仍未完成真实 Worker Runtime 故障注入。当前执行状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
+> 本地隔离验收基线：Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，组织资源 Chromium 旅程覆盖 Team/Project 编辑、归档、恢复、团队经理权限边界、跨 Team Scope 隔离及成员/角色不复活；Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age/Wrangler local D1、SSR/Chromium 和 migrations/ledger 同轮通过。PBKDF2 Web Crypto 本地固定向量正确性已通过，但生产 KDF 资源测量/算法审批仍未完成，`WorkerKdfGate` 继续 fail closed。真实登录/凭据签发、远程 D1、生产 Time Travel/外部异地介质、部署和员工 UAT 均未完成/未获授权。Session 签发失败后的 Cookie 清理目前只有 Topcoat CookieJar 适配器级测试，没有真实 Worker HTTP D1 Batch 故障注入证据。当前执行状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
 
 ## 1. 管理职责与授权原则
 
