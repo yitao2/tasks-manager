@@ -12,7 +12,7 @@ use topcoat::{
     router::{StatusCode, content::Json, query_params, raw_path_params, response::Response, route},
 };
 use worker::{
-    d1::D1Type,
+    d1::{D1Result, D1Type},
     send::{IntoSendFuture, SendWrapper},
 };
 
@@ -26,6 +26,21 @@ use super::{
     },
     csv::{CsvError, CsvValue, MAX_EXPORT_ROWS, encode_csv},
 };
+
+/// 记录统计查询的 D1 执行元数据，便于容量分析；不记录用户 ID、Scope ID 或查询参数。
+fn log_d1_query_meta(query_key: &'static str, result: &D1Result) {
+    match result.meta() {
+        Ok(Some(meta)) => worker::console_log!(
+            "d1_analytics query={} duration_ms={} rows_read={} rows_written={}",
+            query_key,
+            meta.duration.unwrap_or_default(),
+            meta.rows_read.unwrap_or_default(),
+            meta.rows_written.unwrap_or_default()
+        ),
+        Ok(None) => worker::console_warn!("d1_analytics query={} meta_missing=true", query_key),
+        Err(_) => worker::console_warn!("d1_analytics query={} meta_error=true", query_key),
+    }
+}
 
 /// 从当前显式路由中读取并校验正整数路径参数。
 fn path_id(cx: &Cx, name: &str) -> Option<i64> {
@@ -1192,16 +1207,22 @@ async fn query_personal_temporal_analytics(
     let now_value = now.to_string();
     let now_param = D1Type::Text(now_value.as_str());
 
-    let metrics = db
+    let metrics_result = db
         .prepare(include_str!(
             "../../task-domain/queries/personal_task_time_metrics.sql"
         ))
         .bind_refs([&actor, &today_value, &start, &end, &now_param])
         .map_err(|_| topcoat::Error::msg("个人时间统计查询准备失败"))?
-        .first::<PersonalTemporalMetricsRow>(None)
+        .all()
         .into_send()
         .await
         .map_err(|_| topcoat::Error::msg("个人时间统计查询失败"))?;
+    log_d1_query_meta("personal.metrics", &metrics_result);
+    let metrics = metrics_result
+        .results::<PersonalTemporalMetricsRow>()
+        .map_err(|_| topcoat::Error::msg("个人时间统计结果解析失败"))?
+        .into_iter()
+        .next();
     let Some(metrics) = metrics else {
         return Ok(personal_temporal_failure(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -1229,6 +1250,7 @@ async fn query_personal_temporal_analytics(
         .into_send()
         .await
         .map_err(|_| topcoat::Error::msg("个人时间趋势查询失败"))?;
+    log_d1_query_meta("personal.trends", &trend_result);
     let trend_rows = trend_result
         .results::<AnalyticsTrendRow>()
         .map_err(|_| topcoat::Error::msg("个人时间趋势结果解析失败"))?;
@@ -1253,6 +1275,7 @@ async fn query_personal_temporal_analytics(
         .into_send()
         .await
         .map_err(|_| topcoat::Error::msg("个人阻塞原因查询失败"))?;
+    log_d1_query_meta("personal.blocked_reasons", &blocked_reason_result);
     let blocked_reason_breakdown = blocked_reason_result
         .results::<BlockedReasonRow>()
         .map_err(|_| topcoat::Error::msg("个人阻塞原因结果解析失败"))?
@@ -1277,6 +1300,7 @@ async fn query_personal_temporal_analytics(
         .into_send()
         .await
         .map_err(|_| topcoat::Error::msg("个人阻塞事件查询失败"))?;
+    log_d1_query_meta("personal.blocked_events", &blocked_result);
     let blocked_rows = blocked_result
         .results::<PersonalBlockedEventRow>()
         .map_err(|_| topcoat::Error::msg("个人阻塞事件解析失败"))?;
@@ -1435,7 +1459,7 @@ async fn query_scoped_temporal_analytics(
     let now_value = now.to_string();
     let now_param = D1Type::Text(now_value.as_str());
 
-    let metrics = db
+    let metrics_result = db
         .prepare(include_str!(
             "../../task-domain/queries/scope_task_time_metrics.sql"
         ))
@@ -1449,10 +1473,16 @@ async fn query_scoped_temporal_analytics(
             &now_param,
         ])
         .map_err(|_| topcoat::Error::msg("范围时间统计查询准备失败"))?
-        .first::<ScopedTemporalMetricsRow>(None)
+        .all()
         .into_send()
         .await
         .map_err(|_| topcoat::Error::msg("范围时间统计查询失败"))?;
+    log_d1_query_meta("scope.metrics", &metrics_result);
+    let metrics = metrics_result
+        .results::<ScopedTemporalMetricsRow>()
+        .map_err(|_| topcoat::Error::msg("范围时间统计结果解析失败"))?
+        .into_iter()
+        .next();
     let Some(metrics) = metrics else {
         return Ok(personal_temporal_failure(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -1493,6 +1523,7 @@ async fn query_scoped_temporal_analytics(
         .into_send()
         .await
         .map_err(|_| topcoat::Error::msg("范围时间趋势查询失败"))?;
+    log_d1_query_meta("scope.trends", &trend_result);
     let trend_rows = trend_result
         .results::<AnalyticsTrendRow>()
         .map_err(|_| topcoat::Error::msg("范围时间趋势结果解析失败"))?;
@@ -1518,6 +1549,7 @@ async fn query_scoped_temporal_analytics(
         .into_send()
         .await
         .map_err(|_| topcoat::Error::msg("范围阻塞原因查询失败"))?;
+    log_d1_query_meta("scope.blocked_reasons", &blocked_reason_result);
     let blocked_reason_breakdown = blocked_reason_result
         .results::<BlockedReasonRow>()
         .map_err(|_| topcoat::Error::msg("范围阻塞原因结果解析失败"))?
@@ -1541,6 +1573,7 @@ async fn query_scoped_temporal_analytics(
         .into_send()
         .await
         .map_err(|_| topcoat::Error::msg("范围阻塞事件查询失败"))?;
+    log_d1_query_meta("scope.blocked_events", &blocked_result);
     let blocked_rows = blocked_result
         .results::<PersonalBlockedEventRow>()
         .map_err(|_| topcoat::Error::msg("范围阻塞事件解析失败"))?;
