@@ -7,10 +7,15 @@
 +    0xab, 0x6f, 0x6c, 0xcb, 0x33, 0xc4, 0xbd, 0x18, 0x66, 0x0e, 0x50, 0x24, 0xb0, 0x1b, 0xe4, 0x74,
 +];
 +
-@@ -79 +85,5 @@
+@@ -75,6 +81,10 @@
+     let bits = JsFuture::from(Promise::from(bits_promise))
+         .await
+         .map_err(|error| format!("等待 PBKDF2 派生失败：{error:?}"))?;
+ 
 -    Ok(Uint8Array::new(&bits).to_vec())
 +    let output = Uint8Array::new(&bits).to_vec();
 +    if output.as_slice() != PBKDF2_REFERENCE_OUTPUT.as_slice() {
 +        return Err("Workers Web Crypto PBKDF2 reference vector mismatch".to_owned());
 +    }
 +    Ok(output)
+ }
