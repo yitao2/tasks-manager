@@ -1,5 +1,8 @@
 --- a/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
 +++ b/crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs
-@@ -309,1 +309,1 @@
+@@ -307,4 +307,1 @@
+-            valid.replace("i=600000", "i=600001"),
+-            format!("{HASH_PREFIX}00${derived_hex}"),
 -            format!("{HASH_PREFIX}{}${derived_hex}", format!("{salt_hex}00")),
+-            format!("{HASH_PREFIX}{salt_hex}$00"),
 +            format!("{HASH_PREFIX}{salt_hex}00${derived_hex}"),
