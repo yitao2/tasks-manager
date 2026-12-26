@@ -62,14 +62,14 @@ WITH visible_tasks AS (
 ),
 latest_updates AS (
     SELECT
-        update.task_id,
-        update.blocker,
+        task_update.task_id,
+        task_update.blocker,
         ROW_NUMBER() OVER (
-            PARTITION BY update.task_id
-            ORDER BY update.created_at DESC, update.id DESC
+            PARTITION BY task_update.task_id
+            ORDER BY task_update.created_at DESC, update.id DESC
         ) AS update_rank
-    FROM task_updates update
-    JOIN visible_tasks visible ON visible.id = update.task_id
+    FROM task_updates task_update
+    JOIN visible_tasks visible ON visible.id = task_update.task_id
 )
 SELECT
     COALESCE(NULLIF(TRIM(latest.blocker), ''), '未填写') AS reason,
