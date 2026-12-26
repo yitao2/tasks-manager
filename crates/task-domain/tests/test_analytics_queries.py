@@ -22,6 +22,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             "0007_permission_delegation_overlap.sql",
             "0008_task_event_notifications.sql",
             "0009_manager_change_events.sql",
+            "0021_task_updates_author_idx.sql",
             "0024_task_event_analytics_range_idx.sql",
         ):
             self.db.executescript((MIGRATIONS / migration).read_text(encoding="utf-8"))
@@ -487,6 +488,10 @@ class AnalyticsQueryTests(unittest.TestCase):
              "idx_task_events_task_created"),
             ("scope_task_blocked_events.sql", (2, "team", 10, start, end),
              "idx_task_events_task_created"),
+            ("personal_task_blocked_reasons.sql", (3,),
+             "idx_task_updates_task_created_id"),
+            ("scope_task_blocked_reasons.sql", (2, "team", 10),
+             "idx_task_updates_task_created_id"),
         ]
 
         for query_name, params, expected_index in cases:
