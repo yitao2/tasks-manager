@@ -34,3 +34,6 @@ poc-session-tests = []
 
 [workspace]
 resolver = "2"
+
+[dev-dependencies]
+http = "1.6.0"
