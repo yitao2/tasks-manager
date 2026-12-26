@@ -148,3 +148,7 @@ source: 2026-12-26
 
 analytics-task-query-observability: task list and progress-write D1 meta instrumentation for 20/50/100 user capacity regression
 source: 2026-12-26
+
+
+analytics-task-list-plan-benchmark: include the production mine_only first-page query in the 30/365-day SQLite capacity profiles
+source: 2026-12-26

@@ -219,6 +219,12 @@ def benchmark_queries(test_case, repeats):
     granularity = "day"
 
     specs = {
+        # Match the production task-list smoke: no explicit Scope filter, mine_only=true,
+        # keyset cursor absent on the first page, and one look-ahead row.
+        "task_list.mine_only": (
+            "task_list.sql",
+            (3, None, None, None, 1, None, None, None, None, 51, None, None),
+        ),
         "personal.metrics": ("personal_task_time_metrics.sql", (3, TODAY, start, end, now)),
         "personal.trends": ("personal_task_time_trends.sql", (3, start, end, granularity)),
         "personal.blocked_reasons": ("personal_task_blocked_reasons.sql", (3,)),
