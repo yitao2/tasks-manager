@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 发布前置条件：登录、Session、改密、管理员重置、账号创建、首个管理员初始化的 API/UI 已接线，但生产密码 KDF 仍由 fail-closed `WorkerKdfGate` 阻断；真实凭据签发/验证和生产部署尚未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。2026-12-26 Product Worker #51931656713 已通过统计窗口/粒度联动、无 Scope 空状态、统计双向部分失败、跨 Scope CSV 403 且拒绝请求不写审计；#51932910376 与 #51933737120 已通过管理员账号创建 KDF fail-closed Chromium 表单旅程。Product Worker #51939514837 对 SHA `ae993087e768f0e31cd2c5ea524bca83cca69c34` 完整成功（46/47 success、0 failure、1 cache-hit skipped），覆盖真实 Age + Wrangler 本地 D1 备份恢复、两端 SQLite 完整性/外键检查、15 类关系快照、Worker artifact、SSR/Chromium、账号/组织/Session D1 专项和 28 项 migration ledger。Session 签发竞态 SQL 回归已由 Product Core #51947534636 通过；统计 CSV/JSON 汇总一致性浏览器断言已由 Product Worker #51947711299 完整通过（46/47 success、0 failure、1 cache-hit skipped）。百分比两位小数容差修订已由 Product Worker #51948408552 完整通过（46/47 success、0 failure、1 cache-hit skipped）。生产 KDF、真实登录/改密/凭据签发、远程 D1/Time Travel、外部备份介质和生产部署仍未验收。本文仍为验收草稿，不能用于生产账号发放或生产数据操作。
+> 发布前置条件：管理员资料、账号生命周期、组织资源、统计与备份辅助功能已接入并有本地自动化证据；但生产 KDF/真实登录与凭据签发仍由 fail-closed `WorkerKdfGate` 阻断，生产部署、远程 D1/Time Travel、外部异地介质和员工 UAT 未完成。Product Core #51969076044、Product Worker #51969079038、Auth Benchmark #51969081825 已对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` 通过；PBKDF2 Web Crypto 本地 Runtime 固定向量已逐字节比对通过，但不构成生产 KDF 审批。账号归档 UI #51916148729、统计 CSV/JSON 一致性 #51948408552、登录限流 D1 Batch 故障注入 #51950036349、管理员账号表单 #51954507518、OriginPolicy 默认例外矩阵 #51956259000 均有独立通过证据。Session 正常登出 Cookie 清理已通过；签发失败后的 Cookie 清理仍未完成真实 Worker Runtime 故障注入。当前执行状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
 
 ## 1. 管理职责与授权原则
 
