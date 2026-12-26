@@ -58,24 +58,17 @@ WITH visible_tasks AS (
           )
       )
 ),
-latest_updates AS (
-    SELECT
-        task_update.task_id,
-        task_update.blocker,
-        ROW_NUMBER() OVER (
-            PARTITION BY task_update.task_id
-            ORDER BY task_update.created_at DESC, task_update.id DESC
-        ) AS update_rank
-    FROM task_updates task_update INDEXED BY idx_task_updates_task_created_id
-    JOIN visible_tasks visible ON visible.id = task_update.task_id
-)
 SELECT
     COALESCE(NULLIF(TRIM(latest.blocker), ''), '未填写') AS reason,
     COUNT(*) AS task_count
 FROM visible_tasks task
-LEFT JOIN latest_updates latest
-  ON latest.task_id = task.id
- AND latest.update_rank = 1
+LEFT JOIN task_updates latest ON latest.id = (
+    SELECT candidate.id
+    FROM task_updates candidate INDEXED BY idx_task_updates_task_created_id
+    WHERE candidate.task_id = task.id
+    ORDER BY candidate.created_at DESC, candidate.id DESC
+    LIMIT 1
+)
 WHERE task.status = 'blocked'
 GROUP BY reason
 ORDER BY task_count DESC, reason COLLATE NOCASE
