@@ -102,3 +102,6 @@ source: 059ac1ca41a344e155087e0baf3c55ef6599b048
 
 analytics-blocked-benchmark-fixture-pairing: keep generated blocked/unblocked events alternating for D1 aggregate benchmark
 source: 31b37655ebc32318005daab7b1b0a018752d1702
+
+analytics-blocked-ordered-index-scan: verify blocked interval aggregation streams task/time partial index without temp ORDER BY B-tree and rerun all three capacity profiles
+source: 2707b7481b7151f3c18d19f44a2162e5b043835e
