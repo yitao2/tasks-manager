@@ -149,5 +149,37 @@ SELECT
                   ) AS INTEGER
               ) * 1000
           )
-    ) AS on_time_completed_count
+    ) AS on_time_completed_count,
+
+    COALESCE(SUM(CASE
+        WHEN due_date IS NOT NULL
+         AND due_date >= ?4
+         AND due_date <= date(?4, '+2 days')
+         AND status NOT IN ('done', 'cancelled')
+        THEN 1 ELSE 0 END), 0) AS due_soon_task_count,
+    COALESCE(SUM(CASE
+        WHEN due_date IS NOT NULL
+         AND status NOT IN ('done', 'cancelled')
+         AND CAST(julianday(?4) - julianday(due_date) AS INTEGER) BETWEEN 1 AND 3
+        THEN 1 ELSE 0 END), 0) AS overdue_1_3_days_count,
+    COALESCE(SUM(CASE
+        WHEN due_date IS NOT NULL
+         AND status NOT IN ('done', 'cancelled')
+         AND CAST(julianday(?4) - julianday(due_date) AS INTEGER) BETWEEN 4 AND 7
+        THEN 1 ELSE 0 END), 0) AS overdue_4_7_days_count,
+    COALESCE(SUM(CASE
+        WHEN due_date IS NOT NULL
+         AND status NOT IN ('done', 'cancelled')
+         AND CAST(julianday(?4) - julianday(due_date) AS INTEGER) BETWEEN 8 AND 14
+        THEN 1 ELSE 0 END), 0) AS overdue_8_14_days_count,
+    COALESCE(SUM(CASE
+        WHEN due_date IS NOT NULL
+         AND status NOT IN ('done', 'cancelled')
+         AND CAST(julianday(?4) - julianday(due_date) AS INTEGER) BETWEEN 15 AND 30
+        THEN 1 ELSE 0 END), 0) AS overdue_15_30_days_count,
+    COALESCE(SUM(CASE
+        WHEN due_date IS NOT NULL
+         AND status NOT IN ('done', 'cancelled')
+         AND CAST(julianday(?4) - julianday(due_date) AS INTEGER) >= 31
+        THEN 1 ELSE 0 END), 0) AS overdue_31_plus_days_count
 FROM visible_tasks;
