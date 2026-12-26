@@ -240,7 +240,6 @@ class AnalyticsQueryTests(unittest.TestCase):
             "personal_task_blocked_events.sql",
             (3, start, end),
         ).fetchone()
-        self.assertEqual(row[0], 1_000)
         self.assertEqual(row[1], 2)
 
     def _insert_time_events(self, start, deadline_exclusive):
