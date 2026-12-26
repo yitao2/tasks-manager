@@ -2768,6 +2768,12 @@ if (reportsRoot) {
   function reportTemporalRows(summary) {
     return [
       ["当前逾期", summary.overdue_task_count],
+      ["未来 3 天内到期（含今天）", summary.due_soon_task_count],
+      ["逾期 1–3 天", summary.overdue_1_3_days_count],
+      ["逾期 4–7 天", summary.overdue_4_7_days_count],
+      ["逾期 8–14 天", summary.overdue_8_14_days_count],
+      ["逾期 15–30 天", summary.overdue_15_30_days_count],
+      ["逾期 31 天及以上", summary.overdue_31_plus_days_count],
       ["窗口新增任务", summary.created_task_count],
       ["首次完成", summary.first_completed_task_count],
       ["重复完成", summary.repeated_completed_task_count],
@@ -2841,6 +2847,12 @@ if (reportsRoot) {
         `统计窗口：${window.start_date} 至 ${window.end_date}（${window.span_days} 个上海自然日，${granularityLabels[selectedGranularity] || selectedGranularity}）`;
       personalTimeContainer.replaceChildren(
         reportMetric("当前逾期", temporal.overdue_task_count),
+        reportMetric("未来 3 天内到期（含今天）", temporal.due_soon_task_count),
+        reportMetric("逾期 1–3 天", temporal.overdue_1_3_days_count),
+        reportMetric("逾期 4–7 天", temporal.overdue_4_7_days_count),
+        reportMetric("逾期 8–14 天", temporal.overdue_8_14_days_count),
+        reportMetric("逾期 15–30 天", temporal.overdue_15_30_days_count),
+        reportMetric("逾期 31 天及以上", temporal.overdue_31_plus_days_count),
         reportMetric("窗口新增任务", temporal.created_task_count),
         reportMetric("首次完成", temporal.first_completed_task_count),
         reportMetric("重复完成", temporal.repeated_completed_task_count),
