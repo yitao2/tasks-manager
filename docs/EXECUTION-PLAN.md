@@ -1808,3 +1808,12 @@ Commit message：
 - **当前验收：** Product Core Run [#51872131528](https://github.com/yitao2/tasks-manager/actions/runs/51872131528) 已 success，Rustfmt、Rust tests、Clippy、依赖审计、SQLite analytics 与六条 EXPLAIN 索引回归通过。Product Worker Run [#51872135934](https://github.com/yitao2/tasks-manager/actions/runs/51872135934) 已通过 Rustfmt、Wasm build、Clippy、原生 Worker 单测，仍在依赖审计步骤，后续 D1/SSR/Chromium/CSV 尚待最终结论。
 - **新增阻塞原因聚合：** 当前阻塞任务按最新 task_updates.blocker 聚合，空值归类为“未填写”，最多返回前 10 个原因；个人/团队/项目 JSON、CSV 和报表 UI 已接线，使用既有 `idx_task_updates_task_created_id`，SQL 继续执行授权 Scope。Product Core Run [#51873188768](https://github.com/yitao2/tasks-manager/actions/runs/51873188768) 正在执行 SQLite/EXPLAIN 回归；Product Worker Run [#51873226591](https://github.com/yitao2/tasks-manager/actions/runs/51873226591) 正在执行格式、编译和完整 D1/浏览器验收。
 - **剩余 M3 工作：** 阻塞持续时间分层、历史事件配对异常边界；真实规模 D1 EXPLAIN/读扫描与并发耗时预算。远程 Workers Free 容量、生产 KDF、远程 D1/部署与异地灾备不因本地 CI 通过而自动关闭。
+
+
+## 2026-12-26 持续执行记录：阻塞原因聚合 Core 验收
+
+- 当前 main HEAD（本节写入前）：`5d1e352c7847fce48a3977bb39b2c4b3e4f9b1ff`。
+- Product Core Run [#51873188768](https://github.com/yitao2/tasks-manager/actions/runs/51873188768)：Rustfmt、Rust tests、Clippy、依赖审计、Python/SQLite 全量测试（含最新 blocker 选择、空原因回退、Team/Project Scope 隔离）及 EXPLAIN 查询计划回归均通过；当前完成 D1 Migration 专项检查。
+- Product Worker Run [#51873226591](https://github.com/yitao2/tasks-manager/actions/runs/51873226591)：Rustfmt、Wasm build、Clippy、原生 Worker 单测通过；当前在依赖审计，后续 D1 migration、SSR/Chromium、JSON/CSV、备份恢复和完整 smoke 待最终验收。
+- 阻塞原因分布已接入个人/团队/项目 JSON、CSV 与报表 UI；按当前 blocked 任务最新 task_updates.blocker 聚合，空值为“未填写”，最多 10 个原因。未将历史原因误作当前阻塞状态。
+- M3 下一项：当前阻塞龄分布及 task.status 与末态事件不一致的异常计数；随后做真实规模 D1 查询扫描量/耗时与并发预算。
