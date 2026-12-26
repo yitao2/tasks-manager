@@ -1,6 +1,6 @@
 -- Personal time-sensitive analytics for the authenticated user's currently visible tasks.
 -- Bind: ?1 actor_id, ?2 Shanghai business date (YYYY-MM-DD),
--- ?3 window_start_utc_ms, ?4 window_end_exclusive_utc_ms.
+-- ?3 window_start_utc_ms, ?4 window_end_exclusive_utc_ms, ?5 now_utc_ms.
 WITH visible_tasks AS (
     SELECT DISTINCT t.id, t.status, t.due_date, t.original_due_date, t.updated_at
     FROM tasks t
