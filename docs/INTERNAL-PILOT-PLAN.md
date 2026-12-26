@@ -236,3 +236,8 @@ Product Worker #51954507518 完整通过：Chromium 覆盖 member 无 Team、三
 ## 2026-12-26 OriginPolicy 默认例外认证授权边界通过
 
 Product Worker #51956259000 完整通过：无 Origin/Fetch Metadata 的非浏览器账号创建请求分别验证匿名 401、普通成员 403、系统管理员 503 KDF Gate，且无 Cookie/凭据泄露、无 D1 账号写入。该结果仅是本地隔离环境安全回归，不代表真实账号登录或生产发布已通过。
+
+
+## 2026-12-26 晚间自动化验收更新
+
+Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整成功（46/47 success、0 failure、1 cargo-audit cache-hit skipped）。新增/复验登录限流 D1 Batch cleanup/reservation 故障注入、PBKDF2 候选格式解析、`/setup` 拒绝路径、管理员账号角色/Team 表单和 OriginPolicy 默认例外认证授权边界。所有测试仍是本地隔离环境与合成身份；生产 KDF/真实凭据、远程 D1、生产部署、生产灾备和真实员工 UAT 均未通过或未获授权，内部试用仍不得启动。
