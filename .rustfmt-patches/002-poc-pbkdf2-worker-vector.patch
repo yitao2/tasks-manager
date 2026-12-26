@@ -1,6 +1,6 @@
 --- a/poc/auth-benchmark/src/runtime.rs
 +++ b/poc/auth-benchmark/src/runtime.rs
-@@ -5,5 +5,11 @@
+@@ -5,5 +5,12 @@
  use crate::{KdfAlgorithm, derive};
  use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
  use wasm_bindgen::{JsCast, JsValue};
@@ -13,7 +13,7 @@
 +    0xab, 0x6f, 0x6c, 0xcb, 0x33, 0xc4, 0xbd, 0x18, 0x66, 0x0e, 0x50, 0x24, 0xb0, 0x1b, 0xe4, 0x74,
 +];
 +
-@@ -75,6 +81,10 @@
+@@ -75,6 +82,10 @@
      let bits = JsFuture::from(Promise::from(bits_promise))
          .await
          .map_err(|error| format!("等待 PBKDF2 派生失败：{error:?}"))?;
