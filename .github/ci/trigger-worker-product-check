@@ -241,3 +241,6 @@ source: dda803632c764ac95576d7e022eb6822bbb9aaa6
 
 originless-auth-rbac-kdf-boundary-token-format-fix: match the existing padded base64url synthetic Session format before exercising no-Origin anonymous/member/admin requests
 source: 3acfc9ea2e6bd6095aad549b02a790942f605897
+
+no-store-auth-page-matrix: extend anonymous dynamic-page security smoke to /, /login, /change-password and /work-logs; assert no-store, all security headers, no Cookie and no secret reflection
+source: 500a9168ad72342af65ad9d81721d672e712477e
