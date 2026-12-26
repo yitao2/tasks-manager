@@ -296,7 +296,7 @@ class AnalyticsQueryTests(unittest.TestCase):
             db.execute(
                 "SELECT unblocked_event_id, ended_at FROM task_blocked_intervals WHERE blocked_event_id=3"
             ).fetchone(),
-            (5, 400),
+            (4, 400),
         )
         db.close()
 
