@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态：个人/团队/项目时间统计 API、趋势、按时完成率、阻塞时长与 CSV 已接入；业务时区和窗口口径已于 2026-12-25 冻结；真实生命周期事件写入 smoke 已补充并等待最新 Worker CI；逾期龄/临近截止/陈旧任务风险分布及查询性能验收仍待完成
+> 状态（2026-12-26）：个人/团队/项目时间统计 API、日/周/月趋势、CSV、逾期龄、临近截止、7×24h 陈旧任务、当前阻塞原因、当前阻塞龄及状态/事件不一致计数已接入；Asia/Shanghai 与统计窗口口径已冻结；Core SQL/EXPLAIN 回归已通过，当前 Worker 端到端与最新阻塞龄 Core 回归正在验收。
 > 依据：`docs/TASK-PROJECT-DOMAIN-SPEC.md`
 
 ## 1. 统计原则
@@ -292,7 +292,7 @@
 ## 2026-12-26 阻塞原因聚合实现增补（等待 Worker 验收）
 
 - 新增个人/团队/项目当前阻塞原因分布查询，取每个阻塞任务最新一条进展记录的 blocker；缺失归类为“未填写”，最多返回前 10 个原因。
-- 新增 migration `0025_task_updates_task_created_idx.sql`，为按 task_id + created_at DESC + id DESC 读取最新进展记录提供索引。
+- 复用 migration 0003 已建立的 `idx_task_updates_task_created_id`，按 task_id + created_at DESC + id DESC 读取最新进展记录，无需重复建索引。
 - JSON、CSV 新增 blocked_reason_breakdown/blocked_reason 行，个人/团队/项目报表增加阻塞原因表格。
 - SQLite 测试覆盖最新记录优先、空原因归类、跨 Team/Project Scope 拒绝和查询计划索引选择；Worker Chromium smoke 验证 JSON/CSV/UI。
 - Product Worker 当前仍需对这些新增查询和 UI 执行完整 D1/SSR/Chromium 验收。
