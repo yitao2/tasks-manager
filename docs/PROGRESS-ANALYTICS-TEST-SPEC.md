@@ -256,7 +256,7 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 ## 2026-12-26 统计异常空数据状态浏览器回归（待 Worker 验收）
 
 - 对一个有效项目的 progress API 使用 Playwright route.fulfill 将成功响应中的 result.summary 置为 null，保持 HTTP 200。
-- 断言项目卡片显示“当前项目暂无可用任务统计。”，独立项目时间统计仍显示，页面全局状态保持 success 而不是 warning/error。
+- 断言当成功响应的可选 summary 为 null 时，项目卡片显示“当前项目暂无可用任务统计。”，独立项目时间统计仍显示，页面全局状态保持 success 而不是 warning/error。该用例验证可选字段缺失时的 UI 防御性回退，不代表当前 SQL 对无任务项目返回 null；真实无 Scope 空状态由独立用例验证。
 - 此用例区分“合法空数据”与“服务端失败”，避免把空数据误报成故障。
 
 ## 2026-12-26 修正空项目统计故障注入夹具
