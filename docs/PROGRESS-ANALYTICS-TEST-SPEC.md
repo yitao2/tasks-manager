@@ -237,3 +237,10 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - D1 meta 四组：list n=515 / duration P95 1ms / rows_read P95 184 / rows_written P95 0；progress_update_task n=513 / 0ms / 1 / 4；progress_insert_update n=513 / 0ms / 2 / 4；progress_insert_event n=513 / 1ms / 11 / 9。
 - Worker API 真实事件链路通过：自主任务首次完成、重新打开、重复完成；另一任务 blocked→unblocked→blocked→unblocked，两段严格配对；最终状态、progress=100、version=6 断言通过。此项不是 SQL fixture。
 - 历史记录中 Run #51805349360、#51901782190 等“仍在执行/待复验”状态均为当时快照；本节结果覆盖本轮容量与 D1 meta 测试，不改变远程 D1、生产 KDF、生产灾备和 UAT 门禁。
+
+## 2026-12-26 统计部分失败 UI 故障注入回归（待 Worker 验收）
+
+- 在管理员真实 Chromium 报表旅程中，对单个 Team 时间统计 API 注入 HTTP 503。
+- 断言报表总状态显示部分失败警告；该团队的成员工作量摘要仍保留，并显示“团队时间统计暂时不可用；成员工作量仍可查看。”。
+- 同时断言个人状态统计和个人时间统计仍正常渲染，避免一个 Scope 的统计故障清空其他已成功维度。
+- 该用例验证 Promise.allSettled 的 UI 降级行为，不模拟或掩盖数据库故障；正式结论以包含该脚本的 Product Worker 全量 CI 为准。
