@@ -274,7 +274,7 @@ Product Worker #51947711299 完整成功，个人/团队/项目 CSV summary 与 
 
 ## 2026-12-27 最新组织资源生命周期验收证据
 
-Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success。组织资源 Chromium 旅程验证了 Team/Project 编辑与生命周期、团队经理授权边界、归档项目跨 Team Scope 隔离、Team 归档级联、Team 恢复指定新经理且不恢复子 Project，以及 Project 恢复不复活旧成员和 Scope 角色。该轮还通过 Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age/Wrangler local D1 恢复、SSR/Chromium 和 migration ledger。
+Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；同轮文档检查覆盖 40 份 Markdown 文档、62 个本地链接及全部 code fence。组织资源 Chromium 旅程验证了 Team/Project 编辑与生命周期、团队经理授权边界、归档项目跨 Team Scope 隔离、Team 归档级联、Team 恢复指定新经理且不恢复子 Project，以及 Project 恢复不复活旧成员和 Scope 角色。该轮还通过 Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age/Wrangler local D1 恢复、SSR/Chromium 和 migration ledger。
 
 本地隔离验收不能替代生产事故演练。真实登录/KDF、远程 D1、生产 Time Travel/异地备份、部署和员工 UAT 仍未通过或未获授权。任何生产恢复、密钥轮换、远程迁移和部署仍须按具体目标取得单次授权；不能因本轮 CI 通过而执行。
 
