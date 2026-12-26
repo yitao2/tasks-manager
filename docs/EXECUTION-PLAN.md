@@ -2092,7 +2092,9 @@ Commit message：
 ## 2026-12-26 持续执行增补：Session 竞态与 CSV/JSON 一致性
 
 - 已完成：新增 `test_account_status_or_auth_version_change_after_credential_read_blocks_session_issue`，模拟凭据读取后账号被禁用或 auth_version 变化；旧快照不能签发 Session，也不能生成 `session.created` 审计。Product Core #51947534636 success。
-- 已通过：统计浏览器 smoke 新增个人/团队/项目 CSV summary 与 JSON summary 逐字段一致性检查。Product Worker #51947711299 完整成功（46/47 success、0 failure、1 cache-hit skipped）。百分比字段改为两位小数容差比较后，最新 Worker #51948408552 已排队复验。
+- 已通过：统计浏览器 smoke 新增个人/团队/项目 CSV summary 与 JSON summary 逐字段一致性检查。Product Worker #51947711299 完整成功（46/47 success、0 failure、1 cache-hit skipped）。百分比字段改为两位小数容差比较后，最新 Worker #51948408552 已完整成功（46/47 success、0 failure、1 cache-hit skipped），百分比两位小数容差修订验收关闭。
 - 下一步：根据 Worker 日志处理失败；成功后关闭 CSV/JSON 一致性子项。随后继续检查认证 backlog 中未关闭项目，按“已通过证据/仅实现/受 KDF 门禁/需要远程授权”四类逐项校准，不能把历史未完成标记或旧 CI 状态直接当成当前事实。
 
 - Product Worker #51947711299 完整成功；完整 `ui-smoke.sh` 和所有 46 个成功步骤通过。新增加的 CSV/JSON 一致性断言随浏览器 smoke 通过。最新百分比精度容差修订等待 #51948408552 最终验收。
+
+- Product Worker #51948408552 对 SHA `37e1f1a6ec578ce8040aa8f4b7ae0462bd79529e` 完整成功；当前统计 CSV/JSON summary 一致性与百分比容差断言全部通过。
