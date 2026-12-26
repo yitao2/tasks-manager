@@ -81,7 +81,7 @@
 - 空结果、单条记录、大批量分页边界正确。
 - 日期边界覆盖闰年、跨月、跨年和适用的夏令时变化。
 - 趋势查询限制最大时间范围，避免全表无界扫描。
-- 查询计划验证常用过滤条件命中预期索引；对个人/Team/Project 的 metrics、trends、blocked-events 六条正式 SQL 执行 SQLite `EXPLAIN QUERY PLAN`，确认事件关联使用 `idx_task_events_task_created`，并记录查询计划而不是只检查索引存在。
+- 查询计划验证常用过滤条件命中预期索引；对个人/Team/Project 的 metrics、trends、blocked-events 六条正式 SQL 执行 SQLite `EXPLAIN QUERY PLAN`：时间窗口 metrics/trends 使用 `idx_task_events_created_task_type`，blocked-events 使用 `idx_task_events_task_created`，并记录查询计划而不是只检查索引存在。
 
 
 ## 9. 当前正式查询回归测试补充（2026-12-18）
@@ -153,5 +153,6 @@ Worker 本地 D1 smoke 现在通过真实 API 请求执行以下序列，并在 
 ## 2026-12-26 EXPLAIN QUERY PLAN 回归增补（待 CI 最终验收）
 
 - `test_analytics_queries.py` 新增对个人/团队/项目时间指标、趋势和阻塞事件六条正式 SQL 的 `EXPLAIN QUERY PLAN` 检查。
-- 当前验收要求计划实际使用 `idx_task_events_task_created`，仅确认索引定义存在不算通过。
+- 当前验收要求时间范围查询实际使用 `idx_task_events_created_task_type`，阻塞区间查询使用 `idx_task_events_task_created`；仅确认索引定义存在不算通过。
+- 首轮 EXPLAIN 回归发现个人/范围 metrics 与范围 trends 在旧索引下全表扫描 task_events；已据此新增 migration `0024_task_event_analytics_range_idx.sql`，并在对应 SQL 使用显式索引约束，避免小样本 fixture 的成本估算掩盖真实范围扫描路径。
 - Product Core Run [#51871244964](https://github.com/yitao2/tasks-manager/actions/runs/51871244964) 和 Product Worker Run [#51871251477](https://github.com/yitao2/tasks-manager/actions/runs/51871251477) 正在执行对应提交；结果出来前保持待验收。
