@@ -84,15 +84,26 @@
 
 每行对应一条有效或已撤销的 user_roles grant，并携带对应 Team/Project membership 状态；同一用户/Scope 有多个 permission_key 时按权限拆成多行。若 membership active 但没有对应角色授权，permission_key 与 grant_status 留空；global scope 的 membership_status 留空。不得把角色名称替代权限键。
 
-### 2.6 `task_collaborators.csv`
+### 2.6 `scopes.csv`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| scope_type | enum | team / project |
+| scope_key | string | Team/Project 伪名 |
+| parent_team_key | string/null | Team 为空；Project 必须指向所属 Team |
+| status | enum | active / archived |
+
+Team/Project 查询会校验资源本身处于 active 状态；不能仅凭 membership active 推断资源仍可访问。
+
+### 2.7 `task_collaborators.csv`
 
 个人 Scope 的可见任务可能来自负责人或协作关系；因此必须提供：`task_key`、`user_key`、`participant_role`（collaborator / observer）、`created_at_utc`。该表以关系行是否存在表达有效关系；成员移除时系统会删除对应关系，不额外提供 status 字段。不得导出参与者姓名或备注。
 
-### 2.7 可选 `notifications.csv`
+### 2.8 可选 `notifications.csv`
 
 仅当需要核对事件触发通知时提供：`notification_key`、`event_key`、`recipient_key`、`created_at_utc`、`read_at_utc`。不得导出通知正文。
 
-### 2.8 可选 `audit_logs.csv`
+### 2.9 可选 `audit_logs.csv`
 
 仅当需要核对关键操作审计关联时提供：`audit_key`、`actor_key`、`action_key`、`target_type`、`target_key`、`created_at_utc`。不得导出原始 metadata、IP、User-Agent、邮箱或其他可识别信息。
 
