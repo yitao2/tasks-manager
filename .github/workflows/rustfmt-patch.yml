@@ -160,3 +160,4 @@ jobs:
         run: |
           gh workflow run product-core.yml --ref main
           gh workflow run worker-product-check.yml --ref main
+          gh workflow run auth-benchmark.yml --ref main
