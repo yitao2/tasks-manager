@@ -214,7 +214,7 @@ KEEP_LOCAL_RESTORE=yes \
 
 ## 2026-12-27 当前本地验收状态（覆盖下方历史记录）
 
-Product Worker #51976032205 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 完整 success（仅 cargo-audit 安装缓存步骤 skipped，依赖审计本身通过）。真实 Age + Wrangler D1 恢复、SQLite integrity/foreign_key、15 类关系快照和 10 项业务不变量、SSR/Chromium、账号/组织/Session D1 专项及 migration ledger 全部通过。Product Core #51969076044、Product Worker #51969079038 和 Auth Benchmark #51969081825 对 PBKDF2 Runtime 基线也已通过。核心文档静态校验脚本已接入 Worker CI，Product Worker #51976864946 完整 success，文档校验覆盖 14 份核心文档、60 个本地链接和 code fence。本文仍是验收草稿；真实 KDF 资源测量/审批、真实凭据操作、远程/生产 D1、Time Travel、外部备份介质和生产部署未获验收/授权。
+Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，包含 Session Cookie 适配器级失败清理；Age + Wrangler D1 恢复、SQLite integrity/foreign_key、15 类关系快照、10 项业务不变量、SSR/Chromium、账号/组织/Session D1 专项及 migration ledger 全部通过。Product Core #51979925456 success，个人/Team/Project 统计独立 Python 参考复算通过；Auth Benchmark #51978746392 success。Product Worker #51976864946 完整 success，文档静态校验覆盖 14 份核心文档、60 个本地链接和 code fence。本文仍是验收草稿；真实 KDF 资源测量/审批、真实凭据操作、远程/生产 D1、Time Travel、外部备份介质和生产部署未获验收/授权。
 
 
 ## 2026-12-26 统计导出验收补充
