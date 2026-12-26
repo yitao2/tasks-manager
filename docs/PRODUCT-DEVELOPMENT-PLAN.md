@@ -1573,3 +1573,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - `/setup` 加入匿名动态页面 HTTP smoke；同轮确认安全响应头、`no-store`、无 Session Cookie/Secret 回显。Bootstrap API 无令牌/错误令牌拒绝路径仍通过。
 - 此轮没有启用 PBKDF2 候选实现；生产 KDF Gate 继续 fail closed。Web Crypto 参考向量、真实 Workers Free CPU/内存/并发测量、真实登录/初始化成功凭据发放仍未验收。
 - 下一项可在本地继续完成：管理员账号创建表单中，member 可不选团队、team role 必须选择团队，以及表单 reset 后 required 状态恢复的 Chromium 回归；Session 签发/清理真实 Cookie 失败路径仍受 KDF Gate 阻断，继续补不依赖真实登录的 SQL/应用层测试。
+
+## 2026-12-26 管理员账号表单角色/团队约束回归通过
+
+- Product Worker [#51954507518](https://github.com/yitao2/tasks-manager/actions/runs/51954507518) 对 SHA `b761d0f908d160fbe342e0d697d42968cd93d3c7` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
+- Chromium 回归验证管理员 `member` 允许无 Team，`team_leader` / `team_supervisor` / `team_manager` 均将 Team 设为 required；模拟创建成功后的 form reset + team change，验证角色回到 `member` 且 required 恢复 false。
+- 此测试不绕过 KDF Gate、不创建真实账号；一次性初始密码和真实账号发放仍未验收。
+- 下一项本地安全回归：验证 OriginLayer 对无 Origin 且无 Fetch Metadata 的非浏览器请求的既定默认策略，同时确保有效 Session、RBAC 与 KDF Gate 仍生效；不引入绕过 CSRF 的代码改动。
