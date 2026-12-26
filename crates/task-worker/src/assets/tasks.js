@@ -2765,6 +2765,13 @@ if (reportsRoot) {
     ]);
   }
 
+  function reportBlockedReasonRows(breakdown) {
+    return (Array.isArray(breakdown) ? breakdown : []).map((item) => [
+      item.reason,
+      item.task_count,
+    ]);
+  }
+
   function reportTemporalRows(summary) {
     return [
       ["当前逾期", summary.overdue_task_count],
@@ -2870,10 +2877,16 @@ if (reportsRoot) {
         ),
         reportMetric("累计阻塞时长", reportDuration(temporal.blocked_duration_ms)),
       );
-      personalTrendContainer?.replaceChildren(reportTable(
-        ["周期开始", "新增任务", "首次完成", "重复完成"],
-        reportTrendRows(personalTimeOutcome.value.trend),
-      ));
+      personalTrendContainer?.replaceChildren(
+        reportTable(
+          ["周期开始", "新增任务", "首次完成", "重复完成"],
+          reportTrendRows(personalTimeOutcome.value.trend),
+        ),
+        reportTable(
+          ["当前阻塞原因", "阻塞任务数"],
+          reportBlockedReasonRows(personalTimeOutcome.value.blocked_reason_breakdown),
+        ),
+      );
     } else {
       hasErrors = true;
       const reason = personalTimeOutcome.status === "rejected"
@@ -2941,6 +2954,10 @@ if (reportsRoot) {
             `时间窗口：${timeOutcome.value.window.start_date} 至 ${timeOutcome.value.window.end_date}（上海自然日）`;
           card.append(timeWindow);
           card.append(reportTable(["团队时间指标", "数值"], reportTemporalRows(timeOutcome.value.summary)));
+          card.append(reportTable(
+            ["当前阻塞原因", "阻塞任务数"],
+            reportBlockedReasonRows(timeOutcome.value.blocked_reason_breakdown),
+          ));
           card.append(reportTable(
             ["周期开始", "新增任务", "首次完成", "重复完成"],
             reportTrendRows(timeOutcome.value.trend),
@@ -3059,6 +3076,10 @@ if (reportsRoot) {
             `时间窗口：${timeOutcome.value.window.start_date} 至 ${timeOutcome.value.window.end_date}（上海自然日）`;
           card.append(timeWindow);
           card.append(reportTable(["项目时间指标", "数值"], reportTemporalRows(timeOutcome.value.summary)));
+          card.append(reportTable(
+            ["当前阻塞原因", "阻塞任务数"],
+            reportBlockedReasonRows(timeOutcome.value.blocked_reason_breakdown),
+          ));
           card.append(reportTable(
             ["周期开始", "新增任务", "首次完成", "重复完成"],
             reportTrendRows(timeOutcome.value.trend),
