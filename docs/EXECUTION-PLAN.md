@@ -2,7 +2,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 唯一主线：`main`。当前 HEAD：`af7280f5f0930ff05e66bf181000fa57f9e56c22`；仅保留 main 分支。
+- 唯一主线：`main`。当前 HEAD：`2d8e9a2334b6c98a91aef69695b4e38f165631ed`；仅保留 main 分支。
 - 最新完整产品 Worker 验收：Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，含 Session Cookie 清理适配器测试；Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、10 项业务不变量、Wasm/Clippy、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger 全部通过。Product Core #51978741263 success；Auth Benchmark #51978746392 仍在执行。Product Worker #51976864946 完整 success，文档静态检查 14 份核心文档/60 个本地链接/code fence 全通过。
 - PBKDF2 Web Crypto 本地 Runtime 固定向量逐字节比较已通过。该项仅关闭输出正确性，不等于 Workers Free CPU/内存/并发性能测量、算法审批或生产 KDF 通过；WorkerKdfGate 保持 fail closed。
 - Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；新增 Topcoat CookieJar 适配器级失败清理测试已由 Product Worker #51978743802 完整 success，40/40 原生测试通过，验证 token state/CookieJar/final Set-Cookie 均不保留未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
@@ -13,9 +13,9 @@
 ## 当前执行队列（持续推进）
 
 1. **Session 签发失败 Cookie 清理：** Topcoat CookieJar 适配器级测试已通过（#51978743802 native adapter tests）；继续评估在不引入登录绕过、不改动 KDF Gate 的前提下，能否从隔离 Worker Runtime 注入 D1 Batch failure 并检查最终 HTTP 响应。若真实登录路径不可安全触达，保留 Runtime 旅程为 KDF 授权后验收。
-2. **恢复后统计独立复算：** 10 项实体关系/状态不变量已通过；继续建立独立于产品 SQL/CSV 的统计 fixture，核对完成事件、逾期、阻塞龄、按时完成率和 Scope 汇总。
+2. **统计独立复算：** 个人 Scope 19 个字段已由独立 Python 参考计算对照产品 SQL，Product Core #51978166802 success；扩展 Team/Project Scope 和真实业务样本人工复算。
 3. **M5 手册验收：** 管理员手册、员工快速上手、FAQ/事故 Runbook 对照当前 UI/API/角色权限校准；每个操作步骤标注自动化证据、人工演练需求和授权限制，清除过时 SHA/旧状态。
-4. **统计口径复算：** 设计独立于产品 SQL/CSV 实现的人工可复算 fixture，覆盖个人/团队/项目 Scope、上海自然日边界、逾期龄、阻塞龄、完成事件和按时完成率。
+4. **统计口径复算：** 个人 Scope 自动独立复算已通过；继续覆盖 Team/Project Scope、上海自然日边界、逾期龄、阻塞龄、完成事件和按时完成率，并准备真实业务样本人工复算。
 5. **全量回归与文档台账：** 任何代码变更执行 Rustfmt、Core tests/Clippy/audit、Worker Wasm/Clippy/native tests、依赖审计、local D1/SSR/Chromium、Age/Wrangler backup/restore、migrations/ledger；所有新增/修改功能同步记录测试状态。
 
 ## 授权门禁（不可自动跨越）
