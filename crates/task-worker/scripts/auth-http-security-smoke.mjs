@@ -217,7 +217,11 @@ await checkDynamicSecurityResponse(
 );
 
 const dynamicPageRoutes = [
+  "/",
+  "/login",
+  "/change-password",
   "/my-tasks",
+  "/work-logs",
   "/teams",
   "/projects",
   "/notifications",
