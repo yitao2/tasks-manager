@@ -61,7 +61,7 @@ WITH visible_tasks AS (
 ),
 period_events AS (
     SELECT event.task_id, event.event_type, event.created_at
-    FROM task_events event
+    FROM task_events event INDEXED BY idx_task_events_created_task_type
     JOIN visible_tasks visible ON visible.id = event.task_id
     WHERE event.created_at >= ?3
       AND event.created_at < ?4
