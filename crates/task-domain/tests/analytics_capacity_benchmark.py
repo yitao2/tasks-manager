@@ -103,8 +103,6 @@ def build_tasks(profile, db):
                     event_type = "task.created"
                 elif is_done and event_index == events_per_task - 1:
                     event_type = "task.completed_first"
-                elif is_blocked and event_index == events_per_task - 2:
-                    event_type = "task.unblocked"
                 elif is_blocked and event_index == events_per_task - 1:
                     event_type = "task.blocked"
                 elif not is_blocked and not is_done and event_index == events_per_task - 2:
