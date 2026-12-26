@@ -289,3 +289,6 @@ source: this-main-commit
 
 product-master-plan-current-evidence: verify the refreshed master-plan evidence, M5 status and authentication backlog boundary against current main
 source: this-main-commit
+
+m5-route-contract-review: verify documented employee/admin page paths and organization/notification/analytics API routes against current Worker declarations
+source: this-main-commit
