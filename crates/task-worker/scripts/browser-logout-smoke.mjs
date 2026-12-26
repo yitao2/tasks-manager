@@ -1096,6 +1096,7 @@ try {
       return Array.from(teamScope?.options ?? []).some((option) => option.value === String(teamId))
         && Array.from(projectScope?.options ?? []).some((option) => option.value === String(projectId));
     }, { teamId: membershipTeamId, projectId: membershipProjectId });
+    await managerPage.locator("#team-membership-scope").selectOption(String(membershipTeamId));
     await managerPage.locator("#project-membership-scope").selectOption(String(membershipProjectId));
     await managerPage.waitForFunction((targetId) =>
       Array.from(document.querySelector("#project-membership-candidate")?.options ?? [])

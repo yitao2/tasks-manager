@@ -162,6 +162,19 @@ try {
   const managerTeamCard = await cardFor(managerPage, "#team-directory", teamKey);
   assert.equal(await managerTeamCard.getByRole("button", { name: "归档团队" }).count(), 0,
     "team manager must not receive Team archive controls");
+  const teamEditor = managerTeamCard.locator("form.task-create-form").first();
+  const editedTeamName = `Lifecycle Team Edited ${suffix}`;
+  await teamEditor.locator("input").fill(editedTeamName);
+  await teamEditor.locator("textarea").fill("Updated by authorized team manager");
+  await expectMutation(
+    managerPage,
+    "PATCH",
+    `/api/teams/${team.id}`,
+    () => teamEditor.locator('button[type="submit"]').click(),
+  );
+  const editedTeam = (await apiJson(managerPage, "/api/teams?status=active")).teams
+    .find((candidate) => candidate.team_key === teamKey);
+  assert.equal(editedTeam?.name, editedTeamName, "team manager must be able to edit the authorized Team");
 
   await managerPage.goto(new URL("/projects", baseUrl).toString(), { waitUntil: "domcontentloaded" });
   await managerPage.locator("#project-resource-create-form").waitFor({ state: "visible" });
@@ -170,6 +183,20 @@ try {
   const managerProject = await createProject(
     managerPage, team.id, managerProjectKey, `Manager Project ${suffix}`,
   );
+  const managerProjectCard = await cardFor(managerPage, "#project-directory", managerProjectKey);
+  const projectEditor = managerProjectCard.locator("form.task-create-form").first();
+  const editedProjectName = `Manager Project Edited ${suffix}`;
+  await projectEditor.locator("input").fill(editedProjectName);
+  await projectEditor.locator("textarea").fill("Updated by authorized team manager");
+  await expectMutation(
+    managerPage,
+    "PATCH",
+    `/api/projects/${managerProject.id}`,
+    () => projectEditor.locator('button[type="submit"]').click(),
+  );
+  const editedProject = (await apiJson(managerPage, "/api/projects?status=active")).projects
+    .find((candidate) => candidate.project_key === managerProjectKey);
+  assert.equal(editedProject?.name, editedProjectName, "team manager must be able to edit the authorized Project");
 
   // 团队经理归档后仍能筛选并恢复自己 Team 内的项目；外部 Team 的归档项目不应泄漏。
   await archiveProject(managerPage, managerProject, managerProjectKey);
@@ -258,8 +285,10 @@ try {
     admin_project_key: adminProjectKey,
     assertions: [
       "admin Team create with initial manager",
+      "team manager can edit the authorized Team",
+      "team manager can edit the authorized Project",
       "team manager cannot create/archive Team",
-      "team manager Project create/archive/filter/restore",
+      "team manager Project create/edit/archive/filter/restore",
       "archived Project directory Scope isolation",
       "Team archive cascades to child Projects",
       "Team restore requires a new manager and does not restore child Projects",
