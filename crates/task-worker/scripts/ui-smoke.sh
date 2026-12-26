@@ -413,8 +413,20 @@ grep -Fq "工作台" "$home_file"
 grep -Fq "认证验收进行中" "$home_file"
 grep -Fq 'id="logout-button"' "$home_file"
 
-# Bootstrap HMAC 与登录限流 HTTP 端到端回归。所有 Secret 都是本次运行生成的合成值。
-node "$(dirname "$0")/auth-http-security-smoke.mjs" "$base_url" "$auth_smoke_secrets_file"
+# Bootstrap HMAC、Origin/CSRF 与登录限流 HTTP 端到端回归。所有身份和 Secret 都是本次运行生成的合成值。
+node "$(dirname "$0")/auth-http-security-smoke.mjs" "$base_url" "$auth_smoke_secrets_file" \
+  "$state_dir/smoke-admin.token" "$state_dir/smoke-member.token"
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT COUNT(*) AS account_count FROM users WHERE username_normalized = 'originless-account-create-smoke'" \
+  --json > "$state_dir/originless-account-create-snapshot.json"
+node --input-type=commonjs - "$state_dir/originless-account-create-snapshot.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const batches = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const rows = batches.flatMap((batch) => batch.results ?? []);
+assert.equal(rows[0]?.account_count, 0,
+  "无 Origin 请求必须经过 Session/RBAC/KDF Gate，但不能留下半成品账号");
+NODE
 
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT dimension, COUNT(*) AS bucket_count, MIN(attempt_count) AS min_attempts, MAX(attempt_count) AS max_attempts FROM auth_login_rate_limits GROUP BY dimension ORDER BY dimension" \
