@@ -101,3 +101,6 @@ source: 95c72348a7f5bd47f8dc52fabe40822804b9086a
 
 analytics-blocked-age-rustfmt: apply exact rustfmt signature formatting and rerun fixed-clock boundary, Scope, event-pair unit tests plus full Worker smoke
 source: 1fb8b52451295eb900bdd4c3572cfd3d43a6502c
+
+analytics-blocked-age-rustfmt-final: remove extra blank line in analytics_spec.rs and rerun all blocked-age and event-pair tests
+source: 1dba19593768852cb8cdda412ef4198aaa37cc4d
