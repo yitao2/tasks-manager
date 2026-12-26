@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；编写日期：2026-12-25。
 >
-> 2026-12-26 Product Worker #51925649890 对 SHA `4fac02ee2eed663fa672abfc5f4bb2cc453fd826` 已全量通过（47/47），包括账号归档 Chromium UI、个人/团队/项目统计窗口与粒度联动、无 Team/Project Scope 用户空状态与请求隔离、真实 Age + Wrangler 本地 D1 多表关系恢复、20/50/100 用户混合负载和 28 项 migration/ledger。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
+> 2026-12-26 Product Worker #51927043595 对 SHA `e9cacb6d6d3ec15beb86d7ec1ace9af290979711` 已全量通过（47/47），包括账号归档 Chromium UI、个人/团队/项目统计窗口与粒度联动、无 Team/Project Scope 用户空状态与请求隔离、跨 Scope JSON/CSV 403 越权拒绝、真实 Age + Wrangler 本地 D1 多表关系恢复、20/50/100 用户混合负载和 28 项 migration/ledger。生产认证/KDF、远程 D1、生产容量、外部异地灾备、部署及员工试用仍未完成。当前 CI、代码 SHA 和逐项验收证据以 `docs/EXECUTION-PLAN.md` 与 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍未经过生产部署或真实员工事故演练，仅用于本地验收和未来内部试运行准备。
 
 ## 1. 适用范围与安全原则
 
