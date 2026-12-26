@@ -166,3 +166,6 @@ source: e9a8b7de954888d94639e05199a9f4902889d445
 
 login-rate-limit-source-batch-atomicity: verify expired HMAC bucket cleanup and source quota reservation roll back together on cleanup or reservation failure
 source: 47e954412bb777f2758ce7dfdf012d1923b1e6a6
+
+analytics-independent-reference: compare personal analytics SQL against a pure-Python calculation from raw task/event facts
+source: this-main-commit
