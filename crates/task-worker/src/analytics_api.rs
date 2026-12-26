@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use teamwork_task_domain::{
-    analytics_time::{AnalyticsWindowError, BusinessWindow},
-};
+use teamwork_task_domain::analytics_time::{AnalyticsWindowError, BusinessWindow};
 use topcoat::{
     Result,
     context::Cx,
