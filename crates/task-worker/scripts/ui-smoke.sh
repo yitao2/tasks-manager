@@ -1939,6 +1939,7 @@ node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 node --check "$(dirname "$0")/task-collaboration-ui-smoke.mjs"
 node --check "$(dirname "$0")/session-load-smoke.mjs"
 node --check "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs"
+node --check "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 archive_pre_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_id = 910000005) AS archive_audits FROM users WHERE id = 910000005" --json | \
@@ -1965,6 +1966,24 @@ NODE
 
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$(cat "$state_dir/smoke-empty-scope.token")"
+kdf_gate_browser_username="smoke-kdf-gate-browser"
+node "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$kdf_gate_browser_username"
+kdf_gate_browser_account_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT COUNT(*) AS count FROM users WHERE username = '$kdf_gate_browser_username'" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(String(rows[0]?.count ?? -1));
+    });
+  ')"
+if [[ "$kdf_gate_browser_account_count" != "0" ]]; then
+  echo "KDF-gated browser account creation must not persist a partial user row." >&2
+  exit 1
+fi
 denied_scope_export_audits="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_id = 950000001 AND action = 'audit.exported' AND target_type IN ('team', 'project') AND target_id IN ('910000201', '910000203')" --json | \
   node -e '
