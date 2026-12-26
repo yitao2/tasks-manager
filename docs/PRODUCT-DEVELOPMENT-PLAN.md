@@ -19,16 +19,17 @@
 
 ## 当前执行状态（2026-12-26 最新校准，优先于下方历史记录）
 
-- **主线与代码基线：** 唯一产品主线为 `main`。当前主线 SHA：`d79d5479908bc06cbb5f8638e6fef7bc17d327d0`。近期 SQL/迁移/测试均直接进入 main。
-- **统计业务口径：** Asia/Shanghai、上海自然日、周一起始、默认 30 天、7/30/90 快捷、365 天最大跨度、左闭右开区间保持冻结。个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、首次/重复完成、按时完成、阻塞时长、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。
+- **产品主线：** 按唯一 `main` 主线直接推进；当前功能代码基线为 `8631e0854a52cd37c52896425145c04af6df1970`。随后文档同步提交不改变功能代码。
+- **统计口径：** Asia/Shanghai、上海自然日、周一起始、默认 30 天、7/30/90 快捷、365 天最大跨度、左闭右开区间保持冻结。个人/团队/项目 JSON/CSV、日/周/月趋势、空桶补零、首次/重复完成、按时完成、阻塞时长、逾期龄、临近截止、陈旧任务、阻塞原因和阻塞龄均已接入。
 - **阻塞区间架构：** migration 0027 新增 `task_blocked_intervals` 投影表；`task_events` 仍为审计事实源。数据库触发器在同一事务内维护 open/closed interval，限制重复 blocked、无前置 blocked 的 unblocked 和事件时间倒序。迁移前先校验历史事件序列，异常时 fail closed。Personal/Team/Project 统计从区间投影表读取，并按报表窗口裁剪 open/closed interval。
-- **最新 Core：** Product Core Run [#51898214242](https://github.com/yitao2/tasks-manager/actions/runs/51898214242) success：Rustfmt、workspace tests、Clippy、cargo-audit、migration 0027、历史事件迁移 guard、触发器不变量、personal/team/project 统计、窗口裁剪、EXPLAIN 索引计划和三档容量基准全部通过。
-- **阻塞统计压力结果：** 25,000 tasks / 1,500,000 task_events / 300,000 task_updates，SQLite 文件 283,004,928 bytes（约 270 MiB）。Personal blocked-events P95 90.06 ms、Team 45.46 ms、Project 47.82 ms；查询计划命中 `idx_task_blocked_intervals_closed_overlap` 与 `idx_task_blocked_intervals_open_task`。相较前一版 D1 内窗口配对聚合的约 1.02–1.11 秒本地 P95，区间投影后约下降 91%–96%。这是本地 SQLite/CI runner 证据，不等于 Cloudflare D1 的 rows_read/duration。
-- **最新 Worker：** Product Worker Run [#51898214296](https://github.com/yitao2/tasks-manager/actions/runs/51898214296) 正在验收 migration 0027、正式 Wasm/Worker artifact、D1、Age/Wrangler 备份恢复、SSR/Chromium 与完整 API smoke；完成前不标记 Worker 最终验收通过。该 Run 基于功能代码 SHA `95c1195d57`；其后的主线提交仅补充 SQL 注释/空提交，不改变行为。
-- **混合并发：** Product Worker Run [#51895002467](https://github.com/yitao2/tasks-manager/actions/runs/51895002467) success：20/50/100 用户 × 5 只读 API + 1 次任务进度写入 × 3 轮，覆盖完整时间统计报表和乐观锁版本递增。各档最慢写接口 P95 上限约 503.0 ms / 1,503.5 ms / 3,229.3 ms；100 用户档任务列表 P95 上限约 2,919.8 ms。仅为本地 Wrangler D1/Worker 基线。
+- **最新 Core：** Product Core Run [#51898991293](https://github.com/yitao2/tasks-manager/actions/runs/51898991293) success：Rustfmt、workspace tests、Clippy、cargo-audit、migration 0027、历史事件迁移 guard、触发器不变量、personal/team/project 统计、窗口裁剪、EXPLAIN 索引计划、30 天压力基准和 365 天历史跨度基准全部通过。
+- **30 天压力结果：** 25,000 tasks / 1,500,000 task_events / 300,000 task_updates，SQLite 文件 283,004,928 bytes（约 270 MiB）。Personal blocked-events P95 90.06 ms、Team 45.46 ms、Project 47.82 ms。
+- **365 天历史结果：** 10,000 tasks / 500,000 task_events / 100,000 task_updates，SQLite 文件 93,773,824 bytes（约 89.4 MiB）。blocked-events P95：Personal 20.43 ms、Personal selective 8.06 ms、Team 6.85 ms、Team selective 3.74 ms、Project 7.26 ms。证明 30 天报表窗口能通过 ended_at overlap 索引避开大部分窗口外的 closed intervals。
+- **本地并发验收：** 迁移 0027 前的 Product Worker Run [#51895002467](https://github.com/yitao2/tasks-manager/actions/runs/51895002467) 曾通过 20/50/100 用户混合读写基线。迁移 0027 后的 Run [#51898214296](https://github.com/yitao2/tasks-manager/actions/runs/51898214296) 在 100 用户第二轮出现一次进度写入 HTTP 500，不能视为通过。已将并发脚本改为收集所有请求结果并保留失败响应体。
+- **当前 Worker：** Product Worker Run [#51899349888](https://github.com/yitao2/tasks-manager/actions/runs/51899349888) 正在重新验收 migration 0027、Wasm/Worker artifact、D1、Age/Wrangler 备份恢复、SSR/Chromium 与 20/50/100 用户混合负载；完成前不标记 Worker 最终验收通过。
 - **远程容量与发布门禁：** D1 真实 rows_read、duration、并发队列和 Free 配额仍受 BLK-005 单次授权约束；未执行远程 D1 迁移或生产部署。WorkerKdfGate 继续 fail closed，真实 Workers Free CPU/内存/并发证据及 KDF 审批完成前，不开放真实密码验证、登录成功或凭据签发。
-- **灾备与 UAT：** 本地 Age/Wrangler 备份恢复在 Worker Run #51898214296 中复验；生产 Time Travel、外部异地备份、恢复演练和员工 UAT 尚未完成。
-- **下一步：** (1) 完成当前 Worker Run；(2) 增加长历史跨度（如 365 天）容量分布测试，确认区间索引在历史增长时仍保持窗口读取；(3) 在 BLK-005 单次授权下测量远程 D1 rows_read/duration/队列；(4) 完成 KDF 门禁与 M4 安全回归；(5) 完成生产灾备演练。所有远程授权门禁通过前，不开放真实认证/员工试用或执行远程部署。
+- **灾备与 UAT：** 本地 Age/Wrangler 备份恢复已纳入当前 Worker Run 复验；生产 Time Travel、外部异地备份、恢复演练和员工 UAT 尚未完成。
+- **下一步：** (1) 取得当前 Worker Run 的失败响应体并关闭 100 用户混合负载问题；(2) 复验 Worker/SSR/备份恢复；(3) 在 BLK-005 单次授权下测量远程 D1 rows_read/duration/队列；(4) 完成 KDF 门禁与 M4 安全回归；(5) 完成生产灾备演练。所有远程授权门禁通过前，不开放真实认证/员工试用或执行远程部署。
 
 ---
 

@@ -103,3 +103,12 @@
 - 相较前一版直接对事件做窗口配对聚合的约 1.02–1.11 秒本地 P95，当前本地压力 P95 下降约 91%–96%；投影表/索引使压力数据库体积增加，当前测得约 270 MiB。
 - 以上均为本地 SQLite/CI runner 数据。不能据此推断 Cloudflare D1 rows_read、duration、Worker CPU 或 Free 额度；BLK-005 远程隔离测量仍待单次授权。
 - 下一项增加 365 天历史跨度 profile，验证 closed interval 索引对历史数据的窗口裁剪；随后在隔离 D1 环境采集 rows_read/duration/p95/队列。
+
+
+## 2026-12-26 最新容量校准：365 天历史跨度
+
+- 追加 `history` profile：10,000 tasks、500,000 task_events、100,000 task_updates，事件历史跨 365 天，查询窗口保持 30 天。
+- Product Core #51898991293：blocked-events P95 — Personal 20.43 ms、Personal selective 8.06 ms、Team 6.85 ms、Team selective 3.74 ms、Project 7.26 ms；SQLite 文件 93,773,824 bytes（约 89.4 MiB）。
+- 30 天 stress profile 仍为 25k tasks / 1.5m events / 300k updates，blocked-events P95 — Personal 90.06 ms、Team 45.46 ms、Project 47.82 ms；SQLite 文件 283,004,928 bytes（约 270 MiB）。
+- 365 天数据表明 closed interval 的 `ended_at > window_start` overlap 索引能把窗口外历史排除在查询范围之外；open interval 仍按窗口起点裁剪。
+- 以上为本地 SQLite/CI runner 数据，不代表 Cloudflare D1 rows_read、duration、Worker CPU 或 Free 配额。BLK-005 远程隔离测量仍待单次授权。

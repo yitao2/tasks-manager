@@ -963,3 +963,12 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 当前 SQL 使用 closed-overlap 与 open-task 两类索引；本地结果不代表 D1 线上 rows_read/duration/队列，仍不得宣称 Free 生产容量已通过。
 - BLK-005 仍需一次性授权，在隔离远程 D1 上测量 20/50/100 用户混合读写、报表查询 rows_read、duration、错误率和队列等待；取得证据前不执行生产数据迁移。
 - 另需验证 365 天历史跨度的本地容量 profile，确认历史增长后索引仍只读取窗口重叠区间。
+
+
+## 2026-12-26 BLK-005 容量状态更新
+
+- 本地已完成 30 天压力 profile：25k tasks / 1.5m events / 300k updates，Personal/Team/Project blocked-events P95 为 90.06 / 45.46 / 47.82 ms。
+- 本地已完成 365 天历史 profile：10k tasks / 500k events / 100k updates，Personal/Personal selective/Team/Team selective/Project P95 为 20.43 / 8.06 / 6.85 / 3.74 / 7.26 ms。
+- 两组数据均使用 `task_blocked_intervals` closed-overlap/open-task 索引；结果仅代表本地 SQLite/CI runner。
+- 迁移 0027 后 100 用户混合负载有一次 progress-write HTTP 500，当前 Worker Run #51899349888 正在用 all-settled 与响应体诊断复验。
+- BLK-005 仍需一次性授权，在隔离远程 D1 上测量 rows_read、duration、20/50/100 用户混合读写、错误率和队列等待；取得证据前不执行生产数据迁移。

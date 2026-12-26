@@ -1917,3 +1917,13 @@ Commit message：
 - 压力规模 25k tasks / 1.5m events / 300k updates，SQLite DB 283,004,928 bytes；blocked-events P95：personal 90.06 ms、team 45.46 ms、project 47.82 ms。查询计划命中 closed-overlap 与 open-task 索引。
 - Product Worker Run [#51898214296](https://github.com/yitao2/tasks-manager/actions/runs/51898214296) 正在验证同一功能基线的 Wasm、D1、备份恢复、SSR/Chromium 与 API smoke，最终结论待 Run 完成。
 - 本地结果不能换算为 Cloudflare D1 rows_read、duration 或 Free 配额；下一步需补 365 天长历史分布测试，并在 BLK-005 单次授权下取得远程 D1 证据。
+
+
+## 2026-12-26 持续执行记录：365 天历史跨度与 Worker 并发回归
+
+- 新增 `history` 容量 profile：10k tasks / 500k events / 100k updates，事件分布跨 365 天，报表窗口仍固定 30 天。
+- Product Core Run [#51898991293](https://github.com/yitao2/tasks-manager/actions/runs/51898991293) success。365 天 profile 的 blocked-events P95：Personal 20.43 ms、Personal selective 8.06 ms、Team 6.85 ms、Team selective 3.74 ms、Project 7.26 ms；SQLite DB 93,773,824 bytes。
+- 30 天 stress profile（25k tasks / 1.5m events / 300k updates）blocked-events P95：Personal 90.06 ms、Team 45.46 ms、Project 47.82 ms；SQLite DB 283,004,928 bytes。
+- 迁移 0027 后首次 100 用户混合负载 Run [#51898214296](https://github.com/yitao2/tasks-manager/actions/runs/51898214296) 在第二轮出现一次 progress-write HTTP 500；第一轮全部通过，但整次 Run 判定 failure。失败后 Promise.all 提前退出导致清理 Wrangler，后续 ProxyWorker network-lost 属于级联诊断噪声，不能当作多个独立业务失败。
+- 已将 load smoke 改为 `Promise.allSettled`，所有请求完成后统一报告，并在非 200 时输出响应体；新 Worker Run [#51899349888](https://github.com/yitao2/tasks-manager/actions/runs/51899349888) 正在复验。
+- 下一步先定位真实 HTTP 500 响应体；保持 100 用户与 5-read/1-write 压力不降级，不以重试或降低并发掩盖失败。
