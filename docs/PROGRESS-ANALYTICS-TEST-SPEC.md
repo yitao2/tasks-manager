@@ -162,5 +162,5 @@ Worker 本地 D1 smoke 现在通过真实 API 请求执行以下序列，并在 
 
 - SQLite 独立测试验证每个阻塞任务只取最新 task_updates.blocker，空值/缺失归类为“未填写”。
 - Team/Project 查询必须继续执行授权 Scope，跨团队/未授权范围返回空结果。
-- migration `0025_task_updates_task_created_idx.sql` 为最新进展读取提供覆盖排序索引，EXPLAIN 回归检查查询选择该索引。
+- 复用 migration 0003 的 `idx_task_updates_task_created_id`，EXPLAIN 回归检查最新进展查询选择该索引。
 - Worker 浏览器 smoke 检查个人/团队/项目 JSON 响应、CSV blocked_reason 行和个人报表阻塞原因表格。
