@@ -168,7 +168,7 @@ bash scripts/test-backup-d1-wrangler-age.sh
 bash scripts/test-restore-d1-wrangler-local.sh
 ```
 
-第一条使用真实 Age 密钥与真实 Wrangler，在独立临时 Worker/D1 store 中验证合成多表数据的加密、解密、导出、导入和关系快照一致性；第二条验证隔离本地恢复脚本。测试结束会清理临时目录。
+第一条使用真实 Age 密钥与真实 Wrangler，在独立临时 Worker/D1 store 中验证合成多表数据的加密、解密、导出、导入和关系快照一致性；当前 main 还会分别在源库/恢复库检查 SQLite integrity_check、foreign_key_check 和 10 项业务不变量（团队 Scope、成员关系、事件/通知引用、Session auth_version、汇报历史、进度事实与 Scope 角色）。该新增检查已由 Product Worker #51976032205 的真实 Age + Wrangler local D1 步骤通过；整轮 Worker 仍以 Run 页面最终结论为准。第二条验证隔离本地恢复脚本。测试结束会清理临时目录。
 
 若需核验一份已存在的密文备份，先将密文、manifest 和 Age 私钥放在仓库外且相互分离的位置，再执行：
 
