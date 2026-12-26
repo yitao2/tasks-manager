@@ -275,13 +275,13 @@ class AnalyticsQueryTests(unittest.TestCase):
             "scope_task_time_metrics.sql",
             (2, "project", 100, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1))
+        self.assertEqual(row, (1, 6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6))
 
         denied = self.query(
             "scope_task_time_metrics.sql",
-            (4, "project", 100, "2026-12-25", start, end),
+            (4, "project", 100, "2026-12-25", start, end, end),
         ).fetchone()
-        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        self.assertEqual(denied, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
     def test_scope_blocked_events_preserve_event_ids_clip_windows_and_isolate_scope(self):
         start = 1_795_622_400_000
