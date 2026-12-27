@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 当前文档所引用的最近完整产品 Worker 验收：Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；其产品代码基线的组织资源生命周期 Chromium 验收由 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）覆盖。真实 Workers Free KDF 测量/审批、真实登录、远程 D1、生产 Time Travel、外部异地介质、生产部署和员工 UAT 仍未完成/未获授权；Session 签发失败后的 Cookie 清理目前只有 Topcoat CookieJar 适配器级测试，没有真实 Worker HTTP D1 Batch 故障注入证据。本文未经过生产部署或真实员工事故演练，仍为验收草稿；当前状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。
+> 当前文档所引用的最近完整产品 Worker 验收：最近完整 Product Worker #52020847689 对产品代码 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；当前 HEAD 之后仅有文档提交；其产品代码基线的组织资源生命周期 Chromium 验收由 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）覆盖。真实 Workers Free KDF 测量/审批、真实登录、远程 D1、生产 Time Travel、外部异地介质、生产部署和员工 UAT 仍未完成/未获授权；Session 签发失败后的 Cookie 清理目前只有 Topcoat CookieJar 适配器级测试，没有真实 Worker HTTP D1 Batch 故障注入证据。本文未经过生产部署或真实员工事故演练，仍为验收草稿；当前状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。
 
 ## 1. 适用范围与安全原则
 
@@ -278,4 +278,7 @@ Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/ru
 
 本地隔离验收不能替代生产事故演练。真实登录/KDF、远程 D1、生产 Time Travel/异地备份、部署和员工 UAT 仍未通过或未获授权。任何生产恢复、密钥轮换、远程迁移和部署仍须按具体目标取得单次授权；不能因本轮 CI 通过而执行。
 
-\n\n## 2026-12-27 当前文档基线复核\n\n当前 `main` 文档基线提交为 `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`，Product Worker #52020847689 对该 SHA 完整 success。本文仍为验收草稿；该 CI 结果不代表真实员工操作、生产环境事故演练或部署验收。
+
+## 2026-12-27 当前主线状态
+
+当前 `main` HEAD 为 `112d80493073563ec126f4be3c5f5daf2eaf2b74`。最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 成功；其后 3 个提交仅修改文档。本文未经过生产部署或真实员工事故演练，仍为验收草稿。

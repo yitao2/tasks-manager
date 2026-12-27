@@ -1,13 +1,13 @@
 # TeamWork 执行阻塞与决策台账
 
-> 更新日期：2026-12-26
+> 更新日期：2026-12-27
 > 最近决策：2026-12-25 用户确认 BLK-016 统计时区/窗口、BLK-035 账号终态归档方案 A、BLK-037 Session 固定 30 天方案 B
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
 
-- 当前唯一主线为 `main`；仓库仅保留 main 分支、无开放 PR。当前 HEAD `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 的 Product Worker #52020847689 完整 success，npm lockfile 持久化工作流 #52021751303 success。最近代码级完整 Worker 验收仍为 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`），覆盖 Team/Project 生命周期 Chromium 10 项断言与全量本地验收。
+- 当前唯一主线为 `main`；仓库仅保留 main 分支、无开放 PR。当前 `main` HEAD 为 `112d80493073563ec126f4be3c5f5daf2eaf2b74`。该 HEAD 相对最近完整 Product Worker 验收 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 仅增加 3 个文档提交（GitHub compare 确认，未改产品源码）；因此 #52020847689 仍是最近完整 Worker 证据，但不是对当前文档 HEAD 的新一轮执行。 最近完整 Worker 证据为 #52020847689（SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`），npm lockfile 持久化工作流 #52021751303 success；代码级完整 Worker 验收仍由 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）覆盖。
 - Product Core #51979925456、#51981103018 success：个人/Team/Project 统计独立 Python 参考复算通过；匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。
 - 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
 - Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Topcoat CookieJar 适配器级失败清理测试验证 Session state、CookieJar 与最终 Set-Cookie 不泄露未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；真实登录路径受 KDF Gate 阻断，不得以合成 Session 冒充。
@@ -1076,3 +1076,16 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` 完整成功（46/47 success、0 failure、1 cargo-audit cache-hit skipped）。本地登录限流 D1 Batch cleanup/reservation 两种故障注入、PBKDF2 候选哈希格式解析、`/setup` 拒绝路径、管理员角色/Team 表单、OriginPolicy 无来源头默认例外均已有独立验收证据。
 - #51955752951 曾因 smoke harness 对 padded base64url Session Token 的断言过严而失败；修复提交 `3acfc9e` 后 #51956259000、#51957023660 全量通过。该项为测试夹具问题，已关闭。
 - 仍开放的 B0 门禁不变：Workers Free KDF CPU/内存/并发与算法审批；真实密码登录/凭据签发；远程 D1/部署/公网入口逐次授权；生产 Time Travel/外部备份/RPO-RTO。
+
+
+## 2026-12-27 Session Cookie 失败清理技术边界复核
+
+- `start_and_persist_session()` 的失败清理覆盖时间转换错误和 SessionIssueService 错误；D1 Session INSERT 与审计写入在同一 Batch 中。适配器级测试已验证 Topcoat state/CookieJar/最终 Set-Cookie，不等同于 Worker HTTP Runtime 证据。
+- 登录路由固定注入 `WorkerKdfGate`，禁止为了触发签发失败而模拟密码验证成功或开放生产测试参数。
+- 可评估仅编译进隔离测试 Worker 的专用入口，直接调用生产 Session issuer 并用本地 D1 trigger 注入 Batch 失败；需额外证明默认/生产构建不存在该入口。未完成前该子项保持开放。
+
+## 2026-12-27 M5 手册核对进度
+
+- 已核对页面路由/API 存在性、备份与恢复脚本参数、临时文件清理、远程 D1 导出授权边界。
+- 安全响应头现行实现是 `public/_headers` 覆盖静态 `/_topcoat/assets/*`，Worker `SecurityHeaders` Layer 覆盖动态响应并跳过该静态前缀。历史“删除 public/_headers”记录已被当前源码推翻，后续文档按当前源码为准。
+- 尚待逐项核对账号管理、Team/Project 管理、员工任务生命周期的 UI 操作前置条件、角色权限、错误码与恢复步骤。

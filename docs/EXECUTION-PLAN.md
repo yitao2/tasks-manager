@@ -2,7 +2,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 唯一主线：`main`；仅保留 main 分支、无开放 PR。当前 HEAD `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`；Product Worker #52020847689 对该精确 SHA 完整 success，npm lockfile 持久化工作流 #52021751303 success。代码级完整 Worker 验收基线仍为 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`），覆盖 Team/Project 生命周期 Chromium 10 项断言及完整本地 Worker/灾备/文档检查。
+- 唯一主线：`main`；仅保留 main 分支、无开放 PR。当前 `main` HEAD 为 `112d80493073563ec126f4be3c5f5daf2eaf2b74`。该 HEAD 相对最近完整 Product Worker 验收 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 仅增加 3 个文档提交（GitHub compare 确认，未改产品源码）；因此 #52020847689 仍是最近完整 Worker 证据，但不是对当前文档 HEAD 的新一轮执行。 最近完整 Worker 证据为 #52020847689（SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`），与当前 HEAD 之间仅有文档变更。代码级完整 Worker 验收基线仍为 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`），覆盖 Team/Project 生命周期 Chromium 10 项断言及完整本地 Worker/灾备/文档检查。
 - 最新完整产品 Worker 验收：Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，文档静态检查覆盖 README + docs 下全部 39 份 Markdown 文档（共 40 份 Markdown 文档、62 个本地链接）且 code fence 全部闭合；Team/Project 生命周期 Chromium 10 项断言通过。此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试通过，含 Session Cookie 清理适配器测试；Age/Wrangler local D1、SQLite 完整性/外键、15 类快照、10 项业务不变量、Wasm/Clippy、依赖审计、Topcoat、SSR/Chromium、D1 专项和 migrations/ledger 全部通过。Product Core #51978741263、#51979925456、#51981103018 success；Auth Benchmark #51978746392 success。
 - PBKDF2 Web Crypto 本地 Runtime 固定向量逐字节比较已通过。该项仅关闭输出正确性，不等于 Workers Free CPU/内存/并发性能测量、算法审批或生产 KDF 通过；WorkerKdfGate 保持 fail closed。
 - Session Cookie：正常登出清 Cookie + Session 即时撤销已有 Chromium E2E；新增 Topcoat CookieJar 适配器级失败清理测试已由 Product Worker #51978743802 完整 success，40/40 原生测试通过，验证 token state/CookieJar/final Set-Cookie 均不保留未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；登录真实路径被 KDF Gate 阻断，不允许以合成 Session 冒充。
@@ -12,7 +12,7 @@
 
 ## 当前执行队列（持续推进）
 
-1. **Session 签发失败 Cookie 清理：** Topcoat CookieJar 适配器级测试已通过（#51978743802 native adapter tests）；继续评估在不引入登录绕过、不改动 KDF Gate 的前提下，能否从隔离 Worker Runtime 注入 D1 Batch failure 并检查最终 HTTP 响应。若真实登录路径不可安全触达，保留 Runtime 旅程为 KDF 授权后验收。
+1. **Session 签发失败 Cookie 清理：** 源码审查确认 `start_and_persist_session()` 在 Topcoat Cookie 创建后，对时间转换失败和 `SessionIssueService::issue()` 失败均调用 `clear_failed_session_cookie()`；D1 Session INSERT + 审计采用单个 Batch，任一结果失败即返回错误。现有测试只覆盖 Topcoat CookieJar 适配器状态，尚未覆盖真实 Worker Runtime 的最终 HTTP `Set-Cookie`。安全测试路径应仅在隔离 Worker 测试构建中直接调用该生产 helper（不调用登录路由、不注入 KDF、不提供可部署生产路由），用本地 D1 trigger 强制 Session INSERT 或 audit 失败，再断言 HTTP 错误响应、无活动 Session、无未持久化 Token 的 `Set-Cookie`；必须同时证明该测试入口不进入默认/生产构建。若不能满足构建隔离，保持待验收，不添加旁路。
 2. **统计独立复算：** 个人/Team/Project Scope 的 19 项统计结果及阻塞龄结果均已由独立 Python 参考计算对照产品 SQL，Product Core #51979925456 success；后续只保留真实业务样本人工复算和远程 D1 生产容量门禁。
 3. **M5 手册验收：** 管理员手册、员工快速上手、FAQ/事故 Runbook 对照当前 UI/API/角色权限校准；每个操作步骤标注自动化证据、人工演练需求和授权限制，清除过时 SHA/旧状态。
 4. **统计口径复算：** 合成 fixture 的个人/Team/Project Scope 独立复算已通过；真实样本协议与校验器已建立，Product Core #51981103018 的 9 项校验测试通过；等待获批匿名样本和第二位复核人。
@@ -136,3 +136,18 @@
 - `main` 当前 HEAD `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`；无其他分支、无开放 PR。
 - Product Worker [#52020847689](https://github.com/yitao2/tasks-manager/actions/runs/52020847689) 对该精确 SHA 完整 success；npm lockfile 持久化工作流 [#52021751303](https://github.com/yitao2/tasks-manager/actions/runs/52021751303) success。
 - 该提交主要校准 M5 文档与验收状态。继续队列不变：手册逐条可复现性审查、Session 签发失败 Cookie 清理边界评估、匿名真实业务样本双人复算准备；不得跨越 KDF/远程 D1/生产灾备/部署/UAT 授权门禁。
+
+
+## 2026-12-27 Session Cookie 故障注入可行性审查
+
+- `start_and_persist_session()` 在 Topcoat `session::start` 后计算时间并调用 SessionIssueService；时间转换失败及 Repository issue 失败都会调用 `clear_failed_session_cookie()`。D1 Session INSERT 与 `session.created` audit INSERT 位于同一 Batch，并检查结果数量和 changes。
+- 当前 `failed_d1_session_persistence_clears_the_new_cookie` 直接验证生产清理 helper 对 Topcoat SessionState、CookieJar 和最终 Set-Cookie 的影响；它不是 Worker Runtime HTTP 故障注入。
+- 登录路由明确注入 `WorkerKdfGate`，该适配器所有密码验证/派生均返回 unavailable。因此正常登录 HTTP 不能到达 Session issuer；不应通过更改 Gate、伪造成功密码或给正式登录增加测试参数解决。
+- 隔离验证方向：测试专用 Worker 构建中直接调用生产 `start_and_persist_session()`，由本地 D1 trigger 制造 Batch 失败并检查 HTTP 响应 Cookie；入口须通过 `#[cfg(feature = "poc-session-tests")]` 或等价编译期隔离，默认/生产 Wasm artifact 必须验证该入口不存在。该方向尚未实现或验收，不能标记关闭。
+
+## 2026-12-27 M5 源码可复现性复核增量
+
+- 页面路径与 UI 路由声明已完成静态对照；团队/项目资源 API、站内通知 API、个人/Team/Project 统计 API 路由均已找到对应实现。
+- 备份/恢复命令已逐一对照脚本参数、Age identity 文件权限、manifest 数据库名校验、临时目录清理和 `KEEP_LOCAL_RESTORE` 行为；`backup-d1.sh` 的远程导出与维护窗口影响仍需单次授权。
+- 当前安全响应头为静态 Assets 与 Worker Layer 分路径处理；不再沿用历史“已删除 public/_headers”的过时结论。
+- 剩余 M5 工作转为：逐项核对管理员账号/团队/项目操作的权限前置条件和错误码；核对员工任务生命周期、协作角色与统计空状态；补充每项自动化证据和人工演练限制。

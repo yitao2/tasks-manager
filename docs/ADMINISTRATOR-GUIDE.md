@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 本地隔离验收基线：Product Worker #52020847689 对当前文档基线 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；代码级组织资源生命周期验收仍以 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）为准，组织资源 Chromium 旅程覆盖 Team/Project 编辑、归档、恢复、团队经理权限边界、跨 Team Scope 隔离及成员/角色不复活；Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age/Wrangler local D1、SSR/Chromium 和 migrations/ledger 同轮通过。PBKDF2 Web Crypto 本地固定向量正确性已通过，但生产 KDF 资源测量/算法审批仍未完成，`WorkerKdfGate` 继续 fail closed。真实登录/凭据签发、远程 D1、生产 Time Travel/外部异地介质、部署和员工 UAT 均未完成/未获授权。Session 签发失败后的 Cookie 清理目前只有 Topcoat CookieJar 适配器级测试，没有真实 Worker HTTP D1 Batch 故障注入证据。当前执行状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
+> 本地隔离验收基线：最近完整 Product Worker #52020847689 对产品代码 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；当前 HEAD 之后仅有文档提交；代码级组织资源生命周期验收仍以 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）为准，组织资源 Chromium 旅程覆盖 Team/Project 编辑、归档、恢复、团队经理权限边界、跨 Team Scope 隔离及成员/角色不复活；Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age/Wrangler local D1、SSR/Chromium 和 migrations/ledger 同轮通过。PBKDF2 Web Crypto 本地固定向量正确性已通过，但生产 KDF 资源测量/算法审批仍未完成，`WorkerKdfGate` 继续 fail closed。真实登录/凭据签发、远程 D1、生产 Time Travel/外部异地介质、部署和员工 UAT 均未完成/未获授权。Session 签发失败后的 Cookie 清理目前只有 Topcoat CookieJar 适配器级测试，没有真实 Worker HTTP D1 Batch 故障注入证据。当前执行状态以 `docs/EXECUTION-PLAN.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md` 为准。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
 
 ## 1. 管理职责与授权原则
 
@@ -270,4 +270,7 @@ Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/ru
 
 **操作边界没有改变：** 以上是本地 Wrangler + 隔离 D1 + 合成身份验收。生产 KDF/真实登录和账号凭据签发、远程 D1、生产 Time Travel/异地介质、远程恢复、Worker 部署及员工 UAT 仍未完成/未获授权。本手册继续保持验收草稿，不能用于生产账号发放、生产数据操作或作为正式上线依据。
 
-\n\n## 2026-12-27 当前文档基线复核\n\n当前 `main` 文档基线提交为 `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`，Product Worker #52020847689 对该 SHA 完整 success。本文仍为验收草稿；该 CI 结果不代表真实员工操作、生产环境事故演练或部署验收。
+
+## 2026-12-27 当前主线状态
+
+当前 `main` HEAD 为 `112d80493073563ec126f4be3c5f5daf2eaf2b74`。最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 成功；其后 3 个提交仅修改文档。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。

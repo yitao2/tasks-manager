@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-27
-> 状态：Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success（40/40 原生测试通过，含 Session Cookie 适配器级失败清理）；Product Core #51978741263 success。Auth Benchmark #51978746392 success。Product Core #51981103018 的匿名统计样本校验器 9 项单测全部通过；真实匿名业务样本仍未提供。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；该证据仅关闭本地输出正确性，不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。
+> 状态：当前 `main` HEAD 为 `112d80493073563ec126f4be3c5f5daf2eaf2b74`。该 HEAD 相对最近完整 Product Worker 验收 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 仅增加 3 个文档提交（GitHub compare 确认，未改产品源码）；因此 #52020847689 仍是最近完整 Worker 证据，但不是对当前文档 HEAD 的新一轮执行。 最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` success；Session Cookie 适配器级失败清理由 #51978743802（40/40 原生测试）通过；真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。Product Core #51978741263、#51979925456、#51981103018 success；匿名统计样本校验器 9 项单测通过，真实匿名业务样本仍未提供。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -413,3 +413,10 @@
 - 不新增生产路由参数、环境变量或测试专用认证旁路来关闭 KDF Gate；也不使用伪造成功验证的身份声称完成真实登录旅程。真实 Worker HTTP D1 Batch Cookie 清理注入暂列为 KDF 授权后的专项验收。可继续在不改变认证边界的前提下维护适配器测试和 D1 原子性测试。
 - Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，组织资源生命周期 Chromium 旅程通过；该轮没有新增或关闭 Session HTTP Cookie 清理验收项。
 
+
+
+## 2026-12-27 Session HTTP 故障注入方案审查
+
+- 生产登录路由 `POST /api/auth/login` 固定注入 `WorkerKdfGate`，其 `verify_password` 总是返回 `Unavailable`；不得通过登录 API 测试密码、环境变量或可部署 feature 绕过 Gate。
+- 生产 Session helper `start_and_persist_session()` 在 Topcoat Cookie 已创建后，遇到时间转换失败或 SessionIssueService/D1 Batch 失败时调用 `clear_failed_session_cookie()`。现有适配器测试覆盖 CookieJar、SessionState 与 Set-Cookie，但不覆盖 Worker Runtime HTTP。
+- 后续可在隔离测试构建中直接调用生产 helper，利用 local D1 trigger 让 Session INSERT/audit Batch 失败，断言 HTTP 错误、无活动 Session、无原始 Token Set-Cookie；测试入口必须编译期隔离并证明默认生产 artifact 不含该路由。该方案尚未实现，相关检查仍为 `[ ]`，不得提前关闭。
