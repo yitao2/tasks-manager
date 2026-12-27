@@ -285,7 +285,7 @@ seedAccountLifecycleScope(910000005, 950000103, 950000104, "account-archive-team
 statements.push(
   "INSERT INTO tasks (id, task_no, title, description, team_id, project_id, creator_id, assignee_id, source, status, priority, progress, version, created_at, updated_at) VALUES " +
     "(950000105, 'ACCOUNT-ARCHIVE-HISTORY', '归档历史保留任务', '账号归档后仍须保留任务和事件。', 950000103, 950000104, " +
-    actors[0].id + ", 910000005, 'manager_assigned', 'in_progress', 'normal', 50, 1, " + now + ", " + now + ")",
+    "910000005, 910000005, 'manager_assigned', 'in_progress', 'normal', 50, 1, " + now + ", " + now + ")",
   "INSERT INTO task_events (task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) VALUES " +
     "(950000105, 910000005, 'task.progress_updated', 'progress', '0', '50', '归档历史保留验证', " + now + ")",
   "UPDATE users SET status = 'disabled' WHERE id = 910000005",
