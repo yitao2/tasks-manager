@@ -47,6 +47,8 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Check formal Worker Wasm build
         run: cargo check --locked --target wasm32-unknown-unknown
+      - name: Check isolated Session HTTP test feature build
+        run: cargo check --locked --target wasm32-unknown-unknown --features poc-session-tests
       - name: Run formal Worker Wasm Clippy
         run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
 
@@ -116,6 +118,8 @@ jobs:
         run: bash scripts/test-restore-d1-wrangler-local.sh
       - name: Smoke test Topcoat SSR routes and assets with local Wrangler
         run: bash scripts/ui-smoke.sh
+      - name: Test isolated Worker HTTP Session Cookie cleanup after D1 Batch failures
+        run: bash scripts/session-cookie-failure-smoke.sh
       - name: Test team/project archive, restore and D1 atomic rollback
         run: python3 scripts/test-organization-resource-lifecycle.py
       - name: Verify pending-account team membership and D1 account creation Batch

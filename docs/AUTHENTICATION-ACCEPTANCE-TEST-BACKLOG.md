@@ -410,7 +410,7 @@
 
 - Product Worker #51978743802 已通过 `identity_repository::tests::failed_d1_session_persistence_clears_the_new_cookie`：使用 Topcoat `CxTestBuilder`、真实 `SessionConfig` / `CookieTokenStore` 与生产 `clear_failed_session_cookie()`，确认 Session token state 清空、CookieJar 无 `__Host-session`，最终 `Set-Cookie` 不含未持久化原始 Token。
 - 当前正式登录路由 `POST /api/auth/login` 固定构造 `LoginService` 并注入 `WorkerKdfGate`；该 Gate 在真实 Workers Free CPU/内存/并发测量与算法审批前对密码验证 fail closed。因此正常生产路由无法到达 `start_and_persist_session()` 的 D1 Batch 失败分支。
-- 不新增生产路由参数、环境变量或测试专用认证旁路来关闭 KDF Gate；也不使用伪造成功验证的身份声称完成真实登录旅程。真实 Worker HTTP D1 Batch Cookie 清理注入暂列为 KDF 授权后的专项验收。可继续在不改变认证边界的前提下维护适配器测试和 D1 原子性测试。
+- 不新增生产登录路由参数、环境变量或测试专用认证旁路来关闭 KDF Gate，也不使用伪造成功验证的身份声称完成真实登录旅程。已改为使用显式非默认 Cargo feature `poc-session-tests` 编译隔离测试路由，直接调用生产 helper；正式登录路由与 KDF Gate 不变。默认 Worker 预期对测试路由返回 404，隔离 Worker 使用 local D1 trigger 注入 Session INSERT/audit INSERT 失败。此方案的代码与 smoke 已提交，等待完整 Product Worker CI 验收；CI 未通过前不得关闭。
 - Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，组织资源生命周期 Chromium 旅程通过；该轮没有新增或关闭 Session HTTP Cookie 清理验收项。
 
 
@@ -420,3 +420,9 @@
 - 生产登录路由 `POST /api/auth/login` 固定注入 `WorkerKdfGate`，其 `verify_password` 总是返回 `Unavailable`；不得通过登录 API 测试密码、环境变量或可部署 feature 绕过 Gate。
 - 生产 Session helper `start_and_persist_session()` 在 Topcoat Cookie 已创建后，遇到时间转换失败或 SessionIssueService/D1 Batch 失败时调用 `clear_failed_session_cookie()`。现有适配器测试覆盖 CookieJar、SessionState 与 Set-Cookie，但不覆盖 Worker Runtime HTTP。
 - 后续可在隔离测试构建中直接调用生产 helper，利用 local D1 trigger 让 Session INSERT/audit Batch 失败，断言 HTTP 错误、无活动 Session、无原始 Token Set-Cookie；测试入口必须编译期隔离并证明默认生产 artifact 不含该路由。该方案尚未实现，相关检查仍为 `[ ]`，不得提前关闭。
+
+## 2026-12-27 隔离 Worker Session HTTP Cookie 清理故障注入实现（待 CI）
+
+- 新增 `poc-session-tests` 非默认 Cargo feature 和 feature-gated `POST /__test/session-issue`，测试路由直接调用生产 `start_and_persist_session()`，不调用正式登录路由、不绕过 `WorkerKdfGate`。
+- 默认 Worker 的 SSR smoke 断言该路由返回 404；独立隔离 Worker smoke 通过专用 build wrapper 启用 feature，并由 local D1 trigger 分别注入 Session INSERT 与 `session.created` audit INSERT 失败。
+- 两种失败均应断言 HTTP 503、无 Session 数据/创建审计残留、Set-Cookie 不含未持久化 Token。完整 Worker CI 尚待执行；CI 未通过前本项仍为待验收。

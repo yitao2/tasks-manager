@@ -78,6 +78,11 @@ pub mod task_read_api;
 #[path = "user_directory_api.rs"]
 pub mod user_directory_api;
 
+/// 仅在隔离故障注入 Worker 构建中编译的 Session 签发测试 API。
+#[cfg(feature = "poc-session-tests")]
+#[path = "session_test_api.rs"]
+pub mod session_test_api;
+
 use crate::{
     authorization_repository::D1AuthorizationRepository,
     delegation_repository::D1DelegationRepository,

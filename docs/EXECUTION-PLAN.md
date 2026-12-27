@@ -12,7 +12,7 @@
 
 ## 当前执行队列（持续推进）
 
-1. **Session 签发失败 Cookie 清理：** 源码审查确认 `start_and_persist_session()` 在 Topcoat Cookie 创建后，对时间转换失败和 `SessionIssueService::issue()` 失败均调用 `clear_failed_session_cookie()`；D1 Session INSERT + 审计采用单个 Batch，任一结果失败即返回错误。现有测试只覆盖 Topcoat CookieJar 适配器状态，尚未覆盖真实 Worker Runtime 的最终 HTTP `Set-Cookie`。安全测试路径应仅在隔离 Worker 测试构建中直接调用该生产 helper（不调用登录路由、不注入 KDF、不提供可部署生产路由），用本地 D1 trigger 强制 Session INSERT 或 audit 失败，再断言 HTTP 错误响应、无活动 Session、无未持久化 Token 的 `Set-Cookie`；必须同时证明该测试入口不进入默认/生产构建。若不能满足构建隔离，保持待验收，不添加旁路。
+1. **Session 签发失败 Cookie 清理：** 已实现编译期隔离的 `poc-session-tests` 路由模块，直接调用生产 `start_and_persist_session()`，不调用正式登录路由、不修改 `WorkerKdfGate`、不注入成功密码验证。默认 Worker smoke 会断言该路由返回 404；独立 smoke 使用专用 `WORKER_BUILD_BIN` wrapper 只为本地测试构建追加 feature，通过 D1 trigger 分别制造 Session INSERT 和 `session.created` audit INSERT 失败，检查 503、无活动 Session、无审计残留且响应不包含未持久化 Token。当前实现已提交，等待本轮 Product Worker 的 feature Wasm 编译、默认路由隔离和 HTTP 故障注入结果；CI 通过前保持待验收。
 2. **统计独立复算：** 个人/Team/Project Scope 的 19 项统计结果及阻塞龄结果均已由独立 Python 参考计算对照产品 SQL，Product Core #51979925456 success；后续只保留真实业务样本人工复算和远程 D1 生产容量门禁。
 3. **M5 手册验收：** 管理员手册、员工快速上手、FAQ/事故 Runbook 对照当前 UI/API/角色权限校准；员工任务生命周期（创建/负责人、进度、状态机、协作角色、并发冲突与错误码）已完成一轮源码静态核对并修订员工手册，尚未进行真实浏览器人工演练或员工 UAT；继续核对管理员手册与事故处置路径，每项标注自动化证据、人工演练需求和授权限制。
 4. **统计口径复算：** 合成 fixture 的个人/Team/Project Scope 独立复算已通过；真实样本协议与校验器已建立，Product Core #51981103018 的 9 项校验测试通过；等待获批匿名样本和第二位复核人。
@@ -186,3 +186,11 @@
 - 成员关系操作错误码：`invalid_membership_request`、`permission_denied`、`membership_not_found`、`organization_service_unavailable`；Project 成员加入还需确认目标用户是所属 Team 的有效成员。
 - 角色变更错误码：`invalid_role_request`、`invalid_scope`、`permission_denied`、`role_assignment_conflict`、`authorization_unavailable`。汇报关系变更错误码：`invalid_manager_change`、`invalid_manager_change_reason`、`permission_denied`、`user_or_manager_not_found`、`manager_relation_conflict`、`organization_service_unavailable`。
 - **验收状态：源码静态核对与 Runbook 修订完成；本轮未执行真实事故演练或新增自动化测试。** 生产账号、远程 D1、密钥轮换、恢复、部署仍需针对具体目标的单次授权；事故分级和联系人信息仍待公司指定。
+
+
+## 2026-12-27 Session HTTP Cookie 清理隔离故障注入实现（等待 Worker CI）
+
+- `crates/task-worker/Cargo.toml` 已有非默认 feature `poc-session-tests`（`default = []`）；新增 `session_test_api.rs` 只在该 feature 下由 `app.rs` 编译进路由发现树，直接调用生产 `start_and_persist_session()`。不调用登录 API，不修改 `WorkerKdfGate`，也不提供默认/生产构建中的测试入口。
+- 新增专用 `worker-build-poc-session-tests.sh` wrapper，只在隔离 smoke 的 Wrangler dev 构建命令中给 `worker-build` 追加 `--features poc-session-tests`；默认 `npm run build` 和正式 Worker build 仍不启用该 feature。
+- 默认 `ui-smoke.sh` 增加测试路由 404 断言；独立 `session-cookie-failure-smoke.sh` 在临时 local D1 中分别用 trigger 拒绝 Session INSERT 和 `session.created` audit INSERT，断言 503、无 Session 行、无 Session 创建审计以及响应 Set-Cookie 不包含任何非空的 `__Host-session` 值。
+- Worker workflow 增加 feature Wasm compile 与独立 HTTP smoke；本轮尚未收到该 SHA 的 Worker 结果，故该项保持“实现完成 / 待 CI 验收”，不关闭 KDF 或真实登录发布门禁。

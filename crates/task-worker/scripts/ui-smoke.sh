@@ -413,6 +413,16 @@ grep -Fq "工作台" "$home_file"
 grep -Fq "认证验收进行中" "$home_file"
 grep -Fq 'id="logout-button"' "$home_file"
 
+# 默认 Worker 必须完全不包含仅供隔离故障注入使用的 Session 测试路由。
+default_session_test_status="$(curl --silent --output "$state_dir/default-session-test-route.json" --write-out "%{http_code}" \
+  --request POST --header "Origin: $base_url" --header "Content-Type: application/json" \
+  --data '{"user_id":910000001,"expected_auth_version":0}' "$base_url/__test/session-issue")"
+if [[ "$default_session_test_status" != "404" ]]; then
+  echo "The default Worker build must not expose the poc-session-tests route; received $default_session_test_status." >&2
+  cat "$state_dir/default-session-test-route.json" >&2
+  exit 1
+fi
+
 # Bootstrap HMAC、Origin/CSRF 与登录限流 HTTP 端到端回归。所有身份和 Secret 都是本次运行生成的合成值。
 node "$(dirname "$0")/auth-http-security-smoke.mjs" "$base_url" "$auth_smoke_secrets_file" \
   "$state_dir/smoke-admin.token" "$state_dir/smoke-member.token"
