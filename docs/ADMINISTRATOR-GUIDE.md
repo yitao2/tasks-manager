@@ -123,6 +123,23 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 
 归档前应确认影响范围；恢复后需要重新配置成员和授权，不能依赖历史授权自动复活。
 
+
+### 3.2 Team / Project 操作权限与并发冲突
+
+以下权限由服务端 `OrganizationResourceService` 强制检查；页面按钮是否显示不能替代服务端授权。
+
+| 操作 | 允许主体 | 关键限制 |
+|---|---|---|
+| 创建 Team | 系统管理员 | 必须指定有效的初始经理；团队管理者不能创建 Team。 |
+| 修改 Team 名称/说明 | 系统管理员，或持有该 Team Scope `team:manage` 的管理者 | `team_key` 创建后不可修改。 |
+| 归档 / 恢复 Team | 系统管理员 | 归档会级联子 Project；恢复必须指定新的 active 初始经理。 |
+| 创建 Project | 系统管理员，或持有所属 Team Scope `team:manage` 的管理者 | 初始项目负责人只能由系统管理员指定；团队管理者不能借创建 Project 授予他人项目管理权。 |
+| 修改 Project 名称/说明 | 系统管理员、持有该 Project Scope `project:manage` 的管理者，或所属 Team Scope `team:manage` 的管理者 | `project_key` 和所属 `team_id` 创建后不可修改。 |
+| 归档 / 恢复 Project | 系统管理员、持有该 Project Scope `project:manage` 的管理者，或所属 Team Scope `team:manage` 的管理者 | 恢复只恢复 Project 状态，不恢复历史成员、角色或代理。 |
+
+**提交与冲突处理：** 修改、归档和恢复请求必须携带页面读取时的 `expected_version`。服务端返回 409 `resource_state_conflict` 时，重新读取资源及当前版本，核对其他管理者的变更后再操作；不要重复提交旧版本。常见错误：400 `invalid_resource_input` / `invalid_team_id` / `invalid_project_id` 表示输入或路径无效；401 `unauthenticated` 表示当前 Session 不可用；403 `permission_denied` 表示缺少对应 Scope 权限；404 `resource_not_found` 表示资源不存在或不在可见范围；409 `resource_state_conflict` 表示版本/状态冲突；503 `organization_resource_unavailable` 表示存储或授权依赖不可用，应停止重复写操作并检查脱敏日志。
+
+上述矩阵已对照 `crates/identity-application/src/organization_resource_lifecycle.rs` 的 `create_team`、`update_team`、`archive_team`、`restore_team`、`create_project`、`update_project`、`archive_project`、`restore_project` 实现，以及 Worker API 的错误码映射；本次为源码审查，尚非生产人工操作演练。
 ## 4. 角色与代理授权
 
 角色授予应遵循逐级链：

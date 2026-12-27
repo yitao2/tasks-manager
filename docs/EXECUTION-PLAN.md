@@ -151,3 +151,9 @@
 - 备份/恢复命令已逐一对照脚本参数、Age identity 文件权限、manifest 数据库名校验、临时目录清理和 `KEEP_LOCAL_RESTORE` 行为；`backup-d1.sh` 的远程导出与维护窗口影响仍需单次授权。
 - 当前安全响应头为静态 Assets 与 Worker Layer 分路径处理；不再沿用历史“已删除 public/_headers”的过时结论。
 - 剩余 M5 工作转为：逐项核对管理员账号/团队/项目操作的权限前置条件和错误码；核对员工任务生命周期、协作角色与统计空状态；补充每项自动化证据和人工演练限制。
+
+## 2026-12-27 管理员手册权限矩阵源码核对
+
+- 已对照 Identity Application 的 OrganizationResourceService 与 Worker API 核实 Team/Project 创建、编辑、归档、恢复权限：Team 创建/归档/恢复仅系统管理员；Team 编辑可由系统管理员或持有 Team Scope `team:manage` 者执行；Project 创建可由系统管理员或 Team `team:manage` 者执行，但初始项目负责人仅系统管理员可指定；Project 编辑/归档/恢复可由系统管理员、Project `project:manage` 或所属 Team `team:manage` 执行。
+- 所有资源变更使用 `expected_version`；API 错误映射为 400/401/403/404/409/503 稳定错误码。手册已补入权限表、不可修改字段、并发冲突处理与错误码说明。
+- 本次是源码/契约核对，不是生产人工操作演练；后续仍需隔离环境 Chromium 路径证据与授权后人工演练分别记录。

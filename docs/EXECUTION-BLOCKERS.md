@@ -1089,3 +1089,9 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 已核对页面路由/API 存在性、备份与恢复脚本参数、临时文件清理、远程 D1 导出授权边界。
 - 安全响应头现行实现是 `public/_headers` 覆盖静态 `/_topcoat/assets/*`，Worker `SecurityHeaders` Layer 覆盖动态响应并跳过该静态前缀。历史“删除 public/_headers”记录已被当前源码推翻，后续文档按当前源码为准。
 - 尚待逐项核对账号管理、Team/Project 管理、员工任务生命周期的 UI 操作前置条件、角色权限、错误码与恢复步骤。
+
+## 2026-12-27 Team / Project 权限矩阵复核
+
+- 管理员手册已依据 `crates/identity-application/src/organization_resource_lifecycle.rs` 补齐 Team/Project 创建、编辑、归档、恢复的主体权限、初始负责人限制、`expected_version` 并发冲突和稳定错误码。
+- 源码核对确认 Team 创建/归档/恢复为系统管理员专属；Team 编辑支持 Team Scope `team:manage`；Project 创建支持所属 Team `team:manage`，但初始负责人仅管理员可指定；Project 编辑/归档/恢复支持 Project `project:manage` 或所属 Team `team:manage`。
+- 此项关闭的是手册与源码契约一致性审查，不代表生产环境人工操作演练。
