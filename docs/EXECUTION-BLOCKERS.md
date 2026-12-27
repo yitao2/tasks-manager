@@ -7,7 +7,7 @@
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
 
-- 当前唯一主线为 `main`；仓库仅保留 main 分支、无开放 PR。当前 `main` HEAD 为 `112d80493073563ec126f4be3c5f5daf2eaf2b74`。该 HEAD 相对最近完整 Product Worker 验收 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 仅增加 3 个文档提交（GitHub compare 确认，未改产品源码）；因此 #52020847689 仍是最近完整 Worker 证据，但不是对当前文档 HEAD 的新一轮执行。 最近完整 Worker 证据为 #52020847689（SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`），npm lockfile 持久化工作流 #52021751303 success；代码级完整 Worker 验收仍由 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）覆盖。
+- 当前唯一主线为 `main`；仓库仅保留 main 分支、无开放 PR。最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；该验收 SHA 之后的提交均为文档修订，未改变产品源码。当前产品代码验收仍以该 Worker 结果为准；当前主线状态以 GitHub `main` 为准。 npm lockfile 持久化工作流 #52021751303 success；代码级完整 Worker 验收仍由 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）覆盖。
 - Product Core #51979925456、#51981103018 success：个人/Team/Project 统计独立 Python 参考复算通过；匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。
 - 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
 - Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Topcoat CookieJar 适配器级失败清理测试验证 Session state、CookieJar 与最终 Set-Cookie 不泄露未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；真实登录路径受 KDF Gate 阻断，不得以合成 Session 冒充。

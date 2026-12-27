@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-27
-> 状态：当前 `main` HEAD 为 `112d80493073563ec126f4be3c5f5daf2eaf2b74`。该 HEAD 相对最近完整 Product Worker 验收 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 仅增加 3 个文档提交（GitHub compare 确认，未改产品源码）；因此 #52020847689 仍是最近完整 Worker 证据，但不是对当前文档 HEAD 的新一轮执行。 最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` success；Session Cookie 适配器级失败清理由 #51978743802（40/40 原生测试）通过；真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。Product Core #51978741263、#51979925456、#51981103018 success；匿名统计样本校验器 9 项单测通过，真实匿名业务样本仍未提供。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。
+> 状态：最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；该验收 SHA 之后的提交均为文档修订，未改变产品源码。当前产品代码验收仍以该 Worker 结果为准；当前主线状态以 GitHub `main` 为准。 Session Cookie 适配器级失败清理由 #51978743802（40/40 原生测试）通过；真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。Product Core #51978741263、#51979925456、#51981103018 success；匿名统计样本校验器 9 项单测通过，真实匿名业务样本仍未提供。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 

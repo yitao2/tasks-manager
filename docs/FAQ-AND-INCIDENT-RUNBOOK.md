@@ -281,4 +281,4 @@ Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/ru
 
 ## 2026-12-27 当前主线状态
 
-当前 `main` HEAD 为 `112d80493073563ec126f4be3c5f5daf2eaf2b74`。最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 成功；其后 3 个提交仅修改文档。本文未经过生产部署或真实员工事故演练，仍为验收草稿。
+最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；该验收 SHA 之后的提交均为文档修订，未改变产品源码。当前产品代码验收仍以该 Worker 结果为准；当前主线状态以 GitHub `main` 为准。本文未经过生产部署或真实员工事故演练，仍为验收草稿。
