@@ -338,3 +338,26 @@
 3. 继续逐条检查 M5 剩余手工演练步骤与 UI/API 的实际错误路径，保持自动化/静态审查/人工状态分栏。
 4. 整理匿名统计样本字段映射、脱敏校验和双人复算操作记录模板；未获批准样本前不读取生产数据。
 5. 保持 KDF、远程 D1、生产灾备、部署和访问开放等授权门禁关闭；不因这些门禁暂停本地工作。
+
+
+## 2026-12-27 代理授权与 Scope 成员生命周期第二轮源码审查
+
+### 已确认的安全约束
+
+- `0005_permission_delegations.sql` 的 `permission_delegations_validate_insert` trigger 在数据库写入时再次要求委派人和代理人均为 active 用户，且双方均为目标 Team/Project 的 active member；委派人还必须在相同 Scope 直接持有被委派权限。该约束与应用层授权快照形成双重检查，避免仅依赖先读后写的授权快照。
+- `0010_organization_membership_management.sql` 的 Project 成员离队 trigger 会 append-only 记录相关代理撤销事件，并不可逆撤销该成员在该 Project Scope 的代理授权与直接角色；Team 离队 trigger 先级联结束其 Project memberships，再撤销 Team Scope 角色/代理。撤销记录保留 actor、时间和授权来源。
+- `0013_organization_resource_lifecycle.sql` 将上述成员生命周期触发器纳入资源归档：Project 归档关闭其成员 Scope；Team 归档级联归档子 Project，再终止剩余 Team memberships。恢复资源不会自动恢复旧成员关系或旧角色/代理授权；重新加入需要新的显式成员操作。
+- 以上 SQL 源码核对支持 M5-ORG-005 / M5-ORG-007 的权限撤销和不可复活规则；本轮属于源码静态审查，不新增人工验收结果。现有 migration/D1 回归证据继续按其精确 SHA 和 workflow 记录。
+
+### 仍需保留的边界
+
+- 代理创建的重叠窗口冲突错误码问题仍未修复：D1 trigger 的 `RAISE(ABORT, 'delegation time window overlaps an existing grant')` 能阻止写入，但 Worker 仓储对 batch rejection 统一返回 `Unavailable`，API 会把冲突表现为 503。必须精确识别该 marker，其他 D1 故障保持 503。
+- 当前静态检查未证明 worker 0.8.7 的错误载荷在 Workers Runtime 中具体暴露形式；也未新增“普通 D1 故障仍 503”的并列负向测试。不能仅凭 SQLite migration 的错误文本直接改生产错误分类。
+- Team/Project 成员移除、资源归档和重新加入的触发器逻辑已静态核对；仍需保持对应 D1/Worker 自动化、隔离人工操作、生产环境结果三类证据分开记录。
+
+### 后续并行任务
+
+1. 优先完成 D1 Batch 重叠错误载荷复现和精确 409 分类修复，附带普通 D1 故障仍 503 的对照测试。
+2. 继续核对账号 disable/enable 与 archive 的差异：临时禁用期间权限必须不可用；不可逆归档必须永久撤销 Session、成员、角色和代理授权。
+3. 核对 Team/Project 归档、恢复与成员重新加入的自动化夹具是否同时断言旧代理事件、旧角色不可复活，以及新的显式授予才能恢复访问。
+4. 不将本轮源码静态核对写成 M5 人工通过；M5-ORG-005、M5-ORG-007 等人工状态继续待执行。
