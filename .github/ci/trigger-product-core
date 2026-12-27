@@ -194,3 +194,5 @@ delegation-audit-trigger-and-effective-list: rerun Core and Worker on the final 
 2026-12-27 rerun Core and Worker against 5dd57d4 final delegation audit trigger, effective-list and project-restore test state
 
 D1 meta.changes includes trigger audit writes; ensure repository treats positive total_changes as successful main mutation
+
+Rustfmt correction for D1 delegation repository and final audit-trigger transaction checks
