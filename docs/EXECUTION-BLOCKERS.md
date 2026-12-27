@@ -6,12 +6,14 @@
 > 状态：持续维护
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
-- **最新 Worker / Core 双轨验收：** Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 对 SHA `c103428ea056586acef2d74d2259e1ee61ae9d7d` 完整 success（49 success、0 failure、1 cache-hit skipped；Rust 依赖审计实际 success）；Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 对 SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success，workspace tests/Clippy、162 项组织/RBAC/审计 D1 回归及其他专项通过。
-- **组织/任务自动化状态：** 管理员、team-manager、team-supervisor、team-leader 四类任务分配浏览器旅程通过；Scope 成员离队/重新加入、无关 Team 独立角色保留、角色逐级权限和代理授权/撤销边界通过。
-- **唯一产品主线：** `main`，仓库仅保留 `main`；本轮无产品运行时代码变更。验收均为本地 Wrangler、隔离 D1、合成 Session/测试数据，不代表人工 UAT 或生产验收。
+- **最新 Product Worker：** [#52108002406](https://github.com/yitao2/tasks-manager/actions/runs/52108002406) 对产品代码 SHA `cf2465db7f38033070ad3458b0ed225ba5756ff7` 完整 success（49 success、1 cache-hit skipped、0 failure）。通过 Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session Cookie 故障注入、账号/组织/RBAC/统计 D1 专项与 fresh migrations/ledger。
+- **认证缓存边界：** Product Worker [#52107025836](https://github.com/yitao2/tasks-manager/actions/runs/52107025836) 对 SHA `82f23509763e1593bf381420036d4677f1c329c7` 完整 success；管理员密码重置和首次改密的 KDF fail-closed 503 响应均验证恰好一个 `Cache-Control: no-store`、无 Set-Cookie，且密码 hash、auth_version、Session 和审计状态不变。
+- **角色授予 API：** 经理、主管、组长各自 Session 的逐级授予、越级/非直属 D1 Repository Guard 和无权角色拒绝通过；项目负责人自身 Project Scope 授予及跨 Project Scope 拒绝通过。M5 人工逐角色 UAT 仍未执行。
+- **Product Core 基线：** [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 对 SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success，Workspace tests/Clippy 与 162 项组织/RBAC/审计 D1 回归通过；其后未修改 Rust 产品逻辑，Worker #521080 同时重新通过 Rustfmt/Clippy/Worker 原生测试。
+- **唯一产品主线：** `main`；当前文档校准提交 `9f1e8b7`。验收均为本地 Wrangler、隔离 D1、合成 Session/测试数据，不代表人工 UAT 或生产验收。
 - **KDF 边界：** PBKDF2 本地固定向量正确性已通过，不代表 Workers Free CPU/内存/并发测量或生产算法审批；`WorkerKdfGate` 继续 fail closed。
 - **灾备边界：** Age + Wrangler local D1 备份恢复与 SQLite 完整性/外键检查通过；生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 未验收。
-- **仍开放 B0：** BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。
+- **仍开放 B0：** BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实凭据认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 

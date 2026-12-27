@@ -314,3 +314,10 @@
 - Product Worker [#52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106) Step 39 `Verify time-sensitive analytics SQL, Shanghai date boundaries and scope` 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 通过；该轮同时通过完整 Worker 回归、SSR/Chromium、D1 专项与 migrations/ledger。
 - BLK-016 的业务时区、时间窗口、个人/Team/Project 时间指标及 SQL Scope 自动化验收已关闭。此前 Product Core #51979925456 的 19 项独立 Python 参考复算、Product Core #51981103018 的样本校验器 9 项单测，以及 Product Worker #51947711299/#51948408552 的 CSV/JSON summary 一致性/百分比容差证据继续有效。
 - 仍未完成的是获批真实匿名业务样本的第二人复算与远程 D1 容量验证；二者分别由真实样本授权流程和 BLK-005 管理，不应与 BLK-016 实现验收混为一谈。
+
+
+## 2026-12-27 当前时间统计验收复核
+
+- Product Worker [#52108002406](https://github.com/yitao2/tasks-manager/actions/runs/52108002406) 的 D1 专项步骤 `Verify time-sensitive analytics SQL, Shanghai date boundaries and scope` 通过；同轮完成 fresh migrations/ledger 与 SSR/Chromium 全量验收。
+- 当前 `BusinessWindow` 实现使用 Asia/Shanghai 业务日期、当地零点转换为 UTC、左闭右开区间；API 默认 30 天、快捷 7/30/90 天、自定义日期最多 365 天；趋势粒度支持 day/week/month，周桶以周一开始。
+- BLK-016 决策与实现验收均已关闭。真实匿名业务样本的第二人复算和远程 D1 容量测量仍是独立待办，不应回退为“时区/窗口待决策”。
