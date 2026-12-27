@@ -1727,3 +1727,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 当前 disable/enable HTTP smoke 覆盖状态、auth_version、Session、审计与 Batch rollback；其目标账号没有配置 Team/Project membership、Scope roles 和 delegation，故未验证“禁用时权限不可用、启用后原未过期授权恢复”。
 - **新增待补测试项（可在本地隔离环境完成，不受 KDF/远程 D1 授权门禁阻断）：** ① 为 disable/enable fixture 配置 Team/Project memberships、直接角色、双向代理授权，验证禁用时权限失效、启用后旧 Session 不恢复但原授权恢复；② 为账号归档 fixture 配置相同关系，验证归档后 membership inactive、roles/delegations revoked、撤销事件存在、Session 失效且任务历史保留；③ 分别注入归档 Batch 的代理事件、成员清理、角色撤销失败，验证全量回滚。
 - 在上述测试通过前，账号归档只可表述为“实现包含原子撤销步骤，已有部分 HTTP/状态证据”，不得表述为用户账号归档的 membership/role/delegation 全量端到端验收已关闭。M5-ORG-005/006/007 人工状态不变，仍待执行。
+
+
+### 2026-12-27 账号归档回滚与代理冲突分类补强（等待 CI）
+
+- Worker 0.8.7 的 D1 error cause API 已按锁定 crate 源码核实；代理重叠 marker 现在精确映射 Conflict，普通/未知 D1 错误继续 fail closed 为 Unavailable。需隔离 Worker HTTP 结果验证 cause 的实际运行时载荷。
+- 账号归档 migration 回归增加三种 Batch statement 失败注入（代理事件、成员清理、Scope 角色撤销），每种检查完整事务状态回滚；当前等待 Product Core/Worker 对本次精确 SHA 验收。
+- 账号禁用/启用授权恢复和账号归档后的 HTTP/D1 完整快照仍待补，不得以新增 SQLite 失败注入代替。

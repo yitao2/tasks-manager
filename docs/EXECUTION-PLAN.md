@@ -425,3 +425,20 @@
 - crates/task-domain/tests/test_analytics_sample_validator.py 提供 9 项独立 Python unittest：合法样本、PII 额外列、孤儿事件、重复事件序号、非 UTC 时间、协作者成员资格、Project 父 Team 成员资格、无表头额外列、通知孤儿引用。历史 Product Core #51979925456/#51981103018 已记录该 9 项校验器测试通过。
 - 校验器成功输出仅报告各类行数，不输出样本行值或伪名 ID。样本目录必须来自获批的脱敏导出，不应把校验器通过视为源数据脱敏流程本身已获批准。
 - **当前仍缺少的不是校验器代码，而是获批的匿名真实业务样本和第二复核人。** 获批前不读取生产数据；拿到样本后先运行严格校验，再由两人分别按冻结公式独立复算个人/Team/Project 汇总和时间趋势，记录差异与签字。
+
+
+## 2026-12-27 并行执行：代理冲突分类与账号归档事务回滚补测
+
+### 已实施，等待自动化验收
+
+- 按仓库锁定的 `worker = 0.8.7` 源码核实：D1 Batch Promise rejection 被转换为 `worker::Error::D1(D1Error)`；该版本公开 `D1Error::cause() -> String`，从底层 JS Error cause 读取 D1 详细错误。
+- `D1DelegationRepository::create_delegation_atomic` 现在只在 D1 cause 包含 migration 0007 的固定 marker `delegation time window overlaps an existing grant` 时映射为 `DelegationRepositoryError::Conflict`（API 409）。其他 D1 error variant、未知 cause、普通约束错误仍映射为 `Unavailable`（API 503），没有把所有 constraint error 泛化为业务冲突。
+- 新增纯分类器单测：固定 marker 正例、带 D1 前缀正例、普通约束错误、存储不可用和不完整 marker 负例。
+- 账号归档 Python migration 测试新增 delegation event、membership cleanup、Scope role revoke 三个失败注入；每项统一断言完整事务回滚，测试目标包含双向 Team/Project delegations、角色、成员、Session、审计和任务历史。
+- 以上代码和测试已进入本次待提交变更集；Worker CI 通过后才能将其状态更新为自动化通过。D1 cause 在实际 Workers Runtime 中的精确字符串仍需由隔离 Worker HTTP 回归确认；若运行时返回未知 cause，当前实现安全退回 503。
+
+### 后续仍需并发推进
+
+1. 在隔离 Worker HTTP 路由上验证重叠代理请求返回 409，且非重叠的 D1 Batch 故障返回 503；若当前 smoke 无合适注入点，新增仅测试构建可用的 D1 故障注入，不进入默认/生产 Wasm。
+2. 为 disable/enable 账号夹具补充真实 Team/Project membership、Scope role、双向 delegation，断言禁用时授权失效、重新启用后未过期授权按规则恢复而旧 Session 不恢复。
+3. 为账号归档 Chromium 旅程增加归档后 D1 membership/role/delegation/event 快照，独立于当前 SQL migration 回滚测试。

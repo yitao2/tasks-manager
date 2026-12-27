@@ -44,6 +44,21 @@ struct DelegationRow {
     created_at: i64,
 }
 
+// D1 migration 0007 的稳定业务错误标记；其他约束/存储错误必须继续按不可用处理。
+const DELEGATION_OVERLAP_ERROR_MARKER: &str =
+    "delegation time window overlaps an existing grant";
+
+fn is_delegation_overlap_cause(cause: &str) -> bool {
+    cause.contains(DELEGATION_OVERLAP_ERROR_MARKER)
+}
+
+fn is_delegation_overlap_error(error: &worker::Error) -> bool {
+    match error {
+        worker::Error::D1(d1_error) => is_delegation_overlap_cause(&d1_error.cause()),
+        _ => false,
+    }
+}
+
 impl DelegationRepository for D1DelegationRepository<'_> {
     async fn create_delegation_atomic(
         &mut self,
@@ -107,7 +122,13 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             .batch(vec![insert, event])
             .into_send()
             .await
-            .map_err(|_| DelegationRepositoryError::Unavailable)?;
+            .map_err(|error| {
+                if is_delegation_overlap_error(&error) {
+                    DelegationRepositoryError::Conflict
+                } else {
+                    DelegationRepositoryError::Unavailable
+                }
+            })?;
         if results.len() != 2 || results.iter().any(|result| !result.success()) {
             return Err(DelegationRepositoryError::Unavailable);
         }
@@ -229,5 +250,26 @@ impl DelegationRepository for D1DelegationRepository<'_> {
                 })
             })
             .collect()
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::is_delegation_overlap_cause;
+
+    #[test]
+    fn only_the_stable_overlap_marker_is_a_business_conflict() {
+        assert!(is_delegation_overlap_cause(
+            "delegation time window overlaps an existing grant"
+        ));
+        assert!(is_delegation_overlap_cause(
+            "D1_ERROR: delegation time window overlaps an existing grant"
+        ));
+        assert!(!is_delegation_overlap_cause("constraint failed"));
+        assert!(!is_delegation_overlap_cause("database is unavailable"));
+        assert!(!is_delegation_overlap_cause(
+            "delegation time window overlaps"
+        ));
     }
 }

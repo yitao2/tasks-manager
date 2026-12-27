@@ -472,3 +472,14 @@
   2. Account archive：对具备双向 Team/Project delegation、角色和成员关系的目标账号执行正式管理员归档；归档后 D1 快照断言 membership inactive、Scope roles revoked、delegations revoked、每条相关 delegation 有 delegation.revoked 事件、Session 失效且任务历史保留。
   3. Account archive rollback：分别注入 delegation event、membership cleanup、role revoke 阶段失败，断言账号状态/auth_version、Session、成员、角色、代理和审计全部回滚。
 - 以上属于自动化覆盖缺口，不代表当前 SQL 撤销实现缺失。补测前不得把账号归档 SQL 源码审查写成端到端全量验收通过；也不得把 Team/Project 资源归档测试误引用为用户账号归档测试。
+
+
+## 2026-12-27 账号归档事务失败注入补测（等待 CI 结果）
+
+- 在 `crates/identity-domain/tests/test_account_archive_queries.py` 新增 3 个独立 SQLite migration 回归：
+  - delegation.revoked 事件插入失败；
+  - Team membership cleanup 失败；
+  - Team/Project Scope role revoke 失败。
+- 三项测试均在独立原子事务中注入失败，并统一断言账号状态/auth_version、Session、Team/Project membership、Scope roles、双向 delegations、代理撤销事件、Task collaborator、归档审计和任务历史全部回滚到事务前状态。
+- 这是 D1 SQL/migration 语义层的事务回滚回归，不等同于真实 Worker HTTP Batch 故障注入；本次提交的 CI 未通过前，状态保持“待验收”。
+- disable/enable 授权实际失效与重新启用恢复、账号归档 Chromium 后 D1 全量快照仍是独立待补项，不因本组测试关闭。

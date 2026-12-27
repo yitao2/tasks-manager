@@ -472,5 +472,114 @@ class AccountArchiveQueryTests(unittest.TestCase):
         )
 
 
+
+    def _assert_archive_batch_rolled_back(self):
+        self.assertEqual(
+            tuple(self.connection.execute(
+                "SELECT status, auth_version FROM users WHERE id = 2"
+            ).fetchone()),
+            ("disabled", 0),
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM sessions WHERE user_id = 2 AND revoked_at IS NULL"
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM team_members WHERE user_id = 2 AND status = 'active'"
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM project_members WHERE user_id = 2 AND status = 'active'"
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM user_roles WHERE user_id = 2 AND scope_type IN ('team', 'project') AND revoked_at IS NULL"
+            ).fetchone()[0],
+            2,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id = 2 OR delegatee_id = 2) AND revoked_at IS NULL"
+            ).fetchone()[0],
+            4,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM permission_delegation_events WHERE (delegator_id = 2 OR delegatee_id = 2) AND event_type = 'delegation.revoked'"
+            ).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM task_collaborators WHERE user_id = 2"
+            ).fetchone()[0],
+            1,
+        )
+        self.assertEqual(
+            self.connection.execute(
+                "SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_id = 2"
+            ).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            self.connection.execute("SELECT COUNT(*) FROM tasks WHERE id = 500").fetchone()[0],
+            1,
+        )
+
+    def test_delegation_event_failure_rolls_back_entire_archive_batch(self):
+        self.connection.execute(
+            """
+            CREATE TRIGGER reject_account_archive_delegation_event
+            BEFORE INSERT ON permission_delegation_events
+            WHEN NEW.event_type = 'delegation.revoked'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced delegation event failure');
+            END
+            """
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self._run_archive_batch()
+        self._assert_archive_batch_rolled_back()
+
+    def test_membership_cleanup_failure_rolls_back_entire_archive_batch(self):
+        self.connection.execute(
+            """
+            CREATE TRIGGER reject_account_archive_membership_cleanup
+            BEFORE UPDATE ON team_members
+            WHEN OLD.user_id = 2 AND NEW.status = 'inactive'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced membership cleanup failure');
+            END
+            """
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self._run_archive_batch()
+        self._assert_archive_batch_rolled_back()
+
+    def test_scope_role_revoke_failure_rolls_back_entire_archive_batch(self):
+        self.connection.execute(
+            """
+            CREATE TRIGGER reject_account_archive_scope_role_revoke
+            BEFORE UPDATE ON user_roles
+            WHEN OLD.user_id = 2
+             AND OLD.scope_type IN ('team', 'project')
+             AND NEW.revoked_at IS NOT NULL
+            BEGIN
+                SELECT RAISE(ABORT, 'forced scope role revoke failure');
+            END
+            """
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self._run_archive_batch()
+        self._assert_archive_batch_rolled_back()
+
+
 if __name__ == "__main__":
     unittest.main()
