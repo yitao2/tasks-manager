@@ -18,6 +18,7 @@
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
+- **最新精确 HEAD 验收：** Product Worker [#52054844077](https://github.com/yitao2/tasks-manager/actions/runs/52054844077) 对本段所述 `main` SHA `319c1390808c9f9b956fb546724ee5fbe61ef2fe` 完整 success：50/50 步骤完成、0 失败；覆盖 Rustfmt、Wasm、Clippy、Worker 测试、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、D1 专项和 fresh migrations/ledger。该验收仅覆盖本地/隔离环境与合成数据，不代表生产环境通过。
 
 - **唯一开发主线：** `main`；main 仅保留一条开发分支。产品运行时代码 SHA 为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`；其后的相关代码变更仅涉及浏览器 smoke 测试夹具/断言，不改变产品运行逻辑。
 - Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计步骤实际成功）。Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm dependency audit、Age/Wrangler local D1 真实备份恢复、Topcoat Worker artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations/ledger 与文档静态检查全部通过。验收 SHA 之后的 main 提交仅更新验收文档/台账；产品运行时代码 SHA 仍为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`。

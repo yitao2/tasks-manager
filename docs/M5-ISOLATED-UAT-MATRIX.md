@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最近完整产品代码自动化基线：Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796)，验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960`，49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计步骤实际成功）。验收 SHA 之后的 main 提交仅更新验收文档/台账；测试夹具修复已包含在该次完整验收中。
+> 最新精确主线自动化基线：Product Worker [#52054844077](https://github.com/yitao2/tasks-manager/actions/runs/52054844077)，SHA `319c1390808c9f9b956fb546724ee5fbe61ef2fe`，50/50 步骤完成、0 失败。此结果仅是本地/隔离/合成数据自动化证据，不代表人工演练或生产环境验收。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
