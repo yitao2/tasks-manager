@@ -24,6 +24,13 @@
 - 已用独立 SQLite 最小触发器复现验证 overlap 拒绝与相邻区间接受；这不是完整迁移脚本执行证据。新增浏览器断言也尚未由 Worker 运行。
 - **状态：两项新增回归均待 Product Worker 对当前提交执行完整迁移与 Chromium smoke。** 在 Worker 通过前，不关闭代理重叠唯一性及越权撤销验收项。
 
+## 2026-12-27 代理授权冲突错误码映射问题（待修复）
+
+- 静态追踪发现：migration `0007_permission_delegation_overlap.sql` 对重叠授权执行 `RAISE(ABORT)`；`D1DelegationRepository::create_delegation_atomic` 将 batch 中任一失败统一映射为 `Unavailable`；Worker API 因而返回 503 `delegation_unavailable`，而非预期的 409 `delegation_conflict`。
+- 该问题不会放行重复代理授权，数据库触发器仍拒绝写入；影响是冲突被误报为服务不可用，错误码契约与用户恢复指引不准确。
+- 修复要求：保留数据库层并发保护；对明确的重叠冲突返回 409；确保被拒绝请求不追加 `delegation.created` 事件；覆盖顺序重复与并发竞争两种场景。
+- **状态：待实现和 Worker 验收。** 不得通过删除/放宽 overlap trigger 解决。
+
 ## 当前执行队列（持续推进）
 
 1. **M5 手册与人工验收收尾：** 经理/主管/组长任务分配浏览器旅程已由 #52079262774 通过；后续重点转为隔离环境逐角色人工演练，以及账号/成员/角色/代理操作的可复现性与负向路径核对。自动化证据、静态源码核对、人工演练三类状态分开记录，不把 CI 绿灯写成人工 UAT 通过。
