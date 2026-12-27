@@ -348,3 +348,6 @@ source: this-main-commit
 
 2026-12-27 task-create-rbac-fixture-diagnostic: assert active synthetic actor, team membership and team-scoped task:create grant before self-create HTTP E2E; rerun full Worker product check
 source: this-main-commit
+
+2026-12-27 documentation-ledger-refresh: validate consolidated Product Plan, Execution Plan, Blockers, Authentication Acceptance Backlog and M5 UAT Matrix with the repository documentation checks
+source: this-main-commit
