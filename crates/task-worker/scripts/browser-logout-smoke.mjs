@@ -901,6 +901,45 @@ try {
       "团队经理必须能将直属下级提升为团队主管");
     assert.deepEqual(await supervisorGrantResponse.json(), { ok: true, error: null });
 
+    const requestRoleGrant = async (request) => managerPage.evaluate(async (payload) => {
+      const response = await fetch("/api/roles/grant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return { status: response.status, body: await response.json() };
+    }, request);
+
+    const skipLevelRoleGrant = await requestRoleGrant({
+      target_user_id: membershipTargetId,
+      role_key: "team_leader",
+      scope_type: "team",
+      scope_id: membershipTeamId,
+    });
+    assert.equal(skipLevelRoleGrant.status, 403,
+      "团队经理不能跳过主管层级直接授予 team_leader");
+    assert.equal(skipLevelRoleGrant.body.error, "permission_denied");
+
+    const nonDirectRoleGrant = await requestRoleGrant({
+      target_user_id: membershipOutsiderId,
+      role_key: "team_supervisor",
+      scope_type: "team",
+      scope_id: membershipTeamId,
+    });
+    assert.equal(nonDirectRoleGrant.status, 409,
+      "D1 Repository 必须拒绝向非直属用户授予 team_supervisor");
+    assert.equal(nonDirectRoleGrant.body.error, "role_assignment_conflict");
+
+    const foreignScopeRoleGrant = await requestRoleGrant({
+      target_user_id: membershipTargetId,
+      role_key: "team_supervisor",
+      scope_type: "team",
+      scope_id: foreignTeamId,
+    });
+    assert.equal(foreignScopeRoleGrant.status, 403,
+      "团队经理不能在未授权的 Team Scope 授予角色");
+    assert.equal(foreignScopeRoleGrant.body.error, "permission_denied");
+
     const [supervisorRevokeResponse] = await Promise.all([
       managerPage.waitForResponse((response) =>
         new URL(response.url()).pathname === "/api/roles/revoke"
@@ -1119,21 +1158,25 @@ try {
       document.querySelector("#project-membership-list")?.textContent?.includes(displayName),
     membershipTargetName);
 
-    const projectRoleGrant = await page.evaluate(async (request) => {
-      const response = await fetch("/api/roles/grant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      return { status: response.status, body: await response.json() };
-    }, {
+    const projectRoleGrant = await requestRoleGrant({
       target_user_id: membershipTargetId,
       role_key: "project_member",
       scope_type: "project",
       scope_id: membershipProjectId,
     });
-    assert.equal(projectRoleGrant.status, 200, "有效项目成员关系建立后才能授予 project_member");
+    assert.equal(projectRoleGrant.status, 200,
+      "持有对应 Project Scope 权限的项目负责人必须能授予 project_member");
     assert.deepEqual(projectRoleGrant.body, { ok: true, error: null });
+
+    const foreignProjectRoleGrant = await requestRoleGrant({
+      target_user_id: membershipTargetId,
+      role_key: "project_member",
+      scope_type: "project",
+      scope_id: 910000205,
+    });
+    assert.equal(foreignProjectRoleGrant.status, 403,
+      "项目负责人不能在未授权的 Project Scope 授予 project_member");
+    assert.equal(foreignProjectRoleGrant.body.error, "permission_denied");
 
     // Project removal revokes its role; rejoining the project must not restore that role.
     managerPage.on("dialog", async (dialog) => {
