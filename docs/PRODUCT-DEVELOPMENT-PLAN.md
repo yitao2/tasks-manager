@@ -18,7 +18,8 @@
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
-- **最新 Worker / Core 双轨验收：** Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 对 SHA `c103428ea056586acef2d74d2259e1ee61ae9d7d` 完整 success（49 success、0 failure、1 cache-hit skipped；Rust 依赖审计实际 success）；Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 对 SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success，workspace tests/Clippy、162 项组织/RBAC/审计 D1 回归及其他专项通过。两次运行之间没有产品运行时代码变更。
+- **最新 Worker / Core 双轨验收：** Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 均对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success；Core 的 workspace tests/Clippy、统计窗口解析器边界单测和分析容量基准通过，Worker 的 Rustfmt、正式/隔离 Wasm、Clippy、原生测试、依赖审计、Age/Wrangler 本地 D1 备份恢复、SSR/Chromium、Session 故障注入、账号/组织/RBAC/统计 D1 专项及 migrations/ledger 通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 通过本地 PBKDF2 Web Crypto 参考向量与 Wasm 构建；不代表 Workers Free 真实资源测量或生产算法审批。当前 `main` 后续提交为验收/计划文档更新，产品代码基线仍为 `ea13507`。
+- **最新统计窗口边界验收：** `ea13507` 新增 API 窗口解析器单测，覆盖默认 30 天、快捷 7/30/90 天、自定义 365 天接受与 366 天拒绝、部分/混合参数和非法公历日期；Core 与 Worker 双轨均通过。该项关闭 BLK-016 的实现/自动化验收，不关闭真实匿名业务样本双人复算或远程 D1 容量门禁。
 - **多层级任务分配浏览器旅程已覆盖：** Chromium 明确通过管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；任务分配依据有效 Team/Project Scope 权限和成员资格，不要求目标负责人必须是操作者的直属汇报下级。直属层级约束适用于账号创建和管理角色授予。
 - **成员 Scope 隔离审计已通过：** 离队/恢复只验证本次涉及的 Team `910000201` 和 Project `910000203`；无关 Team `910000101` 的独立有效授权必须保留。测试修复未放宽产品权限或审计逻辑。
 - **组织与代理边界已通过 Core 回归：** 162 项 D1 回归覆盖逐级角色权限、Scope 成员约束、代理权限白名单、同 Scope、时间窗、不可转授/自我委派拒绝、代理撤销不可逆及 append-only 事件。
