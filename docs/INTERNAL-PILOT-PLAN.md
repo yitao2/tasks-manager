@@ -6,7 +6,7 @@
 > 对应计划：`docs/PRODUCT-DEVELOPMENT-PLAN.md` M5
 > 原则：测试账号验收、受控试用、真实员工分批启用是三个不同阶段；不得跳过前置门禁。
 
-> **最新自动化验收（2026-12-27）：** Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 与 Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 双轨验收均完整 success；Worker SSR/Chromium、Session 故障注入、D1 专项、Age/Wrangler 本地灾备和 migrations/ledger 通过；Core workspace tests/Clippy 与 162 项组织/RBAC/审计 D1 回归通过。真实 KDF/凭据登录、远程 D1/生产灾备、部署和员工 UAT 仍未完成，因此内部试用保持未启动。
+> **最新自动化验收（2026-12-27）：** Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 对代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 并行验收均完整 success；新增统计 API 窗口解析器单测、Workspace tests/Clippy、analytics 容量基准、Worker Wasm/SSR/Chromium、Session 故障注入、D1 专项和 migrations/ledger 通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 的本地 PBKDF2 Web Crypto 参考向量与 Wasm 构建通过。以上仍是本地/隔离自动化证据；真实 KDF 资源测量/凭据登录、远程 D1/生产灾备、部署和员工 UAT 未完成，因此内部试用保持未启动。
 
 ## 1. 当前启动状态
 
