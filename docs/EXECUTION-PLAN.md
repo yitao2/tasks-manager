@@ -2,10 +2,20 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- **Product Worker：** [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 对 SHA `c103428ea056586acef2d74d2259e1ee61ae9d7d` 完整 success：49 success、0 failure、1 cache-hit skipped（Rust 依赖审计实际执行成功）。Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session HTTP 故障注入、组织/账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
-- **Product Core：** [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 对 SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success：`cargo test --workspace --locked`、全 workspace Clippy、Rust 依赖审计、Task D1 事务测试、分析查询容量基准、身份/Session schema 和组织/RBAC/审计迁移测试通过；组织/RBAC/审计 Python D1 suite 162 项测试全部通过。
+- **Product Worker：** [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success（49 success、1 cache-hit skipped、0 failure；Rust 依赖审计实际执行成功）。Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session HTTP 故障注入、账号/组织/RBAC/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- **Product Core：** [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对同一产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success：`cargo test --workspace --locked`、全 workspace Clippy、Rust 依赖审计、统计窗口解析器边界单测、分析查询容量基准及身份/Session/组织/RBAC/审计 D1 专项通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 也通过本地参考向量与 Wasm 构建，但不构成远程 KDF 资源证据。
 - **多层任务分配：** Chromium 已验证管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；成员进度/阻塞/验收/重开、任务通知、成员 Scope 生命周期和无关 Team 独立角色保留断言通过。
 - **执行边界：** 两条验收均使用本地 Wrangler、隔离 D1、合成 Session 和测试数据；不等同人工 UAT 或生产验收。生产 KDF/真实凭据登录、远程 D1/容量、生产灾备、部署/访问开放、真实员工试用仍受独立授权门禁约束。
+
+## 并行执行批次（2026-12-27）
+
+以下工作相互独立，可并行推进；不得把等待授权的远程/生产工作混入本地执行：
+
+1. **M5 操作手册复核：** 对管理员、员工、FAQ/事故 Runbook 与 M5 矩阵逐项核对路由、角色前置条件、错误码、失败恢复动作和自动化覆盖；只修正文档契约，不将静态核对记作人工演练。
+2. **授权边界回归审查：** 继续核对代理授权的创建/撤销/到期/重叠唯一性、跨 Scope、非直属目标、失效成员和审计来源；发现未覆盖边界时优先补本地 Core/Worker 自动化。
+3. **统计复算准备：** 复核匿名 CSV 校验器与独立计算协议的一致性，准备不含真实数据的合成边界样本；真实匿名样本仍须获批且由第二人复算。
+4. **发布门禁整理：** 将 KDF、真实认证、远程 D1、生产灾备和部署逐项列出目标、输入、预期证据、停止条件和单次授权范围；只准备方案，不触碰远程资源。
+5. **集中验收：** 同一批产品代码变更完成后并行运行 Product Core 与 Product Worker；文档-only 变更至少运行文档静态校验，不因单项绿灯宣布整体验收完成。
 
 ## 当前执行队列（持续推进）
 
