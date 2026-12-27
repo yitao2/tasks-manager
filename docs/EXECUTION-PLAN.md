@@ -20,8 +20,9 @@
 ## 2026-12-27 代理授权重叠窗口回归补齐（待 Product Worker 验收）
 
 - 在 `crates/task-worker/scripts/test-organization-resource-lifecycle.py` 新增 D1 migration 回归：同一代理人、权限和 Team Scope 下，即使由不同管理者创建，重叠有效时间窗也必须拒绝；前一授权到期时刻开始的相邻半开区间必须允许。
-- 已用独立 SQLite 最小触发器复现验证 overlap 拒绝与相邻区间接受；这不是完整迁移脚本执行证据。
-- **状态：待 Product Worker 对当前提交运行完整 migrations/organization lifecycle 测试。** 在 Worker 通过前，不关闭代理重叠唯一性验收项。
+- 在 `crates/task-worker/scripts/browser-logout-smoke.mjs` 新增真实隔离 Session 负向旅程：代理人尝试撤销授予自己的授权必须得到 403 `delegation_revoke_denied`，且拒绝后代理权限仍有效；随后由委派人正常撤销并验证权限立即消失。
+- 已用独立 SQLite 最小触发器复现验证 overlap 拒绝与相邻区间接受；这不是完整迁移脚本执行证据。新增浏览器断言也尚未由 Worker 运行。
+- **状态：两项新增回归均待 Product Worker 对当前提交执行完整迁移与 Chromium smoke。** 在 Worker 通过前，不关闭代理重叠唯一性及越权撤销验收项。
 
 ## 当前执行队列（持续推进）
 
