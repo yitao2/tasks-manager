@@ -805,7 +805,7 @@ assert_single_no_store_header() {
   if ! awk 'tolower($1) == "cache-control:" {
     count++
     value = $2
-    sub(/\\r$/, "", value)
+    sub(/\r$/, "", value)
     if (tolower(value) == "no-store") matches++
   } END { exit !(count == 1 && matches == 1) }' "$headers_file"; then
     echo "$label must return exactly one Cache-Control: no-store header." >&2

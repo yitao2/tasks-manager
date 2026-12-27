@@ -8,3 +8,5 @@
 2026-12-27 role grant API hierarchy and Scope boundary tests passed in Worker #520816
 
 2026-12-27 password reset and first-change KDF fail-closed no-store response assertions
+
+2026-12-27 fix no-store assertion CRLF header parsing
