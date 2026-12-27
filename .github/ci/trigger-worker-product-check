@@ -14,3 +14,5 @@
 2026-12-27 supervisor and team-leader role grant API hierarchy tests
 
 2026-12-27 delegation overlap migration regression and delegatee unauthorized revoke browser smoke
+
+2026-12-27 account archive rollback fault injection and precise delegation overlap conflict classification
