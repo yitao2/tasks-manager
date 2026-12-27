@@ -307,3 +307,10 @@
 - 数据库触发器保证进入 blocked 时创建唯一 open interval，离开 blocked 时关闭该 interval；任务从 blocked 转到任意非 blocked 状态都会生成 `task.unblocked`。
 - 统计窗口与 open interval 相交时，时长从 `MAX(started_at, window_start)` 开始计算；closed interval 按 `[window_start, window_end)` 裁剪。
 - 在该数据库约束下，API 保留 `invalid_event_sequence_count` 字段并返回 0；历史异常由 migration guard 阻止进入新 schema。
+
+
+## 2026-12-27 当前统计自动化验收校准
+
+- Product Worker [#52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106) Step 39 `Verify time-sensitive analytics SQL, Shanghai date boundaries and scope` 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 通过；该轮同时通过完整 Worker 回归、SSR/Chromium、D1 专项与 migrations/ledger。
+- BLK-016 的业务时区、时间窗口、个人/Team/Project 时间指标及 SQL Scope 自动化验收已关闭。此前 Product Core #51979925456 的 19 项独立 Python 参考复算、Product Core #51981103018 的样本校验器 9 项单测，以及 Product Worker #51947711299/#51948408552 的 CSV/JSON summary 一致性/百分比容差证据继续有效。
+- 仍未完成的是获批真实匿名业务样本的第二人复算与远程 D1 容量验证；二者分别由真实样本授权流程和 BLK-005 管理，不应与 BLK-016 实现验收混为一谈。

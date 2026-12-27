@@ -19,15 +19,15 @@
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
-- **唯一开发主线：** `main`；仓库仅保留 main 分支、无开放 PR；PR #1 已合并。最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；该验收 SHA 之后的提交均为文档修订，未改变产品源码。当前产品代码验收仍以该 Worker 结果为准；当前主线状态以 GitHub `main` 为准。
+- **唯一开发主线：** `main`；最近 Product Worker [#52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106) 对精确 HEAD `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Session HTTP Cookie 清理隔离故障注入、默认测试路由 404、Wasm/Clippy/原生测试、SSR/Chromium、D1 专项、灾备本地恢复和 migrations/ledger 均通过。当前主线状态以 GitHub `main` 为准。
 - **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
 - **最近完整产品 Worker 证据：** Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；新增 Team/Project 生命周期 Chromium 旅程的 10 项断言通过，覆盖 Team/Project 编辑、归档/恢复、团队经理权限边界、跨 Team Scope 隔离、Team 级联归档和恢复后成员/角色不复活。同轮 Rustfmt、Wasm build/Clippy、原生 Worker adapter tests、Rust/npm 依赖审计、Age + Wrangler local D1 恢复、Topcoat artifact、SSR/Chromium、账号/组织/Session D1 专项、fresh migrations/ledger 与文档静态检查全部通过；唯一 skipped 是 cargo-audit 安装缓存步骤，依赖审计实际执行成功。此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试包含 `failed_d1_session_persistence_clears_the_new_cookie`；该适配器级测试不等于真实 Worker HTTP 故障注入。Product Core #51979925456、#51981103018 success；#51981103018 的 9 项匿名统计样本校验器测试通过。Auth Benchmark #51978746392 success。Product Worker #51980436988 对 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3` 完整 success，核心文档静态检查为 15 份文档、60 个本地链接、全部 code fence 闭合。
 - **已通过的近期增量验收：** 账号终态归档 Chromium 旅程 #51916148729；统计 CSV/JSON 一致性 #51947711299 与百分比容差 #51948408552；登录限流 D1 Batch cleanup/reservation 故障注入 #51950036349；PBKDF2 格式解析与 `/setup` 匿名页 #51952667299；管理员角色/Team 表单约束 #51954507518；OriginPolicy 默认无来源头请求认证/RBAC 边界 #51956259000。以上均为本地隔离 D1/合成身份验收，不代表生产认证。
-- **Session Cookie 验收边界：** `identity_repository.rs` 的 `clear_failed_session_cookie()` 已有 Topcoat CookieJar 适配器级测试；Product Worker #51978743802 完整 success，40/40 Worker 原生测试通过，断言 token state/CookieJar/final Set-Cookie 不包含未持久化 Token。现有 Chromium E2E 另行证明正常 logout 清 Cookie 与即时撤销。真实 Worker HTTP D1 Batch 故障注入仍未完成；真实登录路由受 `WorkerKdfGate` 阻断，不允许用合成 Session 或测试专用生产旁路冒充真实登录。
+- **Session Cookie 验收边界：** Product Worker #52032040106 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；真实生产 helper 已在 feature-gated 隔离 Worker Runtime HTTP 中覆盖 Session INSERT 与 `session.created` audit INSERT 两种 D1 Batch 失败，HTTP 503、无 Session/审计残留、无未持久化 Token Set-Cookie 均通过；默认 Worker 测试路由 404 通过。该项已关闭。正式登录仍受 `WorkerKdfGate` 阻断，真实 KDF/凭据登录门禁未解除。
 - **灾备本地验收：** Product Worker #51939514837 已通过真实 Age 加密/解密、独立 Wrangler local D1 store 恢复、两端 SQLite `integrity_check` / `foreign_key_check`、15 类业务关系快照一致性、篡改密文与错误 identity 拒绝。新增 10 项业务不变量（任务/项目 Team Scope、有效成员关系、通知事件引用、Session auth_version、汇报历史、进度事实、Scope 角色成员关系）由 Product Worker #51976032205 通过；最新 Product Worker #51980436988 再次完成 Age/Wrangler local D1、SQLite 完整性/外键和 migration ledger 全量验收。外部异地介质、生产 Time Travel、远程恢复和真实 RPO/RTO 未验收。
 - **M5 文档状态：** 页面路由与主要 API 声明已对照源码核验；备份/恢复命令参数、临时目录清理、远程/本地边界及 downtime 授权提示已对照脚本核验。当前 Worker 安全头实际采用分层策略：`public/_headers` 仅覆盖绕过 Worker 路由的 `/_topcoat/assets/*` 静态资源，`SecurityHeaders` Layer 覆盖 SSR/API/错误响应并显式跳过该静态前缀；`npm run build` 负责复制资产头文件。真实 UI 人工演练、真实员工 UAT 与生产事故演练仍未完成，手册保持验收草稿。
 - **当前无授权依赖的执行队列：**
-  1. 继续补 Session 签发后 D1 Batch 失败的真实 Worker HTTP 故障注入；Topcoat CookieJar 适配器级测试已通过 #51978743802，真实 HTTP 旅程仍待在不绕过 KDF Gate 的前提下验证。
+  1. Session 签发后 D1 Batch 失败的隔离 Worker HTTP 故障注入已由 Product Worker #52032040106 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整验收并关闭；默认构建测试路由 404、Session INSERT/audit INSERT 两类失败均通过。后续不再重复实现该项，转入 M5 文档/业务样本工作。
   2. 个人/Team/Project Scope 的 19 项统计结果均已由独立 Python 参考计算与产品 SQL 对照，Product Core #51979925456 success；剩余工作转为真实业务样本人工复算和远程 D1 授权后容量测量。
   3. 继续逐条人工核对管理员/员工/FAQ Runbook 的当前 UI 路径、角色限制、命令参数和故障处置可复现性；文档顶部状态与最新组织资源证据已更新，静态链接/code fence 检查由 #51987697197 再次通过（40 份 Markdown 文档/62 个本地链接）。逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
   4. 真实业务数据复算协议和 `scripts/validate_analytics_sample.py` 已新增；Product Core #51981103018 的 9 项样本校验单测通过。仍等待经批准的匿名化样本与第二位复核人，未获得样本前不冒充真实业务验收。
@@ -461,7 +461,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 统一执行治理 | EXECUTION-PLAN.md、EXECUTION-BLOCKERS.md、scripts/check-docs.py | main 单主线；无开放 PR；核心文档静态校验纳入 Worker CI |
 | 任务领域 | `crates/task-domain`、`crates/task-application`、正式 Worker API/UI | 创建、分配、自主创建、协作、进度、阻塞/解除阻塞、验收、取消、重开、详情/历史、筛选和分页均已接入并有 Core/Worker/Chromium 证据 |
 | 任务 Application | `crates/task-application` 与 D1 repositories | Batch 原子性、乐观锁、状态流转、事件/进展记录和权限边界已有领域、SQLite、D1 与浏览器回归 |
-| Worker D1 Adapter | `crates/task-worker` 正式 D1 repositories / APIs | 任务、组织/成员、RBAC/代理、通知、统计/审计、账号生命周期、Session、设置/备份 API 已接入；Product Worker #51987697197 完整 success，Team/Project 生命周期 Chromium 10 项断言通过 |
+| Worker D1 Adapter | `crates/task-worker` 正式 D1 repositories / APIs | 任务、组织/成员、RBAC/代理、通知、统计/审计、账号生命周期、Session、设置/备份 API 已接入；Product Worker #52032040106 对最新产品 SHA 完整 success，Session HTTP Cookie 失败清理隔离验收通过 |
 | 账号领域 | identity-domain / identity-application + D1 RBAC、账号创建/成员关系/角色/代理仓储 | 多层级汇报、逐级角色、Scope 成员关系、代理授权、账号禁用/归档与审计已接入；真实凭据签发仍受 KDF Gate 阻断 |
 | 认证 KDF | `poc/auth-benchmark` + Workers Web Crypto 本地 Runtime | PBKDF2 Web Crypto 固定参考向量逐字节正确，Wasm/本地 Worker Runtime 验收通过；Workers Free 真实 CPU/内存/并发、算法/参数审批和生产 KDF 未完成 |
 | 真实认证流程 | 正式 Worker Session/账号状态 API、登录/改密/重置/初始化 UI | API/UI 已接线，Session 30 天绝对期限、撤销和正常登出已有测试；生产 KDF fail closed，真实登录/账号凭据签发不能使用 |
@@ -470,7 +470,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 统计分析 | 正式 Worker 统计 SQL/API、`/reports`、JSON/CSV | 个人/Team/Project 聚合、时间趋势、风险/阻塞龄、CSV/JSON 一致性已接入；独立 Python 参考复算由 Product Core #51979925456 通过；真实业务样本人工复算和远程 D1 容量仍待完成 |
 | 站内通知 | Worker D1 TaskEvent trigger、`notification_api` 与 `/notifications` UI | 仅站内通知；事件映射、收件人隔离、列表/未读数/单条和全部已读 API/UI 及 D1 原子性回归通过 |
 | 备份恢复 | Age + Wrangler local D1 加密/核验/独立恢复脚本 | 源/恢复库 SQLite integrity/foreign_key、15 类关系快照和 10 项业务不变量通过；生产 Time Travel、外部独立密文介质、远程恢复和 RPO/RTO 未验收 |
-| 文档与内部试用 | 管理员/员工/FAQ/试用手册、真实数据复算协议 | 40 份 Markdown 文档/62 个本地链接/code fence 静态检查由 Product Worker #51987697197 再次通过；手册状态/资源生命周期证据已校准，仍为验收草稿，真实员工 UAT 未开始 |
+| 文档与内部试用 | 管理员/员工/FAQ/试用手册、真实数据复算协议 | M5 页面/API/权限/错误码/备份恢复脚本静态核对已完成主要项；仍需最终逐项复现审查、隔离环境浏览器演练及真实员工 UAT。真实业务样本需获批并由第二人复核；手册仍为验收草稿 |
 
 
 #### 历史正式 Worker 验收记录（2026-12-19）
@@ -515,7 +515,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 #### 尚未解除的 V1 发布门禁（2026-12-27）
 
 - Workers Free 真实 KDF CPU/内存/并发测量、算法/参数审批，以及真实登录、Session 签发、首次改密、密码重置、账号创建和首个管理员凭据发放。
-- Session 签发后 D1 Batch 失败的真实 Worker HTTP Cookie 清理故障注入；适配器级测试已通过，但不等同于真实登录 HTTP 旅程。
+- Session 签发后 D1 Batch 失败的隔离 Worker HTTP Cookie 清理故障注入已由 #52032040106 关闭；但真实登录 HTTP 仍受 KDF Gate 阻断，不能把隔离 helper HTTP 验收扩大解释为真实凭据登录成功。
 - 经批准的匿名化真实业务样本与第二位复核人；合成 fixture 独立复算已通过，不替代真实业务口径人工复算。
 - BLK-005 远程 D1 容量/扫描量/CPU/队列测量；生产 Time Travel、外部异地密文介质、远程恢复和真实 RPO/RTO。
 - 正式部署、回滚、公网/内部访问入口审批、真实员工 UAT 与反馈闭环。
@@ -1622,3 +1622,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 ### M5 安全响应头实现现状纠正（以当前源码为准）
 
 历史记录中曾出现“删除 `public/_headers`、由 Worker Layer 单一来源覆盖所有资源”的方案描述；该描述不是当前实现。当前源码核对结果：`crates/task-worker/public/_headers` 存在，仅匹配 `/_topcoat/assets/*`；`package.json` build 脚本将其复制到实际 Assets 目录；`security_headers.rs` 对该前缀跳过 Worker Layer，其他 SSR/API/403/404 响应由 `SecurityHeaders` Layer 设置六项安全头及 `Cache-Control: no-store`。`ui-smoke.sh` 同时断言资产头文件存在、构建复制命令存在、Worker Layer 接线存在。两层按路径分工，不应描述为同一路径重复写入或单一来源。
+
+## 2026-12-27 Session HTTP Cookie 清理隔离故障注入验收通过（Product Worker #52032040106）
+
+- Product Worker [#52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106) 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Job `check` 所有执行步骤成功，0 failure。
+- Rustfmt、正式 Worker Wasm build、`poc-session-tests` feature Wasm build、正式 Worker Wasm Clippy、Worker 原生 adapter tests、Rust/npm 依赖审计、Topcoat Worker artifact、SSR/Chromium、Age/Wrangler local D1 备份恢复、Team/Project 归档恢复与 D1 原子回滚、账号/权限/统计 D1 专项、fresh migrations 和 migration ledger 均通过。
+- Step 28 `Test isolated Worker HTTP Session Cookie cleanup after D1 Batch failures` 成功；默认 Worker SSR smoke 中测试路由 404 断言通过。隔离 Worker 使用 local D1 trigger 分别制造 Session INSERT 与 `session.created` audit INSERT 失败，两种场景均通过 HTTP 503、无 Session 行、无 Session 创建审计残留、Set-Cookie 不含未持久化 Token 的断言。
+- 该项关闭范围为生产 `start_and_persist_session()` helper 在隔离 Worker Runtime HTTP 中的 D1 Batch 失败 Cookie 清理路径。测试没有调用正式登录路由，没有修改或绕过 `WorkerKdfGate`，不证明真实密码登录可用，也不解除 Workers Free KDF CPU/内存/并发测量与算法审批。
+- 当前 `main` HEAD 为上述 SHA；该轮没有执行远程 D1、Remote Dev、生产迁移、部署、公网开放或真实员工操作。

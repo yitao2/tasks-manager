@@ -6,6 +6,8 @@
 > 对应计划：`docs/PRODUCT-DEVELOPMENT-PLAN.md` M5
 > 原则：测试账号验收、受控试用、真实员工分批启用是三个不同阶段；不得跳过前置门禁。
 
+> **最新自动化验收（2026-12-27）：** Product Worker [#52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106) 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。真实 KDF/凭据登录、远程 D1/生产灾备、部署和员工 UAT 仍未完成，因此内部试用保持未启动。
+
 ## 1. 当前启动状态
 
 当前产品仍不能向真实员工开放。以下条件全部满足之前，本文只用于准备和本地/隔离环境演练：
@@ -20,7 +22,7 @@
 
 **当前已知发布门禁：** 生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断。即使账号 API/UI 已接线、D1 SQL 回归通过，也不能真实登录、签发初始密码或启动员工试用。
 
-**当前自动化验收证据（2026-12-27）：** Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success，Team/Project 生命周期 Chromium 10 项断言通过；同轮 README + docs 下全部 39 份文档（共 40 份 Markdown 文档）、62 个本地链接和 code fence 检查通过。此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success（40/40 原生测试通过，包含 Session Cookie 适配器级失败清理）；Age + Wrangler local D1 备份恢复、SQLite integrity/foreign-key、15 类关系快照和 10 项业务不变量通过。Product Core #51979925456、#51981103018 success：个人/Team/Project 时间统计独立 Python 参考复算及匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 本地 Worker Runtime 固定参考向量正确，但生产 KDF 资源测量/算法审批仍未完成。所有证据均来自本地/隔离环境和合成身份，不解除 KDF、远程 D1、生产部署或员工试用门禁。
+Product Worker #52032040106 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success，Session HTTP Cookie 清理隔离故障注入通过；默认 Worker 测试路由 404。此前 #51987697197 已通过 Team/Project 生命周期 Chromium 10 项断言；Product Core #51979925456/#51981103018 通过统计独立参考复算与匿名样本校验器 9 项单测；PBKDF2 Web Crypto 本地固定向量正确。以上均为本地/隔离环境和合成身份证据，不解除生产 KDF、远程 D1、生产灾备、部署和员工 UAT 门禁。
 
 ## 2. 试用阶段
 

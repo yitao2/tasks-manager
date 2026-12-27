@@ -295,3 +295,7 @@ source: this-main-commit
 
 final-m5-documentation-audit: verify the final main HEAD f63110095014fbc9f25f3d13dc70db51ea4c8061 including refreshed README, current 40-document/62-link baseline, admin/employee/runbook/pilot guides, execution plan and blocker ledger
 source: this-main-commit
+
+
+2026-12-27 final-main-docs-validation: validate the consolidated execution queue, blocker closure BLK-016, current session HTTP acceptance evidence, and refreshed administrator/employee/incident/pilot manuals with scripts/check-docs.py; run the complete Worker regression on the latest main tree
+source: this-main-commit

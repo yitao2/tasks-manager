@@ -10,7 +10,7 @@
 - 当前唯一主线为 `main`；仓库仅保留 main 分支、无开放 PR。最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；该验收 SHA 之后的提交均为文档修订，未改变产品源码。当前产品代码验收仍以该 Worker 结果为准；当前主线状态以 GitHub `main` 为准。 npm lockfile 持久化工作流 #52021751303 success；代码级完整 Worker 验收仍由 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）覆盖。
 - Product Core #51979925456、#51981103018 success：个人/Team/Project 统计独立 Python 参考复算通过；匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。
 - 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
-- Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Topcoat CookieJar 适配器级失败清理测试验证 Session state、CookieJar 与最终 Set-Cookie 不泄露未持久化 Token。真实 Worker HTTP D1 Batch 故障注入仍未完成；真实登录路径受 KDF Gate 阻断，不得以合成 Session 冒充。
+- Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Session 签发失败后的隔离 Worker HTTP D1 Batch Cookie 清理故障注入已由 Product Worker #52032040106 通过并关闭。测试直接调用生产 helper，但不调用登录路由或绕过 KDF Gate；真实登录仍受 KDF Gate 阻断。
 - 本地 Age + Wrangler D1 备份恢复、源/恢复 SQLite 完整性/外键、15 类关系快照和 10 项业务不变量已由 #51976032205/#51980436988 完整 Worker 验收；生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
 - 真实业务数据复算协议与严格匿名 CSV 校验器已加入仓库；尚无获批匿名业务样本和第二位复核人，不能将合成 fixture 结果冒充真实业务验收。
 - 仍开放 B0：BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。
@@ -262,18 +262,14 @@
 - 组织管理实现下一步：新增 team_manager/team_supervisor 角色与 role:assign 权限，扩展账号创建授权上下文、D1 创建守卫和角色管理 API；验证直属汇报链与逐级授予，不能因 manager_id 自动继承权限。
 
 
-### BLK-016：统计业务时区与趋势窗口口径（决策已确认，时间敏感指标待实现）
+### BLK-016：统计业务时区与趋势窗口口径（已关闭：实现与自动化验收通过）
 
-- 等级：B1（实现/测试工作项，不再需要用户选择）
-- 个人状态、团队成员工作量、项目进度已有正式 Worker API 与基础页面；逾期、按时完成率、周期趋势及阻塞时长仍需按本条口径补齐。
-- 用户决策（2026-12-25）：采用推荐方案。
-  - 业务时区固定为 IANA Asia/Shanghai；所有事件时间戳继续以 UTC instant 存储。
-  - “今日”及日期边界按上海当地 00:00 计算；周一为自然周起始日。
-  - 默认趋势窗口最近 30 天；快捷窗口为 7/30/90 天；最大查询跨度 365 天。
-  - 统计查询统一使用左闭右开区间 [start, end)；包含结束日期的 UI 日期范围，其排他结束点为下一自然日上海 00:00，再转换为 UTC。
-  - 日/周/月 bucket 先按上海本地日历边界计算，再转换为 UTC；禁止使用 Worker 环境本地时区。
-- 验收覆盖上海当地零点前后、UTC/上海跨日、周日/周一切换、月末/年末、闰日、365 天边界、相邻窗口无重叠和分桶一致性。
-- 状态：决策已关闭；实现与独立测试待完成。
+- 等级：B1（实现/测试工作项；已关闭）。
+- 用户于 2026-12-25 冻结 IANA Asia/Shanghai、UTC instant 存储、上海自然日/周一自然周、默认 30 天、7/30/90 天快捷、365 天上限及左闭右开区间规则。
+- 已实现个人/Team/Project 时间统计 API、日/周/月趋势、逾期/按时完成、阻塞时长、逾期龄、临近截止、陈旧任务、当前阻塞原因/阻塞龄及状态/事件不一致计数；Team/Project 查询在 SQL 层复验 Scope。
+- Product Worker #52032040106 Step 39 `Verify time-sensitive analytics SQL, Shanghai date boundaries and scope` 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 通过；既有 Product Worker #51976032205、Product Core #51979925456/#51981103018 及 CSV/JSON 回归 #51947711299/#51948408552 提供领域/SQL/独立参考复算/导出一致性证据。
+- 19 项个人/Team/Project Scope 时间统计由独立 Python 参考计算对照产品 SQL；自动化范围已关闭。剩余真实匿名业务样本双人复算单独由 `ANALYTICS-REAL-DATA-RECALCULATION.md` 跟踪，不属于本阻塞项。
+- 状态：业务口径、实现和自动化验收已关闭；真实业务样本与远程 D1 容量仍分别受样本授权和 BLK-005 约束。
 
 ### BLK-017：直属上级变更 API 与 D1 审计验证（已解决）
 
