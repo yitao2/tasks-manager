@@ -162,3 +162,11 @@ M5 阶段 A 退出条件：
 - 主管：向直属下级授予 `team_leader` 返回 200；向末级成员越级授予返回 409/`role_assignment_conflict`；尝试授予同级 `team_supervisor` 返回 403。
 - 组长：向直属下级授予 `team_member` 返回 200；向非直属用户授予返回 409/`role_assignment_conflict`；尝试授予 `team_leader` 返回 403。
 - Product Worker #52108002406 完整成功；这些是隔离 Worker 自动化证据，不关闭 M5-ORG-003 人工逐角色操作状态。
+
+
+## 2026-12-27 M5 账号生命周期证据边界补充
+
+- M5-ORG-005：Team/Project 资源成员退出与重新加入的 migration 回归已断言 Scope 角色/代理撤销、撤销事件和旧授权不复活；正式隔离环境人工逐项操作仍待执行。
+- M5-ORG-006：账号禁用/启用已有状态、auth_version、Session、审计和失败回滚自动化；但现有 disable/enable fixture 未配置 Team/Project 成员、Scope 角色和代理授权。账号归档 SQL 已包含相关撤销 Batch，但当前账号归档浏览器旅程尚缺归档后 membership/role/delegation D1 快照断言。人工状态继续为待执行。
+- M5-ORG-007：Team/Project 归档恢复已有 SQLite migration 与 Chromium 自动化覆盖；资源恢复不复活旧成员/角色/代理，Team 恢复不自动恢复子 Project。人工逐项操作仍待执行。
+- 上述自动化边界不解除 M5 人工 UAT，也不构成真实员工账号或生产数据验收。
