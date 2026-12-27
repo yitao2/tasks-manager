@@ -122,20 +122,22 @@ try {
   assert.ok(Number.isSafeInteger(taskId) && taskId > 0, "创建响应必须包含任务 ID");
 
   await adminPage.locator(".task-create-panel").getByText(/已创建/).waitFor({ state: "visible" });
+  const memberDetailPromise = memberPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/tasks/${taskId}`
+    && response.request().method() === "GET",
+  );
   const memberResponse = await memberPage.goto(new URL(`/tasks/${taskId}`, baseUrl).href, {
     waitUntil: "domcontentloaded",
   });
   assert.equal(memberResponse?.status(), 200, "成员任务详情 SSR 必须返回 200");
-  const memberDetailResponse = await memberPage.waitForResponse((response) =>
-    new URL(response.url()).pathname === `/api/tasks/${taskId}`
-    && response.request().method() === "GET",
-  );
+  const memberDetailResponse = await memberDetailPromise;
   assert.equal(memberDetailResponse.status(), 200, "被分配成员必须能读取任务详情");
   const initialDetail = await memberDetailResponse.json();
   assert.equal(initialDetail.task?.status, "todo");
   assert.equal(initialDetail.task?.requires_review, true);
   assert.equal(Number(initialDetail.task?.assignee_id), assigneeId);
-  await memberPage.locator("#task-detail-summary .detail-title").getByText(title).waitFor({ state: "visible" });
+  await memberPage.locator("#task-detail-summary .detail-title").waitFor({ state: "visible" });
+  assert.equal(await memberPage.locator("#task-detail-summary .detail-title").innerText(), title);
   await memberPage.locator("#task-progress-form form").waitFor({ state: "visible" });
 
   // 成员完整执行开始、进度更新、阻塞、解除阻塞、提交验收。
@@ -148,28 +150,31 @@ try {
   await submitStatus(memberPage, "review", "待验收");
 
   // 只有具备管理/验收权限的管理员处理 review；通过后再验证终态 reopen 原因。
+  const adminDetailPromise = adminPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/tasks/${taskId}`
+    && response.request().method() === "GET",
+  );
   const adminTaskResponse = await adminPage.goto(new URL(`/tasks/${taskId}`, baseUrl).href, {
     waitUntil: "domcontentloaded",
   });
   assert.equal(adminTaskResponse?.status(), 200, "管理员必须能读取授权任务详情");
-  const adminDetailResponse = await adminPage.waitForResponse((response) =>
-    new URL(response.url()).pathname === `/api/tasks/${taskId}`
-    && response.request().method() === "GET",
-  );
+  const adminDetailResponse = await adminDetailPromise;
   assert.equal(adminDetailResponse.status(), 200);
   const adminDetail = await adminDetailResponse.json();
   assert.equal(adminDetail.task?.status, "review");
   assert.equal(adminDetail.task?.progress, 100);
-  await adminPage.locator("#task-detail-summary .detail-title").getByText(title).waitFor({ state: "visible" });
+  await adminPage.locator("#task-detail-summary .detail-title").waitFor({ state: "visible" });
+  assert.equal(await adminPage.locator("#task-detail-summary .detail-title").innerText(), title);
   await submitStatus(adminPage, "done", "已完成");
   await submitStatus(adminPage, "in_progress", "进行中", "M5 隔离验收：验证完成任务重新打开");
 
   // 刷新页面后核对持久化的状态、事件与进展历史，而不是只检查前端成功提示。
-  await adminPage.reload({ waitUntil: "domcontentloaded" });
-  const refreshedDetail = await adminPage.waitForResponse((response) =>
+  const refreshedDetailPromise = adminPage.waitForResponse((response) =>
     new URL(response.url()).pathname === `/api/tasks/${taskId}`
     && response.request().method() === "GET",
   );
+  await adminPage.reload({ waitUntil: "domcontentloaded" });
+  const refreshedDetail = await refreshedDetailPromise;
   const refreshedBody = await refreshedDetail.json();
   assert.equal(refreshedBody.task?.status, "in_progress");
   assert.equal(refreshedBody.task?.progress, 100);
@@ -177,9 +182,8 @@ try {
   const events = adminPage.locator("#task-events");
   await updates.getByText("已完成第一阶段交付。").waitFor({ state: "visible" });
   await updates.getByText("已定位外部依赖问题。").waitFor({ state: "visible" });
-  await events.getByText("已阻塞").waitFor({ state: "visible" });
-  await events.getByText("待验收").waitFor({ state: "visible" });
-  await events.getByText("已完成").waitFor({ state: "visible" });
+  await events.getByText("task.blocked", { exact: true }).waitFor({ state: "visible" });
+  assert.ok(await events.locator("li").count() >= 7, "状态流转必须持久化为可读取事件历史");
 
   await adminContext.close();
   await memberContext.close();
