@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 本地隔离验收基线：Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) SHA `c103428ea056586acef2d74d2259e1ee61ae9d7d` 完整 success；Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success。Worker 的 SSR/Chromium、Session 故障注入、Age/Wrangler 本地 D1 备份恢复和 D1 专项通过；Core workspace tests/Clippy 与 162 项组织/RBAC/审计 D1 回归通过。四类角色任务分配浏览器旅程通过。生产 KDF/真实登录、远程 D1、生产灾备、部署和员工 UAT 未完成/未获授权；`WorkerKdfGate` 继续 fail closed。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
+> 本地隔离验收基线：Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success；Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 同一产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success。Worker 的 SSR/Chromium、Session 故障注入、Age/Wrangler 本地 D1 备份恢复和 D1 专项通过；Core workspace tests/Clippy 与 162 项组织/RBAC/审计 D1 回归通过。四类角色任务分配浏览器旅程通过。生产 KDF/真实登录、远程 D1、生产灾备、部署和员工 UAT 未完成/未获授权；`WorkerKdfGate` 继续 fail closed。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
 
 > **最新自动化验收状态（2026-12-27）：** Product Worker #52109826059 与 Product Core #52109823653 的双轨验收均通过；详情见本手册顶部基线和 `docs/EXECUTION-PLAN.md`。自动化不代表人工 UAT 或生产验收；生产 KDF/真实登录、远程 D1、生产灾备、部署和访问开放仍未完成/未获授权。
 
