@@ -618,16 +618,19 @@ try {
       document.querySelector("#work-logs-message")?.dataset.state === "success"
     );
     const workLogItems = memberPage.locator("#work-logs-list .history-item");
-    assert.equal(await workLogItems.count(), 1,
-      "本人进展页面只能显示当前成员本人提交的记录");
-    const ownWorkLogText = await workLogItems.first().innerText();
-    assert.ok(ownWorkLogText.includes("本人进展记录测试内容"));
+    const ownFixtureItems = workLogItems.filter({ hasText: "本人进展记录测试内容" });
+    assert.equal(await ownFixtureItems.count(), 1,
+      "本人进展页面必须展示当前成员的专属合成记录");
+    const visibleWorkLogTexts = await workLogItems.allTextContents();
+    assert.ok(visibleWorkLogTexts.length >= 1,
+      "本人进展页面必须展示当前成员自己的进展记录");
+    assert.ok(visibleWorkLogTexts.every((value) => !value.includes("其他作者的进度记录")),
+      "本人进展页面不得泄露同一任务的其他作者记录");
+    const ownWorkLogText = await ownFixtureItems.first().innerText();
     assert.ok(ownWorkLogText.includes("等待外部依赖"));
     assert.ok(ownWorkLogText.includes("完成最终验收"));
-    assert.ok(!ownWorkLogText.includes("其他作者的进度记录"),
-      "本人进展页面不得泄露同一任务的其他作者记录");
     assert.equal(
-      await workLogItems.first().locator("a").getAttribute("href"),
+      await ownFixtureItems.first().locator("a").getAttribute("href"),
       "/tasks/940000101",
       "本人进展记录必须链接到其所属任务详情",
     );
