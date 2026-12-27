@@ -111,17 +111,13 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             &delegator, &scope_kind, &scope_id,
             &delegator, &scope_kind, &scope_id, &scope_kind,
         ]).map_err(|_| DelegationRepositoryError::Unavailable)?;
-        let results = db
-            .batch(vec![insert])
-            .into_send()
-            .await
-            .map_err(|error| {
-                if is_delegation_overlap_error(&error) {
-                    DelegationRepositoryError::Conflict
-                } else {
-                    DelegationRepositoryError::Unavailable
-                }
-            })?;
+        let results = db.batch(vec![insert]).into_send().await.map_err(|error| {
+            if is_delegation_overlap_error(&error) {
+                DelegationRepositoryError::Conflict
+            } else {
+                DelegationRepositoryError::Unavailable
+            }
+        })?;
         if results.len() != 1 || results.iter().any(|result| !result.success()) {
             return Err(DelegationRepositoryError::Unavailable);
         }

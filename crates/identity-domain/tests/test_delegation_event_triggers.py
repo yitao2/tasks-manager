@@ -35,7 +35,7 @@ class DelegationAuditAndEffectiveListTests(unittest.TestCase):
         )
         self.db.executemany(
             "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (10, ?, 100)",
-            [(2,), (4,)],
+            [(2,), (3,), (4,)],
         )
         self.db.execute(
             "INSERT INTO projects (id, team_id, project_key, name, created_by, created_at, updated_at) "
