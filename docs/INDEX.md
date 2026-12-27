@@ -30,6 +30,7 @@
 - [员工快速上手手册（验收草稿）](EMPLOYEE-QUICKSTART.md)
 - [常见问题与故障处理 Runbook（验收草稿）](FAQ-AND-INCIDENT-RUNBOOK.md)
 - [内部试用计划与验收记录模板](INTERNAL-PILOT-PLAN.md)
+- [M5 隔离环境人工验收矩阵](M5-ISOLATED-UAT-MATRIX.md)
 
 ## 任务、项目与通知
 

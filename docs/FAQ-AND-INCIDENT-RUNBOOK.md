@@ -4,9 +4,9 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 当前文档所引用的最近完整产品 Worker 验收：Product Worker #52032040106 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。真实 KDF/登录、远程 D1、生产 Time Travel/异地介质、部署和员工 UAT 仍未完成/未获授权；本文未经过生产部署或真实员工事故演练，仍为验收草稿。
+> 当前文档所引用的最近完整产品 Worker 验收：Product Worker #52035767531 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。真实 KDF/登录、远程 D1、生产 Time Travel/异地介质、部署和员工 UAT 仍未完成/未获授权；本文未经过生产部署或真实员工事故演练，仍为验收草稿。
 
-> **最新验收状态（2026-12-27）：** Product Worker [#52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106) 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。该证据不代表真实登录、生产 D1/灾备、部署或真实员工事故演练已完成。本 Runbook 仍为验收草稿。
+> **最新验收状态（2026-12-27）：** Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531) 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。该证据不代表真实登录、生产 D1/灾备、部署或真实员工事故演练已完成。本 Runbook 仍为验收草稿。
 
 ## 1. 适用范围与安全原则
 

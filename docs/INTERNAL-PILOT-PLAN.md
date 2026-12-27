@@ -6,9 +6,11 @@
 > 对应计划：`docs/PRODUCT-DEVELOPMENT-PLAN.md` M5
 > 原则：测试账号验收、受控试用、真实员工分批启用是三个不同阶段；不得跳过前置门禁。
 
-> **最新自动化验收（2026-12-27）：** Product Worker [#52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106) 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。真实 KDF/凭据登录、远程 D1/生产灾备、部署和员工 UAT 仍未完成，因此内部试用保持未启动。
+> **最新自动化验收（2026-12-27）：** Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531) 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success（49 success、0 failure、1 cache-hit skipped；依赖审计实际成功）。Session HTTP Cookie 清理隔离故障注入、SSR/Chromium、D1 专项、Age/Wrangler 本地灾备和 migrations/ledger 均通过。真实 KDF/凭据登录、远程 D1/生产灾备、部署和员工 UAT 仍未完成，因此内部试用保持未启动。
 
 ## 1. 当前启动状态
+
+隔离环境人工操作用例见 [M5 隔离环境人工验收矩阵](M5-ISOLATED-UAT-MATRIX.md)。该矩阵把自动化证据、人工执行和授权阻塞分开记录；CI 通过不会自动关闭人工用例。
 
 当前产品仍不能向真实员工开放。以下条件全部满足之前，本文只用于准备和本地/隔离环境演练：
 
@@ -22,7 +24,7 @@
 
 **当前已知发布门禁：** 生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断。即使账号 API/UI 已接线、D1 SQL 回归通过，也不能真实登录、签发初始密码或启动员工试用。
 
-Product Worker #52032040106 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success，Session HTTP Cookie 清理隔离故障注入通过；默认 Worker 测试路由 404。此前 #51987697197 已通过 Team/Project 生命周期 Chromium 10 项断言；Product Core #51979925456/#51981103018 通过统计独立参考复算与匿名样本校验器 9 项单测；PBKDF2 Web Crypto 本地固定向量正确。以上均为本地/隔离环境和合成身份证据，不解除生产 KDF、远程 D1、生产灾备、部署和员工 UAT 门禁。
+Product Worker #52035767531 对精确 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success，Session HTTP Cookie 清理隔离故障注入通过；默认 Worker 测试路由 404。此前 #51987697197 已通过 Team/Project 生命周期 Chromium 10 项断言；Product Core #51979925456/#51981103018 通过统计独立参考复算与匿名样本校验器 9 项单测；PBKDF2 Web Crypto 本地固定向量正确。以上均为本地/隔离环境和合成身份证据，不解除生产 KDF、远程 D1、生产灾备、部署和员工 UAT 门禁。
 
 ## 2. 试用阶段
 

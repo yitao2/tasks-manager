@@ -1,0 +1,115 @@
+# M5 隔离环境人工验收矩阵
+
+> 状态：**验收准备完成，人工执行尚未开始**。
+> 版本基线：以执行时记录的 `main` 完整 SHA 为准。
+> 最近完整产品代码自动化基线：Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531)，SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5`，49 项成功、0 失败、1 项工具安装缓存跳过；依赖审计实际执行并通过。
+> 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
+
+## 1. 执行边界
+
+本矩阵是 `docs/PRODUCT-DEVELOPMENT-PLAN.md` M5 的隔离验收工作表，与 `docs/INTERNAL-PILOT-PLAN.md` 配套。
+
+- **当前禁止启动真实员工试用。** `WorkerKdfGate` 仍 fail closed，真实密码登录、首次改密、密码重置和初始凭据签发不可用。
+- 所有自动化结果均来自本地 Wrangler、隔离 D1、Chromium 和合成账号。测试中的 Session Cookie 由隔离脚本注入，不是通过真实登录取得。
+- 可以继续执行本地静态审查、自动化测试和测试环境人工操作；不得将本地合成 Session 用于远程环境、生产数据或真实员工账号。
+- 远程 KDF、远程 D1 migration/export/restore、Worker 部署、内部/公网访问开放、生产备份介质和真实员工 UAT 均需独立单次授权。一个动作的授权不包含其他动作。
+- 任务/账号/成员/角色/代理的人工操作必须使用隔离数据库与可丢弃合成数据；不允许用手工 SQL 代替产品 API/UI 验收。SQL fixture 只允许在自动化脚本中构造测试前置状态。
+
+## 2. 当前自动化覆盖基线
+
+| 范围 | 自动化入口/证据 | 已覆盖内容 | 尚未证明 |
+|---|---|---|---|
+| Worker/页面基础 | `crates/task-worker/scripts/ui-smoke.sh`；Product Worker #52035767531 | 本地 Worker 启动、受保护路由、匿名 401、跨站写入 403、页面 SSR、页面 DOM 锚点、默认测试路由 404 | 人工可用性、真实环境与真实 Session |
+| 认证安全边界 | `auth-http-security-smoke.mjs`、`auth-rate-limit-*-smoke.mjs`、`admin-account-kdf-gate-browser-smoke.mjs` | 匿名拒绝、Origin/Fetch Metadata、限流 fail closed、账号创建/重置 KDF 503、无初始密码/无账号半成品、表单恢复 | 生产 KDF、真实密码登录、真实凭据发放 |
+| Session | `browser-logout-smoke.mjs`、`session-cookie-failure-smoke.sh` | 合成 Session 查询/登出/撤销；D1 Session INSERT 与创建审计 INSERT 失败时 503、无 Cookie/残留；默认构建测试路由 404 | 真实密码登录签发的 Session 旅程 |
+| Team/Project | `organization-resource-lifecycle-browser-smoke.mjs` | 管理员创建 Team、团队经理编辑授权资源、Project 创建/归档/恢复、Team 级联归档/恢复、跨 Scope 隔离、成员/角色不复活 | 真实组织数据核对与逐角色人工操作 |
+| 账号/组织管理 | `ui-smoke.sh`、账号/组织 D1 专项 | 账号目录、资料、禁用/启用/归档、成员/角色/代理 API 和 D1 事务边界；页面表单锚点 | 全部管理表单由管理员逐项操作的人工确认 |
+| 任务/协作 | `ui-smoke.sh`、`task-collaboration-ui-smoke.mjs`、任务 Domain/Core/Worker 测试 | 员工自主创建 API、任务进度/状态/事件持久化、协作者/观察者控件和权限限制 | 员工从页面完成完整创建、分配、阻塞、验收、重开旅程 |
+| 通知 | `ui-smoke.sh` 的合成 TaskEvent/通知 fixture、通知 API/D1 测试 | 事件触发、接收人隔离、未读/已读 API 与数据边界 | 多角色浏览器中通知列表、逐条/全部已读的人工确认 |
+| 统计/导出 | `reports-time-analytics-browser-smoke.mjs` | 个人/Team/Project 报表、窗口/粒度、空 Scope、部分失败、JSON/CSV summary 一致性和浏览器下载 | 获批真实匿名样本复算、业务负责人确认指标含义 |
+| 备份恢复 | `test-backup-d1-wrangler-age.sh`、`test-restore-d1-wrangler-local.sh` | 真实 Age、本地 Wrangler D1 独立恢复、SQLite 完整性/外键、关系快照和业务不变量 | 生产 Time Travel、异地介质、远程恢复、RPO/RTO |
+| 资源容量 | 本地 20/50/100 用户混合负载及 D1 元数据 smoke | 本地 Wrangler/SQLite 环境下的请求序列、延迟和查询元数据 | Cloudflare Workers Free 与远程 D1 真实容量/成本 |
+
+**解释规则：** 自动化入口列出某项能力，表示存在对应自动化覆盖，不代表矩阵中的整个人工旅程已经完成。#52035767531 只证明其对应精确 SHA 和本地合成环境的 CI 结果。
+
+## 3. 隔离验收账号与数据准备
+
+在批准的本地/隔离测试环境中准备下列逻辑身份。账号 ID、用户名、Session Token 必须由测试脚本在临时目录生成；本表不固定真实 ID 或凭据。
+
+| 身份 | 最低权限/范围 | 用途 |
+|---|---|---|
+| SYS-ADMIN | 全局 system_admin | 账号目录、Team/Project、审计和系统只读设置 |
+| TEAM-MANAGER | 一个合成 Team 的 team_manager | 创建直属主管、管理授权 Team/Project |
+| TEAM-SUPERVISOR | 同 Team 的直属 team_supervisor | 创建直属组长、团队内任务管理 |
+| TEAM-LEADER | 同 Team 的直属 team_leader | 创建直属成员、团队内任务操作 |
+| MEMBER-A | 同 Team 普通成员 | 自主创建、接收任务、更新进展 |
+| MEMBER-B | 同 Team 普通成员 | 协作、观察者、通知接收人隔离 |
+| PROJECT-LEADER | 指定 Project Scope 的 project_leader | Project 成员与验收边界 |
+| PROJECT-MEMBER | 同 Project 有效成员 | Project Scope 访问与越权拒绝 |
+| EMPTY-SCOPE | 无 Team/Project Scope | 空状态和跨 Scope 拒绝 |
+
+建议最小合成资源：两个互不关联的 Team、每个 Team 至少一个 Project、上述角色链、两个普通成员、若干任务（自主创建/主管分配、要求验收/无需验收、阻塞/完成/取消各一）。测试数据必须能在临时 D1 store 中整体销毁重建。
+
+**认证前置：** 当前不能通过登录页创建这些可用身份。隔离自动化使用受控 Session fixture。若进行本地人工页面演练，必须从对应自动化脚本的临时测试环境和测试凭据开始，不得把 Token 复制到文档、聊天或持久化工单。
+
+## 4. 人工演练用例
+
+状态值统一为：`待执行`、`执行中`、`通过`、`失败`、`授权阻塞`、`不适用`。初始状态均为待执行；本文件不会因 CI 通过自动把人工状态改成通过。
+
+| ID | 角色 | 页面/动作 | 通过标准 | 自动化关联 | 人工状态 |
+|---|---|---|---|---|---|
+| M5-UI-001 | 全部 | 打开首页、我的任务、团队、项目、通知、报表 | 页面加载、导航和空/错误状态清晰；无未授权数据 | `ui-smoke.sh` | 待执行 |
+| M5-AUTH-001 | 匿名用户 | 直接访问受保护页面和 API；尝试跨站写请求 | 页面/API 不泄露数据；匿名 API 401；跨站写 403 | `ui-smoke.sh`、`auth-http-security-smoke.mjs` | 自动化通过；人工待执行 |
+| M5-AUTH-002 | SYS-ADMIN / TEAM-MANAGER | 提交账号创建；观察 KDF 门禁提示 | 当前预期 503 `password_kdf_unavailable`；无 user_id、无初始密码、无 Session、无账号/成员/角色/审计半成品；表单恢复 | `admin-account-kdf-gate-browser-smoke.mjs` | 自动化通过；真实创建授权阻塞 |
+| M5-ORG-001 | SYS-ADMIN | 创建 Team 并指定有效初始经理 | Team 出现在目录；经理成为有效成员且获得正确 Team Scope 角色 | `organization-resource-lifecycle-browser-smoke.mjs` | 自动化通过；人工待执行 |
+| M5-ORG-002 | TEAM-MANAGER | 编辑授权 Team/Project；尝试创建或归档 Team | 授权资源编辑成功；无权创建/归档 Team；越权请求由服务端拒绝 | `organization-resource-lifecycle-browser-smoke.mjs` | 自动化通过；人工待执行 |
+| M5-ORG-003 | SYS-ADMIN / 各级管理者 | 创建直属下级、授予/撤销逐级角色 | manager→supervisor→leader→member；不可跳级、跨 Team、自我提权或创建 system_admin | `ui-smoke.sh`、账号/角色 D1 测试 | API/D1 覆盖；完整浏览器旅程待执行 |
+| M5-ORG-004 | SYS-ADMIN | 调整直属上级 | 必须填写原因；禁止自指/环；并发旧关系返回 409 | manager relation API/D1 测试 | API/D1 覆盖；人工待执行 |
+| M5-ORG-005 | 资源管理者 | 添加/移除 Team/Project 成员，授予/撤销 Scope 角色与代理 | 成员与角色分离；移除成员撤销相关 Scope/代理；重新加入不复活旧授权；代理不可转授/越 Scope | `ui-smoke.sh`、组织成员/代理 D1 测试 | API/D1 覆盖；人工待执行 |
+| M5-ORG-006 | SYS-ADMIN | 禁用、启用、归档账号 | 禁用撤销 Session；归档前调整直属下级；归档原子撤销成员/角色/代理；最后系统管理员受保护；归档不可逆 | `ui-smoke.sh`、账号归档 Chromium/D1 测试 | 自动化通过；人工待执行 |
+| M5-ORG-007 | SYS-ADMIN / TEAM-MANAGER | 归档/恢复 Project 和 Team | Team 归档级联 Project；恢复 Team 不恢复 Project；恢复资源不复活旧成员/角色/代理 | `organization-resource-lifecycle-browser-smoke.mjs` | 自动化通过；人工待执行 |
+| M5-TASK-001 | MEMBER-A | 在 /my-tasks 自主创建任务 | 创建成功后列表/详情可见；默认无需验收；不可指定越权负责人或 Scope | `ui-smoke.sh` API/D1 smoke | API/D1 覆盖；浏览器人工待执行 |
+| M5-TASK-002 | TEAM-LEADER / TEAM-MANAGER | 分配任务给直属成员 | 负责人、Team/Project Scope、验收要求和通知收件人正确 | Task API/Domain/D1 测试 | API/D1 覆盖；完整浏览器旅程待执行 |
+| M5-TASK-003 | MEMBER-A | 更新进度、工作内容、阻塞原因和下一步计划 | 0–100；todo 进度为 0、done 为 100；进展、事件和任务版本原子一致 | Task API/Domain/D1 测试 | API/D1 覆盖；浏览器人工待执行 |
+| M5-TASK-004 | MEMBER-A / 管理者 | 执行 todo→in_progress→blocked→in_progress→review→done | 状态机合法；要求验收的任务必须 review；验收退回须填写原因 | Task 状态机/API 测试 | API/Domain 覆盖；浏览器人工待执行 |
+| M5-TASK-005 | 任务负责人 / 管理者 | 完成/取消后 reopen；并发提交旧版本 | 只有具备 reopen 权限者可带原因重开；旧 expected_version 返回 409，刷新后可按新版本操作 | Task API/Domain 测试 | API/Domain 覆盖；浏览器人工待执行 |
+| M5-TASK-006 | MEMBER-A / MEMBER-B | 以 collaborator 和 observer 打开同一任务 | collaborator 可进展/普通流转但不可管理字段；observer 只读；失去成员资格后访问和协作授权失效 | `task-collaboration-ui-smoke.mjs` | 自动化通过（控件/权限）；人工待执行 |
+| M5-NOTIF-001 | MEMBER-A / MEMBER-B | 触发任务事件、查看通知、逐条/全部已读 | 只向 Spec 定义的收件人发送；用户之间隔离；已读操作幂等 | 通知 API/D1 测试、`ui-smoke.sh` fixture | API/D1 覆盖；通知浏览器人工待执行 |
+| M5-AN-001 | MEMBER-A / TEAM-MANAGER / PROJECT-LEADER | 查看个人/Team/Project 报表并导出 CSV | Scope 正确；无 Scope 显示空状态；JSON/CSV 窗口、summary 一致；部分失败不伪装为 0 | `reports-time-analytics-browser-smoke.mjs` | 自动化通过；真实样本/人工复核待执行 |
+| M5-ADMIN-001 | SYS-ADMIN | 查看账号目录、详情、成员、角色、代理和审计 | 详情字段按权限脱敏；管理操作有原因/版本约束；审计不包含凭据 | `ui-smoke.sh` 页面/API、账号/组织测试 | 页面/API 覆盖；人工待执行 |
+| M5-OPS-001 | SYS-ADMIN / 运维复核人 | 查看设置状态，执行本地备份/独立恢复 | 设置页只读；本地恢复后 schema、外键、关键关系与审计一致；双人复核记录完整 | Age/Wrangler local D1 backup/restore smoke | 自动化通过；人工桌面操作待执行 |
+| M5-OPS-002 | 运维操作人 + 复核人 | 桌面演练 Worker 5xx、D1 故障、migration 失败、凭据泄露和跨 Scope 事件 | 能正确分级、停止重复写、保留脱敏证据、升级负责人；不擅自远程恢复/部署 | Runbook 静态审查 | 无自动化；桌面演练待执行 |
+| M5-UAT-001 | 真实员工 | 登录并完成任务创建/接收/更新/验收/通知 | 真实凭据、部署、访问入口、备份与容量门禁全部通过并获批后才能执行 | 不适用 | 授权阻塞 |
+| M5-UAT-002 | 业务负责人 + 第二复核人 | 复算匿名真实业务统计样本 | 使用获批匿名 CSV；严格校验器通过；第二人独立复算并签字 | `scripts/validate_analytics_sample.py`、9 项校验器单测 | 等待获批样本和复核人 |
+| M5-UAT-003 | 运维负责人 + 复核人 | 生产事故/灾备演练 | 生产目标、维护窗口、外部备份介质、恢复点和 RPO/RTO 均审批并记录 | 本地恢复自动化仅作准备 | 授权阻塞 |
+
+## 5. 记录与退出标准
+
+每次人工执行必须新增一条结果记录，至少包含：
+
+- 用例 ID、执行日期、操作者/复核者角色（不记录密码或 Token）。
+- 精确代码 SHA、Worker/D1 环境类别和隔离数据集标识。
+- 前置账号角色、Team/Project Scope 和任务状态。
+- 操作步骤、预期结果、实际结果、HTTP 状态/错误码。
+- 缺陷 ID、脱敏截图/日志、修复 commit 和复验 Workflow Run。
+- 最终状态：通过、失败、授权阻塞或不适用；不得用“基本通过”。
+
+M5 阶段 A 退出条件：
+
+1. 所有可在本地/隔离环境执行的人工用例完成；认证真实凭据项明确标记授权阻塞，不得伪造通过。
+2. 所有 Critical/High 缺陷关闭，并且服务端拒绝路径有证据。
+3. 管理员、团队经理、主管、组长、成员、项目负责人/成员角色均至少完成适用的正向和负向旅程。
+4. 任务、通知、统计、审计和恢复结果可复核；所有失败/部分失败场景有处置记录。
+5. 人工结果与自动化结果分栏记录，不能以 CI 绿灯替代人工验收。
+
+阶段 B 真实员工试用仍必须等待 M4 认证、安全、容量、生产灾备、部署和访问授权门禁全部通过，并取得独立启动授权。
+
+## 6. 当前执行状态
+
+截至 2026-12-27：
+
+- 自动化：Product Worker #52035767531 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 全量成功；矩阵第 2 节所列对应自动化能力按其实际范围标记。
+- 文档：管理员/员工/FAQ/内部试用计划的主要页面、API、权限和命令参数已做源码静态核对；本文件将剩余人工工作拆为具体用例。
+- 人工：本矩阵所有人工状态仍为待执行；账号真实创建、真实登录、生产事故演练和员工试用因独立门禁未获授权。
+- 真实业务数据：等待获批匿名样本和第二复核人；不读取生产数据，不将合成 fixture 作为真实样本。
+

@@ -27,9 +27,9 @@
 - **灾备本地验收：** Product Worker #51939514837 已通过真实 Age 加密/解密、独立 Wrangler local D1 store 恢复、两端 SQLite `integrity_check` / `foreign_key_check`、15 类业务关系快照一致性、篡改密文与错误 identity 拒绝。新增 10 项业务不变量（任务/项目 Team Scope、有效成员关系、通知事件引用、Session auth_version、汇报历史、进度事实、Scope 角色成员关系）由 Product Worker #51976032205 通过；最新 Product Worker #51980436988 再次完成 Age/Wrangler local D1、SQLite 完整性/外键和 migration ledger 全量验收。外部异地介质、生产 Time Travel、远程恢复和真实 RPO/RTO 未验收。
 - **M5 文档状态：** 页面路由与主要 API 声明已对照源码核验；备份/恢复命令参数、临时目录清理、远程/本地边界及 downtime 授权提示已对照脚本核验。当前 Worker 安全头实际采用分层策略：`public/_headers` 仅覆盖绕过 Worker 路由的 `/_topcoat/assets/*` 静态资源，`SecurityHeaders` Layer 覆盖 SSR/API/错误响应并显式跳过该静态前缀；`npm run build` 负责复制资产头文件。真实 UI 人工演练、真实员工 UAT 与生产事故演练仍未完成，手册保持验收草稿。
 - **当前无授权依赖的执行队列：**
-  1. Session 签发后 D1 Batch 失败的隔离 Worker HTTP 故障注入已由 Product Worker #52035767531 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 再次完整验收并关闭；默认构建测试路由 404、Session INSERT/audit INSERT 两类失败均通过。后续不再重复实现该项，转入 M5 文档/业务样本工作。
+  1. M5 隔离人工验收矩阵 `docs/M5-ISOLATED-UAT-MATRIX.md` 已建立：按角色列出页面旅程、通过标准、自动化证据和人工状态；所有人工用例仍待执行，真实员工试用继续受 KDF/部署/容量/灾备授权门禁阻断。
   2. 个人/Team/Project Scope 的 19 项统计结果均已由独立 Python 参考计算与产品 SQL 对照，Product Core #51979925456 success；剩余工作转为真实业务样本人工复算和远程 D1 授权后容量测量。
-  3. 继续逐条人工核对管理员/员工/FAQ Runbook 的当前 UI 路径、角色限制、命令参数和故障处置可复现性；文档顶部状态与最新组织资源证据已更新，静态链接/code fence 检查由 #52035767531 对当前主线再次通过（40 份核心文档/62 个本地链接）。逐项标记“自动化通过 / 仅实现 / 需要人工演练 / 授权阻塞”。
+  3. 按 `docs/M5-ISOLATED-UAT-MATRIX.md` 执行本地/隔离人工演练；每项记录实际执行人、代码 SHA、环境、结果与复核人。管理员/员工/FAQ Runbook 的主要 UI 路径、角色限制、命令参数已完成源码静态核对；人工演练未执行。
   4. 真实业务数据复算协议和 `scripts/validate_analytics_sample.py` 已新增；Product Core #51981103018 的 9 项样本校验单测通过。仍等待经批准的匿名化样本与第二位复核人，未获得样本前不冒充真实业务验收。
   5. 每次产品代码变更后运行对应 Rustfmt/Core/Worker 全量检查；每项功能的测试状态同步进入开发计划和验收台账。
 - **独立授权门禁：** BLK-001/013（Workers Free KDF CPU/内存/并发测量及算法审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量）、BLK-031（生产 Time Travel/异地备份/恢复）、生产部署/公网开放和员工 UAT 均不得自动执行。需要用户对明确目标、环境和动作进行单次授权；在此之前继续完成所有不依赖授权的本地工作。
@@ -470,7 +470,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 统计分析 | 正式 Worker 统计 SQL/API、`/reports`、JSON/CSV | 个人/Team/Project 聚合、时间趋势、风险/阻塞龄、CSV/JSON 一致性已接入；独立 Python 参考复算由 Product Core #51979925456 通过；真实业务样本人工复算和远程 D1 容量仍待完成 |
 | 站内通知 | Worker D1 TaskEvent trigger、`notification_api` 与 `/notifications` UI | 仅站内通知；事件映射、收件人隔离、列表/未读数/单条和全部已读 API/UI 及 D1 原子性回归通过 |
 | 备份恢复 | Age + Wrangler local D1 加密/核验/独立恢复脚本 | 源/恢复库 SQLite integrity/foreign_key、15 类关系快照和 10 项业务不变量通过；生产 Time Travel、外部独立密文介质、远程恢复和 RPO/RTO 未验收 |
-| 文档与内部试用 | 管理员/员工/FAQ/试用手册、真实数据复算协议 | M5 页面/API/权限/错误码/备份恢复脚本静态核对已完成主要项；仍需最终逐项复现审查、隔离环境浏览器演练及真实员工 UAT。真实业务样本需获批并由第二人复核；手册仍为验收草稿 |
+| 文档与内部试用 | 管理员/员工/FAQ/试用手册、M5 隔离人工验收矩阵、真实数据复算协议 | M5 页面/API/权限/错误码/备份恢复脚本静态核对已完成主要项；隔离人工演练矩阵已建立但未执行；真实员工 UAT 仍受认证/部署/容量/灾备门禁阻断。真实业务样本需获批并由第二人复核；手册仍为验收草稿 |
 
 
 #### 历史正式 Worker 验收记录（2026-12-19）
