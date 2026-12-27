@@ -1383,6 +1383,28 @@ try {
         const body = await response.json();
         return body.permissions;
       });
+
+      const deniedRevoke = await delegatedPage.evaluate(async (delegationId) => {
+        const response = await fetch("/api/delegations/revoke", {
+          method: "POST",
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ delegation_id: delegationId }),
+        });
+        return { status: response.status, body: await response.json() };
+      }, delegationCreateBody.delegation_id);
+      assert.equal(deniedRevoke.status, 403, "代理人不能撤销授予自己的代理授权");
+      assert.equal(deniedRevoke.body.error, "delegation_revoke_denied");
+      const permissionsAfterDeniedRevoke = await targetPermissions();
+      assert.ok(permissionsAfterDeniedRevoke.some((permission) =>
+        permission.permission_key === "task:assign"
+        && permission.scope_type === "team"
+        && permission.scope_id === membershipTeamId
+        && permission.source === "delegated"
+        && permission.delegator_id === 930000005
+      ), "被拒绝的撤销请求不得改变代理人的有效权限");
+
       const delegationRow = managerPage.locator("#delegation-list li").filter({ hasText: "task:assign" });
       const [delegationRevokeResponse] = await Promise.all([
         managerPage.waitForResponse((response) =>
