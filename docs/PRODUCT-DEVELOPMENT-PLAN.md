@@ -1766,3 +1766,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - `reference_time_metrics` 的个人任务集合此前只按 `assignee_id` 选取，而产品 `personal_time_metrics.sql` 同时支持负责人和 task collaborator/observer。现已增加“他人负责、当前用户仅作为 observer”的合成任务与创建事件，并让独立 Python 参考计算器从任务/协作关系事实构造任务集合。
 - Product Core #52128217485 与 Product Worker #52128217461 对同一 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 均通过；参考复算预期与产品 SQL 一致。该修正只影响测试参考模型，不改变产品运行时代码。
+
+
+
+## 2026-12-27 员工任务列表与 Project 恢复权限契约复核
+
+- 员工 Quickstart 的“仅看我的任务”口径已与 `crates/task-domain/queries/task_list.sql` 和 `test_task_list_scope.py` 对齐：负责人、创建者、collaborator、observer 均可进入本人任务筛选结果；显式协作关系仍受 Team/Project active membership 约束。
+- Team/Project 生命周期 Spec 已清理已过时的“没有 CRUD/API/UI”历史陈述，记录当前实现和最新本地 Worker/Chromium 自动化证据；明确该证据不等于生产部署。
+- Project restore 权限按实际仓储写入守卫和 M5 矩阵收敛为 system_admin 或所属 active Team 的 team_manager。Project archive 按方案 A 撤销旧 Project Scope 角色，因此历史 project_leader 不得作为恢复权限来源。错误码表同步为实际 Worker API 的 400/401/403/404/409/503 映射。
+- 本次仅修正文档契约；没有改变产品运行时代码或权限实现。Core/Worker 最新验收仍为 SHA `173fa9217e76abbe24dcdad5023b0872ff80f691`，人工 M5 UAT 继续待执行。

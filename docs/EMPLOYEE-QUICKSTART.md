@@ -4,9 +4,9 @@
 > 目标读者：普通成员、任务负责人、协作人员。
 > 状态校准日期：2026-12-27。
 >
-> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整通过；Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整通过，新增代理授权回归通过。证据来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、部署和内部访问授权未完成，本文仅供测试和 UAT 准备。
+> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Core [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 与 Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 均对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整通过。该轮覆盖个人统计参考计算器的 collaborator/observer 可见任务，以及账号生命周期、代理授权 409/503、D1 事务回滚等 Worker 回归。证据来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、部署和内部访问授权未完成，本文仅供测试和 UAT 准备。
 
-> **最新验收状态（2026-12-27）：** Core 产品代码基线与 Worker 测试脚本基线分开记录；所有证据仍来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、生产部署和内部访问授权未完成，本手册仍为验收草稿。
+> **最新验收状态（2026-12-27）：** Core 与 Worker 对同一 SHA `173fa921` 的最新双轨结果均通过；所有证据仍来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、生产部署和内部访问授权未完成，本手册仍为验收草稿。
 
 ## 1. 系统用途
 
@@ -36,7 +36,7 @@ TeamWork 用于记录任务负责人、状态、优先级、截止日期、进�
 - 状态：待处理、进行中、阻塞、待验收、已完成、已取消。
 - 优先级：紧急、高、普通、低。
 - 截止日期范围：可设置起止日期或清除筛选。
-- 仅看我的任务：服务端按当前用户为负责人或创建者过滤，不接受客户端指定其他用户 ID。
+- 仅看我的任务：服务端按当前用户为负责人、创建者或任务协作者/观察者过滤；协作可见性仍要求当前 Team/Project 成员资格，不接受客户端指定其他用户 ID。
 
 筛选条件变化后分页会重新开始。加载更多使用服务端游标，不要通过手动拼接 page/offset 请求绕过范围。
 

@@ -2,8 +2,8 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- **Product Worker：** 最新 [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success；新增跨委派人代理授权重叠窗口 D1 migration 回归与代理人越权撤销 403 Chromium 负向旅程通过，Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、SSR/Chromium、Session 故障注入、账号/组织/RBAC/统计 D1 专项和 fresh migrations/ledger 均通过。产品运行时代码仍以 `ea13507` 为基线，Core 验收见 #52109823653。
-- **Product Core：** [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对同一产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success：`cargo test --workspace --locked`、全 workspace Clippy、Rust 依赖审计、统计窗口解析器边界单测、分析查询容量基准及身份/Session/组织/RBAC/审计 D1 专项通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 也通过本地参考向量与 Wasm 构建，但不构成远程 KDF 资源证据。
+- **Product Core：** 最新 [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success：`cargo test --workspace --locked`、全 workspace Clippy、Rust 依赖审计、统计独立参考复算与容量基准通过。
+- **Product Worker：** 最新 [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对同一 main SHA 完整 success：Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、依赖审计、Age/Wrangler local D1 备份恢复、SSR/Chromium、Session 故障注入、账号生命周期完整快照、代理 409/503 分类、D1 migration/ledger 均通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地参考向量/Wasm 构建，不构成远程 KDF 资源证据。
 - **多层任务分配：** Chromium 已验证管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；成员进度/阻塞/验收/重开、任务通知、成员 Scope 生命周期和无关 Team 独立角色保留断言通过。
 - **执行边界：** 两条验收均使用本地 Wrangler、隔离 D1、合成 Session 和测试数据；不等同人工 UAT 或生产验收。生产 KDF/真实凭据登录、远程 D1/容量、生产灾备、部署/访问开放、真实员工试用仍受独立授权门禁约束。
 
@@ -505,3 +505,11 @@
 - 统计个人时间指标的独立 Python 参考计算器已补齐协作者/observer 可见任务；新增合成任务由他人负责、当前用户仅作为 observer，验证 created、due-soon、stale 等指标，Core/Worker 双轨通过。
 - Worker 同轮再次通过账号禁用/启用授权失效与恢复、旧 Session 不恢复、终态归档完整快照、代理 409/503 对照、归档事务回滚、D1 fresh migrations/ledger。
 - 真实匿名业务样本双人复算仍待授权样本与第二复核人；不使用合成 fixture 冒充真实业务数据。
+
+
+## 2026-12-27 并发复核：员工任务列表口径与资源恢复权限契约校准
+
+- 对照 `task_list.sql` 与 `test_task_list_scope.py`，确认“仅看我的任务”不仅包含负责人/创建者，也包含显式 collaborator/observer；并且协作者仍受 Team/Project active membership 约束。员工 Quickstart 已修正文案，避免误导用户认为协作者任务不会进入本人任务列表。
+- 对照 `OrganizationResourceService::restore_project`、D1 `restore_project_atomic`、资源生命周期 Chromium smoke 和 M5 矩阵，确认 Project archive 会永久撤销旧 Project Scope 角色；Project restore 的实际授权边界为 system_admin 或所属 active Team 的 team_manager，而非历史 project_leader。Spec 已修正，避免将不可恢复的历史 Project 角色描述为恢复权限。
+- Team/Project CRUD/API/UI 已实现，最新 Product Worker #52128217461 通过本地 Wrangler/隔离 D1/Chromium 回归；Spec 开头的历史“尚无 CRUD/API/UI”陈述已改为当前实现状态，并明确未部署到生产。
+- 当前双轨 Core #52128217485 / Worker #52128217461 对 SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 均通过。以上为源码/自动化契约核对与文档修订，不记作人工 UAT。

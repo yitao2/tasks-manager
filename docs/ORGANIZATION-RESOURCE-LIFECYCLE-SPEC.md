@@ -2,9 +2,9 @@
 
 > 版本：0.1.0
 > 日期：2026-12-22
-> 状态：归档方案 A 已由用户确认（2026-12-23）；资源 CRUD/API/UI 已接入；等待最新 Worker 浏览器与迁移验收
+> 状态：归档方案 A 已由用户确认（2026-12-23）；Team/Project CRUD/API/UI 已接入；本地 Worker/Chromium 与 D1 migration 自动化已通过，人工 UAT 和生产验收仍未完成
 > 对应产品 WBS：ORG-03、TASK-01
-> 适用范围：正式 Worker / D1；单公司内部团队与项目管理
+> 目标运行环境：Cloudflare Workers + D1；当前自动化证据仅来自本地 Wrangler、隔离 D1 和合成账号
 
 ## 1. 目标与当前缺口
 
@@ -17,7 +17,7 @@
 - 永久授权：user_roles。
 - 临时代理：permission_delegations。
 
-当前生产 Worker 只有团队/项目列表、成员列表、成员候选、成员加入/移除及直属上级维护路由；没有团队/项目创建、元数据编辑、归档/恢复 API。当前 /teams 和 /projects 页面只展示目录，没有对应写入表单或操作入口。不能将成员管理功能误记为团队/项目 CRUD 已完成。
+Team/Project 资源 CRUD/API/UI 已实现：Team 创建、编辑、归档、恢复；Project 创建、编辑、归档、恢复；页面入口为 /teams 与 /projects。正式 Worker 路由位于 /api/teams、/api/projects 及对应子资源路径。Product Worker #52128217461 对 main SHA 173fa9217e76abbe24dcdad5023b0872ff80f691 完整通过，其中包含资源生命周期 Chromium、D1 migration/ledger 和备份恢复回归。此处的“已实现/自动化通过”不表示已经部署到生产 Worker。
 
 已有 D1 Schema 已具备：
 - teams.status 与 projects.status：active | archived。
@@ -100,7 +100,7 @@
 - description：可空，最多 2,000 个字符；空白字符串规范化为 null。
 - 所有文本长度按 Unicode 字符而非 UTF-8 字节数校验；SQL 使用参数绑定。
 
-错误码建议：401 未认证；403 无资源操作权限；404 资源不存在/不在授权范围；409 key 冲突、状态冲突或 expected_version 过期；422 输入无效；503 D1/认证存储不可用。不要通过不同错误暴露跨团队资源是否存在。
+当前 API 错误映射：401 `unauthenticated`；403 `permission_denied`；404 `resource_not_found`；400 `invalid_resource_input` 或无效路径 ID；409 `resource_state_conflict`（包括 key/状态/expected_version 冲突）；503 `organization_resource_unavailable` 或 `authentication_unavailable`。不要通过不同错误暴露跨团队资源是否存在。
 
 列表 API 扩展：
 - 普通请求仍只返回 active、当前用户可见的资源。
@@ -150,7 +150,7 @@
 
 沿用现有 /teams、/projects 页面，按 API 授权能力显示操作：
 - 团队：系统管理员创建团队；系统管理员/该团队 team_manager 编辑名称、说明；归档/恢复只显示给系统管理员。
-- 项目：system_admin 或同团队 team_manager 创建；授权的项目负责人和团队经理编辑；归档/恢复按已冻结权限矩阵。
+- 项目：system_admin 或同团队 team_manager 创建；授权的项目负责人和团队经理编辑；项目负责人/团队经理可归档；恢复仅 system_admin 或所属 active Team 的 team_manager 可执行，因为归档会撤销项目 Scope 角色。
 - 表单包含 key、名称、说明、初始负责人（按权限显示）；key 创建后只读。
 - 归档与恢复必须二次确认，展示影响范围（团队归档包含多少子项目、成员/权限将被终止）。
 - 列表提供 active/archived 筛选；非管理员不可枚举 archived 资源。
@@ -213,6 +213,6 @@
 - Team archive 通过 D1 trigger 级联归档所有子 Project，并撤销成员关系、Scope 角色和代理；Team restore 必须指定新的 active 初始经理，只重建该经理的 Team membership 与 `team_manager` 角色，不恢复子 Project。
 - Project restore 只恢复资源状态，不自动恢复历史 Project membership、角色或代理。
 - 修复团队经理项目目录的状态筛选权限：具有授权 Team `team:manage` 的团队经理可以筛选本 Team 的 archived Project 并执行恢复；其他角色不会因此获得恢复权限，服务端仍按 Team Scope 过滤。
-- 新增 `crates/task-worker/scripts/organization-resource-lifecycle-browser-smoke.mjs` 并接入 `ui-smoke.sh`，真实 Chromium 旅程覆盖 Team/Project 创建、编辑、归档、恢复、Team 级联归档、Team 恢复不恢复 Project、Project 恢复不复活成员/角色，以及 archived Project 跨 Team 隔离。Product Worker #51986854533 正在执行该旅程的全量验收。
+- `crates/task-worker/scripts/organization-resource-lifecycle-browser-smoke.mjs` 已接入 `ui-smoke.sh`；Chromium 旅程覆盖 Team/Project 创建、编辑、归档、恢复、Team 级联归档、Team 恢复不恢复 Project、Project 恢复不复活成员/角色，以及 archived Project 跨 Team 隔离。最新 Product Worker #52128217461 已完整通过。
 - `test-organization-resource-lifecycle.py` 继续覆盖 D1 事务回滚、恢复时重新指定经理、历史角色/成员不复活和级联关系；Product Worker #51980436988 已通过 Age/Wrangler local D1 round-trip、SQLite integrity/foreign_key 与 15 类关系快照。
 - 以上均为本地 Wrangler/D1 和合成账号证据；生产远程 D1、生产 Time Travel/异地介质、正式部署和员工 UAT 仍未验收。
