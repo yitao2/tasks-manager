@@ -474,3 +474,9 @@
 - 同轮账号禁用/启用授权快照、旧 Session 不恢复均已通过。
 - #777 随后在 Chromium 归档前快照断言失败：查询已扩展出 Team/Project membership、Scope roles、双向 delegation 和任务历史，但 expected 对象仍保留旧的四字段结构。实际 D1 快照为 disabled、1 个未撤销 Session、2 个成员关系、2 个 Scope 角色、4 条未撤销双向代理、0 条撤销事件、1 个任务及 1 条任务事件；数据符合归档前预期。
 - 已将归档前断言同步扩展为完整快照，下一轮 Worker CI 将继续验证浏览器归档后状态。该失败是测试 expected 未同步，不是产品行为异常。
+
+
+## 2026-12-27 归档后快照查询与断言同步修正
+
+- 复核 #777 归档前快照断言时发现，归档后的 SQL 查询仍是旧四字段，而 expected 已扩展为完整授权/历史快照。已将归档后查询同步扩展为 membership、Scope role、delegation、撤销事件、任务及任务事件字段，确保归档前后可作一致对照。
+- 此修正属于测试 SQL 查询/断言同步；后续 Worker Run 需实际完成 Chromium 归档并验证最终快照，之前任何静态审查均不能关闭归档 E2E 项。

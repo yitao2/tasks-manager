@@ -26,3 +26,5 @@
 2026-12-27 rerun after aligning enabled-account Scope snapshot and local D1 fixtures
 
 2026-12-27 rerun after synchronizing the archive pre-snapshot expected object
+
+2026-12-27 rerun after aligning the post-archive D1 snapshot query with its expected fields

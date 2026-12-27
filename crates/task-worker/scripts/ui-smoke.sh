@@ -2291,7 +2291,7 @@ if [[ "$archived_session_status" != "401" ]]; then
 fi
 
 archive_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_id = 910000005) AS archive_audits FROM users WHERE id = 910000005" --json | \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id=910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action='account.archived' AND target_id=910000005) AS archive_audits, (SELECT COUNT(*) FROM team_members WHERE user_id=910000005 AND status='active') + (SELECT COUNT(*) FROM project_members WHERE user_id=910000005 AND status='active') AS active_memberships, (SELECT COUNT(*) FROM user_roles WHERE user_id=910000005 AND scope_type IN ('team','project') AND revoked_at IS NULL) AS active_scope_roles, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NULL) AS active_delegations, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NOT NULL) AS revoked_delegations, (SELECT COUNT(*) FROM permission_delegation_events WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND event_type='delegation.revoked') AS revocation_events, (SELECT COUNT(*) FROM tasks WHERE id=950000105) AS preserved_tasks, (SELECT COUNT(*) FROM task_events WHERE task_id=950000105) AS preserved_task_events FROM users WHERE id=910000005" --json | \
   node -e '
     let input = "";
     process.stdin.on("data", (chunk) => input += chunk);
