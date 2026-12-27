@@ -1,1 +1,297 @@
-Run Product Worker checks for the current main commit.\n
+worker-product-check: validate formatted password-change and administrator-reset D1 adapters
+rust: Rustfmt, wasm32 build, Clippy and cargo-audit
+database: validate password-change current Session guard; admin reset permission/last-system-admin guard; append-only audit and Session revocation
+smoke: all D1 migrations, current auth/session/account routes, SSR/Chromium, notifications, work logs and task collaboration
+security: single-source headers for static assets; Age and Wrangler local D1 backup/restore
+source: fe4e7404d02378297ececce6ec2566d7a8c0e9d4
+rerun: diagnose notification unread-count browser assertion
+rerun: scope notification smoke assertions to fixture task and dynamic unread baseline
+detail: validate admin and team-manager account detail API/UI with multi-session Chromium scope, PII minimization and forbidden cases
+source: 4a43a38a90c4bf0786dcd6dc67f16bc330f848b0
+
+account-detail-race: verify admin permission recheck and manager active direct-report scope recheck before response; run SQLite scope query regression
+source: this-main-commit
+
+account-detail-fixture-fix: rerun manager account detail scope SQL and browser acceptance after fixture correction
+source: this-main-commit
+
+account-detail-fixture-fix-2: rerun full manager account detail API/UI and SQLite scope acceptance after hierarchy fixture correction
+source: this-main-commit
+
+account-detail-ui-scope: Chromium clicks administrator and manager detail buttons, verifies correct scoped API endpoints and visible detail sections
+source: this-main-commit
+
+notification-isolation: member inbox may contain own notifications; validate dynamic API baseline and admin-only notification ID/task isolation, plus unchanged unread counts after forbidden read
+source: this-main-commit
+ci: rerun audited npm lockfile with committed workflow environment fix
+ci: 验收 OriginPolicy no-store 与 8 KiB 边界浏览器矩阵
+ci: 验证跨站 POST PATCH DELETE 与认证请求体边界
+bootstrap: verify first-admin D1 transaction, concurrent initialization winner and rollback
+source: this-main-commit
+ci: 验证账号详情关闭重开时旧请求不能覆盖当前展示
+ci: 验证账号详情关闭重开旧响应隔离及最新前端修复
+admin-detail-race: run SQLite permission-revocation query regression with fresh D1 migrations
+admin-detail-permission: validate response-time global permission recheck against real D1 migrations
+load-smoke: run 100 synthetic users x 4 authenticated read-only APIs against the isolated local D1 Worker and assert per-user Scope isolation
+admin-detail-scope-test-fixture: rerun the corrected administrator detail permission scope regression
+load-smoke-membership-audit: seed the 100 synthetic team memberships with joined_by so migration audit triggers are exercised
+admin-detail-scope: rerun corrected exact team/global scope isolation regression
+ci: 验收 Bootstrap 未授权响应与凭据脱敏边界
+ci: 重跑账号详情旧请求竞态 Playwright smoke 修复
+ci: 修复 ui-smoke 重复执行 100 用户 fixture
+
+lockfile persisted from Worker run 51713682995; rerun npm ci against committed lockfile
+ci: 使用已提交 package-lock.json 复验 npm ci 与完整 Worker
+ci: 验收 Bootstrap HMAC 与可信登录来源 HTTP 边界
+ci: 验收限流 Secret 缺失与过短时 HTTP fail-closed
+ci: 修复限流 Secret smoke 临时文件参数传递并复验auth-http-security-no-store-matrix
+body-limit-8k-boundary-matrix
+ci: native Worker unit tests
+auth-route-wide-dynamic-no-store
+
+account-archive-current-main: rerun formal Worker build, route security smoke, fresh local migrations and all browser/backup checks after the terminal archival API and Session lifetime changes
+account-archive-d1-batch-regression
+session-fixed-30-day-lifecycle
+session-fixed-30-day-grep-regex
+personal-time-sensitive-analytics-sql
+analytics-time-sensitive-sql-ci
+
+session-fixed-30-day-regex: detect expiry assignments in UPDATE SET clauses without matching expiry predicates in WHERE
+source: c9478a9ecb5b92ff1cd301d1a79cb5b95354a34f
+personal-temporal-analytics-api: validate latest main temporal analytics implementation, D1 boundary queries and the complete Worker smoke
+scope-time-analytics-ui: verify team/project temporal endpoints, reports rendering, 7/30/90 selector and authenticated Chromium requests
+source: d59a62f0650a30aab3890cc579b7a6c0b9758e7b
+temporal-csv-current-main: worker wasm/clippy, D1 SQL migrations, SSR/browser smoke; verify UTF-8 BOM, audit and personal/team/project downloads
+source: 1f4dff4eaed1266f41c1e2c12f34bbc006d03e84
+
+ui-smoke-shell-quoting: run Bash syntax, local Wrangler SSR, authenticated temporal JSON/CSV endpoints, BOM/download browser smoke
+source: 61915bbe89c4565a96f1f4e1a188db236cd79665
+
+
+analytics-event-lifecycle-real-api-d1-smoke: exercise real Worker task APIs for first completion, reopen, repeated completion and unblock; assert persisted D1 event rows and final versions
+source: 7e006b1c870de9f3e613c097bf057e8ba5eaa351
+
+
+notification-self-create-regression: verify task.created does not notify its creator while subsequent actor-driven lifecycle events notify the creator
+source: d9d94b5fb990632bbf5d57baac9f58bf49312672
+
+analytics-query-plan: verify SQLite EXPLAIN uses task_events(task_id, created_at) for personal/team/project metrics, trends and blocked interval queries
+source: 5168c46446aa8c073d338f0a67605ac0e2323da9
+
+analytics-risk-distribution: verify due-soon three-day window and overdue aging buckets across personal/team/project JSON, CSV and Chromium report UI
+source: 74221d744461d5458bfb566a75ddc51def74cdb8
+
+analytics-risk-index: run Rustfmt/Core tests/Clippy, D1 migrations, EXPLAIN plan regression, risk bucket SQL and Chromium/CSV report acceptance
+source: 7ac62e8a6920b3369ce24e811c3dcba8a21fc98c
+
+analytics-risk-and-stale: verify due-soon window, overdue aging buckets, seven-day stale tasks, range index migration, SQL EXPLAIN and JSON/CSV/Chromium end-to-end
+source: 1ad6e3b5220e85341fb51761ad75cc553996ff73
+
+analytics-blocked-reasons: verify latest blocker aggregation, missing-reason fallback, Team/Project Scope, task-update index 0025, JSON/CSV and Chromium report tables
+source: 276aacf9b373b618a78a49643ddab3cde203a5d4
+
+analytics-blocked-reasons-final: verify corrected personal/scope query placement, reuse migration 0003 task_updates index, SQLite scope/order/EXPLAIN tests, Worker JSON/CSV/UI
+source: 72b0c8db7275a42fed1b461f69df5bebb2bee3bc
+
+analytics-blocked-reasons-rustfmt: format CSV row capacity initialization and rerun full Worker acceptance
+source: f20611fdc466fa530a89cbd1c2d6aa0fde61616b
+
+analytics-blocked-age: verify current blocked-age buckets, status/event mismatch counter, fixed-clock SQL boundaries, latest-event index, JSON/CSV/20-card Chromium report
+source: 95c72348a7f5bd47f8dc52fabe40822804b9086a
+
+analytics-blocked-age-rustfmt: apply exact rustfmt signature formatting and rerun fixed-clock boundary, Scope, event-pair unit tests plus full Worker smoke
+source: 1fb8b52451295eb900bdd4c3572cfd3d43a6502c
+
+analytics-blocked-age-rustfmt-final: remove extra blank line in analytics_spec.rs and rerun all blocked-age and event-pair tests
+source: 1dba19593768852cb8cdda412ef4198aaa37cc4d
+
+analytics-d1-telemetry: compile and test D1ResultMeta logging for personal/team/project metrics, trends, blocked reasons and blocked events; logs must exclude user/scope identifiers and bound parameters
+source: 23b869f08738fe49d0053515d3e5fd19e1a97b5c
+
+analytics-d1-batch: verify 4 read-only analytics statements are executed in one D1 batch, results remain ordered, per-statement D1ResultMeta is logged, and Workers Logs sampling config is valid
+source: 2e8af82f8017b2f233153c346a2cee600850701c
+
+analytics-real-event-pairing: run Worker Chromium/local-D1 smoke proving a real API task.blocked followed by task.unblocked is persisted in timestamp/id order; assert exact counts and pairing; rerun all Worker checks
+source: f7ff137d4f686c42406bf7ad13c7899e3c32a63f
+
+analytics-real-event-multiple-intervals: verify actual Worker API performs blocked->unblocked->blocked->unblocked, persisted event sequence is exactly alternating by (created_at,id), pair count is 2, final task version/status match
+source: 67483b77889fe8877b0de8f9c220e417738a8cb7
+
+capacity-local-concurrency-profiles: run isolated Wrangler D1 API concurrency at 20/50/100 synthetic users, 4 read-only APIs per user, 3 rounds per profile; report per-endpoint p50/p95/p99/max and total elapsed; keep remote D1/CPU claims explicitly out of local results
+source: a42add30398f7d77d1a49b350b06042d0c5e0bba
+
+analytics-index-seek-query-regression: run full Worker Wasm/Clippy/SSR/Chromium/D1 smoke after rewriting metrics blocked-event and blocked-reason history lookups to per-task indexed seeks
+source: 85c1eee14d7954c5d48f99422e1b913eee858855
+
+analytics-lifecycle-partial-index: verify migration 0025 in fresh local D1, Worker Wasm, SSR/Chromium, analytics API and CSV smoke
+source: bb98ab0f67e69ebce723c4c0e04e67f43422095c
+
+analytics-partial-index-predicate: rerun full D1/Worker SSR and Chromium acceptance after explicit lifecycle event type predicate enables migration 0025 partial index
+
+analytics-blocked-partial-index: verify migration 0026 on fresh local D1 and full Worker analytics API/CSV SSR/Chromium smoke
+source: dd5d2f0e8746311ab62c6a6be261ee8fa41fb3e7
+
+analytics-blocked-index-test-sync: rerun Worker acceptance against the final blocked partial-index EXPLAIN assertions and migration 0026
+
+capacity-temporal-report-load: include authenticated personal 30-day temporal analytics batch (metrics/trends/blocked reasons/blocked events) in 20/50/100-user × 5 read-only API × 3-round load profile
+source: c7328e9971821bac0014c7bc396f80170fe413d9
+
+analytics-blocked-interval-sql-aggregation: verify D1 aggregate DTO parsing, malformed event fail-closed behavior, Wasm build, local D1, SSR/Chromium and analytics API/CSV smoke
+source: a8cc0059817dffb6b06c958eb3932c6fbac45ce6
+
+analytics-blocked-interval-rustfmt: rerun Worker build and analytics smoke after rustfmt import correction
+source: b0689ad01690e3a6a253d0a7df4869117eef4de3
+
+capacity-read-write-mixed-load: run 20/50/100 synthetic users concurrently against five read APIs plus optimistic-lock task progress writes; report per-route p50/p95/p99/max and verify versions
+source: 15739ffdc16b6d786ccbdd2bd0e7d3c48a219f4d
+
+analytics-blocked-ordered-index-scan: rerun Worker D1/SSR/Chromium and authenticated mixed read/write load after removing blocked-event temp sorting
+source: this-main-commit
+
+analytics-blocked-ordered-index-scan-worker-final: validate corrected ordered-index blocked interval aggregate and full three-scale / Worker smoke
+source: 88670f0811cbfa4becdaccca06a8b7061b74efb3
+
+analytics-blocked-window-first-event-seek-worker: optimize prior-open interval boundary via per-task indexed first-event seek; rerun three-scale SQL and complete Worker D1/SSR/mixed-load acceptance
+source: 08862981bee6c4e8af3ef6d7a359ac887bc14eef
+
+analytics-blocked-visible-task-range-seek-worker: verify blocked events are range-seeked per visible task with no full-index scan; rerun all Core/Worker checks
+source: 3b46d1019fe63378fc99ce7e963e087516bd9560
+
+analytics-blocked-direct-window-index-stream-worker: verify direct windowed event scan preserves visible-task index range order without temp B-tree; rerun benchmark and Worker mixed load
+source: 254f0ec90de50ac615eff254c049dd8fb1555073
+
+analytics-blocked-visible-scope-only-worker: assert blocked-event range seeks are scoped by visible task ID and no global blocked-index scan is used
+source: 14f8349d802676b36c275625e8ec97dac2cd3841
+
+analytics-blocked-interval-projection-worker: validate migration 0027 historical backfill guard, trigger-maintained blocked intervals, overlap-only personal/team/project queries and three-scale selective-scope benchmark; run full Worker D1/SSR/mixed-load smoke
+source: c52e013345a86973d12e82bf24dbbe702be184c6
+
+analytics-blocked-interval-projection-sql-fix-worker: rerun SQL query tests, projection backfill/transition trigger regression, benchmark and full Worker acceptance after CTE syntax correction
+source: 57523a7328691199833e7b7e6611816ed00650f1
+
+
+blocked-interval-projection-0027: validate Worker D1 routes and local smoke after interval projection migration
+source: 2026-12-26
+
+
+blocked-interval-query-plan: validate Worker analytics reads from task_blocked_intervals projection after migration 0027
+source: 2026-12-26
+
+
+worker-load-failure-diagnostics: preserve all concurrent responses and error bodies before stopping Wrangler after a mixed-load failure
+source: 2026-12-26
+
+
+task-query-d1-observability: log task-list query and progress-write batch D1 duration/rows_read/rows_written without identifiers
+source: 2026-12-26
+
+
+task-list-active-order-index: validate migration 0028 in Worker Wasm/D1/SSR/API smoke
+source: 2026-12-26
+
+
+worker-d1-meta-summary: surface task-list and progress-write D1 duration/rows_read/rows_written percentiles from the isolated Wrangler load run
+source: 2026-12-26
+2026-12-26 session-load-per-user-sequential
+2026-12-26 account-archive-chromium-e2e
+2026-12-26 account-archive-pre-state
+2026-12-26 account-archive-replay-authenticated
+2026-12-26 KDF-gated account creation HTTP fail-closed and no-partial-write regression
+2026-12-26 password reset/change KDF fail-closed and credential state immutability regression
+2026-12-26 capture and aggregate D1 analytics query execution metadata in Worker smoke
+2026-12-26 accept underscore query keys in D1 analytics metadata summarizer and clean temp file
+2026-12-26 Chromium 验证统计窗口 7/30/90 与日/周/月筛选参数及 UI 刷新
+2026-12-26 Chromium 验证个人/团队/项目统计窗口与日周月粒度同步联动
+2026-12-26 Chromium 验证无 Team/Project Scope 用户的统计空状态与请求隔离
+2026-12-26 验证无 Scope 用户直接请求团队/项目统计 JSON 与 CSV 均返回 403
+2026-12-26 D1 断言无权限团队/项目 CSV 请求不会写入导出审计
+2026-12-26 Chromium 故障注入验证单个统计维度失败时保留其他成功数据
+2026-12-26 校准统计故障注入路由清理后执行最终 Chromium Worker 验收
+2026-12-26 验收统计双向部分失败修复与项目异常空数据 UI 回归
+2026-12-26 修正项目进度空状态 Chromium 注入字段，按 API 顶层 summary 契约重新验收
+2026-12-26 管理员账号创建 KDF fail-closed Chromium UI 与无半成品账号验收
+2026-12-26 复验管理员 KDF fail-closed 浏览器提示渲染等待断言稳定化
+
+2026-12-26 D1 restore integrity: run SQLite integrity_check and foreign_key_check on source and restored local stores before snapshot equality
+source: c38125144773aa347f7838968f76919e2b06836a
+
+2026-12-26 D1 restore integrity-v2: run Python sqlite3 read-only PRAGMA integrity_check and foreign_key_check against Wrangler local D1 SQLite files; avoid D1 SQL API empty PRAGMA result sets
+source: 7dbf0a8540f9a550c4007a50eeb45c2f733814cc
+
+analytics-csv-json-summary-consistency: compare personal/team/project time analytics CSV summary rows against the same-scope JSON summary fields in Chromium Worker smoke
+source: ecd2680a5f0358d7119dba2b17baa9c8cf3f8964
+
+analytics-csv-json-summary-precision: rerun the full Worker/Chromium acceptance on current main after tightening CSV percentage comparison to two-decimal tolerance
+source: 24364de10b65b0beb7727a46523a2cc24b452574
+
+login-rate-limit-d1-batch-failure-injection: exercise local Worker HTTP login against injected D1 cleanup and source-reservation trigger failures; assert fail-closed response and unchanged bucket snapshot
+source: 14a5301c9b8ccce85f1f3fdb6c39acc0fe6da051
+
+admin-setup-anonymous-page-security: include /setup in anonymous dynamic-page smoke; assert no-store security headers, no Session Cookie and no synthetic secret reflection
+source: ccbc5427ec3ae82f893b8f8f61f72302f56f9bcb
+
+admin-account-form-role-team-required: Playwright verifies member may omit team, team roles require team, and reset restores the default member/non-required state after KDF fail-closed response
+source: d5d2cc0fecf75029ab5249b20e2f2ba517767d33
+
+admin-account-form-all-team-roles-required: extend Playwright matrix to team_leader, team_supervisor and team_manager; each must require team, member remains optional, reset restores member default
+source: 77c54eeb294d46bae432f6cc3c6b560c6f9f9419
+
+originless-auth-rbac-kdf-boundary: local Wrangler HTTP smoke sends no-Origin/no-Fetch-Metadata account-create requests as anonymous, member and system_admin; expect 401/403/503 respectively, no Cookie or credential output, and no D1 account row
+source: dda803632c764ac95576d7e022eb6822bbb9aaa6
+
+originless-auth-rbac-kdf-boundary-token-format-fix: match the existing padded base64url synthetic Session format before exercising no-Origin anonymous/member/admin requests
+source: 3acfc9ea2e6bd6095aad549b02a790942f605897
+
+no-store-auth-page-matrix: extend anonymous dynamic-page security smoke to /, /login, /change-password and /work-logs; assert no-store, all security headers, no Cookie and no secret reflection
+source: 500a9168ad72342af65ad9d81721d672e712477e
+
+restore-business-invariants: validate task/team/project scope, assignee and author memberships, event/notification linkage, Session auth_version, manager history and task progress consistency on both source and restored D1 files
+source: this-main-commit
+
+docs-static-check: validate core manual/spec links and fenced Markdown code blocks
+source: this-main-commit
+
+session-cookie-cleanup: verify Topcoat start/stop removes an unpersisted Session cookie before response headers are emitted
+source: this-main-commit
+
+session-cookie-cleanup-lock: rerun locked Worker Wasm build and native tests after dev-dependency lock correction
+source: this-main-commit
+
+real-data-recalculation-doc: validate the new anonymized analytics data and independent recalculation protocol
+source: this-main-commit
+
+manager-account-creation-docs: validate admin guide and FAQ hierarchy/account creation instructions
+source: this-main-commit
+
+organization-resource-lifecycle-browser-e2e: exercise Team/Project create, archive, restore and membership revocation in Chromium
+source: this-main-commit
+
+organization-resource-lifecycle-member-id-assertions: use the actual OrganizationMemberView id field in Chromium checks
+source: this-main-commit
+
+organization-resource-lifecycle-select-wait: wait for dynamic manager/leader options through selectOption
+source: this-main-commit
+
+organization-resource-lifecycle-post-restore-init-wait: await project resource permissions before asserting manager archived filter
+source: this-main-commit
+
+organization-resource-lifecycle-edit-and-scope-isolation: cover Team/Project PATCH UI and explicitly select membership test Team Scope
+source: this-main-commit
+
+membership-browser-smoke-explicit-scopes: select intended Team/Project after every reload when manager has multiple Teams
+source: this-main-commit
+
+m5-documentation-lifecycle-evidence: validate current admin/employee/incident/pilot documentation against the latest Team/Project Chromium acceptance run #51987697197
+source: this-main-commit
+
+m5-manual-baseline-and-session-gate-audit: validate refreshed admin/employee/incident manuals, pilot plan, auth acceptance backlog and current session-cookie KDF boundary
+source: this-main-commit
+
+product-master-plan-current-evidence: verify the refreshed master-plan evidence, M5 status and authentication backlog boundary against current main
+source: this-main-commit
+
+m5-route-contract-review: verify documented employee/admin page paths and organization/notification/analytics API routes against current Worker declarations
+source: this-main-commit
+
+final-m5-documentation-audit: verify the final main HEAD f63110095014fbc9f25f3d13dc70db51ea4c8061 including refreshed README, current 40-document/62-link baseline, admin/employee/runbook/pilot guides, execution plan and blocker ledger
+source: this-main-commit
