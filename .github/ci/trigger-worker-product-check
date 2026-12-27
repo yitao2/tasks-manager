@@ -309,3 +309,6 @@ source: this-main-commit
 
 task-lifecycle-browser-e2e: exercise manager assignment, employee progress/block/unblock/review, manager approval/reopen and persisted task history in local Chromium
 source: this-main-commit
+
+2026-12-27 task-lifecycle-browser-e2e-final: validate the new Playwright task lifecycle journey on the latest main SHA; check Node syntax, assigned-task UI, progress/block/unblock/review, manager approval/reopen and persisted history
+source: this-main-commit
