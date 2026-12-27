@@ -339,11 +339,29 @@ statements.push(
     "(" + notificationFixtureId + ", " + notificationFixtureId + ", " + actors[1].id + ", 'task.progress_updated', 'progress', '0', '25', '通知浏览器测试进度', " + (notificationFixtureAt + 1) + "), " +
     "(" + (notificationFixtureId + 1) + ", " + notificationFixtureId + ", " + actors[1].id + ", 'task.blocked', 'status', 'in_progress', 'blocked', '通知浏览器测试阻塞', " + (notificationFixtureAt + 2) + ")",
 );
-// 任务生命周期浏览器 E2E：成员具备 team-scope 的读取、自主创建和本人进度更新权限。
+// 任务生命周期浏览器 E2E 使用独立成员，避免污染本人进展记录页面的专用 fixture。
+const taskLifecycleActor = {
+  id: 940000008,
+  username: "smoke-task-lifecycle-member",
+};
 statements.push(
-  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
-    browserMemberActor.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + (notificationFixtureAt + 3) + ")",
+  "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
+    taskLifecycleActor.id + ", '" + taskLifecycleActor.username + "', '" + taskLifecycleActor.username +
+    "', '任务生命周期浏览器验收成员', 'local-smoke-only-not-a-password-hash', 'active', 0, 0, " +
+    notificationFixtureAt + ", " + notificationFixtureAt + ")",
+  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES " +
+    "(" + taskLifecycleActor.id + ", 2, 'global', NULL, " + actors[0].id + ", " + (notificationFixtureAt + 3) + "), " +
+    "(" + taskLifecycleActor.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + (notificationFixtureAt + 3) + ")",
+  "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (" +
+    notificationFixtureId + ", " + taskLifecycleActor.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
 );
+const taskLifecycleSession = tokenFor(0x4c);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    taskLifecycleActor.id + ", X'" + taskLifecycleSession.tokenHash + "', 0, " +
+    (now + 3600000) + ", " + now + ")",
+);
+fs.writeFileSync(path.join(stateDir, "smoke-task-lifecycle-member.token"), taskLifecycleSession.token);
 fs.writeFileSync(path.join(stateDir, "session-fixtures.sql"), statements.join(";\n") + ";\n");
 NODE
 npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/session-fixtures.sql" --yes
@@ -2024,7 +2042,8 @@ if [[ "$denied_scope_export_audits" != "0" ]]; then
   echo "Denied team/project CSV requests must not create audit.exported records." >&2
   exit 1
 fi
-node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "910000101" "940000004"
+task_lifecycle_member_token="$(cat "$state_dir/smoke-task-lifecycle-member.token")"
+node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$task_lifecycle_member_token" "910000101" "940000008"
 node "$(dirname "$0")/organization-resource-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_membership_manager_token" "930000005"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
 # 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。
