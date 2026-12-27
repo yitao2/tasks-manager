@@ -238,6 +238,68 @@ try {
   assert.ok(notificationStates.length >= 2 && notificationStates.every((state) => state === "已读"),
     "批量已读后当前通知列表中的状态必须全部更新");
 
+  // 普通成员再通过同一 UI 自主创建无需验收的任务，并验证创建者本人不会收到 task.created 通知。
+  const memberHome = await memberPage.goto(new URL("/my-tasks", baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(memberHome?.status(), 200, "普通成员我的任务页面必须正常返回");
+  const selfCreateForm = memberPage.locator(".task-create-panel form");
+  await selfCreateForm.waitFor({ state: "visible" });
+  const selfTeamSelect = selfCreateForm.locator('select[name="team_id"]');
+  await selfTeamSelect.locator(`option[value="${teamId}"]`).waitFor({ state: "attached" });
+  await selfTeamSelect.selectOption(String(teamId));
+  const selfAssigneeSelect = selfCreateForm.locator('select[name="assignee_id"]');
+  await selfAssigneeSelect.waitFor({ state: "visible" });
+  assert.equal(await selfAssigneeSelect.inputValue(), "", "自主创建默认负责人必须是本人，不应伪装成管理者分配");
+  const selfTaskTitle = `M5 员工自主创建 ${Date.now()}`;
+  await selfCreateForm.locator('input[name="title"]').fill(selfTaskTitle);
+  await selfCreateForm.locator('textarea[name="description"]').fill("仅用于本地合成 Session 的员工自主创建验收。");
+  const selfCreateResponsePromise = memberPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/tasks"
+    && response.request().method() === "POST",
+  );
+  await selfCreateForm.getByRole("button", { name: "创建任务" }).click();
+  const selfCreateResponse = await selfCreateResponsePromise;
+  assert.equal(selfCreateResponse.status(), 201, "普通成员自主创建任务必须返回 201");
+  const selfCreateBody = await selfCreateResponse.json();
+  assert.equal(selfCreateBody.task?.source, "self_created");
+  assert.equal(Number(selfCreateBody.task?.assignee_id), assigneeId);
+  const selfTaskId = Number(selfCreateBody.task?.id);
+  assert.ok(Number.isSafeInteger(selfTaskId) && selfTaskId > 0);
+
+  const selfTaskDetailPromise = memberPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/tasks/${selfTaskId}`
+    && response.request().method() === "GET",
+  );
+  const selfTaskPage = await memberPage.goto(new URL(`/tasks/${selfTaskId}`, baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(selfTaskPage?.status(), 200);
+  const selfTaskDetail = await selfTaskDetailPromise;
+  const selfTaskBody = await selfTaskDetail.json();
+  assert.equal(selfTaskBody.task?.source, "self_created");
+  assert.equal(selfTaskBody.task?.requires_review, false, "员工自主创建任务默认不要求验收");
+  await submitStatus(memberPage, "in_progress", "进行中");
+  await submitProgress(memberPage, 100, "自主创建任务已完成。", "", "等待个人复核");
+  await submitStatus(memberPage, "done", "已完成");
+
+  const selfNotificationListPromise = memberPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/notifications"
+    && response.request().method() === "GET",
+  );
+  await memberPage.goto(new URL("/notifications", baseUrl).href, { waitUntil: "domcontentloaded" });
+  const selfNotificationList = await selfNotificationListPromise;
+  assert.equal(selfNotificationList.status(), 200);
+  await memberPage.waitForFunction(
+    () => /\\d+/.test(document.querySelector("#notification-unread-count")?.textContent ?? ""),
+  );
+  assert.equal(
+    await memberPage.locator(`#notification-list a.notification-task[href="/tasks/${selfTaskId}"]`).count(),
+    0,
+    "自主创建者本人不应收到 task.created 通知",
+  );
+  assert.equal(await memberPage.locator("#notification-unread-count").innerText(), "未读数量：0");
+
   await adminContext.close();
   await memberContext.close();
   console.log("Playwright task lifecycle UI smoke passed: manager assignment, member progress/block/unblock/review, admin approval/reopen, and persisted event/update history.");
