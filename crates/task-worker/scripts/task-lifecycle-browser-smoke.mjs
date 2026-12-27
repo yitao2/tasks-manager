@@ -203,7 +203,7 @@ try {
   const unreadLabel = memberPage.locator("#notification-unread-count");
   await unreadLabel.waitFor({ state: "visible" });
   await memberPage.waitForFunction(
-    () => /\\d+/.test(document.querySelector("#notification-unread-count")?.textContent ?? ""),
+    () => /\d+/.test(document.querySelector("#notification-unread-count")?.textContent ?? ""),
   );
   const unreadBeforeText = await unreadLabel.innerText();
   const unreadBefore = Number(unreadBeforeText.match(/\d+/)?.[0]);
