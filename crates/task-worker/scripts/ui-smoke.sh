@@ -855,6 +855,22 @@ assert.equal(body.user.id, 910000002);
 assert.equal(body.user.username, "smoke-member");
 NODE
 
+# 在请求前验证合成成员的身份、团队成员关系和 task:create Scope 授权，避免夹具错误伪装成 API 回归。
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT json_object('actor_active', EXISTS(SELECT 1 FROM users WHERE id = 940000004 AND status = 'active'), 'team_active', EXISTS(SELECT 1 FROM teams WHERE id = 910000101 AND status = 'active'), 'team_member', EXISTS(SELECT 1 FROM team_members WHERE team_id = 910000101 AND user_id = 940000004 AND status = 'active'), 'task_create_grant', EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = 940000004 AND ur.scope_type = 'team' AND ur.scope_id = 910000101 AND ur.revoked_at IS NULL AND p.permission_key = 'task:create')) AS fixture" --json > "$state_dir/task-create-fixture.json"
+node --input-type=commonjs - "$state_dir/task-create-fixture.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const batches = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const rows = (Array.isArray(batches) ? batches : [batches]).flatMap((batch) => batch.results ?? []);
+const fixture = JSON.parse(rows[0]?.fixture ?? "null");
+assert.deepEqual(fixture, {
+  actor_active: 1,
+  team_active: 1,
+  team_member: 1,
+  task_create_grant: 1,
+}, "self-create E2E fixture must provide an active team member with task:create");
+NODE
 # 真实验证任务创建 API 的员工自主创建、管理员分配和 RBAC 拒绝路径。
 browser_member_session_token="$(cat "$state_dir/smoke-browser-member.token")"
 self_task_title="smoke-self-created-task"
