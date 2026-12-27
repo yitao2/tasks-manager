@@ -189,7 +189,7 @@ statements.push(
   "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
     archiveTarget.id + ", " + quote(archiveTarget.username) + ", " + quote(archiveTarget.username) + ", " +
     quote("终态归档验收账号") +
-    ", 'local-smoke-only-not-a-password-hash', 'disabled', 0, 0, " + now + ", " + now + ")",
+    ", 'local-smoke-only-not-a-password-hash', 'active', 0, 0, " + now + ", " + now + ")",
   "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
     archiveTarget.id + ", 2, 'global', NULL, " + actors[0].id + ", " + now + ")",
 );
@@ -241,7 +241,55 @@ statements.push(
   "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
     browserMemberActor.id + ", X'" + browserMemberSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
 );
+
 fs.writeFileSync(path.join(stateDir, "smoke-browser-member.token"), browserMemberSession.token);
+
+// 账号生命周期回归使用两组独立 Team/Project Scope；目标账号与代理人均为有效成员。
+function seedAccountLifecycleScope(targetId, teamId, projectId, teamKey, projectKey) {
+  const peerId = browserMemberActor.id;
+  statements.push(
+    "INSERT INTO teams (id, team_key, name, status, created_by, created_at, updated_at) VALUES (" +
+      teamId + ", " + quote(teamKey) + ", " + quote(teamKey) + ", 'active', " + actors[0].id + ", " + now + ", " + now + ")",
+    "INSERT INTO projects (id, team_id, project_key, name, status, created_by, created_at, updated_at) VALUES (" +
+      projectId + ", " + teamId + ", " + quote(projectKey) + ", " + quote(projectKey) + ", 'active', " + actors[0].id + ", " + now + ", " + now + ")",
+    "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES " +
+      "(" + teamId + ", " + targetId + ", 'active', " + now + ", " + actors[0].id + "), " +
+      "(" + teamId + ", " + peerId + ", 'active', " + now + ", " + actors[0].id + ")",
+    "INSERT INTO project_members (project_id, user_id, status, joined_at, joined_by) VALUES " +
+      "(" + projectId + ", " + targetId + ", 'active', " + now + ", " + actors[0].id + "), " +
+      "(" + projectId + ", " + peerId + ", 'active', " + now + ", " + actors[0].id + ")",
+    "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES " +
+      "(" + targetId + ", 7, 'team', " + teamId + ", " + actors[0].id + ", " + now + "), " +
+      "(" + peerId + ", 7, 'team', " + teamId + ", " + actors[0].id + ", " + now + "), " +
+      "(" + targetId + ", 5, 'project', " + projectId + ", " + actors[0].id + ", " + now + "), " +
+      "(" + peerId + ", 5, 'project', " + projectId + ", " + actors[0].id + ", " + now + ")",
+    "INSERT INTO permission_delegations (delegator_id, delegatee_id, scope_type, scope_id, permission_id, starts_at, expires_at, created_by, created_at) " +
+      "SELECT " + targetId + ", " + peerId + ", 'team', " + teamId + ", id, " + now + ", " + (now + 3600000) + ", " + targetId + ", " + now +
+      " FROM permissions WHERE permission_key = 'task:manage'",
+    "INSERT INTO permission_delegations (delegator_id, delegatee_id, scope_type, scope_id, permission_id, starts_at, expires_at, created_by, created_at) " +
+      "SELECT " + peerId + ", " + targetId + ", 'team', " + teamId + ", id, " + now + ", " + (now + 3600000) + ", " + peerId + ", " + now +
+      " FROM permissions WHERE permission_key = 'task:manage'",
+    "INSERT INTO permission_delegations (delegator_id, delegatee_id, scope_type, scope_id, permission_id, starts_at, expires_at, created_by, created_at) " +
+      "SELECT " + targetId + ", " + peerId + ", 'project', " + projectId + ", id, " + now + ", " + (now + 3600000) + ", " + targetId + ", " + now +
+      " FROM permissions WHERE permission_key = 'task:assign:project'",
+    "INSERT INTO permission_delegations (delegator_id, delegatee_id, scope_type, scope_id, permission_id, starts_at, expires_at, created_by, created_at) " +
+      "SELECT " + peerId + ", " + targetId + ", 'project', " + projectId + ", id, " + now + ", " + (now + 3600000) + ", " + peerId + ", " + now +
+      " FROM permissions WHERE permission_key = 'task:assign:project'",
+    "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) " +
+      "SELECT id, delegator_id, delegator_id, delegatee_id, 'delegation.created', " + now + ", '{}' FROM permission_delegations " +
+      "WHERE scope_id IN (" + teamId + ", " + projectId + ") AND created_at = " + now,
+  );
+}
+seedAccountLifecycleScope(910000002, 950000101, 950000102, "account-disable-team", "account-disable-project");
+seedAccountLifecycleScope(910000005, 950000103, 950000104, "account-archive-team", "account-archive-project");
+statements.push(
+  "INSERT INTO tasks (id, task_no, title, description, team_id, project_id, creator_id, assignee_id, source, status, priority, progress, version, created_at, updated_at) VALUES " +
+    "(950000105, 'ACCOUNT-ARCHIVE-HISTORY', '归档历史保留任务', '账号归档后仍须保留任务和事件。', 950000103, 950000104, " +
+    actors[0].id + ", 910000005, 'manager_assigned', 'in_progress', 'normal', 50, 1, " + now + ", " + now + ")",
+  "INSERT INTO task_events (task_id, actor_id, event_type, field_name, old_value, new_value, reason, created_at) VALUES " +
+    "(950000105, 910000005, 'task.progress_updated', 'progress', '0', '50', '归档历史保留验证', " + now + ")",
+  "UPDATE users SET status = 'disabled' WHERE id = 910000005",
+);
 
 // 本人进度记录页面使用独立员工 Session、团队 Scope 和两种不同作者的合成记录。
 const workLogsTeamId = 910000206;
@@ -1662,7 +1710,7 @@ fi
 ! grep -Fq "smoke-member" "$state_dir/revoked-member-session.json"
 
 disabled_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions FROM users WHERE id = 910000002" --json | \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM user_roles ur WHERE ur.user_id=910000002 AND ur.scope_type IN ('team','project') AND ur.revoked_at IS NULL AND (ur.scope_type='team' AND EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id=tm.team_id WHERE tm.team_id=ur.scope_id AND tm.user_id=ur.user_id AND tm.status='active' AND t.status='active') OR ur.scope_type='project' AND EXISTS (SELECT 1 FROM project_members pm JOIN projects p ON p.id=pm.project_id WHERE pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' AND p.status='active'))) AS active_scope_roles, (SELECT COUNT(*) FROM permission_delegations d JOIN users dg ON dg.id=d.delegator_id AND dg.status='active' JOIN users de ON de.id=d.delegatee_id AND de.status='active' WHERE (d.delegator_id=910000002 OR d.delegatee_id=910000002) AND d.revoked_at IS NULL AND d.starts_at <= $(date +%s%3N) AND d.expires_at > $(date +%s%3N)) AS effective_delegations, (SELECT COUNT(*) FROM team_members WHERE user_id=910000002 AND status='active') + (SELECT COUNT(*) FROM project_members WHERE user_id=910000002 AND status='active') AS active_memberships, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000002 OR delegatee_id=910000002) AND revoked_at IS NULL) AS unrevoked_delegations FROM users WHERE id = 910000002" --json | \
   node -e '
     let input = "";
     process.stdin.on("data", (chunk) => input += chunk);
@@ -1676,7 +1724,7 @@ disabled_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir
 node --input-type=commonjs - "$disabled_snapshot" <<'NODE'
 const assert = require("node:assert/strict");
 const snapshot = JSON.parse(process.argv[2]);
-assert.deepEqual(snapshot, { status: "disabled", auth_version: 1, active_sessions: 0 });
+assert.deepEqual(snapshot, { status: "disabled", auth_version: 1, active_sessions: 0, active_scope_roles: 0, effective_delegations: 0, active_memberships: 2, unrevoked_delegations: 4 });
 NODE
 
 admin_enable_status="$(curl --silent --output "$state_dir/admin-enable.json" --write-out "%{http_code}" \
@@ -1701,7 +1749,7 @@ assert.equal(Object.hasOwn(body, "auth_version"), false);
 NODE
 
 enabled_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions FROM users WHERE id = 910000002" --json | \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM user_roles ur WHERE ur.user_id=910000002 AND ur.scope_type IN ('team','project') AND ur.revoked_at IS NULL AND (ur.scope_type='team' AND EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id=tm.team_id WHERE tm.team_id=ur.scope_id AND tm.user_id=ur.user_id AND tm.status='active' AND t.status='active') OR ur.scope_type='project' AND EXISTS (SELECT 1 FROM project_members pm JOIN projects p ON p.id=pm.project_id WHERE pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' AND p.status='active'))) AS active_scope_roles, (SELECT COUNT(*) FROM permission_delegations d JOIN users dg ON dg.id=d.delegator_id AND dg.status='active' JOIN users de ON de.id=d.delegatee_id AND de.status='active' WHERE (d.delegator_id=910000002 OR d.delegatee_id=910000002) AND d.revoked_at IS NULL AND d.starts_at <= $(date +%s%3N) AND d.expires_at > $(date +%s%3N)) AS effective_delegations, (SELECT COUNT(*) FROM team_members WHERE user_id=910000002 AND status='active') + (SELECT COUNT(*) FROM project_members WHERE user_id=910000002 AND status='active') AS active_memberships, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000002 OR delegatee_id=910000002) AND revoked_at IS NULL) AS unrevoked_delegations FROM users WHERE id = 910000002" --json | \
   node -e '
     let input = "";
     process.stdin.on("data", (chunk) => input += chunk);
@@ -1715,7 +1763,7 @@ enabled_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir"
 node --input-type=commonjs - "$enabled_snapshot" <<'NODE'
 const assert = require("node:assert/strict");
 const snapshot = JSON.parse(process.argv[2]);
-assert.deepEqual(snapshot, { status: "active", auth_version: 2, active_sessions: 0 });
+assert.deepEqual(snapshot, { status: "active", auth_version: 2, active_sessions: 0, active_scope_roles: 2, effective_delegations: 4, active_memberships: 2, unrevoked_delegations: 4 });
 NODE
 
 still_revoked_session_status="$(curl --silent --output "$state_dir/still-revoked-member-session.json" --write-out "%{http_code}" \
@@ -2063,7 +2111,7 @@ node --check "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs"
 node --check "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 archive_pre_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action = 'account.archived' AND target_id = 910000005) AS archive_audits FROM users WHERE id = 910000005" --json | \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id=910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action='account.archived' AND target_id=910000005) AS archive_audits, (SELECT COUNT(*) FROM team_members WHERE user_id=910000005 AND status='active') + (SELECT COUNT(*) FROM project_members WHERE user_id=910000005 AND status='active') AS active_memberships, (SELECT COUNT(*) FROM user_roles WHERE user_id=910000005 AND scope_type IN ('team','project') AND revoked_at IS NULL) AS active_scope_roles, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NULL) AS active_delegations, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NOT NULL) AS revoked_delegations, (SELECT COUNT(*) FROM permission_delegation_events WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND event_type='delegation.revoked') AS revocation_events, (SELECT COUNT(*) FROM tasks WHERE id=950000105) AS preserved_tasks, (SELECT COUNT(*) FROM task_events WHERE task_id=950000105) AS preserved_task_events FROM users WHERE id=910000005" --json | \
   node -e '
     let input = "";
     process.stdin.on("data", (chunk) => input += chunk);
@@ -2156,6 +2204,13 @@ assert.deepEqual(snapshot, {
   auth_version: 1,
   active_sessions: 0,
   archive_audits: 1,
+  active_memberships: 0,
+  active_scope_roles: 0,
+  active_delegations: 0,
+  revoked_delegations: 4,
+  revocation_events: 4,
+  preserved_tasks: 1,
+  preserved_task_events: 1,
 });
 NODE
 
