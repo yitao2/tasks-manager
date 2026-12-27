@@ -311,3 +311,30 @@
 - 新增统计 API 窗口解析器 Rust 单测，覆盖默认 30 天、快捷 7/30/90 天、自定义 365/366 天、部分/混合参数和非法日期。
 - Product Core #52109823653、Product Worker #52109826059、Auth Benchmark POC #52109828206 对代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 并行执行并全部 success。
 - BLK-016 的决策、实现和自动化验收均关闭；真实匿名样本人工复算与远程 D1 容量不由合成测试替代。
+
+
+## 2026-12-27 并行复核增量：代理授权错误分类与 M5 覆盖边界
+
+### 代理授权重叠冲突错误分类
+
+- 复核文件：`crates/task-worker/src/delegation_repository.rs`、`crates/identity-application/src/delegation_management.rs`、`crates/task-worker/Cargo.toml`。
+- 当前仓储将 `db.batch(vec![insert, event]).await` 的执行错误统一映射为 `DelegationRepositoryError::Unavailable`；应用层将其映射为 `StorageUnavailable`。因此 migration 的重叠窗口约束可以阻止写入，但 API 可能把业务冲突返回为 503，而不是 409。
+- Batch 中的 INSERT 与审计 INSERT 仍然保持同一原子批次；不能通过先插入、捕获冲突后另行写审计的方式修复，也不能将所有 D1/SQLite constraint 错误统统映射为 Conflict。
+- 当前 `worker` 依赖固定为 `=0.8.7`。已确认 Cloudflare D1 Batch 在任一 statement 失败时整体回滚；Cloudflare 的 D1 错误包装会携带底层错误信息。仍需在精确的 workers-rs 0.8.7 API 与本地 Worker Runtime 中确认可稳定读取的错误字段/文本，再实现只匹配重叠窗口专用 marker 的分类。
+- **本轮未修改 Rust 代码**：尚未取得可执行的本地 Cargo/rustfmt 验收环境，也未完成 0.8.7 错误载荷的运行时复现；不得提交未经 rustfmt 和测试的 Rust 修改。
+- 下一步实现/验收条件：① 精确确认 0.8.7 的 D1 错误读取 API；② local D1 复现 migration marker 的真实错误载荷；③ 只将该 marker 映射为 409 `delegation_conflict`，普通 D1 故障仍为 503；④ 顺序重复与并发重叠均断言 HTTP 409、无新增授权行、无 `delegation.created` 事件；⑤ 普通 D1 故障注入断言 503 且 batch 无部分提交。
+
+### M5 与认证验收状态再核对
+
+- Session 签发失败 Cookie 清理已由 Product Worker #52032040106 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完成隔离 Worker Runtime HTTP 验收：Session INSERT 与创建审计 INSERT 两种 Batch 失败均为 503、无 Session/审计残留、无未持久化 Token Cookie；默认 Worker 测试路由为 404。此项不再列为待实现。
+- 角色授予自动化已由 #52108002406 覆盖主管/组长独立 Session 的直属下一层成功、越级/非直属 D1 Guard 拒绝和无权角色拒绝；多层任务分配另由 #52116003141 覆盖管理员、经理、主管、组长。M5-ORG-003、M5-TASK-002 的人工状态仍为待执行。
+- 认证 backlog 中的 KDF fail-closed HTTP、no-store、账号创建无半成品、管理员重置/首次改密拒绝路径有自动化证据；真实 KDF 选型/Workers Free 资源测量、真实凭据签发、真实登录与首次改密成功路径仍受 BLK-001/013 阻塞，不得以拒绝路径测试替代成功路径验收。
+- M5 隔离矩阵的可执行人工用例仍待逐角色执行；真实员工 UAT、真实匿名业务样本双人复算、生产事故/灾备演练仍为授权阻塞。自动化证据不改变人工状态。
+
+### 并行执行队列
+
+1. 继续确认 worker 0.8.7 D1 错误载荷并准备精确 marker 分类修复；只有在本地 Rust 格式化与测试可执行时才修改/提交 Rust。
+2. 并行复核代理授权创建/撤销的跨 Scope、失效成员、委派人原权限撤销、代理人禁用/归档和时间边界正反向测试是否均有独立证据。
+3. 继续逐条检查 M5 剩余手工演练步骤与 UI/API 的实际错误路径，保持自动化/静态审查/人工状态分栏。
+4. 整理匿名统计样本字段映射、脱敏校验和双人复算操作记录模板；未获批准样本前不读取生产数据。
+5. 保持 KDF、远程 D1、生产灾备、部署和访问开放等授权门禁关闭；不因这些门禁暂停本地工作。
