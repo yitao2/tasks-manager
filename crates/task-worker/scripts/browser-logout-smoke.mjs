@@ -1749,6 +1749,56 @@ try {
       hasText: "task.reopened",
     }).waitFor({ state: "visible" });
 
+    // 管理员已完成并重开任务后，成员详情仍持有旧 version；验证 409 提示与显式刷新恢复。
+    const staleProgressForm = taskMemberPage.locator("#task-progress-form");
+    const staleProgressRequestPromise = taskMemberPage.waitForRequest((request) =>
+      new URL(request.url()).pathname === "/api/tasks/progress"
+      && request.method() === "POST"
+    );
+    const [staleProgressResponse] = await Promise.all([
+      taskMemberPage.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/api/tasks/progress"
+        && response.request().method() === "POST"
+      ),
+      (async () => {
+        await staleProgressForm.locator('input[name="progress"]').fill("100");
+        await staleProgressForm.locator('textarea[name="content"]').fill("Browser Smoke 旧版本冲突提交。");
+        await staleProgressForm.locator('button[type="submit"]').click();
+      })(),
+    ]);
+    const staleProgressRequest = await staleProgressRequestPromise;
+    assert.equal(
+      staleProgressRequest.postDataJSON().expected_version,
+      reviewTask.version,
+      "成员页面必须提交其最后读取的旧任务版本",
+    );
+    assert.ok(
+      reopenedTask.version > reviewTask.version,
+      "管理员完成并重开任务后，服务端任务版本必须高于成员页面快照",
+    );
+    assert.equal(staleProgressResponse.status(), 409,
+      "旧 expected_version 的成员进度提交必须返回 HTTP 409");
+    const staleProgressBody = await staleProgressResponse.json();
+    assert.equal(staleProgressBody.error, "task_conflict");
+    await staleProgressForm.locator(".dashboard-message").filter({
+      hasText: "任务已被其他操作更新，请刷新页面后重新提交。",
+    }).waitFor({ state: "visible" });
+    assert.equal(
+      await staleProgressForm.locator('button[type="submit"]').isDisabled(),
+      false,
+      "冲突提示后不得永久禁用提交按钮",
+    );
+
+    await taskMemberPage.reload({ waitUntil: "domcontentloaded" });
+    await waitForTaskDetail(taskMemberPage);
+    const refreshedProgressForm = taskMemberPage.locator("#task-progress-form");
+    await refreshedProgressForm.waitFor({ state: "visible" });
+    assert.equal(
+      (await refreshedProgressForm.locator(".dashboard-message").innerText()).trim(),
+      "提交后将写入任务进度历史。",
+      "显式刷新后必须重新读取任务版本并清除旧冲突提示",
+    );
+
     const memberTaskNotificationsResponse = await taskMemberPage.request.get(
       new URL("/api/notifications?limit=50", baseUrl).href,
     );
