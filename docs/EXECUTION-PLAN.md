@@ -416,3 +416,12 @@
 - 因此本轮仅修改 docs/** 的提交不会触发产品构建；这符合“文档更新不重复跑完整 Worker/Core，运行时代码或测试脚本变化时再验收”的约定。Product Worker 成功后的 npm lockfile 持久化工作流只监听成功的 main push/workflow_dispatch，不会由文档提交启动。
 - 本轮四份文档提交后未发现由这些 SHA 触发的 Product Core、Product Worker 或 Auth Benchmark push run；没有把历史成功 Run 冒充本轮提交验收。
 - 本轮没有修改 CI workflow、产品运行时代码或测试脚本。后续若补充账号生命周期 D1/Worker 测试，测试脚本改动会触发对应 Worker 验收；若修改共享 Rust crate 则按实际路径触发 Core/Worker 对应轨道。
+
+
+## 2026-12-27 匿名统计复算样本结构与脱敏边界复核
+
+- scripts/validate_analytics_sample.py 采用严格 CSV 文件/列 allowlist：users 仅保留伪名 user_key 与 account_status；tasks 不包含 title、description、自由文本工作内容或姓名/邮箱；task_events 不包含 reason；task_updates 只保留进度数值、阻塞布尔值与时间；scope_memberships 使用伪名 Scope 和权限键。未知列、重复列、未标头额外列、非伪名 ID、非法时间、孤儿引用、重复事件序号和不一致成员关系均拒绝。
+- 任务事件的当前领域生成器 derive_task_events 对 old_value/new_value 使用受控状态、assignee ID、progress、due_date 值；用户填写的 reason 不进入样本 schema。此处属于源码结构审查，不代表任意手工构造的 CSV 已被自动检测所有字段值中的个人信息。
+- crates/task-domain/tests/test_analytics_sample_validator.py 提供 9 项独立 Python unittest：合法样本、PII 额外列、孤儿事件、重复事件序号、非 UTC 时间、协作者成员资格、Project 父 Team 成员资格、无表头额外列、通知孤儿引用。历史 Product Core #51979925456/#51981103018 已记录该 9 项校验器测试通过。
+- 校验器成功输出仅报告各类行数，不输出样本行值或伪名 ID。样本目录必须来自获批的脱敏导出，不应把校验器通过视为源数据脱敏流程本身已获批准。
+- **当前仍缺少的不是校验器代码，而是获批的匿名真实业务样本和第二复核人。** 获批前不读取生产数据；拿到样本后先运行严格校验，再由两人分别按冻结公式独立复算个人/Team/Project 汇总和时间趋势，记录差异与签字。
