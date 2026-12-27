@@ -22,3 +22,5 @@
 2026-12-27 run account lifecycle authorization snapshot and archive rollback smoke updates
 
 2026-12-27 rerun account lifecycle scope-isolated assertions and delegation HTTP error classification smoke
+
+2026-12-27 rerun after aligning enabled-account Scope snapshot and local D1 fixtures
