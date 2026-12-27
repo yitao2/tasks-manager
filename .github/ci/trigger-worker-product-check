@@ -327,3 +327,6 @@ source: this-main-commit
 
 2026-12-27 browser-work-log-fixture-isolation: rerun complete Worker product check after replacing total-count assumption with exact fixture ownership assertion; validate task lifecycle and notification UI journey on this main SHA
 source: this-main-commit
+
+2026-12-27 task-lifecycle-fixture-membership-order: apply team membership before team-scoped role in isolated browser fixture; rerun full Worker/SSR/Chromium and fresh migration ledger
+source: this-main-commit
