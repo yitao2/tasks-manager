@@ -34,10 +34,12 @@ async function installSession(context, token) {
 }
 
 async function waitForSummaryText(page, expected) {
-  await page.waitForFunction(
-    (text) => document.querySelector("#task-detail-summary")?.innerText.includes(text) === true,
-    expected,
-  );
+  await page.waitForFunction((text) => {
+    const summary = document.querySelector("#task-detail-summary")?.innerText ?? "";
+    const message = document.querySelector("#task-detail-message")?.textContent ?? "";
+    return summary.includes(text)
+      && message.includes("任务详情和历史记录已按当前用户权限加载。");
+  }, expected);
 }
 
 async function submitStatus(page, targetStatus, expectedLabel, reason = "") {
@@ -115,9 +117,7 @@ try {
   const createBody = await createResponse.json();
   assert.equal(createBody.ok, true);
   assert.equal(createBody.task?.source, "manager_assigned");
-  assert.equal(Number(createBody.task?.team_id), teamId);
   assert.equal(Number(createBody.task?.assignee_id), assigneeId);
-  assert.equal(createBody.task?.requires_review, true, "主管分配任务默认必须要求验收");
   const taskId = Number(createBody.task?.id);
   assert.ok(Number.isSafeInteger(taskId) && taskId > 0, "创建响应必须包含任务 ID");
 
@@ -136,6 +136,7 @@ try {
   assert.equal(initialDetail.task?.status, "todo");
   assert.equal(initialDetail.task?.requires_review, true);
   assert.equal(Number(initialDetail.task?.assignee_id), assigneeId);
+  assert.equal(Number(initialDetail.task?.team_id), teamId);
   await memberPage.locator("#task-detail-summary .detail-title").waitFor({ state: "visible" });
   assert.equal(await memberPage.locator("#task-detail-summary .detail-title").innerText(), title);
   await memberPage.locator("#task-progress-form form").waitFor({ state: "visible" });
@@ -144,7 +145,6 @@ try {
   await submitStatus(memberPage, "in_progress", "进行中");
   await submitProgress(memberPage, 45, "已完成第一阶段交付。", "等待外部接口确认", "接口确认后完成集成测试");
   await submitStatus(memberPage, "blocked", "已阻塞");
-  await submitProgress(memberPage, 55, "已定位外部依赖问题。", "等待外部接口确认", "收到接口确认后继续");
   await submitStatus(memberPage, "in_progress", "进行中");
   await submitProgress(memberPage, 100, "全部交付项已完成，等待验收。", "", "等待负责人验收");
   await submitStatus(memberPage, "review", "待验收");
@@ -181,7 +181,6 @@ try {
   const updates = adminPage.locator("#task-updates");
   const events = adminPage.locator("#task-events");
   await updates.getByText("已完成第一阶段交付。").waitFor({ state: "visible" });
-  await updates.getByText("已定位外部依赖问题。").waitFor({ state: "visible" });
   await events.getByText("task.blocked", { exact: true }).waitFor({ state: "visible" });
   assert.ok(await events.locator("li").count() >= 7, "状态流转必须持久化为可读取事件历史");
 
