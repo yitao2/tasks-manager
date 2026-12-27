@@ -38,3 +38,5 @@
 2026-12-27 assert archived Project restore is denied to the former project_leader after plan-A membership and Scope-role revocation; Team Manager restore remains allowed
 
 2026-12-27 replace cross-batch changes() audit dependency with D1 mutation triggers; verify delegation list reflects live authorization validity
+
+2026-12-27 rerun delegation audit triggers, effective list SQL and Project Leader archive-restore negative browser path after fixture/rustfmt correction

@@ -188,3 +188,5 @@ source: 4a9050bf2c1de23647987398edb610263d1f4fea
 delegation-event-atomicity: ensure append-only create/revoke events are inserted only when the preceding D1 mutation changes exactly one row; cover retry/no-op behavior and run full Core checks
 
 delegation-event-trigger-and-effective-list: verify migration 0029 audit triggers, failure rollback, deduplicated lifecycle events and effective delegation list query
+
+delegation-audit-trigger-and-effective-list: rerun Core and Worker on the final fix SHA after rustfmt and fixture corrections

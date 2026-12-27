@@ -25,12 +25,10 @@
 - 新增代理人越权撤销 403 负向旅程所在 Chromium smoke 已随同一 Worker run 通过；拒绝后代理权限仍有效，随后由委派人正常撤销。
 - **状态：两项新增自动化回归均已通过 CI；M5-ORG-008 隔离环境人工操作仍待逐项演练，不得把自动化通过等同人工验收。**
 
-## 2026-12-27 代理授权冲突错误码映射问题（待修复）
+## 2026-12-27 代理授权冲突错误码映射问题（已关闭）
 
-- 静态追踪发现：migration `0007_permission_delegation_overlap.sql` 对重叠授权执行 `RAISE(ABORT)`；`D1DelegationRepository::create_delegation_atomic` 将 batch 中任一失败统一映射为 `Unavailable`；Worker API 因而返回 503 `delegation_unavailable`，而非预期的 409 `delegation_conflict`。
-- 该问题不会放行重复代理授权，数据库触发器仍拒绝写入；影响是冲突被误报为服务不可用，错误码契约与用户恢复指引不准确。
-- 修复要求：保留数据库层并发保护；对明确的重叠冲突返回 409；确保被拒绝请求不追加 `delegation.created` 事件；覆盖顺序重复与并发竞争两种场景。
-- **状态：待实现和 Worker 验收。** 不得通过删除/放宽 overlap trigger 解决。
+- 历史问题已由 Product Worker #52126743471 首次通过 local Worker HTTP 对照验收，后续 Product Worker #52128217461 对同一产品代码再次通过：migration 0007 固定 overlap marker 映射 409 `delegation_conflict`，普通 D1 Batch 故障仍为 503 `delegation_unavailable`，失败批次无半成品授权。
+- 不得删除/放宽数据库 overlap trigger；该错误分类项已关闭。后续审计事件原子性问题另行修复，不改变 409/503 契约。
 
 ## 当前执行队列（持续推进）
 
