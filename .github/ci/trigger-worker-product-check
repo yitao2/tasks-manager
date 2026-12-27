@@ -303,3 +303,6 @@ source: this-main-commit
 
 2026-12-27 final-consolidated-main-validation: run the complete Product Worker workflow on the squashed documentation and acceptance-ledger commit; verify current Markdown links/fences, Rust formatting/build/Clippy/native tests, Age/Wrangler restore, SSR/Chromium, Session HTTP failure injection, analytics boundaries, and all D1 migrations/ledger
 source: this-main-commit
+
+m5-isolated-uat-matrix: validate M5 role-by-role manual matrix, documentation links/fences, automation evidence mapping and authorization boundaries
+source: this-main-commit
