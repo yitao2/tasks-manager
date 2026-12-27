@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 产品代码验收基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success。Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success；账号禁用/启用授权失效与恢复、旧 Session 不恢复、终态归档后成员/角色/双向代理撤销与任务历史保留、代理重叠 409/普通 D1 故障 503 对照均通过。两者均使用本地/隔离环境、合成 Session 和测试数据，不代表人工 UAT 或生产验收。生产 KDF/真实登录、远程 D1、生产灾备、部署和员工 UAT 未完成/未获授权；`WorkerKdfGate` 继续 fail closed。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
+> 产品代码验收基线：Product Core [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success。Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success；账号禁用/启用授权失效与恢复、旧 Session 不恢复、终态归档后成员/角色/双向代理撤销与任务历史保留、代理重叠 409/普通 D1 故障 503 对照均通过。两者均使用本地/隔离环境、合成 Session 和测试数据，不代表人工 UAT 或生产验收。生产 KDF/真实登录、远程 D1、生产灾备、部署和员工 UAT 未完成/未获授权；`WorkerKdfGate` 继续 fail closed。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
 
 > **最新自动化验收状态（2026-12-27）：** 最新 Core/Worker 证据分别见 #52128217485 和 #52128217461；具体 SHA 见上方基线和 `docs/EXECUTION-PLAN.md`。自动化不代表人工 UAT 或生产验收。
 
