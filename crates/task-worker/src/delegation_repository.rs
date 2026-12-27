@@ -131,7 +131,9 @@ impl DelegationRepository for D1DelegationRepository<'_> {
                 .map_err(|_| DelegationRepositoryError::Unavailable)?
                 .and_then(|meta| meta.changes)
                 .unwrap_or_default();
-            if changes != 1 {
+            // D1 meta.changes 使用 sqlite3_total_changes()，会包含触发器追加的审计事件。
+            // 只需确认主写入至少产生变更，不应把主行 + 审计行的总数误判为冲突。
+            if changes == 0 {
                 return Err(DelegationRepositoryError::Conflict);
             }
         }
@@ -185,7 +187,9 @@ impl DelegationRepository for D1DelegationRepository<'_> {
                 .map_err(|_| DelegationRepositoryError::Unavailable)?
                 .and_then(|meta| meta.changes)
                 .unwrap_or_default();
-            if changes != 1 {
+            // D1 meta.changes 使用 sqlite3_total_changes()，会包含触发器追加的审计事件。
+            // 只需确认主写入至少产生变更，不应把主行 + 审计行的总数误判为冲突。
+            if changes == 0 {
                 return Err(DelegationRepositoryError::Conflict);
             }
         }
