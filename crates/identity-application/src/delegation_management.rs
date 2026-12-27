@@ -25,7 +25,7 @@ pub trait DelegationRepository {
         now: i64,
     ) -> Result<i64, DelegationRepositoryError>;
 
-    /// 原子撤销代理授权并写入 append-only 审计事件；仅被代理人或系统管理员可撤销。
+    /// 原子撤销代理授权并写入 append-only 审计事件；仅委派人或系统管理员可撤销。
     async fn revoke_delegation_atomic(
         &mut self,
         actor_id: i64,
@@ -33,7 +33,7 @@ pub trait DelegationRepository {
         now: i64,
     ) -> Result<(), DelegationRepositoryError>;
 
-    /// 仅列出当前用户作为被代理人或代理人的授权记录。
+    /// 仅列出当前用户作为委派人或代理人的授权记录。
     async fn list_delegations_for_user(
         &self,
         user_id: i64,
@@ -74,7 +74,7 @@ where
         }
     }
 
-    /// 创建代理授权；操作者必须是被代理人本人并直接持有被委派权限。
+    /// 创建代理授权；操作者必须是委派人本人并直接持有被委派权限。
     pub async fn create(
         &mut self,
         command: CreateDelegationCommand,
@@ -115,7 +115,7 @@ where
             .map_err(map_repository_error)
     }
 
-    /// 撤销代理授权；仓储必须再次校验操作者是被代理人或系统管理员。
+    /// 撤销代理授权；仓储必须再次校验操作者是委派人或系统管理员。
     pub async fn revoke(
         &mut self,
         actor_id: i64,
