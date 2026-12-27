@@ -460,3 +460,15 @@
 - 管理员密码重置与首次改密 KDF fail-closed 503 响应现通过 Worker HTTP smoke 校验：响应头中恰好一个 `Cache-Control: no-store`，不签发 Cookie；原密码 hash、auth_version、Session 和审计状态不变。
 - 动态页面/API 的 no-store 代表性矩阵、Bootstrap、账号创建、跨站写入与安全响应头检查同轮通过。
 - 真实 KDF 成功路径/初始凭据响应仍因 KDF Gate 关闭而不可测试；Cloudflare Assets/CDN 实际边缘路径仍需获批部署后核对，不以 local Wrangler 结果替代。
+
+
+## 2026-12-27 账号生命周期端到端覆盖缺口复核
+
+- 已复核 test-organization-resource-lifecycle.py：它覆盖的是 Team/Project 资源归档与恢复，能够断言成员终止、Scope 角色/代理撤销、撤销事件，以及资源恢复/成员重新加入不复活旧授权；它不是账号用户归档测试。
+- 已复核 account_archive_repository.rs：账号归档的原子 D1 Batch 包含 10 条语句，涵盖归档状态/审计、Session 撤销、Task collaborator 清理、Team/Project membership 终止、双向 Team/Project 代理撤销事件和记录、Scope role 撤销。当前账号归档 Chromium smoke 对 archived 状态、旧 Session 401 和审计有断言，但未在该旅程后直接读取并断言目标用户全部 Team/Project membership、Scope roles、delegations 的最终快照。
+- 已复核账号 disable/enable smoke：状态、auth_version、Session 撤销、旧 Session 不恢复、审计和 D1 Batch 回滚均有断言；但测试目标没有配置 Team/Project membership、Scope role 或 delegation，因此没有证明禁用期间有效权限为空、重新启用后原未过期授权恢复。
+- **新增待补测试项（本地隔离可执行，不受生产 KDF 门禁阻断）：**
+  1. Disable/enable：为目标账号配置 Team/Project memberships、直接角色、双向 delegation 和有效 Session；禁用时断言有效权限不可用，启用后断言旧 Session 仍失效、未过期且未撤销授权按设计恢复。
+  2. Account archive：对具备双向 Team/Project delegation、角色和成员关系的目标账号执行正式管理员归档；归档后 D1 快照断言 membership inactive、Scope roles revoked、delegations revoked、每条相关 delegation 有 delegation.revoked 事件、Session 失效且任务历史保留。
+  3. Account archive rollback：分别注入 delegation event、membership cleanup、role revoke 阶段失败，断言账号状态/auth_version、Session、成员、角色、代理和审计全部回滚。
+- 以上属于自动化覆盖缺口，不代表当前 SQL 撤销实现缺失。补测前不得把账号归档 SQL 源码审查写成端到端全量验收通过；也不得把 Team/Project 资源归档测试误引用为用户账号归档测试。
