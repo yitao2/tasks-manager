@@ -206,9 +206,7 @@ try {
   const unreadBefore = Number(unreadBeforeText.match(/\\d+/)?.[0]);
   assert.ok(Number.isSafeInteger(unreadBefore) && unreadBefore >= 2, "负责人至少应有两条未读任务通知");
 
-  const firstTaskNotification = memberPage.locator("#notification-list .notification-item")
-    .filter({ has: memberPage.locator(`a.notification-task[href="/tasks/${taskId}"]`) })
-    .first();
+  const firstTaskNotification = taskNotificationLinks.first().locator("xpath=..");
   const singleReadPromise = memberPage.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/notifications/read"
     && response.request().method() === "POST",
