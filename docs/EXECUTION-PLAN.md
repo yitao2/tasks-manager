@@ -2,7 +2,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- **Product Worker：** [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success（49 success、1 cache-hit skipped、0 failure；Rust 依赖审计实际执行成功）。Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session HTTP 故障注入、账号/组织/RBAC/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- **Product Worker：** 最新 [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success；新增跨委派人代理授权重叠窗口 D1 migration 回归与代理人越权撤销 403 Chromium 负向旅程通过，Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、SSR/Chromium、Session 故障注入、账号/组织/RBAC/统计 D1 专项和 fresh migrations/ledger 均通过。产品运行时代码仍以 `ea13507` 为基线，Core 验收见 #52109823653。
 - **Product Core：** [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对同一产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success：`cargo test --workspace --locked`、全 workspace Clippy、Rust 依赖审计、统计窗口解析器边界单测、分析查询容量基准及身份/Session/组织/RBAC/审计 D1 专项通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 也通过本地参考向量与 Wasm 构建，但不构成远程 KDF 资源证据。
 - **多层任务分配：** Chromium 已验证管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；成员进度/阻塞/验收/重开、任务通知、成员 Scope 生命周期和无关 Team 独立角色保留断言通过。
 - **执行边界：** 两条验收均使用本地 Wrangler、隔离 D1、合成 Session 和测试数据；不等同人工 UAT 或生产验收。生产 KDF/真实凭据登录、远程 D1/容量、生产灾备、部署/访问开放、真实员工试用仍受独立授权门禁约束。
@@ -17,7 +17,7 @@
 4. **发布门禁整理：** 将 KDF、真实认证、远程 D1、生产灾备和部署逐项列出目标、输入、预期证据、停止条件和单次授权范围；只准备方案，不触碰远程资源。
 5. **集中验收：** 同一批产品代码变更完成后并行运行 Product Core 与 Product Worker；文档-only 变更至少运行文档静态校验，不因单项绿灯宣布整体验收完成。
 
-## 2026-12-27 代理授权重叠窗口回归补齐（待 Product Worker 验收）
+## 2026-12-27 代理授权重叠窗口回归补齐（Product Worker 已验收）
 
 - 在 `crates/task-worker/scripts/test-organization-resource-lifecycle.py` 新增 D1 migration 回归：同一代理人、权限和 Team Scope 下，即使由不同管理者创建，重叠有效时间窗也必须拒绝；前一授权到期时刻开始的相邻半开区间必须允许。
 - 在 `crates/task-worker/scripts/browser-logout-smoke.mjs` 新增真实隔离 Session 负向旅程：代理人尝试撤销授予自己的授权必须得到 403 `delegation_revoke_denied`，且拒绝后代理权限仍有效；随后由委派人正常撤销并验证权限立即消失。
@@ -34,7 +34,7 @@
 
 ## 当前执行队列（持续推进）
 
-1. **M5 手册与人工验收收尾：** 经理/主管/组长任务分配浏览器旅程已由 #52079262774 通过；后续重点转为隔离环境逐角色人工演练，以及账号/成员/角色/代理操作的可复现性与负向路径核对。自动化证据、静态源码核对、人工演练三类状态分开记录，不把 CI 绿灯写成人工 UAT 通过。
+1. **M5 手册与人工验收收尾：** 经理/主管/组长任务分配浏览器旅程已由 Product Worker #52108002406 通过；代理重叠窗口与越权撤销负向回归由 #52116003141 通过。后续重点转为隔离环境逐角色人工演练，以及账号/成员/角色/代理操作的可复现性与负向路径核对。自动化证据、静态源码核对、人工演练三类状态分开记录，不把 CI 绿灯写成人工 UAT 通过。
 2. **真实统计样本复算准备：** `ANALYTICS-REAL-DATA-RECALCULATION.md` 和严格 CSV 校验器已就绪，Product Core #51981103018 的 9 项校验器单测通过；等待公司批准的匿名化样本及第二位复核人。样本未获批准前不读取或处理生产数据。
 3. **V1 发布门禁证据整理：** 分别整理 BLK-001/013 KDF、BLK-004 真实认证、BLK-005 远程 D1/容量、BLK-031 生产灾备的目标资源、测量方法、回滚/恢复边界和需要的单次授权；不自行启动远程操作。
 4. **全量回归与文档台账：** 产品代码变更按影响范围执行 Rustfmt、Core、Worker、SSR/Chromium、D1、灾备和 migration/ledger；所有新增/修改功能同步记录测试状态。文档变更在集中更新后执行文档静态校验。
