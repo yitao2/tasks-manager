@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新精确主线自动化基线： Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) SHA `c103428ea056586acef2d74d2259e1ee61ae9d7d` 完整 success（49 success、0 failure、1 cache-hit skipped，Rust 依赖审计实际 success）；Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success，workspace tests/Clippy 与 162 项组织/RBAC/审计 D1 回归通过。
+> 最新精确产品代码自动化基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 均对 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success；统计窗口解析器边界单测、Workspace tests/Clippy、Worker Wasm/SSR/Chromium、Session 故障注入、D1 专项、备份恢复与 migrations/ledger 通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地参考向量/Wasm 构建，不代表远程 KDF 资源验收。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -68,6 +68,7 @@
 | M5-ORG-005 | 资源管理者 | 添加/移除 Team/Project 成员，授予/撤销 Scope 角色与代理 | 成员与角色分离；移除成员撤销相关 Scope/代理；重新加入不复活旧授权；代理不可转授/越 Scope | `ui-smoke.sh`、组织成员/代理 D1 测试 | 待执行 |
 | M5-ORG-006 | SYS-ADMIN | 禁用、启用、归档账号 | 禁用撤销 Session；归档前调整直属下级；归档原子撤销成员/角色/代理；最后系统管理员受保护；归档不可逆 | `ui-smoke.sh`、账号归档 Chromium/D1 测试 | 待执行 |
 | M5-ORG-007 | SYS-ADMIN / TEAM-MANAGER | 归档/恢复 Project 和 Team | Team 归档级联 Project；恢复 Team 不恢复 Project；恢复资源不复活旧成员/角色/代理 | `organization-resource-lifecycle-browser-smoke.mjs` | 待执行 |
+| M5-ORG-008 | SYS-ADMIN / 具备对应 Scope 权限的管理者 / 代理人 | 创建、撤销和检查 Team/Project 临时代理授权 | 仅委派被代理人同 Scope 下当前直接持有且允许委派的权限；校验 starts_at ≤ now < expires_at；拒绝 global/system_admin、跨 Scope、二次转授和重叠重复来源；撤销/到期/任一方失去成员资格或原权限后立即失效；审计同时记录实际代理人和被代理人 | 代理授权 Core/D1/API 测试与组织 Spec；人工操作仍需隔离逐项核对 | 待执行 |
 | M5-TASK-001 | MEMBER-A | 在 /my-tasks 自主创建任务 | 创建成功后列表/详情可见；默认无需验收；不可指定越权负责人或 Scope | `browser-logout-smoke.mjs` + `ui-smoke.sh` | 待执行 |
 | M5-TASK-002 | TEAM-MANAGER / TEAM-SUPERVISOR / TEAM-LEADER | 在同一有效 Team Scope 内分配任务给有效成员（可非直属汇报下级） | 负责人、Team/Project Scope、`requires_review=true` 和 `task_assigned` 通知收件人正确；无 `task:assign` 权限或非有效成员必须拒绝 | `task-lifecycle-browser-smoke.mjs`：管理员、经理、主管、组长四类角色正向旅程；Task API/Domain/D1 测试覆盖成员与 Scope 约束 | 自动化通过；隔离人工逐角色演练待执行 |
 | M5-TASK-003 | MEMBER-A | 更新进度、工作内容、阻塞原因和下一步计划 | 0–100；todo 进度为 0、done 为 100；进展、事件和任务版本原子一致 | 成员进度 UI：`browser-logout-smoke.mjs`；Task API/Domain/D1 测试 | 待执行 |
