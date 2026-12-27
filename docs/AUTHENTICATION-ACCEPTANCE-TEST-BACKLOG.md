@@ -483,3 +483,11 @@
 - 三项测试均在独立原子事务中注入失败，并统一断言账号状态/auth_version、Session、Team/Project membership、Scope roles、双向 delegations、代理撤销事件、Task collaborator、归档审计和任务历史全部回滚到事务前状态。
 - 这是 D1 SQL/migration 语义层的事务回滚回归，不等同于真实 Worker HTTP Batch 故障注入；本次提交的 CI 未通过前，状态保持“待验收”。
 - disable/enable 授权实际失效与重新启用恢复、账号归档 Chromium 后 D1 全量快照仍是独立待补项，不因本组测试关闭。
+
+
+## 2026-12-27 账号生命周期 Worker smoke 授权夹具与快照（等待 CI）
+
+- `ui-smoke.sh` 新增两套隔离 Team/Project fixture，分别覆盖账号禁用/启用与终态归档；每套均为目标账号与同 Scope 代理人建立成员关系、Team Manager/Project Leader 直接角色和双向 Team/Project delegation。
+- 禁用期间检查有效 Scope 角色/有效代理授权归零，原成员和代理记录保留；启用后检查原授权恢复、旧 Session 仍不可用。
+- 归档后检查成员关系终止、Scope 角色撤销、4 条双向 Team/Project delegation 撤销及 4 条 `delegation.revoked` 事件，同时检查任务和任务事件仍存在。
+- 这些是 Worker local D1/HTTP/Chromium smoke 的新增断言，等待 Product Worker 精确 SHA 通过；不得提前关闭对应待测项。

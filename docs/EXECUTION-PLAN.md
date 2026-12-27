@@ -442,3 +442,11 @@
 1. 在隔离 Worker HTTP 路由上验证重叠代理请求返回 409，且非重叠的 D1 Batch 故障返回 503；若当前 smoke 无合适注入点，新增仅测试构建可用的 D1 故障注入，不进入默认/生产 Wasm。
 2. 为 disable/enable 账号夹具补充真实 Team/Project membership、Scope role、双向 delegation，断言禁用时授权失效、重新启用后未过期授权按规则恢复而旧 Session 不恢复。
 3. 为账号归档 Chromium 旅程增加归档后 D1 membership/role/delegation/event 快照，独立于当前 SQL migration 回滚测试。
+
+
+## 2026-12-27 账号生命周期 Worker smoke 夹具补强（等待本轮 CI）
+
+- `crates/task-worker/scripts/ui-smoke.sh` 已扩展两组独立账号生命周期 Scope fixture：禁用/启用目标和归档目标各自拥有 Team、Project membership、Team Manager/Project Leader 直接角色，以及双方互为 delegator/delegatee 的 Team/Project 有效代理授权。
+- 禁用后快照现在同时断言有效 Scope 角色和有效代理授权为 0，而 membership 与 delegation 记录仍保留；启用后断言原有未撤销授权恢复有效，但旧 Session 仍为 401。
+- 归档目标先以 active 身份建立合法成员/角色/代理关系，再转为 disabled；归档后 D1 快照断言 Team/Project memberships inactive、Scope roles revoked、双向代理全部 revoked、每条代理有撤销事件，并保留任务与任务事件历史。
+- 该改动补足此前两个明确的 smoke 证据缺口；脚本及 Worker CI 未通过前仍标记为待验收。SQLite migration 失败注入、Worker HTTP/Chromium 快照是不同层级证据，不能互相替代。

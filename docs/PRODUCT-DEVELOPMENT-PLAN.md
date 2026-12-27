@@ -1734,3 +1734,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Worker 0.8.7 的 D1 error cause API 已按锁定 crate 源码核实；代理重叠 marker 现在精确映射 Conflict，普通/未知 D1 错误继续 fail closed 为 Unavailable。需隔离 Worker HTTP 结果验证 cause 的实际运行时载荷。
 - 账号归档 migration 回归增加三种 Batch statement 失败注入（代理事件、成员清理、Scope 角色撤销），每种检查完整事务状态回滚；当前等待 Product Core/Worker 对本次精确 SHA 验收。
 - 账号禁用/启用授权恢复和账号归档后的 HTTP/D1 完整快照仍待补，不得以新增 SQLite 失败注入代替。
+
+
+### 2026-12-27 账号生命周期授权状态端到端夹具补强（等待 CI）
+
+- Worker local smoke 已新增独立账号禁用/启用和终态归档的 Team/Project Scope fixtures，覆盖 membership、Team Manager/Project Leader 直接角色、双向代理关系。
+- 禁用/启用检查有效授权关闭与恢复、旧 Session 不恢复；终态归档检查成员、角色、代理及撤销事件快照，并检查任务/事件历史保留。
+- 当前提交尚未通过 Worker CI，暂不标记验收关闭。
