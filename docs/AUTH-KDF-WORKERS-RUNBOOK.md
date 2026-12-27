@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-25
-> 状态：用户曾于 2026-12-18 授权一次性合成 Remote Dev 验证；远程命令尚未运行。当前 Wrangler 配置、执行方式与平台限制已重新核对
+> 状态：用户曾于 2026-12-18 授权一次性合成 Remote Dev 验证，但该授权不覆盖当前已变化的 main commit；执行当前 SHA 前须重新取得该 SHA 的单次授权。远程命令尚未运行。当前 Wrangler 配置、执行方式与平台限制已重新核对
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
@@ -115,7 +115,7 @@ Workers Logs 会将 CPU / wall durations 向下取整到整数毫秒；低于 1 
 - Cloudflare Analytics 查询包含 CPU P50/P95/P99、Wall P50/P95/P99、最大 CPU、V8 isolate memory 和 Wasm memory。若未返回匹配的临时 Worker 记录，必须将对应指标标记为未测量。
 - Wrangler 所需 Secret：`CLOUDFLARE_REMOTE_TEST_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。必须单独创建 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` Secret，Token 只授予 `Workers Scripts:Edit` 与 `Account Analytics:Read`，分别供 Wrangler Remote Dev 和 GraphQL Analytics 查询使用。不要复用已有生产/Phase 0 部署 Token；不得授予 D1/KV/R2 权限。
 - 远程执行前仍需在 GitHub Actions 手动启动本工作流并勾选 `confirm_remote_test`。此步骤仅启动已获授权的一次性测试，不代表生产部署授权。
-- 当前状态：工作流已提交；尚未启动远程会话、尚未产生 Cloudflare CPU/内存测量结果。
+- 当前状态：工作流已提交；尚未启动远程会话、尚未产生 Cloudflare CPU/内存测量结果。当前 main 已变化，旧 SHA 授权不可复用；必须对准备运行的当前 main SHA 重新取得一次明确授权。
 
 
 ## 2026-12-24 当前执行入口与授权范围校准

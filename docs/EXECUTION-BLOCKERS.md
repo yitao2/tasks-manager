@@ -7,13 +7,13 @@
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
 
-- 当前唯一主线为 `main`；仓库仅保留 main 分支、无开放 PR。最近完整 Product Worker #52020847689 对 SHA `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046` 完整 success；该验收 SHA 之后的提交均为文档修订，未改变产品源码。当前产品代码验收仍以该 Worker 结果为准；当前主线状态以 GitHub `main` 为准。 npm lockfile 持久化工作流 #52021751303 success；代码级完整 Worker 验收仍由 #51987697197（SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f`）覆盖。
+- 当前唯一主线为 `main`，仓库只有 main、无开放 PR。Product Worker #52035767531 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success（49 success、0 failure、1 cache-hit skipped；依赖审计步骤成功）；40 份核心文档/62 个本地链接/code fence 检查通过，Session HTTP 故障注入、Worker/SSR/Chromium、D1 与灾备本地回归均通过。
 - Product Core #51979925456、#51981103018 success：个人/Team/Project 统计独立 Python 参考复算通过；匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。
 - 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
-- Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Session 签发失败后的隔离 Worker HTTP D1 Batch Cookie 清理故障注入已由 Product Worker #52032040106 通过并关闭。测试直接调用生产 helper，但不调用登录路由或绕过 KDF Gate；真实登录仍受 KDF Gate 阻断。
+- Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Session 签发失败后的隔离 Worker HTTP D1 Batch Cookie 清理故障注入由 Product Worker #52035767531 再次通过并关闭。测试直接调用生产 helper，但不调用登录路由或绕过 KDF Gate；真实登录仍受 KDF Gate 阻断。
 - 本地 Age + Wrangler D1 备份恢复、源/恢复 SQLite 完整性/外键、15 类关系快照和 10 项业务不变量已由 #51976032205/#51980436988 完整 Worker 验收；生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
 - 真实业务数据复算协议与严格匿名 CSV 校验器已加入仓库；尚无获批匿名业务样本和第二位复核人，不能将合成 fixture 结果冒充真实业务验收。
-- 仍开放 B0：BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。
+- 仍开放 B0：BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。 2026-12-18 的一次性 KDF Remote Dev 授权不覆盖当前已变化的 main commit；执行当前 SHA 前必须重新确认该 SHA 的单次授权。
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 

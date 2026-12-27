@@ -2,11 +2,12 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 唯一主线：`main`。Product Worker [#52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106) 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Rustfmt、正式/隔离 Feature Wasm 构建、Clippy、原生测试、Rust/npm 依赖审计、SSR/Chromium、Age/Wrangler local D1、Team/Project 生命周期、账号/权限/统计 D1 专项和 migrations/ledger 全部通过。
-- Session HTTP Cookie 清理隔离故障注入已关闭：默认 Worker 测试路由 404；隔离 Worker 通过 local D1 trigger 分别注入 Session INSERT 与 `session.created` audit INSERT 失败，两种场景均断言 503、无 Session/审计残留、无未持久化 Token Cookie。
-- 统计时间口径与 19 项 Scope 指标已实现并有 Core/Worker 自动化证据；上海时区边界、CSV/JSON 一致性、空 Scope 和阻塞龄 SQL 回归通过。剩余统计工作是获批真实匿名样本的双人独立复算，以及远程 D1 容量门禁。
-- M5 页面/API/权限/错误码/备份恢复脚本静态核对已完成主要项；管理员、员工和 FAQ/事故 Runbook 已更新当前验收基线，但仍是验收草稿。仍需隔离环境逐角色浏览器演练、真实员工 UAT 和事故演练；真实员工 UAT 受生产认证、部署及内部访问授权限制。
-- 生产 KDF/真实登录、远程 D1/容量、生产 Time Travel/异地备份、部署和员工 UAT 均保持独立授权门禁；不得把本地 CI 通过扩大解释为可部署。
+- 最新 Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531) 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success：49 项成功、0 失败、1 项 cargo-audit 安装因缓存跳过，实际依赖审计成功。文档静态检查为 40 份核心文档、62 个本地 Markdown 链接、全部 code fence 闭合。
+- 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
+- Session HTTP 故障注入再次通过：Session INSERT 与 `session.created` audit INSERT 两种失败均返回 503，未留下 Session/审计残留或未持久化 Token Cookie；默认构建测试路由返回 404。
+- BLK-016 统计时区/窗口、19 项 Scope 指标和 SQL 自动化验收已关闭；剩余真实匿名业务样本双人复算与远程 D1 容量另行跟踪。
+- M5 管理员、员工、FAQ/事故 Runbook 已完成主要源码/路由/权限/命令静态核对并校准状态，但仍是验收草稿；隔离环境逐角色人工演练、真实员工 UAT 和真实事故演练尚未完成。
+- 当前产品源码自 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 起未再修改；SHA `08b0a18...` 之后的后续提交仅用于验收台账更新。CI 成功不解除生产 KDF/真实登录、远程 D1、生产灾备、部署及员工 UAT 授权门禁。
 
 ## 当前执行队列（持续推进）
 
