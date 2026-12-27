@@ -4454,7 +4454,7 @@ if (adminManagement) {
       heading.textContent = `${delegation.permission_key} · ${delegation.scope_type} #${delegation.scope_id}`;
       const detail = document.createElement("p");
       detail.className = "history-meta";
-      detail.textContent = `被代理人 #${delegation.delegator_id} → 代理人 #${delegation.delegatee_id} · ${new Date(Number(delegation.starts_at)).toLocaleString("zh-CN")} 至 ${new Date(Number(delegation.expires_at)).toLocaleString("zh-CN")} · ${delegation.is_active ? "生效中" : delegation.revoked_at != null ? "已撤销" : "未生效/已到期"}`;
+      detail.textContent = `被代理人 #${delegation.delegator_id} → 代理人 #${delegation.delegatee_id} · ${new Date(Number(delegation.starts_at)).toLocaleString("zh-CN")} 至 ${new Date(Number(delegation.expires_at)).toLocaleString("zh-CN")} · ${delegation.is_active ? "生效中" : delegation.revoked_at != null ? "已撤销" : "当前无效（未开始、已到期或授权条件不再满足）"}`;
       item.append(heading, detail);
       if (delegation.revoked_at == null && (delegation.can_revoke || isSystemAdmin())) {
         const revokeButton = document.createElement("button");

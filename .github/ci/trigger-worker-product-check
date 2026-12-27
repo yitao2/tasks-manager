@@ -36,3 +36,5 @@
 2026-12-27 gate delegation.created/delegation.revoked event inserts on preceding successful D1 mutations; test same-timestamp create/revoke retries
 
 2026-12-27 assert archived Project restore is denied to the former project_leader after plan-A membership and Scope-role revocation; Team Manager restore remains allowed
+
+2026-12-27 replace cross-batch changes() audit dependency with D1 mutation triggers; verify delegation list reflects live authorization validity

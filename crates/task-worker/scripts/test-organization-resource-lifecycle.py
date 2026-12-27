@@ -33,6 +33,7 @@ REQUIRED_MIGRATION_FILES = frozenset(
         "0019_session_created_audit.sql",
         "0020_account_updated_audit.sql",
         "0021_task_updates_author_idx.sql",
+        "0029_delegation_audit_triggers.sql",
     }
 )
 

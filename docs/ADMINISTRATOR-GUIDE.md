@@ -179,7 +179,7 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 
 角色变更接口为 `POST /api/roles/grant` 和 `POST /api/roles/revoke`。常见错误：400 `invalid_role_request` / `invalid_scope` 表示角色或 Scope 输入不支持；401 `unauthenticated` 表示 Session 不可用；403 `permission_denied` 表示缺少对应角色授予权限或目标不在允许范围；409 `role_assignment_conflict` 表示成员/角色状态已变化；503 `authorization_unavailable` 表示授权或存储依赖不可用。
 
-代理授权至少核对：被代理人、代理人、资源 Scope、可代理权限、开始时间、到期时间和撤销状态。代理权限不能超过被代理人当前直接持有且允许委派的权限；不能代理 system_admin，不能跨 Scope、二次转授。被代理人失去直接权限、成员关系失效、授权到期或被撤销时，代理应立即失效。
+代理授权至少核对：被代理人、代理人、资源 Scope、可代理权限、开始时间、到期时间和撤销状态。代理权限不能超过被代理人当前直接持有且允许委派的权限；不能代理 system_admin，不能跨 Scope、二次转授。被代理人失去直接权限、任一方账号禁用/归档、任一方成员关系失效、资源 Scope 归档、授权到期或被撤销时，代理应立即失效。授权列表的“生效中”状态按上述全部条件计算；若记录未撤销但显示“当前无效”，先核对账号、Scope 成员关系和被代理人的直接角色，不要手工删除授权历史。
 
 **代理授权操作（管理员目录 `/admin/users`）：**
 

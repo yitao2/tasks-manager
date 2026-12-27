@@ -13,7 +13,7 @@ use teamwork_identity_domain::{
     delegation::{DelegationDecision, DelegationRecord},
 };
 
-/// 使用 D1 原子创建/撤销代理授权并写入不可变审计事件的仓储。
+/// 使用 D1 原子创建/撤销代理授权，并由数据库触发器追加不可变审计事件的仓储。
 pub struct D1DelegationRepository<'a> {
     cx: &'a Cx,
 }
@@ -42,6 +42,7 @@ struct DelegationRow {
     expires_at: i64,
     revoked_at: Option<i64>,
     created_at: i64,
+    is_effective: i64,
 }
 
 // D1 migration 0007 的稳定业务错误标记；其他约束/存储错误必须继续按不可用处理。
@@ -110,15 +111,8 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             &delegator, &scope_kind, &scope_id,
             &delegator, &scope_kind, &scope_id, &scope_kind,
         ]).map_err(|_| DelegationRepositoryError::Unavailable)?;
-        let event = db.prepare(
-            "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) SELECT id, ?, delegator_id, delegatee_id, 'delegation.created', ?, json_object('permission_key', ?, 'scope_type', ?, 'scope_id', ?) FROM permission_delegations WHERE changes() = 1 AND delegator_id=? AND delegatee_id=? AND permission_id=(SELECT id FROM permissions WHERE permission_key=?) AND scope_type=? AND scope_id=? AND starts_at=? AND expires_at=? AND created_at=? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1",
-        ).bind_refs([
-            &delegator, &created, &permission, &scope_kind, &scope_id,
-            &delegator, &delegatee, &permission, &scope_kind, &scope_id,
-            &starts, &expires, &created,
-        ]).map_err(|_| DelegationRepositoryError::Unavailable)?;
         let results = db
-            .batch(vec![insert, event])
+            .batch(vec![insert])
             .into_send()
             .await
             .map_err(|error| {
@@ -128,7 +122,7 @@ impl DelegationRepository for D1DelegationRepository<'_> {
                     DelegationRepositoryError::Unavailable
                 }
             })?;
-        if results.len() != 2 || results.iter().any(|result| !result.success()) {
+        if results.len() != 1 || results.iter().any(|result| !result.success()) {
             return Err(DelegationRepositoryError::Unavailable);
         }
         for result in &results {
@@ -177,16 +171,12 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             "UPDATE permission_delegations SET revoked_at=?, revoked_by=? WHERE id=? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM users WHERE id=? AND status='active') AND (delegator_id=? OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.scope_type='global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key='system_admin'))",
         ).bind_refs([&timestamp, &actor, &delegation, &actor, &actor, &actor])
             .map_err(|_| DelegationRepositoryError::Unavailable)?;
-        let event = db.prepare(
-            "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) SELECT id, ?, delegator_id, delegatee_id, 'delegation.revoked', ?, json_object('permission_id', permission_id, 'scope_type', scope_type, 'scope_id', scope_id) FROM permission_delegations WHERE changes() = 1 AND id=? AND revoked_by=? AND revoked_at=?",
-        ).bind_refs([&actor, &timestamp, &delegation, &actor, &timestamp])
-            .map_err(|_| DelegationRepositoryError::Unavailable)?;
         let results = db
-            .batch(vec![update, event])
+            .batch(vec![update])
             .into_send()
             .await
             .map_err(|_| DelegationRepositoryError::Unavailable)?;
-        if results.len() != 2 || results.iter().any(|result| !result.success()) {
+        if results.len() != 1 || results.iter().any(|result| !result.success()) {
             return Err(DelegationRepositoryError::Unavailable);
         }
         for result in &results {
@@ -205,8 +195,9 @@ impl DelegationRepository for D1DelegationRepository<'_> {
     async fn list_delegations_for_user(
         &self,
         user_id: i64,
+        now: i64,
     ) -> Result<Vec<DelegationRecord>, DelegationRepositoryError> {
-        if user_id <= 0 {
+        if user_id <= 0 || now < 0 {
             return Err(DelegationRepositoryError::Conflict);
         }
         let db = SendWrapper::new(
@@ -216,11 +207,13 @@ impl DelegationRepository for D1DelegationRepository<'_> {
         );
         let user_value = user_id.to_string();
         let user = D1Type::Text(&user_value);
+        let now_value = now.to_string();
+        let now = D1Type::Text(&now_value);
         let result = db
-            .prepare(
-                "SELECT d.id, d.delegator_id, d.delegatee_id, p.permission_key, d.scope_type, d.scope_id, d.starts_at, d.expires_at, d.revoked_at, d.created_at FROM permission_delegations d JOIN permissions p ON p.id=d.permission_id WHERE d.delegator_id=? OR d.delegatee_id=? ORDER BY d.created_at DESC, d.id DESC LIMIT 100",
-            )
-            .bind_refs([&user, &user])
+            .prepare(include_str!(
+                "../../identity-domain/queries/delegations_for_user.sql"
+            ))
+            .bind_refs([&now, &user])
             .map_err(|_| DelegationRepositoryError::Unavailable)?
             .all()
             .into_send()
@@ -246,6 +239,7 @@ impl DelegationRepository for D1DelegationRepository<'_> {
                     expires_at: row.expires_at,
                     revoked_at: row.revoked_at,
                     created_at: row.created_at,
+                    is_effective: row.is_effective == 1,
                 })
             })
             .collect()

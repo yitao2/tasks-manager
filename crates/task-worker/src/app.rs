@@ -567,7 +567,7 @@ pub struct DelegationView {
     pub created_at: i64,
     /// 当前 Session 用户是否为该授权的被代理人（可撤销方）。
     pub can_revoke: bool,
-    /// 当前时刻是否有效。
+    /// 当前是否满足时间、账号、Scope 成员和委派人直接权限等全部生效条件。
     pub is_active: bool,
 }
 
@@ -605,9 +605,8 @@ pub async fn list_delegations(cx: &Cx) -> Result<(StatusCode, Json<DelegationLis
         D1AuthorizationRepository::new(cx),
         D1DelegationRepository::new(cx),
     );
-    match service.list(session.user_id).await {
+    match service.list(session.user_id, now_ms()).await {
         Ok(records) => {
-            let now = now_ms();
             let delegations = records
                 .into_iter()
                 .map(|record| {
@@ -628,9 +627,7 @@ pub async fn list_delegations(cx: &Cx) -> Result<(StatusCode, Json<DelegationLis
                         revoked_at: record.revoked_at,
                         created_at: record.created_at,
                         can_revoke: session.user_id == record.delegator_id,
-                        is_active: record.revoked_at.is_none()
-                            && record.starts_at <= now
-                            && now < record.expires_at,
+                        is_active: record.is_effective,
                     }
                 })
                 .collect();

@@ -145,6 +145,8 @@ pub struct DelegationRecord {
     pub expires_at: i64,
     /// 撤销时间；未撤销时为空。
     pub revoked_at: Option<i64>,
+    /// 当前是否满足时间、账号、Scope 成员和委派人直接权限等全部生效条件。
+    pub is_effective: bool,
     /// 创建时间，UTC Unix 毫秒。
     pub created_at: i64,
 }

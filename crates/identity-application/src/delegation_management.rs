@@ -37,6 +37,7 @@ pub trait DelegationRepository {
     async fn list_delegations_for_user(
         &self,
         user_id: i64,
+        now: i64,
     ) -> Result<Vec<DelegationRecord>, DelegationRepositoryError>;
 }
 
@@ -105,12 +106,13 @@ where
     pub async fn list(
         &self,
         user_id: i64,
+        now: i64,
     ) -> Result<Vec<DelegationRecord>, DelegationManagementError> {
-        if user_id <= 0 {
+        if user_id <= 0 || now < 0 {
             return Err(DelegationManagementError::InvalidIdentifier);
         }
         self.delegation_repository
-            .list_delegations_for_user(user_id)
+            .list_delegations_for_user(user_id, now)
             .await
             .map_err(map_repository_error)
     }
@@ -213,6 +215,7 @@ mod tests {
         async fn list_delegations_for_user(
             &self,
             _user_id: i64,
+            _now: i64,
         ) -> Result<Vec<DelegationRecord>, DelegationRepositoryError> {
             Ok(Vec::new())
         }
