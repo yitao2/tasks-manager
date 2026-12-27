@@ -1753,3 +1753,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - Product Worker #777 的 local Worker HTTP 日志已确认 overlap 返回 409，普通 D1 Batch 事件写入失败返回 503；错误分类符合预期。
 - 同轮禁用/启用授权快照通过。归档浏览器 smoke 在归档前快照的断言结构不同步处失败，已修正并等待重跑；账号归档后的状态尚未验收关闭。
+
+
+### 2026-12-27 统计参考复算器可见任务集合修正（等待 CI）
+
+- 独立参考计算器此前只按个人 assignee 选择任务，与个人时间统计 SQL 的 assignee-or-collaborator 可见集合不完全一致。
+- 已补充协作者独有任务夹具，验证独立复算器将其纳入创建、临近截止和 stale 指标；产品运行时代码未修改。
+- 待 Product Core/Worker 对应测试通过后关闭该测试缺口。

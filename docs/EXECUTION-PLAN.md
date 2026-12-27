@@ -490,3 +490,10 @@
 - 代理错误分类的 Worker HTTP 对照通过：overlap marker → 409 `delegation_conflict`；普通 D1 Batch 审计事件写入失败 → 503 `delegation_unavailable`，失败 Batch 不留下代理记录。
 - 账号归档 Python migration 回归新增 3 类事务失败注入（代理事件、成员清理、Scope 角色撤销），全部随本轮 Worker 专项检查通过。以上均为本地/隔离环境自动化证据，不代表人工 UAT 或生产验收。
 - 后续仍需执行 M5 隔离人工演练、等待获批匿名业务样本及第二复核人完成统计复算；生产 KDF/真实认证、远程 D1、生产灾备、部署和员工 UAT 仍受独立授权门禁限制。
+
+
+## 2026-12-27 统计参考复算器独立性补强（等待 Core/Worker CI）
+
+- 复核 `reference_time_metrics` 发现个人统计参考计算器只按 `assignee_id` 选任务，而产品 SQL 的个人可见集合同时包含 assignee 与 task collaborator。此前测试夹具没有协作者独有任务，未暴露此差异。
+- 已将个人参考任务集改为从原始任务/协作关系独立构造，并在个人统计测试中新增一条“由他人负责、当前用户仅作为 observer”的任务及其创建事件，复算预期同时覆盖 due-soon、created、stale 指标。
+- 该变更只增强测试参考模型，不改变产品 SQL 或 API。等待 Product Core/Worker 双轨对精确 SHA 验收。

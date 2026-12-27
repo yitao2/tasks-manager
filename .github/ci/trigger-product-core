@@ -179,3 +179,5 @@ source: this-main-commit
 analytics-sample-collaborator-scope: validate task collaborator membership invariants
 source: this-main-commit
 2026-12-27 workspace and role delegation policy regression verification
+
+2026-12-27 analytics independent reference calculator includes collaborator-visible personal tasks

@@ -124,19 +124,34 @@ class AnalyticsQueryTests(unittest.TestCase):
         self, scope_type, scope_id, business_date, start, end, now
     ):
         """用原始任务/事件事实独立复算统计，不复用产品统计 SQL。"""
-        scope_column = {
-            "personal": "assignee_id",
-            "team": "team_id",
-            "project": "project_id",
-        }[scope_type]
-        task_rows = self.db.execute(
-            f"""
-            SELECT id, status, due_date, original_due_date, updated_at
-            FROM tasks
-            WHERE {scope_column} = ? AND archived_at IS NULL
-            """,
-            (scope_id,),
-        ).fetchall()
+        if scope_type == "personal":
+            task_rows = self.db.execute(
+                """
+                SELECT DISTINCT task.id, task.status, task.due_date,
+                       task.original_due_date, task.updated_at
+                FROM tasks task
+                WHERE task.archived_at IS NULL
+                  AND (
+                      task.assignee_id = ?
+                      OR EXISTS (
+                          SELECT 1 FROM task_collaborators collaborator
+                          WHERE collaborator.task_id = task.id
+                            AND collaborator.user_id = ?
+                      )
+                  )
+                """,
+                (scope_id, scope_id),
+            ).fetchall()
+        else:
+            scope_column = {"team": "team_id", "project": "project_id"}[scope_type]
+            task_rows = self.db.execute(
+                f"""
+                SELECT id, status, due_date, original_due_date, updated_at
+                FROM tasks
+                WHERE {scope_column} = ? AND archived_at IS NULL
+                """,
+                (scope_id,),
+            ).fetchall()
         tasks = {
             row[0]: {
                 "status": row[1],
@@ -326,6 +341,23 @@ class AnalyticsQueryTests(unittest.TestCase):
 
     def test_personal_time_metrics_use_business_date_and_visible_task_scope(self):
         self._insert_risk_tasks()
+        self.db.execute(
+            """
+            INSERT INTO tasks (
+                id, task_no, title, team_id, project_id, creator_id, assignee_id,
+                source, status, priority, progress, estimate_minutes,
+                requires_review, version, created_at, updated_at,
+                due_date, original_due_date
+            ) VALUES (
+                13, 'A-13', '仅协作可见', 10, 100, 2, 2,
+                'manager_assigned', 'todo', 'normal', 0, 30,
+                0, 1, 100, 100, '2026-12-26', '2026-12-26'
+            )
+            """
+        )
+        self.db.execute(
+            "INSERT INTO task_collaborators (task_id, user_id, role, created_at) VALUES (13, 3, 'observer', 100)"
+        )
         start = 1_795_622_400_000
         end = 1_798_214_400_000
         deadline_exclusive = 1_798_128_000_000
@@ -339,6 +371,7 @@ class AnalyticsQueryTests(unittest.TestCase):
                 (1, "task.created", start + 10),
                 (2, "task.created", start + 20),
                 (4, "task.created", start + 30),
+                (13, "task.created", start + 40),
                 (3, "task.completed_first", deadline_exclusive - 1),
                 (5, "task.completed_first", deadline_exclusive),
                 (3, "task.completed_again", deadline_exclusive + 10),
@@ -353,7 +386,7 @@ class AnalyticsQueryTests(unittest.TestCase):
         )
         self.assertEqual(
             expected,
-            (6, 2, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 6, 0, 0, 0, 0, 0, 1),
+            (6, 3, 2, 1, 2, 1, 3, 1, 2, 1, 1, 1, 7, 0, 0, 0, 0, 0, 1),
         )
         self.assertEqual(row, expected)
 
