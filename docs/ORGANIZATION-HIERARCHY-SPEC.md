@@ -107,3 +107,9 @@
 
 - 自动化新增并由 Product Worker [#520816](https://github.com/yitao2/tasks-manager/actions/runs/52081628773) 通过：经理越级授予 `team_leader`（403）、经理向非直属用户授予 `team_supervisor`（409 / Repository Guard）、经理跨 Team Scope 授予（403）、项目负责人在自身 Project Scope 授予 `project_member`（200）、跨 Project Scope 授予（403）。请求由经理/项目负责人各自的真实隔离 Worker Session 发出。
 - M5 人工矩阵状态不变：自动化成功不能代替 M5-TASK-002 等人工逐角色操作；真实员工 UAT 仍受发布门禁约束。
+
+
+## 2026-12-27 逐级角色授予 API 测试补强（待验收）
+
+- 在经理既有角色授予 API 测试之外，新增主管与组长独立 Session 的正式 Worker API 测试：主管向直属下级授予 `team_leader` 成功，向末级成员越级授予由 D1 Repository Guard 返回 409，授予同级 `team_supervisor` 被应用授权拒绝；组长向直属下级授予 `team_member` 成功，向非直属用户授予由 D1 Repository Guard 返回 409，授予 `team_leader` 被应用授权拒绝。
+- 通过后才更新为验收通过；当前仅记录新增覆盖，不能把测试代码提交视为已通过。

@@ -10,3 +10,5 @@
 2026-12-27 password reset and first-change KDF fail-closed no-store response assertions
 
 2026-12-27 fix no-store assertion CRLF header parsing
+
+2026-12-27 supervisor and team-leader role grant API hierarchy tests

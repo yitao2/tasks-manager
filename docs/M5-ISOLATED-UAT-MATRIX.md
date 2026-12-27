@@ -63,7 +63,7 @@
 | M5-AUTH-002 | SYS-ADMIN / TEAM-MANAGER | 提交账号创建；观察 KDF 门禁提示 | 当前预期 503 `password_kdf_unavailable`；无 user_id、无初始密码、无 Session、无账号/成员/角色/审计半成品；表单恢复 | `admin-account-kdf-gate-browser-smoke.mjs` | 待执行 |
 | M5-ORG-001 | SYS-ADMIN | 创建 Team 并指定有效初始经理 | Team 出现在目录；经理成为有效成员且获得正确 Team Scope 角色 | `organization-resource-lifecycle-browser-smoke.mjs` | 待执行 |
 | M5-ORG-002 | TEAM-MANAGER | 编辑授权 Team/Project；尝试创建或归档 Team | 授权资源编辑成功；无权创建/归档 Team；越权请求由服务端拒绝 | `organization-resource-lifecycle-browser-smoke.mjs` | 待执行 |
-| M5-ORG-003 | SYS-ADMIN / 各级管理者 | 创建直属下级、授予/撤销逐级角色 | manager→supervisor→leader→member；不可跳级、跨 Team、自我提权或创建 system_admin | `ui-smoke.sh`、账号/角色 D1 测试；Product Worker #520816 另覆盖经理/项目负责人真实隔离 Session 的角色授予 API 边界 | 待执行（人工） |
+| M5-ORG-003 | SYS-ADMIN / 各级管理者 | 创建直属下级、授予/撤销逐级角色 | manager→supervisor→leader→member；不可跳级、跨 Team、自我提权或创建 system_admin | `ui-smoke.sh`、账号/角色 D1 测试；#520816 覆盖经理/项目负责人 API；本次新增主管/组长各自 Session 的逐级授予与 D1 直属下级守卫 | 待执行（人工） |
 | M5-ORG-004 | SYS-ADMIN | 调整直属上级 | 必须填写原因；禁止自指/环；并发旧关系返回 409 | manager relation API/D1 测试 | 待执行 |
 | M5-ORG-005 | 资源管理者 | 添加/移除 Team/Project 成员，授予/撤销 Scope 角色与代理 | 成员与角色分离；移除成员撤销相关 Scope/代理；重新加入不复活旧授权；代理不可转授/越 Scope | `ui-smoke.sh`、组织成员/代理 D1 测试 | 待执行 |
 | M5-ORG-006 | SYS-ADMIN | 禁用、启用、归档账号 | 禁用撤销 Session；归档前调整直属下级；归档原子撤销成员/角色/代理；最后系统管理员受保护；归档不可逆 | `ui-smoke.sh`、账号归档 Chromium/D1 测试 | 待执行 |
@@ -153,3 +153,11 @@ M5 阶段 A 退出条件：
 - Product Worker [#520816](https://github.com/yitao2/tasks-manager/actions/runs/52081628773) 已通过经理越级/非直属/跨 Team 授予拒绝，以及项目负责人自身 Project Scope 授予成功和跨 Project Scope 拒绝。
 - Product Worker [#521059](https://github.com/yitao2/tasks-manager/actions/runs/52105996000) 文档校准与 Worker 全量复验通过。
 - M5-ORG-003、M5-TASK-002 等人工状态保持待执行；CI 自动化不替代隔离环境人工逐角色操作。
+
+
+## 2026-12-27 逐级角色授予 API 覆盖补强（待 Product Worker 验收）
+
+- 新增独立主管与组长直属目标 fixture，使用各级管理者自己的隔离 Session 调用正式 `POST /api/roles/grant`。
+- 主管：向直属下级授予 `team_leader` 预期 200；向末级成员越级授予预期 409/`role_assignment_conflict`；尝试授予同级 `team_supervisor` 预期 403。
+- 组长：向直属下级授予 `team_member` 预期 200；向非直属用户授予预期 409/`role_assignment_conflict`；尝试授予 `team_leader` 预期 403。
+- 这些是隔离 Worker 自动化，不关闭 M5-ORG-003 人工逐角色操作状态。

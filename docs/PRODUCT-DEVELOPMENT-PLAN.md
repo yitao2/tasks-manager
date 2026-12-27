@@ -1696,3 +1696,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 随后的文档校准提交 `f21d4c3` 由 Product Worker [#521059](https://github.com/yitao2/tasks-manager/actions/runs/52105996000) 完整通过；Rustfmt、Wasm/Clippy、Worker 原生测试、依赖审计、Age/Wrangler 本地备份恢复、Topcoat、SSR/Chromium、Session 故障注入、账号/组织/权限/统计 D1 专项及 fresh migrations/ledger 均通过。
 - 当前自动化证据仍来自本地 Wrangler、隔离 D1 和合成 Session；M5 人工逐角色 UAT 未执行。Workers Free KDF 真实资源测量/算法审批、真实凭据认证、远程 D1、生产灾备和部署/访问授权仍是独立门禁。
 - 新增的密码重置与首次改密 KDF fail-closed 响应 no-store 断言已进入 smoke，等待下一轮 Product Worker 全量验收；真实成功凭据响应在 KDF Gate 关闭期间不可测试。
+
+
+## 2026-12-27 角色授予逐级 API 测试覆盖扩展（待验收）
+
+- 继经理与项目负责人 API 测试后，继续补齐主管和组长真实隔离 Session：正向授予直属下一层角色，负向覆盖越级/非直属 D1 Repository Guard 与同级/上级角色授权拒绝。
+- 当前提交只代表测试实现进入主线；等待 Product Worker 全量验收后才能关闭该测试项。M5 人工 UAT 仍保持待执行。

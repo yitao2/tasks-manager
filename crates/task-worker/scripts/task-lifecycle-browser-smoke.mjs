@@ -15,6 +15,8 @@ const [
   supervisorIdText,
   leaderIdText,
   leafMemberIdText,
+  supervisorGrantTargetIdText,
+  leaderGrantTargetIdText,
 ] = process.argv.slice(2);
 assert.ok(baseUrl, "必须传入本地 Wrangler Worker URL");
 assert.ok(adminSessionToken, "必须传入本地合成管理员 Session Token");
@@ -29,12 +31,16 @@ const managerId = Number(managerIdText);
 const supervisorId = Number(supervisorIdText);
 const leaderId = Number(leaderIdText);
 const leafMemberId = Number(leafMemberIdText);
+const supervisorGrantTargetId = Number(supervisorGrantTargetIdText);
+const leaderGrantTargetId = Number(leaderGrantTargetIdText);
 assert.ok(Number.isSafeInteger(teamId) && teamId > 0, "Team ID 必须为正整数");
 assert.ok(Number.isSafeInteger(assigneeId) && assigneeId > 0, "负责人 ID 必须为正整数");
 assert.ok(Number.isSafeInteger(managerId) && managerId > 0, "团队经理 ID 必须为正整数");
 assert.ok(Number.isSafeInteger(supervisorId) && supervisorId > 0, "团队主管 ID 必须为正整数");
 assert.ok(Number.isSafeInteger(leaderId) && leaderId > 0, "团队组长 ID 必须为正整数");
 assert.ok(Number.isSafeInteger(leafMemberId) && leafMemberId > 0, "末级成员 ID 必须为正整数");
+assert.ok(Number.isSafeInteger(supervisorGrantTargetId) && supervisorGrantTargetId > 0, "主管角色授予目标 ID 必须为正整数");
+assert.ok(Number.isSafeInteger(leaderGrantTargetId) && leaderGrantTargetId > 0, "组长角色授予目标 ID 必须为正整数");
 assert.equal(new URL(baseUrl).hostname, "localhost", "任务生命周期浏览器 smoke 只能访问本地 Worker");
 
 const browser = await chromium.launch({
@@ -158,6 +164,17 @@ async function assertHierarchicalAssignment(page, roleLabel, creatorId, assignee
   );
 }
 
+async function requestRoleGrant(page, payload) {
+  return page.evaluate(async (request) => {
+    const response = await fetch("/api/roles/grant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    return { status: response.status, body: await response.json() };
+  }, payload);
+}
+
 try {
   const adminContext = await browser.newContext();
   const memberContext = await browser.newContext();
@@ -171,6 +188,67 @@ try {
   const supervisorPage = await installSession(supervisorContext, supervisorSessionToken);
   const leaderPage = await installSession(leaderContext, leaderSessionToken);
   const leafMemberPage = await installSession(leafMemberContext, leafMemberSessionToken);
+
+  // 逐级角色授予使用各级管理者自己的 Session，直接验证应用授权与 D1 Repository Guard。
+  await supervisorPage.goto(new URL("/my-tasks", baseUrl).href, { waitUntil: "domcontentloaded" });
+  await leaderPage.goto(new URL("/my-tasks", baseUrl).href, { waitUntil: "domcontentloaded" });
+
+  const supervisorGrant = await requestRoleGrant(supervisorPage, {
+    target_user_id: supervisorGrantTargetId,
+    role_key: "team_leader",
+    scope_type: "team",
+    scope_id: teamId,
+  });
+  assert.equal(supervisorGrant.status, 200, "主管必须能向直属下级授予 team_leader");
+  assert.deepEqual(supervisorGrant.body, { ok: true, error: null });
+
+  const supervisorSkipLevelGrant = await requestRoleGrant(supervisorPage, {
+    target_user_id: leafMemberId,
+    role_key: "team_leader",
+    scope_type: "team",
+    scope_id: teamId,
+  });
+  assert.equal(supervisorSkipLevelGrant.status, 409,
+    "主管不能越过组长向末级成员授予 team_leader");
+  assert.equal(supervisorSkipLevelGrant.body.error, "role_assignment_conflict",
+    "主管越级目标必须由 D1 Repository Guard 拒绝");
+
+  const supervisorEscalationGrant = await requestRoleGrant(supervisorPage, {
+    target_user_id: supervisorGrantTargetId,
+    role_key: "team_supervisor",
+    scope_type: "team",
+    scope_id: teamId,
+  });
+  assert.equal(supervisorEscalationGrant.status, 403, "主管不能授予同级 team_supervisor");
+  assert.equal(supervisorEscalationGrant.body.error, "permission_denied");
+
+  const leaderGrant = await requestRoleGrant(leaderPage, {
+    target_user_id: leaderGrantTargetId,
+    role_key: "team_member",
+    scope_type: "team",
+    scope_id: teamId,
+  });
+  assert.equal(leaderGrant.status, 200, "组长必须能向直属下级授予 team_member");
+  assert.deepEqual(leaderGrant.body, { ok: true, error: null });
+
+  const leaderNonDirectGrant = await requestRoleGrant(leaderPage, {
+    target_user_id: supervisorGrantTargetId,
+    role_key: "team_member",
+    scope_type: "team",
+    scope_id: teamId,
+  });
+  assert.equal(leaderNonDirectGrant.status, 409, "组长不能向非直属用户授予 team_member");
+  assert.equal(leaderNonDirectGrant.body.error, "role_assignment_conflict",
+    "组长非直属目标必须由 D1 Repository Guard 拒绝");
+
+  const leaderEscalationGrant = await requestRoleGrant(leaderPage, {
+    target_user_id: leaderGrantTargetId,
+    role_key: "team_leader",
+    scope_type: "team",
+    scope_id: teamId,
+  });
+  assert.equal(leaderEscalationGrant.status, 403, "组长不能向直属下级授予 team_leader");
+  assert.equal(leaderEscalationGrant.body.error, "permission_denied");
 
   // 管理员通过正式创建表单给有效团队成员分配任务；该路径应自动要求验收。
   const adminHome = await adminPage.goto(new URL("/my-tasks", baseUrl).href, {

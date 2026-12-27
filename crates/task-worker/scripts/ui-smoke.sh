@@ -272,14 +272,26 @@ const membershipDirectReport = { id: 930000006, username: "smoke-membership-dire
 const membershipNonDirectReport = { id: 930000007, username: "smoke-membership-outsider", displayName: "成员管理验收非直属用户" };
 const membershipLeader = { id: 930000008, username: "smoke-membership-leader", displayName: "成员管理验收组长" };
 const membershipLeaf = { id: 930000009, username: "smoke-membership-leaf", displayName: "成员管理验收末级成员" };
-for (const user of [membershipManager, membershipDirectReport, membershipNonDirectReport, membershipLeader, membershipLeaf]) {
+const membershipSupervisorGrantTarget = { id: 930000010, username: "smoke-supervisor-grant-target", displayName: "主管角色授予直属目标" };
+const membershipLeaderGrantTarget = { id: 930000011, username: "smoke-leader-grant-target", displayName: "组长角色授予直属目标" };
+for (const user of [
+  membershipManager,
+  membershipDirectReport,
+  membershipNonDirectReport,
+  membershipLeader,
+  membershipLeaf,
+  membershipSupervisorGrantTarget,
+  membershipLeaderGrantTarget,
+]) {
   const managerId = user.id === membershipManager.id || user.id === membershipNonDirectReport.id
     ? actors[0].id
     : user.id === membershipDirectReport.id
       ? membershipManager.id
-      : user.id === membershipLeader.id
+      : user.id === membershipLeader.id || user.id === membershipSupervisorGrantTarget.id
         ? membershipDirectReport.id
-        : membershipLeader.id;
+        : user.id === membershipLeaderGrantTarget.id
+          ? membershipLeader.id
+          : membershipLeader.id;
   statements.push(
     "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, manager_id, auth_version, created_at, updated_at) VALUES (" +
       user.id + ", " + quote(user.username) + ", " + quote(user.username) + ", " +
@@ -356,7 +368,9 @@ statements.push(
     "(" + notificationFixtureId + ", " + membershipManager.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
     "(" + notificationFixtureId + ", " + membershipDirectReport.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
     "(" + notificationFixtureId + ", " + membershipLeader.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
-    "(" + notificationFixtureId + ", " + membershipLeaf.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
+    "(" + notificationFixtureId + ", " + membershipLeaf.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
+    "(" + notificationFixtureId + ", " + membershipSupervisorGrantTarget.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
+    "(" + notificationFixtureId + ", " + membershipLeaderGrantTarget.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
   "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES " +
     "(" + browserMemberActor.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + "), " +
     "(" + membershipManager.id + ", 7, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + "), " +
@@ -2108,7 +2122,7 @@ if [[ "$denied_scope_export_audits" != "0" ]]; then
   exit 1
 fi
 task_lifecycle_member_token="$(cat "$state_dir/smoke-task-lifecycle-member.token")"
-node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$task_lifecycle_member_token" "$browser_membership_manager_token" "910000101" "940000008" "930000005" "$(cat "$state_dir/smoke-membership-supervisor.token")" "$(cat "$state_dir/smoke-membership-leader.token")" "$(cat "$state_dir/smoke-membership-leaf.token")" "930000006" "930000008" "930000009"
+node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$task_lifecycle_member_token" "$browser_membership_manager_token" "910000101" "940000008" "930000005" "$(cat "$state_dir/smoke-membership-supervisor.token")" "$(cat "$state_dir/smoke-membership-leader.token")" "$(cat "$state_dir/smoke-membership-leaf.token")" "930000006" "930000008" "930000009" "930000010" "930000011"
 node "$(dirname "$0")/organization-resource-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_membership_manager_token" "930000005"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
 # 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。

@@ -266,3 +266,9 @@
 - Product Worker #520816 完整通过经理与项目负责人 Session 的角色授予正/负向 API 边界测试。
 - Product Worker [#521059](https://github.com/yitao2/tasks-manager/actions/runs/52105996000) 对 `f21d4c3100ae6f90f4c9cb3c98e661ca90efa37c` 全量 success；全部实际执行步骤通过，cargo-audit 安装命中缓存而 skipped，依赖审计实际 success。
 - 本轮之后新增管理员密码重置与首次改密响应的 no-store 单值断言；待下一轮 Worker 全量验收后关闭该测试项。
+
+
+## 2026-12-27 逐级角色授予 API 测试覆盖扩展（待验收）
+
+- 新增主管/组长独立 Session 的正式 Worker API 授予测试，覆盖直属下级成功、越级/非直属 D1 Repository Guard 409 和同级/上级授权拒绝 403。
+- 等待下一轮 Product Worker 全量验收；该自动化不替代 M5 人工 UAT。
