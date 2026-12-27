@@ -2196,8 +2196,8 @@ SELECT json_object(
         'action', action, 'target_id', target_id
     )) FROM (SELECT * FROM audit_logs
         WHERE json_extract(metadata_json, '$.user_id') = 930000006
-          AND action IN ('team.member_added', 'team.member_removed',
-                         'project.member_added', 'project.member_removed')
+          AND ((action IN ('team.member_added', 'team.member_removed') AND target_id = 910000201)
+            OR (action IN ('project.member_added', 'project.member_removed') AND target_id = 910000203))
         ORDER BY id))),
     'delegations', json((SELECT json_group_array(json_object(
         'revoked_at', revoked_at, 'revoked_by', revoked_by
