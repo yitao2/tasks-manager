@@ -799,6 +799,21 @@ capture_password_state() {
     '
 }
 
+assert_single_no_store_header() {
+  local headers_file="$1"
+  local label="$2"
+  if ! awk 'tolower($1) == "cache-control:" {
+    count++
+    value = $2
+    sub(/\\r$/, "", value)
+    if (tolower(value) == "no-store") matches++
+  } END { exit !(count == 1 && matches == 1) }' "$headers_file"; then
+    echo "$label must return exactly one Cache-Control: no-store header." >&2
+    cat "$headers_file" >&2
+    exit 1
+  fi
+}
+
 # 管理员密码重置：KDF 不可用时不能改写 hash/auth_version、撤销 Session 或写审计。
 reset_state_before="$(capture_password_state 910000002)"
 reset_status="$(curl --silent --output "$state_dir/password-reset-kdf-gate.json" --dump-header "$state_dir/password-reset-kdf-gate.headers" --write-out "%{http_code}" \
@@ -812,6 +827,7 @@ if [[ "$reset_status" != "503" ]] || grep -qi '^set-cookie:' "$state_dir/passwor
   cat "$state_dir/password-reset-kdf-gate.json" >&2
   exit 1
 fi
+assert_single_no_store_header "$state_dir/password-reset-kdf-gate.headers" "管理员密码重置 KDF Gate 响应"
 node --input-type=commonjs - "$state_dir/password-reset-kdf-gate.json" <<'NODE'
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -1460,6 +1476,7 @@ if [[ "$change_status" != "503" ]] || grep -qi '^set-cookie:' "$state_dir/passwo
   cat "$state_dir/password-change-kdf-gate.json" >&2
   exit 1
 fi
+assert_single_no_store_header "$state_dir/password-change-kdf-gate.headers" "首次改密 KDF Gate 响应"
 node --input-type=commonjs - "$state_dir/password-change-kdf-gate.json" <<'NODE'
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

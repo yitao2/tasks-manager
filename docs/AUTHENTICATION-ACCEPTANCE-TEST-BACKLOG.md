@@ -102,7 +102,7 @@
 - [x] D1 Session 签发 SQL 回归：覆盖 active/pending 用户 hash-only Session、disabled/archived/stale auth_version 拒绝、非法 Hash/无界 expiry 拒绝、重复 TokenHash、Session 与审计原子回滚及 append-only 审计。Product Core Run `51704561156` 的 146 项 migration/query 回归全部通过；真实登录 Cookie/Token 旅程仍受 KDF Gate 阻断。
 - [x] D1 签发竞态守卫：模拟读取凭据后账号被禁用或 auth_version 递增，旧凭据快照不得创建 Session，也不得写入 `session.created` 审计。Product Core Run [#51947534636](https://github.com/yitao2/tasks-manager/actions/runs/51947534636) 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success；测试 `test_account_status_or_auth_version_change_after_credential_read_blocks_session_issue` 通过。
 - [x] Topcoat CookieJar 适配器级失败清理：测试通过真实 `CxTestBuilder`、`SessionConfig`、`CookieTokenStore` 和生产 `clear_failed_session_cookie()`；模拟 `StorageUnavailable` 后断言 Session token state 清空、`__Host-session` 不在 CookieJar、`write_cookies` 最终响应头不含未持久化原始 Token。Product Worker #51978743802 的 `Run native Worker adapter unit tests` 步骤 success。
-- [ ] Worker HTTP/运行时故障注入：仍需从真实路由触发 Session/D1 Batch 失败，检查最终 HTTP `Set-Cookie`、浏览器 Cookie jar、D1 无半提交记录。正常 logout E2E 和适配器级测试均不能替代完整 HTTP 旅程；真实登录路径受 KDF Gate 阻断，不得新增生产旁路或用合成 Session 冒充真实登录。
+- [x] Worker HTTP/运行时 Session 签发失败故障注入：隔离 `poc-session-tests` Worker 直接调用生产 `start_and_persist_session()`，由 local D1 trigger 分别注入 Session INSERT 与 `session.created` audit INSERT 失败；HTTP 503、无 Session/审计残留、Set-Cookie 不含未持久化 Token，默认构建测试路由 404。Product Worker #52032040106 已通过。该项不代表真实密码登录成功。
 - [ ] 浏览器：成功登录跳转、无效密码提示、限流提示、服务不可用提示、pending 用户强制改密跳转。
 - [x] D1 首次/主动改密查询回归：覆盖 pending 激活、强制改密标记清除、auth_version 竞争、旧 Session 撤销，以及 disabled/archived/过期/撤销/跨用户 Session 拒绝；Product Core Run `51704561156` 通过。此项不代表真实密码 KDF/HTTP 改密旅程通过。
 
@@ -181,7 +181,8 @@
 - [x] WebSocket Origin 握手：V1 不适用；产品主计划 1.3 明确排除 WebSocket/SSE 实时协作，当前正式 Worker 没有 WebSocket 路由。未来若产品范围加入 WebSocket，再补握手来源矩阵；当前 HTTP 写请求 Origin/CSRF 验收仍是必测。
 - [x] OriginPolicy 的默认例外边界：无 Origin 且无 Fetch Metadata 的非浏览器 POST 按 Topcoat 默认策略进入路由；本地 Worker HTTP smoke 分别验证匿名 `401 unauthenticated`、普通成员 `403 permission_denied`、系统管理员 `503 password_kdf_unavailable`，说明默认例外不绕过 Session/RBAC/KDF Gate；三种响应均无 Cookie/凭据泄露，D1 不留下账号记录。Product Worker [#51956259000](https://github.com/yitao2/tasks-manager/actions/runs/51956259000) 对 SHA `812115be8c0585cbe9da412069f15f0aa7c0aa8b` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - [x] 动态响应 no-store 代表性矩阵：Worker local Wrangler/Chromium smoke 精确检查管理员 SSR 200、认证 Session API 200、404、Bootstrap 未授权、跨站登录拒绝、管理员账号详情，以及新增匿名 Session/管理员目录/任务详情 401、跨站通知写入 403、同源未认证通知写入 401；每项校验单一 `Cache-Control: no-store`、六项安全响应头、无 Cookie/Secret/合成密码回显。Product Worker Run `51727069526`（SHA `1b9b32d`）Step 24 通过。
-- [ ] 继续扩展 no-store 验收，覆盖所有一次性凭据/密码重置响应、每类动态页面/API 及 CDN 实际路径；真实初始凭据响应仍受 KDF Gate 阻断。
+- [ ] Worker 动态响应 no-store 补强：已在 `ui-smoke.sh` 为管理员密码重置和首次改密的 KDF fail-closed 503 响应增加“恰好一个 `Cache-Control: no-store`、无 Set-Cookie”断言；等待本次 Product Worker 全量验收。真实初始凭据成功响应仍受 KDF Gate 阻断，不能伪造成功路径。
+- [ ] Cloudflare Assets/CDN 实际边缘响应策略仍需在获批部署环境核对；本地 Wrangler 静态资源 smoke 只证明本地构建输出与安全响应头，不代表 CDN 边缘缓存行为。
 - [ ] 页面无 SSR 私有数据泄露；错误响应不包含内部异常、SQL、密码、Token 或 KDF 参数。
 - [ ] Session 缺失、D1 unavailable、KDF unavailable、限流、重复提交、快速导航和 JS 加载失败行为。
 - [ ] 双用户 + 管理员 BrowserContext：账号创建、登录、改密、重置、禁用、旧 Session 撤销和跨用户隔离。

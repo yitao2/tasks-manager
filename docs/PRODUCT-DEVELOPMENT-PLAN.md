@@ -1688,3 +1688,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 项目负责人使用其自身 Session 在授权 Project Scope 授予 `project_member` 返回 200；对未授权 Project Scope 授予返回 403/`permission_denied`。该用例不再借用 system-admin Session 代替项目负责人身份。
 - 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、Worker 原生测试、Rust/npm 依赖审计、Age + Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session Cookie 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项及 fresh migrations/ledger。
 - 本轮仅增加浏览器/API 自动化覆盖，没有修改产品运行时代码或放宽 RBAC。证据来自本地 Wrangler、隔离 D1 和合成 Session；逐角色人工 UAT、真实员工试用、KDF、远程 D1、生产灾备和部署授权仍未通过。
+
+
+## 2026-12-27 角色授予 API 与主线联合复验基线
+
+- Product Worker [#520816](https://github.com/yitao2/tasks-manager/actions/runs/52081628773) 对 SHA `6e2acfa8054a7b834f7b4cce3a9ae38693216ec4` 完整通过：团队经理真实隔离 Session 的越级授予（403）、非直属目标 D1 Repository Guard（409）、跨 Team Scope（403），以及项目负责人自身 Project Scope 授予（200）/跨 Project Scope（403）。
+- 随后的文档校准提交 `f21d4c3` 由 Product Worker [#521059](https://github.com/yitao2/tasks-manager/actions/runs/52105996000) 完整通过；Rustfmt、Wasm/Clippy、Worker 原生测试、依赖审计、Age/Wrangler 本地备份恢复、Topcoat、SSR/Chromium、Session 故障注入、账号/组织/权限/统计 D1 专项及 fresh migrations/ledger 均通过。
+- 当前自动化证据仍来自本地 Wrangler、隔离 D1 和合成 Session；M5 人工逐角色 UAT 未执行。Workers Free KDF 真实资源测量/算法审批、真实凭据认证、远程 D1、生产灾备和部署/访问授权仍是独立门禁。
+- 新增的密码重置与首次改密 KDF fail-closed 响应 no-store 断言已进入 smoke，等待下一轮 Product Worker 全量验收；真实成功凭据响应在 KDF Gate 关闭期间不可测试。

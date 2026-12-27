@@ -259,3 +259,10 @@
 - Product Worker [#520816](https://github.com/yitao2/tasks-manager/actions/runs/52081628773) 对 main SHA `6e2acfa8054a7b834f7b4cce3a9ae38693216ec4` 全量成功。团队经理 Session 的越级角色授予、非直属目标 D1 Repository Guard、跨 Team Scope 拒绝均按预期返回 403/409；项目负责人在自身 Project Scope 授予角色成功，跨 Project Scope 拒绝。
 - 同轮完成 Worker 全量检查：Wasm、Rustfmt、Clippy、原生测试、依赖审计、备份恢复、Topcoat、SSR/Chromium、Session 故障注入、账号/组织/权限/统计 D1 专项和 migrations/ledger。
 - 此结果只关闭自动化 API 边界覆盖，不关闭 M5-TASK-002 人工逐角色操作，也不代表真实账号凭据认证或生产环境授权验收。
+
+
+## 2026-12-27 角色授予 API 与联合 Worker 验收更新
+
+- Product Worker #520816 完整通过经理与项目负责人 Session 的角色授予正/负向 API 边界测试。
+- Product Worker [#521059](https://github.com/yitao2/tasks-manager/actions/runs/52105996000) 对 `f21d4c3100ae6f90f4c9cb3c98e661ca90efa37c` 全量 success；全部实际执行步骤通过，cargo-audit 安装命中缓存而 skipped，依赖审计实际 success。
+- 本轮之后新增管理员密码重置与首次改密响应的 no-store 单值断言；待下一轮 Worker 全量验收后关闭该测试项。

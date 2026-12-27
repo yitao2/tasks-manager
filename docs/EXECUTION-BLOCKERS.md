@@ -1104,3 +1104,12 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
 - 本次新增 task-create fixture preflight 验证合成员工账号、团队、成员关系和 task:create Scope 授权完整；本轮完整测试通过，没有通过扩大权限或改动产品授权策略解决。
 - 本轮没有修改产品运行时代码。BLK-001/013、BLK-004、BLK-005、BLK-031 及 M5 人工 UAT/真实员工试用门禁仍然开放；当前 Worker 成功只覆盖隔离本地环境。
+
+
+## 2026-12-27 当前主线与认证授权门禁校准
+
+- Product Worker #520816 已通过角色授予 API 层级与 Team/Project Scope 边界测试；Product Worker #521059 已通过文档校准后的 Worker 全量复验。
+- Session 签发失败后的 Worker HTTP Cookie 清理子项已由 Product Worker #52032040106 关闭；不解除真实密码登录/KDF 门禁。
+- 新增的管理员密码重置与首次改密 KDF fail-closed 响应 no-store 断言等待下一轮 Worker 验收。
+- KDF 远程 benchmark：2026-12-18 的一次性 Remote Dev 授权不覆盖当前 main SHA；必须针对准确 SHA 重新取得明确授权。不得自行复用旧授权，不得将 Remote Dev benchmark 扩展为 D1/部署/公网操作。
+- 其余独立门禁不变：Workers Free CPU/内存/并发真实测量与算法批准、真实登录/初始凭据/改密/重置成功闭环、远程 D1 容量、生产 Time Travel/异地备份/恢复与 RPO/RTO、部署和内部访问开放。
