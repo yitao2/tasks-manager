@@ -295,6 +295,34 @@ try {
   assert.equal(cancelledReopenBody.task?.progress, 0,
     "取消任务重新打开为待处理时进度必须清零");
 
+  const cancelledTaskNotificationsResponse = await memberPage.request.get(
+    new URL("/api/notifications?limit=100", baseUrl).href,
+  );
+  assert.equal(cancelledTaskNotificationsResponse.status(), 200);
+  const cancelledTaskNotificationsBody = await cancelledTaskNotificationsResponse.json();
+  assert.deepEqual(
+    cancelledTaskNotificationsBody.notifications
+      .filter((notification) => notification.task_id === cancelledTaskId)
+      .map((notification) => notification.notification_type)
+      .sort(),
+    ["task_assigned", "task_reopened"],
+    "取消后重新打开的任务必须向负责人发送分配与重开通知",
+  );
+  await memberPage.goto(new URL("/notifications", baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  await memberPage.locator(".notification-read-all-button").waitFor({ state: "visible" });
+  const postCancellationReadAllPromise = memberPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/notifications/read-all"
+    && response.request().method() === "POST",
+  );
+  await memberPage.locator(".notification-read-all-button").click();
+  const postCancellationReadAllResponse = await postCancellationReadAllPromise;
+  assert.equal(postCancellationReadAllResponse.status(), 200);
+  await memberPage.waitForFunction(
+    () => document.querySelector("#notification-unread-count")?.textContent === "未读数量：0",
+  );
+
   // 普通成员再通过同一 UI 自主创建无需验收的任务，并验证创建者本人不会收到 task.created 通知。
   const memberHome = await memberPage.goto(new URL("/my-tasks", baseUrl).href, {
     waitUntil: "domcontentloaded",

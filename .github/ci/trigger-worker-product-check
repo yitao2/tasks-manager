@@ -378,3 +378,6 @@ source: 9b714933c65750f2d7c54dd6d34a492915bfc5e8
 
 2026-12-27 task-lifecycle-second-assignee-wait: wait for asynchronously loaded Team and assignee options before the cancelled-task browser journey; rerun exact-main full Worker acceptance
 source: 254155a827de14eee46fa979b77b3b927fc1ae14
+
+2026-12-27 task-cancel-notification-recipient-and-readall: assert assignee receives task_assigned/task_reopened after cancelled-task reopen, then mark those notifications read before the independent self-create no-notification assertion; rerun full Worker
+source: this-main-commit
