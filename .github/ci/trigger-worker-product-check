@@ -18,3 +18,5 @@
 2026-12-27 account archive rollback fault injection and precise delegation overlap conflict classification
 
 2026-12-27 rerun after rustfmt correction for delegation conflict classifier
+
+2026-12-27 run account lifecycle authorization snapshot and archive rollback smoke updates
