@@ -184,3 +184,5 @@ source: this-main-commit
 
 team-delegation-effective-scope: verify Team delegated permissions disappear when the delegator loses direct role, either member becomes inactive, or either account is disabled
 source: 4a9050bf2c1de23647987398edb610263d1f4fea
+
+delegation-event-atomicity: ensure append-only create/revoke events are inserted only when the preceding D1 mutation changes exactly one row; cover retry/no-op behavior and run full Core checks

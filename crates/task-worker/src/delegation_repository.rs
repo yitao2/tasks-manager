@@ -111,7 +111,7 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             &delegator, &scope_kind, &scope_id, &scope_kind,
         ]).map_err(|_| DelegationRepositoryError::Unavailable)?;
         let event = db.prepare(
-            "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) SELECT id, ?, delegator_id, delegatee_id, 'delegation.created', ?, json_object('permission_key', ?, 'scope_type', ?, 'scope_id', ?) FROM permission_delegations WHERE delegator_id=? AND delegatee_id=? AND permission_id=(SELECT id FROM permissions WHERE permission_key=?) AND scope_type=? AND scope_id=? AND starts_at=? AND expires_at=? AND created_at=? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1",
+            "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) SELECT id, ?, delegator_id, delegatee_id, 'delegation.created', ?, json_object('permission_key', ?, 'scope_type', ?, 'scope_id', ?) FROM permission_delegations WHERE changes() = 1 AND delegator_id=? AND delegatee_id=? AND permission_id=(SELECT id FROM permissions WHERE permission_key=?) AND scope_type=? AND scope_id=? AND starts_at=? AND expires_at=? AND created_at=? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1",
         ).bind_refs([
             &delegator, &created, &permission, &scope_kind, &scope_id,
             &delegator, &delegatee, &permission, &scope_kind, &scope_id,
@@ -178,7 +178,7 @@ impl DelegationRepository for D1DelegationRepository<'_> {
         ).bind_refs([&timestamp, &actor, &delegation, &actor, &actor, &actor])
             .map_err(|_| DelegationRepositoryError::Unavailable)?;
         let event = db.prepare(
-            "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) SELECT id, ?, delegator_id, delegatee_id, 'delegation.revoked', ?, json_object('permission_id', permission_id, 'scope_type', scope_type, 'scope_id', scope_id) FROM permission_delegations WHERE id=? AND revoked_by=? AND revoked_at=?",
+            "INSERT INTO permission_delegation_events (delegation_id, actor_id, delegator_id, delegatee_id, event_type, created_at, metadata_json) SELECT id, ?, delegator_id, delegatee_id, 'delegation.revoked', ?, json_object('permission_id', permission_id, 'scope_type', scope_type, 'scope_id', scope_id) FROM permission_delegations WHERE changes() = 1 AND id=? AND revoked_by=? AND revoked_at=?",
         ).bind_refs([&actor, &timestamp, &delegation, &actor, &timestamp])
             .map_err(|_| DelegationRepositoryError::Unavailable)?;
         let results = db
