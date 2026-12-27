@@ -2,7 +2,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- **Product Worker：** [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success（49 success、1 cache-hit skipped、0 failure；Rust 依赖审计实际执行成功）。Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session HTTP 故障注入、账号/组织/RBAC/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- **Product Worker：** 最新 [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对回归测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success；新增跨委派人代理授权重叠窗口 D1 migration 回归与代理人越权撤销 403 Chromium 负向旅程均通过，同时 Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、SSR/Chromium、Session HTTP 故障注入、账号/组织/RBAC/统计 D1 专项和 fresh migrations/ledger 全部通过。产品运行时代码仍以 `ea13507` 为基线，Core 验收见 #52109823653。
 - **Product Core：** [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对同一产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success：`cargo test --workspace --locked`、全 workspace Clippy、Rust 依赖审计、统计窗口解析器边界单测、分析查询容量基准及身份/Session/组织/RBAC/审计 D1 专项通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 也通过本地参考向量与 Wasm 构建，但不构成远程 KDF 资源证据。
 - **多层任务分配：** Chromium 已验证管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；成员进度/阻塞/验收/重开、任务通知、成员 Scope 生命周期和无关 Team 独立角色保留断言通过。
 - **执行边界：** 两条验收均使用本地 Wrangler、隔离 D1、合成 Session 和测试数据；不等同人工 UAT 或生产验收。生产 KDF/真实凭据登录、远程 D1/容量、生产灾备、部署/访问开放、真实员工试用仍受独立授权门禁约束。
@@ -31,6 +31,16 @@
 - 该问题不会放行重复代理授权，数据库触发器仍拒绝写入；影响是冲突被误报为服务不可用，错误码契约与用户恢复指引不准确。
 - 修复要求：保留数据库层并发保护；对明确的重叠冲突返回 409；确保被拒绝请求不追加 `delegation.created` 事件；覆盖顺序重复与并发竞争两种场景。
 - **状态：待实现和 Worker 验收。** 不得通过删除/放宽 overlap trigger 解决。
+
+
+
+### D1 代理冲突分类实现前核实（2026-12-27）
+
+- 项目锁定 `worker = 0.8.7`。已核对该 tag 的 `worker/src/d1/mod.rs`：`D1Database::batch` 对 Promise 结果调用 `cast_to_d1_error`；D1 拒绝会转换为 `worker::Error::D1(D1Error)`，而不是保证返回含失败项的 `Vec<D1Result>`。`D1Error::cause()` 可读取底层 cause message；`D1Result::error()` 也存在，但不能仅凭该方法存在就断定 batch SQL 错误会以结果数组返回。
+- Cloudflare 官方文档说明 batch 在单个 SQLite transaction 中执行，语句失败会整体回滚；D1 调用错误通过 Error 对象暴露详细信息。当前 migration 的专用触发器消息为 `delegation time window overlaps an existing grant`。
+- 下一步应在本地 Wrangler/Worker 隔离环境记录并断言 `worker::Error::D1` 的实际 `cause()` 文本，再只对精确的 overlap trigger 错误映射 `Conflict`；所有其他 D1 错误继续 `Unavailable`。同时验证 batch 回滚后 `permission_delegation_events` 不会产生 `delegation.created`。
+- **状态：API 机制与 trigger 文本已核实；实际运行时错误文本/错误分支仍待本地 Worker 集成复现。当前不改 Rust 代码，避免未验证的错误分类和未执行 rustfmt 的提交。**
+- 参考：Cloudflare D1 batch（https://developers.cloudflare.com/d1/worker-api/d1-database/）、D1 调试与错误信息（https://developers.cloudflare.com/d1/observability/debug-d1/）、workers-rs v0.8.7 D1 源码（https://github.com/cloudflare/workers-rs/blob/v0.8.7/worker/src/d1/mod.rs）。
 
 ## 当前执行队列（持续推进）
 
