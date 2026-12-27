@@ -491,3 +491,10 @@
 - 禁用期间检查有效 Scope 角色/有效代理授权归零，原成员和代理记录保留；启用后检查原授权恢复、旧 Session 仍不可用。
 - 归档后检查成员关系终止、Scope 角色撤销、4 条双向 Team/Project delegation 撤销及 4 条 `delegation.revoked` 事件，同时检查任务和任务事件仍存在。
 - 这些是 Worker local D1/HTTP/Chromium smoke 的新增断言，等待 Product Worker 精确 SHA 通过；不得提前关闭对应待测项。
+
+
+## 2026-12-27 代理冲突与普通 D1 故障 HTTP 对照验收（等待 CI）
+
+- 新增 Worker HTTP 对照：D1 overlap marker 必须 409；普通 D1 Batch 中代理事件写入失败必须 503，且 Batch 回滚后不存在代理记录。
+- 该对照直接验证锁定的 worker 0.8.7 D1 cause 载荷及错误分类，不以 SQLite trigger 错误文本单测代替运行时证据。
+- 测试仅使用 Wrangler local、合成 Session 和临时 D1 trigger；不访问远程 D1，不绕过真实 KDF。

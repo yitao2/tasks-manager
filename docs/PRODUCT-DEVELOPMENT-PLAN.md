@@ -1741,3 +1741,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Worker local smoke 已新增独立账号禁用/启用和终态归档的 Team/Project Scope fixtures，覆盖 membership、Team Manager/Project Leader 直接角色、双向代理关系。
 - 禁用/启用检查有效授权关闭与恢复、旧 Session 不恢复；终态归档检查成员、角色、代理及撤销事件快照，并检查任务/事件历史保留。
 - 当前提交尚未通过 Worker CI，暂不标记验收关闭。
+
+
+### 2026-12-27 代理错误分类增加 Worker Runtime 对照验收
+
+- 本地 Worker HTTP smoke 新增重叠代理 409 与普通 D1 Batch 故障 503 对照，并检查失败 Batch 无半成品代理记录。
+- 测试运行使用合成身份、合成 Session 和 local D1 trigger，不触及生产认证/远程 D1；等待对应 Worker CI 通过后再更新验收状态。

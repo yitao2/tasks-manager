@@ -450,3 +450,11 @@
 - 禁用后快照现在同时断言有效 Scope 角色和有效代理授权为 0，而 membership 与 delegation 记录仍保留；启用后断言原有未撤销授权恢复有效，但旧 Session 仍为 401。
 - 归档目标先以 active 身份建立合法成员/角色/代理关系，再转为 disabled；归档后 D1 快照断言 Team/Project memberships inactive、Scope roles revoked、双向代理全部 revoked、每条代理有撤销事件，并保留任务与任务事件历史。
 - 该改动补足此前两个明确的 smoke 证据缺口；脚本及 Worker CI 未通过前仍标记为待验收。SQLite migration 失败注入、Worker HTTP/Chromium 快照是不同层级证据，不能互相替代。
+
+
+## 2026-12-27 代理冲突 Worker HTTP 故障分类回归（等待 CI）
+
+- `ui-smoke.sh` 继续增加两条真实 local Worker HTTP 路径：重叠的 Team `task:manage` 代理创建必须返回 409 `delegation_conflict`；通过临时 D1 trigger 制造 `delegation.created` 审计写入失败，必须返回 503 `delegation_unavailable`。
+- 503 场景还检查 D1 Batch 回滚，不允许留下权限代理记录。测试用目标账号重新启用后签发的合成 Session，不走真实密码登录，也不改变 `WorkerKdfGate`。
+- 请求窗口预留 60 秒启动裕量，避免 HTTP 调用因时间推进而误触发 starts_at 校验。
+- 该项用于确认 worker 0.8.7 `D1Error::cause()` 在 Wrangler local Worker Runtime 中的真实载荷；本轮 Worker workflow 通过前保持待验收。
