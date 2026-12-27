@@ -1960,6 +1960,7 @@ assert.deepEqual(body.projects.map((project) => project.id), [910000204], "team 
 NODE
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
 node --check "$(dirname "$0")/task-collaboration-ui-smoke.mjs"
+node --check "$(dirname "$0")/task-lifecycle-browser-smoke.mjs"
 node --check "$(dirname "$0")/session-load-smoke.mjs"
 node --check "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs"
 node --check "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs"
@@ -2023,6 +2024,7 @@ if [[ "$denied_scope_export_audits" != "0" ]]; then
   echo "Denied team/project CSV requests must not create audit.exported records." >&2
   exit 1
 fi
+node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "910000101" "940000004"
 node "$(dirname "$0")/organization-resource-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_membership_manager_token" "930000005"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
 # 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。

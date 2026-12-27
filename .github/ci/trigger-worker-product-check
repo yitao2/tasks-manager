@@ -306,3 +306,6 @@ source: this-main-commit
 
 m5-isolated-uat-matrix: validate M5 role-by-role manual matrix, documentation links/fences, automation evidence mapping and authorization boundaries
 source: this-main-commit
+
+task-lifecycle-browser-e2e: exercise manager assignment, employee progress/block/unblock/review, manager approval/reopen and persisted task history in local Chromium
+source: this-main-commit
