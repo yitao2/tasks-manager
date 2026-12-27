@@ -40,3 +40,5 @@
 2026-12-27 replace cross-batch changes() audit dependency with D1 mutation triggers; verify delegation list reflects live authorization validity
 
 2026-12-27 rerun delegation audit triggers, effective list SQL and Project Leader archive-restore negative browser path after fixture/rustfmt correction
+
+2026-12-27 rerun Core and Worker against 5dd57d4 final delegation audit trigger, effective-list and project-restore test state

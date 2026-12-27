@@ -190,3 +190,5 @@ delegation-event-atomicity: ensure append-only create/revoke events are inserted
 delegation-event-trigger-and-effective-list: verify migration 0029 audit triggers, failure rollback, deduplicated lifecycle events and effective delegation list query
 
 delegation-audit-trigger-and-effective-list: rerun Core and Worker on the final fix SHA after rustfmt and fixture corrections
+
+2026-12-27 rerun Core and Worker against 5dd57d4 final delegation audit trigger, effective-list and project-restore test state
