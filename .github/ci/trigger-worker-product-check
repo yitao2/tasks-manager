@@ -375,3 +375,6 @@ source: this-main-commit
 
 2026-12-27 task-lifecycle-review-rejection-and-cancelled-reopen: validate review rejection requires reason, member resubmission, admin reapproval, and cancelled->todo reopen with progress reset on exact main SHA
 source: 9b714933c65750f2d7c54dd6d34a492915bfc5e8
+
+2026-12-27 task-lifecycle-second-assignee-wait: wait for asynchronously loaded Team and assignee options before the cancelled-task browser journey; rerun exact-main full Worker acceptance
+source: 254155a827de14eee46fa979b77b3b927fc1ae14
