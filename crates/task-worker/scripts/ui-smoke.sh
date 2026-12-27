@@ -331,6 +331,8 @@ statements.push(
     "(" + notificationFixtureId + ", " + actors[0].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
     "(" + notificationFixtureId + ", " + actors[1].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
     "(" + notificationFixtureId + ", " + browserMemberActor.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
+  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
+    browserMemberActor.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + ")",
   "INSERT INTO tasks (id, task_no, title, description, team_id, creator_id, assignee_id, source, status, priority, progress, version, created_at, updated_at) VALUES (" +
     notificationFixtureId + ", 'NOTIFICATION-SMOKE-001', '通知浏览器验收任务', '仅用于本地站内通知 E2E。', " +
     notificationFixtureId + ", " + actors[0].id + ", " + actors[1].id + ", 'manager_assigned', 'blocked', 'normal', 25, 1, " +
