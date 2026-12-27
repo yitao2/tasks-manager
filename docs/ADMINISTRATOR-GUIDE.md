@@ -175,6 +175,20 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 
 代理授权至少核对：被代理人、代理人、资源 Scope、可代理权限、开始时间、到期时间和撤销状态。代理权限不能超过被代理人当前直接持有且允许委派的权限；不能代理 system_admin，不能跨 Scope、二次转授。被代理人失去直接权限、成员关系失效、授权到期或被撤销时，代理应立即失效。
 
+**代理授权操作（管理员目录 `/admin/users`）：**
+
+1. 在“临时代理授权”区域选择 Team/Project 及具体资源范围；代理人候选列表仅从该 Scope 的有效成员中加载。
+2. 权限下拉框只显示操作者在同一 Scope 直接持有、且属于可委派白名单的权限；同时必须具有对应的 `permission:delegate` 或 `permission:delegate:project`。
+3. 设置开始与到期时间。浏览器将本地 `datetime-local` 转换为 Unix 毫秒，服务端按 UTC 时间戳校验；有效区间为左闭右开 `[starts_at, expires_at)`。
+4. 创建后在授权列表核对被代理人、代理人、权限、Scope、有效期和状态。列表只返回当前用户作为被代理人或代理人的记录。
+5. 被代理人可撤销自己创建的授权；系统管理员也可撤销。撤销后刷新代理人权限快照，确认对应权限立即消失。
+
+接口契约：`GET /api/delegations` 查询当前用户相关记录；`POST /api/delegations` 创建授权（被代理人身份由当前 Session 决定，不能由请求体伪造）；`POST /api/delegations/revoke` 撤销指定记录。创建请求字段为 `delegatee_id`、`permission_key`、`scope_type`、`scope_id`、`starts_at`、`expires_at`；撤销请求只传 `delegation_id`。
+
+稳定错误码：创建时 400 `invalid_scope`、401 `unauthenticated`、403 `delegation_not_allowed`、409 `delegation_conflict`、503 `delegation_unavailable`；撤销时 400 `invalid_delegation_id`、401 `unauthenticated`、403 `delegation_revoke_denied`、503 `delegation_unavailable`。遇到 409 时重新加载列表，不要重复提交旧请求；503 时停止重复写操作并保留请求上下文。
+
+同一代理人、权限和 Scope 的未撤销授权不允许时间窗重叠，即使由不同管理者创建也一样；前一授权到期的同一时刻可以开始下一条授权。代理记录及创建/撤销事件不可物理删除或覆盖。
+
 ### 4.3 汇报关系与代理授权边界
 
 直属上级调整不是团队角色管理的一部分。仅持有全局 `user:change_manager` 的系统管理员可以调整；必须提供非空原因（最多 500 字节），并由服务端验证新旧关系、防止汇报环。团队管理者不能自行调整组织汇报链。常见错误：400 `invalid_manager_change` / `invalid_manager_change_reason` 表示目标/原因无效；401 `unauthenticated` 表示 Session 不可用；403 `permission_denied` 表示缺少全局汇报关系调整权限；404 `user_or_manager_not_found` 表示用户不存在；409 `manager_relation_conflict` 表示汇报链并发变化或关系冲突；503 `organization_service_unavailable` 表示授权或存储不可用。代理授权仍只允许在指定 Scope、权限白名单和有效时间内代行权限；不能代理 `system_admin`、不能跨 Scope、不能二次转授。被代理人失去直接权限、成员关系失效、授权到期或被撤销时，代理应立即失效。
