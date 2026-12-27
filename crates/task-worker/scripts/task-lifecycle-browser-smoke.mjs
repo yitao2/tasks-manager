@@ -184,6 +184,59 @@ try {
   await events.getByText("task.blocked", { exact: true }).waitFor({ state: "visible" });
   assert.ok(await events.locator("li").count() >= 7, "状态流转必须持久化为可读取事件历史");
 
+  // 分配与重新打开均应通知当前负责人；单条已读和全部已读必须更新 UI 与未读数。
+  const notificationListPromise = memberPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/notifications"
+    && response.request().method() === "GET",
+  );
+  const notificationPageResponse = await memberPage.goto(new URL("/notifications", baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(notificationPageResponse?.status(), 200, "成员通知中心页面必须正常返回");
+  const notificationListResponse = await notificationListPromise;
+  assert.equal(notificationListResponse.status(), 200, "成员通知列表 API 必须成功");
+  const taskNotificationLinks = memberPage.locator(
+    `#notification-list a.notification-task[href="/tasks/${taskId}"]`,
+  );
+  await taskNotificationLinks.first().waitFor({ state: "visible" });
+  assert.ok(await taskNotificationLinks.count() >= 2, "任务分配和重新打开必须各产生一条负责人通知");
+  const unreadLabel = memberPage.locator("#notification-unread-count");
+  await unreadLabel.waitFor({ state: "visible" });
+  const unreadBeforeText = await unreadLabel.innerText();
+  const unreadBefore = Number(unreadBeforeText.match(/\\d+/)?.[0]);
+  assert.ok(Number.isSafeInteger(unreadBefore) && unreadBefore >= 2, "负责人至少应有两条未读任务通知");
+
+  const firstTaskNotification = memberPage.locator("#notification-list .notification-item")
+    .filter({ has: memberPage.locator(`a.notification-task[href="/tasks/${taskId}"]`) })
+    .first();
+  const singleReadPromise = memberPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/notifications/read"
+    && response.request().method() === "POST",
+  );
+  await firstTaskNotification.locator(".notification-read-button").click();
+  const singleReadResponse = await singleReadPromise;
+  assert.equal(singleReadResponse.status(), 200, "单条通知标记已读必须成功");
+  await memberPage.waitForFunction(
+    (count) => document.querySelector("#notification-unread-count")?.textContent === `未读数量：${count}`,
+    unreadBefore - 1,
+  );
+
+  const readAllPromise = memberPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/notifications/read-all"
+    && response.request().method() === "POST",
+  );
+  await memberPage.locator(".notification-read-all-button").click();
+  const readAllResponse = await readAllPromise;
+  assert.equal(readAllResponse.status(), 200, "全部标记已读必须成功");
+  await memberPage.waitForFunction(
+    () => document.querySelector("#notification-unread-count")?.textContent === "未读数量：0"
+      && document.querySelectorAll("#notification-list .notification-read-button").length === 0,
+  );
+  const notificationStates = await memberPage.locator("#notification-list .notification-status")
+    .allTextContents();
+  assert.ok(notificationStates.length >= 2 && notificationStates.every((state) => state === "已读"),
+    "批量已读后当前通知列表中的状态必须全部更新");
+
   await adminContext.close();
   await memberContext.close();
   console.log("Playwright task lifecycle UI smoke passed: manager assignment, member progress/block/unblock/review, admin approval/reopen, and persisted event/update history.");
