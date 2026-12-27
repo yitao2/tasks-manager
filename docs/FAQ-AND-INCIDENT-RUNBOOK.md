@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 当前产品代码验收：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整通过；Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整通过，新增代理重叠窗口 D1 migration 与代理人越权撤销 403 Chromium 回归通过。两条证据的 SHA 和覆盖范围不同，均为本地/隔离环境结果。真实 KDF/登录、远程 D1、生产 Time Travel/异地介质、部署和员工 UAT 仍未完成/未获授权；本文未经过生产部署或真实员工事故演练，仍为验收草稿。
+> 当前产品代码验收：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整通过；Product Worker [#52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 对 main SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整通过，账号生命周期授权状态、终态归档完整快照、代理错误分类 409/503、归档事务失败回滚等自动化均通过。两条证据的 SHA 和覆盖范围不同，均为本地/隔离环境结果。真实 KDF/登录、远程 D1、生产 Time Travel/异地介质、部署和员工 UAT 仍未完成/未获授权；本文未经过生产部署或真实员工事故演练，仍为验收草稿。
 
 > **最新验收状态（2026-12-27）：** 上述双轨自动化证据仅来自本地/隔离环境，不代表真实凭据认证、生产 D1/灾备、部署或真实员工事故演练已完成。本 Runbook 仍为验收草稿。
 

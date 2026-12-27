@@ -517,3 +517,13 @@
 
 - 归档前快照已验证目标账号含 2 条成员关系、2 个 Scope 角色、4 条双向代理和 1 条任务历史。
 - 归档后查询现同步包含相同授权关系计数及撤销事件、任务历史字段；待下一轮 Worker CI 验证归档后断言。
+
+
+## 2026-12-27 自动化缺口关闭：账号生命周期与代理冲突分类（Product Worker #52126743471）
+
+- Product Worker [#52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 对 main SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success。
+- disable/enable smoke 现在配置专用 Team/Project membership、Team Manager/Project Leader 直接角色和双向代理授权；禁用时有效角色/代理为 0，启用后恢复，旧 Session 不恢复。
+- 账号归档 Chromium smoke 现在验证归档后 memberships inactive、Scope roles revoked、双向 delegations revoked、撤销事件完整，并保留任务/任务事件历史。
+- 账号归档 migration 测试新增代理事件插入、membership cleanup、Scope role revoke 三类失败注入，断言整个归档 Batch 回滚。
+- Worker HTTP 验证重叠代理返回 409 `delegation_conflict`，普通 D1 Batch 事件写入失败仍为 503 `delegation_unavailable`，且无半成品 delegation。
+- 对应自动化待测项已关闭；M5 隔离人工操作仍待执行，真实认证/生产数据/生产部署不在本次验收范围。

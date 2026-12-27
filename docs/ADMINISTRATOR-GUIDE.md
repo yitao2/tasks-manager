@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 产品代码验收基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success。Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success，新增代理重叠窗口 D1 migration 与代理人越权撤销 403 Chromium 回归通过。两者均使用本地/隔离环境、合成 Session 和测试数据；Worker Run 不是对 `ea13507` 之后所有产品代码的重新构建。生产 KDF/真实登录、远程 D1、生产灾备、部署和员工 UAT 未完成/未获授权；`WorkerKdfGate` 继续 fail closed。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
+> 产品代码验收基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success。Product Worker [#52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 对 main SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success；账号禁用/启用授权失效与恢复、旧 Session 不恢复、终态归档后成员/角色/双向代理撤销与任务历史保留、代理重叠 409/普通 D1 故障 503 对照均通过。两者均使用本地/隔离环境、合成 Session 和测试数据，不代表人工 UAT 或生产验收。生产 KDF/真实登录、远程 D1、生产灾备、部署和员工 UAT 未完成/未获授权；`WorkerKdfGate` 继续 fail closed。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
 
 > **最新自动化验收状态（2026-12-27）：** 最新 Core/Worker 证据分别见 #52109823653 和 #52116003141；具体运行时代码与测试脚本 SHA 见上方基线和 `docs/EXECUTION-PLAN.md`。自动化不代表人工 UAT 或生产验收。
 
@@ -90,6 +90,8 @@
 4. 启用后必须重新登录；旧 Session 不会恢复。仍未撤销、未过期且成员/Scope 条件仍满足的原授权会随账号重新 active 而恢复生效。如不应恢复旧授权，应在启用前通过正式成员、角色或代理撤销流程处理。
 5. 如操作返回冲突或服务不可用，先重新读取账号状态，不要重复盲目提交。
 
+状态接口错误码：400 `invalid_user_id`；401 `unauthenticated`；403 `permission_denied`；404 `user_not_found`；409 `archived_account_immutable`、`last_system_admin`、`account_auth_version_exhausted` 或 `account_state_conflict`；503 `authentication_unavailable` 或 `account_status_unavailable`。
+
 团队级 `user:disable:team` 权限目前只在权限目录中定义，没有授予团队角色，也没有开放团队管理者禁用账号的入口。
 
 ### 2.5 账号归档
@@ -111,6 +113,8 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 5. 重新读取目录，确认状态为 `archived`；核对相关 Session/成员/角色/代理已撤销。遇到冲突时先刷新详情，不要重复盲目提交。
 
 不得通过手工 SQL 修改 `users.status` 或删除用户来替代归档 API。
+
+归档接口错误码：400 `invalid_user_id`；401 `unauthenticated`；403 `permission_denied`；404 `user_not_found`；409 `archived_account_immutable`、`account_must_be_disabled`、`active_direct_reports_must_be_reassigned`、`active_system_admin_required`、`account_auth_version_exhausted` 或 `account_state_conflict`；503 `authentication_unavailable` 或 `account_archive_unavailable`。
 
 ## 3. 团队与项目管理
 
@@ -188,7 +192,7 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 
 稳定错误码：创建时 400 `invalid_scope`、401 `unauthenticated`、403 `delegation_not_allowed`、409 `delegation_conflict`、503 `delegation_unavailable`；撤销时 400 `invalid_delegation_id`、401 `unauthenticated`、403 `delegation_revoke_denied`、503 `delegation_unavailable`。遇到 409 时重新加载列表，不要重复提交旧请求；503 时停止重复写操作并保留请求上下文。
 
-> 2026-12-27 错误分类修复已进入 `main`：仅当 D1 cause 包含 migration 0007 的固定重叠 marker 时映射为 409 `delegation_conflict`；其他 D1 错误仍映射为 503 `delegation_unavailable`。当前已新增 local Worker HTTP 对照回归（重叠请求 409、普通 D1 Batch 失败 503 且无半成品记录），等待 Product Worker CI 通过后关闭该项。在验收通过前，创建请求收到 503 时先刷新授权列表并核对相同代理人/权限/Scope/时间窗，不要盲目重试；503 仍可能代表真实存储故障。
+> Product Worker [#52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 已通过 local Worker HTTP 对照回归：仅当 D1 cause 包含 migration 0007 的固定重叠 marker 时映射为 409 `delegation_conflict`；普通 D1 Batch 审计事件写入失败仍映射为 503 `delegation_unavailable`，且失败 Batch 不留下代理记录。创建请求收到 503 时应停止重复写操作并保留请求上下文；503 仍可能代表真实存储故障。
 
 同一代理人、权限和 Scope 的未撤销授权不允许时间窗重叠，即使由不同管理者创建也一样；前一授权到期的同一时刻可以开始下一条授权。代理记录及创建/撤销事件不可物理删除或覆盖。
 

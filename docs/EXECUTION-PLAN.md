@@ -480,3 +480,13 @@
 
 - 复核 #777 归档前快照断言时发现，归档后的 SQL 查询仍是旧四字段，而 expected 已扩展为完整授权/历史快照。已将归档后查询同步扩展为 membership、Scope role、delegation、撤销事件、任务及任务事件字段，确保归档前后可作一致对照。
 - 此修正属于测试 SQL 查询/断言同步；后续 Worker Run 需实际完成 Chromium 归档并验证最终快照，之前任何静态审查均不能关闭归档 E2E 项。
+
+
+## 2026-12-27 Product Worker #52126743471 账号生命周期与代理错误分类验收通过
+
+- Product Worker [#52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 对 main SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success。Rustfmt、正式/隔离 Worker Wasm、Clippy、原生 Worker adapter tests、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session 故障注入、专项 D1 测试、fresh migrations 与 ledger 均通过。
+- `ui-smoke.sh` 通过：禁用账号时有效 Team/Project Scope 角色和双向代理授权失效，原成员/角色/代理记录保留；重新启用后原授权恢复，旧 Session 仍 401。
+- 同一 smoke 通过终态账号归档 Chromium 旅程：归档后 Session、Team/Project memberships、Scope roles 和双向 delegations 均撤销，4 条 `delegation.revoked` 事件存在，任务及任务事件历史保留。
+- 代理错误分类的 Worker HTTP 对照通过：overlap marker → 409 `delegation_conflict`；普通 D1 Batch 审计事件写入失败 → 503 `delegation_unavailable`，失败 Batch 不留下代理记录。
+- 账号归档 Python migration 回归新增 3 类事务失败注入（代理事件、成员清理、Scope 角色撤销），全部随本轮 Worker 专项检查通过。以上均为本地/隔离环境自动化证据，不代表人工 UAT 或生产验收。
+- 后续仍需执行 M5 隔离人工演练、等待获批匿名业务样本及第二复核人完成统计复算；生产 KDF/真实认证、远程 D1、生产灾备、部署和员工 UAT 仍受独立授权门禁限制。
