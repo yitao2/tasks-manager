@@ -315,3 +315,6 @@ source: this-main-commit
 
 2026-12-27 task-lifecycle-notification-ui-final: run the consolidated Playwright task assignment, lifecycle, history and notification read/read-all journey on current main; validate Node syntax and full Worker regression
 source: this-main-commit
+
+2026-12-27 task-lifecycle-notification-ui-final-v2: validate the final browser smoke after waiting for the asynchronous unread-count render; run full Worker CI on exact main SHA
+source: this-main-commit
