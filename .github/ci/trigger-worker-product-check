@@ -342,3 +342,6 @@ source: this-main-commit
 
 2026-12-27 task-stale-version-browser-e2e: verify stale member progress submit receives task_conflict, UI explains refresh, and reload restores current task version
 source: this-main-commit
+
+2026-12-27 docs-task-stale-version-coverage: validate the M5 matrix and development plan against the newly passing stale-version browser regression
+source: this-main-commit
