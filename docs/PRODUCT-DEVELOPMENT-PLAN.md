@@ -18,7 +18,7 @@
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
-- **最新 Core / Worker 验收（分轨记录）：** Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success；workspace tests/Clippy、统计窗口解析器边界单测、分析容量基准和身份/组织/RBAC D1 专项通过。Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success，覆盖新增跨委派人重叠时间窗 D1 migration 回归、代理人越权撤销 403 Chromium 负向旅程，以及 Rustfmt、正式/隔离 Wasm、Clippy、原生测试、依赖审计、Age/Wrangler 本地 D1 备份恢复、SSR/Chromium、Session 故障注入、账号/组织/RBAC/统计 D1 专项和 fresh migrations/ledger。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 通过本地 PBKDF2 Web Crypto 参考向量与 Wasm 构建；不代表 Workers Free 真实资源测量或生产算法审批。当前 `main` 最新文档校准提交为 `a4aae89`；产品运行时代码基线仍为 `ea13507`，最新回归脚本基线为 `73da8c6`。
+- **最新 Core / Worker 验收（分轨记录）：** Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success；workspace tests/Clippy、统计窗口解析器边界单测、分析容量基准和身份/组织/RBAC D1 专项通过。Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success，覆盖新增跨委派人重叠时间窗 D1 migration 回归、代理人越权撤销 403 Chromium 负向旅程，以及 Rustfmt、正式/隔离 Wasm、Clippy、原生测试、依赖审计、Age/Wrangler 本地 D1 备份恢复、SSR/Chromium、Session 故障注入、账号/组织/RBAC/统计 D1 专项和 fresh migrations/ledger。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 通过本地 PBKDF2 Web Crypto 参考向量与 Wasm 构建；不代表 Workers Free 真实资源测量或生产算法审批。当前 `main` 文档状态校准提交为 `d5da156`；产品运行时代码基线仍为 `ea13507`，最新回归脚本基线为 `73da8c6`。
 - **最新统计窗口边界验收：** `ea13507` 新增 API 窗口解析器单测，覆盖默认 30 天、快捷 7/30/90 天、自定义 365 天接受与 366 天拒绝、部分/混合参数和非法公历日期；Core 与 Worker 双轨均通过。该项关闭 BLK-016 的实现/自动化验收，不关闭真实匿名业务样本双人复算或远程 D1 容量门禁。
 - **多层级任务分配浏览器旅程已覆盖：** Chromium 明确通过管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；任务分配依据有效 Team/Project Scope 权限和成员资格，不要求目标负责人必须是操作者的直属汇报下级。直属层级约束适用于账号创建和管理角色授予。
 - **成员 Scope 隔离审计已通过：** 离队/恢复只验证本次涉及的 Team `910000201` 和 Project `910000203`；无关 Team `910000101` 的独立有效授权必须保留。测试修复未放宽产品权限或审计逻辑。
@@ -39,7 +39,7 @@
 - 新增组织资源生命周期 Chromium 旅程断言通过：管理员创建 Team 并指定初始经理；团队经理编辑授权 Team 与 Project；团队经理不能创建/归档 Team；团队经理创建、编辑、归档、筛选和恢复授权 Project；归档 Project 目录跨 Team Scope 隔离；Team 归档级联子 Project；Team 恢复必须指定新经理且不恢复子 Project；团队经理可恢复授权 Team 内 Project；Project 恢复不复活旧成员或 Scope 角色。
 - 同轮通过 Rustfmt、Worker Wasm build/Clippy、原生 Worker adapter tests、Rust/npm 依赖审计、Age + Wrangler local D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、账号/Session/组织 D1 专项、fresh migrations 和 ledger。文档静态校验亦通过。
 - 该证据只关闭本地隔离 D1/合成身份下的组织资源生命周期自动化验收，不代表远程 D1、生产部署或员工 UAT。
-- 当前仍需推进：M5 管理员/员工/事故手册逐项可复现性审查；真实 Worker HTTP Session 签发失败 Cookie 清理故障注入（不得绕过 KDF Gate）；真实业务样本人工复算（需获批匿名样本及第二复核人）。生产 KDF/真实认证、远程 D1、生产灾备、部署和 UAT 仍受独立授权门禁限制。
+- 当前仍需推进：M5 管理员/员工/事故手册逐项可复现性审查；Session 签发失败 Cookie 清理边界的隔离 Worker HTTP 旅程评估（不得绕过 KDF Gate）；真实业务样本人工复算（需获批匿名样本及第二复核人）。生产 KDF/真实认证、远程 D1、生产灾备、部署和 UAT 仍受独立授权门禁限制。
 
 ## 1. 产品目标与交付边界
 

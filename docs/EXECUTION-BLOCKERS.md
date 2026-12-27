@@ -6,7 +6,7 @@
 > 状态：持续维护
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
-- **最新 Product Worker：** [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对回归测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success；新增跨委派人代理授权重叠窗口 migration 回归与代理人越权撤销 403 Chromium 负向旅程通过，Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、SSR/Chromium、Session 故障注入、账号/组织/RBAC/统计 D1 专项和 fresh migrations/ledger 均通过。
+- **最新 Product Worker：** [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success（49 success、1 cache-hit skipped、0 failure）。通过 Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session Cookie 故障注入、账号/组织/RBAC/统计 D1 专项与 fresh migrations/ledger。
 - **最新 Product Core：** [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对同一 SHA 完整 success；新增统计 API 窗口解析器单测通过，Workspace tests/Clippy、analytics 三档 SQLite 容量基准、Identity/Session 与组织/RBAC D1 专项通过。
 - **Auth Benchmark POC：** [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 完整 success；本地 PBKDF2 Web Crypto 参考向量、Wasm 构建和依赖审计通过。该结果不是 Workers Free 远程 KDF 资源测量，也不构成生产算法审批。
 - **认证缓存边界：** Product Worker [#52107025836](https://github.com/yitao2/tasks-manager/actions/runs/52107025836) 对 SHA `82f23509763e1593bf381420036d4677f1c329c7` 完整 success；管理员密码重置和首次改密的 KDF fail-closed 503 响应均验证恰好一个 `Cache-Control: no-store`、无 Set-Cookie，且密码 hash、auth_version、Session 和审计状态不变。
