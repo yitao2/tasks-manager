@@ -6,7 +6,7 @@
 > 状态：持续维护
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
-- **最新精确 HEAD 验收：** Product Worker [#52054844077](https://github.com/yitao2/tasks-manager/actions/runs/52054844077) 对 `main` SHA `319c1390808c9f9b956fb546724ee5fbe61ef2fe` 完整 success：50/50 步骤完成、0 失败；只证明本地/隔离/合成数据测试通过，不解除生产 KDF、真实认证、远程 D1、生产灾备、部署及人工 UAT 门禁。
+- **最新精确 HEAD 验收：** Product Worker [#52058006874](https://github.com/yitao2/tasks-manager/actions/runs/52058006874) 对 `main` SHA `92e33a022f6c097fcc0c02904dabd9756b9ff19c` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存跳过（Rust 依赖审计实际成功）；只证明本地/隔离/合成数据测试通过，不解除生产 KDF、真实认证、远程 D1、生产灾备、部署及人工 UAT 门禁。
 
 - 当前唯一主线为 `main`。Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计步骤实际成功）；Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。验收 SHA 之后的 main 提交仅更新验收文档/台账；产品运行时代码 SHA 仍为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，smoke 测试夹具/断言变更已包含在验收 SHA 中。本轮没有解除 KDF、真实认证、远程 D1、生产灾备和人工 UAT 的独立授权门禁。
 - Product Core #51979925456、#51981103018 success：个人/Team/Project 统计独立 Python 参考复算通过；匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。

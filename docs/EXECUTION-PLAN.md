@@ -1,7 +1,7 @@
 # TeamWork 持续执行计划
 
 ## 当前执行状态（2026-12-27 最新校准）
-- **最新精确 HEAD 验收：** Product Worker [#52054844077](https://github.com/yitao2/tasks-manager/actions/runs/52054844077) 对当前 `main` SHA `319c1390808c9f9b956fb546724ee5fbe61ef2fe` 完整 success：50/50 步骤完成、0 失败；Rustfmt、Wasm、Clippy、Worker 测试、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、D1 专项及 fresh migrations/ledger 均通过。该轮是本地/隔离/合成数据验收，不解除生产 KDF、真实认证、远程 D1、生产灾备、部署或人工 UAT 门禁。
+- **最新精确 HEAD 验收：** Product Worker [#52058006874](https://github.com/yitao2/tasks-manager/actions/runs/52058006874) 对当前 `main` SHA `92e33a022f6c097fcc0c02904dabd9756b9ff19c` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计实际成功）；Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session HTTP 故障注入、组织生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。该轮是本地/隔离/合成数据验收，不解除生产 KDF、真实认证、远程 D1、生产灾备、部署或人工 UAT 门禁。
 
 - Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计步骤实际成功）。Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm dependency audit、Age/Wrangler local D1 真实备份恢复、Topcoat Worker artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations/ledger 与文档静态检查全部通过。验收 SHA 之后的 main 提交仅更新验收文档/台账；产品运行时代码 SHA 仍为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，浏览器 smoke 测试夹具已在验收 SHA 前修复并由该轮覆盖。
 - 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
@@ -12,7 +12,7 @@
 
 ## 当前执行队列（持续推进）
 
-1. **M5 手册可复现性收尾：** 将管理员账号/成员/角色/代理操作、员工任务完整旅程和 FAQ/事故 Runbook 的步骤整理成隔离 UAT 演练矩阵；逐角色核对成功/拒绝路径、错误码、版本冲突刷新和通知/统计结果。自动化证据、静态源码核对、人工演练三类状态分开记录，不把静态检查写成实际点击通过。
+1. **M5 手册可复现性收尾：** 主要任务状态旅程已由 Chromium 覆盖（阻塞/解除阻塞、验收退回/重提、完成/取消重开、409 刷新、通知收件人）；继续补齐团队经理/主管/组长各角色任务分配的正反向浏览器旅程，并逐项核对账号/成员/角色/代理操作。自动化证据、静态源码核对、人工演练三类状态分开记录，不把 CI 绿灯写成人工 UAT 通过。
 2. **真实统计样本复算准备：** `ANALYTICS-REAL-DATA-RECALCULATION.md` 和严格 CSV 校验器已就绪，Product Core #51981103018 的 9 项校验器单测通过；等待公司批准的匿名化样本及第二位复核人。样本未获批准前不读取或处理生产数据。
 3. **V1 发布门禁证据整理：** 分别整理 BLK-001/013 KDF、BLK-004 真实认证、BLK-005 远程 D1/容量、BLK-031 生产灾备的目标资源、测量方法、回滚/恢复边界和需要的单次授权；不自行启动远程操作。
 4. **全量回归与文档台账：** 产品代码变更按影响范围执行 Rustfmt、Core、Worker、SSR/Chromium、D1、灾备和 migration/ledger；所有新增/修改功能同步记录测试状态。文档变更在集中更新后执行文档静态校验。
@@ -238,3 +238,10 @@
 - 继续执行队列不变：M5 隔离人工演练准备、获批匿名统计样本双人复算准备、V1 发布门禁资源/授权清单、全量文档和回归台账维护。人工 UAT 和生产门禁不得由 CI 绿灯代替。
 
 - 文档静态检查在 #52049444318、#52050411552 和本次 #52050555864 均通过；最后一轮覆盖 M5 人工状态列、主线证据引用和 V1 交付门禁说明。
+
+
+## 2026-12-27 任务生命周期浏览器回归增量（Product Worker #52058006874）
+
+- Product Worker [#52058006874](https://github.com/yitao2/tasks-manager/actions/runs/52058006874) 对精确 SHA `92e33a022f6c097fcc0c02904dabd9756b9ff19c` 完整 success：49 success、0 failure、1 cache-hit skipped（`Install cargo-audit`；Rust 依赖审计实际 success）。
+- Chromium 新增并通过员工阻塞/解除阻塞、验收退回要求原因、成员修正并重提、管理员再次验收通过、完成任务重开、取消任务重开为待处理且进度清零；通知收件人/已读清理与自主创建不自发通知断言通过。
+- 本轮只修改自动化 smoke 与 CI 触发标记，没有产品运行时代码改动；下一项自动化补强为团队经理/主管/组长各角色的任务分配浏览器旅程。人工逐角色 UAT、真实员工试用和生产授权门禁仍未关闭。
