@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新 Core 自动化基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success。最新 Worker 自动化基线：Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对回归测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success，新增代理授权重叠窗口 D1 migration 与代理人越权撤销 403 Chromium 回归通过。两条轨道的本地合成环境结果不代表人工 UAT 或生产验收。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地 PBKDF2 Web Crypto 参考向量/Wasm 构建，不代表远程 KDF 资源验收。
+> 最新精确产品代码自动化基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 均对 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success；统计窗口解析器边界单测、Workspace tests/Clippy、Worker Wasm/SSR/Chromium、Session 故障注入、D1 专项、备份恢复与 migrations/ledger 通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地参考向量/Wasm 构建，不代表远程 KDF 资源验收。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -109,7 +109,7 @@ M5 阶段 A 退出条件：
 
 截至 2026-12-27：
 
-- 自动化：最新 Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 全量成功；代理重叠窗口 D1 migration、代理人越权撤销 403 Chromium 负向旅程、SSR/Chromium、Session 故障注入及 D1/migration 专项通过。多层角色任务分配正向旅程另由 #52108002406 验收通过。
+- 自动化：Product Worker [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725) 对 SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747` 全量成功。经理/主管/组长任务分配浏览器正向旅程、成员生命周期 Scope 隔离断言、SSR/Chromium、Session 故障注入和全部 D1/migration 专项通过。
 - 文档：管理员/员工/FAQ/内部试用计划的主要页面、API、权限、错误码、版本冲突刷新规则和命令参数已做源码静态核对；本文件将剩余人工工作拆为具体用例。
 - 人工：所有可在本地/隔离环境执行的人工用例仍为待执行，包括 M5-TASK-002 四类管理角色逐一人工操作；真实员工试用、获批真实样本双人复算和生产事故/灾备演练为授权阻塞。CI 的合成 Session/自动化浏览器操作不等同于人工演练。
 - 真实业务数据：等待获批匿名样本和第二复核人；不读取生产数据，不将合成 fixture 作为真实样本。

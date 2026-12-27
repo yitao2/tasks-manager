@@ -4,9 +4,9 @@
 > 目标读者：普通成员、任务负责人、协作人员。
 > 状态校准日期：2026-12-27。
 >
-> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 与 Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 双轨自动化验收均通过；四类角色任务分配浏览器旅程已通过。所有证据来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、部署和内部访问授权未完成，本文仅供测试和 UAT 准备。
+> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整通过；Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整通过，新增代理授权回归通过。证据来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、部署和内部访问授权未完成，本文仅供测试和 UAT 准备。
 
-> **最新验收状态（2026-12-27）：** Product Worker #52109826059 与 Product Core #52109823653 的双轨自动化验收均通过；所有证据仍来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、生产部署和内部访问授权未完成，本手册仍为验收草稿。
+> **最新验收状态（2026-12-27）：** Core 产品代码基线与 Worker 测试脚本基线分开记录；所有证据仍来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、生产部署和内部访问授权未完成，本手册仍为验收草稿。
 
 ## 1. 系统用途
 
