@@ -122,7 +122,7 @@ async function assertHierarchicalAssignment(page, roleLabel, creatorId, assignee
   await assigneeSelect.selectOption(String(assigneeId));
   const title = `${roleLabel}逐级分配任务 ${Date.now()}`;
   await form.locator('input[name="title"]').fill(title);
-  await form.locator('textarea[name="description"]').fill(`${roleLabel} 只能在同一 Team Scope 内向直属下一层分配任务。`);
+  await form.locator('textarea[name="description"]').fill(`${roleLabel} 只能在同一 Team Scope 内向有效成员分配任务。`);
   await form.locator('select[name="priority"]').selectOption("normal");
   const responsePromise = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/tasks"
@@ -130,7 +130,7 @@ async function assertHierarchicalAssignment(page, roleLabel, creatorId, assignee
   );
   await form.getByRole("button", { name: "创建任务" }).click();
   const response = await responsePromise;
-  assert.equal(response.status(), 201, `${roleLabel} 应能向直属下一层分配任务`);
+  assert.equal(response.status(), 201, `${roleLabel} 应能向同一 Team Scope 内有效成员分配任务`);
   const body = await response.json();
   assert.equal(body.ok, true);
   assert.equal(body.task?.source, "manager_assigned");
@@ -241,7 +241,7 @@ try {
     new URL(`/api/tasks/${managerAssignedTaskId}`, baseUrl).href,
   );
   assert.equal(managerAssignedTaskResponse.status(), 200,
-    "团队经理分配的直属成员任务必须可由负责人读取");
+    "团队经理分配的团队成员任务必须可由负责人读取");
   const managerAssignedTaskBody = await managerAssignedTaskResponse.json();
   assert.equal(Number(managerAssignedTaskBody.task?.assignee_id), assigneeId);
   assert.equal(managerAssignedTaskBody.task?.requires_review, true,
@@ -260,7 +260,7 @@ try {
     "团队经理分配任务必须向负责人发送 task_assigned 通知",
   );
 
-  // 主管只能向直属组长分配；组长只能向直属成员分配，验证完整四层链路。
+  // 验证团队经理、主管和组长在同一 Team Scope 内分别向有效成员分配任务；汇报关系由账号创建与授权规则单独约束。
   await assertHierarchicalAssignment(supervisorPage, "团队主管", supervisorId, leaderId, leaderPage);
   await assertHierarchicalAssignment(leaderPage, "团队组长", leaderId, leafMemberId, leafMemberPage);
 

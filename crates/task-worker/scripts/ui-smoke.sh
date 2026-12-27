@@ -2186,7 +2186,12 @@ SELECT json_object(
     'scope_roles', json((SELECT json_group_array(json_object(
         'role_id', role_id, 'scope_type', scope_type, 'scope_id', scope_id,
         'revoked_at', revoked_at, 'revoked_by', revoked_by
-    )) FROM (SELECT * FROM user_roles WHERE user_id = 930000006 ORDER BY CASE scope_type WHEN 'team' THEN 0 WHEN 'project' THEN 1 ELSE 2 END, role_id))),
+    )) FROM (SELECT * FROM user_roles WHERE user_id = 930000006 AND ((scope_type = 'team' AND scope_id = 910000201) OR (scope_type = 'project' AND scope_id = 910000203)) ORDER BY CASE scope_type WHEN 'team' THEN 0 WHEN 'project' THEN 1 ELSE 2 END, role_id))),
+    'unrelated_scope_roles', json((SELECT json_group_array(json_object(
+        'role_id', role_id, 'scope_type', scope_type, 'scope_id', scope_id,
+        'revoked_at', revoked_at, 'revoked_by', revoked_by
+    )) FROM (SELECT * FROM user_roles WHERE user_id = 930000006
+        AND scope_type = 'team' AND scope_id = 910000101 ORDER BY role_id))),
     'membership_audit', json((SELECT json_group_array(json_object(
         'action', action, 'target_id', target_id
     )) FROM (SELECT * FROM audit_logs
@@ -2238,6 +2243,12 @@ assert.deepEqual(
   "Old team/project role grants must remain revoked after membership is restored.",
 );
 assert.ok(snapshot.scope_roles.every((role) => role.revoked_at != null));
+assert.deepEqual(
+  snapshot.unrelated_scope_roles.map(({ role_id, scope_type, scope_id, revoked_at, revoked_by }) =>
+    ({ role_id, scope_type, scope_id, revoked_at, revoked_by })),
+  [{ role_id: 8, scope_type: "team", scope_id: 910000101, revoked_at: null, revoked_by: null }],
+  "Leaving and rejoining another Team must not revoke the member's independent Team Scope role.",
+);
 const auditCounts = snapshot.membership_audit.reduce((counts, item) => {
   counts[item.action] = (counts[item.action] ?? 0) + 1;
   return counts;
