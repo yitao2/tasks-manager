@@ -360,3 +360,6 @@ source: this-main-commit
 
 2026-12-27 latest-main-docs-m5-matrix-worker-acceptance: validate refreshed M5 UAT matrix, product master status and execution/blocker ledger against Product Worker #52051460796; preserve distinction between automation/static review/manual UAT and all production authorization gates
 source: this-main-commit
+
+2026-12-27 refresh-admin-employee-faq-kdf-runbooks: synchronize current complete Worker evidence #52051460796; remove superseded statements claiming Session HTTP Cookie failure injection is still unverified; preserve KDF, production, remote D1, disaster-recovery and manual UAT gates
+source: this-main-commit

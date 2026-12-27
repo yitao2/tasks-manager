@@ -4,9 +4,9 @@
 > 目标读者：普通成员、任务负责人、协作人员。
 > 状态校准日期：2026-12-27。
 >
-> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Worker #52035767531 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success，Session Cookie 失败清理隔离 HTTP 验收已关闭；所有证据来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、部署和内部访问授权未完成，本文仅供本地测试和 UAT 准备。正式开放前仍需补充内部访问地址、支持联系人、真实页面截图和试用反馈，并完成真实员工试用。
+> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（50 success、0 failure），Session Cookie 失败清理隔离 HTTP 验收已关闭；所有证据来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、部署和内部访问授权未完成，本文仅供本地测试和 UAT 准备。正式开放前仍需补充内部访问地址、支持联系人、真实页面截图和试用反馈，并完成真实员工试用。
 
-> **最新验收状态（2026-12-27）：** Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531) 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success；Session Cookie 失败清理隔离 HTTP 验收已关闭。所有证据仍来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、生产部署和内部访问授权未完成，本手册仍为验收草稿。
+> **最新验收状态（2026-12-27）：** Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（50 success、0 failure）；Session Cookie 失败清理隔离 HTTP 验收已关闭。所有证据仍来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、生产部署和内部访问授权未完成，本手册仍为验收草稿。
 
 ## 1. 系统用途
 
@@ -182,4 +182,4 @@ Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/ru
 
 ## 2026-12-27 当前主线状态
 
-Product Worker #52032040106 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Session Cookie 失败清理隔离 HTTP 验收已关闭。本文仍为验收草稿，员工真实登录和 UAT 尚未完成。
+Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success；Session Cookie 失败清理隔离 HTTP 验收已关闭。本文仍为验收草稿，员工真实登录和 UAT 尚未完成。

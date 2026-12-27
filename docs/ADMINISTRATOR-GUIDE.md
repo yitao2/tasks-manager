@@ -4,9 +4,9 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 本地隔离验收基线：Product Worker #52035767531 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success；Session 签发失败 Cookie 清理隔离 Worker HTTP D1 Batch 故障注入已通过，默认 Worker 测试路由 404。PBKDF2 本地参考向量正确性已通过，但生产 KDF 资源测量/算法审批未完成，`WorkerKdfGate` 继续 fail closed。真实登录/凭据签发、远程 D1、生产灾备、部署和员工 UAT 均未完成/未获授权。当前状态以执行计划和认证验收台账为准；本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
+> 本地隔离验收基线：Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（50 项成功、0 失败）；Session 签发失败 Cookie 清理隔离 Worker HTTP D1 Batch 故障注入已通过，默认 Worker 测试路由 404。PBKDF2 本地参考向量正确性已通过，但生产 KDF 资源测量/算法审批未完成，`WorkerKdfGate` 继续 fail closed。真实登录/凭据签发、远程 D1、生产灾备、部署和员工 UAT 均未完成/未获授权。当前状态以执行计划和认证验收台账为准；本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
 
-> **最新验收状态（2026-12-27）：** Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531) 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success。Session 签发失败 Cookie 清理隔离 Worker HTTP D1 Batch 故障注入已通过，默认 Worker 测试路由 404；不代表真实 KDF/登录、生产凭据签发、远程 D1、生产灾备或部署已验收。本手册仍为验收草稿。
+> **最新验收状态（2026-12-27）：** Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（50 success、0 failure）。该轮通过 Session 签发失败 Cookie 清理隔离 Worker HTTP D1 Batch 故障注入、默认 Worker 测试路由 404、SSR/Chromium 与 D1 专项；不代表真实 KDF/登录、生产凭据签发、远程 D1、生产灾备或部署已验收。本手册仍为验收草稿。
 
 ## 1. 管理职责与授权原则
 
@@ -307,7 +307,7 @@ Product Worker #51957023660 对 SHA `7578a07722ac0e936510fdc2e0df2d0e93337cef` �
 ## 2026-12-27 文档静态校验纳入 CI
 
 - 新增 `scripts/check-docs.py`，覆盖 15 份核心文档的本地 Markdown 链接与 fenced code block 检查。
-- Product Worker #51980436988 完整 success，文档校验 15 份/60 个链接全部通过；Product Worker #51978743802 也已完整 success，40/40 原生测试通过，含 Session Cookie 适配器级失败清理。真实 Worker HTTP D1 Batch Cookie 清理旅程仍未验收。
+- Product Worker #52051460796 完整 success，真实 Worker HTTP D1 Batch Cookie 清理故障注入已通过：Session INSERT 与 `session.created` audit INSERT 失败均返回 503，且无 Session/审计残留或未持久化 Cookie。该证据不覆盖真实密码登录，因为生产 KDF Gate 仍 fail closed。
 - 该静态校验不替代管理员/员工在真实部署环境中的人工操作演练；所有手册继续保持验收草稿。
 
 
@@ -322,4 +322,4 @@ Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/ru
 
 ## 2026-12-27 当前主线状态
 
-Product Worker #52032040106 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Session HTTP Cookie 清理隔离故障注入通过，默认测试路由 404。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
+Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success；Session HTTP Cookie 清理隔离故障注入通过，默认测试路由 404。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。

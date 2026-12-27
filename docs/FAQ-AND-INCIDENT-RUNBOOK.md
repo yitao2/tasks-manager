@@ -4,9 +4,9 @@
 > 适用对象：系统管理员、值班支持和受授权运维人员。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 当前文档所引用的最近完整产品 Worker 验收：Product Worker #52035767531 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。真实 KDF/登录、远程 D1、生产 Time Travel/异地介质、部署和员工 UAT 仍未完成/未获授权；本文未经过生产部署或真实员工事故演练，仍为验收草稿。
+> 当前文档所引用的最近完整产品 Worker 验收：Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（50 success、0 failure）；Session HTTP Cookie 清理隔离故障注入通过。真实 KDF/登录、远程 D1、生产 Time Travel/异地介质、部署和员工 UAT 仍未完成/未获授权；本文未经过生产部署或真实员工事故演练，仍为验收草稿。
 
-> **最新验收状态（2026-12-27）：** Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531) 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。该证据不代表真实登录、生产 D1/灾备、部署或真实员工事故演练已完成。本 Runbook 仍为验收草稿。
+> **最新验收状态（2026-12-27）：** Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（50 success、0 failure）；Session HTTP Cookie 清理隔离故障注入通过。该证据不代表真实登录、生产 D1/灾备、部署或真实员工事故演练已完成。本 Runbook 仍为验收草稿。
 
 ## 1. 适用范围与安全原则
 
@@ -273,7 +273,7 @@ Product Worker #51947711299 完整成功，个人/团队/项目 CSV summary 与 
 - Product Worker #51978743802 完整 success；40/40 原生测试通过，Age + Wrangler D1 恢复的 10 项业务不变量、SQLite 完整性/外键、15 类关系快照、SSR/Chromium、账号/组织/Session D1 专项和 migration ledger 全部通过。Session Cookie 适配器级失败清理也通过。Product Core #51979925456、#51981103018 和 Auth Benchmark #51978746392 亦 success；个人/Team/Project 统计独立 Python 参考复算通过，匿名统计样本校验器 9 项单测通过。
 - PBKDF2 Web Crypto 本地 Worker Runtime 固定向量由 Auth Benchmark #51969081825 和 #51978746392 通过；不等于真实 Workers Free CPU/内存/并发测量或生产算法审批。
 - 核心文档静态校验脚本已加入 Worker CI，#51980436988 完整 success：15 份核心文档、60 个本地链接、code fence 全部通过。真实业务数据复算协议与严格匿名 CSV 校验器已加入仓库，但尚无真实匿名样本。
-- Session 签发失败后的 Cookie 清理仍缺真实 Worker Runtime 故障注入证据；生产 KDF、真实登录、远程 D1、Time Travel/异地备份、部署和员工 UAT 均未通过/未获授权。本文仍是验收草稿。
+- Session 签发失败后的 Cookie 清理已由后续 Product Worker #52051460796 的隔离 Worker HTTP D1 Batch 故障注入关闭；该历史段落记录的是当时状态，不应视为当前缺口。生产 KDF、真实登录、远程 D1、Time Travel/异地备份、部署和员工 UAT 均未通过/未获授权。本文仍是验收草稿。
 
 
 ## 2026-12-27 最新组织资源生命周期验收证据
@@ -285,4 +285,4 @@ Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/ru
 
 ## 2026-12-27 当前主线状态
 
-Product Worker #52032040106 对 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。本文未经过生产部署或真实员工事故演练，仍为验收草稿。
+Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success；Session HTTP Cookie 清理隔离故障注入通过。本文未经过生产部署或真实员工事故演练，仍为验收草稿。
