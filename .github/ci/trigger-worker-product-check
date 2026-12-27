@@ -369,3 +369,6 @@ source: this-main-commit
 
 2026-12-27 task-block-unblock-cancel-reopen-browser-e2e: validate member blocked/unblocked transitions, creator task_blocked notification, manager cancellation and reason-required reopen to todo with progress reset; run full Worker/Chromium and D1 regression
 source: this-main-commit
+
+2026-12-27 task-reopen-history-count: assert exactly two distinct task.reopened history rows after done and cancelled reopen; rerun full Worker/Chromium regression
+source: this-main-commit

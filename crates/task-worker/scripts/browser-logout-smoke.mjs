@@ -1823,9 +1823,13 @@ try {
     assert.equal(reopenedCancelledTask.status, "todo");
     assert.equal(reopenedCancelledTask.progress, 0,
       "取消任务重新打开后必须重置进度为 0");
-    await page.locator("#task-events .history-item strong").filter({
-      hasText: "task.reopened",
-    }).waitFor({ state: "visible" });
+    assert.equal(
+      await page.locator("#task-events .history-item strong").filter({
+        hasText: "task.reopened",
+      }).count(),
+      2,
+      "完成任务与取消任务分别重新打开后，必须保留两条独立 task.reopened 历史",
+    );
 
     const memberTaskNotificationsResponse = await taskMemberPage.request.get(
       new URL("/api/notifications?limit=50", baseUrl).href,
