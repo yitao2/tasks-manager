@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
-- **唯一开发主线：** `main`；当前 main HEAD 为 `97f8df9ef1ea39d5da9510675601ced935c44506`，最近的 main 提交仅为验收文档状态整理。
+- **唯一开发主线：** `main`；当前 main HEAD 为 `8c17cef84a10d7b148a5123c37916406922dde1b`，最近提交只修正验收台账文字。
 - Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对产品代码 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
 - 本轮新增任务自主创建测试前置核验：确认合成成员 active、目标 Team active、有效 Team membership 与 task:create Team Scope grant 均存在；完整 HTTP/Chromium 旅程通过，未放宽服务端 RBAC。
 - **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
