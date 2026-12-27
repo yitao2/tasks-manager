@@ -46,3 +46,5 @@
 D1 meta.changes includes trigger audit writes; ensure repository treats positive total_changes as successful main mutation
 
 Rustfmt correction for D1 delegation repository and final audit-trigger transaction checks
+
+2026-12-27 rerun exact main SHA after Rustfmt correction to delegation repository; verify 0029 trigger tests and Project Leader restore negative E2E
