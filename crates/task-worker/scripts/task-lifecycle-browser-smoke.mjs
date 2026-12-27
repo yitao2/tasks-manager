@@ -165,6 +165,21 @@ try {
   assert.equal(adminDetail.task?.progress, 100);
   await adminPage.locator("#task-detail-summary .detail-title").waitFor({ state: "visible" });
   assert.equal(await adminPage.locator("#task-detail-summary .detail-title").innerText(), title);
+  // 验收退回必须回到进行中并要求原因；成员补充工作后可以再次提交验收。
+  await submitStatus(adminPage, "in_progress", "进行中", "M5 隔离验收：验证验收退回");
+  const resubmissionPage = await memberPage.goto(new URL(`/tasks/${taskId}`, baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(resubmissionPage?.status(), 200, "成员必须能重新打开被退回的任务");
+  await submitProgress(memberPage, 100, "根据验收意见补充完成并复核。", "", "等待再次验收");
+  await submitStatus(memberPage, "review", "待验收");
+  const recheckDetailPromise = adminPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/tasks/${taskId}`
+    && response.request().method() === "GET",
+  );
+  await adminPage.reload({ waitUntil: "domcontentloaded" });
+  const recheckDetail = await recheckDetailPromise;
+  assert.equal((await recheckDetail.json()).task?.status, "review");
   await submitStatus(adminPage, "done", "已完成");
   await submitStatus(adminPage, "in_progress", "进行中", "M5 隔离验收：验证完成任务重新打开");
 
@@ -238,6 +253,44 @@ try {
   assert.ok(notificationStates.length >= 2 && notificationStates.every((state) => state === "已读"),
     "批量已读后当前通知列表中的状态必须全部更新");
 
+  // 额外验证取消终态只能由有 reopen 权限者带原因恢复为待处理。
+  const secondCreatePage = await adminPage.goto(new URL("/my-tasks", baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(secondCreatePage?.status(), 200);
+  const secondCreateForm = adminPage.locator(".task-create-panel form");
+  await secondCreateForm.waitFor({ state: "visible" });
+  await secondCreateForm.locator('select[name="team_id"]').selectOption(String(teamId));
+  await secondCreateForm.locator('select[name="assignee_id"]').selectOption(String(assigneeId));
+  const cancelledTaskTitle = `M5 取消后重开 ${Date.now()}`;
+  await secondCreateForm.locator('input[name="title"]').fill(cancelledTaskTitle);
+  await secondCreateForm.locator('textarea[name="description"]').fill("仅用于本地合成 Session 的取消与重新打开验收。");
+  const secondCreateResponsePromise = adminPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/tasks"
+    && response.request().method() === "POST",
+  );
+  await secondCreateForm.getByRole("button", { name: "创建任务" }).click();
+  const secondCreateResponse = await secondCreateResponsePromise;
+  assert.equal(secondCreateResponse.status(), 201, "取消旅程的初始任务必须创建成功");
+  const secondCreateBody = await secondCreateResponse.json();
+  const cancelledTaskId = Number(secondCreateBody.task?.id);
+  assert.ok(Number.isSafeInteger(cancelledTaskId) && cancelledTaskId > 0);
+  await adminPage.goto(new URL(`/tasks/${cancelledTaskId}`, baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  await submitStatus(adminPage, "cancelled", "已取消");
+  await submitStatus(adminPage, "todo", "待处理", "M5 隔离验收：验证取消任务重新打开");
+  const cancelledReopenDetailPromise = adminPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/tasks/${cancelledTaskId}`
+    && response.request().method() === "GET",
+  );
+  await adminPage.reload({ waitUntil: "domcontentloaded" });
+  const cancelledReopenDetail = await cancelledReopenDetailPromise;
+  const cancelledReopenBody = await cancelledReopenDetail.json();
+  assert.equal(cancelledReopenBody.task?.status, "todo");
+  assert.equal(cancelledReopenBody.task?.progress, 0,
+    "取消任务重新打开为待处理时进度必须清零");
+
   // 普通成员再通过同一 UI 自主创建无需验收的任务，并验证创建者本人不会收到 task.created 通知。
   const memberHome = await memberPage.goto(new URL("/my-tasks", baseUrl).href, {
     waitUntil: "domcontentloaded",
@@ -302,7 +355,7 @@ try {
 
   await adminContext.close();
   await memberContext.close();
-  console.log("Playwright task lifecycle UI smoke passed: manager assignment, member progress/block/unblock/review, admin approval/reopen, and persisted event/update history.");
+  console.log("Playwright task lifecycle UI smoke passed: manager assignment, member progress/block/unblock, review rejection/resubmission/approval, completed-task reopen, cancelled-task reopen/reset, and persisted event/update history.");
 } finally {
   await browser.close();
 }
