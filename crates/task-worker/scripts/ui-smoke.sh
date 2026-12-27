@@ -831,7 +831,7 @@ fi
 
 admin_directory_status="$(curl --silent --output "$state_dir/admin-directory.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$admin_session_token" \
-  "$base_url/api/admin/users?limit=10")"
+  "$base_url/api/admin/users?limit=100")"
 if [[ "$admin_directory_status" != "200" ]]; then
   echo "Expected an authorized admin directory request to return 200, received $admin_directory_status." >&2
   cat "$state_dir/admin-directory.json"
