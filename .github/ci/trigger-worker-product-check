@@ -366,3 +366,6 @@ source: this-main-commit
 
 2026-12-27 correct-worker-run-step-accounting: #52051460796 completed 49 successful steps, 0 failed and 1 cache-hit skipped cargo-audit installation; actual formal Rust dependency audit and npm audit both succeeded; keep automation evidence counts exact
 source: this-main-commit
+
+2026-12-27 task-block-unblock-cancel-reopen-browser-e2e: validate member blocked/unblocked transitions, creator task_blocked notification, manager cancellation and reason-required reopen to todo with progress reset; run full Worker/Chromium and D1 regression
+source: this-main-commit
