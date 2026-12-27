@@ -203,7 +203,7 @@ try {
   const unreadLabel = memberPage.locator("#notification-unread-count");
   await unreadLabel.waitFor({ state: "visible" });
   const unreadBeforeText = await unreadLabel.innerText();
-  const unreadBefore = Number(unreadBeforeText.match(/\\d+/)?.[0]);
+  const unreadBefore = Number(unreadBeforeText.match(/\d+/)?.[0]);
   assert.ok(Number.isSafeInteger(unreadBefore) && unreadBefore >= 2, "负责人至少应有两条未读任务通知");
 
   const firstTaskNotification = taskNotificationLinks.first().locator("xpath=..");
