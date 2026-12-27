@@ -6,11 +6,12 @@
 > 状态：持续维护
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
-- **最新 Product Worker：** [#52108002406](https://github.com/yitao2/tasks-manager/actions/runs/52108002406) 对产品代码 SHA `cf2465db7f38033070ad3458b0ed225ba5756ff7` 完整 success（49 success、1 cache-hit skipped、0 failure）。通过 Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session Cookie 故障注入、账号/组织/RBAC/统计 D1 专项与 fresh migrations/ledger。
+- **最新 Product Worker：** [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success（49 success、1 cache-hit skipped、0 failure）。通过 Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session Cookie 故障注入、账号/组织/RBAC/统计 D1 专项与 fresh migrations/ledger。
+- **最新 Product Core：** [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对同一 SHA 完整 success；新增统计 API 窗口解析器单测通过，Workspace tests/Clippy、analytics 三档 SQLite 容量基准、Identity/Session 与组织/RBAC D1 专项通过。
+- **Auth Benchmark POC：** [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 完整 success；本地 PBKDF2 Web Crypto 参考向量、Wasm 构建和依赖审计通过。该结果不是 Workers Free 远程 KDF 资源测量，也不构成生产算法审批。
 - **认证缓存边界：** Product Worker [#52107025836](https://github.com/yitao2/tasks-manager/actions/runs/52107025836) 对 SHA `82f23509763e1593bf381420036d4677f1c329c7` 完整 success；管理员密码重置和首次改密的 KDF fail-closed 503 响应均验证恰好一个 `Cache-Control: no-store`、无 Set-Cookie，且密码 hash、auth_version、Session 和审计状态不变。
 - **角色授予 API：** 经理、主管、组长各自 Session 的逐级授予、越级/非直属 D1 Repository Guard 和无权角色拒绝通过；项目负责人自身 Project Scope 授予及跨 Project Scope 拒绝通过。M5 人工逐角色 UAT 仍未执行。
-- **Product Core 基线：** [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 对 SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success，Workspace tests/Clippy 与 162 项组织/RBAC/审计 D1 回归通过；其后未修改 Rust 产品逻辑，Worker #521080 同时重新通过 Rustfmt/Clippy/Worker 原生测试。
-- **唯一产品主线：** `main`；当前文档校准提交 `9f1e8b7`。验收均为本地 Wrangler、隔离 D1、合成 Session/测试数据，不代表人工 UAT 或生产验收。
+- **唯一产品主线：** `main`；当前产品代码 SHA `ea13507`。验收均为本地 Wrangler、隔离 D1、合成 Session/测试数据，不代表人工 UAT 或生产验收。
 - **KDF 边界：** PBKDF2 本地固定向量正确性已通过，不代表 Workers Free CPU/内存/并发测量或生产算法审批；`WorkerKdfGate` 继续 fail closed。
 - **灾备边界：** Age + Wrangler local D1 备份恢复与 SQLite 完整性/外键检查通过；生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 未验收。
 - **仍开放 B0：** BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实凭据认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。

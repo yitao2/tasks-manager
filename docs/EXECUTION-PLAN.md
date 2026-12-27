@@ -279,3 +279,10 @@
 - Product Worker [#52107025836](https://github.com/yitao2/tasks-manager/actions/runs/52107025836) 通过管理员密码重置/首次改密 KDF fail-closed 响应单一 no-store 断言、动态路由安全响应头、账号/Session 与 D1 全量回归。
 - Product Worker [#52108002406](https://github.com/yitao2/tasks-manager/actions/runs/52108002406) 通过主管/组长各自 Session 的逐级角色授予 API：直属下一层成功、越级/非直属 D1 Guard 409、无权角色 403。
 - 自动化通过不关闭 M5 人工逐角色 UAT，也不解除真实 KDF、远程 D1、生产灾备与部署授权门禁。
+
+
+## 2026-12-27 BLK-016 窗口解析器测试与并行验收通过
+
+- 新增统计 API 窗口解析器 Rust 单测，覆盖默认 30 天、快捷 7/30/90 天、自定义 365/366 天、部分/混合参数和非法日期。
+- Product Core #52109823653、Product Worker #52109826059、Auth Benchmark POC #52109828206 对代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 并行执行并全部 success。
+- BLK-016 的决策、实现和自动化验收均关闭；真实匿名样本人工复算与远程 D1 容量不由合成测试替代。

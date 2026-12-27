@@ -1709,3 +1709,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Product Worker [#52107025836](https://github.com/yitao2/tasks-manager/actions/runs/52107025836) 对 SHA `82f23509763e1593bf381420036d4677f1c329c7` 完整通过：49 success、1 cache-hit skipped、0 failure；新增密码重置/首次改密 KDF fail-closed 响应单一 no-store 断言通过。
 - Product Worker [#52108002406](https://github.com/yitao2/tasks-manager/actions/runs/52108002406) 对 SHA `cf2465db7f38033070ad3458b0ed225ba5756ff7` 完整通过：49 success、1 cache-hit skipped、0 failure。主管向直属下级授予 `team_leader` 成功、越级授予 409、同级角色授予 403；组长向直属下级授予 `team_member` 成功、非直属授予 409、越权授予 `team_leader` 返回 403。请求均由各自隔离 Worker Session 发起。
 - 本地 Wrangler/隔离 D1/合成 Session 的自动化覆盖继续扩展；M5 人工逐角色 UAT 仍未执行。Workers Free 真实 KDF 资源测量/算法审批、真实凭据认证、远程 D1、生产灾备和部署/访问授权仍是独立门禁。
+
+
+## 2026-12-27 BLK-016 API 窗口解析器单测补齐并双轨验收
+
+- Rustfmt handoff 由 Product Core/Worker/Auth Benchmark 并行验收；正式产品代码提交 `ea13507e442ec927efb69ba852b89d3727776d4f`。
+- 新增 Worker API 窗口解析器单测：默认 30 天、快捷 7/30/90 天；自定义 365 天接受、366 天拒绝；开始/结束日期不完整、日期范围与快捷天数混用、非支持快捷值和无效公历日期均拒绝。
+- Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 均完整 success；Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 也完整 success。
+- 该提交只补测试，不改变统计运行时口径。BLK-016 实现/自动化验收关闭；真实匿名业务样本第二人复算和远程 D1 容量仍独立待授权。

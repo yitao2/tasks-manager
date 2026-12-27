@@ -321,3 +321,10 @@
 - Product Worker [#52108002406](https://github.com/yitao2/tasks-manager/actions/runs/52108002406) 的 D1 专项步骤 `Verify time-sensitive analytics SQL, Shanghai date boundaries and scope` 通过；同轮完成 fresh migrations/ledger 与 SSR/Chromium 全量验收。
 - 当前 `BusinessWindow` 实现使用 Asia/Shanghai 业务日期、当地零点转换为 UTC、左闭右开区间；API 默认 30 天、快捷 7/30/90 天、自定义日期最多 365 天；趋势粒度支持 day/week/month，周桶以周一开始。
 - BLK-016 决策与实现验收均已关闭。真实匿名业务样本的第二人复算和远程 D1 容量测量仍是独立待办，不应回退为“时区/窗口待决策”。
+
+
+## 2026-12-27 API 窗口解析器边界单测补齐
+
+- `analytics_api.rs` 的 `resolve_personal_temporal_window` 新增直接单测：默认 30 天、7/30/90 快捷窗口、自定义 365 天接受、366 天拒绝、日期参数不完整/混用、非支持快捷值和非法日期拒绝。
+- Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 均对 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success；Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 的本地 PBKDF2 Web Crypto 向量/Wasm 也通过。
+- 这补齐 API 参数解析边界的自动化证据，不改变已冻结的 Asia/Shanghai 业务规则。真实匿名业务样本复算仍待批准样本与第二人复核。
