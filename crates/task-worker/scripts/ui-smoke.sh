@@ -349,11 +349,11 @@ statements.push(
     taskLifecycleActor.id + ", '" + taskLifecycleActor.username + "', '" + taskLifecycleActor.username +
     "', '任务生命周期浏览器验收成员', 'local-smoke-only-not-a-password-hash', 'active', 0, 0, " +
     notificationFixtureAt + ", " + notificationFixtureAt + ")",
+  "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (" +
+    notificationFixtureId + ", " + taskLifecycleActor.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
   "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES " +
     "(" + taskLifecycleActor.id + ", 2, 'global', NULL, " + actors[0].id + ", " + (notificationFixtureAt + 3) + "), " +
     "(" + taskLifecycleActor.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + (notificationFixtureAt + 3) + ")",
-  "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (" +
-    notificationFixtureId + ", " + taskLifecycleActor.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
 );
 const taskLifecycleSession = tokenFor(0x4c);
 statements.push(
