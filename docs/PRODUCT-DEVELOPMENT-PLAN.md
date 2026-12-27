@@ -1679,3 +1679,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 本轮提交涉及测试脚本与 CI 触发标记，不修改产品运行时代码。证据来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不代表人工 UAT、真实认证或生产验收。
 - 仍未执行远程/生产 D1、真实 Workers Free KDF 资源测量与算法审批、生产备份介质/Time Travel/远程恢复、部署、公网/内部访问开放或真实员工 UAT；相关门禁继续关闭。
 
+
+
+## 2026-12-27 角色授予 API 层级与 Scope 边界验收通过（Product Worker #520816）
+
+- Product Worker [#520816](https://github.com/yitao2/tasks-manager/actions/runs/52081628773) 对精确 SHA `6e2acfa8054a7b834f7b4cce3a9ae38693216ec4` 完整 success；Job `check` 全部执行步骤成功，0 failure。cargo-audit 安装步骤命中缓存而 skipped，后续 Rust 依赖审计实际执行并成功。
+- `browser-logout-smoke.mjs` 通过经理 Session 对真实 Worker API `POST /api/roles/grant` 执行授权边界断言：经理越级授予直属成员 `team_leader` 返回 403/`permission_denied`；向非直属用户授予 `team_supervisor` 返回 409/`role_assignment_conflict`（D1 Repository Guard）；跨 Team Scope 授予返回 403/`permission_denied`。
+- 项目负责人使用其自身 Session 在授权 Project Scope 授予 `project_member` 返回 200；对未授权 Project Scope 授予返回 403/`permission_denied`。该用例不再借用 system-admin Session 代替项目负责人身份。
+- 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、Worker 原生测试、Rust/npm 依赖审计、Age + Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session Cookie 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项及 fresh migrations/ledger。
+- 本轮仅增加浏览器/API 自动化覆盖，没有修改产品运行时代码或放宽 RBAC。证据来自本地 Wrangler、隔离 D1 和合成 Session；逐角色人工 UAT、真实员工试用、KDF、远程 D1、生产灾备和部署授权仍未通过。

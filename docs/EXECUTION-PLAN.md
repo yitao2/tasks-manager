@@ -252,3 +252,10 @@
 - 本轮提交涉及测试脚本与 CI 触发标记，不修改产品运行时代码。证据来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不代表人工 UAT、真实认证或生产验收。
 - 仍未执行远程/生产 D1、真实 Workers Free KDF 资源测量与算法审批、生产备份介质/Time Travel/远程恢复、部署、公网/内部访问开放或真实员工 UAT；相关门禁继续关闭。
 
+
+
+## 2026-12-27 角色授予权限 API 边界自动化验收（#520816）
+
+- Product Worker [#520816](https://github.com/yitao2/tasks-manager/actions/runs/52081628773) 对 main SHA `6e2acfa8054a7b834f7b4cce3a9ae38693216ec4` 全量成功。团队经理 Session 的越级角色授予、非直属目标 D1 Repository Guard、跨 Team Scope 拒绝均按预期返回 403/409；项目负责人在自身 Project Scope 授予角色成功，跨 Project Scope 拒绝。
+- 同轮完成 Worker 全量检查：Wasm、Rustfmt、Clippy、原生测试、依赖审计、备份恢复、Topcoat、SSR/Chromium、Session 故障注入、账号/组织/权限/统计 D1 专项和 migrations/ledger。
+- 此结果只关闭自动化 API 边界覆盖，不关闭 M5-TASK-002 人工逐角色操作，也不代表真实账号凭据认证或生产环境授权验收。

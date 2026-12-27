@@ -101,3 +101,9 @@
 - Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 完整 success：管理员、经理、主管、组长四类任务分配 Chromium 旅程、成员 Scope 生命周期与无关 Team 授权保留断言通过；SSR/Chromium、Session Cookie 故障注入、Age/Wrangler 本地备份恢复、D1 专项和 migrations/ledger 通过。Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 完整 success：`cargo test --workspace`、全 workspace Clippy、162 项组织/RBAC/审计 D1 测试通过。
 - Team/Project 资源 CRUD、归档、恢复与级联规则已由 ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md 跟踪并接入；恢复资源不自动恢复历史成员/角色/代理。
 - 上述均为本地 Wrangler/D1 与合成账号证据，不等于生产登录、Workers Free KDF 或远程部署验收。
+
+
+## 2026-12-27 角色授予 API 层级与 Scope 负向矩阵更新
+
+- 自动化新增并由 Product Worker [#520816](https://github.com/yitao2/tasks-manager/actions/runs/52081628773) 通过：经理越级授予 `team_leader`（403）、经理向非直属用户授予 `team_supervisor`（409 / Repository Guard）、经理跨 Team Scope 授予（403）、项目负责人在自身 Project Scope 授予 `project_member`（200）、跨 Project Scope 授予（403）。请求由经理/项目负责人各自的真实隔离 Worker Session 发出。
+- M5 人工矩阵状态不变：自动化成功不能代替 M5-TASK-002 等人工逐角色操作；真实员工 UAT 仍受发布门禁约束。

@@ -138,3 +138,11 @@ M5 阶段 A 退出条件：
 - 本轮提交涉及测试脚本与 CI 触发标记，不修改产品运行时代码。证据来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不代表人工 UAT、真实认证或生产验收。
 - 仍未执行远程/生产 D1、真实 Workers Free KDF 资源测量与算法审批、生产备份介质/Time Travel/远程恢复、部署、公网/内部访问开放或真实员工 UAT；相关门禁继续关闭。
 
+
+
+## 2026-12-27 角色授予 API 真实 Worker Session 边界测试通过（#520816）
+
+- Product Worker [#520816](https://github.com/yitao2/tasks-manager/actions/runs/52081628773) 对 SHA `6e2acfa8054a7b834f7b4cce3a9ae38693216ec4` 完整 success。
+- 团队经理真实 Session：越级授予 `team_leader` → 403；非直属用户授予 `team_supervisor` → 409，由 D1 Repository Guard 拒绝；跨 Team Scope → 403。
+- 项目负责人真实 Session：自身 Project Scope 授予 `project_member` → 200；跨 Project Scope → 403。
+- 这是隔离 Worker/合成账号的 API 自动化证据；人工逐角色 UAT 和真实认证仍保持待执行/授权阻塞。服务端角色策略未因测试而放宽。
