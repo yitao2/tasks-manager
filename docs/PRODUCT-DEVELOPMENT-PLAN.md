@@ -18,19 +18,18 @@
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
-- **最新精确 Product Worker 验收：** [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725) 对 `main` SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747` 完整 success。所有实际执行步骤通过；`Install cargo-audit` 命中缓存跳过，Rust 依赖审计本身成功。覆盖 Rustfmt、正式/隔离 Wasm build、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session 故障注入、组织/账号/权限/统计 D1 专项及 fresh migrations/ledger。
-- **多层级任务分配浏览器旅程已覆盖：** Chromium 日志明确通过管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；同时覆盖任务负责人/Scope、review 要求、收件人通知及任务生命周期操作。任务分配按有效 Team/Project Scope 权限和成员资格校验，不要求负责人必须是操作者的直属下级；直属层级规则适用于逐级账号创建和角色授予。
-- **成员 Scope 隔离审计断言已修正并通过：** 离队/恢复仅验证本次涉及的 Team `910000201` 与 Project `910000203` 角色/审计事件；无关 Team `910000101` 的独立有效授权必须保留。未修改产品权限或放宽审计断言。
-- **唯一开发主线：** `main`。本轮代码变更为测试脚本/CI 验收触发，不涉及产品运行时代码。
-- **KDF 本地 Runtime 正确性：** PBKDF2-HMAC-SHA256 本地参考向量已通过；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
-- **灾备本地验收：** 真实 Age + Wrangler local D1 备份恢复、SQLite 完整性/外键检查与隔离恢复测试通过；外部异地介质、生产 Time Travel、远程恢复和真实 RPO/RTO 未验收。
-- **M5 文档状态：** 自动化覆盖、静态源码核对、人工演练分栏记录。任务分配四类角色自动化已覆盖；逐角色人工 UAT 仍未执行，手册继续为验收草稿。
+- **最新 Worker / Core 双轨验收：** Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 对 SHA `c103428ea056586acef2d74d2259e1ee61ae9d7d` 完整 success（49 success、0 failure、1 cache-hit skipped；Rust 依赖审计实际 success）；Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 对 SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success，workspace tests/Clippy、162 项组织/RBAC/审计 D1 回归及其他专项通过。两次运行之间没有产品运行时代码变更。
+- **多层级任务分配浏览器旅程已覆盖：** Chromium 明确通过管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；任务分配依据有效 Team/Project Scope 权限和成员资格，不要求目标负责人必须是操作者的直属汇报下级。直属层级约束适用于账号创建和管理角色授予。
+- **成员 Scope 隔离审计已通过：** 离队/恢复只验证本次涉及的 Team `910000201` 和 Project `910000203`；无关 Team `910000101` 的独立有效授权必须保留。测试修复未放宽产品权限或审计逻辑。
+- **组织与代理边界已通过 Core 回归：** 162 项 D1 回归覆盖逐级角色权限、Scope 成员约束、代理权限白名单、同 Scope、时间窗、不可转授/自我委派拒绝、代理撤销不可逆及 append-only 事件。
+- **唯一开发主线：** `main`，仓库仅保留 `main`。本轮相关产品代码未变更；改动为测试脚本、CI 触发和验收文档。
+- **KDF / 灾备边界：** PBKDF2 本地参考向量和 Age/Wrangler local D1 备份恢复通过；不代表真实 Workers Free CPU/内存/并发测量、生产 KDF 审批、远程恢复或真实 RPO/RTO。`WorkerKdfGate` 继续 fail closed。
+- **M5 状态：** 自动化、静态源码核对、人工演练分栏记录。四类任务分配自动化已通过；隔离环境逐角色人工 UAT 仍未执行，手册继续为验收草稿。
 - **当前无授权依赖的执行队列：**
   1. 按 `docs/M5-ISOLATED-UAT-MATRIX.md` 完成本地隔离人工演练，逐项记录执行人、复核人、精确 SHA、环境和结果；自动化不能代替人工执行。
-  2. 继续审查角色授予、代理授权、跨 Scope 与失效成员的正反向边界，补齐缺失的浏览器/API 负向覆盖。
-  3. 完成管理员/员工/FAQ Runbook 的逐条可复现性核对，保持手册草稿状态直至真实人工验收。
-  4. 等待获批匿名业务样本与第二复核人，完成真实统计样本双人复算；未获批准前不读取生产数据。
-  5. 每次产品代码变更后执行对应 Rustfmt/Core/Worker 检查，测试状态同步进入主计划和验收台账。
+  2. 继续审查角色授予、代理授权、跨 Scope 与失效成员的正反向边界，并核对操作手册可复现性。
+  3. 等待获批匿名业务样本与第二复核人，完成真实统计样本双人复算；未获批准前不读取生产数据。
+  4. 每次产品代码变更后执行对应 Rustfmt/Core/Worker 检查，测试状态同步进入主计划和验收台账。
 - **独立授权门禁：** Workers Free KDF 资源测量/算法审批、真实认证、远程 D1/生产容量、生产 Time Travel/异地备份/恢复、生产部署/访问开放及真实员工 UAT 均不得自动执行；继续完成不依赖授权的本地工作。
 
 ### 2026-12-27 组织资源生命周期最新浏览器验收（Product Worker #51987697197）

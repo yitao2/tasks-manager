@@ -6,7 +6,7 @@
 > 对应计划：`docs/PRODUCT-DEVELOPMENT-PLAN.md` M5
 > 原则：测试账号验收、受控试用、真实员工分批启用是三个不同阶段；不得跳过前置门禁。
 
-> **最新自动化验收（2026-12-27）：** Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531) 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success（49 success、0 failure、1 cache-hit skipped；依赖审计实际成功）。Session HTTP Cookie 清理隔离故障注入、SSR/Chromium、D1 专项、Age/Wrangler 本地灾备和 migrations/ledger 均通过。真实 KDF/凭据登录、远程 D1/生产灾备、部署和员工 UAT 仍未完成，因此内部试用保持未启动。
+> **最新自动化验收（2026-12-27）：** Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 与 Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 双轨验收均完整 success；Worker SSR/Chromium、Session 故障注入、D1 专项、Age/Wrangler 本地灾备和 migrations/ledger 通过；Core workspace tests/Clippy 与 162 项组织/RBAC/审计 D1 回归通过。真实 KDF/凭据登录、远程 D1/生产灾备、部署和员工 UAT 仍未完成，因此内部试用保持未启动。
 
 ## 1. 当前启动状态
 

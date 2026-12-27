@@ -4,9 +4,9 @@
 > 目标读者：普通成员、任务负责人、协作人员。
 > 状态校准日期：2026-12-27。
 >
-> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Worker [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725) 对 SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747` 完整 success，四类角色任务分配浏览器旅程已通过；所有证据来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、部署和内部访问授权未完成，本文仅供测试和 UAT 准备。
+> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 与 Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 双轨自动化验收均通过；四类角色任务分配浏览器旅程已通过。所有证据来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、部署和内部访问授权未完成，本文仅供测试和 UAT 准备。
 
-> **最新验收状态（2026-12-27）：** Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（49 success、0 failure、1 cache-hit skipped（`Audit formal Worker Rust dependencies` 实际 success））；Session Cookie 失败清理隔离 HTTP 验收已关闭。所有证据仍来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、生产部署和内部访问授权未完成，本手册仍为验收草稿。
+> **最新验收状态（2026-12-27）：** Product Worker #52079262774 与 Product Core #52079554787 的双轨自动化验收均通过；所有证据仍来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、生产部署和内部访问授权未完成，本手册仍为验收草稿。
 
 ## 1. 系统用途
 

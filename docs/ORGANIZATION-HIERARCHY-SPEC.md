@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-18
-> 状态：多层级角色、角色授予/撤销与代理授权已实现；当前 Worker 浏览器验收通过（Run 50787088635）
+> 状态：多层级角色、角色授予/撤销与代理授权已实现；最新 Product Worker #52079262774 与 Product Core #52079554787 验收通过（本地/隔离环境）
 > 适用范围：单公司内部，20–100 名用户，Cloudflare Workers + D1
 
 ## 1. 目标
@@ -98,6 +98,6 @@
 ## 10. 当前验收状态（2026-12-27）
 
 - 多层级汇报关系、Team/Project Scope 成员关系、RBAC 角色与代理授权已接入正式 Worker；逐级账号创建规则由 AccountCreationService 和 D1 repository 执行，当前凭据签发仍受 KDF Gate 阻断。
-- Product Worker #51978743802 完整 success，40/40 原生测试通过，覆盖账号/组织/Session/限流 D1 专项；Product Worker #51980436988 完整 success，Age/Wrangler local D1 恢复、15 类关系快照和 10 项业务不变量通过。
+- Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 完整 success：管理员、经理、主管、组长四类任务分配 Chromium 旅程、成员 Scope 生命周期与无关 Team 授权保留断言通过；SSR/Chromium、Session Cookie 故障注入、Age/Wrangler 本地备份恢复、D1 专项和 migrations/ledger 通过。Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 完整 success：`cargo test --workspace`、全 workspace Clippy、162 项组织/RBAC/审计 D1 测试通过。
 - Team/Project 资源 CRUD、归档、恢复与级联规则已由 ORGANIZATION-RESOURCE-LIFECYCLE-SPEC.md 跟踪并接入；恢复资源不自动恢复历史成员/角色/代理。
 - 上述均为本地 Wrangler/D1 与合成账号证据，不等于生产登录、Workers Free KDF 或远程部署验收。

@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新精确主线自动化基线：Product Worker [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725)，SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747`，完整 success；所有实际执行步骤通过，`Install cargo-audit` 因工具缓存跳过（Rust 依赖审计实际成功）。此结果仅是本地/隔离/合成数据自动化证据，不代表人工演练或生产环境验收。
+> 最新精确主线自动化基线： Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) SHA `c103428ea056586acef2d74d2259e1ee61ae9d7d` 完整 success（49 success、0 failure、1 cache-hit skipped，Rust 依赖审计实际 success）；Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success，workspace tests/Clippy 与 162 项组织/RBAC/审计 D1 回归通过。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -24,13 +24,13 @@
 | Session | `browser-logout-smoke.mjs`、`session-cookie-failure-smoke.sh` | 合成 Session 查询/登出/撤销；D1 Session INSERT 与创建审计 INSERT 失败时 503、无 Cookie/残留；默认构建测试路由 404 | 真实密码登录签发的 Session 旅程 |
 | Team/Project | `organization-resource-lifecycle-browser-smoke.mjs` | 管理员创建 Team、团队经理编辑授权资源、Project 创建/归档/恢复、Team 级联归档/恢复、跨 Scope 隔离、成员/角色不复活 | 真实组织数据核对与逐角色人工操作 |
 | 账号/组织管理 | `ui-smoke.sh`、账号/组织 D1 专项 | 账号目录、资料、禁用/启用/归档、成员/角色/代理 API 和 D1 事务边界；页面表单锚点 | 全部管理表单由管理员逐项操作的人工确认 |
-| 任务/协作 | `ui-smoke.sh` 调用的 `browser-logout-smoke.mjs`、`task-lifecycle-browser-smoke.mjs`、`task-collaboration-ui-smoke.mjs`、任务 Domain/Core/Worker 测试 | 浏览器已覆盖管理员分配、员工自主创建、成员进度更新、阻塞/解除阻塞、提交验收、管理员验收通过/退回、成员按原因修正后重提、完成任务带原因重开、取消任务带原因重开并将进度清零、旧版本冲突 409 与显式刷新恢复、协作者/观察者操作；API/D1 覆盖其他状态和权限边界 | 经理、主管、组长任务分配浏览器旅程已由 #52067735725 覆盖；人工逐角色演练仍未执行 |
+| 任务/协作 | `ui-smoke.sh` 调用的 `task-lifecycle-browser-smoke.mjs`；Product Worker #52079262774 | 浏览器已覆盖管理员、经理、主管、组长四类角色任务分配、员工自主创建、成员进度更新、阻塞/解除阻塞、验收退回/重提/通过、完成/取消任务重开、409 刷新、通知收件人及历史记录；API/D1 覆盖其他状态和权限边界 | 隔离环境逐角色人工演练仍待执行 |
 | 通知 | `ui-smoke.sh` 调用的 `browser-logout-smoke.mjs`、`task-lifecycle-browser-smoke.mjs`、合成 TaskEvent/通知 fixture、通知 API/D1 测试 | 浏览器已覆盖任务分配、阻塞、进展、验收申请/退回、重开通知的收件人规则；通知列表/未读数、单条/全部已读、管理员/成员 Session 隔离、跨用户已读幂等和自主创建不自发通知 | 人工多角色操作确认、业务负责人对通知收件人规则的确认 |
 | 统计/导出 | `reports-time-analytics-browser-smoke.mjs` | 个人/Team/Project 报表、窗口/粒度、空 Scope、部分失败、JSON/CSV summary 一致性和浏览器下载 | 获批真实匿名样本复算、业务负责人确认指标含义 |
 | 备份恢复 | `test-backup-d1-wrangler-age.sh`、`test-restore-d1-wrangler-local.sh` | 真实 Age、本地 Wrangler D1 独立恢复、SQLite 完整性/外键、关系快照和业务不变量 | 生产 Time Travel、异地介质、远程恢复、RPO/RTO |
 | 资源容量 | 本地 20/50/100 用户混合负载及 D1 元数据 smoke | 本地 Wrangler/SQLite 环境下的请求序列、延迟和查询元数据 | Cloudflare Workers Free 与远程 D1 真实容量/成本 |
 
-**解释规则：** 自动化入口列出某项能力，表示存在对应自动化覆盖，不代表矩阵中的整个人工旅程已经完成。#52051460796 只证明其对应 SHA 和本地合成环境的 CI 结果。
+**解释规则：** 自动化入口列出某项能力，表示存在对应自动化覆盖，不代表矩阵中的整个人工旅程已经完成。#52079262774 与 #52079554787 只证明各自 SHA 和本地合成环境的 CI 结果。
 
 ## 3. 隔离验收账号与数据准备
 

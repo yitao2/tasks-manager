@@ -6,15 +6,12 @@
 > 状态：持续维护
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
-- **最新精确 HEAD 验收：** Product Worker [#52058006874](https://github.com/yitao2/tasks-manager/actions/runs/52058006874) 对 `main` SHA `92e33a022f6c097fcc0c02904dabd9756b9ff19c` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存跳过（Rust 依赖审计实际成功）；只证明本地/隔离/合成数据测试通过，不解除生产 KDF、真实认证、远程 D1、生产灾备、部署及人工 UAT 门禁。
-
-- 当前唯一主线为 `main`。Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计步骤实际成功）；Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。验收 SHA 之后的 main 提交仅更新验收文档/台账；产品运行时代码 SHA 仍为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，smoke 测试夹具/断言变更已包含在验收 SHA 中。本轮没有解除 KDF、真实认证、远程 D1、生产灾备和人工 UAT 的独立授权门禁。
-- Product Core #51979925456、#51981103018 success：个人/Team/Project 统计独立 Python 参考复算通过；匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。
-- 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
-- Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Session 签发失败后的隔离 Worker HTTP D1 Batch Cookie 清理故障注入由 Product Worker #52051460796 再次通过并关闭。测试直接调用生产 helper，但不调用登录路由或绕过 KDF Gate；真实登录仍受 KDF Gate 阻断。
-- 本地 Age + Wrangler D1 备份恢复、源/恢复 SQLite 完整性/外键、15 类关系快照和 10 项业务不变量已由 #51976032205/#51980436988 完整 Worker 验收；生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 仍未验收。
-- 真实业务数据复算协议与严格匿名 CSV 校验器已加入仓库；尚无获批匿名业务样本和第二位复核人，不能将合成 fixture 结果冒充真实业务验收。
-- 仍开放 B0：BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。 2026-12-18 的一次性 KDF Remote Dev 授权不覆盖当前已变化的 main commit；执行当前 SHA 前必须重新确认该 SHA 的单次授权。
+- **最新 Worker / Core 双轨验收：** Product Worker [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 对 SHA `c103428ea056586acef2d74d2259e1ee61ae9d7d` 完整 success（49 success、0 failure、1 cache-hit skipped；Rust 依赖审计实际 success）；Product Core [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 对 SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success，workspace tests/Clippy、162 项组织/RBAC/审计 D1 回归及其他专项通过。
+- **组织/任务自动化状态：** 管理员、team-manager、team-supervisor、team-leader 四类任务分配浏览器旅程通过；Scope 成员离队/重新加入、无关 Team 独立角色保留、角色逐级权限和代理授权/撤销边界通过。
+- **唯一产品主线：** `main`，仓库仅保留 `main`；本轮无产品运行时代码变更。验收均为本地 Wrangler、隔离 D1、合成 Session/测试数据，不代表人工 UAT 或生产验收。
+- **KDF 边界：** PBKDF2 本地固定向量正确性已通过，不代表 Workers Free CPU/内存/并发测量或生产算法审批；`WorkerKdfGate` 继续 fail closed。
+- **灾备边界：** Age + Wrangler local D1 备份恢复与 SQLite 完整性/外键检查通过；生产 Time Travel、外部异地介质、远程恢复和 RPO/RTO 未验收。
+- **仍开放 B0：** BLK-001/013（真实 Workers Free KDF 测量与审批）、BLK-004（真实认证闭环）、BLK-005（远程 D1/生产容量/部署/公网入口逐次授权）、BLK-031（生产灾备/异地备份/恢复）。这些不阻塞本地实现、测试、文档与 CI。
 
 ## 2026-12-26 当前状态校准（优先于后续历史快照）
 
@@ -152,13 +149,13 @@
 - 阶段：P0-C / P0-E / P0-F
 - 用户决策（2026-12-18）：允许多名团队负责人；支持经理→主管→组长→成员任意深度的单直属上级链；采用方案 A，允许系统管理员和具备对应 team/project scope reopen 权限的管理者重新打开终态任务；支持限时、限定 scope、不可转授的代理管理。
 - 冻结约束：汇报关系、成员关系、永久角色、代理授权相互独立；上级不会因 manager_id 自动继承权限；管理人员只能创建直属下一层角色；代理权限不能超过被代理人当前直接持有权限，不能代理 system_admin，不能跨 scope、不能二次转授；到期/撤销/成员失效/被代理人失去直接权限后立即失效。
-- 当前实现（PR #1）：新增 team_manager/team_supervisor 角色和逐级授予；新增 RoleManagementService 与 D1RoleManagementRepository；新增 permission_delegations 与 append-only permission_delegation_events；新增有效权限快照及来源标记；任务事件写入代理 delegator 身份；新增代理创建/列表/撤销 API；team/project reopen 使用不同权限键；新增 0007 migration 允许到期后重新委派，并限制同一代理人/权限/scope 的重叠授权窗口；已明确不同 delegator 的同权限重叠委派也拒绝，以确保审计来源唯一。
+- 当前 `main` 实现：team_manager/team_supervisor 角色和逐级授予；RoleManagementService 与 D1RoleManagementRepository；permission_delegations 与 append-only permission_delegation_events；有效权限快照及来源标记；任务事件写入代理 delegator 身份；代理创建/列表/撤销 API；team/project reopen 使用不同权限键；0007 migration 允许到期后重新委派，并限制同一代理人/权限/scope 的重叠授权窗口；不同 delegator 的同权限重叠委派也拒绝，以确保审计来源唯一。
 - 验证状态（2026-12-22）：Worker Run `50787088635`（测试 SHA `2700b180f4d23b3126b1bd1b6352a19437f5aa68`）完整通过，覆盖逐级授予/撤销主管角色、成员关系加入/移除/重新加入、代理权限快照来源及撤销后即时失效、代理不可变审计事件，以及完成任务后按 team/project scope reopen 的浏览器/API 旅程。该结果是本地 Wrangler + 合成数据验收，不代表生产登录或远程部署。
 - 已完成：角色授予/撤销、代理列表/创建/撤销、直属上级变更与管理页面 UI 已接入；正式 Worker 有管理员/直属下级只读账号目录 API。
 - 已实现但未开放：账号创建领域策略、AccountCreationService 和 D1 原子仓储；生产初始凭据签发器与账号创建 HTTP API 未接入（等待 KDF/Session 门禁）。
 - 已通过本轮 Worker 验收：`POST /api/auth/logout`；系统管理员账号禁用/启用 Domain/Application/D1 atomic adapter/API 与管理员账号目录 UI。Smoke 验证状态更新、auth_version 递增、全部活跃 Session 撤销、不可变审计原子提交、审计写入失败回滚、重复操作幂等及最后一名 active system_admin 保护。
 - 未完成：生产密码 KDF/凭据验证、登录与 Session 签发、首次/强制改密、密码重置、管理员/管理者账号创建 HTTP API 与真实登录 UI；完整认证安全审查及远程 KDF 门禁仍未关闭。
-- 状态（2026-12-22）：产品规则、多层级组织/代理/reopen API 与 UI、账号禁用/启用、登出和相关浏览器 E2E 已通过 Worker Run `50787088635`。生产登录/Session 签发/改密/重置/账号创建仍受 BLK-001/013 KDF 门禁约束；PR #1 仍 Draft，未合并、未部署。
+- 当前状态（2026-12-27）：多层级组织/角色授予与撤销、代理 API/UI、成员生命周期及任务 reopen 已接入 `main`。Product Worker #52079262774 的四类角色任务分配与组织/Session 浏览器验收通过；Product Core #52079554787 的 workspace tests/Clippy 和 162 项组织/RBAC/审计 D1 回归通过。生产 KDF/真实登录/Session 签发/改密/重置/账号凭据签发仍受 BLK-001/013 门禁约束；本地自动化不代表生产部署或人工 UAT。
 
 ### BLK-009：认证 benchmark 使用了错误的 scrypt crate 参数签名（已解决）
 

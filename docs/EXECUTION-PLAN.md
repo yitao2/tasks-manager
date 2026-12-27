@@ -1,24 +1,15 @@
 # TeamWork 持续执行计划
 
 ## 当前执行状态（2026-12-27 最新校准）
-- **最新精确 HEAD 验收：** Product Worker [#52058006874](https://github.com/yitao2/tasks-manager/actions/runs/52058006874) 对当前 `main` SHA `92e33a022f6c097fcc0c02904dabd9756b9ff19c` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计实际成功）；Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session HTTP 故障注入、组织生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。该轮是本地/隔离/合成数据验收，不解除生产 KDF、真实认证、远程 D1、生产灾备、部署或人工 UAT 门禁。
 
-- Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计步骤实际成功）。Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm dependency audit、Age/Wrangler local D1 真实备份恢复、Topcoat Worker artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations/ledger 与文档静态检查全部通过。验收 SHA 之后的 main 提交仅更新验收文档/台账；产品运行时代码 SHA 仍为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，浏览器 smoke 测试夹具已在验收 SHA 前修复并由该轮覆盖。
-- 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
-- Session HTTP 故障注入再次通过：Session INSERT 与 `session.created` audit INSERT 两种失败均返回 503，未留下 Session/审计残留或未持久化 Token Cookie；默认构建测试路由返回 404。
-- BLK-016 统计时区/窗口、19 项 Scope 指标和 SQL 自动化验收已关闭；剩余真实匿名业务样本双人复算与远程 D1 容量另行跟踪。
-- M5 管理员、员工、FAQ/事故 Runbook 已完成主要源码/路由/权限/命令静态核对并校准状态，但仍是验收草稿；隔离环境逐角色人工演练、真实员工 UAT 和真实事故演练尚未完成。
-- 本轮员工自主创建任务的 403 已定位为合成浏览器成员缺少 Team Scope `task:create` grant；测试夹具补齐授权后，#52051460796 完整 Worker 验收通过。没有放宽产品 RBAC。当前 main 后续 docs-only 提交不改变该测试证据；CI 成功不解除生产 KDF/真实登录、远程 D1、生产灾备、部署及员工 UAT 授权门禁。
-
-## 当前执行状态（2026-12-27 最新校准）
-- **最新完整 Product Worker：** [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725)，SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747`，完整 success。Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session HTTP 故障注入、组织/账号/权限/统计 D1 专项、fresh migrations/ledger 全部通过；cargo-audit 安装步骤命中缓存跳过，依赖审计实际执行成功。
-- Chromium 已验证管理员、team-manager、team-supervisor、team-leader 四类角色的任务分配旅程，以及进度/阻塞/验收/重开等生命周期操作。成员 Scope 隔离断言只检查本次离队的 Team/Project Scope，并确认其他 Team 的独立有效授权保留。
-- 本轮修复仅涉及测试脚本/CI 触发标记，不修改产品运行时代码或放宽 RBAC。所有证据均来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不等同于人工 UAT 或生产验收。
-- 生产 KDF/真实凭据登录、远程 D1/容量、生产灾备、部署/访问开放、真实员工试用仍受独立授权门禁约束。
+- **Product Worker：** [#52079262774](https://github.com/yitao2/tasks-manager/actions/runs/52079262774) 对 SHA `c103428ea056586acef2d74d2259e1ee61ae9d7d` 完整 success：49 success、0 failure、1 cache-hit skipped（Rust 依赖审计实际执行成功）。Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session HTTP 故障注入、组织/账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- **Product Core：** [#52079554787](https://github.com/yitao2/tasks-manager/actions/runs/52079554787) 对 SHA `7543c42a146d2a29598686d8d1089704e69c2f75` 完整 success：`cargo test --workspace --locked`、全 workspace Clippy、Rust 依赖审计、Task D1 事务测试、分析查询容量基准、身份/Session schema 和组织/RBAC/审计迁移测试通过；组织/RBAC/审计 Python D1 suite 162 项测试全部通过。
+- **多层任务分配：** Chromium 已验证管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；成员进度/阻塞/验收/重开、任务通知、成员 Scope 生命周期和无关 Team 独立角色保留断言通过。
+- **执行边界：** 两条验收均使用本地 Wrangler、隔离 D1、合成 Session 和测试数据；不等同人工 UAT 或生产验收。生产 KDF/真实凭据登录、远程 D1/容量、生产灾备、部署/访问开放、真实员工试用仍受独立授权门禁约束。
 
 ## 当前执行队列（持续推进）
 
-1. **M5 手册与人工验收收尾：** 经理/主管/组长任务分配浏览器旅程已由 #52067735725 通过；后续重点转为隔离环境逐角色人工演练，以及账号/成员/角色/代理操作的可复现性与负向路径核对。自动化证据、静态源码核对、人工演练三类状态分开记录，不把 CI 绿灯写成人工 UAT 通过。
+1. **M5 手册与人工验收收尾：** 经理/主管/组长任务分配浏览器旅程已由 #52079262774 通过；后续重点转为隔离环境逐角色人工演练，以及账号/成员/角色/代理操作的可复现性与负向路径核对。自动化证据、静态源码核对、人工演练三类状态分开记录，不把 CI 绿灯写成人工 UAT 通过。
 2. **真实统计样本复算准备：** `ANALYTICS-REAL-DATA-RECALCULATION.md` 和严格 CSV 校验器已就绪，Product Core #51981103018 的 9 项校验器单测通过；等待公司批准的匿名化样本及第二位复核人。样本未获批准前不读取或处理生产数据。
 3. **V1 发布门禁证据整理：** 分别整理 BLK-001/013 KDF、BLK-004 真实认证、BLK-005 远程 D1/容量、BLK-031 生产灾备的目标资源、测量方法、回滚/恢复边界和需要的单次授权；不自行启动远程操作。
 4. **全量回归与文档台账：** 产品代码变更按影响范围执行 Rustfmt、Core、Worker、SSR/Chromium、D1、灾备和 migration/ledger；所有新增/修改功能同步记录测试状态。文档变更在集中更新后执行文档静态校验。
