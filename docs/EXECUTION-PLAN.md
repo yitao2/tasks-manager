@@ -2,7 +2,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- Product Worker [#52050555864](https://github.com/yitao2/tasks-manager/actions/runs/52050555864) 对当前 main SHA `6919d2e205eb8facfbef53c34940f8111095b7a6` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。产品运行时代码自 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 后未修改。
 - 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
 - Session HTTP 故障注入再次通过：Session INSERT 与 `session.created` audit INSERT 两种失败均返回 503，未留下 Session/审计残留或未持久化 Token Cookie；默认构建测试路由返回 404。
 - BLK-016 统计时区/窗口、19 项 Scope 指标和 SQL 自动化验收已关闭；剩余真实匿名业务样本双人复算与远程 D1 容量另行跟踪。
@@ -217,7 +217,7 @@
 - 对照 `ui-smoke.sh` 的实际调用关系，确认其会执行 `browser-logout-smoke.mjs`；此前 M5 矩阵对任务/通知浏览器覆盖的描述偏保守，现已按脚本断言修正，不把已有自动化重复列为待开发。
 - 任务浏览器旅程已覆盖：管理员创建并分配任务、员工在 `/my-tasks` 自主创建、成员进度与工作记录提交、提交验收、管理员通过验收、完成任务带原因 reopen、任务协作者/观察者 UI 操作及相关通知断言。
 - 通知浏览器旅程已覆盖：通知页列表和未读数、TaskEvent 生成进展/阻塞通知、管理员与普通成员独立 Session 收件人隔离、跨用户标记已读幂等、单条已读和全部已读后的 UI 状态。
-- 自动化尚未覆盖完整浏览器闭环的部分仍明确保留：真实团队经理/组长角色分配旅程、阻塞/解除阻塞/验收退回/取消全路径、旧 `expected_version` 冲突后的页面刷新重试，以及人工逐角色 UAT。API/Domain/D1 测试覆盖不等于这些浏览器/人工路径已通过。
+- 自动化尚未覆盖完整浏览器闭环的部分仍明确保留：真实团队经理/组长角色分配旅程、阻塞/解除阻塞/验收退回/取消全路径、取消任务 reopen 的完整浏览器旅程，以及人工逐角色 UAT。旧 `expected_version` 冲突后的 409 提示与显式刷新恢复已由 Product Worker #52045957949 的 Chromium 回归覆盖。
 - 本次仅校准验收矩阵和执行台账，没有修改产品代码；自动化证据对应 Product Worker #52042966945（产品代码 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39`）。
 
 
@@ -229,11 +229,11 @@
 - 本次只增加浏览器回归测试，没有修改任务并发或产品运行时逻辑；真实人工 UAT 仍未执行。
 
 
-## 2026-12-27 Product Worker 当前 main 全量复验通过（#52048580624）
+## 2026-12-27 Product Worker 当前 main 全量复验通过（#52050555864）
 
-- Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- Product Worker [#52050555864](https://github.com/yitao2/tasks-manager/actions/runs/52050555864) 对当前 main SHA `6919d2e205eb8facfbef53c34940f8111095b7a6` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
 - 新增的 task-create fixture preflight 通过：actor_active、team_active、team_member、task_create_grant 四项均符合预期；后续任务自主创建、管理员分配、成员越权拒绝和浏览器旅程通过。
-- 本轮只调整自动化测试诊断，没有改动生产业务运行时代码。Product Worker 验收产品代码 SHA 为 75b10336；随后 main 上的 67bc106 与 25042fe 仅更新验收台账和 CI 触发标记，没有修改产品运行时代码。
+- 本轮完整验收当前 main。产品运行时代码自 SHA 75b10336 后未修改；后续提交仅为验收台账和 CI 触发标记更新。
 - 继续执行队列不变：M5 隔离人工演练准备、获批匿名统计样本双人复算准备、V1 发布门禁资源/授权清单、全量文档和回归台账维护。人工 UAT 和生产门禁不得由 CI 绿灯代替。
 
-- 文档校验 Run #52049444318 针对提交 25042fe（文档台账与 CI 触发标记）执行；后续 97f8df9 与 8c17cef 只调整 M5 人工状态列和验收台账表述，没有修改产品运行时代码。最终文档静态校验需在最新文档 SHA 上复验。
+- 文档静态检查在 #52049444318、#52050411552 和本次 #52050555864 均通过；最后一轮覆盖 M5 人工状态列、主线证据引用和 V1 交付门禁说明。

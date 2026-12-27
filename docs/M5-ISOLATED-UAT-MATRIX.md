@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最近完整产品代码自动化基线：Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624)，产品代码 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，49 项成功、0 失败、1 项 `Install cargo-audit` 缓存跳过；Rust 依赖审计实际执行并通过。当前 main HEAD `25042fe` 仅为验收文档/CI 触发标记更新。
+> 最近完整产品代码自动化基线：Product Worker [#52050555864](https://github.com/yitao2/tasks-manager/actions/runs/52050555864)，当前 main SHA `6919d2e205eb8facfbef53c34940f8111095b7a6`，49 项成功、0 失败、1 项 `Install cargo-audit` 缓存跳过；Rust 依赖审计实际执行并通过。当前 main HEAD `25042fe` 仅为验收文档/CI 触发标记更新。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -19,7 +19,7 @@
 
 | 范围 | 自动化入口/证据 | 已覆盖内容 | 尚未证明 |
 |---|---|---|---|
-| Worker/页面基础 | `crates/task-worker/scripts/ui-smoke.sh`；Product Worker #52048580624 | 本地 Worker 启动、受保护路由、匿名 401、跨站写入 403、页面 SSR、页面 DOM 锚点、默认测试路由 404 | 人工可用性、真实环境与真实 Session |
+| Worker/页面基础 | `crates/task-worker/scripts/ui-smoke.sh`；Product Worker #52050555864 | 本地 Worker 启动、受保护路由、匿名 401、跨站写入 403、页面 SSR、页面 DOM 锚点、默认测试路由 404 | 人工可用性、真实环境与真实 Session |
 | 认证安全边界 | `auth-http-security-smoke.mjs`、`auth-rate-limit-*-smoke.mjs`、`admin-account-kdf-gate-browser-smoke.mjs` | 匿名拒绝、Origin/Fetch Metadata、限流 fail closed、账号创建/重置 KDF 503、无初始密码/无账号半成品、表单恢复 | 生产 KDF、真实密码登录、真实凭据发放 |
 | Session | `browser-logout-smoke.mjs`、`session-cookie-failure-smoke.sh` | 合成 Session 查询/登出/撤销；D1 Session INSERT 与创建审计 INSERT 失败时 503、无 Cookie/残留；默认构建测试路由 404 | 真实密码登录签发的 Session 旅程 |
 | Team/Project | `organization-resource-lifecycle-browser-smoke.mjs` | 管理员创建 Team、团队经理编辑授权资源、Project 创建/归档/恢复、Team 级联归档/恢复、跨 Scope 隔离、成员/角色不复活 | 真实组织数据核对与逐角色人工操作 |
@@ -30,7 +30,7 @@
 | 备份恢复 | `test-backup-d1-wrangler-age.sh`、`test-restore-d1-wrangler-local.sh` | 真实 Age、本地 Wrangler D1 独立恢复、SQLite 完整性/外键、关系快照和业务不变量 | 生产 Time Travel、异地介质、远程恢复、RPO/RTO |
 | 资源容量 | 本地 20/50/100 用户混合负载及 D1 元数据 smoke | 本地 Wrangler/SQLite 环境下的请求序列、延迟和查询元数据 | Cloudflare Workers Free 与远程 D1 真实容量/成本 |
 
-**解释规则：** 自动化入口列出某项能力，表示存在对应自动化覆盖，不代表矩阵中的整个人工旅程已经完成。#52048580624 只证明其对应产品代码 SHA 和本地合成环境的 CI 结果。
+**解释规则：** 自动化入口列出某项能力，表示存在对应自动化覆盖，不代表矩阵中的整个人工旅程已经完成。#52050555864 只证明其对应 SHA 和本地合成环境的 CI 结果。
 
 ## 3. 隔离验收账号与数据准备
 
@@ -108,15 +108,15 @@ M5 阶段 A 退出条件：
 
 截至 2026-12-27：
 
-- 自动化：Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 全量成功（49 success、0 failure、1 cache-hit skipped）；任务自主创建前置身份/成员/Scope 权限夹具核验也通过。矩阵第 2 节所列自动化能力按其实际范围标记。
+- 自动化：Product Worker [#52050555864](https://github.com/yitao2/tasks-manager/actions/runs/52050555864) 对当前 main SHA `6919d2e205eb8facfbef53c34940f8111095b7a6` 全量成功（49 success、0 failure、1 cache-hit skipped）；任务自主创建前置身份/成员/Scope 权限夹具核验也通过。矩阵第 2 节所列自动化能力按其实际范围标记。
 - 文档：管理员/员工/FAQ/内部试用计划的主要页面、API、权限、错误码、版本冲突刷新规则和命令参数已做源码静态核对；本文件将剩余人工工作拆为具体用例。
 - 人工：所有可在本地/隔离环境执行的人工用例仍为待执行；真实员工试用、获批真实样本双人复算和生产事故/灾备演练为授权阻塞。CI 的合成 Session/自动化浏览器操作不等同于人工演练。
 - 真实业务数据：等待获批匿名样本和第二复核人；不读取生产数据，不将合成 fixture 作为真实样本。
 
 
 
-## 2026-12-27 自动化证据更新（Product Worker #52048580624）
+## 2026-12-27 自动化证据更新（Product Worker #52050555864）
 
-- Product Worker #52048580624 对产品代码 SHA 75b10336daa5f6b5c13adcac7c8f93b8e80f8c12 完整成功（49 success、0 failure、1 cache-hit skipped）。当前 main 后续仅有文档/CI 触发标记提交。该轮通过 SSR/Chromium、任务与通知旅程、Team/Project 生命周期、账号/权限/统计 D1 专项、Session HTTP Cookie 故障注入、Age/Wrangler 本地恢复和 migration ledger。
+- Product Worker #52050555864 对当前 main SHA 6919d2e205eb8facfbef53c34940f8111095b7a6 完整成功（49 success、0 failure、1 cache-hit skipped）。当前 main 后续仅有文档/CI 触发标记提交。该轮通过 SSR/Chromium、任务与通知旅程、Team/Project 生命周期、账号/权限/统计 D1 专项、Session HTTP Cookie 故障注入、Age/Wrangler 本地恢复和 migration ledger。
 - 任务自主创建测试现在先验证合成成员 active、Team active、成员关系 active、task:create Team Scope grant 有效，再执行员工创建任务 API；该诊断和后续旅程通过。
 - 本轮只证明自动化与隔离测试环境，不将任何人工状态改为通过。第 4 节所有人工演练仍需逐角色执行并记录；真实员工 UAT、真实统计样本双人复算和生产事故/灾备演练继续按授权门禁处理。

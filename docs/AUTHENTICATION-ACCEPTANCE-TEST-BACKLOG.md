@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-27
-> 状态：Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对产品代码 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。 Session Cookie 隔离 Worker HTTP D1 Batch 故障注入已通过并关闭。真实 KDF/登录、远程 D1、生产灾备和部署门禁仍保持关闭。Product Core #51978741263、#51979925456、#51981103018 success；匿名统计样本校验器 9 项单测通过，真实匿名业务样本仍未提供。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。
+> 状态：- Product Worker [#52050555864](https://github.com/yitao2/tasks-manager/actions/runs/52050555864) 对当前 main SHA `6919d2e205eb8facfbef53c34940f8111095b7a6` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。产品运行时代码自 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 后未修改。 Session Cookie 隔离 Worker HTTP D1 Batch 故障注入已通过并关闭。真实 KDF/登录、远程 D1、生产灾备和部署门禁仍保持关闭。Product Core #51978741263、#51979925456、#51981103018 success；匿名统计样本校验器 9 项单测通过，真实匿名业务样本仍未提供。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。
 > 主线：`main`；当前产品代码完整 Worker 验收 SHA 为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，后续 `67bc106` / `25042fe` / `97f8df9` / `8c17cef` / `6d1162f` 仅更新文档与 CI 触发标记。
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -446,7 +446,7 @@
 - 未执行 Remote Dev、远程/生产 D1、生产备份恢复、Worker 部署、公网开放、真实账号数据操作或真实员工 UAT；KDF、真实认证、远程容量和生产灾备门禁继续保持关闭。
 
 
-## 2026-12-27 当前 main 全量 Worker 复验（#52048580624）
+## 2026-12-27 当前 main 全量 Worker 复验（#52050555864）
 
 - Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
 - Session 签发失败清理、账号状态/权限事务、管理员详情权限撤销、Team/Project Scope 与归档隔离、统计 SQL 均随本轮完整复验通过。

@@ -20,7 +20,7 @@
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
 - **唯一开发主线：** `main`；main 仅保留一条开发分支。产品代码完整 Worker 验收 SHA 为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，其后的提交仅整理测试/验收台账和 CI 触发标记。
-- Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对产品代码 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- Product Worker [#52050555864](https://github.com/yitao2/tasks-manager/actions/runs/52050555864) 对当前 main SHA `6919d2e205eb8facfbef53c34940f8111095b7a6` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。产品运行时代码自 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 后未修改。
 - 本轮新增任务自主创建测试前置核验：确认合成成员 active、目标 Team active、有效 Team membership 与 task:create Team Scope grant 均存在；完整 HTTP/Chromium 旅程通过，未放宽服务端 RBAC。
 - **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
 - **最近完整产品 Worker 证据：** Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；新增 Team/Project 生命周期 Chromium 旅程的 10 项断言通过，覆盖 Team/Project 编辑、归档/恢复、团队经理权限边界、跨 Team Scope 隔离、Team 级联归档和恢复后成员/角色不复活。同轮 Rustfmt、Wasm build/Clippy、原生 Worker adapter tests、Rust/npm 依赖审计、Age + Wrangler local D1 恢复、Topcoat artifact、SSR/Chromium、账号/组织/Session D1 专项、fresh migrations/ledger 与文档静态检查全部通过；唯一 skipped 是 cargo-audit 安装缓存步骤，依赖审计实际执行成功。此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试包含 `failed_d1_session_persistence_clears_the_new_cookie`；该适配器级测试不等于真实 Worker HTTP 故障注入。Product Core #51979925456、#51981103018 success；#51981103018 的 9 项匿名统计样本校验器测试通过。Auth Benchmark #51978746392 success。Product Worker #51980436988 对 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3` 完整 success，核心文档静态检查为 15 份文档、60 个本地链接、全部 code fence 闭合。
@@ -463,7 +463,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 统一执行治理 | EXECUTION-PLAN.md、EXECUTION-BLOCKERS.md、scripts/check-docs.py | main 单主线；无开放 PR；核心文档静态校验纳入 Worker CI |
 | 任务领域 | `crates/task-domain`、`crates/task-application`、正式 Worker API/UI | 创建、分配、自主创建、协作、进度、阻塞/解除阻塞、验收、取消、重开、详情/历史、筛选和分页均已接入并有 Core/Worker/Chromium 证据 |
 | 任务 Application | `crates/task-application` 与 D1 repositories | Batch 原子性、乐观锁、状态流转、事件/进展记录和权限边界已有领域、SQLite、D1 与浏览器回归 |
-| Worker D1 Adapter | `crates/task-worker` 正式 D1 repositories / APIs | 任务、组织/成员、RBAC/代理、通知、统计/审计、账号生命周期、Session、设置/备份 API 已接入；Product Worker #52048580624 对产品代码 SHA 75b10336 完整 success，Session HTTP Cookie 失败清理隔离验收通过 |
+| Worker D1 Adapter | `crates/task-worker` 正式 D1 repositories / APIs | 任务、组织/成员、RBAC/代理、通知、统计/审计、账号生命周期、Session、设置/备份 API 已接入；Product Worker #52050555864 对当前 main SHA 完整 success，Session HTTP Cookie 失败清理隔离验收通过 |
 | 账号领域 | identity-domain / identity-application + D1 RBAC、账号创建/成员关系/角色/代理仓储 | 多层级汇报、逐级角色、Scope 成员关系、代理授权、账号禁用/归档与审计已接入；真实凭据签发仍受 KDF Gate 阻断 |
 | 认证 KDF | `poc/auth-benchmark` + Workers Web Crypto 本地 Runtime | PBKDF2 Web Crypto 固定参考向量逐字节正确，Wasm/本地 Worker Runtime 验收通过；Workers Free 真实 CPU/内存/并发、算法/参数审批和生产 KDF 未完成 |
 | 真实认证流程 | 正式 Worker Session/账号状态 API、登录/改密/重置/初始化 UI | API/UI 已接线，Session 30 天绝对期限、撤销和正常登出已有测试；生产 KDF fail closed，真实登录/账号凭据签发不能使用 |
@@ -1660,7 +1660,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 本次仅新增测试代码，不修改产品并发控制逻辑；人工逐角色 UAT、真实员工试用和生产门禁保持未完成。
 
 
-## 2026-12-27 Product Worker 全量验收复验通过（#52048580624）
+## 2026-12-27 Product Worker 当前 main 全量验收复验通过（#52050555864）
 
 - Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
 - 任务自主创建 E2E 在发起 HTTP 请求前新增 D1 fixture preflight，逐项断言合成身份、Team 状态、成员关系和 task:create Scope grant，避免把夹具缺失误判为服务端权限回归；断言通过，后续任务/通知浏览器旅程及全量 D1 专项均通过。
