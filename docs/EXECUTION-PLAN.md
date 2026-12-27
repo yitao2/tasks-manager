@@ -2,12 +2,12 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- Product Worker [#52050555864](https://github.com/yitao2/tasks-manager/actions/runs/52050555864) 对当前 main SHA `6919d2e205eb8facfbef53c34940f8111095b7a6` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。产品运行时代码自 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 后未修改。
+- Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success：50 项成功、0 失败。Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm dependency audit、Age/Wrangler local D1 真实备份恢复、Topcoat Worker artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations/ledger 与文档静态检查全部通过。当前 main HEAD `e054d5fdb9b60ffd587c8bf23ccfc4091c1c3478` 位于该验收 SHA 之后，后续仅为验收文档/台账更新；产品运行时代码 SHA 仍为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，浏览器 smoke 测试夹具已在验收 SHA 前修复并由该轮覆盖。
 - 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
 - Session HTTP 故障注入再次通过：Session INSERT 与 `session.created` audit INSERT 两种失败均返回 503，未留下 Session/审计残留或未持久化 Token Cookie；默认构建测试路由返回 404。
 - BLK-016 统计时区/窗口、19 项 Scope 指标和 SQL 自动化验收已关闭；剩余真实匿名业务样本双人复算与远程 D1 容量另行跟踪。
 - M5 管理员、员工、FAQ/事故 Runbook 已完成主要源码/路由/权限/命令静态核对并校准状态，但仍是验收草稿；隔离环境逐角色人工演练、真实员工 UAT 和真实事故演练尚未完成。
-- 当前产品运行时代码自 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 起未再修改；其后变更均为测试夹具/断言、验收文档与诊断。#52048580624 对产品代码 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整复验通过；随后 main 上的文档提交未修改产品运行时代码。CI 成功不解除生产 KDF/真实登录、远程 D1、生产灾备、部署及员工 UAT 授权门禁。
+- 本轮员工自主创建任务的 403 已定位为合成浏览器成员缺少 Team Scope `task:create` grant；测试夹具补齐授权后，#52051460796 完整 Worker 验收通过。没有放宽产品 RBAC。当前 main 后续 docs-only 提交不改变该测试证据；CI 成功不解除生产 KDF/真实登录、远程 D1、生产灾备、部署及员工 UAT 授权门禁。
 
 ## 当前执行队列（持续推进）
 
