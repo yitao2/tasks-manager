@@ -177,3 +177,12 @@
 - 确认直属上级后续调整仅由全局 `user:change_manager` 授权的系统管理员执行；每次实际变更需要 1–500 字节非空原因，服务端防止自指/汇报环并校验旧关系，冲突返回 409 `manager_relation_conflict`。团队经理、主管和组长不能自行修改 manager_id。
 - 管理员手册已补充成员关系/角色分离、逐级授予规则、项目角色边界、汇报关系调整权限与错误码说明。
 - **验收状态：源码静态核对/文档修订完成；本轮未运行新增自动化测试，也未执行浏览器人工演练。** 现有组织资源 Chromium 验收不覆盖本轮新增的账号目录成员/角色/汇报关系人工演练；真实账号创建仍受 KDF Gate 限制。后续需在隔离 UAT 逐级演练经理/主管/组长账号创建、成员加入/移除、角色授予/撤销、汇报关系变更与代理创建/撤销。
+
+
+## 2026-12-27 M5 FAQ / 事故 Runbook 任务与组织权限错误路径复核
+
+- 已对照任务状态/进度 API 错误映射、成员管理/角色管理/直属上级变更应用服务与 Worker API，补充 Runbook 对 400/401/403/404/409/503 的分流处理。
+- 任务冲突按 `task_conflict` 处理：重新读取详情与事件，基于最新版本提交；不得重放旧请求。非法状态转换 `invalid_task_transition`、权限拒绝 `permission_denied`、服务不可用 `task_service_unavailable` 分别按状态规则、Scope 权限和服务故障排查。
+- 成员关系操作错误码：`invalid_membership_request`、`permission_denied`、`membership_not_found`、`organization_service_unavailable`；Project 成员加入还需确认目标用户是所属 Team 的有效成员。
+- 角色变更错误码：`invalid_role_request`、`invalid_scope`、`permission_denied`、`role_assignment_conflict`、`authorization_unavailable`。汇报关系变更错误码：`invalid_manager_change`、`invalid_manager_change_reason`、`permission_denied`、`user_or_manager_not_found`、`manager_relation_conflict`、`organization_service_unavailable`。
+- **验收状态：源码静态核对与 Runbook 修订完成；本轮未执行真实事故演练或新增自动化测试。** 生产账号、远程 D1、密钥轮换、恢复、部署仍需针对具体目标的单次授权；事故分级和联系人信息仍待公司指定。

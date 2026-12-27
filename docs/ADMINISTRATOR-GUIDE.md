@@ -155,6 +155,8 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 | 授予/撤销 Team 角色 | 对应 Team Scope 的 `role:assign:*` 权限 | 角色目标必须是有效成员；团队角色按逐级管理权限授予。 |
 | 授予/撤销 Project 成员角色 | 目标 Project Scope `project:manage_members` | 只能管理该 Project 的成员角色；`project_leader` 仅由系统管理员授予。 |
 
+成员关系 API 常见错误：400 `invalid_membership_request` / `invalid_team_id` / `invalid_project_id` 表示标识或请求无效；401 `unauthenticated` 表示 Session 不可用；403 `permission_denied` 表示缺少对应成员管理权限；404 `membership_not_found` 表示目标成员关系不存在或并发状态已改变；503 `organization_service_unavailable` 表示授权或存储不可用。Project 成员添加返回 404 时，先确认目标用户是否仍是所属 Team 的有效成员。
+
 ### 4.2 团队角色逐级授予
 
 角色授予应遵循逐级链：
@@ -173,7 +175,14 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 
 ### 4.3 汇报关系与代理授权边界
 
-直属上级调整不是团队角色管理的一部分。仅持有全局 `user:change_manager` 的系统管理员可以调整；必须提供非空原因（最多 500 字节），并由服务端验证新旧关系、防止汇报环。团队管理者不能自行调整组织汇报链。代理授权仍只允许在指定 Scope、权限白名单和有效时间内代行权限；不能代理 `system_admin`、不能跨 Scope、不能二次转授。被代理人失去直接权限、成员关系失效、授权到期或被撤销时，代理应立即失效。
+直属上级调整不是团队角色管理的一部分。仅持有全局 `user:change_manager` 的系统管理员可以调整；必须提供非空原因（最多 500 字节），并由服务端验证新旧关系、防止汇报环。团队管理者不能自行调整组织汇报链。常见错误：400 `invalid_manager_change` / `invalid_manager_change_reason` 表示目标/原因无效；401 `unauthenticated` 表示 Session 不可用；403 `permission_denied` 表示缺少全局汇报关系调整权限；404 `user_or_manager_not_found` 表示用户不存在；409 `manager_relation_conflict` 表示汇报链并发变化或关系冲突；503 `organization_service_unavailable` 表示授权或存储不可用。代理授权仍只允许在指定 Scope、权限白名单和有效时间内代行权限；不能代理 `system_admin`、不能跨 Scope、不能二次转授。被代理人失去直接权限、成员关系失效、授权到期或被撤销时，代理应立即失效。
+
+### 4.4 成员关系、角色与汇报关系故障处理
+
+- 成员操作失败时，先核对操作者是否持有目标 Scope 的 `team:manage_members` 或 `project:manage_members`，以及目标账号是否 active。Project 成员必须先属于所属 Team；移出 Team 会终止其 Project 成员关系与相关 Scope 授权。
+- 角色授予失败时，核对目标用户是否为有效资源成员、当前角色是否具备逐级授予权限、目标是否为操作者直属下一层级。不要通过代理权限绕过角色授予约束。
+- 汇报关系变更只允许全局 `user:change_manager`；必须提供 1–500 字节非空原因。出现 `manager_relation_conflict` 时重新读取组织关系图，核对是否有并发调整；不得重复提交旧关系或手工更新 `manager_id`。
+- 成员关系、角色和汇报关系操作均不得通过手工 SQL 修复。先保留请求 ID、目标 Scope、目标用户和错误码，再核对对应审计事件与当前关系快照。
 
 ## 5. 任务管理与验收
 
