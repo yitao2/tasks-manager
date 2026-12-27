@@ -1,8 +1,8 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-27
-> 最新精确主线自动化基线：Product Worker [#52054844077](https://github.com/yitao2/tasks-manager/actions/runs/52054844077)，SHA `319c1390808c9f9b956fb546724ee5fbe61ef2fe`，50/50 步骤完成、0 失败；人工演练仍独立记录，生产 KDF/真实认证/远程 D1/灾备与部署门禁仍未解除。
-> 主线：`main`；当前产品代码完整 Worker 验收 SHA 为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，后续 `67bc106` / `25042fe` / `97f8df9` / `8c17cef` / `6d1162f` 仅更新文档与 CI 触发标记。
+> 最新 Core 自动化基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对产品运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success。最新 Worker 自动化基线：Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success，包含 Session 故障注入、代理授权重叠窗口 D1 migration 与代理人越权撤销 403 Chromium 回归。两条轨道的代码/脚本 SHA 不同，均为本地/隔离环境证据；人工演练仍独立记录，生产 KDF/真实认证/远程 D1/灾备与部署门禁仍未解除。
+> 主线：`main`；产品运行时代码基线仍为 `ea13507`。Worker 测试脚本基线为 `73da8c6`；文档-only 提交不自动视为产品代码重新验收。
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
 本文用于追踪“已写代码”与“已完整验收”的差异。只要对应测试尚未完成，功能状态就保持“已实现 / 待测试”或“受安全门禁阻塞”，不能表述为产品可用。
