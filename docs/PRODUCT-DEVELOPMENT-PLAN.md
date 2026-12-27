@@ -18,7 +18,7 @@
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
-- **最新 Core / Worker 自动化验收（分轨记录）：** Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对产品运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success；workspace tests/Clippy、统计窗口解析器边界单测、分析容量基准和身份/组织/RBAC D1 专项通过。Product Worker [#52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 对 main SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success，覆盖 Rustfmt、正式/隔离 Wasm 构建、Clippy、原生 Worker 测试、Rust/npm 依赖审计、Age/Wrangler 本地 D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、Session Cookie 故障注入、Team/Project 生命周期、账号禁用/启用授权状态、账号终态归档后成员/角色/双向代理撤销及任务历史保留、账号归档事务失败回滚、代理重叠 HTTP 409 与普通 D1 Batch 故障 HTTP 503、fresh migrations/ledger。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 通过本地 PBKDF2 Web Crypto 参考向量与 Wasm 构建；不代表 Workers Free 真实资源测量或生产算法审批。Core 与 Worker 的 SHA/覆盖范围独立记录；文档-only 提交不自动视为产品代码重新验收。
+- **最新 Core / Worker 自动化验收（分轨记录）：** Product Core [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 与 Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 均对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success。Core workspace tests/Clippy、统计 SQL 独立参考复算和分析容量基准通过；Worker Rustfmt、正式/隔离 Wasm、Clippy、原生 Worker 测试、依赖审计、Age/Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、Session 故障注入、Team/Project 生命周期、账号禁用/启用授权状态、账号终态归档完整快照、归档事务失败回滚、代理重叠 HTTP 409 与普通 D1 Batch 故障 HTTP 503、fresh migrations/ledger 均通过。新增个人统计参考复算覆盖“由他人负责、当前用户仅作为 collaborator/observer”的可见任务，修复参考模型此前仅按 assignee 选取任务的差异。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 通过本地 PBKDF2 Web Crypto 参考向量与 Wasm 构建；不代表 Workers Free 真实资源测量或生产算法审批。Core 与 Worker 的 SHA/覆盖范围独立记录；文档-only 提交不自动视为产品代码重新验收。
 - **最新统计窗口边界验收：** `ea13507` 新增 API 窗口解析器单测，覆盖默认 30 天、快捷 7/30/90 天、自定义 365 天接受与 366 天拒绝、部分/混合参数和非法公历日期；Core 与 Worker 双轨均通过。该项关闭 BLK-016 的实现/自动化验收，不关闭真实匿名业务样本双人复算或远程 D1 容量门禁。
 - **多层级任务分配浏览器旅程已覆盖：** Chromium 明确通过管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；任务分配依据有效 Team/Project Scope 权限和成员资格，不要求目标负责人必须是操作者的直属汇报下级。直属层级约束适用于账号创建和管理角色授予。
 - **成员 Scope 隔离审计已通过：** 离队/恢复只验证本次涉及的 Team `910000201` 和 Project `910000203`；无关 Team `910000101` 的独立有效授权必须保留。测试修复未放宽产品权限或审计逻辑。
@@ -1760,3 +1760,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 独立参考计算器此前只按个人 assignee 选择任务，与个人时间统计 SQL 的 assignee-or-collaborator 可见集合不完全一致。
 - 已补充协作者独有任务夹具，验证独立复算器将其纳入创建、临近截止和 stale 指标；产品运行时代码未修改。
 - 待 Product Core/Worker 对应测试通过后关闭该测试缺口。
+
+
+### 2026-12-27 个人统计独立参考复算器协作者可见任务回归
+
+- `reference_time_metrics` 的个人任务集合此前只按 `assignee_id` 选取，而产品 `personal_time_metrics.sql` 同时支持负责人和 task collaborator/observer。现已增加“他人负责、当前用户仅作为 observer”的合成任务与创建事件，并让独立 Python 参考计算器从任务/协作关系事实构造任务集合。
+- Product Core #52128217485 与 Product Worker #52128217461 对同一 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 均通过；参考复算预期与产品 SQL 一致。该修正只影响测试参考模型，不改变产品运行时代码。

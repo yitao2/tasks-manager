@@ -162,3 +162,11 @@ Team/Project 查询会校验资源本身处于 active 状态；不能仅凭 memb
 - 验证器拒绝额外 PII 列和无表头附加字段；输出只包含文件行数统计，不输出任何样本行值或伪名。
 - Product Core #51981103018 对 SHA `7f482582e25fba78d734c3ee83ca5731541e2c68` 完整 success；新增验证器 9 项单元测试全部通过。
 - 校验器通过只说明匿名样本格式/关联符合约定，不证明匿名化本身安全，也不代表已取得真实样本或完成真实业务复算。
+
+
+## 2026-12-27 个人统计参考复算器 collaborator 可见集合补测
+
+- 个人时间统计 SQL 的可见任务集合为 assignee 或 task collaborator；独立参考计算器此前只按 assignee 选择，测试夹具未覆盖 collaborator-only 任务。
+- 已补充任务 ID 13：由团队经理负责，当前用户仅作为 observer；独立参考模型现从 `task_collaborators` 关系读取任务并去重。
+- Product Core #52128217485 与 Product Worker #52128217461 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 均通过，新增用例的 SQL 结果与独立参考结果一致。
+- 这只关闭合成数据参考计算器的可见任务集合差异；真实匿名样本、第二复核人和生产数据授权仍未完成。

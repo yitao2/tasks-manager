@@ -497,3 +497,11 @@
 - 复核 `reference_time_metrics` 发现个人统计参考计算器只按 `assignee_id` 选任务，而产品 SQL 的个人可见集合同时包含 assignee 与 task collaborator。此前测试夹具没有协作者独有任务，未暴露此差异。
 - 已将个人参考任务集改为从原始任务/协作关系独立构造，并在个人统计测试中新增一条“由他人负责、当前用户仅作为 observer”的任务及其创建事件，复算预期同时覆盖 due-soon、created、stale 指标。
 - 该变更只增强测试参考模型，不改变产品 SQL 或 API。等待 Product Core/Worker 双轨对精确 SHA 验收。
+
+
+## 2026-12-27 并行验收：统计参考复算器与账号生命周期（Core #601 / Worker #780）
+
+- Product Core [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 与 Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 均完整 success。
+- 统计个人时间指标的独立 Python 参考计算器已补齐协作者/observer 可见任务；新增合成任务由他人负责、当前用户仅作为 observer，验证 created、due-soon、stale 等指标，Core/Worker 双轨通过。
+- Worker 同轮再次通过账号禁用/启用授权失效与恢复、旧 Session 不恢复、终态归档完整快照、代理 409/503 对照、归档事务回滚、D1 fresh migrations/ledger。
+- 真实匿名业务样本双人复算仍待授权样本与第二复核人；不使用合成 fixture 冒充真实业务数据。
