@@ -1775,6 +1775,105 @@ if [[ "$still_revoked_session_status" != "401" ]]; then
   exit 1
 fi
 
+# 为启用后的目标账号签发仅供本次 local D1 smoke 使用的新合成 Session。
+node --input-type=commonjs - "$state_dir/account-delegation-manager.token" "$state_dir/account-delegation-manager-session.sql" <<'NODE'
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const [tokenPath, sqlPath] = process.argv.slice(2);
+const raw = Buffer.alloc(32, 0x52);
+const token = raw.toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
+const tokenHash = crypto.createHash("sha256").update(raw).digest("hex");
+const now = Date.now();
+fs.writeFileSync(tokenPath, token, { mode: 0o600 });
+fs.writeFileSync(sqlPath,
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (910000002, X'" +
+  tokenHash + "', 2, " + (now + 3600000) + ", " + now + ");\n",
+  { mode: 0o600 });
+NODE
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/account-delegation-manager-session.sql" --yes
+delegation_manager_token="$(cat "$state_dir/account-delegation-manager.token")"
+delegation_start="$(($(date +%s%3N) + 1000))"
+delegation_expiry="$((delegation_start + 60000))"
+
+# 同一代理人/权限/Scope 的重叠窗口必须由 migration marker 映射为 409，而不是 503。
+cat > "$state_dir/delegation-overlap-request.json" <<JSON
+{"delegatee_id":940000004,"permission_key":"task:manage","scope_type":"team","scope_id":950000101,"starts_at":$delegation_start,"expires_at":$delegation_expiry}
+JSON
+overlap_delegation_status="$(curl --silent --output "$state_dir/delegation-overlap.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$delegation_manager_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data-binary "@$state_dir/delegation-overlap-request.json" \
+  "$base_url/api/delegations")"
+if [[ "$overlap_delegation_status" != "409" ]]; then
+  echo "Expected overlapping delegation to return 409, received $overlap_delegation_status." >&2
+  cat "$state_dir/delegation-overlap.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/delegation-overlap.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "delegation_conflict");
+NODE
+
+# 普通 D1 Batch 审计写入失败必须仍然是 503，并且不得留下半条代理记录。
+cat > "$state_dir/smoke-abort-delegation-event.sql" <<'SQL'
+CREATE TRIGGER smoke_abort_delegation_event
+BEFORE INSERT ON permission_delegation_events
+WHEN NEW.event_type = 'delegation.created'
+BEGIN
+  SELECT RAISE(ABORT, 'forced delegation event failure');
+END;
+SQL
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/smoke-abort-delegation-event.sql" --yes
+delegation_failure_start="$(($(date +%s%3N) + 1000))"
+delegation_failure_expiry="$((delegation_failure_start + 60000))"
+cat > "$state_dir/delegation-storage-failure-request.json" <<JSON
+{"delegatee_id":940000004,"permission_key":"task:reopen","scope_type":"team","scope_id":950000101,"starts_at":$delegation_failure_start,"expires_at":$delegation_failure_expiry}
+JSON
+ordinary_delegation_failure_status="$(curl --silent --output "$state_dir/delegation-storage-failure.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$delegation_manager_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data-binary "@$state_dir/delegation-storage-failure-request.json" \
+  "$base_url/api/delegations")"
+if [[ "$ordinary_delegation_failure_status" != "503" ]]; then
+  echo "Expected ordinary delegation D1 failure to remain 503, received $ordinary_delegation_failure_status." >&2
+  cat "$state_dir/delegation-storage-failure.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/delegation-storage-failure.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "delegation_unavailable");
+NODE
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "DROP TRIGGER smoke_abort_delegation_event" --yes
+delegation_failure_rows="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT COUNT(*) AS count FROM permission_delegations WHERE delegator_id=910000002 AND delegatee_id=940000004 AND scope_type='team' AND scope_id=950000101 AND permission_id=(SELECT id FROM permissions WHERE permission_key='task:reopen') AND revoked_at IS NULL" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(String(rows[0]?.count ?? -1));
+    });
+  ')"
+if [[ "$delegation_failure_rows" != "0" ]]; then
+  echo "Failed delegation Batch must not persist a delegation row." >&2
+  exit 1
+fi
+
 status_audit_actions="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT action FROM audit_logs WHERE target_type = 'user' AND target_id = 910000002 ORDER BY id" --json | \
   node -e '
