@@ -379,3 +379,32 @@
 - 终态 archive 路径与 disable 不同：归档 Batch 会撤销 Session、移除 Team/Project 成员关系、撤销对应 Scope 角色和代理授权并写入审计；归档用户不能通过 enable API 恢复。该差异符合“先禁用、再归档”的终态归档决策。
 - 当前 Worker smoke 已覆盖禁用后旧 Session 失效、启用后旧 Session 仍失效，以及归档后 Session 失效；本轮源码审查确认数据库授权过滤与状态语义一致。
 - **待补的明确断言：** 在隔离 D1/Worker 回归中，为一个用户配置 Team/Project 直接角色与代理授权，禁用后断言有效权限为空、重新启用后旧 Session 仍无效且未过期授权恢复；再单独验证 archive 后 memberships/roles/delegations 均不可恢复。若现有测试已覆盖其中任一项，应引用精确测试名与 Workflow SHA 关闭对应子项，不能以静态代码推导代替动态证据。
+
+
+## 2026-12-27 账号生命周期自动化覆盖第三轮：证据边界与待补断言
+
+### 已复核的现有证据
+
+- test-organization-resource-lifecycle.py 已真实执行 Team/Project 归档、级联、恢复、历史成员重新加入和代理撤销的 SQLite migration 回归。项目归档测试断言成员 inactive、Scope role revoked、delegation revoked 且存在 delegation.revoked 事件；恢复后旧成员/角色/代理不复活。Team 归档测试断言 Team 与子 Project 成员关系终止、Scope 角色和代理撤销；恢复 Team 需要显式新经理成员关系和新角色授予，子 Project 不自动恢复。
+- organization-resource-lifecycle-browser-smoke.mjs 覆盖管理员/团队经理页面归档与恢复流程、目录 Scope 隔离、Team 恢复不自动恢复子 Project、Project 恢复不恢复旧成员和 Scope 角色。
+- 账号归档 SQL 的 D1 Batch 明确包含 Session 撤销、Task collaborator 清理、Team/Project membership 终止、双向 Team/Project delegation 事件及撤销、Scope roles 撤销与审计；Batch 固定 10 条并要求全部成功。归档查询均以同一归档审计记录为前置，确保事务顺序与审计绑定。
+- 账号禁用/启用 smoke 已断言状态、auth_version、Session 数量、审计事件与失败回滚；启用不会恢复旧 Session。
+
+### 仍缺少可独立引用的自动化断言
+
+- 当前 ui-smoke.sh 中用于 disable/enable 的目标账号 910000002 未在该段落配置 Team/Project memberships、Scope roles 或 delegations；因此当前 HTTP smoke 不能证明禁用期间这些授权不可用、重新启用后未过期授权恢复。
+- 当前账号归档 Chromium 旅程对目标账号 910000005 断言 archived 状态、旧 Session 401 和归档审计，但其归档后 membership/role/delegation 的实际行快照未在该旅程中断言。归档 SQL 的实现和 Batch 顺序已有源码证据，不能替代该 HTTP/D1 端到端快照。
+- test-organization-resource-lifecycle.py 验证的是 Team/Project 资源归档，不是用户账号归档；不得将它引用为账号归档的双向授权撤销回归。
+
+### 待补自动化（不阻断其他开发）
+
+1. 为独立账号状态夹具配置 Team/Project membership、直接 Scope role、作为 delegator 的代理授权、作为 delegatee 的代理授权及有效 Session。禁用后通过正式 HTTP/API 验证该用户的有效权限为空、不能调用受保护资源、代理双方均不再获得该授权；启用后确认旧 Session 仍 401，未到期且未撤销的原成员关系/角色/代理授权按产品语义恢复有效。
+2. 为独立归档目标配置相同的双向 Team/Project 授权关系；走管理员 Chromium 归档后，直接查询 D1 快照断言 Team/Project membership 全部 inactive、Scope roles 全部 revoked、delegations 全部 revoked、每条相关 delegation 有 delegation.revoked 事件，旧 Session 401，任务/审计历史保留。
+3. 注入归档 Batch 中 delegation event、membership cleanup 或 role revoke 任一 statement 失败，断言账号状态、auth_version、Session、membership、roles、delegations 与审计全部回滚；若现有测试已覆盖，补充精确脚本/测试名和 Workflow SHA 后关闭重复项。
+4. 在完成以上隔离测试之前，ACCOUNT-ARCHIVE 的“SQL 已包含撤销步骤”和“账号归档 HTTP/D1 全量端到端已验证”必须分开陈述。
+
+### 本轮结论
+
+- Team/Project 资源生命周期的成员/角色/代理恢复边界有自动化回归；账号禁用/启用和账号终态归档的业务 SQL 已实现且有部分 HTTP 证据。
+- 账号状态授权恢复和账号归档后的 membership/role/delegation D1 快照仍为待补测试，不属于生产授权阻塞；可以在本地隔离环境继续完成。
+- M5-ORG-005、M5-ORG-006、M5-ORG-007 的人工状态仍待执行；自动化结果不改变人工 UAT 状态。
