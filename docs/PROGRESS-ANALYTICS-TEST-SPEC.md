@@ -283,3 +283,11 @@ Worker 本地 D1 smoke 通过真实 API 请求执行以下序列，并在 D1 中
 - 个人时间统计及 Team/Project Scope 时间统计 fixture 的 19 个业务结果字段均与独立 Python 计算值逐项比较；另在阻塞龄状态/事件夹具中对个人、Team、Project 三个 Scope 完整结果进行复算。上海自然日截止时间使用 `zoneinfo.ZoneInfo("Asia/Shanghai")` 计算。
 - Product Core #51978166802 对个人 Scope 初版 success；扩展后的个人/Team/Project 参考复算由 Product Core #51979925456 对 SHA `416b49f943ce45761f772b72a8fe8de666b030b5` 完整 success。日志确认个人、团队、项目时间统计和当前阻塞龄测试均通过。
 - 关闭个人/Team/Project Scope 合成 fixture 的独立复算子项；真实业务数据人工复算仍待完成，远程 D1/生产容量仍受 BLK-005 授权门禁。
+
+
+## 2026-12-27 统计 API 窗口解析器边界单测（Product Core / Worker 双轨通过）
+
+- 产品代码 SHA：`ea13507e442ec927efb69ba852b89d3727776d4f`。
+- Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 均完整 success。
+- API 窗口解析器新增单测覆盖：默认最近 30 天；快捷 7/30/90 天；自定义 365 天接受、366 天拒绝；开始/结束日期缺失；自定义日期与快捷天数混用；不支持的快捷值；无效公历日期。
+- 本轮只补齐请求参数解析边界测试，不改变统计 SQL、业务时区或指标公式。BLK-016 实现与自动化验收关闭；真实匿名业务样本双人复算和远程 D1 容量仍分别等待样本审批/单次远程授权。
