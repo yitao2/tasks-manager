@@ -187,7 +187,7 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 
 稳定错误码：创建时 400 `invalid_scope`、401 `unauthenticated`、403 `delegation_not_allowed`、409 `delegation_conflict`、503 `delegation_unavailable`；撤销时 400 `invalid_delegation_id`、401 `unauthenticated`、403 `delegation_revoke_denied`、503 `delegation_unavailable`。遇到 409 时重新加载列表，不要重复提交旧请求；503 时停止重复写操作并保留请求上下文。
 
-> 当前已发现一个待修复的错误码映射：数据库 overlap trigger 拒绝重叠授权时，D1 batch 错误暂时会被映射为 503 `delegation_unavailable`，而业务语义应为 409 `delegation_conflict`。修复和 Worker 验收完成前，创建请求收到 503 时应先刷新授权列表并核对相同代理人/权限/Scope/时间窗，不要直接重试；503 也可能代表真实存储故障。
+> 2026-12-27 错误分类修复已进入 `main`：仅当 D1 cause 包含 migration 0007 的固定重叠 marker 时映射为 409 `delegation_conflict`；其他 D1 错误仍映射为 503 `delegation_unavailable`。当前已新增 local Worker HTTP 对照回归（重叠请求 409、普通 D1 Batch 失败 503 且无半成品记录），等待 Product Worker CI 通过后关闭该项。在验收通过前，创建请求收到 503 时先刷新授权列表并核对相同代理人/权限/Scope/时间窗，不要盲目重试；503 仍可能代表真实存储故障。
 
 同一代理人、权限和 Scope 的未撤销授权不允许时间窗重叠，即使由不同管理者创建也一样；前一授权到期的同一时刻可以开始下一条授权。代理记录及创建/撤销事件不可物理删除或覆盖。
 
