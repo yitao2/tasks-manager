@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最近完整产品代码自动化基线：Product Worker [#52042966945](https://github.com/yitao2/tasks-manager/actions/runs/52042966945)，SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39`，49 项成功、0 失败、1 项 `Install cargo-audit` 缓存跳过；Rust 依赖审计实际执行并通过。
+> 最近完整产品代码自动化基线：Product Worker [#52045957949](https://github.com/yitao2/tasks-manager/actions/runs/52045957949)，SHA `56825a49c6f8eb3efd79466593fc9a444548f7f8`，49 项成功、0 失败、1 项 `Install cargo-audit` 缓存跳过；Rust 依赖审计实际执行并通过。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -24,7 +24,7 @@
 | Session | `browser-logout-smoke.mjs`、`session-cookie-failure-smoke.sh` | 合成 Session 查询/登出/撤销；D1 Session INSERT 与创建审计 INSERT 失败时 503、无 Cookie/残留；默认构建测试路由 404 | 真实密码登录签发的 Session 旅程 |
 | Team/Project | `organization-resource-lifecycle-browser-smoke.mjs` | 管理员创建 Team、团队经理编辑授权资源、Project 创建/归档/恢复、Team 级联归档/恢复、跨 Scope 隔离、成员/角色不复活 | 真实组织数据核对与逐角色人工操作 |
 | 账号/组织管理 | `ui-smoke.sh`、账号/组织 D1 专项 | 账号目录、资料、禁用/启用/归档、成员/角色/代理 API 和 D1 事务边界；页面表单锚点 | 全部管理表单由管理员逐项操作的人工确认 |
-| 任务/协作 | `ui-smoke.sh` 调用的 `browser-logout-smoke.mjs`、`task-collaboration-ui-smoke.mjs`、任务 Domain/Core/Worker 测试 | 浏览器已覆盖管理员分配、员工自主创建、成员进度更新、提交验收、管理员通过验收、完成任务重开、协作者/观察者操作；API/D1 覆盖阻塞/取消及状态和权限边界 | 真实团队经理/组长角色的完整分配旅程、阻塞/解除阻塞/验收退回/取消的完整浏览器旅程、旧 `expected_version` 冲突后的 UI 刷新与重试，以及人工逐角色演练 |
+| 任务/协作 | `ui-smoke.sh` 调用的 `browser-logout-smoke.mjs`、`task-collaboration-ui-smoke.mjs`、任务 Domain/Core/Worker 测试 | 浏览器已覆盖管理员分配、员工自主创建、成员进度更新、提交验收、管理员通过验收、完成任务重开、协作者/观察者操作；API/D1 覆盖阻塞/取消及状态和权限边界 | 真实团队经理/组长角色的完整分配旅程、阻塞/解除阻塞/验收退回/取消的完整浏览器旅程、取消任务 reopen 的完整浏览器旅程，以及人工逐角色演练 |
 | 通知 | `ui-smoke.sh` 调用的 `browser-logout-smoke.mjs`、合成 TaskEvent/通知 fixture、通知 API/D1 测试 | 浏览器已覆盖通知列表、未读数量、单条/全部已读、独立管理员/成员 Session 的收件人隔离、跨用户已读幂等；API/D1 覆盖事件与事务边界 | 人工多角色操作确认、业务负责人对通知收件人规则的确认 |
 | 统计/导出 | `reports-time-analytics-browser-smoke.mjs` | 个人/Team/Project 报表、窗口/粒度、空 Scope、部分失败、JSON/CSV summary 一致性和浏览器下载 | 获批真实匿名样本复算、业务负责人确认指标含义 |
 | 备份恢复 | `test-backup-d1-wrangler-age.sh`、`test-restore-d1-wrangler-local.sh` | 真实 Age、本地 Wrangler D1 独立恢复、SQLite 完整性/外键、关系快照和业务不变量 | 生产 Time Travel、异地介质、远程恢复、RPO/RTO |
@@ -72,7 +72,7 @@
 | M5-TASK-002 | TEAM-LEADER / TEAM-MANAGER | 分配任务给直属成员 | 负责人、Team/Project Scope、验收要求和通知收件人正确 | 管理员分配 UI：`browser-logout-smoke.mjs`；Task API/Domain/D1 测试 | 管理员分配 UI 自动化通过；真实团队经理/组长角色旅程待执行 |
 | M5-TASK-003 | MEMBER-A | 更新进度、工作内容、阻塞原因和下一步计划 | 0–100；todo 进度为 0、done 为 100；进展、事件和任务版本原子一致 | 成员进度 UI：`browser-logout-smoke.mjs`；Task API/Domain/D1 测试 | 进度提交 UI 自动化通过（含 100% 与工作记录）；边界值和人工待执行 |
 | M5-TASK-004 | MEMBER-A / 管理者 | 执行 todo→in_progress→blocked→in_progress→review→done | 状态机合法；要求验收的任务必须 review；验收退回须填写原因 | 浏览器覆盖 in_progress→review→done；Task API/Domain/D1 测试覆盖其他状态边界 | 部分浏览器自动化通过；blocked/解除阻塞、验收退回、取消的浏览器旅程与人工待执行 |
-| M5-TASK-005 | 任务负责人 / 管理者 | 完成/取消后 reopen；并发提交旧版本 | 只有具备 reopen 权限者可带原因重开；旧 expected_version 返回 409，刷新后可按新版本操作 | 浏览器覆盖完成任务带原因 reopen；Task API/Domain/D1 测试覆盖取消重开和版本冲突 | 完成任务 reopen UI 自动化通过；取消重开与 409 冲突后的 UI 刷新/重试及人工待执行 |
+| M5-TASK-005 | 任务负责人 / 管理者 | 完成/取消后 reopen；并发提交旧版本 | 只有具备 reopen 权限者可带原因重开；旧 expected_version 返回 409，刷新后可按新版本操作 | 浏览器覆盖完成任务带原因 reopen、旧 `expected_version` 冲突返回 409 和显式刷新恢复；Task API/Domain/D1 测试覆盖取消重开 | 完成任务 reopen、409 冲突提示与刷新恢复 UI 自动化通过；取消重开浏览器旅程及人工待执行 |
 | M5-TASK-006 | MEMBER-A / MEMBER-B | 以 collaborator 和 observer 打开同一任务 | collaborator 可进展/普通流转但不可管理字段；observer 只读；失去成员资格后访问和协作授权失效 | `task-collaboration-ui-smoke.mjs` | 自动化通过（控件/权限）；人工待执行 |
 | M5-NOTIF-001 | MEMBER-A / MEMBER-B | 触发任务事件、查看通知、逐条/全部已读 | 只向 Spec 定义的收件人发送；用户之间隔离；已读操作幂等 | `browser-logout-smoke.mjs` + 通知 API/D1 测试 | 浏览器 UI/API 自动化覆盖列表、未读数、单条/全部已读和跨用户隔离；人工待执行 |
 | M5-AN-001 | MEMBER-A / TEAM-MANAGER / PROJECT-LEADER | 查看个人/Team/Project 报表并导出 CSV | Scope 正确；无 Scope 显示空状态；JSON/CSV 窗口、summary 一致；部分失败不伪装为 0 | `reports-time-analytics-browser-smoke.mjs` | 自动化通过；真实样本/人工复核待执行 |

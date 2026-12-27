@@ -219,3 +219,11 @@
 - 通知浏览器旅程已覆盖：通知页列表和未读数、TaskEvent 生成进展/阻塞通知、管理员与普通成员独立 Session 收件人隔离、跨用户标记已读幂等、单条已读和全部已读后的 UI 状态。
 - 自动化尚未覆盖完整浏览器闭环的部分仍明确保留：真实团队经理/组长角色分配旅程、阻塞/解除阻塞/验收退回/取消全路径、旧 `expected_version` 冲突后的页面刷新重试，以及人工逐角色 UAT。API/Domain/D1 测试覆盖不等于这些浏览器/人工路径已通过。
 - 本次仅校准验收矩阵和执行台账，没有修改产品代码；自动化证据对应 Product Worker #52042966945（产品代码 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39`）。
+
+
+## 2026-12-27 任务旧版本冲突与 UI 刷新浏览器回归通过
+
+- `browser-logout-smoke.mjs` 新增并由 `ui-smoke.sh` 执行：管理员完成并重新打开任务后，成员仍持有旧详情版本；成员提交进度必须收到 HTTP 409 `task_conflict`，请求体携带旧 `expected_version`，页面显示明确刷新提示且提交按钮恢复可用。
+- 随后显式刷新任务详情，验证页面重新加载成功并清除旧冲突提示；没有重放旧请求，也没有自动覆盖其他用户的新版本。
+- Product Worker [#52045957949](https://github.com/yitao2/tasks-manager/actions/runs/52045957949) 对精确 SHA `56825a49c6f8eb3efd79466593fc9a444548f7f8` 完整 success：49 success、0 failure、1 cache-hit skipped（cargo-audit 安装），依赖审计实际成功；SSR/Chromium 与 D1/migration 专项均通过。
+- 本次只增加浏览器回归测试，没有修改任务并发或产品运行时逻辑；真实人工 UAT 仍未执行。
