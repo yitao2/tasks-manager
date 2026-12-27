@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const [baseUrl, adminSessionToken, memberSessionToken, teamIdText, assigneeIdText] =
+  process.argv.slice(2);
+assert.ok(baseUrl, "必须传入本地 Wrangler Worker URL");
+assert.ok(adminSessionToken, "必须传入本地合成管理员 Session Token");
+assert.ok(memberSessionToken, "必须传入本地合成成员 Session Token");
+const teamId = Number(teamIdText);
+const assigneeId = Number(assigneeIdText);
+assert.ok(Number.isSafeInteger(teamId) && teamId > 0, "Team ID 必须为正整数");
+assert.ok(Number.isSafeInteger(assigneeId) && assigneeId > 0, "负责人 ID 必须为正整数");
+assert.equal(new URL(baseUrl).hostname, "localhost", "任务生命周期浏览器 smoke 只能访问本地 Worker");
+
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
+});
+
+async function installSession(context, token) {
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const cookie = await cdp.send("Network.setCookie", {
+    name: "__Host-session",
+    value: token,
+    url: baseUrl,
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+  });
+  await cdp.detach();
+  assert.equal(cookie.success, true, "Chromium 必须接受本地合成 Session Cookie");
+  return page;
+}
+
+async function waitForSummaryText(page, expected) {
+  await page.waitForFunction(
+    (text) => document.querySelector("#task-detail-summary")?.innerText.includes(text) === true,
+    expected,
+  );
+}
+
+async function submitStatus(page, targetStatus, expectedLabel, reason = "") {
+  const form = page.locator("#task-status-form form");
+  await form.waitFor({ state: "visible" });
+  const select = form.locator('select[name="target_status"]');
+  const options = await select.locator("option").evaluateAll((items) =>
+    items.map((item) => ({ value: item.value, disabled: item.disabled })),
+  );
+  assert.ok(
+    options.some((item) => item.value === targetStatus && !item.disabled),
+    `当前任务状态不应提供可用流转：${targetStatus}; options=${JSON.stringify(options)}`,
+  );
+  await select.selectOption(targetStatus);
+  if (reason) await form.locator('textarea[name="reason"]').fill(reason);
+  const responsePromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/tasks/status"
+    && response.request().method() === "POST",
+  );
+  await form.locator('button[type="submit"]').click();
+  const response = await responsePromise;
+  assert.equal(response.status(), 200, `任务状态变更 ${targetStatus} 必须成功`);
+  await waitForSummaryText(page, expectedLabel);
+}
+
+async function submitProgress(page, progress, content, blocker = "", nextStep = "") {
+  const form = page.locator("#task-progress-form form");
+  await form.waitFor({ state: "visible" });
+  await form.locator('input[name="progress"]').fill(String(progress));
+  await form.locator('textarea[name="content"]').fill(content);
+  await form.locator('textarea[name="blocker"]').fill(blocker);
+  await form.locator('textarea[name="next_step"]').fill(nextStep);
+  const responsePromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/tasks/progress"
+    && response.request().method() === "POST",
+  );
+  await form.locator('button[type="submit"]').click();
+  const response = await responsePromise;
+  assert.equal(response.status(), 200, `进度 ${progress}% 必须成功保存`);
+  await waitForSummaryText(page, `${progress}%`);
+}
+
+try {
+  const adminContext = await browser.newContext();
+  const memberContext = await browser.newContext();
+  const adminPage = await installSession(adminContext, adminSessionToken);
+  const memberPage = await installSession(memberContext, memberSessionToken);
+
+  // 管理员通过正式创建表单给有效团队成员分配任务；该路径应自动要求验收。
+  const adminHome = await adminPage.goto(new URL("/my-tasks", baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(adminHome?.status(), 200, "管理员我的任务页面必须正常返回");
+  const createForm = adminPage.locator(".task-create-panel form");
+  await createForm.waitFor({ state: "visible" });
+  const teamSelect = createForm.locator('select[name="team_id"]');
+  await teamSelect.locator(`option[value="${teamId}"]`).waitFor({ state: "attached" });
+  await teamSelect.selectOption(String(teamId));
+  const assigneeSelect = createForm.locator('select[name="assignee_id"]');
+  await assigneeSelect.locator(`option[value="${assigneeId}"]`).waitFor({ state: "attached" });
+
+  const title = `M5 浏览器任务生命周期 ${Date.now()}`;
+  await assigneeSelect.selectOption(String(assigneeId));
+  await createForm.locator('input[name="title"]').fill(title);
+  await createForm.locator('textarea[name="description"]').fill("仅用于本地合成 Session 的任务 UI 生命周期验收。");
+  await createForm.locator('select[name="priority"]').selectOption("high");
+
+  const createResponsePromise = adminPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/tasks"
+    && response.request().method() === "POST",
+  );
+  await createForm.getByRole("button", { name: "创建任务" }).click();
+  const createResponse = await createResponsePromise;
+  assert.equal(createResponse.status(), 201, "管理员分配任务必须返回 201");
+  const createBody = await createResponse.json();
+  assert.equal(createBody.ok, true);
+  assert.equal(createBody.task?.source, "manager_assigned");
+  assert.equal(Number(createBody.task?.team_id), teamId);
+  assert.equal(Number(createBody.task?.assignee_id), assigneeId);
+  assert.equal(createBody.task?.requires_review, true, "主管分配任务默认必须要求验收");
+  const taskId = Number(createBody.task?.id);
+  assert.ok(Number.isSafeInteger(taskId) && taskId > 0, "创建响应必须包含任务 ID");
+
+  await adminPage.locator(".task-create-panel").getByText(/已创建/).waitFor({ state: "visible" });
+  const memberResponse = await memberPage.goto(new URL(`/tasks/${taskId}`, baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(memberResponse?.status(), 200, "成员任务详情 SSR 必须返回 200");
+  const memberDetailResponse = await memberPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/tasks/${taskId}`
+    && response.request().method() === "GET",
+  );
+  assert.equal(memberDetailResponse.status(), 200, "被分配成员必须能读取任务详情");
+  const initialDetail = await memberDetailResponse.json();
+  assert.equal(initialDetail.task?.status, "todo");
+  assert.equal(initialDetail.task?.requires_review, true);
+  assert.equal(Number(initialDetail.task?.assignee_id), assigneeId);
+  await memberPage.locator("#task-detail-summary .detail-title").getByText(title).waitFor({ state: "visible" });
+  await memberPage.locator("#task-progress-form form").waitFor({ state: "visible" });
+
+  // 成员完整执行开始、进度更新、阻塞、解除阻塞、提交验收。
+  await submitStatus(memberPage, "in_progress", "进行中");
+  await submitProgress(memberPage, 45, "已完成第一阶段交付。", "等待外部接口确认", "接口确认后完成集成测试");
+  await submitStatus(memberPage, "blocked", "已阻塞");
+  await submitProgress(memberPage, 55, "已定位外部依赖问题。", "等待外部接口确认", "收到接口确认后继续");
+  await submitStatus(memberPage, "in_progress", "进行中");
+  await submitProgress(memberPage, 100, "全部交付项已完成，等待验收。", "", "等待负责人验收");
+  await submitStatus(memberPage, "review", "待验收");
+
+  // 只有具备管理/验收权限的管理员处理 review；通过后再验证终态 reopen 原因。
+  const adminTaskResponse = await adminPage.goto(new URL(`/tasks/${taskId}`, baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(adminTaskResponse?.status(), 200, "管理员必须能读取授权任务详情");
+  const adminDetailResponse = await adminPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/tasks/${taskId}`
+    && response.request().method() === "GET",
+  );
+  assert.equal(adminDetailResponse.status(), 200);
+  const adminDetail = await adminDetailResponse.json();
+  assert.equal(adminDetail.task?.status, "review");
+  assert.equal(adminDetail.task?.progress, 100);
+  await adminPage.locator("#task-detail-summary .detail-title").getByText(title).waitFor({ state: "visible" });
+  await submitStatus(adminPage, "done", "已完成");
+  await submitStatus(adminPage, "in_progress", "进行中", "M5 隔离验收：验证完成任务重新打开");
+
+  // 刷新页面后核对持久化的状态、事件与进展历史，而不是只检查前端成功提示。
+  await adminPage.reload({ waitUntil: "domcontentloaded" });
+  const refreshedDetail = await adminPage.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/tasks/${taskId}`
+    && response.request().method() === "GET",
+  );
+  const refreshedBody = await refreshedDetail.json();
+  assert.equal(refreshedBody.task?.status, "in_progress");
+  assert.equal(refreshedBody.task?.progress, 100);
+  const updates = adminPage.locator("#task-updates");
+  const events = adminPage.locator("#task-events");
+  await updates.getByText("已完成第一阶段交付。").waitFor({ state: "visible" });
+  await updates.getByText("已定位外部依赖问题。").waitFor({ state: "visible" });
+  await events.getByText("已阻塞").waitFor({ state: "visible" });
+  await events.getByText("待验收").waitFor({ state: "visible" });
+  await events.getByText("已完成").waitFor({ state: "visible" });
+
+  await adminContext.close();
+  await memberContext.close();
+  console.log("Playwright task lifecycle UI smoke passed: manager assignment, member progress/block/unblock/review, admin approval/reopen, and persisted event/update history.");
+} finally {
+  await browser.close();
+}
