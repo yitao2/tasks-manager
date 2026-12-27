@@ -1747,3 +1747,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - 本地 Worker HTTP smoke 新增重叠代理 409 与普通 D1 Batch 故障 503 对照，并检查失败 Batch 无半成品代理记录。
 - 测试运行使用合成身份、合成 Session 和 local D1 trigger，不触及生产认证/远程 D1；等待对应 Worker CI 通过后再更新验收状态。
+
+
+### 2026-12-27 代理冲突错误分类运行时验证已通过
+
+- Product Worker #777 的 local Worker HTTP 日志已确认 overlap 返回 409，普通 D1 Batch 事件写入失败返回 503；错误分类符合预期。
+- 同轮禁用/启用授权快照通过。归档浏览器 smoke 在归档前快照的断言结构不同步处失败，已修正并等待重跑；账号归档后的状态尚未验收关闭。

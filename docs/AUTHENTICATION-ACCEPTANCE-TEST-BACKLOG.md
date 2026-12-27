@@ -505,3 +505,9 @@
 - #775 在账号禁用后的 D1 快照断言失败，原因是新增测试把通知 smoke 的额外 Team membership 纳入计数，并且有效角色统计未过滤用户 active 状态。
 - 已将 membership/role 计数限制在账号生命周期专用 Team/Project Scope，并将 active user 条件纳入角色有效性判断；禁用/启用预期分别为有效角色 0/2、有效代理 0/4、专用成员关系 2、未撤销代理记录 4。
 - #775 不得标记通过；修正后的后续 Worker Run 通过后，才能关闭此项。
+
+
+## 2026-12-27 Worker #777 运行时证据与归档前快照修正
+
+- 已从 #777 的 local Worker HTTP 日志确认：重叠代理创建 409、普通 D1 Batch 失败 503；两种错误分类正确。
+- 禁用/启用授权状态快照通过。Chromium 归档前快照因 expected 对象未跟随扩展查询增加字段而失败；实际状态值正确，已补齐 expected 字段，待后续 Worker CI 复验。

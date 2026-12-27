@@ -466,3 +466,11 @@
 - 首版快照把该用户在既有通知测试 Team 中的成员关系也计入，实际 active membership 为 3，而测试错误地期望只统计新建生命周期 Scope 的 2 条；首版 Scope role 子查询也未把账号 active 状态纳入过滤，因而把仍保留但在 disabled 状态下不可生效的角色误计为有效角色。
 - 已修正为仅统计专用 Team/Project ID，并在有效 Scope role 子查询中连接 `users.status='active'`；启用后使用同一口径验证原角色/代理恢复。不是产品行为缺陷，不应删除既有通知测试成员关系。
 - 修正后的完整 Worker 回归由后续 Run 执行；在成功前仍保持待验收。
+
+
+## 2026-12-27 Worker #777 运行时错误分类结果与归档前快照修正
+
+- #777 已实际执行两条新代理 HTTP 对照：重叠 Team `task:manage` 请求返回 409；D1 Batch 中 `delegation.created` 事件写入被临时 trigger 拒绝时返回 503。该运行时证据确认 worker 0.8.7 的 D1 cause marker 分类按预期工作，普通 D1 错误未被误报为业务冲突。
+- 同轮账号禁用/启用授权快照、旧 Session 不恢复均已通过。
+- #777 随后在 Chromium 归档前快照断言失败：查询已扩展出 Team/Project membership、Scope roles、双向 delegation 和任务历史，但 expected 对象仍保留旧的四字段结构。实际 D1 快照为 disabled、1 个未撤销 Session、2 个成员关系、2 个 Scope 角色、4 条未撤销双向代理、0 条撤销事件、1 个任务及 1 条任务事件；数据符合归档前预期。
+- 已将归档前断言同步扩展为完整快照，下一轮 Worker CI 将继续验证浏览器归档后状态。该失败是测试 expected 未同步，不是产品行为异常。

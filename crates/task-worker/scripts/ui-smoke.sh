@@ -2229,7 +2229,14 @@ assert.deepEqual(snapshot, {
   auth_version: 0,
   active_sessions: 1,
   archive_audits: 0,
-}, "Chromium 归档前必须有一条未撤销 Session，且尚无归档审计");
+  active_memberships: 2,
+  active_scope_roles: 2,
+  active_delegations: 4,
+  revoked_delegations: 0,
+  revocation_events: 0,
+  preserved_tasks: 1,
+  preserved_task_events: 1,
+}, "Chromium 归档前必须保留 Session、双向 Scope 授权和任务历史，且尚无归档审计");
 NODE
 
 browser_base_url="http://localhost:${port}"
