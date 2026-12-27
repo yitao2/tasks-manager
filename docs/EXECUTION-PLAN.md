@@ -370,3 +370,12 @@
 - `SecurityHeaders` Worker Layer 对动态成功与错误响应统一覆盖单一 `Cache-Control: no-store`，并设置 nosniff、Referrer-Policy、X-Frame-Options、Permissions-Policy、COOP 和 CORP；Topcoat hashed assets 由 Assets `public/_headers` 处理，避免重复头。
 - 当前 Worker smoke 已验证首页 SSR shell、受保护页面可返回静态页面、普通成员账号目录 403、pending Session 不可访问 BusinessApi、Session 查询不返回 token/token_hash，以及管理员重置/首次改密 KDF 503 响应恰好一个 no-store 且不签发 Cookie。
 - **结论边界：** 源码静态审查支持“SSR 当前不输出私有业务数据”的结论；现有 smoke 不是针对所有页面/所有角色的 SSR 数据泄漏 fuzz 测试。认证 backlog 中的“页面无 SSR 私有数据泄露”保持待补完整负向断言；不得因静态审查而标记为全项自动化关闭。
+
+
+## 2026-12-27 账号禁用/启用与终态归档语义复核
+
+- `D1AccountStatusRepository::change_status_atomic` 在同一 D1 Batch 中条件更新用户状态和 `auth_version`、写入审计并撤销该用户全部未过期 Session；SQL 不撤销其 Team/Project memberships、直接角色或代理授权。
+- `D1AuthorizationRepository` 的直接与有效授权查询都要求当前用户为 active；代理授权有效性还要求委派人、代理人和双方 Scope 成员资格均有效。因此 disabled 用户不能访问业务 API，也不能作为有效委派来源；重新启用后，仍未到期且未撤销的原授权可重新生效，但旧 Session 已撤销，不会因启用而恢复。
+- 终态 archive 路径与 disable 不同：归档 Batch 会撤销 Session、移除 Team/Project 成员关系、撤销对应 Scope 角色和代理授权并写入审计；归档用户不能通过 enable API 恢复。该差异符合“先禁用、再归档”的终态归档决策。
+- 当前 Worker smoke 已覆盖禁用后旧 Session 失效、启用后旧 Session 仍失效，以及归档后 Session 失效；本轮源码审查确认数据库授权过滤与状态语义一致。
+- **待补的明确断言：** 在隔离 D1/Worker 回归中，为一个用户配置 Team/Project 直接角色与代理授权，禁用后断言有效权限为空、重新启用后旧 Session 仍无效且未过期授权恢复；再单独验证 archive 后 memberships/roles/delegations 均不可恢复。若现有测试已覆盖其中任一项，应引用精确测试名与 Workflow SHA 关闭对应子项，不能以静态代码推导代替动态证据。
