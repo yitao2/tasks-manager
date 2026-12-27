@@ -318,3 +318,6 @@ source: this-main-commit
 
 2026-12-27 task-lifecycle-notification-ui-final-v2: validate the final browser smoke after waiting for the asynchronous unread-count render; run full Worker CI on exact main SHA
 source: this-main-commit
+
+2026-12-27 task-lifecycle-complete-ui-final: validate manager-assigned and member-self-created tasks, progress/state/review/reopen, notification assignment/reopen recipients, single-read/read-all and no self-created notification on current main
+source: this-main-commit
