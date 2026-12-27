@@ -716,6 +716,85 @@ def test_team_restore_batch_guards(connection: sqlite3.Connection) -> None:
     )
 
 
+
+def test_delegation_overlap_guard(connection: sqlite3.Connection) -> None:
+    """验证同一代理权限窗口不能因不同委派人而产生歧义来源。"""
+    seed_team(connection, 102, "delegation-overlap")
+    for user_id in (2, 3, 4):
+        seed_membership(connection, "team_members", 102, user_id)
+    seed_role(connection, 2, 7, "team", 102)
+    seed_role(connection, 4, 7, "team", 102)
+
+    permission_id = scalar(
+        connection,
+        "SELECT id FROM permissions WHERE permission_key = 'task:manage'",
+    )
+    if permission_id is None:
+        raise AssertionError("Missing task:manage permission for delegation overlap test")
+
+    connection.execute(
+        """
+        INSERT INTO permission_delegations (
+            delegator_id, delegatee_id, scope_type, scope_id, permission_id,
+            starts_at, expires_at, created_by, created_at
+        )
+        VALUES (2, 3, 'team', 102, ?, 200, 500, 2, 150)
+        """,
+        (permission_id,),
+    )
+
+    # 即使由另一位管理者委派给同一代理人，只要权限、Scope 和时间窗口重叠也必须拒绝。
+    must_fail(
+        connection,
+        """
+        INSERT INTO permission_delegations (
+            delegator_id, delegatee_id, scope_type, scope_id, permission_id,
+            starts_at, expires_at, created_by, created_at
+        )
+        VALUES (4, 3, 'team', 102, ?, 400, 600, 4, 150)
+        """,
+        (permission_id,),
+    )
+    assert_equal(
+        scalar(
+            connection,
+            """
+            SELECT COUNT(*) FROM permission_delegations
+            WHERE delegatee_id = 3 AND scope_type = 'team' AND scope_id = 102
+              AND permission_id = ? AND revoked_at IS NULL
+            """,
+            (permission_id,),
+        ),
+        1,
+        "Overlapping delegation from another manager must not create a second source",
+    )
+
+    # 时间区间采用 [starts_at, expires_at)：前一授权到期的同一时刻允许新授权开始。
+    connection.execute(
+        """
+        INSERT INTO permission_delegations (
+            delegator_id, delegatee_id, scope_type, scope_id, permission_id,
+            starts_at, expires_at, created_by, created_at
+        )
+        VALUES (4, 3, 'team', 102, ?, 500, 600, 4, 150)
+        """,
+        (permission_id,),
+    )
+    assert_equal(
+        scalar(
+            connection,
+            """
+            SELECT COUNT(*) FROM permission_delegations
+            WHERE delegatee_id = 3 AND scope_type = 'team' AND scope_id = 102
+              AND permission_id = ? AND revoked_at IS NULL
+            """,
+            (permission_id,),
+        ),
+        2,
+        "Adjacent non-overlapping delegation windows must remain valid",
+    )
+
+
 def main() -> None:
     connection = sqlite3.connect(":memory:")
     connection.execute("PRAGMA foreign_keys = ON")
@@ -727,6 +806,8 @@ def main() -> None:
     connection.commit()
     test_team_archive_restore(connection, delegation_ids)
     test_team_restore_batch_guards(connection)
+    test_delegation_overlap_guard(connection)
+    connection.commit()
     connection.close()
     print("Organization resource lifecycle migration tests: PASS")
 
