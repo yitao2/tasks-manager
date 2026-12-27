@@ -408,3 +408,11 @@
 - Team/Project 资源生命周期的成员/角色/代理恢复边界有自动化回归；账号禁用/启用和账号终态归档的业务 SQL 已实现且有部分 HTTP 证据。
 - 账号状态授权恢复和账号归档后的 membership/role/delegation D1 快照仍为待补测试，不属于生产授权阻塞；可以在本地隔离环境继续完成。
 - M5-ORG-005、M5-ORG-006、M5-ORG-007 的人工状态仍待执行；自动化结果不改变人工 UAT 状态。
+
+
+## 2026-12-27 CI 触发策略复核与文档提交验收边界
+
+- Product Core 的 main push 只监听 .github/ci/trigger-product-core 与自身 workflow 文件；PR 才监听 Cargo.toml、Cargo.lock、crates/**。Product Worker 的 main push 只监听 .github/ci/trigger-worker-product-check 与自身 workflow 文件；PR 才监听 Worker/Domain/Application 源码、迁移和配置。Auth Benchmark main push 只监听其 POC 目录与自身 workflow。
+- 因此本轮仅修改 docs/** 的提交不会触发产品构建；这符合“文档更新不重复跑完整 Worker/Core，运行时代码或测试脚本变化时再验收”的约定。Product Worker 成功后的 npm lockfile 持久化工作流只监听成功的 main push/workflow_dispatch，不会由文档提交启动。
+- 本轮四份文档提交后未发现由这些 SHA 触发的 Product Core、Product Worker 或 Auth Benchmark push run；没有把历史成功 Run 冒充本轮提交验收。
+- 本轮没有修改 CI workflow、产品运行时代码或测试脚本。后续若补充账号生命周期 D1/Worker 测试，测试脚本改动会触发对应 Worker 验收；若修改共享 Rust crate 则按实际路径触发 Core/Worker 对应轨道。
