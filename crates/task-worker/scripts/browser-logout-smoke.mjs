@@ -1702,6 +1702,17 @@ try {
     const startedTask = await changeTaskStatus(taskMemberPage, "in_progress");
     assert.equal(startedTask.status, "in_progress");
 
+    const blockedTask = await changeTaskStatus(taskMemberPage, "blocked");
+    assert.equal(blockedTask.status, "blocked");
+    await taskMemberPage.locator("#task-events .history-item strong").filter({
+      hasText: "task.blocked",
+    }).waitFor({ state: "visible" });
+    const unblockedTask = await changeTaskStatus(taskMemberPage, "in_progress");
+    assert.equal(unblockedTask.status, "in_progress");
+    await taskMemberPage.locator("#task-events .history-item strong").filter({
+      hasText: "task.unblocked",
+    }).waitFor({ state: "visible" });
+
     const taskProgressPanel = taskMemberPage.locator("#task-progress-form");
     await taskProgressPanel.locator('input[name="progress"]').fill("100");
     await taskProgressPanel.locator('textarea[name="content"]').fill("Browser Smoke 已完成主要实现与自测。");
@@ -1799,6 +1810,23 @@ try {
       "显式刷新后必须重新读取任务版本并清除旧冲突提示",
     );
 
+    const cancelledTask = await changeTaskStatus(page, "cancelled");
+    assert.equal(cancelledTask.status, "cancelled");
+    await page.locator("#task-events .history-item strong").filter({
+      hasText: "task.cancelled",
+    }).waitFor({ state: "visible" });
+    const reopenedCancelledTask = await changeTaskStatus(
+      page,
+      "todo",
+      "浏览器验收：管理员按方案 A 重新打开已取消任务，必须记录原因。",
+    );
+    assert.equal(reopenedCancelledTask.status, "todo");
+    assert.equal(reopenedCancelledTask.progress, 0,
+      "取消任务重新打开后必须重置进度为 0");
+    await page.locator("#task-events .history-item strong").filter({
+      hasText: "task.reopened",
+    }).waitFor({ state: "visible" });
+
     const memberTaskNotificationsResponse = await taskMemberPage.request.get(
       new URL("/api/notifications?limit=50", baseUrl).href,
     );
@@ -1809,8 +1837,8 @@ try {
         .filter((notification) => notification.task_id === managerTask.id)
         .map((notification) => notification.notification_type)
         .sort(),
-      ["task_assigned", "task_reopened"],
-      "被分配成员应收到分配和重新打开通知",
+      ["task_assigned", "task_reopened", "task_reopened"],
+      "被分配成员应收到分配通知，以及完成/取消任务两次重新打开通知",
     );
 
     const creatorTaskNotificationsResponse = await page.request.get(
@@ -1823,8 +1851,8 @@ try {
         .filter((notification) => notification.task_id === managerTask.id)
         .map((notification) => notification.notification_type)
         .sort(),
-      ["task_progress_updated", "task_review_requested"].sort(),
-      "任务创建者应收到进度与验收申请通知，不应收到自己的分配通知",
+      ["task_blocked", "task_progress_updated", "task_review_requested"].sort(),
+      "任务创建者应收到成员阻塞、进度与验收申请通知，不应收到自己的分配通知",
     );
 
     await taskMemberPage.goto(new URL("/my-tasks", baseUrl).href, {
