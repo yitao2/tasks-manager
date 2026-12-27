@@ -7,7 +7,7 @@
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
 
-- 当前唯一主线为 `main`，仓库只有 main、无开放 PR。Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对产品代码 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。 当前 main HEAD 为 `8c17cef84a10d7b148a5123c37916406922dde1b`；自产品代码验收 SHA 75b10336 后的提交仅修改验收台账/CI 触发标记，没有改动产品运行时代码。
+- 当前唯一主线为 `main`，仓库只有 main、无开放 PR。Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对产品代码 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。 产品代码验收 SHA 75b10336 之后，main 上的提交仅修改验收台账/CI 触发标记，没有改动产品运行时代码。
 - Product Core #51979925456、#51981103018 success：个人/Team/Project 统计独立 Python 参考复算通过；匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。
 - 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
 - Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Session 签发失败后的隔离 Worker HTTP D1 Batch Cookie 清理故障注入由 Product Worker #52042966945 再次通过并关闭。测试直接调用生产 helper，但不调用登录路由或绕过 KDF Gate；真实登录仍受 KDF Gate 阻断。
