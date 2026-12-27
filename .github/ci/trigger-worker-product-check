@@ -333,3 +333,6 @@ source: this-main-commit
 
 2026-12-27 browser-self-task-create-team-role: grant the browser member the scoped team_member role after active membership; rerun full Worker/SSR/Chromium suite
 source: this-main-commit
+
+2026-12-27 docs-uat-and-release-baseline: validate consolidated Product Plan, Execution Plan, M5 matrix, blocker ledger and authentication backlog against the latest passing Worker evidence
+source: this-main-commit
