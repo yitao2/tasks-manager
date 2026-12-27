@@ -339,3 +339,6 @@ source: this-main-commit
 
 2026-12-27 m5-browser-coverage-matrix: reconcile task and notification manual-UAT rows with existing browser-logout-smoke and task-collaboration smoke assertions
 source: this-main-commit
+
+2026-12-27 task-stale-version-browser-e2e: verify stale member progress submit receives task_conflict, UI explains refresh, and reload restores current task version
+source: this-main-commit
