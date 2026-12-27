@@ -30,3 +30,5 @@
 2026-12-27 rerun after aligning the post-archive D1 snapshot query with its expected fields
 
 2026-12-27 analytics reference calculator collaborator visibility regression
+
+2026-12-27 Team delegation effective permission SQL-shape regression and delegator/delegatee invalidation checks

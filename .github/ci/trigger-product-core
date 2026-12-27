@@ -181,3 +181,6 @@ source: this-main-commit
 2026-12-27 workspace and role delegation policy regression verification
 
 2026-12-27 analytics independent reference calculator includes collaborator-visible personal tasks
+
+team-delegation-effective-scope: verify Team delegated permissions disappear when the delegator loses direct role, either member becomes inactive, or either account is disabled
+source: 4a9050bf2c1de23647987398edb610263d1f4fea
