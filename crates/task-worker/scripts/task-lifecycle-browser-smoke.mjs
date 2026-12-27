@@ -291,7 +291,7 @@ try {
   const selfNotificationList = await selfNotificationListPromise;
   assert.equal(selfNotificationList.status(), 200);
   await memberPage.waitForFunction(
-    () => /\\d+/.test(document.querySelector("#notification-unread-count")?.textContent ?? ""),
+    () => /\d+/.test(document.querySelector("#notification-unread-count")?.textContent ?? ""),
   );
   assert.equal(
     await memberPage.locator(`#notification-list a.notification-task[href="/tasks/${selfTaskId}"]`).count(),
