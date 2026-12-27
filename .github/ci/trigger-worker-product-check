@@ -390,3 +390,7 @@ source: this-main-commit
 
 2026-12-27 manager-task-review-policy-response-shape: assert requires_review from persisted task-detail API rather than CreatedTaskView, which intentionally omits that field; rerun full Worker/Chromium
 source: this-main-commit
+
+
+hierarchical-task-assignment: verify manager -> supervisor -> team leader -> member browser task creation, assignee visibility, review policy and task_assigned recipient isolation
+source: 2b94953fabeb14116feec7b06508c58456f3af32
