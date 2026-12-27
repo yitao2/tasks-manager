@@ -1718,3 +1718,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新增 Worker API 窗口解析器单测：默认 30 天、快捷 7/30/90 天；自定义 365 天接受、366 天拒绝；开始/结束日期不完整、日期范围与快捷天数混用、非支持快捷值和无效公历日期均拒绝。
 - Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 均完整 success；Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 也完整 success。
 - 该提交只补测试，不改变统计运行时口径。BLK-016 实现/自动化验收关闭；真实匿名业务样本第二人复算和远程 D1 容量仍独立待授权。
+
+
+## 2026-12-27 账号生命周期验收缺口第三轮复核
+
+- Team/Project 资源归档恢复的自动化已覆盖成员终止、Scope role/delegation 撤销、append-only delegation event、旧授权不复活和恢复时显式重新授予；证据来自 test-organization-resource-lifecycle.py 与 organization-resource-lifecycle-browser-smoke.mjs，不能与账号用户归档混为一谈。
+- 用户账号归档仓储通过 10 条 D1 Batch 原子执行 Session 撤销、Task collaborator 清理、Team/Project membership 终止、双向 delegation 撤销事件/记录、Scope role 撤销与审计；但当前 Chromium 归档旅程只断言归档状态、旧 Session 失效和审计，未直接断言 membership/roles/delegations 的归档后 D1 快照。
+- 当前 disable/enable HTTP smoke 覆盖状态、auth_version、Session、审计与 Batch rollback；其目标账号没有配置 Team/Project membership、Scope roles 和 delegation，故未验证“禁用时权限不可用、启用后原未过期授权恢复”。
+- **新增待补测试项（可在本地隔离环境完成，不受 KDF/远程 D1 授权门禁阻断）：** ① 为 disable/enable fixture 配置 Team/Project memberships、直接角色、双向代理授权，验证禁用时权限失效、启用后旧 Session 不恢复但原授权恢复；② 为账号归档 fixture 配置相同关系，验证归档后 membership inactive、roles/delegations revoked、撤销事件存在、Session 失效且任务历史保留；③ 分别注入归档 Batch 的代理事件、成员清理、角色撤销失败，验证全量回滚。
+- 在上述测试通过前，账号归档只可表述为“实现包含原子撤销步骤，已有部分 HTTP/状态证据”，不得表述为用户账号归档的 membership/role/delegation 全量端到端验收已关闭。M5-ORG-005/006/007 人工状态不变，仍待执行。
