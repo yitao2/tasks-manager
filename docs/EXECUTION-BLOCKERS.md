@@ -7,7 +7,7 @@
 
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
 
-- 当前唯一主线为 `main`，仓库只有 main、无开放 PR。Product Worker [#52042966945](https://github.com/yitao2/tasks-manager/actions/runs/52042966945) 对 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39` 完整 success（49 success、0 failure、1 cache-hit skipped；依赖审计实际成功）；文档静态检查、Session HTTP 故障注入、Worker/SSR/Chromium、D1 与灾备本地回归均通过。
+- 当前唯一主线为 `main`，仓库只有 main、无开放 PR。- Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。 当前 main HEAD 与该 Run 验收 SHA 一致。
 - Product Core #51979925456、#51981103018 success：个人/Team/Project 统计独立 Python 参考复算通过；匿名统计样本校验器 9 项单测通过。Auth Benchmark #51978746392 success；PBKDF2 Web Crypto 固定向量在 Wrangler 本地 Worker Runtime 逐字节比较通过。
 - 上述只关闭本地 KDF 输出正确性/Runtime 执行子项，不代表真实 Workers Free CPU/内存/并发测量、算法参数审批、生产 PasswordVerifier 或真实登录成功路径；WorkerKdfGate 继续 fail closed。
 - Session 正常登出 Cookie 清理和即时撤销已有 Chromium E2E；Session 签发失败后的隔离 Worker HTTP D1 Batch Cookie 清理故障注入由 Product Worker #52042966945 再次通过并关闭。测试直接调用生产 helper，但不调用登录路由或绕过 KDF Gate；真实登录仍受 KDF Gate 阻断。
@@ -1099,3 +1099,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 本轮处理的是自动化测试夹具问题，不是放宽产品权限：本人进展页断言改为按合成作者记录隔离；任务生命周期夹具先建立 Team 成员关系再授予 Team Scope 角色；员工自主创建任务的浏览器身份补齐对应 Team 的 `team_member` Scope 角色。服务端原有成员关系与 RBAC 检查保持不变。
 - 上述测试修复均在 `main`，本轮没有修改生产业务运行时代码。自动化结果仍来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不代表人工 UAT 或生产环境验收。
 - 未执行 Remote Dev、远程/生产 D1、生产备份恢复、Worker 部署、公网开放、真实账号数据操作或真实员工 UAT；KDF、真实认证、远程容量和生产灾备门禁继续保持关闭。
+
+
+## 2026-12-27 当前 main 全量 Worker 验收复验（#52048580624）
+
+- Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- 本次新增 task-create fixture preflight 验证合成员工账号、团队、成员关系和 task:create Scope 授权完整；本轮完整测试通过，没有通过扩大权限或改动产品授权策略解决。
+- 本轮没有修改产品运行时代码。BLK-001/013、BLK-004、BLK-005、BLK-031 及 M5 人工 UAT/真实员工试用门禁仍然开放；当前 Worker 成功只覆盖隔离本地环境。

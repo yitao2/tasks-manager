@@ -108,8 +108,15 @@ M5 阶段 A 退出条件：
 
 截至 2026-12-27：
 
-- 自动化：Product Worker [#52042966945](https://github.com/yitao2/tasks-manager/actions/runs/52042966945) 对 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39` 全量成功（49 success、0 failure、1 cache-hit skipped）；矩阵第 2 节所列自动化能力按其实际范围标记。
+- 自动化：Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 全量成功（49 success、0 failure、1 cache-hit skipped）；任务自主创建前置身份/成员/Scope 权限夹具核验也通过。矩阵第 2 节所列自动化能力按其实际范围标记。
 - 文档：管理员/员工/FAQ/内部试用计划的主要页面、API、权限、错误码、版本冲突刷新规则和命令参数已做源码静态核对；本文件将剩余人工工作拆为具体用例。
 - 人工：本矩阵所有人工状态仍为待执行；CI 的合成 Session/自动化浏览器操作不等同于人工演练。账号真实创建、真实登录、生产事故演练和员工试用因独立门禁未获授权。
 - 真实业务数据：等待获批匿名样本和第二复核人；不读取生产数据，不将合成 fixture 作为真实样本。
 
+
+
+## 2026-12-27 自动化证据更新（Product Worker #52048580624）
+
+- 当前 main SHA 75b10336daa5f6b5c13adcac7c8f93b8e80f8c12 的 Product Worker 完整成功（49 success、0 failure、1 cache-hit skipped）。本轮通过 SSR/Chromium、任务与通知旅程、Team/Project 生命周期、账号/权限/统计 D1 专项、Session HTTP Cookie 故障注入、Age/Wrangler 本地恢复和 migration ledger。
+- 任务自主创建测试现在先验证合成成员 active、Team active、成员关系 active、task:create Team Scope grant 有效，再执行员工创建任务 API；该诊断和后续旅程通过。
+- 本轮只证明自动化与隔离测试环境，不将任何人工状态改为通过。第 4 节所有人工演练仍需逐角色执行并记录；真实员工 UAT、真实统计样本双人复算和生产事故/灾备演练继续按授权门禁处理。

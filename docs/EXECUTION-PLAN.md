@@ -2,12 +2,12 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 最新 Product Worker [#52042966945](https://github.com/yitao2/tasks-manager/actions/runs/52042966945) 对精确 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，实际 Rust 依赖审计成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 均通过。
+- Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
 - 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
 - Session HTTP 故障注入再次通过：Session INSERT 与 `session.created` audit INSERT 两种失败均返回 503，未留下 Session/审计残留或未持久化 Token Cookie；默认构建测试路由返回 404。
 - BLK-016 统计时区/窗口、19 项 Scope 指标和 SQL 自动化验收已关闭；剩余真实匿名业务样本双人复算与远程 D1 容量另行跟踪。
 - M5 管理员、员工、FAQ/事故 Runbook 已完成主要源码/路由/权限/命令静态核对并校准状态，但仍是验收草稿；隔离环境逐角色人工演练、真实员工 UAT 和真实事故演练尚未完成。
-- 当前生产业务运行时代码自 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 起未再修改；其后为测试夹具/断言与验收文档调整。本轮三个 smoke fixture 修正均已由 #52042966945 全量复验通过。CI 成功不解除生产 KDF/真实登录、远程 D1、生产灾备、部署及员工 UAT 授权门禁。
+- 当前产品运行时代码自 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 起未再修改；其后变更均为测试夹具/断言、验收文档与诊断。#52048580624 已对当前 main SHA 完整复验通过。CI 成功不解除生产 KDF/真实登录、远程 D1、生产灾备、部署及员工 UAT 授权门禁。
 
 ## 当前执行队列（持续推进）
 
@@ -227,3 +227,11 @@
 - 随后显式刷新任务详情，验证页面重新加载成功并清除旧冲突提示；没有重放旧请求，也没有自动覆盖其他用户的新版本。
 - Product Worker [#52045957949](https://github.com/yitao2/tasks-manager/actions/runs/52045957949) 对精确 SHA `56825a49c6f8eb3efd79466593fc9a444548f7f8` 完整 success：49 success、0 failure、1 cache-hit skipped（cargo-audit 安装），依赖审计实际成功；SSR/Chromium 与 D1/migration 专项均通过。
 - 本次只增加浏览器回归测试，没有修改任务并发或产品运行时逻辑；真实人工 UAT 仍未执行。
+
+
+## 2026-12-27 Product Worker 当前 main 全量复验通过（#52048580624）
+
+- Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- 新增的 task-create fixture preflight 通过：actor_active、team_active、team_member、task_create_grant 四项均符合预期；后续任务自主创建、管理员分配、成员越权拒绝和浏览器旅程通过。
+- 本轮只调整自动化测试诊断，没有改动生产业务运行时代码；当前 main HEAD 与 Worker 验收 SHA 一致。
+- 继续执行队列不变：M5 隔离人工演练准备、获批匿名统计样本双人复算准备、V1 发布门禁资源/授权清单、全量文档和回归台账维护。人工 UAT 和生产门禁不得由 CI 绿灯代替。

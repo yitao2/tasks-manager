@@ -19,7 +19,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
 
-- **唯一开发主线：** `main`。最新 Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531) 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success（49 项成功、0 失败、1 项 cargo-audit 安装因缓存跳过；依赖审计本身成功）。同轮文档静态检查通过 40 份核心文档、62 个本地 Markdown 链接及全部 code fence；Session HTTP Cookie 失败清理、SSR/Chromium、Age/Wrangler 本地灾备、D1 专项和 migrations/ledger 全部通过。
+- **唯一开发主线：** `main`。- Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。 本轮新增任务自主创建测试前置核验：确认合成成员 active、目标 Team active、有效 Team membership 与 task:create Team Scope grant 均存在；完整 HTTP/Chromium 旅程通过，未放宽服务端 RBAC。
 - **KDF 本地 Runtime 正确性：** Auth Benchmark #51969081825、Product Core #51969076044、Product Worker #51969079038 均对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。Workers Web Crypto PBKDF2-HMAC-SHA256 输出已在 Wrangler 本地 Worker Runtime 与独立参考向量逐字节一致。该结果只关闭本地算法输出正确性子项；不代表真实 Workers Free CPU/内存/并发测量、参数审批或生产 KDF 验收，`WorkerKdfGate` 继续 fail closed。
 - **最近完整产品 Worker 证据：** Product Worker #51987697197 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；新增 Team/Project 生命周期 Chromium 旅程的 10 项断言通过，覆盖 Team/Project 编辑、归档/恢复、团队经理权限边界、跨 Team Scope 隔离、Team 级联归档和恢复后成员/角色不复活。同轮 Rustfmt、Wasm build/Clippy、原生 Worker adapter tests、Rust/npm 依赖审计、Age + Wrangler local D1 恢复、Topcoat artifact、SSR/Chromium、账号/组织/Session D1 专项、fresh migrations/ledger 与文档静态检查全部通过；唯一 skipped 是 cargo-audit 安装缓存步骤，依赖审计实际执行成功。此前 Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success，40/40 原生测试包含 `failed_d1_session_persistence_clears_the_new_cookie`；该适配器级测试不等于真实 Worker HTTP 故障注入。Product Core #51979925456、#51981103018 success；#51981103018 的 9 项匿名统计样本校验器测试通过。Auth Benchmark #51978746392 success。Product Worker #51980436988 对 SHA `8ac6a81e1754dc0628513549d6e0a1c6746efca3` 完整 success，核心文档静态检查为 15 份文档、60 个本地链接、全部 code fence 闭合。
 - **已通过的近期增量验收：** 账号终态归档 Chromium 旅程 #51916148729；统计 CSV/JSON 一致性 #51947711299 与百分比容差 #51948408552；登录限流 D1 Batch cleanup/reservation 故障注入 #51950036349；PBKDF2 格式解析与 `/setup` 匿名页 #51952667299；管理员角色/Team 表单约束 #51954507518；OriginPolicy 默认无来源头请求认证/RBAC 边界 #51956259000。以上均为本地隔离 D1/合成身份验收，不代表生产认证。
@@ -1656,3 +1656,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 浏览器显式刷新详情后重新加载当前版本并清除冲突提示；未重放旧请求、未静默覆盖其他用户修改。
 - Product Worker [#52045957949](https://github.com/yitao2/tasks-manager/actions/runs/52045957949) 对精确 SHA `56825a49c6f8eb3efd79466593fc9a444548f7f8` 完整成功：49 项成功、0 失败、1 项 cargo-audit 安装因缓存跳过，Rust 依赖审计实际成功。该轮还通过 SSR/Chromium、Session HTTP 故障注入、D1 专项、备份恢复与 migration ledger。
 - 本次仅新增测试代码，不修改产品并发控制逻辑；人工逐角色 UAT、真实员工试用和生产门禁保持未完成。
+
+
+## 2026-12-27 Product Worker 全量验收复验通过（#52048580624）
+
+- Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
+- 任务自主创建 E2E 在发起 HTTP 请求前新增 D1 fixture preflight，逐项断言合成身份、Team 状态、成员关系和 task:create Scope grant，避免把夹具缺失误判为服务端权限回归；断言通过，后续任务/通知浏览器旅程及全量 D1 专项均通过。
+- 本次提交只修改 ui-smoke.sh 测试前置诊断和 CI 验收触发标记，没有修改产品运行时代码、权限定义或 KDF Gate。
+- 该 Run 使用本地 Wrangler、隔离 D1、合成 Session 和 Chromium；不代表人工 UAT、真实员工认证、生产数据或生产部署验收。远程 KDF、远程 D1、生产灾备、部署和真实员工试用仍受独立授权门禁约束。
