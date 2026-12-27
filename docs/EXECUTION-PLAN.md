@@ -14,7 +14,7 @@
 
 1. **Session 签发失败 Cookie 清理：** 源码审查确认 `start_and_persist_session()` 在 Topcoat Cookie 创建后，对时间转换失败和 `SessionIssueService::issue()` 失败均调用 `clear_failed_session_cookie()`；D1 Session INSERT + 审计采用单个 Batch，任一结果失败即返回错误。现有测试只覆盖 Topcoat CookieJar 适配器状态，尚未覆盖真实 Worker Runtime 的最终 HTTP `Set-Cookie`。安全测试路径应仅在隔离 Worker 测试构建中直接调用该生产 helper（不调用登录路由、不注入 KDF、不提供可部署生产路由），用本地 D1 trigger 强制 Session INSERT 或 audit 失败，再断言 HTTP 错误响应、无活动 Session、无未持久化 Token 的 `Set-Cookie`；必须同时证明该测试入口不进入默认/生产构建。若不能满足构建隔离，保持待验收，不添加旁路。
 2. **统计独立复算：** 个人/Team/Project Scope 的 19 项统计结果及阻塞龄结果均已由独立 Python 参考计算对照产品 SQL，Product Core #51979925456 success；后续只保留真实业务样本人工复算和远程 D1 生产容量门禁。
-3. **M5 手册验收：** 管理员手册、员工快速上手、FAQ/事故 Runbook 对照当前 UI/API/角色权限校准；每个操作步骤标注自动化证据、人工演练需求和授权限制，清除过时 SHA/旧状态。
+3. **M5 手册验收：** 管理员手册、员工快速上手、FAQ/事故 Runbook 对照当前 UI/API/角色权限校准；员工任务生命周期（创建/负责人、进度、状态机、协作角色、并发冲突与错误码）已完成一轮源码静态核对并修订员工手册，尚未进行真实浏览器人工演练或员工 UAT；继续核对管理员手册与事故处置路径，每项标注自动化证据、人工演练需求和授权限制。
 4. **统计口径复算：** 合成 fixture 的个人/Team/Project Scope 独立复算已通过；真实样本协议与校验器已建立，Product Core #51981103018 的 9 项校验测试通过；等待获批匿名样本和第二位复核人。
 5. **全量回归与文档台账：** 任何代码变更执行 Rustfmt、Core tests/Clippy/audit、Worker Wasm/Clippy/native tests、依赖审计、local D1/SSR/Chromium、Age/Wrangler backup/restore、migrations/ledger；所有新增/修改功能同步记录测试状态。
 
@@ -157,3 +157,13 @@
 - 已对照 Identity Application 的 OrganizationResourceService 与 Worker API 核实 Team/Project 创建、编辑、归档、恢复权限：Team 创建/归档/恢复仅系统管理员；Team 编辑可由系统管理员或持有 Team Scope `team:manage` 者执行；Project 创建可由系统管理员或 Team `team:manage` 者执行，但初始项目负责人仅系统管理员可指定；Project 编辑/归档/恢复可由系统管理员、Project `project:manage` 或所属 Team `team:manage` 执行。
 - 所有资源变更使用 `expected_version`；API 错误映射为 400/401/403/404/409/503 稳定错误码。手册已补入权限表、不可修改字段、并发冲突处理与错误码说明。
 - 本次是源码/契约核对，不是生产人工操作演练；后续仍需隔离环境 Chromium 路径证据与授权后人工演练分别记录。
+
+## 2026-12-27 M5 员工任务生命周期 UI/API 权限核对
+
+- 已对照 `crates/task-worker/src/ui.rs`、`crates/task-worker/src/assets/tasks.js`、`task_api.rs`、`task_policy.rs`、`task-application/src/lib.rs`、`task-domain/src/lib.rs` 静态核对员工任务创建、进展提交、状态流转、任务字段编辑、协作者/观察者及项目验收权限。
+- `/my-tasks` 创建表单支持选择团队、可选项目、负责人、优先级、截止日期和预计工时；服务端根据授权结果确定自主创建或主管分配。自主创建默认由当前用户负责且无需验收；指定其他负责人必须通过团队/项目分配权限与成员关系校验，主管分配默认需要验收。
+- 进展提交要求非空工作内容，进度为 0–100；待处理必须为 0，已完成必须为 100。任务当前进度、进展记录和事件由同一 D1 Batch 原子写入。阻塞状态本身没有强制的状态原因字段；员工手册已将“必须记录原因”修正为在进展记录中说明原因的操作建议。
+- 权限核对：负责人须具备有效成员关系和 `task:update:own`；协作者可提交进展及普通状态操作，但不能取消/提交验收/重开终态；观察者只读；系统管理员或 Team Scope `task:manage` 管理者可编辑任务字段；Project Scope `task:review` 仅处理待验收任务，不自动授予任务字段编辑权限；终态重开需要对应 Scope 的 reopen 权限和原因。
+- 状态机与文档核对：`todo -> in_progress/cancelled`；`in_progress -> blocked/review/done/cancelled`（review/done 受任务验收策略约束）；`blocked -> in_progress/cancelled`；`review -> done/in_progress`（退回需原因）；`done -> in_progress`、`cancelled -> todo`（均需 reopen 权限和原因）。已完成任务进度必须为 100%；取消任务重新打开为待处理时进度清零。
+- 员工手册补充任务角色权限、状态原因要求、HTTP 错误处理和版本冲突处理：`401 unauthenticated`、`403 permission_denied`、`404 task_not_found`、`409 task_conflict`、`400 invalid_task_transition`、`503 task_service_unavailable`。
+- **验收状态：源码静态核对/文档修订完成；本轮未运行新增自动化测试，也未执行浏览器人工演练。** 既有 Product Worker #52020847689 的成功结果未覆盖本轮文档变更；真实员工 UAT 仍受生产 KDF、部署和内部访问授权门禁限制。后续需在隔离 UAT 中逐角色演练创建、负责人分配、进度更新、阻塞、验收通过/退回、冲突刷新、通知与统计。
