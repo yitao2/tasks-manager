@@ -27,7 +27,7 @@
 
 ## 2026-12-27 代理授权冲突错误码映射问题（已关闭）
 
-- 历史问题已由 Product Worker #52126743471 首次通过 local Worker HTTP 对照验收，后续 Product Worker #52128217461 对同一产品代码再次通过：migration 0007 固定 overlap marker 映射 409 `delegation_conflict`，普通 D1 Batch 故障仍为 503 `delegation_unavailable`，失败批次无半成品授权。
+- 历史问题已由 Product Worker #52126743471 首次通过 local Worker HTTP 对照验收，后续 Product Worker #52128217461 对同一产品代码再次通过：migration 0007 固定 overlap marker 映射 409 `delegation_conflict`，普通 D1 故障仍为 503 `delegation_unavailable`，失败写入无半成品授权。
 - 不得删除/放宽数据库 overlap trigger；该错误分类项已关闭。后续审计事件原子性问题另行修复，不改变 409/503 契约。
 
 ## 当前执行队列（持续推进）
@@ -311,42 +311,55 @@
 - BLK-016 的决策、实现和自动化验收均关闭；真实匿名样本人工复算与远程 D1 容量不由合成测试替代。
 
 
-## 2026-12-27 并行复核增量：代理授权错误分类与 M5 覆盖边界（已由后续提交关闭）
+## 2026-12-27 并行复核增量：代理授权错误分类与 M5 覆盖边界
 
 ### 代理授权重叠冲突错误分类
 
-- 历史调查曾记录 D1 Batch 错误统一映射 503 的问题；后续已通过 worker 0.8.7 D1 cause 读取接口确认固定 marker，并在 `D1DelegationRepository::create_delegation_atomic` 中仅将 migration 0007 的 `delegation time window overlaps an existing grant` 映射为 409 `delegation_conflict`。
-- 普通 D1 Batch 事件写入故障仍返回 503 `delegation_unavailable`，且 Batch 不留下半成品授权。顺序重叠与 HTTP 故障对照由 Product Worker #52128217461（main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691`）通过。
-- 旧调查中的“尚未修复/未确认载荷”仅是当时的历史状态，不再是当前阻塞。
+- 复核文件：`crates/task-worker/src/delegation_repository.rs`、`crates/identity-application/src/delegation_management.rs`、`crates/task-worker/Cargo.toml`。
+- 当前仓储将 `db.batch(vec![insert, event]).await` 的执行错误统一映射为 `DelegationRepositoryError::Unavailable`；应用层将其映射为 `StorageUnavailable`。因此 migration 的重叠窗口约束可以阻止写入，但 API 可能把业务冲突返回为 503，而不是 409。
+- Batch 中的 INSERT 与审计 INSERT 仍然保持同一原子批次；不能通过先插入、捕获冲突后另行写审计的方式修复，也不能将所有 D1/SQLite constraint 错误统统映射为 Conflict。
+- 当前 `worker` 依赖固定为 `=0.8.7`。已确认 Cloudflare D1 Batch 在任一 statement 失败时整体回滚；Cloudflare 的 D1 错误包装会携带底层错误信息。仍需在精确的 workers-rs 0.8.7 API 与本地 Worker Runtime 中确认可稳定读取的错误字段/文本，再实现只匹配重叠窗口专用 marker 的分类。
+- **本轮未修改 Rust 代码**：尚未取得可执行的本地 Cargo/rustfmt 验收环境，也未完成 0.8.7 错误载荷的运行时复现；不得提交未经 rustfmt 和测试的 Rust 修改。
+- 下一步实现/验收条件：① 精确确认 0.8.7 的 D1 错误读取 API；② local D1 复现 migration marker 的真实错误载荷；③ 只将该 marker 映射为 409 `delegation_conflict`，普通 D1 故障仍为 503；④ 顺序重复与并发重叠均断言 HTTP 409、无新增授权行、无 `delegation.created` 事件；⑤ 普通 D1 故障注入断言 503 且 batch 无部分提交。
 
-### M5 与认证验收状态
+### M5 与认证验收状态再核对
 
-- 主管/组长独立 Session 的直属下一层成功、越级/非直属拒绝和无权角色拒绝已有 Worker 自动化；多层任务分配另有 Chromium 旅程。M5-ORG-003、M5-TASK-002 的人工状态仍待执行。
-- 账号 disable/enable 的有效 Scope 授权失效与恢复、旧 Session 不恢复，以及 archive 后 membership/role/delegation/event 快照和任务历史保留，均由 Product Worker #52128217461 自动化通过；归档 Batch 三类失败注入回滚通过。
-- 真实 KDF/登录成功闭环仍受 BLK-001/013 阻塞；真实员工 UAT、获批匿名业务样本双人复算和生产灾备仍未完成/未授权。自动化不等同人工或生产验收。
+- Session 签发失败 Cookie 清理已由 Product Worker #52032040106 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 完成隔离 Worker Runtime HTTP 验收：Session INSERT 与创建审计 INSERT 两种 Batch 失败均为 503、无 Session/审计残留、无未持久化 Token Cookie；默认 Worker 测试路由为 404。此项不再列为待实现。
+- 角色授予自动化已由 #52108002406 覆盖主管/组长独立 Session 的直属下一层成功、越级/非直属 D1 Guard 拒绝和无权角色拒绝；多层任务分配另由 #52116003141 覆盖管理员、经理、主管、组长。M5-ORG-003、M5-TASK-002 的人工状态仍为待执行。
+- 认证 backlog 中的 KDF fail-closed HTTP、no-store、账号创建无半成品、管理员重置/首次改密拒绝路径有自动化证据；真实 KDF 选型/Workers Free 资源测量、真实凭据签发、真实登录与首次改密成功路径仍受 BLK-001/013 阻塞，不得以拒绝路径测试替代成功路径验收。
+- M5 隔离矩阵的可执行人工用例仍待逐角色执行；真实员工 UAT、真实匿名业务样本双人复算、生产事故/灾备演练仍为授权阻塞。自动化证据不改变人工状态。
 
-### 后续并行任务
+### 并行执行队列
 
-1. 扩充代理授权有效性回归，分别验证 Team/Project Scope、委派人直接权限撤销、任一方成员失效和账号禁用后有效授权立即消失。
-2. 继续核对 M5 手工演练步骤与 UI/API 的实际错误路径，保持自动化、静态审查和人工状态分栏。
-3. 整理匿名统计样本字段映射、脱敏校验和双人复算操作记录模板；未获批准样本前不读取生产数据。
-4. 保持 KDF、远程 D1、生产灾备、部署和访问开放等授权门禁关闭；不因这些门禁暂停本地工作。
+1. 继续确认 worker 0.8.7 D1 错误载荷并准备精确 marker 分类修复；只有在本地 Rust 格式化与测试可执行时才修改/提交 Rust。
+2. 并行复核代理授权创建/撤销的跨 Scope、失效成员、委派人原权限撤销、代理人禁用/归档和时间边界正反向测试是否均有独立证据。
+3. 继续逐条检查 M5 剩余手工演练步骤与 UI/API 的实际错误路径，保持自动化/静态审查/人工状态分栏。
+4. 整理匿名统计样本字段映射、脱敏校验和双人复算操作记录模板；未获批准样本前不读取生产数据。
+5. 保持 KDF、远程 D1、生产灾备、部署和访问开放等授权门禁关闭；不因这些门禁暂停本地工作。
 
 
 ## 2026-12-27 代理授权与 Scope 成员生命周期第二轮源码审查
 
 ### 已确认的安全约束
 
-- `0005_permission_delegations.sql` 的 `permission_delegations_validate_insert` trigger 在数据库写入时再次要求委派人和代理人均为 active 用户，且双方均为目标 Team/Project 的 active member；委派人还必须在相同 Scope 直接持有被委派权限。该约束与应用层授权快照形成双重检查。
+- `0005_permission_delegations.sql` 的 `permission_delegations_validate_insert` trigger 在数据库写入时再次要求委派人和代理人均为 active 用户，且双方均为目标 Team/Project 的 active member；委派人还必须在相同 Scope 直接持有被委派权限。该约束与应用层授权快照形成双重检查，避免仅依赖先读后写的授权快照。
 - `0010_organization_membership_management.sql` 的 Project 成员离队 trigger 会 append-only 记录相关代理撤销事件，并不可逆撤销该成员在该 Project Scope 的代理授权与直接角色；Team 离队 trigger 先级联结束其 Project memberships，再撤销 Team Scope 角色/代理。撤销记录保留 actor、时间和授权来源。
-- `0013_organization_resource_lifecycle.sql` 将上述 SQL 触发器纳入资源归档：恢复资源不会自动恢复旧成员关系或旧角色/代理授权；重新加入需要新的显式成员操作。
-- 上述是源码与自动化证据，不新增人工验收结果。人工 M5 状态仍逐项待执行。
+- `0013_organization_resource_lifecycle.sql` 将上述成员生命周期触发器纳入资源归档：Project 归档关闭其成员 Scope；Team 归档级联归档子 Project，再终止剩余 Team memberships。恢复资源不会自动恢复旧成员关系或旧角色/代理授权；重新加入需要新的显式成员操作。
+- 以上 SQL 源码核对支持 M5-ORG-005 / M5-ORG-007 的权限撤销和不可复活规则；本轮属于源码静态审查，不新增人工验收结果。现有 migration/D1 回归证据继续按其精确 SHA 和 workflow 记录。
 
-### 当前确认的剩余覆盖边界
+### 仍需保留的边界
 
-- 原有 migration 回归对 Project 代理有效性覆盖了时间窗和 Project membership；Team 代理有效性则主要依赖通用领域 resolver 与 Worker HTTP 场景，缺少独立的 Team 有效性 SQL 形状回归。
-- 对委派人直接角色撤销、Team membership inactive、委派人/代理人账号禁用后的 SQL 有效权限集合缺少逐项回归断言。数据库保留历史 delegation 行是预期行为，关键是有效授权查询必须立即排除这些失效来源。
-- 本轮新增的 Team SQL 形状回归会补齐上述覆盖，不改变产品运行时代码；需等待 Core/Worker CI 对精确 SHA 通过后关闭该自动化缺口。
+- 代理创建的重叠窗口冲突错误码问题仍未修复：D1 trigger 的 `RAISE(ABORT, 'delegation time window overlaps an existing grant')` 能阻止写入，但 Worker 仓储对 batch rejection 统一返回 `Unavailable`，API 会把冲突表现为 503。必须精确识别该 marker，其他 D1 故障保持 503。
+- 当前静态检查未证明 worker 0.8.7 的错误载荷在 Workers Runtime 中具体暴露形式；也未新增“普通 D1 故障仍 503”的并列负向测试。不能仅凭 SQLite migration 的错误文本直接改生产错误分类。
+- Team/Project 成员移除、资源归档和重新加入的触发器逻辑已静态核对；仍需保持对应 D1/Worker 自动化、隔离人工操作、生产环境结果三类证据分开记录。
+
+### 后续并行任务
+
+1. 优先完成 D1 Batch 重叠错误载荷复现和精确 409 分类修复，附带普通 D1 故障仍 503 的对照测试。
+2. 继续核对账号 disable/enable 与 archive 的差异：临时禁用期间权限必须不可用；不可逆归档必须永久撤销 Session、成员、角色和代理授权。
+3. 核对 Team/Project 归档、恢复与成员重新加入的自动化夹具是否同时断言旧代理事件、旧角色不可复活，以及新的显式授予才能恢复访问。
+4. 不将本轮源码静态核对写成 M5 人工通过；M5-ORG-005、M5-ORG-007 等人工状态继续待执行。
+
 
 ## 2026-12-27 SSR 私有数据与响应缓存边界静态复核
 
@@ -500,18 +513,16 @@
 - 当前双轨 Core #52128217485 / Worker #52128217461 对 SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 均通过。以上为源码/自动化契约核对与文档修订，不记作人工 UAT。
 
 
-## 2026-12-27 Team 代理有效权限 SQL 回归补强（等待 Core/Worker CI）
+## 2026-12-27 Team 代理有效权限 SQL 回归补强（Core 已通过，Worker 验收中）
 
 - `D1AuthorizationRepository::load_effective_snapshot` 的 Team/Project delegated grant 分支都会要求委派人与代理人账号 active、双方 Scope membership active、委派人仍直接持有相同权限、代理未撤销且当前时间处于授权窗口。
-- 既有 Python migration 测试有 Project SQL 形状测试，但缺少 Team 分支的独立 SQL 形状回归。现新增 Team 有效授权测试，并覆盖过期、错误 Scope、委派人直接角色撤销、代理人 membership inactive、委派人/代理人账号禁用。
+- 既有 Python migration 测试有 Project SQL 形状测试，但缺少 Team 分支的独立 SQL 形状回归。现新增 Team 有效授权测试，并覆盖过期、错误 Scope、委派人直接角色撤销、代理人 membership inactive、委派人/代理人账号禁用。Product Core #52134545218 已通过；Worker #52134545226 待最终完成。
 - 同步修正应用服务 API 文档注释：撤销权限属于委派人（delegator）或系统管理员，不是代理人（delegatee）；代理人不能撤销授予自己的授权，既有 Worker 403 Chromium 旅程保持该契约。
-- 本轮仅修改测试和注释，不改变产品运行时行为。待双轨 CI 通过后关闭该自动化覆盖缺口。
 
+## 2026-12-27 代理审计事件原子性与授权列表有效状态修复（Core 已通过，Worker 验收中）
 
-## 2026-12-27 代理审计事件原子性与授权列表有效状态修复（等待双轨 CI）
-
-- 复核 D1 Batch 代理创建/撤销时发现，手工在 Batch 第二条语句插入事件可能在条件更新无变化时误追加审计；先前尝试依赖相邻 Batch 语句的 `changes()`，但 D1 文档只明确顺序执行/事务原子性，没有把该跨语句读取作为明确契约。
-- 改为 migration 0029 数据库触发器：授权 INSERT 自动追加 `delegation.created`；首次从未撤销转为已撤销时自动追加 `delegation.revoked`。撤销触发器会识别成员退出/账号归档流程已经先写入的同 actor/time 撤销事件，避免重复。审计写入失败会使原始写入/更新语句失败并回滚。
-- 创建/撤销仓储现在使用单条 `INSERT ... RETURNING id` / `UPDATE ... RETURNING id` 确认主行是否实际变更，由数据库触发器在同一 SQL 语句事务内负责事件；不依赖跨 Batch 语句 `changes()`，也不把包含触发器写入的 D1 `meta.changes` 总数误当成主行数。Cloudflare D1 文档明确推荐条件写入使用 `UPDATE ... WHERE ... RETURNING`，且 `meta.changes` 采用 SQLite `sqlite3_total_changes()`。本地完整 migration 回归新增事件自动生成、事件写入失败回滚及成员退出事件去重。
-- 同时修复 `GET /api/delegations` 的 `is_active` 语义：不再只判断时间窗和撤销时间，而是基于当前时间、双方账号状态、双方 Scope membership、委派人当前直接权限和 Scope 状态计算实际有效性；无效但未撤销的记录在 UI 标记为“当前无效”。
-- 以上改动只影响本地 Worker/SQLite，未访问远程或生产 D1；待 Product Core/Worker 双轨验收后更新基线。
+- 复核 D1 Batch 代理创建/撤销时发现，手工在 Batch 第二条语句插入事件可能在条件更新无变化时误追加审计；不依赖未明确保证的跨 Batch 语句 `changes()` 读取。
+- migration 0029 使用数据库触发器：授权 INSERT 自动追加 `delegation.created`；首次从未撤销转为已撤销时自动追加 `delegation.revoked`。撤销触发器识别成员退出/账号归档流程已先写入的同 actor/time 撤销事件，避免重复。审计写入失败会使原始写入/更新语句失败并回滚。
+- 创建/撤销仓储使用单条 `INSERT ... RETURNING id` / `UPDATE ... RETURNING id` 确认主行是否实际变更，由数据库触发器在同一 SQL 语句事务内负责事件；不依赖跨 Batch 语句 `changes()`，也不把包含触发器写入的 D1 `meta.changes` 总数误当成主行数。Cloudflare D1 文档推荐条件写入使用 `UPDATE ... WHERE ... RETURNING`，且 `meta.changes` 采用 SQLite `sqlite3_total_changes()`。
+- 同时修复 `GET /api/delegations` 的 `is_active` 语义：按当前时间、双方账号状态、双方 Scope membership、委派人当前直接权限和 Scope 状态计算实际有效性；无效但未撤销的记录在 UI 标记为“当前无效”。
+- Product Core #52134545218 已通过；Worker #52134545226 正在验证完整 D1/Worker/Chromium 路径。该改动未访问远程或生产 D1。
