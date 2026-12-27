@@ -1113,3 +1113,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 新增的管理员密码重置与首次改密 KDF fail-closed 响应 no-store 断言等待下一轮 Worker 验收。
 - KDF 远程 benchmark：2026-12-18 的一次性 Remote Dev 授权不覆盖当前 main SHA；必须针对准确 SHA 重新取得明确授权。不得自行复用旧授权，不得将 Remote Dev benchmark 扩展为 D1/部署/公网操作。
 - 其余独立门禁不变：Workers Free CPU/内存/并发真实测量与算法批准、真实登录/初始凭据/改密/重置成功闭环、远程 D1 容量、生产 Time Travel/异地备份/恢复与 RPO/RTO、部署和内部访问开放。
+
+
+## 2026-12-27 最新自动化验收证据
+
+- Product Worker #52107025836 已通过管理员密码重置/首次改密 KDF fail-closed 503 的单一 no-store 与无 Cookie 断言，以及动态路由安全响应矩阵。
+- Product Worker #52108002406 已通过主管/组长各自 Session 的逐级角色授予正/负向 API 测试：直属下级成功、越级/非直属 409、无权角色 403。
+- M5 人工 UAT 未执行；Workers Free 真实 KDF 测量和算法审批、真实凭据登录、远程 D1/生产容量、生产备份恢复、部署及内部访问授权仍开放。KDF Remote Dev 需针对当前准确 SHA 重新授权。

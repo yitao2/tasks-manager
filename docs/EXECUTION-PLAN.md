@@ -272,3 +272,10 @@
 
 - 新增主管/组长独立 Session 的正式 Worker API 授予测试，覆盖直属下级成功、越级/非直属 D1 Repository Guard 409 和同级/上级授权拒绝 403。
 - 等待下一轮 Product Worker 全量验收；该自动化不替代 M5 人工 UAT。
+
+
+## 2026-12-27 角色授予与认证缓存边界全量验收通过
+
+- Product Worker [#52107025836](https://github.com/yitao2/tasks-manager/actions/runs/52107025836) 通过管理员密码重置/首次改密 KDF fail-closed 响应单一 no-store 断言、动态路由安全响应头、账号/Session 与 D1 全量回归。
+- Product Worker [#52108002406](https://github.com/yitao2/tasks-manager/actions/runs/52108002406) 通过主管/组长各自 Session 的逐级角色授予 API：直属下一层成功、越级/非直属 D1 Guard 409、无权角色 403。
+- 自动化通过不关闭 M5 人工逐角色 UAT，也不解除真实 KDF、远程 D1、生产灾备与部署授权门禁。

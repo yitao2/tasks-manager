@@ -1568,7 +1568,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - Product Worker [#51950036349](https://github.com/yitao2/tasks-manager/actions/runs/51950036349) 对 SHA `cb584a5cf577190ceee388db6c5df65b52970b14` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - 本地 Wrangler D1 注入 cleanup DELETE 与 source reservation INSERT 两种失败，登录 HTTP 均返回 fail-closed 503，Cookie/凭据不泄露，限流表完整快照不变。
-- Session Cookie 清理故障注入仍未完成；真实 KDF/登录成功闭环仍受授权门禁限制。
+- 此处记录当时 Session Cookie 清理故障注入尚未完成；后续已由 Product Worker #52032040106 通过隔离 Worker HTTP 故障注入关闭该子项。真实 KDF/登录成功闭环仍受授权门禁限制。
 
 ## 2026-12-26 最新增量验收：PBKDF2 解析与初始化入口安全
 
@@ -1702,3 +1702,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 - 继经理与项目负责人 API 测试后，继续补齐主管和组长真实隔离 Session：正向授予直属下一层角色，负向覆盖越级/非直属 D1 Repository Guard 与同级/上级角色授权拒绝。
 - 当前提交只代表测试实现进入主线；等待 Product Worker 全量验收后才能关闭该测试项。M5 人工 UAT 仍保持待执行。
+
+
+## 2026-12-27 逐级角色授予与认证响应缓存边界验收通过
+
+- Product Worker [#52107025836](https://github.com/yitao2/tasks-manager/actions/runs/52107025836) 对 SHA `82f23509763e1593bf381420036d4677f1c329c7` 完整通过：49 success、1 cache-hit skipped、0 failure；新增密码重置/首次改密 KDF fail-closed 响应单一 no-store 断言通过。
+- Product Worker [#52108002406](https://github.com/yitao2/tasks-manager/actions/runs/52108002406) 对 SHA `cf2465db7f38033070ad3458b0ed225ba5756ff7` 完整通过：49 success、1 cache-hit skipped、0 failure。主管向直属下级授予 `team_leader` 成功、越级授予 409、同级角色授予 403；组长向直属下级授予 `team_member` 成功、非直属授予 409、越权授予 `team_leader` 返回 403。请求均由各自隔离 Worker Session 发起。
+- 本地 Wrangler/隔离 D1/合成 Session 的自动化覆盖继续扩展；M5 人工逐角色 UAT 仍未执行。Workers Free 真实 KDF 资源测量/算法审批、真实凭据认证、远程 D1、生产灾备和部署/访问授权仍是独立门禁。

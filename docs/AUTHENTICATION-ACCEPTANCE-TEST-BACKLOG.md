@@ -181,7 +181,7 @@
 - [x] WebSocket Origin 握手：V1 不适用；产品主计划 1.3 明确排除 WebSocket/SSE 实时协作，当前正式 Worker 没有 WebSocket 路由。未来若产品范围加入 WebSocket，再补握手来源矩阵；当前 HTTP 写请求 Origin/CSRF 验收仍是必测。
 - [x] OriginPolicy 的默认例外边界：无 Origin 且无 Fetch Metadata 的非浏览器 POST 按 Topcoat 默认策略进入路由；本地 Worker HTTP smoke 分别验证匿名 `401 unauthenticated`、普通成员 `403 permission_denied`、系统管理员 `503 password_kdf_unavailable`，说明默认例外不绕过 Session/RBAC/KDF Gate；三种响应均无 Cookie/凭据泄露，D1 不留下账号记录。Product Worker [#51956259000](https://github.com/yitao2/tasks-manager/actions/runs/51956259000) 对 SHA `812115be8c0585cbe9da412069f15f0aa7c0aa8b` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - [x] 动态响应 no-store 代表性矩阵：Worker local Wrangler/Chromium smoke 精确检查管理员 SSR 200、认证 Session API 200、404、Bootstrap 未授权、跨站登录拒绝、管理员账号详情，以及新增匿名 Session/管理员目录/任务详情 401、跨站通知写入 403、同源未认证通知写入 401；每项校验单一 `Cache-Control: no-store`、六项安全响应头、无 Cookie/Secret/合成密码回显。Product Worker Run `51727069526`（SHA `1b9b32d`）Step 24 通过。
-- [ ] Worker 动态响应 no-store 补强：已在 `ui-smoke.sh` 为管理员密码重置和首次改密的 KDF fail-closed 503 响应增加“恰好一个 `Cache-Control: no-store`、无 Set-Cookie”断言；等待本次 Product Worker 全量验收。真实初始凭据成功响应仍受 KDF Gate 阻断，不能伪造成功路径。
+- [x] Worker 动态响应 no-store 补强：`ui-smoke.sh` 对管理员密码重置和首次改密的 KDF fail-closed 503 响应检查恰好一个 `Cache-Control: no-store`、无 Set-Cookie；Product Worker [#52107025836](https://github.com/yitao2/tasks-manager/actions/runs/52107025836) 完整通过（49 success、1 cache-hit skipped、0 failure）。真实初始凭据成功响应仍受 KDF Gate 阻断，不能伪造成功路径。
 - [ ] Cloudflare Assets/CDN 实际边缘响应策略仍需在获批部署环境核对；本地 Wrangler 静态资源 smoke 只证明本地构建输出与安全响应头，不代表 CDN 边缘缓存行为。
 - [ ] 页面无 SSR 私有数据泄露；错误响应不包含内部异常、SQL、密码、Token 或 KDF 参数。
 - [ ] Session 缺失、D1 unavailable、KDF unavailable、限流、重复提交、快速导航和 JS 加载失败行为。
@@ -452,3 +452,11 @@
 - Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
 - Session 签发失败清理、账号状态/权限事务、管理员详情权限撤销、Team/Project Scope 与归档隔离、统计 SQL 均随本轮完整复验通过。
 - 本轮未执行真实登录、真实凭据签发、远程 KDF、远程 D1 或生产账号操作。
+
+
+## 2026-12-27 KDF fail-closed 响应缓存边界验收通过
+
+- Product Worker [#52107025836](https://github.com/yitao2/tasks-manager/actions/runs/52107025836) 对 SHA `82f23509763e1593bf381420036d4677f1c329c7` 完整成功：49 项成功、1 项缓存命中的安装步骤跳过、0 失败。
+- 管理员密码重置与首次改密 KDF fail-closed 503 响应现通过 Worker HTTP smoke 校验：响应头中恰好一个 `Cache-Control: no-store`，不签发 Cookie；原密码 hash、auth_version、Session 和审计状态不变。
+- 动态页面/API 的 no-store 代表性矩阵、Bootstrap、账号创建、跨站写入与安全响应头检查同轮通过。
+- 真实 KDF 成功路径/初始凭据响应仍因 KDF Gate 关闭而不可测试；Cloudflare Assets/CDN 实际边缘路径仍需获批部署后核对，不以 local Wrangler 结果替代。

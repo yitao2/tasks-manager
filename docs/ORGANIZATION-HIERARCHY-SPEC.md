@@ -109,7 +109,7 @@
 - M5 人工矩阵状态不变：自动化成功不能代替 M5-TASK-002 等人工逐角色操作；真实员工 UAT 仍受发布门禁约束。
 
 
-## 2026-12-27 逐级角色授予 API 测试补强（待验收）
+## 2026-12-27 逐级角色授予 API 测试通过（Product Worker #52108002406）
 
-- 在经理既有角色授予 API 测试之外，新增主管与组长独立 Session 的正式 Worker API 测试：主管向直属下级授予 `team_leader` 成功，向末级成员越级授予由 D1 Repository Guard 返回 409，授予同级 `team_supervisor` 被应用授权拒绝；组长向直属下级授予 `team_member` 成功，向非直属用户授予由 D1 Repository Guard 返回 409，授予 `team_leader` 被应用授权拒绝。
-- 通过后才更新为验收通过；当前仅记录新增覆盖，不能把测试代码提交视为已通过。
+- 在经理既有角色授予 API 测试之外，主管与组长独立 Session 的正式 Worker API 测试已通过：主管向直属下级授予 `team_leader` 成功，向末级成员越级授予由 D1 Repository Guard 返回 409，授予同级 `team_supervisor` 被应用授权拒绝；组长向直属下级授予 `team_member` 成功，向非直属用户授予由 D1 Repository Guard 返回 409，授予 `team_leader` 被应用授权拒绝。
+- Product Worker #52108002406 对 SHA `cf2465db7f38033070ad3458b0ed225ba5756ff7` 完整 success；M5-ORG-003 人工逐角色操作仍待执行。
