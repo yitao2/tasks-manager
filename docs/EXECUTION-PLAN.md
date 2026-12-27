@@ -512,6 +512,6 @@
 
 - 复核 D1 Batch 代理创建/撤销时发现，手工在 Batch 第二条语句插入事件可能在条件更新无变化时误追加审计；先前尝试依赖相邻 Batch 语句的 `changes()`，但 D1 文档只明确顺序执行/事务原子性，没有把该跨语句读取作为明确契约。
 - 改为 migration 0029 数据库触发器：授权 INSERT 自动追加 `delegation.created`；首次从未撤销转为已撤销时自动追加 `delegation.revoked`。撤销触发器会识别成员退出/账号归档流程已经先写入的同 actor/time 撤销事件，避免重复。审计写入失败会使原始写入/更新语句失败并回滚。
-- 创建/撤销仓储现在只提交授权行变更，由数据库触发器负责事件；不再依赖跨 Batch 语句 `changes()`。本地完整 migration 回归新增事件自动生成、事件写入失败回滚及成员退出事件去重。
+- 创建/撤销仓储现在使用单条 `INSERT ... RETURNING id` / `UPDATE ... RETURNING id` 确认主行是否实际变更，由数据库触发器在同一 SQL 语句事务内负责事件；不依赖跨 Batch 语句 `changes()`，也不把包含触发器写入的 D1 `meta.changes` 总数误当成主行数。Cloudflare D1 文档明确推荐条件写入使用 `UPDATE ... WHERE ... RETURNING`，且 `meta.changes` 采用 SQLite `sqlite3_total_changes()`。本地完整 migration 回归新增事件自动生成、事件写入失败回滚及成员退出事件去重。
 - 同时修复 `GET /api/delegations` 的 `is_active` 语义：不再只判断时间窗和撤销时间，而是基于当前时间、双方账号状态、双方 Scope membership、委派人当前直接权限和 Scope 状态计算实际有效性；无效但未撤销的记录在 UI 标记为“当前无效”。
 - 以上改动只影响本地 Worker/SQLite，未访问远程或生产 D1；待 Product Core/Worker 双轨验收后更新基线。

@@ -103,44 +103,22 @@ impl DelegationRepository for D1DelegationRepository<'_> {
         let created = D1Type::Text(&now_value);
         let scope_kind = D1Type::Text(scope_type);
         let permission = D1Type::Text(permission_key);
-        let insert = db.prepare(
-            "INSERT INTO permission_delegations (delegator_id, delegatee_id, scope_type, scope_id, permission_id, starts_at, expires_at, created_by, created_at) SELECT ?, ?, ?, ?, p.id, ?, ?, ?, ? FROM permissions p WHERE p.permission_key = ? AND p.scope_type = ? AND p.delegable = 1 AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=? AND ur.scope_type=? AND ur.scope_id=? AND ur.revoked_at IS NULL AND rp.permission_id=p.id) AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id JOIN role_permissions rp ON rp.role_id=r.id JOIN permissions dp ON dp.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type=? AND ur.scope_id=? AND ur.revoked_at IS NULL AND dp.permission_key=CASE WHEN ?='team' THEN 'permission:delegate' ELSE 'permission:delegate:project' END)",
+        let row = db.prepare(
+            "INSERT INTO permission_delegations (delegator_id, delegatee_id, scope_type, scope_id, permission_id, starts_at, expires_at, created_by, created_at) SELECT ?, ?, ?, ?, p.id, ?, ?, ?, ? FROM permissions p WHERE p.permission_key = ? AND p.scope_type = ? AND p.delegable = 1 AND EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=? AND ur.scope_type=? AND ur.scope_id=? AND ur.revoked_at IS NULL AND rp.permission_id=p.id) AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id JOIN role_permissions rp ON rp.role_id=r.id JOIN permissions dp ON dp.id=rp.permission_id WHERE ur.user_id=? AND ur.scope_type=? AND ur.scope_id=? AND ur.revoked_at IS NULL AND dp.permission_key=CASE WHEN ?='team' THEN 'permission:delegate' ELSE 'permission:delegate:project' END) RETURNING id",
         ).bind_refs([
             &delegator, &delegatee, &scope_kind, &scope_id, &starts, &expires,
             &delegator, &created, &permission, &scope_kind,
             &delegator, &scope_kind, &scope_id,
             &delegator, &scope_kind, &scope_id, &scope_kind,
-        ]).map_err(|_| DelegationRepositoryError::Unavailable)?;
-        let results = db.batch(vec![insert]).into_send().await.map_err(|error| {
-            if is_delegation_overlap_error(&error) {
-                DelegationRepositoryError::Conflict
-            } else {
-                DelegationRepositoryError::Unavailable
-            }
-        })?;
-        if results.len() != 1 || results.iter().any(|result| !result.success()) {
-            return Err(DelegationRepositoryError::Unavailable);
-        }
-        for result in &results {
-            let changes = result
-                .meta()
-                .map_err(|_| DelegationRepositoryError::Unavailable)?
-                .and_then(|meta| meta.changes)
-                .unwrap_or_default();
-            // D1 meta.changes 使用 sqlite3_total_changes()，会包含触发器追加的审计事件。
-            // 只需确认主写入至少产生变更，不应把主行 + 审计行的总数误判为冲突。
-            if changes == 0 {
-                return Err(DelegationRepositoryError::Conflict);
-            }
-        }
-        let row = db.prepare(
-            "SELECT id FROM permission_delegations WHERE delegator_id=? AND delegatee_id=? AND permission_id=(SELECT id FROM permissions WHERE permission_key=?) AND scope_type=? AND scope_id=? AND starts_at=? AND expires_at=? AND created_at=? ORDER BY id DESC LIMIT 1",
-        ).bind_refs([
-            &delegator, &delegatee, &permission, &scope_kind, &scope_id,
-            &starts, &expires, &created,
         ]).map_err(|_| DelegationRepositoryError::Unavailable)?
             .first::<DelegationIdRow>(None).into_send().await
-            .map_err(|_| DelegationRepositoryError::Unavailable)?
+            .map_err(|error| {
+                if is_delegation_overlap_error(&error) {
+                    DelegationRepositoryError::Conflict
+                } else {
+                    DelegationRepositoryError::Unavailable
+                }
+            })?
             .ok_or(DelegationRepositoryError::Conflict)?;
         Ok(row.id)
     }
@@ -165,30 +143,13 @@ impl DelegationRepository for D1DelegationRepository<'_> {
         let actor = D1Type::Text(&actor_value);
         let delegation = D1Type::Text(&delegation_value);
         let timestamp = D1Type::Text(&now_value);
-        let update = db.prepare(
-            "UPDATE permission_delegations SET revoked_at=?, revoked_by=? WHERE id=? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM users WHERE id=? AND status='active') AND (delegator_id=? OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.scope_type='global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key='system_admin'))",
+        let _updated = db.prepare(
+            "UPDATE permission_delegations SET revoked_at=?, revoked_by=? WHERE id=? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM users WHERE id=? AND status='active') AND (delegator_id=? OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND ur.scope_type='global' AND ur.scope_id IS NULL AND ur.revoked_at IS NULL AND r.role_key='system_admin')) RETURNING id",
         ).bind_refs([&timestamp, &actor, &delegation, &actor, &actor, &actor])
-            .map_err(|_| DelegationRepositoryError::Unavailable)?;
-        let results = db
-            .batch(vec![update])
-            .into_send()
-            .await
-            .map_err(|_| DelegationRepositoryError::Unavailable)?;
-        if results.len() != 1 || results.iter().any(|result| !result.success()) {
-            return Err(DelegationRepositoryError::Unavailable);
-        }
-        for result in &results {
-            let changes = result
-                .meta()
-                .map_err(|_| DelegationRepositoryError::Unavailable)?
-                .and_then(|meta| meta.changes)
-                .unwrap_or_default();
-            // D1 meta.changes 使用 sqlite3_total_changes()，会包含触发器追加的审计事件。
-            // 只需确认主写入至少产生变更，不应把主行 + 审计行的总数误判为冲突。
-            if changes == 0 {
-                return Err(DelegationRepositoryError::Conflict);
-            }
-        }
+            .map_err(|_| DelegationRepositoryError::Unavailable)?
+            .first::<DelegationIdRow>(None).into_send().await
+            .map_err(|_| DelegationRepositoryError::Unavailable)?
+            .ok_or(DelegationRepositoryError::Conflict)?;
         Ok(())
     }
 
