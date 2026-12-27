@@ -244,8 +244,8 @@ Product Worker Run [#51916148729](https://github.com/yitao2/tasks-manager/action
 - 代码提交 `c8a7f3f` / `ba962ad`，Worker 触发提交 `e08453a`；Product Worker #51976032205 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 的 `Test real Age and Wrangler local D1 backup/restore round-trip` 步骤已成功，10 项业务不变量分别在源库和恢复库全部为 0 违规。该 Run 的后续 Worker artifact、SSR/Chromium、组织生命周期、账号/Session D1 专项和 migrations/ledger 仍在执行，整轮结束前不宣称完整 Worker 验收通过。
 
 
-## 2026-12-27 本地备份/恢复回归复验（Product Worker #52128217461）
+## 2026-12-27 本地备份/恢复回归复验（Product Worker #52134545226）
 
-- Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success。
+- Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success。
 - 本轮重新通过真实 Age 加密/解密、真实 Wrangler local D1 export/import 到隔离 store、源/恢复库多表 JSON 快照比较，以及本地恢复完整性/外键检查相关回归。
 - 该证据只证明合成数据的 local D1 备份恢复链路；不证明生产 D1 backend 类型、Time Travel bookmark/restore、外部异地密文介质、生产 RPO/RTO 或真实员工数据恢复已验收。远程 D1 与生产恢复继续保持未授权状态。

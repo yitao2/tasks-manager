@@ -2,8 +2,8 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- **Product Core：** 最新 [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success：`cargo test --workspace --locked`、全 workspace Clippy、Rust 依赖审计、统计独立参考复算与容量基准通过。
-- **Product Worker：** 最新 [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对同一 main SHA 完整 success：Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、依赖审计、Age/Wrangler local D1 备份恢复、SSR/Chromium、Session 故障注入、账号生命周期完整快照、代理 409/503 分类、D1 migration/ledger 均通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地参考向量/Wasm 构建，不构成远程 KDF 资源证据。
+- **Product Core：** 最新 [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success：workspace tests/Clippy、统计独立参考复算和容量基准通过。
+- **Product Worker：** 最新 [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对同一 SHA 完整 success：Rustfmt、正式/隔离 Wasm、Clippy、原生 Worker tests、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、账号生命周期完整快照、Project Leader 归档后恢复 404、Team/Project 代理权限失效边界、migration 0029 审计触发器回滚/去重、代理列表有效状态查询、fresh migrations/ledger 均通过。两条轨道均为本地/隔离自动化，不等同人工 UAT 或生产验收。
 - **多层任务分配：** Chromium 已验证管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；成员进度/阻塞/验收/重开、任务通知、成员 Scope 生命周期和无关 Team 独立角色保留断言通过。
 - **执行边界：** 两条验收均使用本地 Wrangler、隔离 D1、合成 Session 和测试数据；不等同人工 UAT 或生产验收。生产 KDF/真实凭据登录、远程 D1/容量、生产灾备、部署/访问开放、真实员工试用仍受独立授权门禁约束。
 
@@ -485,7 +485,7 @@
 - Product Worker [#52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 对 main SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success。Rustfmt、正式/隔离 Worker Wasm、Clippy、原生 Worker adapter tests、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session 故障注入、专项 D1 测试、fresh migrations 与 ledger 均通过。
 - `ui-smoke.sh` 通过：禁用账号时有效 Team/Project Scope 角色和双向代理授权失效，原成员/角色/代理记录保留；重新启用后原授权恢复，旧 Session 仍 401。
 - 同一 smoke 通过终态账号归档 Chromium 旅程：归档后 Session、Team/Project memberships、Scope roles 和双向 delegations 均撤销，4 条 `delegation.revoked` 事件存在，任务及任务事件历史保留。
-- 代理错误分类的 Worker HTTP 对照通过：overlap marker → 409 `delegation_conflict`；普通 D1 Batch 审计事件写入失败 → 503 `delegation_unavailable`，失败 Batch 不留下代理记录。
+- 代理错误分类的 Worker HTTP 对照通过：overlap marker → 409 `delegation_conflict`；普通 D1 审计事件写入失败 → 503 `delegation_unavailable`，失败 Batch 不留下代理记录。
 - 账号归档 Python migration 回归新增 3 类事务失败注入（代理事件、成员清理、Scope 角色撤销），全部随本轮 Worker 专项检查通过。以上均为本地/隔离环境自动化证据，不代表人工 UAT 或生产验收。
 - 后续仍需执行 M5 隔离人工演练、等待获批匿名业务样本及第二复核人完成统计复算；生产 KDF/真实认证、远程 D1、生产灾备、部署和员工 UAT 仍受独立授权门禁限制。
 
@@ -509,20 +509,20 @@
 
 - 对照 `task_list.sql` 与 `test_task_list_scope.py`，确认“仅看我的任务”不仅包含负责人/创建者，也包含显式 collaborator/observer；并且协作者仍受 Team/Project active membership 约束。员工 Quickstart 已修正文案，避免误导用户认为协作者任务不会进入本人任务列表。
 - 对照 `OrganizationResourceService::restore_project`、D1 `restore_project_atomic`、资源生命周期 Chromium smoke 和 M5 矩阵，确认 Project archive 会永久撤销旧 Project Scope 角色；Project restore 的实际授权边界为 system_admin 或所属 active Team 的 team_manager，而非历史 project_leader。Spec 已修正，避免将不可恢复的历史 Project 角色描述为恢复权限。
-- Team/Project CRUD/API/UI 已实现，最新 Product Worker #52128217461 通过本地 Wrangler/隔离 D1/Chromium 回归；Spec 开头的历史“尚无 CRUD/API/UI”陈述已改为当前实现状态，并明确未部署到生产。
-- 当前双轨 Core #52128217485 / Worker #52128217461 对 SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 均通过。以上为源码/自动化契约核对与文档修订，不记作人工 UAT。
+- Team/Project CRUD/API/UI 已实现，最新 Product Worker #52134545226 通过本地 Wrangler/隔离 D1/Chromium 回归；Spec 开头的历史“尚无 CRUD/API/UI”陈述已改为当前实现状态，并明确未部署到生产。
+- 当前双轨 Core #52134545218 / Worker #52134545226 对 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均通过。以上为源码/自动化契约核对与文档修订，不记作人工 UAT。
 
 
-## 2026-12-27 Team 代理有效权限 SQL 回归补强（Core 已通过，Worker 验收中）
+## 2026-12-27 Team 代理有效权限 SQL 回归补强（Core/Worker 双轨通过）
 
 - `D1AuthorizationRepository::load_effective_snapshot` 的 Team/Project delegated grant 分支都会要求委派人与代理人账号 active、双方 Scope membership active、委派人仍直接持有相同权限、代理未撤销且当前时间处于授权窗口。
-- 既有 Python migration 测试有 Project SQL 形状测试，但缺少 Team 分支的独立 SQL 形状回归。现新增 Team 有效授权测试，并覆盖过期、错误 Scope、委派人直接角色撤销、代理人 membership inactive、委派人/代理人账号禁用。Product Core #52134545218 已通过；Worker #52134545226 待最终完成。
+- 既有 Python migration 测试有 Project SQL 形状测试，但缺少 Team 分支的独立 SQL 形状回归。现新增 Team 有效授权测试，并覆盖过期、错误 Scope、委派人直接角色撤销、代理人 membership inactive、委派人/代理人账号禁用。Product Core #52134545218 与 Product Worker #52134545226 对 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均通过。
 - 同步修正应用服务 API 文档注释：撤销权限属于委派人（delegator）或系统管理员，不是代理人（delegatee）；代理人不能撤销授予自己的授权，既有 Worker 403 Chromium 旅程保持该契约。
 
-## 2026-12-27 代理审计事件原子性与授权列表有效状态修复（Core 已通过，Worker 验收中）
+## 2026-12-27 代理审计事件原子性与授权列表有效状态修复（Core/Worker 双轨通过）
 
 - 复核 D1 Batch 代理创建/撤销时发现，手工在 Batch 第二条语句插入事件可能在条件更新无变化时误追加审计；不依赖未明确保证的跨 Batch 语句 `changes()` 读取。
 - migration 0029 使用数据库触发器：授权 INSERT 自动追加 `delegation.created`；首次从未撤销转为已撤销时自动追加 `delegation.revoked`。撤销触发器识别成员退出/账号归档流程已先写入的同 actor/time 撤销事件，避免重复。审计写入失败会使原始写入/更新语句失败并回滚。
 - 创建/撤销仓储使用单条 `INSERT ... RETURNING id` / `UPDATE ... RETURNING id` 确认主行是否实际变更，由数据库触发器在同一 SQL 语句事务内负责事件；不依赖跨 Batch 语句 `changes()`，也不把包含触发器写入的 D1 `meta.changes` 总数误当成主行数。Cloudflare D1 文档推荐条件写入使用 `UPDATE ... WHERE ... RETURNING`，且 `meta.changes` 采用 SQLite `sqlite3_total_changes()`。
 - 同时修复 `GET /api/delegations` 的 `is_active` 语义：按当前时间、双方账号状态、双方 Scope membership、委派人当前直接权限和 Scope 状态计算实际有效性；无效但未撤销的记录在 UI 标记为“当前无效”。
-- Product Core #52134545218 已通过；Worker #52134545226 正在验证完整 D1/Worker/Chromium 路径。该改动未访问远程或生产 D1。
+- Product Core #52134545218 与 Product Worker #52134545226 对 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均完整通过，包含完整 D1/Worker/Chromium 路径。该改动未访问远程或生产 D1。

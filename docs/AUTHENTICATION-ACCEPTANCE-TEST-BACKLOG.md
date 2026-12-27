@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-27
-> 最新 Core 自动化基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对产品运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success。最新 Worker 自动化基线：Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success，包含 Session 故障注入、代理授权重叠窗口 D1 migration 与代理人越权撤销 403 Chromium 回归。两条轨道的代码/脚本 SHA 不同，均为本地/隔离环境证据；人工演练仍独立记录，生产 KDF/真实认证/远程 D1/灾备与部署门禁仍未解除。
+> 最新 Core 自动化基线：Product Core [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success。最新 Worker 自动化基线：Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对同一 SHA 完整 success，包含账号生命周期、Team/Project 代理有效状态、审计触发器回滚/去重、Project Leader 归档后恢复 404 和完整 local D1/Chromium 回归。两条轨道均为本地/隔离证据；人工演练仍独立记录，生产 KDF/真实认证/远程 D1/灾备与部署门禁仍未解除。
 > 主线：`main`；产品运行时代码基线仍为 `ea13507`。Worker 测试脚本基线为 `73da8c6`；文档-only 提交不自动视为产品代码重新验收。
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -527,3 +527,10 @@
 - 账号归档 migration 测试新增代理事件插入、membership cleanup、Scope role revoke 三类失败注入，断言整个归档 Batch 回滚。
 - Worker HTTP 验证重叠代理返回 409 `delegation_conflict`，普通 D1 Batch 事件写入失败仍为 503 `delegation_unavailable`，且无半成品 delegation。
 - 对应自动化待测项已关闭；M5 隔离人工操作仍待执行，真实认证/生产数据/生产部署不在本次验收范围。
+
+
+## 2026-12-27 代理授权审计触发器与有效状态列表验收（Product Worker #52134545226）
+
+- migration 0029 在授权 INSERT 和首次 revoke UPDATE 时自动追加 append-only 事件；审计事件写入失败会回滚原始授权变更，成员退出流程已先写入的撤销事件不会重复。
+- 仓储使用单条 `INSERT/UPDATE ... RETURNING id` 判断是否实际写入；代理列表 `is_active` 同步检查时间、撤销、双方账号、双方 Scope membership、Scope 状态和委派人直接权限。
+- Product Core #52134545218 与 Product Worker #52134545226 对 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均通过。以上为自动化证据，不代表 M5 人工 UAT 或生产验收。

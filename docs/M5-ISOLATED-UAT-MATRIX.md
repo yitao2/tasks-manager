@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新 Core 自动化基线：Product Core [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success。最新 Worker 自动化基线：Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success；账号生命周期授权快照、代理 409/503 对照和统计参考复算均重新通过。
+> 最新 Core 自动化基线：Product Core [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success。最新 Worker 自动化基线：Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对同一 SHA 完整 success；账号生命周期完整快照、Project Leader 归档后恢复 404 负向旅程、Team/Project 代理权限失效、审计触发器回滚/去重和授权列表有效状态均通过。人工 M5 UAT 仍未开始。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -30,7 +30,7 @@
 | 备份恢复 | `test-backup-d1-wrangler-age.sh`、`test-restore-d1-wrangler-local.sh` | 真实 Age、本地 Wrangler D1 独立恢复、SQLite 完整性/外键、关系快照和业务不变量 | 生产 Time Travel、异地介质、远程恢复、RPO/RTO |
 | 资源容量 | 本地 20/50/100 用户混合负载及 D1 元数据 smoke | 本地 Wrangler/SQLite 环境下的请求序列、延迟和查询元数据 | Cloudflare Workers Free 与远程 D1 真实容量/成本 |
 
-**解释规则：** 自动化入口列出某项能力，表示存在对应自动化覆盖，不代表矩阵中的整个人工旅程已经完成。Product Core #52128217485 与 Product Worker #52128217461 的结果只证明本地合成环境自动化；人工状态仍须逐项执行并记录。
+**解释规则：** 自动化入口列出某项能力，表示存在对应自动化覆盖，不代表矩阵中的整个人工旅程已经完成。Product Core #52134545218 与 Product Worker #52134545226 的结果只证明本地合成环境自动化；人工状态仍须逐项执行并记录。
 
 ## 3. 隔离验收账号与数据准备
 
@@ -66,9 +66,9 @@
 | M5-ORG-003 | SYS-ADMIN / 各级管理者 | 创建直属下级、授予/撤销逐级角色 | manager→supervisor→leader→member；不可跳级、跨 Team、自我提权或创建 system_admin | `ui-smoke.sh`、账号/角色 D1 测试；#520816 覆盖经理/项目负责人 API；#521080 覆盖主管/组长各自 Session 的逐级授予与 D1 直属下级守卫 | 待执行（人工） |
 | M5-ORG-004 | SYS-ADMIN | 调整直属上级 | 必须填写原因；禁止自指/环；并发旧关系返回 409 | manager relation API/D1 测试 | 待执行 |
 | M5-ORG-005 | 资源管理者 | 添加/移除 Team/Project 成员，授予/撤销 Scope 角色与代理 | 成员与角色分离；移除成员撤销相关 Scope/代理；重新加入不复活旧授权；代理不可转授/越 Scope | `ui-smoke.sh`、组织成员/代理 D1 测试 | 待执行 |
-| M5-ORG-006 | SYS-ADMIN | 禁用、启用、归档账号 | 禁用撤销 Session，且有效 Scope 角色/代理失效但记录保留；启用后仍有效的原授权恢复、旧 Session 不恢复；归档前调整直属下级；归档原子撤销 Session/成员/角色/双向代理，追加撤销事件并保留任务历史；最后系统管理员受保护；归档不可逆 | `ui-smoke.sh`、`test_account_archive_queries.py`；Product Worker #52128217461 完整 success | 待执行（自动化通过，人工待执行） |
-| M5-ORG-007 | SYS-ADMIN / TEAM-MANAGER / PROJECT-LEADER（负向） | 归档/恢复 Project 和 Team | Team 归档级联 Project；恢复 Team 不恢复 Project；Team Manager 可恢复所属 Team 的 archived Project；Project archive 撤销旧 project_leader membership/role 后，该用户不能恢复（404）；恢复资源不复活旧成员/角色/代理 | `organization-resource-lifecycle-browser-smoke.mjs`；Project Leader 负向恢复用例新增，等待 Worker CI | 自动化部分通过；新增负向用例待验收；人工待执行 |
-| M5-ORG-008 | SYS-ADMIN / 具备对应 Scope 权限的管理者 / 代理人 | 创建、撤销和检查 Team/Project 临时代理授权 | 仅委派被代理人同 Scope 下当前直接持有且允许委派的权限；校验 starts_at ≤ now < expires_at；拒绝 global/system_admin、跨 Scope、二次转授和重叠重复来源；重叠请求 409 `delegation_conflict`，普通 D1 Batch 故障 503 `delegation_unavailable`；撤销/到期/任一方失去成员资格或原权限后立即失效；审计同时记录实际代理人和被代理人 | Product Worker #52128217461 local Worker HTTP 对照通过：overlap 409、普通 D1 Batch 事件失败 503 且无半成品代理记录；既有 D1/Chromium 负向回归通过 | 自动化通过；人工待执行 |
+| M5-ORG-006 | SYS-ADMIN | 禁用、启用、归档账号 | 禁用撤销 Session，且有效 Scope 角色/代理失效但记录保留；启用后仍有效的原授权恢复、旧 Session 不恢复；归档前调整直属下级；归档原子撤销 Session/成员/角色/双向代理，追加撤销事件并保留任务历史；最后系统管理员受保护；归档不可逆 | `ui-smoke.sh`、`test_account_archive_queries.py`；Product Worker #52134545226 完整 success | 待执行（自动化通过，人工待执行） |
+| M5-ORG-007 | SYS-ADMIN / TEAM-MANAGER / PROJECT-LEADER（负向） | 归档/恢复 Project 和 Team | Team 归档级联 Project；恢复 Team 不恢复 Project；Team Manager 可恢复所属 Team 的 archived Project；Project archive 撤销旧 project_leader membership/role 后，该用户不能恢复（404）；恢复资源不复活旧成员/角色/代理 | `organization-resource-lifecycle-browser-smoke.mjs`；Project Leader 负向恢复用例；Product Worker #52134545226 对 main SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 通过 | 自动化通过；人工待执行 |
+| M5-ORG-008 | SYS-ADMIN / 具备对应 Scope 权限的管理者 / 代理人 | 创建、撤销和检查 Team/Project 临时代理授权 | 仅委派被代理人同 Scope 下当前直接持有且允许委派的权限；校验 starts_at ≤ now < expires_at；拒绝 global/system_admin、跨 Scope、二次转授和重叠重复来源；重叠请求 409 `delegation_conflict`，普通 D1/审计事件写入故障 503 `delegation_unavailable`；撤销/到期/任一方失去成员资格或原权限后立即失效；审计同时记录实际代理人和被代理人 | Product Worker #52134545226 local Worker HTTP/SQLite 回归通过：Team/Project Scope 有效权限、委派人直接角色撤销、双方账号禁用、overlap 409、审计事件失败回滚与撤销事件去重均通过；代理列表 is_active 与实际权限条件一致 | 自动化通过；人工待执行 |
 | M5-TASK-001 | MEMBER-A | 在 /my-tasks 自主创建任务 | 创建成功后列表/详情可见；默认无需验收；不可指定越权负责人或 Scope | `browser-logout-smoke.mjs` + `ui-smoke.sh` | 待执行 |
 | M5-TASK-002 | TEAM-MANAGER / TEAM-SUPERVISOR / TEAM-LEADER | 在同一有效 Team Scope 内分配任务给有效成员（可非直属汇报下级） | 负责人、Team/Project Scope、`requires_review=true` 和 `task_assigned` 通知收件人正确；无 `task:assign` 权限或非有效成员必须拒绝 | `task-lifecycle-browser-smoke.mjs`：管理员、经理、主管、组长四类角色正向旅程；Task API/Domain/D1 测试覆盖成员与 Scope 约束 | 自动化通过；隔离人工逐角色演练待执行 |
 | M5-TASK-003 | MEMBER-A | 更新进度、工作内容、阻塞原因和下一步计划 | 0–100；todo 进度为 0、done 为 100；进展、事件和任务版本原子一致 | 成员进度 UI：`browser-logout-smoke.mjs`；Task API/Domain/D1 测试 | 待执行 |
@@ -109,7 +109,7 @@ M5 阶段 A 退出条件：
 
 截至 2026-12-27：
 
-- 自动化：最新 Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 全量成功；账号禁用/启用授权失效与恢复、旧 Session 不恢复、终态归档后成员/角色/双向代理撤销与任务历史保留、代理 HTTP 409/503 分类和归档 Batch 回滚失败注入均通过。多层角色任务分配正向旅程另由 #52108002406 验收通过。
+- 自动化：最新 Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 全量成功；账号禁用/启用授权失效与恢复、旧 Session 不恢复、终态归档后成员/角色/双向代理撤销与任务历史保留、代理 HTTP 409/503 分类和归档 Batch 回滚失败注入均通过。多层角色任务分配正向旅程另由 #52108002406 验收通过。
 - 文档：管理员/员工/FAQ/内部试用计划的主要页面、API、权限、错误码、版本冲突刷新规则和命令参数已做源码静态核对；本文件将剩余人工工作拆为具体用例。
 - 人工：所有可在本地/隔离环境执行的人工用例仍为待执行，包括 M5-TASK-002 四类管理角色逐一人工操作；真实员工试用、获批真实样本双人复算和生产事故/灾备演练为授权阻塞。CI 的合成 Session/自动化浏览器操作不等同于人工演练。
 - 真实业务数据：等待获批匿名样本和第二复核人；不读取生产数据，不将合成 fixture 作为真实样本。
@@ -164,17 +164,17 @@ M5 阶段 A 退出条件：
 - Product Worker #52108002406 完整成功；这些是隔离 Worker 自动化证据，不关闭 M5-ORG-003 人工逐角色操作状态。
 
 
-## 2026-12-27 M5 账号生命周期证据边界更新（Product Worker #52128217461）
+## 2026-12-27 M5 账号生命周期证据边界更新（Product Worker #52134545226）
 
 - M5-ORG-005：Team/Project 资源成员退出与重新加入的 migration 回归已断言 Scope 角色/代理撤销、撤销事件和旧授权不复活；正式隔离环境人工逐项操作仍待执行。
-- M5-ORG-006：Product Worker #52128217461 已通过完整账号禁用/启用和终态归档 smoke。禁用时有效 Scope 角色/代理失效但成员/角色/代理记录保留；启用后未撤销且未过期的授权恢复，旧 Session 不恢复。归档后 Session、Team/Project memberships、Scope roles、双向 delegations 均撤销，撤销事件完整，任务/任务事件历史保留；三类 Batch 失败注入回滚通过。
+- M5-ORG-006：Product Worker #52134545226 已重新通过完整账号禁用/启用和终态归档 smoke。禁用时有效 Scope 角色/代理失效但成员/角色/代理记录保留；启用后未撤销且未过期的授权恢复，旧 Session 不恢复。归档后 Session、Team/Project memberships、Scope roles、双向 delegations 均撤销，撤销事件完整，任务/任务事件历史保留；三类 Batch 失败注入回滚通过。
 - M5-ORG-007：Team/Project 归档恢复已有 SQLite migration 与 Chromium 自动化覆盖；资源恢复不复活旧成员/角色/代理，Team 恢复不自动恢复子 Project。人工逐项操作仍待执行。
-- M5-ORG-008：代理重叠 HTTP 请求 409、普通 D1 Batch 故障 503 对照及失败 Batch 无半成品记录由 Product Worker #52128217461 通过。
+- M5-ORG-008：Team/Project 代理有效权限与列表状态、重叠请求 409、审计触发器失败回滚/去重由 Product Worker #52134545226 通过。
 - 自动化通过不解除 M5 人工 UAT；所有人工状态仍为待执行，真实员工账号、真实业务数据和生产环境验收仍受独立授权门禁限制。
 
 
-### M5-ORG-007 新增 Project Leader 恢复权限负向用例（等待 Worker）
+### M5-ORG-007 新增 Project Leader 恢复权限负向用例（Product Worker #52134545226 已通过）
 
 - 新增独立 project_leader 合成账号和隔离 Session；由管理员将其加入 Team 并创建初始 Project Leader 关系。
 - 团队经理归档该 Project 后，方案 A 触发器应终止 Project membership 并撤销 project_leader 的 Project Scope 角色。原 Project Leader 使用自己的 Session 调用 restore API 应返回 404 `resource_not_found`；随后团队经理仍应能恢复该 Project。
-- 该用例区分“active Project 的 project:manage 归档权限”和“归档后恢复权限”，避免把二者误合并。等待 Product Worker 全量 smoke 通过后关闭自动化待测项；人工 M5 状态保持待执行。
+- 该用例区分“active Project 的 project:manage 归档权限”和“归档后恢复权限”，避免把二者误合并。Product Worker #52134545226 对 main SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 全量 smoke 已通过；自动化待测项关闭，人工 M5 状态保持待执行。

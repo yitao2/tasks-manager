@@ -18,12 +18,12 @@
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
 ## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
-- **最新 Core / Worker 自动化验收（分轨记录）：** Product Core [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 与 Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 均对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success。Core workspace tests/Clippy、统计 SQL 独立参考复算和分析容量基准通过；Worker Rustfmt、正式/隔离 Wasm、Clippy、原生 Worker 测试、依赖审计、Age/Wrangler 本地 D1 备份恢复、Topcoat artifact、SSR/Chromium、Session 故障注入、Team/Project 生命周期、账号禁用/启用授权状态、账号终态归档完整快照、归档事务失败回滚、代理重叠 HTTP 409 与普通 D1 Batch 故障 HTTP 503、fresh migrations/ledger 均通过。新增个人统计参考复算覆盖“由他人负责、当前用户仅作为 collaborator/observer”的可见任务，修复参考模型此前仅按 assignee 选取任务的差异。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 通过本地 PBKDF2 Web Crypto 参考向量与 Wasm 构建；不代表 Workers Free 真实资源测量或生产算法审批。Core 与 Worker 的 SHA/覆盖范围独立记录；文档-only 提交不自动视为产品代码重新验收。
+- **最新 Core / Worker 自动化验收（分轨记录）：** Product Core [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 与 Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 均对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success。Core workspace tests/Clippy、统计独立参考复算和分析容量基准通过；Worker Rustfmt、正式/隔离 Wasm、Clippy、原生 Worker tests、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、账号生命周期完整快照、Project Leader 归档后恢复 404 负向旅程、Team/Project 代理权限失效边界、migration 0029 审计触发器、事件失败回滚与去重、代理列表实际有效状态 SQL、fresh migrations/ledger 均通过。代理创建/撤销使用单条 `RETURNING` 写入并由数据库触发器追加审计。所有结果均为本地/隔离自动化，不代表人工 UAT 或生产验收。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地参考向量/Wasm 构建，不代表 Workers Free 真实资源测量或生产算法审批。
 - **最新统计窗口边界验收：** `ea13507` 新增 API 窗口解析器单测，覆盖默认 30 天、快捷 7/30/90 天、自定义 365 天接受与 366 天拒绝、部分/混合参数和非法公历日期；Core 与 Worker 双轨均通过。该项关闭 BLK-016 的实现/自动化验收，不关闭真实匿名业务样本双人复算或远程 D1 容量门禁。
 - **多层级任务分配浏览器旅程已覆盖：** Chromium 明确通过管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；任务分配依据有效 Team/Project Scope 权限和成员资格，不要求目标负责人必须是操作者的直属汇报下级。直属层级约束适用于账号创建和管理角色授予。
 - **成员 Scope 隔离审计已通过：** 离队/恢复只验证本次涉及的 Team `910000201` 和 Project `910000203`；无关 Team `910000101` 的独立有效授权必须保留。测试修复未放宽产品权限或审计逻辑。
 - **组织与代理边界已通过 Core 回归：** 162 项 D1 回归覆盖逐级角色权限、Scope 成员约束、代理权限白名单、同 Scope、时间窗、不可转授/自我委派拒绝、代理撤销不可逆及 append-only 事件。
-- **唯一开发主线：** `main`，仓库仅保留 `main`。本轮相关产品代码未变更；改动为测试脚本、CI 触发和验收文档。
+- **唯一开发主线：** `main`，仓库仅保留 `main`。本轮修改了代理授权仓储、审计触发器迁移和授权列表有效状态查询；产品代码通过上述精确 SHA 的 Core/Worker 双轨验收。
 - **KDF / 灾备边界：** PBKDF2 本地参考向量和 Age/Wrangler local D1 备份恢复通过；不代表真实 Workers Free CPU/内存/并发测量、生产 KDF 审批、远程恢复或真实 RPO/RTO。`WorkerKdfGate` 继续 fail closed。
 - **M5 状态：** 自动化、静态源码核对、人工演练分栏记录。四类任务分配自动化已通过；隔离环境逐角色人工 UAT 仍未执行，手册继续为验收草稿。
 - **当前无授权依赖的执行队列：**
@@ -1046,7 +1046,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 因此，本轮关闭的是已有功能的代码/本地/浏览器验收子项，不代表 V1 已可内部正式使用。产品主计划的 V1 完成定义保持不变。
 
 
-### 10.31 2026-12-22 ORG-03 / TASK-01 团队与项目资源生命周期补充
+### 10.31 2026-12-22 ORG-03 / TASK-01 团队与项目资源生命周期补充（历史状态，后续已实现）
 
 本次按 WBS 对照实际 Worker 发现团队/项目自身的写入能力尚缺，不能因已有成员管理 API、RBAC 状态字段和目录 UI 将 CRUD 误判为完成。
 
@@ -1201,7 +1201,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 当前管理员禁用/启用 handler 仍按现有 `system:admin` 门禁执行，尚未逐项消费新全局权限键；团队级修改/禁用/重置 API 未开放。此迁移仅补齐授权字典，不将未实现的账号管理端点标记为完成。
 
 
-### 10.72 2026-12-24 当前 SHA 全量验收与账号归档卡点
+### 10.72 2026-12-24 当前 SHA 全量验收与账号归档卡点（历史状态，BLK-035 后续已完成）
 
 - 当前产品分支 HEAD：`1e19b0589a3dc0aa1027a92970e4158b2f5f5a24`。
 - Product Core Run #394（`51485709065`）成功；Product Worker Run #428（`51485708926`）成功，28/28 steps 全部通过。
@@ -1720,46 +1720,19 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 该提交只补测试，不改变统计运行时口径。BLK-016 实现/自动化验收关闭；真实匿名业务样本第二人复算和远程 D1 容量仍独立待授权。
 
 
-## 2026-12-27 账号生命周期验收缺口第三轮复核
+## 2026-12-27 账号生命周期、代理错误分类与事务回滚自动化验收（已关闭）
 
-- Team/Project 资源归档恢复的自动化已覆盖成员终止、Scope role/delegation 撤销、append-only delegation event、旧授权不复活和恢复时显式重新授予；证据来自 test-organization-resource-lifecycle.py 与 organization-resource-lifecycle-browser-smoke.mjs，不能与账号用户归档混为一谈。
-- 用户账号归档仓储通过 10 条 D1 Batch 原子执行 Session 撤销、Task collaborator 清理、Team/Project membership 终止、双向 delegation 撤销事件/记录、Scope role 撤销与审计；但当前 Chromium 归档旅程只断言归档状态、旧 Session 失效和审计，未直接断言 membership/roles/delegations 的归档后 D1 快照。
-- 当前 disable/enable HTTP smoke 覆盖状态、auth_version、Session、审计与 Batch rollback；其目标账号没有配置 Team/Project membership、Scope roles 和 delegation，故未验证“禁用时权限不可用、启用后原未过期授权恢复”。
-- **新增待补测试项（可在本地隔离环境完成，不受 KDF/远程 D1 授权门禁阻断）：** ① 为 disable/enable fixture 配置 Team/Project memberships、直接角色、双向代理授权，验证禁用时权限失效、启用后旧 Session 不恢复但原授权恢复；② 为账号归档 fixture 配置相同关系，验证归档后 membership inactive、roles/delegations revoked、撤销事件存在、Session 失效且任务历史保留；③ 分别注入归档 Batch 的代理事件、成员清理、角色撤销失败，验证全量回滚。
-- 在上述测试通过前，账号归档只可表述为“实现包含原子撤销步骤，已有部分 HTTP/状态证据”，不得表述为用户账号归档的 membership/role/delegation 全量端到端验收已关闭。M5-ORG-005/006/007 人工状态不变，仍待执行。
-
-
-### 2026-12-27 账号归档回滚与代理冲突分类补强（等待 CI）
-
-- Worker 0.8.7 的 D1 error cause API 已按锁定 crate 源码核实；代理重叠 marker 现在精确映射 Conflict，普通/未知 D1 错误继续 fail closed 为 Unavailable。需隔离 Worker HTTP 结果验证 cause 的实际运行时载荷。
-- 账号归档 migration 回归增加三种 Batch statement 失败注入（代理事件、成员清理、Scope 角色撤销），每种检查完整事务状态回滚；当前等待 Product Core/Worker 对本次精确 SHA 验收。
-- 账号禁用/启用授权恢复和账号归档后的 HTTP/D1 完整快照仍待补，不得以新增 SQLite 失败注入代替。
+- Product Worker #52128217461 已通过完整账号禁用/启用和终态归档 smoke：禁用时有效 Scope 授权失效但历史关系保留；启用后仍有效授权恢复、旧 Session 不恢复；归档后 Session、Team/Project membership、Scope roles、双向 delegations 撤销，撤销事件完整，任务/事件历史保留。
+- 账号归档 D1 Batch 新增代理事件插入、membership cleanup、Scope role revoke 三类失败注入，均验证整个事务回滚；Chromium 旅程断言归档后的完整 D1 快照。
+- Product Worker #52126743471/#52128217461 已通过代理错误分类对照：重叠授权返回 409 `delegation_conflict`，普通 D1 故障返回 503 `delegation_unavailable`，失败写入无半成品授权。
+- 上述自动化只证明本地/隔离合成数据，不替代 M5 人工演练或生产验收。M5-ORG-005/006/008 人工状态仍待执行。
 
 
-### 2026-12-27 账号生命周期授权状态端到端夹具补强（等待 CI）
-
-- Worker local smoke 已新增独立账号禁用/启用和终态归档的 Team/Project Scope fixtures，覆盖 membership、Team Manager/Project Leader 直接角色、双向代理关系。
-- 禁用/启用检查有效授权关闭与恢复、旧 Session 不恢复；终态归档检查成员、角色、代理及撤销事件快照，并检查任务/事件历史保留。
-- 当前提交尚未通过 Worker CI，暂不标记验收关闭。
-
-
-### 2026-12-27 代理错误分类增加 Worker Runtime 对照验收
-
-- 本地 Worker HTTP smoke 新增重叠代理 409 与普通 D1 Batch 故障 503 对照，并检查失败 Batch 无半成品代理记录。
-- 测试运行使用合成身份、合成 Session 和 local D1 trigger，不触及生产认证/远程 D1；等待对应 Worker CI 通过后再更新验收状态。
-
-
-### 2026-12-27 代理冲突错误分类运行时验证已通过
-
-- Product Worker #777 的 local Worker HTTP 日志已确认 overlap 返回 409，普通 D1 Batch 事件写入失败返回 503；错误分类符合预期。
-- 同轮禁用/启用授权快照通过。归档浏览器 smoke 在归档前快照的断言结构不同步处失败，已修正并等待重跑；账号归档后的状态尚未验收关闭。
-
-
-### 2026-12-27 统计参考复算器可见任务集合修正（等待 CI）
+## 2026-12-27 统计参考复算器可见任务集合修正（Core/Worker 已通过）
 
 - 独立参考计算器此前只按个人 assignee 选择任务，与个人时间统计 SQL 的 assignee-or-collaborator 可见集合不完全一致。
 - 已补充协作者独有任务夹具，验证独立复算器将其纳入创建、临近截止和 stale 指标；产品运行时代码未修改。
-- 待 Product Core/Worker 对应测试通过后关闭该测试缺口。
+- Product Core #52128217485 与 Product Worker #52128217461 对精确 SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 均通过，该合成测试缺口已关闭。
 
 
 ### 2026-12-27 个人统计独立参考复算器协作者可见任务回归
@@ -1775,3 +1748,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Team/Project 生命周期 Spec 已清理已过时的“没有 CRUD/API/UI”历史陈述，记录当前实现和最新本地 Worker/Chromium 自动化证据；明确该证据不等于生产部署。
 - Project restore 权限按实际仓储写入守卫和 M5 矩阵收敛为 system_admin 或所属 active Team 的 team_manager。Project archive 按方案 A 撤销旧 Project Scope 角色，因此历史 project_leader 不得作为恢复权限来源。错误码表同步为实际 Worker API 的 400/401/403/404/409/503 映射。
 - 本次仅修正文档契约；没有改变产品运行时代码或权限实现。Core/Worker 最新验收仍为 SHA `173fa9217e76abbe24dcdad5023b0872ff80f691`，人工 M5 UAT 继续待执行。
+
+
+## 2026-12-27 代理授权审计与有效状态一致性修复（Core/Worker 已通过）
+
+- migration 0029 通过数据库触发器在授权 INSERT / 首次 revoke UPDATE 时追加 append-only 事件；成员退出和账号归档流程已有同 actor/time 事件时不会重复追加；事件写入失败会回滚原始写入。
+- D1 仓储使用单条 `INSERT ... RETURNING id` / `UPDATE ... RETURNING id` 确认写入是否发生，避免依赖跨 Batch `changes()` 或将 D1 `meta.changes` 总数误判为主行数。
+- `GET /api/delegations` 的 `is_active` 改为反映实际有效权限：时间窗、撤销状态、双方账号状态、双方 Scope membership、Scope 状态、委派人当前直接权限和 permission.delegable 均参与计算；失效但未撤销的历史记录在 UI 显示“当前无效”。
+- Product Core #52134545218 与 Product Worker #52134545226 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均完整 success。M5-ORG-008 自动化覆盖通过；人工 M5 UAT 仍待执行。

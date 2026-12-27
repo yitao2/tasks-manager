@@ -4,7 +4,7 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 产品代码验收基线：Product Core [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success。Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success；账号禁用/启用授权失效与恢复、旧 Session 不恢复、终态归档后成员/角色/双向代理撤销与任务历史保留、代理重叠 409/普通 D1 故障 503 对照均通过。两者均使用本地/隔离环境、合成 Session 和测试数据，不代表人工 UAT 或生产验收。生产 KDF/真实登录、远程 D1、生产灾备、部署和员工 UAT 未完成/未获授权；`WorkerKdfGate` 继续 fail closed。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
+> 产品代码验收基线：Product Core [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 与 Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均完整 success。Worker 包含 Rustfmt/Wasm/Clippy、local D1 备份恢复、SSR/Chromium、账号生命周期、Project Leader 归档恢复负向旅程、代理审计触发器与有效状态列表回归。两者均使用本地/隔离环境，不代表人工 UAT 或生产验收。生产 KDF/真实登录、远程 D1、生产灾备、部署和员工 UAT 未完成/未获授权；`WorkerKdfGate` 继续 fail closed。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
 
 > **最新自动化验收状态（2026-12-27）：** 最新 Core/Worker 证据分别见 #52128217485 和 #52128217461；具体 SHA 见上方基线和 `docs/EXECUTION-PLAN.md`。自动化不代表人工 UAT 或生产验收。
 
@@ -193,7 +193,7 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 
 稳定错误码：创建时 400 `invalid_scope`、401 `unauthenticated`、403 `delegation_not_allowed`、409 `delegation_conflict`、503 `delegation_unavailable`；撤销时 400 `invalid_delegation_id`、401 `unauthenticated`、403 `delegation_revoke_denied`、503 `delegation_unavailable`。遇到 409 时重新加载列表，不要重复提交旧请求；503 时停止重复写操作并保留请求上下文。
 
-> Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 已通过 local Worker HTTP 对照回归：仅当 D1 cause 包含 migration 0007 的固定重叠 marker 时映射为 409 `delegation_conflict`；普通 D1 Batch 审计事件写入失败仍映射为 503 `delegation_unavailable`，且失败 Batch 不留下代理记录。创建请求收到 503 时应停止重复写操作并保留请求上下文；503 仍可能代表真实存储故障。
+> Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 已通过 local Worker HTTP 对照回归：仅当 D1 cause 包含 migration 0007 的固定重叠 marker 时映射为 409 `delegation_conflict`；普通 D1 审计事件触发器写入失败仍映射为 503 `delegation_unavailable`，且授权行与审计事件原子回滚。创建请求收到 503 时应停止重复写操作并保留请求上下文；503 仍可能代表真实存储故障。
 
 同一代理人、权限和 Scope 的未撤销授权不允许时间窗重叠，即使由不同管理者创建也一样；前一授权到期的同一时刻可以开始下一条授权。代理记录及创建/撤销事件不可物理删除或覆盖。
 
