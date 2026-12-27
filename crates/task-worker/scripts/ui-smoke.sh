@@ -330,9 +330,11 @@ statements.push(
   "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES " +
     "(" + notificationFixtureId + ", " + actors[0].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
     "(" + notificationFixtureId + ", " + actors[1].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
-    "(" + notificationFixtureId + ", " + browserMemberActor.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
-  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES (" +
-    browserMemberActor.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + ")",
+    "(" + notificationFixtureId + ", " + browserMemberActor.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
+    "(" + notificationFixtureId + ", " + membershipManager.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
+  "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES " +
+    "(" + browserMemberActor.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + "), " +
+    "(" + membershipManager.id + ", 7, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + ")",
   "INSERT INTO tasks (id, task_no, title, description, team_id, creator_id, assignee_id, source, status, priority, progress, version, created_at, updated_at) VALUES (" +
     notificationFixtureId + ", 'NOTIFICATION-SMOKE-001', '通知浏览器验收任务', '仅用于本地站内通知 E2E。', " +
     notificationFixtureId + ", " + actors[0].id + ", " + actors[1].id + ", 'manager_assigned', 'blocked', 'normal', 25, 1, " +
@@ -347,10 +349,10 @@ const taskLifecycleActor = {
   username: "smoke-task-lifecycle-member",
 };
 statements.push(
-  "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
+  "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, manager_id, auth_version, created_at, updated_at) VALUES (" +
     taskLifecycleActor.id + ", '" + taskLifecycleActor.username + "', '" + taskLifecycleActor.username +
-    "', '任务生命周期浏览器验收成员', 'local-smoke-only-not-a-password-hash', 'active', 0, 0, " +
-    notificationFixtureAt + ", " + notificationFixtureAt + ")",
+    "', '任务生命周期浏览器验收成员', 'local-smoke-only-not-a-password-hash', 'active', 0, " +
+    membershipManager.id + ", 0, " + notificationFixtureAt + ", " + notificationFixtureAt + ")",
   "INSERT INTO team_members (team_id, user_id, status, joined_at, joined_by) VALUES (" +
     notificationFixtureId + ", " + taskLifecycleActor.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
   "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES " +
@@ -2061,7 +2063,7 @@ if [[ "$denied_scope_export_audits" != "0" ]]; then
   exit 1
 fi
 task_lifecycle_member_token="$(cat "$state_dir/smoke-task-lifecycle-member.token")"
-node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$task_lifecycle_member_token" "910000101" "940000008"
+node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$task_lifecycle_member_token" "$browser_membership_manager_token" "910000101" "940000008" "930000005"
 node "$(dirname "$0")/organization-resource-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_membership_manager_token" "930000005"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
 # 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。
