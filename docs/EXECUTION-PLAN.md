@@ -10,9 +10,15 @@
 - M5 管理员、员工、FAQ/事故 Runbook 已完成主要源码/路由/权限/命令静态核对并校准状态，但仍是验收草稿；隔离环境逐角色人工演练、真实员工 UAT 和真实事故演练尚未完成。
 - 本轮员工自主创建任务的 403 已定位为合成浏览器成员缺少 Team Scope `task:create` grant；测试夹具补齐授权后，#52051460796 完整 Worker 验收通过。没有放宽产品 RBAC。当前 main 后续 docs-only 提交不改变该测试证据；CI 成功不解除生产 KDF/真实登录、远程 D1、生产灾备、部署及员工 UAT 授权门禁。
 
+## 当前执行状态（2026-12-27 最新校准）
+- **最新完整 Product Worker：** [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725)，SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747`，完整 success。Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session HTTP 故障注入、组织/账号/权限/统计 D1 专项、fresh migrations/ledger 全部通过；cargo-audit 安装步骤命中缓存跳过，依赖审计实际执行成功。
+- Chromium 已验证管理员、team-manager、team-supervisor、team-leader 四类角色的任务分配旅程，以及进度/阻塞/验收/重开等生命周期操作。成员 Scope 隔离断言只检查本次离队的 Team/Project Scope，并确认其他 Team 的独立有效授权保留。
+- 本轮修复仅涉及测试脚本/CI 触发标记，不修改产品运行时代码或放宽 RBAC。所有证据均来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不等同于人工 UAT 或生产验收。
+- 生产 KDF/真实凭据登录、远程 D1/容量、生产灾备、部署/访问开放、真实员工试用仍受独立授权门禁约束。
+
 ## 当前执行队列（持续推进）
 
-1. **M5 手册可复现性收尾：** 主要任务状态旅程已由 Chromium 覆盖（阻塞/解除阻塞、验收退回/重提、完成/取消重开、409 刷新、通知收件人）；继续补齐团队经理/主管/组长各角色任务分配的正反向浏览器旅程，并逐项核对账号/成员/角色/代理操作。自动化证据、静态源码核对、人工演练三类状态分开记录，不把 CI 绿灯写成人工 UAT 通过。
+1. **M5 手册与人工验收收尾：** 经理/主管/组长任务分配浏览器旅程已由 #52067735725 通过；后续重点转为隔离环境逐角色人工演练，以及账号/成员/角色/代理操作的可复现性与负向路径核对。自动化证据、静态源码核对、人工演练三类状态分开记录，不把 CI 绿灯写成人工 UAT 通过。
 2. **真实统计样本复算准备：** `ANALYTICS-REAL-DATA-RECALCULATION.md` 和严格 CSV 校验器已就绪，Product Core #51981103018 的 9 项校验器单测通过；等待公司批准的匿名化样本及第二位复核人。样本未获批准前不读取或处理生产数据。
 3. **V1 发布门禁证据整理：** 分别整理 BLK-001/013 KDF、BLK-004 真实认证、BLK-005 远程 D1/容量、BLK-031 生产灾备的目标资源、测量方法、回滚/恢复边界和需要的单次授权；不自行启动远程操作。
 4. **全量回归与文档台账：** 产品代码变更按影响范围执行 Rustfmt、Core、Worker、SSR/Chromium、D1、灾备和 migration/ledger；所有新增/修改功能同步记录测试状态。文档变更在集中更新后执行文档静态校验。
@@ -245,3 +251,13 @@
 - Product Worker [#52058006874](https://github.com/yitao2/tasks-manager/actions/runs/52058006874) 对精确 SHA `92e33a022f6c097fcc0c02904dabd9756b9ff19c` 完整 success：49 success、0 failure、1 cache-hit skipped（`Install cargo-audit`；Rust 依赖审计实际 success）。
 - Chromium 新增并通过员工阻塞/解除阻塞、验收退回要求原因、成员修正并重提、管理员再次验收通过、完成任务重开、取消任务重开为待处理且进度清零；通知收件人/已读清理与自主创建不自发通知断言通过。
 - 本轮只修改自动化 smoke 与 CI 触发标记，没有产品运行时代码改动；下一项自动化补强为团队经理/主管/组长各角色的任务分配浏览器旅程。人工逐角色 UAT、真实员工试用和生产授权门禁仍未关闭。
+
+## 2026-12-27 Product Worker 全量验收通过：多层任务分配与 Scope 生命周期断言（#52067735725）
+
+- Product Worker [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725) 对精确 SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747` 完整 success。Job `check` 的所有实际执行步骤均成功；`Install cargo-audit` 因工具缓存命中 skipped，但 Rust 依赖审计步骤实际执行并成功。
+- 通过范围包括核心 Markdown 检查、Rustfmt、正式/隔离 Feature Wasm 构建、Clippy、Worker 原生测试、Rust/npm 依赖审计、Age + Wrangler local D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、Session Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh D1 migrations 与 migration ledger。
+- Chromium 任务生命周期日志明确通过管理员、team-manager、team-supervisor、team-leader 四类角色的任务分配旅程；并通过成员进度、阻塞/解除阻塞、验收退回/重提/通过、完成任务重开、取消任务重开与历史记录检查。
+- 成员恢复后的审计断言按实际 Team/Project Scope 限定：只要求本次离队涉及的 Team `910000201` 与 Project `910000203` 授权/审计事件被撤销或记录，同时验证无关 Team `910000101` 的独立有效角色保留。该修复只调整测试快照范围，没有放宽产品权限或审计行为。
+- 本轮提交涉及测试脚本与 CI 触发标记，不修改产品运行时代码。证据来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不代表人工 UAT、真实认证或生产验收。
+- 仍未执行远程/生产 D1、真实 Workers Free KDF 资源测量与算法审批、生产备份介质/Time Travel/远程恢复、部署、公网/内部访问开放或真实员工 UAT；相关门禁继续关闭。
+

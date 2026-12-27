@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新精确主线自动化基线：Product Worker [#52058006874](https://github.com/yitao2/tasks-manager/actions/runs/52058006874)，SHA `92e33a022f6c097fcc0c02904dabd9756b9ff19c`，49 项成功、0 失败、1 项 `Install cargo-audit` 因工具缓存跳过（Rust 依赖审计实际成功）。此结果仅是本地/隔离/合成数据自动化证据，不代表人工演练或生产环境验收。
+> 最新精确主线自动化基线：Product Worker [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725)，SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747`，完整 success；所有实际执行步骤通过，`Install cargo-audit` 因工具缓存跳过（Rust 依赖审计实际成功）。此结果仅是本地/隔离/合成数据自动化证据，不代表人工演练或生产环境验收。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -24,7 +24,7 @@
 | Session | `browser-logout-smoke.mjs`、`session-cookie-failure-smoke.sh` | 合成 Session 查询/登出/撤销；D1 Session INSERT 与创建审计 INSERT 失败时 503、无 Cookie/残留；默认构建测试路由 404 | 真实密码登录签发的 Session 旅程 |
 | Team/Project | `organization-resource-lifecycle-browser-smoke.mjs` | 管理员创建 Team、团队经理编辑授权资源、Project 创建/归档/恢复、Team 级联归档/恢复、跨 Scope 隔离、成员/角色不复活 | 真实组织数据核对与逐角色人工操作 |
 | 账号/组织管理 | `ui-smoke.sh`、账号/组织 D1 专项 | 账号目录、资料、禁用/启用/归档、成员/角色/代理 API 和 D1 事务边界；页面表单锚点 | 全部管理表单由管理员逐项操作的人工确认 |
-| 任务/协作 | `ui-smoke.sh` 调用的 `browser-logout-smoke.mjs`、`task-lifecycle-browser-smoke.mjs`、`task-collaboration-ui-smoke.mjs`、任务 Domain/Core/Worker 测试 | 浏览器已覆盖管理员分配、员工自主创建、成员进度更新、阻塞/解除阻塞、提交验收、管理员验收通过/退回、成员按原因修正后重提、完成任务带原因重开、取消任务带原因重开并将进度清零、旧版本冲突 409 与显式刷新恢复、协作者/观察者操作；API/D1 覆盖其他状态和权限边界 | 真实团队经理/主管/组长角色的完整任务分配浏览器旅程，以及人工逐角色演练 |
+| 任务/协作 | `ui-smoke.sh` 调用的 `browser-logout-smoke.mjs`、`task-lifecycle-browser-smoke.mjs`、`task-collaboration-ui-smoke.mjs`、任务 Domain/Core/Worker 测试 | 浏览器已覆盖管理员分配、员工自主创建、成员进度更新、阻塞/解除阻塞、提交验收、管理员验收通过/退回、成员按原因修正后重提、完成任务带原因重开、取消任务带原因重开并将进度清零、旧版本冲突 409 与显式刷新恢复、协作者/观察者操作；API/D1 覆盖其他状态和权限边界 | 经理、主管、组长任务分配浏览器旅程已由 #52067735725 覆盖；人工逐角色演练仍未执行 |
 | 通知 | `ui-smoke.sh` 调用的 `browser-logout-smoke.mjs`、`task-lifecycle-browser-smoke.mjs`、合成 TaskEvent/通知 fixture、通知 API/D1 测试 | 浏览器已覆盖任务分配、阻塞、进展、验收申请/退回、重开通知的收件人规则；通知列表/未读数、单条/全部已读、管理员/成员 Session 隔离、跨用户已读幂等和自主创建不自发通知 | 人工多角色操作确认、业务负责人对通知收件人规则的确认 |
 | 统计/导出 | `reports-time-analytics-browser-smoke.mjs` | 个人/Team/Project 报表、窗口/粒度、空 Scope、部分失败、JSON/CSV summary 一致性和浏览器下载 | 获批真实匿名样本复算、业务负责人确认指标含义 |
 | 备份恢复 | `test-backup-d1-wrangler-age.sh`、`test-restore-d1-wrangler-local.sh` | 真实 Age、本地 Wrangler D1 独立恢复、SQLite 完整性/外键、关系快照和业务不变量 | 生产 Time Travel、异地介质、远程恢复、RPO/RTO |
@@ -69,7 +69,7 @@
 | M5-ORG-006 | SYS-ADMIN | 禁用、启用、归档账号 | 禁用撤销 Session；归档前调整直属下级；归档原子撤销成员/角色/代理；最后系统管理员受保护；归档不可逆 | `ui-smoke.sh`、账号归档 Chromium/D1 测试 | 待执行 |
 | M5-ORG-007 | SYS-ADMIN / TEAM-MANAGER | 归档/恢复 Project 和 Team | Team 归档级联 Project；恢复 Team 不恢复 Project；恢复资源不复活旧成员/角色/代理 | `organization-resource-lifecycle-browser-smoke.mjs` | 待执行 |
 | M5-TASK-001 | MEMBER-A | 在 /my-tasks 自主创建任务 | 创建成功后列表/详情可见；默认无需验收；不可指定越权负责人或 Scope | `browser-logout-smoke.mjs` + `ui-smoke.sh` | 待执行 |
-| M5-TASK-002 | TEAM-LEADER / TEAM-MANAGER | 分配任务给直属成员 | 负责人、Team/Project Scope、验收要求和通知收件人正确 | 管理员分配 UI：`browser-logout-smoke.mjs`；Task API/Domain/D1 测试 | 待执行 |
+| M5-TASK-002 | TEAM-MANAGER / TEAM-SUPERVISOR / TEAM-LEADER | 在同一有效 Team Scope 内分配任务给有效成员（可非直属汇报下级） | 负责人、Team/Project Scope、`requires_review=true` 和 `task_assigned` 通知收件人正确；无 `task:assign` 权限或非有效成员必须拒绝 | `task-lifecycle-browser-smoke.mjs`：管理员、经理、主管、组长四类角色正向旅程；Task API/Domain/D1 测试覆盖成员与 Scope 约束 | 自动化通过；隔离人工逐角色演练待执行 |
 | M5-TASK-003 | MEMBER-A | 更新进度、工作内容、阻塞原因和下一步计划 | 0–100；todo 进度为 0、done 为 100；进展、事件和任务版本原子一致 | 成员进度 UI：`browser-logout-smoke.mjs`；Task API/Domain/D1 测试 | 待执行 |
 | M5-TASK-004 | MEMBER-A / 管理者 | 执行 todo→in_progress→blocked→in_progress→review→done，并演练验收退回/重提 | 状态机合法；要求验收的任务必须 review；退回必须填写原因，成员重提后可再次通过 | `browser-logout-smoke.mjs` 覆盖阻塞/解除阻塞；`task-lifecycle-browser-smoke.mjs` 覆盖验收退回/重提/通过 | 待执行 |
 | M5-TASK-005 | 任务负责人 / 管理者 | 完成/取消后带原因 reopen；并发提交旧版本 | 只有具备 reopen 权限者可带原因重开；取消任务重开为 todo 时进度清零；旧 expected_version 返回 409，刷新后可按新版本操作 | `browser-logout-smoke.mjs`、`task-lifecycle-browser-smoke.mjs` 覆盖完成/取消重开与进度清零；旧版本冲突 409 和显式刷新恢复 | 待执行 |
@@ -108,9 +108,9 @@ M5 阶段 A 退出条件：
 
 截至 2026-12-27：
 
-- 自动化：Product Worker [#52058006874](https://github.com/yitao2/tasks-manager/actions/runs/52058006874) 对 SHA `92e33a022f6c097fcc0c02904dabd9756b9ff19c` 全量成功（49 success、0 failure、1 cache-hit skipped（`Install cargo-audit`；Rust 依赖审计实际 success））。任务浏览器旅程新增阻塞/解除阻塞、验收退回/重提、取消重开进度清零和通知收件人/已读清理；矩阵第 2 节按实际自动化范围更新。
+- 自动化：Product Worker [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725) 对 SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747` 全量成功。经理/主管/组长任务分配浏览器正向旅程、成员生命周期 Scope 隔离断言、SSR/Chromium、Session 故障注入和全部 D1/migration 专项通过。
 - 文档：管理员/员工/FAQ/内部试用计划的主要页面、API、权限、错误码、版本冲突刷新规则和命令参数已做源码静态核对；本文件将剩余人工工作拆为具体用例。
-- 人工：所有可在本地/隔离环境执行的人工用例仍为待执行；真实员工试用、获批真实样本双人复算和生产事故/灾备演练为授权阻塞。CI 的合成 Session/自动化浏览器操作不等同于人工演练。
+- 人工：所有可在本地/隔离环境执行的人工用例仍为待执行，包括 M5-TASK-002 四类管理角色逐一人工操作；真实员工试用、获批真实样本双人复算和生产事故/灾备演练为授权阻塞。CI 的合成 Session/自动化浏览器操作不等同于人工演练。
 - 真实业务数据：等待获批匿名样本和第二复核人；不读取生产数据，不将合成 fixture 作为真实样本。
 
 
@@ -128,3 +128,13 @@ M5 阶段 A 退出条件：
 - `browser-logout-smoke.mjs` 新增员工 `in_progress → blocked → in_progress`、阻塞事件、创建者 `task_blocked` 通知、管理员取消任务并带原因重开为 `todo`、进度清零和两条独立 `task.reopened` 历史断言。
 - `task-lifecycle-browser-smoke.mjs` 新增验收退回（要求原因）、成员重新提交、管理员再次通过，以及取消任务重开通知收件人核对；清理新增未读通知后再验证自主创建者不收到自己的创建通知。
 - 本轮仅修改浏览器验收脚本和 CI 触发标记，没有修改产品运行时代码或放宽 RBAC。自动化通过不代表人工 UAT 通过；团队经理/主管/组长角色各自的任务分配浏览器旅程仍待补齐。
+
+## 2026-12-27 Product Worker 全量验收通过：多层任务分配与 Scope 生命周期断言（#52067735725）
+
+- Product Worker [#52067735725](https://github.com/yitao2/tasks-manager/actions/runs/52067735725) 对精确 SHA `e06b1d2562e2ea651b1f62813fff38f36d8a6747` 完整 success。Job `check` 的所有实际执行步骤均成功；`Install cargo-audit` 因工具缓存命中 skipped，但 Rust 依赖审计步骤实际执行并成功。
+- 通过范围包括核心 Markdown 检查、Rustfmt、正式/隔离 Feature Wasm 构建、Clippy、Worker 原生测试、Rust/npm 依赖审计、Age + Wrangler local D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、Session Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh D1 migrations 与 migration ledger。
+- Chromium 任务生命周期日志明确通过管理员、team-manager、team-supervisor、team-leader 四类角色的任务分配旅程；并通过成员进度、阻塞/解除阻塞、验收退回/重提/通过、完成任务重开、取消任务重开与历史记录检查。
+- 成员恢复后的审计断言按实际 Team/Project Scope 限定：只要求本次离队涉及的 Team `910000201` 与 Project `910000203` 授权/审计事件被撤销或记录，同时验证无关 Team `910000101` 的独立有效角色保留。该修复只调整测试快照范围，没有放宽产品权限或审计行为。
+- 本轮提交涉及测试脚本与 CI 触发标记，不修改产品运行时代码。证据来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不代表人工 UAT、真实认证或生产验收。
+- 仍未执行远程/生产 D1、真实 Workers Free KDF 资源测量与算法审批、生产备份介质/Time Travel/远程恢复、部署、公网/内部访问开放或真实员工 UAT；相关门禁继续关闭。
+
