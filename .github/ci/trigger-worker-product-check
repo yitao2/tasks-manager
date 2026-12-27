@@ -324,3 +324,6 @@ source: this-main-commit
 
 2026-12-27 task-lifecycle-fixture-isolation: rerun the complete Worker/Chromium smoke after separating task lifecycle actor from the work-log fixture user; verify task lifecycle, notifications and personal work-log isolation
 source: this-main-commit
+
+2026-12-27 browser-work-log-fixture-isolation: rerun complete Worker product check after replacing total-count assumption with exact fixture ownership assertion; validate task lifecycle and notification UI journey on this main SHA
+source: this-main-commit
