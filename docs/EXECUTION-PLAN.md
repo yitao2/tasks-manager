@@ -167,3 +167,13 @@
 - 状态机与文档核对：`todo -> in_progress/cancelled`；`in_progress -> blocked/review/done/cancelled`（review/done 受任务验收策略约束）；`blocked -> in_progress/cancelled`；`review -> done/in_progress`（退回需原因）；`done -> in_progress`、`cancelled -> todo`（均需 reopen 权限和原因）。已完成任务进度必须为 100%；取消任务重新打开为待处理时进度清零。
 - 员工手册补充任务角色权限、状态原因要求、HTTP 错误处理和版本冲突处理：`401 unauthenticated`、`403 permission_denied`、`404 task_not_found`、`409 task_conflict`、`400 invalid_task_transition`、`503 task_service_unavailable`。
 - **验收状态：源码静态核对/文档修订完成；本轮未运行新增自动化测试，也未执行浏览器人工演练。** 既有 Product Worker #52020847689 的成功结果未覆盖本轮文档变更；真实员工 UAT 仍受生产 KDF、部署和内部访问授权门禁限制。后续需在隔离 UAT 中逐角色演练创建、负责人分配、进度更新、阻塞、验收通过/退回、冲突刷新、通知与统计。
+
+
+## 2026-12-27 M5 管理员账号、成员关系与 RBAC 权限核对
+
+- 已对照 `account_creation_api.rs`、`identity-application/account_creation.rs`、`organization_api.rs`、`membership_management.rs`、`role_management.rs`、`role_repository.rs`、`manager_management.rs`、`app.rs` 和管理员 UI，核对账号创建、汇报关系调整、Team/Project 成员变更、角色授予/撤销与代理授权入口。
+- 确认 Team/Project 成员关系与 RBAC 角色是独立事实：Team 成员操作要求 Team Scope `team:manage_members`；Project 成员操作要求 Project Scope `project:manage_members`，且 Project 成员必须先是所属 Team 的有效成员；加入资源不会自动授予角色。
+- 确认 Team 角色授予层级：team_manager → team_supervisor → team_leader → team_member；管理者必须持有对应 Team Scope 的直接角色授予权限，并且目标用户是操作者直属下级。系统管理员可授予/撤销允许列表中的团队角色；team_manager 角色与 project_leader 角色只能由系统管理员授予。Project Scope 的 project_member 由持有 project:manage_members 的管理者管理。
+- 确认直属上级后续调整仅由全局 `user:change_manager` 授权的系统管理员执行；每次实际变更需要 1–500 字节非空原因，服务端防止自指/汇报环并校验旧关系，冲突返回 409 `manager_relation_conflict`。团队经理、主管和组长不能自行修改 manager_id。
+- 管理员手册已补充成员关系/角色分离、逐级授予规则、项目角色边界、汇报关系调整权限与错误码说明。
+- **验收状态：源码静态核对/文档修订完成；本轮未运行新增自动化测试，也未执行浏览器人工演练。** 现有组织资源 Chromium 验收不覆盖本轮新增的账号目录成员/角色/汇报关系人工演练；真实账号创建仍受 KDF Gate 限制。后续需在隔离 UAT 逐级演练经理/主管/组长账号创建、成员加入/移除、角色授予/撤销、汇报关系变更与代理创建/撤销。

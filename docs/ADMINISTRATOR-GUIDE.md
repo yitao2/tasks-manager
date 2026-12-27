@@ -12,7 +12,7 @@
 
 - **系统管理员**：负责全公司账号目录、全局账号资料、账号禁用/启用、系统只读状态、审计和运维说明。
 - **团队管理者**：在被授予的 Team Scope 内管理团队成员、任务和授权范围；经理、主管、组长只能按既定逐级授权规则管理直属下一层级。
-- **项目管理者**：在被授予的 Project Scope 内管理项目成员和项目任务，不因此获得团队级或全局账号管理权。
+- **项目管理者**：在被授予的 Project Scope 内管理项目成员，并按该 Scope 的权限处理项目任务验收/重新打开；项目验收权限不自动授予任务字段编辑或负责人改派权限，也不因此获得团队级或全局账号管理权。
 - **代理人**：只在指定 Scope、权限白名单和有效时间内代行权限；代理不改变直属上级、永久角色或成员关系，不得转授。
 
 不要因某人是直属上级就推断其自动拥有团队/项目权限；不要通过客户端请求体传入的 user ID、role 或 scope 推断授权成功。
@@ -61,6 +61,8 @@
 2. 选择授权团队；界面只展示当前操作者可授予的直属下一层角色。
 3. 填写用户名、显示名称和可选邮箱；直属上级由服务端固定为当前操作者，团队管理者不能指定其他 manager_id。
 4. 服务端会重新校验操作者 active 状态、当前团队成员关系、`user:create:direct_report` 与对应 `role:assign` 权限、目标团队和下一层角色。前端隐藏选项不能代替服务端授权。
+
+**汇报关系后续调整：** 账号创建后的直属上级调整仅允许持有全局 `user:change_manager` 权限的系统管理员通过管理界面执行（API：`PATCH /api/users/{user_id}/manager`）。每次实际变更必须填写 1–500 字节的非空原因；服务端检查用户和新上级存在、禁止自指及汇报环，并在写入时再次校验旧关系，冲突时返回 409 `manager_relation_conflict`。团队经理、主管和组长不能自行修改直属上级，也不能通过创建账号接口把直属上级指定为其他人。
 
 **当前安全限制：** 账号创建需要生产 KDF 签发一次性初始凭据。当前 `WorkerKdfGate` 保持 fail closed，管理员和团队管理者的创建请求均会返回 HTTP 503 `password_kdf_unavailable`；请求不会创建账号/成员/角色/审计半成品，也不会返回初始密码或 Session Cookie。该状态不是普通表单错误，不要反复盲目提交、手工写 D1、使用固定密码或绕过 KDF Gate。首个系统管理员只能通过受控 `/setup` bootstrap 流程创建；普通账号创建接口不接受 `system_admin` 角色。
 
@@ -140,19 +142,38 @@ BLK-035 已按方案 A 冻结，账号终态归档 API/UI 已接入：
 **提交与冲突处理：** 修改、归档和恢复请求必须携带页面读取时的 `expected_version`。服务端返回 409 `resource_state_conflict` 时，重新读取资源及当前版本，核对其他管理者的变更后再操作；不要重复提交旧版本。常见错误：400 `invalid_resource_input` / `invalid_team_id` / `invalid_project_id` 表示输入或路径无效；401 `unauthenticated` 表示当前 Session 不可用；403 `permission_denied` 表示缺少对应 Scope 权限；404 `resource_not_found` 表示资源不存在或不在可见范围；409 `resource_state_conflict` 表示版本/状态冲突；503 `organization_resource_unavailable` 表示存储或授权依赖不可用，应停止重复写操作并检查脱敏日志。
 
 上述矩阵已对照 `crates/identity-application/src/organization_resource_lifecycle.rs` 的 `create_team`、`update_team`、`archive_team`、`restore_team`、`create_project`、`update_project`、`archive_project`、`restore_project` 实现，以及 Worker API 的错误码映射；本次为源码审查，尚非生产人工操作演练。
-## 4. 角色与代理授权
+## 4. 角色、成员关系与代理授权
+
+### 4.1 成员关系与角色授权分开管理
+
+加入 Team/Project 只建立成员关系，不会自动授予对应管理角色；授予角色也不能替代成员关系。两者必须分别检查并分别操作。
+
+| 操作 | 必需权限 | 关键约束 |
+|---|---|---|
+| 添加/移除 Team 成员 | 目标 Team Scope `team:manage_members` | 移出 Team 会同步终止其 Project 成员关系及相关 Team/Project Scope 授权、代理；重新加入不恢复旧 Project 成员关系或角色。 |
+| 添加/移除 Project 成员 | 目标 Project Scope `project:manage_members` | 添加时目标用户必须已是所属 Team 的有效成员；移出 Project 会终止该 Project Scope 的角色与代理。 |
+| 授予/撤销 Team 角色 | 对应 Team Scope 的 `role:assign:*` 权限 | 角色目标必须是有效成员；团队角色按逐级管理权限授予。 |
+| 授予/撤销 Project 成员角色 | 目标 Project Scope `project:manage_members` | 只能管理该 Project 的成员角色；`project_leader` 仅由系统管理员授予。 |
+
+### 4.2 团队角色逐级授予
 
 角色授予应遵循逐级链：
 
 | 当前角色 | 可授予的下一层团队角色 |
 |---|---|
-| team_manager | team_supervisor |
-| team_supervisor | team_leader |
-| team_leader | member |
+| `team_manager` | `team_supervisor` |
+| `team_supervisor` | `team_leader` |
+| `team_leader` | `team_member` |
 
-角色授予必须同时校验 Scope、授权者当前持有的直接权限、目标成员关系与层级规则。经理不能跳级创建组长/成员，也不能把团队权限授予项目之外或其他团队的用户。
+系统管理员可以在有效成员关系和目标 Scope 约束下授予/撤销团队角色；团队管理者只能在自己有效的 Team Scope 内，凭对应的直接 `role:assign:team_supervisor`、`role:assign:team_leader` 或 `role:assign:team_member` 权限，为自己的直属下一层级授予相应角色。不能跳级、不能跨 Team、不能将 `team_manager` 授予他人；`project_leader` 仅系统管理员可授予。代理取得的权限不等同于直接授予角色，不能用于绕过角色授予规则。
+
+角色变更接口为 `POST /api/roles/grant` 和 `POST /api/roles/revoke`。常见错误：400 `invalid_role_request` / `invalid_scope` 表示角色或 Scope 输入不支持；401 `unauthenticated` 表示 Session 不可用；403 `permission_denied` 表示缺少对应角色授予权限或目标不在允许范围；409 `role_assignment_conflict` 表示成员/角色状态已变化；503 `authorization_unavailable` 表示授权或存储依赖不可用。
 
 代理授权至少核对：被代理人、代理人、资源 Scope、可代理权限、开始时间、到期时间和撤销状态。代理权限不能超过被代理人当前直接持有且允许委派的权限；不能代理 system_admin，不能跨 Scope、二次转授。被代理人失去直接权限、成员关系失效、授权到期或被撤销时，代理应立即失效。
+
+### 4.3 汇报关系与代理授权边界
+
+直属上级调整不是团队角色管理的一部分。仅持有全局 `user:change_manager` 的系统管理员可以调整；必须提供非空原因（最多 500 字节），并由服务端验证新旧关系、防止汇报环。团队管理者不能自行调整组织汇报链。代理授权仍只允许在指定 Scope、权限白名单和有效时间内代行权限；不能代理 `system_admin`、不能跨 Scope、不能二次转授。被代理人失去直接权限、成员关系失效、授权到期或被撤销时，代理应立即失效。
 
 ## 5. 任务管理与验收
 
