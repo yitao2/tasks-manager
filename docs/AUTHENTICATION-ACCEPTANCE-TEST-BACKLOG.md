@@ -498,3 +498,10 @@
 - 新增 Worker HTTP 对照：D1 overlap marker 必须 409；普通 D1 Batch 中代理事件写入失败必须 503，且 Batch 回滚后不存在代理记录。
 - 该对照直接验证锁定的 worker 0.8.7 D1 cause 载荷及错误分类，不以 SQLite trigger 错误文本单测代替运行时证据。
 - 测试仅使用 Wrangler local、合成 Session 和临时 D1 trigger；不访问远程 D1，不绕过真实 KDF。
+
+
+## 2026-12-27 Worker #775 失败项登记
+
+- #775 在账号禁用后的 D1 快照断言失败，原因是新增测试把通知 smoke 的额外 Team membership 纳入计数，并且有效角色统计未过滤用户 active 状态。
+- 已将 membership/role 计数限制在账号生命周期专用 Team/Project Scope，并将 active user 条件纳入角色有效性判断；禁用/启用预期分别为有效角色 0/2、有效代理 0/4、专用成员关系 2、未撤销代理记录 4。
+- #775 不得标记通过；修正后的后续 Worker Run 通过后，才能关闭此项。

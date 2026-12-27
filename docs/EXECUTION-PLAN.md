@@ -458,3 +458,11 @@
 - 503 场景还检查 D1 Batch 回滚，不允许留下权限代理记录。测试用目标账号重新启用后签发的合成 Session，不走真实密码登录，也不改变 `WorkerKdfGate`。
 - 请求窗口预留 60 秒启动裕量，避免 HTTP 调用因时间推进而误触发 starts_at 校验。
 - 该项用于确认 worker 0.8.7 `D1Error::cause()` 在 Wrangler local Worker Runtime 中的真实载荷；本轮 Worker workflow 通过前保持待验收。
+
+
+## 2026-12-27 Worker #775 账号生命周期 smoke 失败分析与修正
+
+- Product Worker #775 在 `ui-smoke.sh` 的禁用后快照断言失败；HTTP 禁用、Session 撤销和账号状态均符合预期，失败发生在新加的测试快照口径。
+- 首版快照把该用户在既有通知测试 Team 中的成员关系也计入，实际 active membership 为 3，而测试错误地期望只统计新建生命周期 Scope 的 2 条；首版 Scope role 子查询也未把账号 active 状态纳入过滤，因而把仍保留但在 disabled 状态下不可生效的角色误计为有效角色。
+- 已修正为仅统计专用 Team/Project ID，并在有效 Scope role 子查询中连接 `users.status='active'`；启用后使用同一口径验证原角色/代理恢复。不是产品行为缺陷，不应删除既有通知测试成员关系。
+- 修正后的完整 Worker 回归由后续 Run 执行；在成功前仍保持待验收。
