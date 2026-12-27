@@ -45,8 +45,7 @@ struct DelegationRow {
 }
 
 // D1 migration 0007 的稳定业务错误标记；其他约束/存储错误必须继续按不可用处理。
-const DELEGATION_OVERLAP_ERROR_MARKER: &str =
-    "delegation time window overlaps an existing grant";
+const DELEGATION_OVERLAP_ERROR_MARKER: &str = "delegation time window overlaps an existing grant";
 
 fn is_delegation_overlap_cause(cause: &str) -> bool {
     cause.contains(DELEGATION_OVERLAP_ERROR_MARKER)
@@ -252,7 +251,6 @@ impl DelegationRepository for D1DelegationRepository<'_> {
             .collect()
     }
 }
-
 
 #[cfg(test)]
 mod tests {
