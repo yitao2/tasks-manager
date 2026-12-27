@@ -2,12 +2,12 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- 最新 Product Worker [#52035767531](https://github.com/yitao2/tasks-manager/actions/runs/52035767531) 对 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success：49 项成功、0 失败、1 项 cargo-audit 安装因缓存跳过，实际依赖审计成功。文档静态检查为 40 份核心文档、62 个本地 Markdown 链接、全部 code fence 闭合。
+- 最新 Product Worker [#52042966945](https://github.com/yitao2/tasks-manager/actions/runs/52042966945) 对精确 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，实际 Rust 依赖审计成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 均通过。
 - 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
 - Session HTTP 故障注入再次通过：Session INSERT 与 `session.created` audit INSERT 两种失败均返回 503，未留下 Session/审计残留或未持久化 Token Cookie；默认构建测试路由返回 404。
 - BLK-016 统计时区/窗口、19 项 Scope 指标和 SQL 自动化验收已关闭；剩余真实匿名业务样本双人复算与远程 D1 容量另行跟踪。
 - M5 管理员、员工、FAQ/事故 Runbook 已完成主要源码/路由/权限/命令静态核对并校准状态，但仍是验收草稿；隔离环境逐角色人工演练、真实员工 UAT 和真实事故演练尚未完成。
-- 当前产品源码自 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 起未再修改；SHA `08b0a18...` 之后的后续提交仅用于验收台账更新。CI 成功不解除生产 KDF/真实登录、远程 D1、生产灾备、部署及员工 UAT 授权门禁。
+- 当前生产业务运行时代码自 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 起未再修改；其后为测试夹具/断言与验收文档调整。本轮三个 smoke fixture 修正均已由 #52042966945 全量复验通过。CI 成功不解除生产 KDF/真实登录、远程 D1、生产灾备、部署及员工 UAT 授权门禁。
 
 ## 当前执行队列（持续推进）
 
@@ -201,3 +201,12 @@
 - Step 28 `Test isolated Worker HTTP Session Cookie cleanup after D1 Batch failures` 成功；默认 Worker SSR smoke 中测试路由 404 断言通过。隔离 Worker 使用 local D1 trigger 分别制造 Session INSERT 与 `session.created` audit INSERT 失败，两种场景均通过 HTTP 503、无 Session 行、无 Session 创建审计残留、Set-Cookie 不含未持久化 Token 的断言。
 - 该项关闭范围为生产 `start_and_persist_session()` helper 在隔离 Worker Runtime HTTP 中的 D1 Batch 失败 Cookie 清理路径。测试没有调用正式登录路由，没有修改或绕过 `WorkerKdfGate`，不证明真实密码登录可用，也不解除 Workers Free KDF CPU/内存/并发测量与算法审批。
 - 当前 `main` HEAD 为上述 SHA；该轮没有执行远程 D1、Remote Dev、生产迁移、部署、公网开放或真实员工操作。
+
+
+## 2026-12-27 Product Worker 全量复验通过（#52042966945）
+
+- Product Worker [#52042966945](https://github.com/yitao2/tasks-manager/actions/runs/52042966945) 对精确 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39` 完整 success：49 项成功、0 失败、1 项跳过（`Install cargo-audit` 命中缓存；Rust 依赖审计步骤实际执行并成功）。
+- 通过项包括：核心 Markdown 静态检查、Rustfmt、正式与隔离 Feature Wasm 构建、Clippy、Worker 原生测试、Rust/npm 依赖审计、真实 Age + Wrangler local D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
+- 本轮处理的是自动化测试夹具问题，不是放宽产品权限：本人进展页断言改为按合成作者记录隔离；任务生命周期夹具先建立 Team 成员关系再授予 Team Scope 角色；员工自主创建任务的浏览器身份补齐对应 Team 的 `team_member` Scope 角色。服务端原有成员关系与 RBAC 检查保持不变。
+- 上述测试修复均在 `main`，本轮没有修改生产业务运行时代码。自动化结果仍来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不代表人工 UAT 或生产环境验收。
+- 未执行 Remote Dev、远程/生产 D1、生产备份恢复、Worker 部署、公网开放、真实账号数据操作或真实员工 UAT；KDF、真实认证、远程容量和生产灾备门禁继续保持关闭。

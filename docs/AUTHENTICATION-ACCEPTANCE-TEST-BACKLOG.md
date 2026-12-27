@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-27
-> 状态：Product Worker #52035767531 对精确 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success；Session Cookie 隔离 Worker HTTP D1 Batch 故障注入已通过并关闭。真实 KDF/登录、远程 D1、生产灾备和部署门禁仍保持关闭。Product Core #51978741263、#51979925456、#51981103018 success；匿名统计样本校验器 9 项单测通过，真实匿名业务样本仍未提供。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。
+> 状态：Product Worker [#52042966945](https://github.com/yitao2/tasks-manager/actions/runs/52042966945) 对精确 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39` 完整 success（49 success、0 failure、1 cache-hit skipped；依赖审计实际成功）；Session Cookie 隔离 Worker HTTP D1 Batch 故障注入已通过并关闭。真实 KDF/登录、远程 D1、生产灾备和部署门禁仍保持关闭。Product Core #51978741263、#51979925456、#51981103018 success；匿名统计样本校验器 9 项单测通过，真实匿名业务样本仍未提供。PBKDF2 Web Crypto 固定参考向量由 #51969081825 逐字节比较通过；不代表 Workers Free CPU/内存/并发测量或算法审批，生产密码 KDF 仍由 `WorkerKdfGate` fail closed。
 > 主线：`main`
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -435,3 +435,12 @@
 - Step 28 `Test isolated Worker HTTP Session Cookie cleanup after D1 Batch failures` 成功；默认 Worker SSR smoke 中测试路由 404 断言通过。隔离 Worker 使用 local D1 trigger 分别制造 Session INSERT 与 `session.created` audit INSERT 失败，两种场景均通过 HTTP 503、无 Session 行、无 Session 创建审计残留、Set-Cookie 不含未持久化 Token 的断言。
 - 该项关闭范围为生产 `start_and_persist_session()` helper 在隔离 Worker Runtime HTTP 中的 D1 Batch 失败 Cookie 清理路径。测试没有调用正式登录路由，没有修改或绕过 `WorkerKdfGate`，不证明真实密码登录可用，也不解除 Workers Free KDF CPU/内存/并发测量与算法审批。
 - 当前 `main` HEAD 为上述 SHA；该轮没有执行远程 D1、Remote Dev、生产迁移、部署、公网开放或真实员工操作。
+
+
+## 2026-12-27 Product Worker 全量复验通过（#52042966945）
+
+- Product Worker [#52042966945](https://github.com/yitao2/tasks-manager/actions/runs/52042966945) 对精确 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39` 完整 success：49 项成功、0 失败、1 项跳过（`Install cargo-audit` 命中缓存；Rust 依赖审计步骤实际执行并成功）。
+- 通过项包括：核心 Markdown 静态检查、Rustfmt、正式与隔离 Feature Wasm 构建、Clippy、Worker 原生测试、Rust/npm 依赖审计、真实 Age + Wrangler local D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
+- 本轮处理的是自动化测试夹具问题，不是放宽产品权限：本人进展页断言改为按合成作者记录隔离；任务生命周期夹具先建立 Team 成员关系再授予 Team Scope 角色；员工自主创建任务的浏览器身份补齐对应 Team 的 `team_member` Scope 角色。服务端原有成员关系与 RBAC 检查保持不变。
+- 上述测试修复均在 `main`，本轮没有修改生产业务运行时代码。自动化结果仍来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不代表人工 UAT 或生产环境验收。
+- 未执行 Remote Dev、远程/生产 D1、生产备份恢复、Worker 部署、公网开放、真实账号数据操作或真实员工 UAT；KDF、真实认证、远程容量和生产灾备门禁继续保持关闭。
