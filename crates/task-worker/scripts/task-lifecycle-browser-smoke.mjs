@@ -202,6 +202,9 @@ try {
   assert.ok(await taskNotificationLinks.count() >= 2, "任务分配和重新打开必须各产生一条负责人通知");
   const unreadLabel = memberPage.locator("#notification-unread-count");
   await unreadLabel.waitFor({ state: "visible" });
+  await memberPage.waitForFunction(
+    () => /\\d+/.test(document.querySelector("#notification-unread-count")?.textContent ?? ""),
+  );
   const unreadBeforeText = await unreadLabel.innerText();
   const unreadBefore = Number(unreadBeforeText.match(/\d+/)?.[0]);
   assert.ok(Number.isSafeInteger(unreadBefore) && unreadBefore >= 2, "负责人至少应有两条未读任务通知");
