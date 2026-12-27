@@ -1128,8 +1128,7 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 ## 2026-12-27 最新主线状态与新增回归待验收
 
 - Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 对产品运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 均完整 success；Core 的 162 项组织/RBAC/审计 D1 测试、9 项匿名统计样本校验器测试及统计窗口解析器边界测试通过；Worker 的 49 success、0 failure、1 cache-hit skipped（Rust 依赖审计实际执行成功），Wasm/Clippy、SSR/Chromium、Session 故障注入、D1 专项和本地备份恢复通过。
-- 后续 `main` 新增两项回归脚本：代理授权重叠时间窗（跨委派人拒绝、相邻半开区间允许）和代理人尝试撤销授予自己的授权（403 拒绝且权限保持）。**两项尚未由新的 Product Worker Run 执行，不能标记为通过。**
-- 当前最新 CI 触发标记提交为 `73da8c68958f23c1168db47cdcfac3fbe9ec3a12`；截至本记录核对时，GitHub Actions 尚无对应新 Worker Run。等待可用的 workflow_dispatch/受支持触发后集中验收。
+- `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 新增的代理授权重叠时间窗回归（跨委派人拒绝、相邻半开区间允许）和代理人尝试撤销授予自己的授权（403 拒绝且权限保持）已由 Product Worker #52116003141 完整验收通过。该 run 也通过 Chromium smoke、Rust fmt/Wasm/Clippy/native tests、全量本地 D1 migrations 与 ledger 校验。
 - 新发现的错误契约问题：D1 overlap trigger 的 ABORT 目前会被 `create_delegation_atomic` 统一映射为 503 `delegation_unavailable`，而预期冲突语义为 409 `delegation_conflict`。数据库仍拒绝重复授权，不构成越权放行；需保留并发保护，修复错误分类并补充 API 断言。
 - M5 手册的代理授权入口、API 字段、权限白名单、时间区间、撤销权限和稳定错误码已补充；M5-ORG-008 人工操作仍待隔离环境逐项演练。
 - BLK-001/013（Workers Free KDF 真实资源测量及算法审批）、BLK-004（真实凭据认证成功闭环）、BLK-005（远程 D1 容量与操作授权）、BLK-031（生产 Time Travel/异地备份/恢复及 RPO/RTO）均保持开放。本轮没有执行 Remote Dev、远程/生产 D1、生产迁移、Worker 部署、公网开放或真实账号数据操作。

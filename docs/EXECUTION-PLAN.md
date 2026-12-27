@@ -21,8 +21,9 @@
 
 - 在 `crates/task-worker/scripts/test-organization-resource-lifecycle.py` 新增 D1 migration 回归：同一代理人、权限和 Team Scope 下，即使由不同管理者创建，重叠有效时间窗也必须拒绝；前一授权到期时刻开始的相邻半开区间必须允许。
 - 在 `crates/task-worker/scripts/browser-logout-smoke.mjs` 新增真实隔离 Session 负向旅程：代理人尝试撤销授予自己的授权必须得到 403 `delegation_revoke_denied`，且拒绝后代理权限仍有效；随后由委派人正常撤销并验证权限立即消失。
-- 已用独立 SQLite 最小触发器复现验证 overlap 拒绝与相邻区间接受；这不是完整迁移脚本执行证据。新增浏览器断言也尚未由 Worker 运行。
-- **状态：两项新增回归均待 Product Worker 对当前提交执行完整迁移与 Chromium smoke。** 在 Worker 通过前，不关闭代理重叠唯一性及越权撤销验收项。
+- 已用独立 SQLite 最小触发器复现验证 overlap 拒绝与相邻区间接受；Product Worker #52116003141（SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12`）随后完整通过，包含 D1 migration 回归、浏览器 smoke、Rust fmt/Wasm/Clippy/native tests 和全量本地 D1 migrations/ledger。
+- 新增代理人越权撤销 403 负向旅程所在 Chromium smoke 已随同一 Worker run 通过；拒绝后代理权限仍有效，随后由委派人正常撤销。
+- **状态：两项新增自动化回归均已通过 CI；M5-ORG-008 隔离环境人工操作仍待逐项演练，不得把自动化通过等同人工验收。**
 
 ## 2026-12-27 代理授权冲突错误码映射问题（待修复）
 
