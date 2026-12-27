@@ -1,0 +1,96 @@
+diff --git a/crates/task-worker/src/analytics_api.rs b/crates/task-worker/src/analytics_api.rs
+--- a/crates/task-worker/src/analytics_api.rs
++++ b/crates/task-worker/src/analytics_api.rs
+@@ -1992,4 +1992,92 @@
+ mod analytics_tests {
+     use super::*;
+ 
++    #[test]
++    fn personal_window_defaults_to_thirty_days_and_accepts_shortcuts() {
++        let now = 1_798_128_000_000_i64;
++        let default_query = PersonalTemporalAnalyticsQuery::default();
++        let default_window =
++            resolve_personal_temporal_window(&default_query, now).expect("default window");
++
++        assert_eq!(default_window.start_date.to_iso_string(), "2026-11-26");
++        assert_eq!(default_window.end_date.to_iso_string(), "2026-12-25");
++        assert_eq!(default_window.span_days, 30);
++
++        for days in [7, 30, 90] {
++            let query = PersonalTemporalAnalyticsQuery {
++                days: Some(days),
++                ..PersonalTemporalAnalyticsQuery::default()
++            };
++            let window =
++                resolve_personal_temporal_window(&query, now).expect("supported shortcut");
++            assert_eq!(window.span_days, days);
++            assert_eq!(window.end_date, default_window.end_date);
++        }
++    }
++
++    #[test]
++    fn personal_window_accepts_365_custom_days_and_rejects_366() {
++        let max_query = PersonalTemporalAnalyticsQuery {
++            start_date: Some("2025-12-26".to_owned()),
++            end_date: Some("2026-12-25".to_owned()),
++            ..PersonalTemporalAnalyticsQuery::default()
++        };
++        let max_window =
++            resolve_personal_temporal_window(&max_query, 1_798_128_000_000_i64)
++                .expect("365-day custom range");
++        assert_eq!(max_window.span_days, 365);
++
++        let oversized_query = PersonalTemporalAnalyticsQuery {
++            start_date: Some("2025-12-25".to_owned()),
++            end_date: Some("2026-12-25".to_owned()),
++            ..PersonalTemporalAnalyticsQuery::default()
++        };
++        assert_eq!(
++            resolve_personal_temporal_window(&oversized_query, 1_798_128_000_000_i64),
++            Err(AnalyticsWindowError::WindowTooLarge)
++        );
++    }
++
++    #[test]
++    fn personal_window_rejects_partial_mixed_and_unsupported_parameters() {
++        let partial_range = PersonalTemporalAnalyticsQuery {
++            start_date: Some("2026-12-01".to_owned()),
++            ..PersonalTemporalAnalyticsQuery::default()
++        };
++        assert_eq!(
++            resolve_personal_temporal_window(&partial_range, 1_798_128_000_000_i64),
++            Err(AnalyticsWindowError::InvalidRange)
++        );
++
++        let mixed_range_and_shortcut = PersonalTemporalAnalyticsQuery {
++            start_date: Some("2026-12-01".to_owned()),
++            end_date: Some("2026-12-25".to_owned()),
++            days: Some(7),
++            ..PersonalTemporalAnalyticsQuery::default()
++        };
++        assert_eq!(
++            resolve_personal_temporal_window(&mixed_range_and_shortcut, 1_798_128_000_000_i64),
++            Err(AnalyticsWindowError::InvalidRange)
++        );
++
++        let unsupported_shortcut = PersonalTemporalAnalyticsQuery {
++            days: Some(14),
++            ..PersonalTemporalAnalyticsQuery::default()
++        };
++        assert_eq!(
++            resolve_personal_temporal_window(&unsupported_shortcut, 1_798_128_000_000_i64),
++            Err(AnalyticsWindowError::InvalidRange)
++        );
++
++        let invalid_date = PersonalTemporalAnalyticsQuery {
++            start_date: Some("2026-02-30".to_owned()),
++            end_date: Some("2026-03-01".to_owned()),
++            ..PersonalTemporalAnalyticsQuery::default()
++        };
++        assert_eq!(
++            resolve_personal_temporal_window(&invalid_date, 1_798_128_000_000_i64),
++            Err(AnalyticsWindowError::InvalidDate)
++        );
++    }
++
+     #[test]
