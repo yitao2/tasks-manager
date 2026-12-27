@@ -322,6 +322,7 @@ const membershipLeader = { id: 930000008, username: "smoke-membership-leader", d
 const membershipLeaf = { id: 930000009, username: "smoke-membership-leaf", displayName: "成员管理验收末级成员" };
 const membershipSupervisorGrantTarget = { id: 930000010, username: "smoke-supervisor-grant-target", displayName: "主管角色授予直属目标" };
 const membershipLeaderGrantTarget = { id: 930000011, username: "smoke-leader-grant-target", displayName: "组长角色授予直属目标" };
+const membershipProjectLeader = { id: 930000012, username: "smoke-project-leader", displayName: "项目恢复权限负向验收负责人" };
 for (const user of [
   membershipManager,
   membershipDirectReport,
@@ -330,6 +331,7 @@ for (const user of [
   membershipLeaf,
   membershipSupervisorGrantTarget,
   membershipLeaderGrantTarget,
+  membershipProjectLeader,
 ]) {
   const managerId = user.id === membershipManager.id || user.id === membershipNonDirectReport.id
     ? actors[0].id
@@ -339,7 +341,9 @@ for (const user of [
         ? membershipDirectReport.id
         : user.id === membershipLeaderGrantTarget.id
           ? membershipLeader.id
-          : membershipLeader.id;
+          : user.id === membershipProjectLeader.id
+            ? membershipManager.id
+            : membershipLeader.id;
   statements.push(
     "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, manager_id, auth_version, created_at, updated_at) VALUES (" +
       user.id + ", " + quote(user.username) + ", " + quote(user.username) + ", " +
@@ -371,6 +375,12 @@ statements.push(
     membershipManager.id + ", X'" + membershipManagerSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")",
 );
 fs.writeFileSync(path.join(stateDir, "smoke-membership-manager.token"), membershipManagerSession.token);
+const membershipProjectLeaderSession = tokenFor(0x53);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    membershipProjectLeader.id + ", X'" + membershipProjectLeaderSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")",
+);
+fs.writeFileSync(path.join(stateDir, "smoke-membership-project-leader.token"), membershipProjectLeaderSession.token);
 const membershipSupervisorSession = tokenFor(0x4d);
 statements.push(
   "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
@@ -2277,7 +2287,7 @@ if [[ "$denied_scope_export_audits" != "0" ]]; then
 fi
 task_lifecycle_member_token="$(cat "$state_dir/smoke-task-lifecycle-member.token")"
 node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$task_lifecycle_member_token" "$browser_membership_manager_token" "910000101" "940000008" "930000005" "$(cat "$state_dir/smoke-membership-supervisor.token")" "$(cat "$state_dir/smoke-membership-leader.token")" "$(cat "$state_dir/smoke-membership-leaf.token")" "930000006" "930000008" "930000009" "930000010" "930000011"
-node "$(dirname "$0")/organization-resource-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_membership_manager_token" "930000005"
+node "$(dirname "$0")/organization-resource-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_membership_manager_token" "930000005" "$(cat "$state_dir/smoke-membership-project-leader.token")" "930000012"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
 # 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。
 archive_target_session_token="$(cat "$state_dir/smoke-archive-target.token")"

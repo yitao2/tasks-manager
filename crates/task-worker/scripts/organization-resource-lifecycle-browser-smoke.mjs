@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { randomBytes } from "node:crypto";
 
-const [baseUrl, adminToken, managerToken, managerIdRaw] = process.argv.slice(2);
-if (!baseUrl || !adminToken || !managerToken || !managerIdRaw) {
-  throw new Error("Usage: node organization-resource-lifecycle-browser-smoke.mjs <base-url> <admin-token> <manager-token> <manager-id>");
+const [baseUrl, adminToken, managerToken, managerIdRaw, projectLeaderToken, projectLeaderIdRaw] = process.argv.slice(2);
+if (!baseUrl || !adminToken || !managerToken || !managerIdRaw || !projectLeaderToken || !projectLeaderIdRaw) {
+  throw new Error("Usage: node organization-resource-lifecycle-browser-smoke.mjs <base-url> <admin-token> <manager-token> <manager-id> <project-leader-token> <project-leader-id>");
 }
 const managerId = Number(managerIdRaw);
+const projectLeaderId = Number(projectLeaderIdRaw);
 assert.ok(Number.isSafeInteger(managerId) && managerId > 0, "manager id must be a positive integer");
+assert.ok(Number.isSafeInteger(projectLeaderId) && projectLeaderId > 0, "project leader id must be a positive integer");
 
 async function seedSessionCookie(context, token) {
   const page = await context.newPage();
@@ -131,11 +133,14 @@ async function restoreProject(page, project, projectKey) {
 const browser = await chromium.launch({ headless: true });
 let adminContext;
 let managerContext;
+let projectLeaderContext;
 try {
   adminContext = await openContext(adminToken);
   managerContext = await openContext(managerToken);
+  projectLeaderContext = await openContext(projectLeaderToken);
   const adminPage = adminContext.page;
   const managerPage = managerContext.page;
+  const projectLeaderPage = projectLeaderContext.page;
   const suffix = randomBytes(5).toString("hex");
   const teamKey = `ui-lifecycle-${suffix}`;
   const managerProjectKey = `ui-manager-project-${suffix}`;
@@ -153,6 +158,18 @@ try {
   const teams = (await apiJson(adminPage, "/api/teams?status=active")).teams;
   const team = teams.find((candidate) => candidate.team_key === teamKey);
   assert.ok(team, "new Team must appear in the administrator directory");
+
+  // 为独立 project_leader 建立新 Team 成员资格；项目归档后其 Project Scope 授权会按方案 A 撤销。
+  const addProjectLeader = await adminPage.evaluate(async ({ teamId, userId }) => {
+    const response = await fetch(`/api/teams/${teamId}/members/${userId}`, {
+      method: "PUT",
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    return { status: response.status, body: await response.json() };
+  }, { teamId: team.id, userId: projectLeaderId });
+  assert.equal(addProjectLeader.status, 200, "system admin must add the synthetic project leader to the Team");
+  assert.equal(addProjectLeader.body.ok, true);
 
   // 团队经理不能创建 Team 或归档 Team，但可以在授权 Team 内创建 Project。
   await managerPage.goto(new URL("/teams", baseUrl).toString(), { waitUntil: "domcontentloaded" });
@@ -212,11 +229,31 @@ try {
 
   // 系统管理员创建一个带初始项目负责人的 Project，供级联归档/恢复验证成员与角色不复活。
   const adminProject = await createProject(
-    adminPage, team.id, adminProjectKey, `Admin Project ${suffix}`, managerId,
+    adminPage, team.id, adminProjectKey, `Admin Project ${suffix}`, projectLeaderId,
   );
   const initialProjectMembers = (await apiJson(adminPage, `/api/projects/${adminProject.id}/members`)).members;
-  assert.ok(initialProjectMembers.some((member) => Number(member.id) === managerId),
+  assert.ok(initialProjectMembers.some((member) => Number(member.id) === projectLeaderId),
     "initial Project leader membership must be created");
+
+  // 历史 project_leader 可以管理 active Project，但 Project 归档后其旧 Scope 角色被永久撤销，不能凭历史角色恢复。
+  await archiveProject(managerPage, adminProject, adminProjectKey);
+  const archivedAdminProject = (await apiJson(adminPage, "/api/projects?status=archived")).projects
+    .find((candidate) => candidate.project_key === adminProjectKey);
+  assert.ok(archivedAdminProject, "the manager-archived Project must be visible to the administrator");
+  await projectLeaderPage.goto(new URL("/health", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+  const projectLeaderRestore = await projectLeaderPage.evaluate(async ({ projectId, expectedVersion }) => {
+    const response = await fetch(`/api/projects/${projectId}/restore`, {
+      method: "POST",
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ expected_version: expectedVersion }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, { projectId: adminProject.id, expectedVersion: archivedAdminProject.version });
+  assert.equal(projectLeaderRestore.status, 404,
+    "former Project leader must not restore an archived Project after its Scope role and membership are revoked");
+  assert.equal(projectLeaderRestore.body.error, "resource_not_found");
 
   // Team 归档必须级联归档所有子 Project；恢复 Team 不得自动恢复 Project。
   await adminPage.goto(new URL("/teams", baseUrl).toString(), { waitUntil: "domcontentloaded" });
@@ -293,10 +330,12 @@ try {
       "Team archive cascades to child Projects",
       "Team restore requires a new manager and does not restore child Projects",
       "team manager can restore Projects after Team restore",
+      "former Project leader cannot restore after archive revokes its Project Scope membership and role",
       "Project restore does not revive old members or Scope roles",
     ],
   }));
 } finally {
+  if (projectLeaderContext) await projectLeaderContext.context.close();
   if (managerContext) await managerContext.context.close();
   if (adminContext) await adminContext.context.close();
   await browser.close();
