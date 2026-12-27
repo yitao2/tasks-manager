@@ -260,8 +260,12 @@ try {
   assert.equal(secondCreatePage?.status(), 200);
   const secondCreateForm = adminPage.locator(".task-create-panel form");
   await secondCreateForm.waitFor({ state: "visible" });
-  await secondCreateForm.locator('select[name="team_id"]').selectOption(String(teamId));
-  await secondCreateForm.locator('select[name="assignee_id"]').selectOption(String(assigneeId));
+  const secondTeamSelect = secondCreateForm.locator('select[name="team_id"]');
+  await secondTeamSelect.locator(`option[value="${teamId}"]`).waitFor({ state: "attached" });
+  await secondTeamSelect.selectOption(String(teamId));
+  const secondAssigneeSelect = secondCreateForm.locator('select[name="assignee_id"]');
+  await secondAssigneeSelect.locator(`option[value="${assigneeId}"]`).waitFor({ state: "attached" });
+  await secondAssigneeSelect.selectOption(String(assigneeId));
   const cancelledTaskTitle = `M5 取消后重开 ${Date.now()}`;
   await secondCreateForm.locator('input[name="title"]').fill(cancelledTaskTitle);
   await secondCreateForm.locator('textarea[name="description"]').fill("仅用于本地合成 Session 的取消与重新打开验收。");
