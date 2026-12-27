@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新精确产品代码自动化基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 与 Product Worker [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 均对 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success；统计窗口解析器边界单测、Workspace tests/Clippy、Worker Wasm/SSR/Chromium、Session 故障注入、D1 专项、备份恢复与 migrations/ledger 通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地参考向量/Wasm 构建，不代表远程 KDF 资源验收。
+> 最新 Core 自动化基线：Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success。最新 Worker 自动化基线：Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整 success，新增代理授权重叠窗口 D1 migration 与代理人越权撤销 403 Chromium 回归通过。两条轨道的本地合成环境结果不代表人工 UAT 或生产验收。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地参考向量/Wasm 构建，不代表远程 KDF 资源验收。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
