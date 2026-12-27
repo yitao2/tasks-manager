@@ -1090,7 +1090,7 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 ## 2026-12-27 Team / Project 权限矩阵复核
 
 - 管理员手册已依据 `crates/identity-application/src/organization_resource_lifecycle.rs` 补齐 Team/Project 创建、编辑、归档、恢复的主体权限、初始负责人限制、`expected_version` 并发冲突和稳定错误码。
-- 源码核对确认 Team 创建/归档/恢复为系统管理员专属；Team 编辑支持 Team Scope `team:manage`；Project 创建支持所属 Team `team:manage`，但初始负责人仅管理员可指定；Project 编辑/归档/恢复支持 Project `project:manage` 或所属 Team `team:manage`。
+- 源码核对确认 Team 创建/归档/恢复为系统管理员专属；Team 编辑支持 Team Scope `team:manage`；Project 创建支持所属 Team `team:manage`，但初始负责人仅管理员可指定；Project 编辑/归档支持 Project `project:manage` 或所属 Team `team:manage`；Project 恢复仅允许系统管理员或所属 active Team 的 `team:manage`，因为方案 A 在归档时已永久撤销 Project Scope 角色。
 - 此项关闭的是手册与源码契约一致性审查，不代表生产环境人工操作演练。
 
 ## 2026-12-27 Product Worker 全量复验通过（#52042966945）
@@ -1132,3 +1132,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 新发现的错误契约问题：D1 overlap trigger 的 ABORT 目前会被 `create_delegation_atomic` 统一映射为 503 `delegation_unavailable`，而预期冲突语义为 409 `delegation_conflict`。数据库仍拒绝重复授权，不构成越权放行；需保留并发保护，修复错误分类并补充 API 断言。
 - M5 手册的代理授权入口、API 字段、权限白名单、时间区间、撤销权限和稳定错误码已补充；M5-ORG-008 人工操作仍待隔离环境逐项演练。
 - BLK-001/013（Workers Free KDF 真实资源测量及算法审批）、BLK-004（真实凭据认证成功闭环）、BLK-005（远程 D1 容量与操作授权）、BLK-031（生产 Time Travel/异地备份/恢复及 RPO/RTO）均保持开放。本轮没有执行 Remote Dev、远程/生产 D1、生产迁移、Worker 部署、公网开放或真实账号数据操作。
+
+
+## 2026-12-27 Project 恢复权限二次对照
+
+- 发现管理员手册与历史权限复核台账把 Project archive 和 restore 写成同一授权集合。
+- 对照 `OrganizationResourceService::restore_project`、D1 `restore_project_atomic`、迁移 0013 归档撤权 trigger 及 M5-ORG-007：Project archive 可由系统管理员、Project Scope `project:manage` 或所属 Team Scope `team:manage` 执行；restore 的最终 D1 写入守卫只允许系统管理员或所属 active Team 的 `team:manage`。方案 A 已撤销旧 Project Scope 角色，不能把历史 project_leader 当作恢复权限。
+- 管理员手册与本台账已分开记录归档/恢复权限；不修改运行时代码。该复核为源码契约校准，不替代 M5 人工演练。
