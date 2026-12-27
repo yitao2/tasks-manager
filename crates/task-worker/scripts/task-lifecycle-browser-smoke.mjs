@@ -156,8 +156,6 @@ try {
   assert.equal(Number(managerCreateBody.task?.creator_id), managerId);
   assert.equal(Number(managerCreateBody.task?.assignee_id), assigneeId);
   assert.equal(Number(managerCreateBody.task?.team_id), teamId);
-  assert.equal(managerCreateBody.task?.requires_review, true,
-    "团队经理分配的任务必须遵循默认验收策略");
   const managerAssignedTaskId = Number(managerCreateBody.task?.id);
   assert.ok(Number.isSafeInteger(managerAssignedTaskId) && managerAssignedTaskId > 0);
   const managerAssignedTaskResponse = await memberPage.request.get(
@@ -167,6 +165,8 @@ try {
     "团队经理分配的直属成员任务必须可由负责人读取");
   const managerAssignedTaskBody = await managerAssignedTaskResponse.json();
   assert.equal(Number(managerAssignedTaskBody.task?.assignee_id), assigneeId);
+  assert.equal(managerAssignedTaskBody.task?.requires_review, true,
+    "团队经理分配的任务必须遵循默认验收策略");
 
   const managerAssignedNotificationsResponse = await memberPage.request.get(
     new URL("/api/notifications?limit=100", baseUrl).href,

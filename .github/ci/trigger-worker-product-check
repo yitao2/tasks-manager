@@ -387,3 +387,6 @@ source: this-main-commit
 
 2026-12-27 team-manager-task-assignment-browser-e2e: seed an active team_manager and direct-report member in the task lifecycle fixture; assert team-scoped manager task:create/task:assign, member task visibility and task_assigned notification; rerun full Worker/Chromium
 source: this-main-commit
+
+2026-12-27 manager-task-review-policy-response-shape: assert requires_review from persisted task-detail API rather than CreatedTaskView, which intentionally omits that field; rerun full Worker/Chromium
+source: this-main-commit
