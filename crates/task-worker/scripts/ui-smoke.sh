@@ -1792,7 +1792,7 @@ fs.writeFileSync(sqlPath,
 NODE
 npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/account-delegation-manager-session.sql" --yes
 delegation_manager_token="$(cat "$state_dir/account-delegation-manager.token")"
-delegation_start="$(($(date +%s%3N) + 1000))"
+delegation_start="$(($(date +%s%3N) + 60000))"
 delegation_expiry="$((delegation_start + 60000))"
 
 # 同一代理人/权限/Scope 的重叠窗口必须由 migration marker 映射为 409，而不是 503。
@@ -1830,7 +1830,7 @@ BEGIN
 END;
 SQL
 npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/smoke-abort-delegation-event.sql" --yes
-delegation_failure_start="$(($(date +%s%3N) + 1000))"
+delegation_failure_start="$(($(date +%s%3N) + 60000))"
 delegation_failure_expiry="$((delegation_failure_start + 60000))"
 cat > "$state_dir/delegation-storage-failure-request.json" <<JSON
 {"delegatee_id":940000004,"permission_key":"task:reopen","scope_type":"team","scope_id":950000101,"starts_at":$delegation_failure_start,"expires_at":$delegation_failure_expiry}
