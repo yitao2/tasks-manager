@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最近完整产品代码自动化基线：Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796)，验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960`，50 项成功、0 失败。当前 main HEAD `e054d5fdb9b60ffd587c8bf23ccfc4091c1c3478` 后续仅更新验收文档/台账；测试夹具修复已包含在该次完整验收中。
+> 最近完整产品代码自动化基线：Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796)，验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960`，49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计步骤实际成功）。验收 SHA 之后的 main 提交仅更新验收文档/台账；测试夹具修复已包含在该次完整验收中。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -108,7 +108,7 @@ M5 阶段 A 退出条件：
 
 截至 2026-12-27：
 
-- 自动化：Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 全量成功（50 success、0 failure）。任务自主创建夹具已补齐 Team Scope `task:create` grant，HTTP/Chromium 旅程通过。矩阵第 2 节所列自动化能力按其实际范围标记。
+- 自动化：Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 全量成功（49 success、0 failure、1 cache-hit skipped（`Audit formal Worker Rust dependencies` 实际 success））。任务自主创建夹具已补齐 Team Scope `task:create` grant，HTTP/Chromium 旅程通过。矩阵第 2 节所列自动化能力按其实际范围标记。
 - 文档：管理员/员工/FAQ/内部试用计划的主要页面、API、权限、错误码、版本冲突刷新规则和命令参数已做源码静态核对；本文件将剩余人工工作拆为具体用例。
 - 人工：所有可在本地/隔离环境执行的人工用例仍为待执行；真实员工试用、获批真实样本双人复算和生产事故/灾备演练为授权阻塞。CI 的合成 Session/自动化浏览器操作不等同于人工演练。
 - 真实业务数据：等待获批匿名样本和第二复核人；不读取生产数据，不将合成 fixture 作为真实样本。
@@ -117,6 +117,6 @@ M5 阶段 A 退出条件：
 
 ## 2026-12-27 自动化证据更新（Product Worker #52051460796）
 
-- Product Worker #52051460796 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整成功（50 success、0 failure）。该轮通过 SSR/Chromium、任务与通知旅程、Team/Project 生命周期、账号/权限/统计 D1 专项、Session HTTP Cookie 故障注入、Age/Wrangler 本地恢复和 migration ledger。
+- Product Worker #52051460796 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整成功（49 success、0 failure、1 cache-hit skipped（`Audit formal Worker Rust dependencies` 实际 success））。该轮通过 SSR/Chromium、任务与通知旅程、Team/Project 生命周期、账号/权限/统计 D1 专项、Session HTTP Cookie 故障注入、Age/Wrangler 本地恢复和 migration ledger。
 - 员工自主创建任务的首次复验发现合成成员缺少 Team Scope `task:create` grant；夹具已补齐并由本轮完整验收覆盖。产品 RBAC 规则未放宽。
 - 本轮只证明自动化与隔离测试环境，不将任何人工状态改为通过。第 4 节所有人工演练仍需逐角色执行并记录；真实员工 UAT、真实统计样本双人复算和生产事故/灾备演练继续按授权门禁处理。

@@ -4,9 +4,9 @@
 > 适用对象：系统管理员、获授权的团队/项目管理者。
 > 版本基线：`main`；状态校准日期：2026-12-27。
 >
-> 本地隔离验收基线：Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（50 项成功、0 失败）；Session 签发失败 Cookie 清理隔离 Worker HTTP D1 Batch 故障注入已通过，默认 Worker 测试路由 404。PBKDF2 本地参考向量正确性已通过，但生产 KDF 资源测量/算法审批未完成，`WorkerKdfGate` 继续 fail closed。真实登录/凭据签发、远程 D1、生产灾备、部署和员工 UAT 均未完成/未获授权。当前状态以执行计划和认证验收台账为准；本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
+> 本地隔离验收基线：Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计步骤实际成功））；Session 签发失败 Cookie 清理隔离 Worker HTTP D1 Batch 故障注入已通过，默认 Worker 测试路由 404。PBKDF2 本地参考向量正确性已通过，但生产 KDF 资源测量/算法审批未完成，`WorkerKdfGate` 继续 fail closed。真实登录/凭据签发、远程 D1、生产灾备、部署和员工 UAT 均未完成/未获授权。当前状态以执行计划和认证验收台账为准；本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
 
-> **最新验收状态（2026-12-27）：** Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（50 success、0 failure）。该轮通过 Session 签发失败 Cookie 清理隔离 Worker HTTP D1 Batch 故障注入、默认 Worker 测试路由 404、SSR/Chromium 与 D1 专项；不代表真实 KDF/登录、生产凭据签发、远程 D1、生产灾备或部署已验收。本手册仍为验收草稿。
+> **最新验收状态（2026-12-27）：** Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success（49 success、0 failure、1 cache-hit skipped（`Audit formal Worker Rust dependencies` 实际 success））。该轮通过 Session 签发失败 Cookie 清理隔离 Worker HTTP D1 Batch 故障注入、默认 Worker 测试路由 404、SSR/Chromium 与 D1 专项；不代表真实 KDF/登录、生产凭据签发、远程 D1、生产灾备或部署已验收。本手册仍为验收草稿。
 
 ## 1. 管理职责与授权原则
 

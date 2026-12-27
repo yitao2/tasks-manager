@@ -2,7 +2,7 @@
 
 ## 当前执行状态（2026-12-27 最新校准）
 
-- Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success：50 项成功、0 失败。Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm dependency audit、Age/Wrangler local D1 真实备份恢复、Topcoat Worker artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations/ledger 与文档静态检查全部通过。当前 main HEAD `e054d5fdb9b60ffd587c8bf23ccfc4091c1c3478` 位于该验收 SHA 之后，后续仅为验收文档/台账更新；产品运行时代码 SHA 仍为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，浏览器 smoke 测试夹具已在验收 SHA 前修复并由该轮覆盖。
+- Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/runs/52051460796) 对验收 SHA `aaa8071346d74cc9306017530f5f36f2fbe45960` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过（Rust 依赖审计步骤实际成功）。Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm dependency audit、Age/Wrangler local D1 真实备份恢复、Topcoat Worker artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations/ledger 与文档静态检查全部通过。验收 SHA 之后的 main 提交仅更新验收文档/台账；产品运行时代码 SHA 仍为 `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`，浏览器 smoke 测试夹具已在验收 SHA 前修复并由该轮覆盖。
 - 同轮通过 Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP Cookie 失败清理故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项、fresh migrations 与 migration ledger。
 - Session HTTP 故障注入再次通过：Session INSERT 与 `session.created` audit INSERT 两种失败均返回 503，未留下 Session/审计残留或未持久化 Token Cookie；默认构建测试路由返回 404。
 - BLK-016 统计时区/窗口、19 项 Scope 指标和 SQL 自动化验收已关闭；剩余真实匿名业务样本双人复算与远程 D1 容量另行跟踪。
