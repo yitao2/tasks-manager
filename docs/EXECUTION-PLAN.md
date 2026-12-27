@@ -233,5 +233,7 @@
 
 - Product Worker [#52048580624](https://github.com/yitao2/tasks-manager/actions/runs/52048580624) 对精确 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12` 完整 success：49 项成功、0 失败、1 项 `Install cargo-audit` 因缓存命中跳过，Rust 依赖审计实际成功。文档静态检查、Rustfmt、正式/隔离 Feature Wasm build、Clippy、原生 Worker tests、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、Session HTTP 故障注入、Team/Project 生命周期、账号/权限/统计 D1 专项和 fresh migrations/ledger 全部通过。
 - 新增的 task-create fixture preflight 通过：actor_active、team_active、team_member、task_create_grant 四项均符合预期；后续任务自主创建、管理员分配、成员越权拒绝和浏览器旅程通过。
-- 本轮只调整自动化测试诊断，没有改动生产业务运行时代码；当前 main HEAD 与 Worker 验收 SHA 一致。
+- 本轮只调整自动化测试诊断，没有改动生产业务运行时代码。Product Worker 验收产品代码 SHA 为 75b10336；随后 main 上的 67bc106 与 25042fe 仅更新验收台账和 CI 触发标记，没有修改产品运行时代码。
 - 继续执行队列不变：M5 隔离人工演练准备、获批匿名统计样本双人复算准备、V1 发布门禁资源/授权清单、全量文档和回归台账维护。人工 UAT 和生产门禁不得由 CI 绿灯代替。
+
+- 当前文档校验提交为 25042fe（仅文档台账与 CI 触发标记）；Product Worker #52049444318 正在对此 SHA 执行完整文档/Worker 回归，最终状态以该 Run 结束结果为准。

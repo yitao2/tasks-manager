@@ -461,7 +461,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 | 统一执行治理 | EXECUTION-PLAN.md、EXECUTION-BLOCKERS.md、scripts/check-docs.py | main 单主线；无开放 PR；核心文档静态校验纳入 Worker CI |
 | 任务领域 | `crates/task-domain`、`crates/task-application`、正式 Worker API/UI | 创建、分配、自主创建、协作、进度、阻塞/解除阻塞、验收、取消、重开、详情/历史、筛选和分页均已接入并有 Core/Worker/Chromium 证据 |
 | 任务 Application | `crates/task-application` 与 D1 repositories | Batch 原子性、乐观锁、状态流转、事件/进展记录和权限边界已有领域、SQLite、D1 与浏览器回归 |
-| Worker D1 Adapter | `crates/task-worker` 正式 D1 repositories / APIs | 任务、组织/成员、RBAC/代理、通知、统计/审计、账号生命周期、Session、设置/备份 API 已接入；Product Worker #52032040106 对最新产品 SHA 完整 success，Session HTTP Cookie 失败清理隔离验收通过 |
+| Worker D1 Adapter | `crates/task-worker` 正式 D1 repositories / APIs | 任务、组织/成员、RBAC/代理、通知、统计/审计、账号生命周期、Session、设置/备份 API 已接入；Product Worker #52048580624 对产品代码 SHA 75b10336 完整 success，Session HTTP Cookie 失败清理隔离验收通过 |
 | 账号领域 | identity-domain / identity-application + D1 RBAC、账号创建/成员关系/角色/代理仓储 | 多层级汇报、逐级角色、Scope 成员关系、代理授权、账号禁用/归档与审计已接入；真实凭据签发仍受 KDF Gate 阻断 |
 | 认证 KDF | `poc/auth-benchmark` + Workers Web Crypto 本地 Runtime | PBKDF2 Web Crypto 固定参考向量逐字节正确，Wasm/本地 Worker Runtime 验收通过；Workers Free 真实 CPU/内存/并发、算法/参数审批和生产 KDF 未完成 |
 | 真实认证流程 | 正式 Worker Session/账号状态 API、登录/改密/重置/初始化 UI | API/UI 已接线，Session 30 天绝对期限、撤销和正常登出已有测试；生产 KDF fail closed，真实登录/账号凭据签发不能使用 |
@@ -524,7 +524,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 
 ## 11. 产品级完成定义（V1）
 
-以下项目全部通过，才可宣布第一版正式交付：
+以下项目全部通过，才可宣布第一版正式交付。**此处复选框是最终交付门禁，不代表未勾选功能均未实现**；实现/自动化证据见第 10 节，人工 UAT 与生产授权边界见 M5 矩阵和 EXECUTION-BLOCKERS.md。只有整项验收条件（包括适用的人工/生产条件）全部满足后才能勾选：
 
 - [ ] 管理员可安全初始化系统并创建/管理账号。
 - [ ] 用户可登录、登出、修改密码；Session 固定 30 天绝对期限、到期边界和撤销正确；不做滑动续期/静默 refresh/原地轮换。
@@ -1646,8 +1646,8 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 对照 `ui-smoke.sh` 的实际调用关系，确认其会执行 `browser-logout-smoke.mjs`；此前 M5 矩阵对任务/通知浏览器覆盖的描述偏保守，现已按脚本断言修正，不把已有自动化重复列为待开发。
 - 任务浏览器旅程已覆盖：管理员创建并分配任务、员工在 `/my-tasks` 自主创建、成员进度与工作记录提交、提交验收、管理员通过验收、完成任务带原因 reopen、任务协作者/观察者 UI 操作及相关通知断言。
 - 通知浏览器旅程已覆盖：通知页列表和未读数、TaskEvent 生成进展/阻塞通知、管理员与普通成员独立 Session 收件人隔离、跨用户标记已读幂等、单条已读和全部已读后的 UI 状态。
-- 自动化尚未覆盖完整浏览器闭环的部分仍明确保留：真实团队经理/组长角色分配旅程、阻塞/解除阻塞/验收退回/取消全路径、旧 `expected_version` 冲突后的页面刷新重试，以及人工逐角色 UAT。API/Domain/D1 测试覆盖不等于这些浏览器/人工路径已通过。
-- 本次仅校准验收矩阵和执行台账，没有修改产品代码；自动化证据对应 Product Worker #52042966945（产品代码 SHA `27e6748fd49e9c4322017fbd1e89c3bf3a780b39`）。
+- 自动化尚未覆盖完整浏览器闭环的部分仍明确保留：真实团队经理/组长角色分配旅程、阻塞/解除阻塞/验收退回/取消全路径、取消任务 reopen 的完整浏览器旅程，以及人工逐角色 UAT。旧 `expected_version` 冲突后的 409 提示与显式刷新恢复已由后续浏览器测试覆盖。
+- 本节原有自动化证据对应 Product Worker #52042966945；任务旧版本冲突后的浏览器刷新恢复另由 #52045957949 通过，最新整合验收由 #52048580624（产品代码 SHA `75b10336daa5f6b5c13adcac7c8f93b8e80f8c12`）复验通过。
 
 
 ## 2026-12-27 任务乐观锁冲突后的页面刷新浏览器验收
