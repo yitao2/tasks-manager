@@ -381,3 +381,6 @@ source: 254155a827de14eee46fa979b77b3b927fc1ae14
 
 2026-12-27 task-cancel-notification-recipient-and-readall: assert assignee receives task_assigned/task_reopened after cancelled-task reopen, then mark those notifications read before the independent self-create no-notification assertion; rerun full Worker
 source: this-main-commit
+
+2026-12-27 docs-task-lifecycle-automation-evidence: validate updated Product Plan, Execution Plan, M5 matrix and blocker ledger against Product Worker #52058006874; run documentation links/fences plus full current-main Worker regression
+source: this-main-commit
