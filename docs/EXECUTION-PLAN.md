@@ -361,3 +361,12 @@
 2. 继续核对账号 disable/enable 与 archive 的差异：临时禁用期间权限必须不可用；不可逆归档必须永久撤销 Session、成员、角色和代理授权。
 3. 核对 Team/Project 归档、恢复与成员重新加入的自动化夹具是否同时断言旧代理事件、旧角色不可复活，以及新的显式授予才能恢复访问。
 4. 不将本轮源码静态核对写成 M5 人工通过；M5-ORG-005、M5-ORG-007 等人工状态继续待执行。
+
+
+## 2026-12-27 SSR 私有数据与响应缓存边界静态复核
+
+- `crates/task-worker/src/ui.rs` 的共享 `render_page()` 只接收固定标题、描述、导航状态和可选 task_id；页面主体是静态壳，不在 SSR 阶段查询用户目录、任务详情、通知、Session Token 或凭据。普通业务页面通过后续 API 加载数据。
+- `/admin/settings` 在页面层先验证 BusinessApi Session，再检查全局 `system:admin`；未认证、权限不足或认证存储失败均渲染无权页面，不读取设置数据。`/admin/users` 的 SSR 仅渲染静态入口，账号数据由 API 提供；已有 Worker smoke 验证普通成员读取全局账号目录返回 403。
+- `SecurityHeaders` Worker Layer 对动态成功与错误响应统一覆盖单一 `Cache-Control: no-store`，并设置 nosniff、Referrer-Policy、X-Frame-Options、Permissions-Policy、COOP 和 CORP；Topcoat hashed assets 由 Assets `public/_headers` 处理，避免重复头。
+- 当前 Worker smoke 已验证首页 SSR shell、受保护页面可返回静态页面、普通成员账号目录 403、pending Session 不可访问 BusinessApi、Session 查询不返回 token/token_hash，以及管理员重置/首次改密 KDF 503 响应恰好一个 no-store 且不签发 Cookie。
+- **结论边界：** 源码静态审查支持“SSR 当前不输出私有业务数据”的结论；现有 smoke 不是针对所有页面/所有角色的 SSR 数据泄漏 fuzz 测试。认证 backlog 中的“页面无 SSR 私有数据泄露”保持待补完整负向断言；不得因静态审查而标记为全项自动化关闭。
