@@ -1,18 +1,40 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const [baseUrl, adminSessionToken, memberSessionToken, managerSessionToken, teamIdText, assigneeIdText, managerIdText] =
-  process.argv.slice(2);
+const [
+  baseUrl,
+  adminSessionToken,
+  memberSessionToken,
+  managerSessionToken,
+  teamIdText,
+  assigneeIdText,
+  managerIdText,
+  supervisorSessionToken,
+  leaderSessionToken,
+  leafMemberSessionToken,
+  supervisorIdText,
+  leaderIdText,
+  leafMemberIdText,
+] = process.argv.slice(2);
 assert.ok(baseUrl, "必须传入本地 Wrangler Worker URL");
 assert.ok(adminSessionToken, "必须传入本地合成管理员 Session Token");
 assert.ok(memberSessionToken, "必须传入本地合成成员 Session Token");
 assert.ok(managerSessionToken, "必须传入本地合成团队经理 Session Token");
+assert.ok(supervisorSessionToken, "必须传入本地合成团队主管 Session Token");
+assert.ok(leaderSessionToken, "必须传入本地合成团队组长 Session Token");
+assert.ok(leafMemberSessionToken, "必须传入本地合成末级成员 Session Token");
 const teamId = Number(teamIdText);
 const assigneeId = Number(assigneeIdText);
 const managerId = Number(managerIdText);
+const supervisorId = Number(supervisorIdText);
+const leaderId = Number(leaderIdText);
+const leafMemberId = Number(leafMemberIdText);
 assert.ok(Number.isSafeInteger(teamId) && teamId > 0, "Team ID 必须为正整数");
 assert.ok(Number.isSafeInteger(assigneeId) && assigneeId > 0, "负责人 ID 必须为正整数");
 assert.ok(Number.isSafeInteger(managerId) && managerId > 0, "团队经理 ID 必须为正整数");
+assert.ok(Number.isSafeInteger(supervisorId) && supervisorId > 0, "团队主管 ID 必须为正整数");
+assert.ok(Number.isSafeInteger(leaderId) && leaderId > 0, "团队组长 ID 必须为正整数");
+assert.ok(Number.isSafeInteger(leafMemberId) && leafMemberId > 0, "末级成员 ID 必须为正整数");
 assert.equal(new URL(baseUrl).hostname, "localhost", "任务生命周期浏览器 smoke 只能访问本地 Worker");
 
 const browser = await chromium.launch({
@@ -85,13 +107,70 @@ async function submitProgress(page, progress, content, blocker = "", nextStep = 
   await waitForSummaryText(page, `${progress}%`);
 }
 
+async function assertHierarchicalAssignment(page, roleLabel, creatorId, assigneeId, recipientPage) {
+  const home = await page.goto(new URL("/my-tasks", baseUrl).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(home?.status(), 200, `${roleLabel} 我的任务页面必须正常返回`);
+  const form = page.locator(".task-create-panel form");
+  await form.waitFor({ state: "visible" });
+  const teamSelect = form.locator('select[name="team_id"]');
+  await teamSelect.locator(`option[value="${teamId}"]`).waitFor({ state: "attached" });
+  await teamSelect.selectOption(String(teamId));
+  const assigneeSelect = form.locator('select[name="assignee_id"]');
+  await assigneeSelect.locator(`option[value="${assigneeId}"]`).waitFor({ state: "attached" });
+  await assigneeSelect.selectOption(String(assigneeId));
+  const title = `${roleLabel}逐级分配任务 ${Date.now()}`;
+  await form.locator('input[name="title"]').fill(title);
+  await form.locator('textarea[name="description"]').fill(`${roleLabel} 只能在同一 Team Scope 内向直属下一层分配任务。`);
+  await form.locator('select[name="priority"]').selectOption("normal");
+  const responsePromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/tasks"
+    && response.request().method() === "POST",
+  );
+  await form.getByRole("button", { name: "创建任务" }).click();
+  const response = await responsePromise;
+  assert.equal(response.status(), 201, `${roleLabel} 应能向直属下一层分配任务`);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.task?.source, "manager_assigned");
+  assert.equal(Number(body.task?.creator_id), creatorId);
+  assert.equal(Number(body.task?.assignee_id), assigneeId);
+  assert.equal(Number(body.task?.team_id), teamId);
+  const taskId = Number(body.task?.id);
+  assert.ok(Number.isSafeInteger(taskId) && taskId > 0);
+
+  const detailResponse = await recipientPage.request.get(new URL(`/api/tasks/${taskId}`, baseUrl).href);
+  assert.equal(detailResponse.status(), 200, `${roleLabel} 分配的任务必须可由负责人读取`);
+  const detail = await detailResponse.json();
+  assert.equal(Number(detail.task?.assignee_id), assigneeId);
+  assert.equal(detail.task?.requires_review, true, `${roleLabel} 分配任务必须遵循默认验收策略`);
+
+  const notificationsResponse = await recipientPage.request.get(new URL("/api/notifications?limit=100", baseUrl).href);
+  assert.equal(notificationsResponse.status(), 200);
+  const notifications = await notificationsResponse.json();
+  assert.deepEqual(
+    notifications.notifications
+      .filter((notification) => Number(notification.task_id) === taskId)
+      .map((notification) => notification.notification_type),
+    ["task_assigned"],
+    `${roleLabel} 分配任务必须只向负责人发送 task_assigned 通知`,
+  );
+}
+
 try {
   const adminContext = await browser.newContext();
   const memberContext = await browser.newContext();
   const managerContext = await browser.newContext();
+  const supervisorContext = await browser.newContext();
+  const leaderContext = await browser.newContext();
+  const leafMemberContext = await browser.newContext();
   const adminPage = await installSession(adminContext, adminSessionToken);
   const memberPage = await installSession(memberContext, memberSessionToken);
   const managerPage = await installSession(managerContext, managerSessionToken);
+  const supervisorPage = await installSession(supervisorContext, supervisorSessionToken);
+  const leaderPage = await installSession(leaderContext, leaderSessionToken);
+  const leafMemberPage = await installSession(leafMemberContext, leafMemberSessionToken);
 
   // 管理员通过正式创建表单给有效团队成员分配任务；该路径应自动要求验收。
   const adminHome = await adminPage.goto(new URL("/my-tasks", baseUrl).href, {
@@ -180,6 +259,10 @@ try {
     ["task_assigned"],
     "团队经理分配任务必须向负责人发送 task_assigned 通知",
   );
+
+  // 主管只能向直属组长分配；组长只能向直属成员分配，验证完整四层链路。
+  await assertHierarchicalAssignment(supervisorPage, "团队主管", supervisorId, leaderId, leaderPage);
+  await assertHierarchicalAssignment(leaderPage, "团队组长", leaderId, leafMemberId, leafMemberPage);
 
   await adminPage.locator(".task-create-panel").getByText(/已创建/).waitFor({ state: "visible" });
   const memberDetailPromise = memberPage.waitForResponse((response) =>
@@ -448,7 +531,7 @@ try {
   await adminContext.close();
   await memberContext.close();
   await managerContext.close();
-  console.log("Playwright task lifecycle UI smoke passed: administrator and team-manager assignment, member progress/block/unblock, review rejection/resubmission/approval, completed-task reopen, cancelled-task reopen/reset, and persisted event/update history.");
+  console.log("Playwright task lifecycle UI smoke passed: administrator, team-manager, team-supervisor and team-leader assignment; member progress/block/unblock, review rejection/resubmission/approval, completed-task reopen, cancelled-task reopen/reset, and persisted event/update history.");
 } finally {
   await browser.close();
 }

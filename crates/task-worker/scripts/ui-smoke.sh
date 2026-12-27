@@ -270,12 +270,16 @@ const membershipProjectId = 910000203;
 const membershipManager = { id: 930000005, username: "smoke-membership-manager", displayName: "成员管理验收经理" };
 const membershipDirectReport = { id: 930000006, username: "smoke-membership-direct", displayName: "成员管理验收直属下级" };
 const membershipNonDirectReport = { id: 930000007, username: "smoke-membership-outsider", displayName: "成员管理验收非直属用户" };
-for (const user of [membershipManager, membershipDirectReport, membershipNonDirectReport]) {
-  const managerId = user.id === membershipManager.id
+const membershipLeader = { id: 930000008, username: "smoke-membership-leader", displayName: "成员管理验收组长" };
+const membershipLeaf = { id: 930000009, username: "smoke-membership-leaf", displayName: "成员管理验收末级成员" };
+for (const user of [membershipManager, membershipDirectReport, membershipNonDirectReport, membershipLeader, membershipLeaf]) {
+  const managerId = user.id === membershipManager.id || user.id === membershipNonDirectReport.id
     ? actors[0].id
     : user.id === membershipDirectReport.id
       ? membershipManager.id
-      : actors[0].id;
+      : user.id === membershipLeader.id
+        ? membershipDirectReport.id
+        : membershipLeader.id;
   statements.push(
     "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, manager_id, auth_version, created_at, updated_at) VALUES (" +
       user.id + ", " + quote(user.username) + ", " + quote(user.username) + ", " +
@@ -307,6 +311,24 @@ statements.push(
     membershipManager.id + ", X'" + membershipManagerSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")",
 );
 fs.writeFileSync(path.join(stateDir, "smoke-membership-manager.token"), membershipManagerSession.token);
+const membershipSupervisorSession = tokenFor(0x4d);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    membershipDirectReport.id + ", X'" + membershipSupervisorSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")",
+);
+fs.writeFileSync(path.join(stateDir, "smoke-membership-supervisor.token"), membershipSupervisorSession.token);
+const membershipLeaderSession = tokenFor(0x4e);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    membershipLeader.id + ", X'" + membershipLeaderSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")",
+);
+fs.writeFileSync(path.join(stateDir, "smoke-membership-leader.token"), membershipLeaderSession.token);
+const membershipLeafSession = tokenFor(0x4f);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    membershipLeaf.id + ", X'" + membershipLeafSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")",
+);
+fs.writeFileSync(path.join(stateDir, "smoke-membership-leaf.token"), membershipLeafSession.token);
 const membershipTargetSession = tokenFor(0x49);
 statements.push(
   "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
@@ -331,10 +353,16 @@ statements.push(
     "(" + notificationFixtureId + ", " + actors[0].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
     "(" + notificationFixtureId + ", " + actors[1].id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
     "(" + notificationFixtureId + ", " + browserMemberActor.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
-    "(" + notificationFixtureId + ", " + membershipManager.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
+    "(" + notificationFixtureId + ", " + membershipManager.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
+    "(" + notificationFixtureId + ", " + membershipDirectReport.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
+    "(" + notificationFixtureId + ", " + membershipLeader.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + "), " +
+    "(" + notificationFixtureId + ", " + membershipLeaf.id + ", 'active', " + notificationFixtureAt + ", " + actors[0].id + ")",
   "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, granted_by, created_at) VALUES " +
     "(" + browserMemberActor.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + "), " +
-    "(" + membershipManager.id + ", 7, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + ")",
+    "(" + membershipManager.id + ", 7, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + "), " +
+    "(" + membershipDirectReport.id + ", 8, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + "), " +
+    "(" + membershipLeader.id + ", 3, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + "), " +
+    "(" + membershipLeaf.id + ", 4, 'team', " + notificationFixtureId + ", " + actors[0].id + ", " + notificationFixtureAt + ")",
   "INSERT INTO tasks (id, task_no, title, description, team_id, creator_id, assignee_id, source, status, priority, progress, version, created_at, updated_at) VALUES (" +
     notificationFixtureId + ", 'NOTIFICATION-SMOKE-001', '通知浏览器验收任务', '仅用于本地站内通知 E2E。', " +
     notificationFixtureId + ", " + actors[0].id + ", " + actors[1].id + ", 'manager_assigned', 'blocked', 'normal', 25, 1, " +
@@ -2063,7 +2091,7 @@ if [[ "$denied_scope_export_audits" != "0" ]]; then
   exit 1
 fi
 task_lifecycle_member_token="$(cat "$state_dir/smoke-task-lifecycle-member.token")"
-node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$task_lifecycle_member_token" "$browser_membership_manager_token" "910000101" "940000008" "930000005"
+node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$task_lifecycle_member_token" "$browser_membership_manager_token" "910000101" "940000008" "930000005" "$(cat "$state_dir/smoke-membership-supervisor.token")" "$(cat "$state_dir/smoke-membership-leader.token")" "$(cat "$state_dir/smoke-membership-leaf.token")" "930000006" "930000008" "930000009"
 node "$(dirname "$0")/organization-resource-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_membership_manager_token" "930000005"
 node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
 # 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。
