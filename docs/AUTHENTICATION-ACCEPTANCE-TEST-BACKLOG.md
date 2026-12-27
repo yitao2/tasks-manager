@@ -519,9 +519,9 @@
 - 归档后查询现同步包含相同授权关系计数及撤销事件、任务历史字段；待下一轮 Worker CI 验证归档后断言。
 
 
-## 2026-12-27 自动化缺口关闭：账号生命周期与代理冲突分类（Product Worker #52126743471）
+## 2026-12-27 自动化缺口关闭：账号生命周期与代理冲突分类（Product Worker #52128217461）
 
-- Product Worker [#52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 对 main SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success。
+- Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整 success；账号生命周期与代理错误分类回归在该双轨复算提交中再次通过。
 - disable/enable smoke 现在配置专用 Team/Project membership、Team Manager/Project Leader 直接角色和双向代理授权；禁用时有效角色/代理为 0，启用后恢复，旧 Session 不恢复。
 - 账号归档 Chromium smoke 现在验证归档后 memberships inactive、Scope roles revoked、双向 delegations revoked、撤销事件完整，并保留任务/任务事件历史。
 - 账号归档 migration 测试新增代理事件插入、membership cleanup、Scope role revoke 三类失败注入，断言整个归档 Batch 回滚。
