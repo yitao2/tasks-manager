@@ -2,10 +2,11 @@
 
 ## 2026-12-28 当前认证验收状态（最新 main 基线）
 
-Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤成功，只有缓存命中的 cargo-audit 安装 skipped；Core 16 项实际检查通过）。Product Core #634 [Run 52274019341](https://github.com/yitao2/tasks-manager/actions/runs/52274019341) 对 SHA `5590724` 终态 success，新增的两个独立 SQLite 连接/线程同 `auth_version` 竞争 SQL 回归通过。
+Product Worker #844 [Run 52276663162](https://github.com/yitao2/tasks-manager/actions/runs/52276663162) 与 Product Core #636 [Run 52276663027](https://github.com/yitao2/tasks-manager/actions/runs/52276663027) 已对同一 SHA `ee29fd1` 启动，仍在运行。前一 Worker #843 [Run 52276040608](https://github.com/yitao2/tasks-manager/actions/runs/52276040608) 对 SHA `08adfc1` 仅在 Step 5 Rustfmt 失败；原始日志为隔离 D1 并发适配器返回类型换行差异，没有进入编译或 D1 并发测试。已在 `ee29fd1` 按 rustfmt 精确修复。
+Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤成功，只有缓存命中的 cargo-audit 安装 skipped；Core 16 项实际检查通过）。Product Core #634 [Run 52274019341](https://github.com/yitao2/tasks-manager/actions/runs/52274019341) 对 SHA `5590724` 已通过两个独立 SQLite 连接/线程同 auth_version 的并发 SQL 回归。
 - Worker #841 已通过 KDF 候选 Runtime、管理员重置 fail-closed Chromium、Session Cookie D1 Batch cleanup、Password Change D1 Batch rollback/success，以及组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh migrations/ledger。
-- SQLite 同 expected_auth_version 并发 SQL 模型已由 Core #634 验证通过：两个独立连接只允许一个更新/audit/revoke 事务胜者。
-- Worker D1 HTTP 并发改密 E2E 已新增：两个请求通过本地 D1 read barrier 后同时提交生产 D1 Batch；要求一个 200、一个 409 Conflict、auth_version 只递增一次、仅追加一条审计、全部旧 Session 撤销。候选提交 `49c1808` 待最终同步 SHA Worker CI 实测通过。
+- SQLite 同 expected_auth_version 并发 SQL 模型已由 Core #634 验证通过；它不等于 Worker D1 HTTP 并发。
+- Worker D1 HTTP 并发改密补测已实现：两个请求通过本地 D1 read barrier，先读取同一旧 `auth_version`，然后竞争真实 `D1PasswordChangeRepository` Batch；检查恰好一个 200、一个 409 Conflict、版本只递增一次、只追加一条审计、全部旧 Session 撤销。该测试在 Worker #844 完整运行并通过前不得关闭。
 - 真实成功登录、真实 Session 签发、首次/主动改密成功、一次性初始凭据交付和管理员重置成功仍受 `WorkerKdfGate` 保护；Remote KDF 需准确 SHA 单独授权，22 项人工 M5 未开始。
 
 
