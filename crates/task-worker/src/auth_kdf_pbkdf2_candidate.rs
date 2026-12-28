@@ -52,81 +52,81 @@ impl WorkerPbkdf2Candidate {
     /// 使用 Workers 原生 SubtleCrypto 执行固定安全参数的 PBKDF2-HMAC-SHA256。
     async fn derive(password: &[u8], salt: &[u8]) -> Result<[u8; DERIVED_KEY_BYTES], ()> {
         SendFuture::new(async move {
-        if password.is_empty()
-            || password.len() > 1_024
-            || salt.len() < SALT_BYTES
-            || salt.len() > 64
-        {
-            return Err(());
-        }
+            if password.is_empty()
+                || password.len() > 1_024
+                || salt.len() < SALT_BYTES
+                || salt.len() > 64
+            {
+                return Err(());
+            }
 
-        let global = js_sys::global();
-        let crypto = Reflect::get(&global, &JsValue::from_str("crypto")).map_err(|_| ())?;
-        let subtle = Reflect::get(&crypto, &JsValue::from_str("subtle")).map_err(|_| ())?;
+            let global = js_sys::global();
+            let crypto = Reflect::get(&global, &JsValue::from_str("crypto")).map_err(|_| ())?;
+            let subtle = Reflect::get(&crypto, &JsValue::from_str("subtle")).map_err(|_| ())?;
 
-        let import_key = Reflect::get(&subtle, &JsValue::from_str("importKey"))
-            .map_err(|_| ())?
-            .dyn_into::<Function>()
-            .map_err(|_| ())?;
-        let usages = Array::new();
-        usages.push(&JsValue::from_str("deriveBits"));
-        let key_promise = import_key
-            .call5(
-                &subtle,
-                &JsValue::from_str("raw"),
-                &Uint8Array::from(password).into(),
-                &JsValue::from_str("PBKDF2"),
-                &JsValue::FALSE,
-                &usages.into(),
-            )
-            .map_err(|_| ())?;
-        let base_key = JsFuture::from(Promise::from(key_promise))
-            .await
-            .map_err(|_| ())?;
+            let import_key = Reflect::get(&subtle, &JsValue::from_str("importKey"))
+                .map_err(|_| ())?
+                .dyn_into::<Function>()
+                .map_err(|_| ())?;
+            let usages = Array::new();
+            usages.push(&JsValue::from_str("deriveBits"));
+            let key_promise = import_key
+                .call5(
+                    &subtle,
+                    &JsValue::from_str("raw"),
+                    &Uint8Array::from(password).into(),
+                    &JsValue::from_str("PBKDF2"),
+                    &JsValue::FALSE,
+                    &usages.into(),
+                )
+                .map_err(|_| ())?;
+            let base_key = JsFuture::from(Promise::from(key_promise))
+                .await
+                .map_err(|_| ())?;
 
-        let algorithm = Object::new();
-        Reflect::set(
-            &algorithm,
-            &JsValue::from_str("name"),
-            &JsValue::from_str("PBKDF2"),
-        )
-        .map_err(|_| ())?;
-        Reflect::set(
-            &algorithm,
-            &JsValue::from_str("salt"),
-            &Uint8Array::from(salt).into(),
-        )
-        .map_err(|_| ())?;
-        Reflect::set(
-            &algorithm,
-            &JsValue::from_str("iterations"),
-            &JsValue::from_f64(f64::from(PBKDF2_ITERATIONS)),
-        )
-        .map_err(|_| ())?;
-        Reflect::set(
-            &algorithm,
-            &JsValue::from_str("hash"),
-            &JsValue::from_str("SHA-256"),
-        )
-        .map_err(|_| ())?;
-
-        let derive_bits = Reflect::get(&subtle, &JsValue::from_str("deriveBits"))
-            .map_err(|_| ())?
-            .dyn_into::<Function>()
-            .map_err(|_| ())?;
-        let bits_promise = derive_bits
-            .call3(
-                &subtle,
+            let algorithm = Object::new();
+            Reflect::set(
                 &algorithm,
-                &base_key,
-                &JsValue::from_f64((DERIVED_KEY_BYTES * 8) as f64),
+                &JsValue::from_str("name"),
+                &JsValue::from_str("PBKDF2"),
             )
             .map_err(|_| ())?;
-        let bits = JsFuture::from(Promise::from(bits_promise))
-            .await
+            Reflect::set(
+                &algorithm,
+                &JsValue::from_str("salt"),
+                &Uint8Array::from(salt).into(),
+            )
             .map_err(|_| ())?;
-        let output = Uint8Array::new(&bits).to_vec();
-        output.try_into().map_err(|_| ())
+            Reflect::set(
+                &algorithm,
+                &JsValue::from_str("iterations"),
+                &JsValue::from_f64(f64::from(PBKDF2_ITERATIONS)),
+            )
+            .map_err(|_| ())?;
+            Reflect::set(
+                &algorithm,
+                &JsValue::from_str("hash"),
+                &JsValue::from_str("SHA-256"),
+            )
+            .map_err(|_| ())?;
+
+            let derive_bits = Reflect::get(&subtle, &JsValue::from_str("deriveBits"))
+                .map_err(|_| ())?
+                .dyn_into::<Function>()
+                .map_err(|_| ())?;
+            let bits_promise = derive_bits
+                .call3(
+                    &subtle,
+                    &algorithm,
+                    &base_key,
+                    &JsValue::from_f64((DERIVED_KEY_BYTES * 8) as f64),
+                )
+                .map_err(|_| ())?;
+            let bits = JsFuture::from(Promise::from(bits_promise))
+                .await
+                .map_err(|_| ())?;
+            let output = Uint8Array::new(&bits).to_vec();
+            output.try_into().map_err(|_| ())
         })
         .await
     }
