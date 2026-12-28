@@ -2,10 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 use teamwork_identity_application::{
-    login::{
-        PasswordHashError, PasswordHashGenerator, PasswordVerificationError, PasswordVerifier,
+    login::{PasswordVerificationError, PasswordVerifier},
+    password_change::{
+        PasswordChangeError, PasswordChangeRequest, PasswordChangeService, PasswordHashError,
+        PasswordHashGenerator,
     },
-    password_change::{PasswordChangeError, PasswordChangeRequest, PasswordChangeService},
 };
 use topcoat::{
     Result,
