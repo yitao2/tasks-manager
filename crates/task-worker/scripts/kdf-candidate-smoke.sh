@@ -41,6 +41,14 @@ if ! grep -Fq 'WorkerPbkdf2Candidate' "$worker_dir/src/kdf_test_api.rs"; then
   echo "The isolated KDF test route must call the production candidate adapter." >&2
   exit 1
 fi
+if ! grep -Fq 'closure::Closure' "$worker_dir/src/kdf_test_api.rs"; then
+  echo "KDF failure-injection mocks must use compile-time wasm-bindgen Closures." >&2
+  exit 1
+fi
+if grep -Eq 'Function::new(_no_args|_with_args)?\\(' "$worker_dir/src/kdf_test_api.rs"; then
+  echo "KDF failure-injection mocks must not use dynamic JavaScript Function constructors in Workers." >&2
+  exit 1
+fi
 
 npx wrangler d1 migrations apply DB --local --persist-to "$state_dir"
 

@@ -1,12 +1,11 @@
 # 认证与账号生命周期集中验收清单
 
-## 2026-12-28 当前认证验收状态（覆盖旧快照）
+## 2026-12-28 当前认证验收状态（最新 main 基线）
 
-- Product Core #628 对 SHA `8c025f4` Workspace tests 全部通过，已关闭两项应用层待测：空密码限流后 dummy verification 且不可用时不签 Session；PasswordChangeService UTF-8 byte boundaries（空/11/12/1024/1025 字节、多字节字符、非法请求在仓储/KDF 前拒绝）。证据已写入本清单对应条目。
-- Worker #835 对同 SHA 的 Step 32 管理员重置 Chromium success、Step 33 Session Cookie D1 Batch rollback success、Step 34 Password Change D1 Batch rollback success。Step 35 KDF candidate Worker Runtime 失败：本地 Wrangler /health 200，候选端点返回 500；原 smoke 在检查状态码前未读取 response body，根因未确定。
-- 诊断提交 `ee2524a` 已调整 `kdf-candidate-smoke.sh`：先读取 body，再断言 200，失败时记录最多 4,000 字符响应正文；不放宽现有安全断言。下一 SHA 必须重跑 Worker 并定位 500。
-- Worker #835 Step 36–53 的团队/项目归档、账号创建/Bootstrap、登录限流、账号目录、审计、角色、归档、Analytics、Session、Scope 和 migrations/ledger 均 skipped，继续待测。
-- 真实密码登录/Session 成功签发/首次改密/主动改密/管理员重置成功仍受 `WorkerKdfGate` 保护；Remote KDF 资源测量需对精确 SHA 单独取得一次性授权。
+- Core #629 对 SHA `51f1c41` 完整通过：空密码 LoginService dummy verification/fail-closed 与 PasswordChangeService UTF-8 byte-boundary 应用层单测此前已在 #628 通过；#629 在新增诊断文档 SHA 上复验 Core 通过。
+- Worker #836 对 SHA `51f1c41`：管理员 reset Chromium、Session Cookie Batch failure cleanup、Password Change Batch rollback 已通过；KDF candidate Runtime Step 35 失败，正文为 Workers runtime canceled request because code hung。Step 36–53 组织/账号/统计/migration 项均 skipped。
+- KDF Runtime smoke 当前直接使用 `Function::new_no_args/new_with_args` 生成故障注入函数；已改用 Wasm 编译期 `Closure`，并通过持有结构保留三个 callback 的生命周期。此修复待最新 Worker 验收，不得预标通过。
+- 生产真实登录/成功 Session 签发/首次或主动改密/管理员重置成功仍受 `WorkerKdfGate` 保护。远程 KDF 资源测量需对准确 SHA 重新取得一次性授权。
 
 ## 2026-12-28 最新认证验收状态（覆盖下方较早快照）
 

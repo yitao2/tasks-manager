@@ -2,12 +2,13 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前权威路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)，A/B/C/D 本地工作线并行，KDF 和生产动作按依赖及单独授权串行。
-- Product Core #628（Run [52259176334](https://github.com/yitao2/tasks-manager/actions/runs/52259176334)）对 SHA `8c025f4` 完整通过 16 项实际检查。
-- Product Worker #835（Run [52259176413](https://github.com/yitao2/tasks-manager/actions/runs/52259176413)）对同一 SHA 的 Step 32 SSR/Chromium、Step 33 Session Cookie D1 Batch、Step 34 Password Change D1 Batch 均 success；Step 35 KDF candidate Worker Runtime 返回 HTTP 500，未达到 200 预期。
-- 提交 `ee2524a` 已增强 KDF smoke：状态码断言前读取 body，并输出最多 4,000 字符的错误响应正文。当前 main 需将诊断增量与台账同步后重新执行双轨；Step 36–53 仍未验收。
-- Core #628 Workspace tests 已通过空密码 LoginService 和 PasswordChangeService UTF-8 字节边界应用层回归，认证待测台账可关闭这两项。
-- `WorkerKdfGate` 保持 fail closed；22 项本地/隔离人工 M5 尚未执行。Remote KDF、远程 D1、生产灾备、正式部署/访问入口和真实员工试用各自需要独立授权。
+- 当前唯一开发分支为 `main`；本轮起点 HEAD 为 `51f1c412b7614315aa8efcbac61596a16a9b8533`。
+- Product Core #629 [Run 52261650624](https://github.com/yitao2/tasks-manager/actions/runs/52261650624) 对 SHA `51f1c41` 完整 success：16 项实际检查通过；`cargo-audit` 安装命中缓存跳过，Rust 依赖审计主体实际执行成功。
+- Product Worker #836 [Run 52261650451](https://github.com/yitao2/tasks-manager/actions/runs/52261650451) 对同一 SHA 前 34 个实际步骤成功，Step 35 KDF Runtime 返回 HTTP 500，后续 Step 36–53 skipped。管理员重置 Chromium、Session Cookie D1 Batch failure cleanup、Password Change D1 Batch rollback 均已成功；本地 Age/Wrangler 恢复、Wasm/Clippy、Rust/npm audit 也通过。
+- #836 的增强诊断响应正文明确为 Workers runtime canceled request，因为 Worker 代码被检测为“hung and would never generate a response”；不是一般 503 业务结果。/health 返回 200，全部 29 条本地 migration 已成功应用。
+- 代码检查发现 `kdf_test_api.rs` 的故障注入 mock 使用 `js_sys::Function::new_no_args/new_with_args` 动态构造 JavaScript 函数。此实现不适合 Cloudflare Workers 请求运行环境；当前修复改为 `wasm_bindgen::closure::Closure` 编译期回调，并持有回调生命周期，且在 smoke 脚本中增加禁止 `Function::new*` 的静态守卫。修复尚待 CI，不能预记成功。
+- `WorkerKdfGate` 继续 fail closed；此本地候选 Runtime 测试不接入生产认证 API，不签发真实 Session，不写业务账号数据。
+- 22 项本地/隔离人工 M5 仍未开始；Remote KDF、远程 D1、生产备份恢复、部署/访问入口、真实员工试用仍分别需要单独授权。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 

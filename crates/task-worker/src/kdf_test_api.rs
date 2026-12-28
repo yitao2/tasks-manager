@@ -1,6 +1,6 @@
 //! 仅供隔离 Worker Runtime smoke 验证生产 PBKDF2 候选适配器。
 
-use js_sys::{Function, Object, Reflect};
+use js_sys::{Object, Promise, Reflect, Uint8Array};
 use serde::Serialize;
 use teamwork_identity_application::{
     account_creation::InitialCredentialIssuer,
@@ -12,7 +12,8 @@ use topcoat::{
     context::Cx,
     router::{StatusCode, content::Json, route},
 };
-use wasm_bindgen::JsValue;
+use wasm_bindgen::{closure::Closure, JsValue};
+use worker::send::SendWrapper;
 
 use crate::auth_kdf_pbkdf2_candidate::WorkerPbkdf2Candidate;
 
@@ -120,11 +121,14 @@ pub async fn test_kdf_candidate_runtime(
         Err(_) => return smoke_failure(),
     };
 
-    let csprng_candidate = WorkerPbkdf2Candidate::with_crypto_for_test(mock_crypto(
-        Function::new_no_args("throw new Error('mock getRandomValues failure')"),
-        Function::new_no_args("return Promise.reject(new Error('unused importKey'))"),
-        Function::new_no_args("return Promise.reject(new Error('unused deriveBits'))"),
+    // 故障注入回调由 Wasm 编译期 Closure 提供；Workers 请求阶段禁止动态 new Function。
+    let csprng_mock = SendWrapper::new(mock_crypto(
+        get_random_values_failure_mock(),
+        resolved_import_key_mock(),
+        resolved_derive_bits_mock(),
     ));
+    let csprng_candidate =
+        WorkerPbkdf2Candidate::with_crypto_for_test(csprng_mock.0.crypto.clone());
     let csprng_failure_unavailable = matches!(
         csprng_candidate.hash_password(password).await,
         Err(teamwork_identity_application::password_change::PasswordHashError::Unavailable)
@@ -133,11 +137,13 @@ pub async fn test_kdf_candidate_runtime(
         Err(teamwork_identity_application::account_creation::CredentialIssueError::Unavailable)
     );
 
-    let import_key_candidate = WorkerPbkdf2Candidate::with_crypto_for_test(mock_crypto(
-        Function::new_with_args("array", "array.fill(7); return array"),
-        Function::new_no_args("return Promise.reject(new Error('mock importKey failure'))"),
-        Function::new_no_args("return Promise.reject(new Error('unused deriveBits'))"),
+    let import_key_mock = SendWrapper::new(mock_crypto(
+        get_random_values_fill_mock(7),
+        rejected_import_key_mock("mock importKey failure"),
+        resolved_derive_bits_mock(),
     ));
+    let import_key_candidate =
+        WorkerPbkdf2Candidate::with_crypto_for_test(import_key_mock.0.crypto.clone());
     let import_key_failure_unavailable = matches!(
         import_key_candidate
             .verify_password(password, Some(&failure_test_hash))
@@ -148,11 +154,13 @@ pub async fn test_kdf_candidate_runtime(
         Err(teamwork_identity_application::password_change::PasswordHashError::Unavailable)
     );
 
-    let derive_bits_candidate = WorkerPbkdf2Candidate::with_crypto_for_test(mock_crypto(
-        Function::new_with_args("array", "array.fill(9); return array"),
-        Function::new_no_args("return Promise.resolve({})"),
-        Function::new_no_args("return Promise.reject(new Error('mock deriveBits failure'))"),
+    let derive_bits_mock = SendWrapper::new(mock_crypto(
+        get_random_values_fill_mock(9),
+        resolved_import_key_mock(),
+        rejected_derive_bits_mock("mock deriveBits failure"),
     ));
+    let derive_bits_candidate =
+        WorkerPbkdf2Candidate::with_crypto_for_test(derive_bits_mock.0.crypto.clone());
     let derive_bits_failure_unavailable = matches!(
         derive_bits_candidate
             .verify_password(password, Some(&failure_test_hash))
@@ -211,12 +219,73 @@ fn smoke_failure() -> Result<(StatusCode, Json<KdfCandidateSmokeResponse>)> {
         }),
     ))
 }
-/// 创建仅用于隔离 KDF 故障注入的 Web Crypto mock 对象。
+/// 隔离测试中可由 Worker Runtime 安全调用的编译期 Web Crypto mock。
+struct MockCrypto {
+    /// 提供给候选适配器的替代 Crypto 对象。
+    crypto: JsValue,
+    /// 保留 getRandomValues 闭包，确保异步调用期间回调仍然有效。
+    _get_random_values: GetRandomValuesMock,
+    /// 保留 importKey 闭包。
+    _import_key: ImportKeyMock,
+    /// 保留 deriveBits 闭包。
+    _derive_bits: DeriveBitsMock,
+}
+
+type GetRandomValuesMock =
+    Closure<dyn FnMut(JsValue) -> std::result::Result<JsValue, JsValue>>;
+type ImportKeyMock =
+    Closure<dyn FnMut(JsValue, JsValue, JsValue, JsValue, JsValue) -> Promise>;
+type DeriveBitsMock = Closure<dyn FnMut(JsValue, JsValue, JsValue) -> Promise>;
+
+/// 构造同步抛出异常的 CSPRNG mock，覆盖 getRandomValues 故障。
+fn get_random_values_failure_mock() -> GetRandomValuesMock {
+    Closure::new(|_array: JsValue| {
+        Err(JsValue::from_str("mock getRandomValues failure"))
+    })
+}
+
+/// 构造填充固定字节的 CSPRNG mock，仅用于后续 Web Crypto 故障注入。
+fn get_random_values_fill_mock(fill_byte: u8) -> GetRandomValuesMock {
+    Closure::new(move |array: JsValue| {
+        let bytes = Uint8Array::new(&array);
+        let length = bytes.length();
+        bytes.fill(fill_byte, 0, length);
+        Ok(array)
+    })
+}
+
+/// 构造返回 rejected Promise 的 importKey mock。
+fn rejected_import_key_mock(message: &'static str) -> ImportKeyMock {
+    Closure::new(move |_, _, _, _, _| Promise::reject(&JsValue::from_str(message)))
+}
+
+/// 构造成功解析的 importKey mock，返回隔离 CryptoKey 占位对象。
+fn resolved_import_key_mock() -> ImportKeyMock {
+    Closure::new(|_, _, _, _, _| {
+        let key: JsValue = Object::new().into();
+        Promise::resolve(&key)
+    })
+}
+
+/// 构造返回 rejected Promise 的 deriveBits mock。
+fn rejected_derive_bits_mock(message: &'static str) -> DeriveBitsMock {
+    Closure::new(move |_, _, _| Promise::reject(&JsValue::from_str(message)))
+}
+
+/// 构造成功解析的 deriveBits mock。
+fn resolved_derive_bits_mock() -> DeriveBitsMock {
+    Closure::new(|_, _, _| {
+        let bits: JsValue = Uint8Array::new_with_length(32).into();
+        Promise::resolve(&bits)
+    })
+}
+
+/// 创建隔离 Web Crypto 对象，并持有全部回调生命周期直到故障断言结束。
 fn mock_crypto(
-    get_random_values: Function,
-    import_key: Function,
-    derive_bits: Function,
-) -> JsValue {
+    get_random_values: GetRandomValuesMock,
+    import_key: ImportKeyMock,
+    derive_bits: DeriveBitsMock,
+) -> MockCrypto {
     let subtle = Object::new();
     Reflect::set(
         &subtle,
@@ -240,5 +309,11 @@ fn mock_crypto(
     .expect("必须设置隔离 getRandomValues mock");
     Reflect::set(&crypto, &JsValue::from_str("subtle"), subtle.as_ref())
         .expect("必须设置隔离 SubtleCrypto mock");
-    crypto.into()
+
+    MockCrypto {
+        crypto: crypto.into(),
+        _get_random_values: get_random_values,
+        _import_key: import_key,
+        _derive_bits: derive_bits,
+    }
 }

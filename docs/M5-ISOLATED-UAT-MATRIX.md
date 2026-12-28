@@ -1,11 +1,11 @@
 # M5 隔离环境人工验收矩阵
 
-## 2026-12-28 当前自动化与人工状态（人工状态不变）
+## 2026-12-28 当前自动化与人工状态（最新 main 基线）
 
-- Worker #835 Step 32 管理员重置 Chromium、Step 33 Session Cookie D1 Batch failure cleanup、Step 34 Password Change D1 Batch rollback 均 success；Step 35 KDF candidate Web Crypto runtime 返回 HTTP 500，Step 36–53 未执行。
-- 诊断修复 `ee2524a` 已让 smoke 在断言前读取 500 body 并将最多 4,000 字符写入失败日志；待最新 SHA CI 获取具体错误并修复。
-- Core #628 对 SHA `8c025f4` 完整 success；同时关闭空密码 LoginService 和 PasswordChangeService UTF-8 字节边界两项应用层测试。
-- **22 项本地/隔离人工 M5 仍未开始**；CI、Playwright、SQL fixture 不可替代操作者实际操作记录。3 项真实员工、真实匿名样本、生产灾备用例分别授权阻塞。
+- Worker #836 对 SHA `51f1c41` 的 Step 32 管理员重置 Chromium、Step 33 Session Cookie D1 Batch cleanup、Step 34 Password Change D1 Batch rollback 均成功。
+- Step 35 KDF candidate Worker Runtime 失败，Workers runtime 取消了 hung request；Step 36–53 团队/项目、账号/Bootstrap、限流、Analytics、权限、Scope 和 migrations/ledger 未执行。
+- 最新代码正在将故障注入动态 Function 替换成编译期 Closure；待最新 SHA 的 Worker Step 35–53 全部验证。
+- **22 项本地/隔离人工 M5 尚未开始**；自动化 CI 不代替真实操作者的手工页面/API 旅程。3 项真实员工、匿名真实业务样本双人复算、生产灾备继续单独授权。
 
 ## 1. 执行边界
 

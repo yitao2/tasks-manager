@@ -17,14 +17,13 @@
 
 ## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 文档诊断提交前 main：`8c025f493b548cfb98dd08ae279767c3e61ac61f`；当前 main 已额外包含 KDF Runtime smoke 诊断增强 `ee2524a9c61d93278dbd58b4b3a033f9cf4c8c3c`。
-- Product Core #628 [Run 52259176334](https://github.com/yitao2/tasks-manager/actions/runs/52259176334) 对 SHA `8c025f4` 终态 success：16 个实际检查通过，覆盖 Rustfmt、Workspace tests、Clippy、Rust audit、任务 D1 transaction、统计容量、Identity/Session schema 和组织/RBAC/Audit migrations；cargo-audit 安装命中缓存跳过，审计主体执行成功。
-- Product Worker #835 [Run 52259176413](https://github.com/yitao2/tasks-manager/actions/runs/52259176413) 对同一 SHA failure 于 Step 35。Step 32 SSR/Chromium、Step 33 Session Cookie D1 Batch 失败清理、Step 34 Password Change D1 Batch 原子回滚均 success；其余此前实际检查成功，cargo-audit 安装命中缓存跳过。
-- #835 Step 35 启动 feature-gated 本地 Wrangler Worker，`/health` 返回 200，但 `/__test/kdf-candidate` 返回 HTTP 500，而 smoke 期望 200。旧 smoke 在状态码断言前未读取 body；Wrangler log tail 只有启动/health 信息，无法从该 run 得到 handler 的具体错误正文。Step 36–53 因此 skipped，不能计通过。
-- 诊断修复提交 `ee2524a9c61d93278dbd58b4b3a033f9cf4c8c3c`：`kdf-candidate-smoke.sh` 现在先读取响应正文，再断言 200，并将状态码及最多 4,000 字符的错误响应正文写入断言日志。它不放宽状态码、Cookie 或响应字段检查，只补齐失败证据。
-- 本轮 Core #628 同时通过 Workspace tests，确认 LoginService 空密码两项应用层回归和 PasswordChangeService UTF-8 字节边界拒绝/包含测试通过，后续在认证待测台账分别关闭。
-- 下一轮必须在诊断脚本 + 文档/marker 的同一 SHA 上并行重跑 Worker/Core；重点读取 KDF smoke 响应 body，定位 500 的真实错误，再执行 Step 36–53 的账号/组织/统计/migrations 检查。
-- M5 22 项本地/隔离人工旅程仍未开始；3 项真实员工、真实匿名业务样本双人复算、生产灾备分别受独立授权门禁限制。自动化通过不得记作人工 UAT。
+- 本轮起点 main SHA：`51f1c412b7614315aa8efcbac61596a16a9b8533`，唯一开发分支仍为 `main`。
+- Product Core #629 [Run 52261650624](https://github.com/yitao2/tasks-manager/actions/runs/52261650624) 对该 SHA 完整 success：Rustfmt、Workspace tests、Clippy、Rust audit、任务 D1 事务、统计基准、Identity/Session Schema、组织/RBAC/Audit migrations 均通过；cargo-audit 安装因缓存命中 skipped。
+- Product Worker #836 [Run 52261650451](https://github.com/yitao2/tasks-manager/actions/runs/52261650451) 前 34 个实际步骤 success，Step 35 KDF candidate Runtime 失败；Step 36–53 全部 skipped，不得计为通过。
+- 浏览器、Session Cookie Batch、Password Change Batch、Age/Wrangler 本地 D1 备份恢复和 Topcoat 构建均成功。失败请求是 feature-gated `/__test/kdf-candidate`，/health 200、29 migrations apply 成功，但候选端点返回 Worker runtime canceled/hung 500。
+- 已确定待修复的危险实现：KDF 故障注入 mock 在请求路径调用 `Function::new_no_args/new_with_args` 动态构造 JavaScript。修复将替换为 `wasm_bindgen::closure::Closure`，用强持有结构确保闭包在异步调用完成前不被释放，并加静态守卫阻止回归。该代码修复待最新 Worker/Core 实证。
+- 下一轮需在同一最终 SHA 并行重跑 Core/Worker；Worker 必须通过 KDF Runtime 后继续完成团队/项目归档、pending-account 成员、首管理员 Bootstrap、限流、账号目录/权限、Analytics、Session/Scope 与 fresh migrations/ledger。
+- M5 22 项本地/隔离人工旅程仍未执行；真实员工、匿名真实样本双人复算、生产灾备、Remote KDF、远程 D1、正式部署和入口开放继续独立授权。
 
 ## 3. 并行工作包
 
