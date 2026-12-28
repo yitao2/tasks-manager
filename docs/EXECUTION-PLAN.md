@@ -2,7 +2,8 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对准确 SHA 28727c042be089071b2788d36a05db8f9ca4397e 双轨完整通过。Worker 56 个实际步骤成功、0 failure（仅 Install cargo-audit 缓存命中 skipped，audit 主体通过）；Core 16 项实际检查成功、0 failure（同样仅缓存安装步骤 skipped）。并发改密 D1 HTTP 已验证同一旧 auth_version 双请求一条 200、一条 409；版本仅递增一次、追加一条审计、全部旧 Session 撤销。Worker 同一轮 Step 35–53 组织/账号/统计/Scope/KDF Runtime/fresh migrations/ledger 全部实际通过。B1 本地/隔离自动化收口完成，当前执行转入 B2 的 22 项人工 M5；opt-in 本地 headed Chromium harness 已实现，待 CI 验证并由操作者实际执行。Remote KDF、生产 D1、DR、部署/入口和真实员工试用仍单独授权；WorkerKdfGate fail closed。详见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。
+Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 双轨完整成功：Worker 56 个实际步骤、Core 16 项实际检查均 0 failure；每条仅一个缓存命中的 cargo-audit 安装步骤 skipped，审计主体均通过。Worker 同时验证了 opt-in 本地 headed Chromium helper 的 Node 语法和默认自动化流程不受影响。人工桌面运行命令与退出清理说明见 [M5 隔离验收矩阵](M5-ISOLATED-UAT-MATRIX.md)。当前进入 B2：22 项本地/隔离人工 M5 仍待操作者逐项执行；真实员工、Remote KDF、生产 D1/DR、正式部署/入口继续分别授权，`WorkerKdfGate` 保持 fail closed。
+
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 
 - Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 和 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 均完整通过。Core 17/17；Worker 56 个实际步骤 success、1 个 `Install cargo-audit` 因缓存命中 skipped、0 failure。

@@ -2,10 +2,12 @@
 
 ## 2026-12-28 当前自动化与人工状态（最新 main 基线）
 
-Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功；Worker 56 个实际步骤、Core 16 项实际检查均 0 failure，唯一 skipped 均为缓存命中的 cargo-audit 安装，审计本身通过。
-- Worker #847 已通过管理员重置/认证 Chromium、Session Cookie 和并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、Age/Wrangler 本地恢复和 fresh migration/ledger。
-- 22 项本地/隔离人工 M5 仍待实际操作者逐项执行。自动化 CI/Playwright/SQL fixture 不代替页面/API 人工操作记录。另 3 项真实员工、真实匿名业务样本双人复算、生产灾备仍分别受独立授权门禁约束。
-- WorkerKdfGate 继续 fail closed；真实登录成功/凭据签发不因本轮本地 KDF candidate Runtime 通过而获批。
+Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8` 双轨完整成功；Worker 56 个实际步骤、Core 16 项实际检查均 0 failure，唯一 skipped 均为缓存命中的 cargo-audit 安装，审计主体通过。
+- Worker #848 已通过新增人工 UAT helper 的 Node 语法、默认 UI smoke 路径、完整 SSR/Chromium、管理员重置、Session/并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复和 fresh migrations/ledger。
+- `M5_MANUAL_UAT_MODE=1` 本地桌面浏览器入口已实现并由 CI 验证语法/默认路径。首次 headed Chromium 运行仍需要操作者在 Ubuntu 桌面执行命令并确认所有角色窗口加载。
+- **22 项本地/隔离人工 M5 仍待实际操作者逐项执行。** 自动化 CI/Playwright/SQL fixture 不代替页面/API 人工操作记录。另 3 项真实员工、真实匿名业务样本双人复算、生产灾备仍分别受独立授权门禁约束。
+- `WorkerKdfGate` 继续 fail closed；本地 KDF candidate Runtime 通过不代表生产 KDF 已批准或真实成功登录可用。
+
 ## 1. 执行边界
 
 本矩阵是 `docs/PRODUCT-DEVELOPMENT-PLAN.md` M5 的隔离验收工作表，与 `docs/INTERNAL-PILOT-PLAN.md` 配套。
@@ -73,7 +75,7 @@ M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh
 
 执行规则：
 
-1. 按窗口标题确认当前角色，再执行本矩阵对应的用例；项目负责人窗口主要用于核对该角色的 Scope/越权边界，不代表所有资源都必须可见。
+1. 按窗口标题确认当前角色，再执行本矩阵对应的用例；项目负责人窗口使用待授予项目角色的合成候选账号；先通过团队经理窗口完成产品 UI 中的角色/成员授权，再验证项目 Scope 与越权边界，不得假设候选账号启动时已具备该权限。
 2. 必须通过产品页面/API 进行人工操作，不用 SQL 直接改写验收结果。fixture SQL 只负责构建测试前置状态。
 3. 每条用例分别记录 ID、角色、步骤、预期/实际、HTTP 状态/错误码和脱敏证据。浏览器启动本身不算通过。
 4. 完成后回到启动终端按 Enter。浏览器关闭后，脚本自动停止本地 Worker 并删除临时 D1、Session fixture、Secret 和日志。

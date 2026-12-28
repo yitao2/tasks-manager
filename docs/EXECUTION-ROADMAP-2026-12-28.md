@@ -17,14 +17,13 @@
 
 ## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 当前最新完整验收 SHA：28727c042be089071b2788d36a05db8f9ca4397e；唯一开发分支为 main。
-- Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 在同一 SHA 终态 success。Worker 56 个实际步骤成功、0 failure，1 个缓存命中安装步骤 skipped；Core 16 项实际检查成功、0 failure，1 个缓存命中安装步骤 skipped。两个 Rust 依赖审计均实际执行成功。
-- Worker #847 Step 32 SSR/Chromium、Step 33 Session Cookie D1 Batch cleanup、Step 34 password-change D1 Batch failure/concurrency、Step 35 PBKDF2 Web Crypto Runtime 均 success。Step 34 实际通过双请求同版本竞争：一个 200、一个 409；只提交一个 auth_version 更新、一条审计并撤销全部旧 Session。
-- Worker #847 Step 36–53 均实际 success：团队/项目归档、账号创建、Bootstrap、登录限流、凭据查询、管理员资料/审计、RBAC、账号禁用/归档、Analytics 时间边界与 Scope、Session 原子性、详情权限重校验、项目目录 Scope、fresh migrations/ledger。没有因前置失败而跳过的后续业务检查。
-- 本轮竞态测试修复 9b73b96 给测试屏障轮询加入 Worker Delay；cb0f6eb 修正导入顺序；28727c0 用 SendFuture 包装非 Send Delay future，保持 Topcoat 路由 Future 的 Send 契约。生产 D1 SQL、Batch 和错误映射未作测试性放宽。
-- Core #639 覆盖 Rustfmt、Workspace tests、Clippy、Rust audit、任务 D1 transaction、统计容量、Identity/Session Schema、组织/RBAC/Audit migrations。
-- B1 本地/隔离自动化收口完成。下一阶段转 B2：执行 M5 矩阵的 22 项本地/隔离人工旅程并逐项留证。自动化 CI/Playwright 不能替代操作者人工验收。
-- Remote KDF、生产 D1、生产 DR、正式部署/访问入口、真实员工试用仍是相互独立的授权门禁。未经对应明确授权不得执行；WorkerKdfGate 保持 fail closed。
+- 当前代码验收 SHA：`8edfcc8d12e65ba58fb720c417549e6e7cab593e`；唯一开发分支仍为 `main`。
+- Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对同一 SHA 双轨终态 success。Worker 56 个实际步骤成功、0 failure；Core 16 项实际检查成功、0 failure。两条仅各有一个缓存命中 cargo-audit 安装步骤 skipped，Rust 依赖审计主体均实际成功。
+- Worker #848 通过 `m5-manual-uat-browser.mjs` Node 语法、默认 UI smoke 流程、Playwright/Chromium、SSR/认证导航、Session Cookie Batch、并发改密 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。
+- `M5_MANUAL_UAT_MODE=1` 是 opt-in 本地桌面入口，不在 CI 启动；验证过的行为包括 localhost 限制、CI 拒绝、TTY/桌面检查、独立 BrowserContext、临时 D1/Session 清理。Worker #848 证明语法与默认自动化路径正常；首次 headed 桌面运行仍待操作者执行。
+- B1 本地/隔离自动化已收口；当前正式阶段为 B2 的 22 项人工 M5。CI、Playwright 和 fixture 不可代替实际人工页面/API 操作及记录。
+- Remote KDF、生产 D1、生产 DR、部署/入口和真实员工试用仍分别受独立授权门禁约束；`WorkerKdfGate` 必须 fail closed。
+
 ## 3. 并行工作包
 
 | 工作包 | 范围 | 并行关系 | 交付条件 |

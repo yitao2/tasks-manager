@@ -2,14 +2,14 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前唯一开发分支为 main；最新完整本地/隔离验收 SHA：28727c042be089071b2788d36a05db8f9ca4397e。
-- Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对同一 SHA 完整终态 success。Worker 56 个实际步骤通过、0 failure；仅 Step 13 cargo-audit 安装因缓存命中 skipped，Rust audit 主体执行成功。Core 16 项实际检查通过、0 failure；仅 Step 8 cargo-audit 安装因缓存命中 skipped，依赖审计主体执行成功。
-- Worker 已通过正式 Wasm 构建、Rustfmt、Clippy、Session/KDF/改密三个隔离 Feature、native adapter tests、Rust/npm audit、Playwright/Chromium、Age 加密与真实 Wrangler 本地 D1 备份恢复、Topcoat 构建、SSR/Chromium、Session Cookie D1 Batch 故障清理。
-- 并发改密 D1 HTTP 回归已关闭：Worker #847 Step 34 使用两个独立 HTTP 请求读取同一旧 auth_version 后竞争生产 D1PasswordChangeRepository Batch，实际断言并通过恰好一个 200 与一个 409；版本只递增一次、只追加一条改密审计、全部旧 Session 撤销。测试屏障用 worker::Delay 并由 worker::send::SendFuture 适配路由 Future 的 Send 约束，没有修改生产 SQL、事务或冲突分类。
-- Worker #847 Step 35–53 全部实际通过，覆盖 PBKDF2 Web Crypto/CSPRNG Runtime、团队/项目归档、账号创建、首个管理员 Bootstrap、登录限流、凭据查找、管理员资料与审计、RBAC、账号禁用/归档、Analytics 时区与 Scope、改密/重置 SQL、Session 签发、详情权限撤销、项目目录 Scope、fresh D1 migrations 和 migration ledger。
-- Core #639 完整通过 Workspace tests、Clippy、依赖审计、任务事务、统计容量基准、Identity/Session Schema、组织/RBAC/Audit migrations。
-- 本地/隔离自动化 B1 的代码与 CI 收口已完成；B2 的 22 项人工 M5 仍待操作者逐项执行并记录。3 项真实员工、真实匿名业务样本双人复算、生产灾备仍各需独立授权。
-- WorkerKdfGate 继续 fail closed。真实密码成功登录/Session 签发/初始凭据/改密/重置、Workers Free 真实 KDF CPU/内存/并发测量与算法审批、远程 D1、生产灾备、部署/访问入口和真实员工试用仍未完成或未获授权。Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 性能样本；旧 SHA 授权已失效。
+- 当前唯一开发分支为 `main`；最新代码验收 SHA：`8edfcc8d12e65ba58fb720c417549e6e7cab593e`。
+- Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对同一 SHA 终态 success。Worker 56 个实际步骤成功、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，Rust audit 主体实际通过。Core 16 项实际检查成功、0 failure；同样只有缓存命中安装步骤 skipped，依赖审计主体实际通过。
+- Worker #848 完整通过新人工 UAT helper 的 Node 语法检查、默认 `ui-smoke.sh` 路径、Rust/Wasm/Clippy、Playwright/Chromium、Age/Wrangler 本地恢复、Topcoat SSR/Chromium、管理员重置、Session/并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope 与 fresh migrations/ledger。
+- 新增 `M5_MANUAL_UAT_MODE=1` 本地 headed Chromium 入口：仅接受 localhost，要求桌面会话与交互终端，CI 强制拒绝；使用临时 D1 和独立合成 Session BrowserContext，不打印 Token；按 Enter 后关闭浏览器、停止本地 Worker 并销毁临时状态。Worker #848 已验证脚本语法及正常自动化分支未受影响；headed 浏览器实际启动仍待操作者在桌面终端首次运行确认。
+- B1 本地/隔离自动化收口完成；B2 **22 项人工 M5 尚未开始**，需要操作者使用上述本地入口逐项执行并留证。3 项真实员工、真实匿名业务样本双人复算、生产灾备仍分别需要独立授权。
+- 并发改密 D1 HTTP 已由 Worker #847（SHA `28727c0`）关闭：同一旧 `auth_version` 双请求竞争为一个 200、一个 409；版本仅递增一次、审计仅一条、全部旧 Session 撤销。
+- `WorkerKdfGate` 继续 fail closed。真实成功登录/Session/初始凭据/改密/重置、Workers Free 真实 KDF 资源测量与算法批准、远程 D1、生产 DR、部署/访问入口及真实员工试用仍未获授权。Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 资源样本；旧 SHA 授权失效。
+
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 
 > 目标：先恢复可靠的主线验收，再并发关闭本地功能与人工验收缺口；生产认证和上线门禁按依赖顺序单独完成。不得用旧 SHA 的成功结果替代最新主线证据。

@@ -4,18 +4,17 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件 |
 |---|---|---|---|
-| BLK-CI-WORKER-847 | 已通过 | Worker #847 对 SHA 28727c0 的 56 个实际步骤 success、0 failure；1 个 cargo-audit 安装步骤因缓存命中 skipped，audit 主体 success。 | 无 |
-| BLK-CI-CORE-639 | 已通过 | Core #639 对 SHA 28727c0 的 16 项实际检查 success、0 failure；1 个 cargo-audit 安装步骤因缓存命中 skipped，audit 主体 success。 | 无 |
-| BLK-AUTH-PW-CONCURRENCY-D1 | 已关闭（Worker D1 HTTP） | Worker #847 Step 34 实际通过同一 auth_version 的双请求竞争：恰好 1×200 + 1×409、版本只递增一次、审计一条、全部旧 Session 撤销。 | 无；真实 KDF 改密成功路径仍受 WorkerKdfGate/Remote KDF 门禁。 |
-| BLK-CI-WORKER-POST-34 | 已关闭 | Worker #847 Step 35–53 全部实际 success，覆盖 KDF Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh migrations/ledger。 | 无 |
+| BLK-CI-WORKER-848 | 已通过 | Worker #848 对 SHA `8edfcc8` 的 56 个实际步骤 success、0 failure；仅 cargo-audit 安装因缓存命中 skipped，审计主体通过。 | 无 |
+| BLK-CI-CORE-640 | 已通过 | Core #640 对 SHA `8edfcc8` 的 16 项实际检查 success、0 failure；仅 cargo-audit 安装因缓存命中 skipped，审计主体通过。 | 无 |
+| BLK-M5-HARNESS | 已关闭（CI/默认路径） | Worker #848 已验证新增脚本 Node 语法、默认 UI smoke 路径、Chromium 安装及完整 Worker 检查；headed 模式具备 localhost/CI/TTY 安全保护，尚待操作者首次桌面启动。 | 无；首次桌面运行由操作者完成并反馈启动结果。 |
+| BLK-M5-22 | 待人工执行 | 22 项本地/隔离人工旅程仍无操作者完成记录；新入口 `M5_MANUAL_UAT_MODE=1` 已提供本地 headed Chromium 与临时 D1/Session fixture。 | 操作者在 Ubuntu 桌面运行 M5 指令，逐项记录角色、环境、SHA、操作、预期/实际和脱敏证据。 |
 | BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本；旧 SHA 授权失效。 | 用户对精确 SHA 单独授权并完成资源/算法安全评审。 |
-| BLK-M5-22 | 人工 harness 已实现，待 CI + 操作者执行 | 22 项本地/隔离人工旅程仍无操作者记录；`M5_MANUAL_UAT_MODE=1` 新增 headed Chromium 临时环境入口，尚待当前 SHA CI 验证。 | 当前 SHA Worker CI 通过后，由操作者运行本地 harness，逐项记录角色、环境、SHA、步骤、预期/实际和证据。 |
-| BLK-REAL-PILOT | 独立授权阻塞 | 真实员工试用不得用合成 Session 或未批准 KDF 替代。 | 生产认证、KDF、部署、入口和安全门禁通过后单独授权。 |
-| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照与回滚未执行。 | 对目标和操作单独授权。 |
+| BLK-REAL-PILOT | 独立授权阻塞 | 真实员工试用不得以合成 Session 或未批准 KDF 替代。 | 生产认证、KDF、部署、入口和安全门禁通过后单独授权。 |
+| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照与回滚未执行。 | 对目标和操作分别授权。 |
 | BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、恢复与 RPO/RTO 未演练。 | 定义目标并单独授权。 |
 | BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未开放。 | 对精确 SHA 部署与入口分别授权。 |
 
-本地/隔离自动化 B1 已收口；当前进入 B2 的 22 项人工 M5。生产和远程动作继续按各自授权边界管理。失败 run 的 skipped 步骤不计通过。
+B1 本地/隔离自动化已收口；当前唯一可由本地操作者继续推进的工作是 B2 的 22 项人工 M5。生产和远程动作继续按各自授权边界管理。失败 run 的 skipped 步骤不计通过。
 
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
