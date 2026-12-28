@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新 Core 自动化基线：Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success（16/16）。最新完整 Worker 自动化基线：Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 对 SHA `784893ab80dce6e7226ca9de3fbecde4e0c2f0eb` 完整 success（51/51）；Product Worker #802 对 KDF 代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 正在执行，已通过新增的 benchmark helper/Analytics/harness 本地检查，整轮未终态。人工 M5 UAT 仍未开始。
+> 最新 Core 自动化基线：Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 完整 success（16/16），样本 CSV validator 11 项测试通过。最新完整 Worker 基线：Product Worker #802 [#52219247738](https://github.com/yitao2/tasks-manager/actions/runs/52219247738) 对 KDF 代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 完整 success（54/54）；Auth Benchmark POC #224 [#52219247662](https://github.com/yitao2/tasks-manager/actions/runs/52219247662) 同 SHA 完整 success（18/18）。人工 M5 UAT 仍未开始。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界

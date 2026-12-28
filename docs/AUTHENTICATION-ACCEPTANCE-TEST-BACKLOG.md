@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-28
-> 最新 Core 自动化基线：Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success（16/16），含当前 11 项匿名统计 CSV validator tests。最新完整 Worker 自动化基线：Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 对 SHA `784893ab80dce6e7226ca9de3fbecde4e0c2f0eb` 完整 success（51/51）。Product Worker #802 正在对 `5319d86e9461dee8a900e37abad05a8413bc65d6` 复验新 KDF 本地 harness 和 Worker 全量流程，尚未终态；人工演练、真实 KDF/认证门禁仍独立保持开放。
+> 最新 Core 自动化基线：Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 完整 success（16/16），当前样本 CSV validator 11 项测试通过。最新完整 Worker 基线：Product Worker #802 [#52219247738](https://github.com/yitao2/tasks-manager/actions/runs/52219247738) 对 KDF 代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 完整 success（54/54）；Auth Benchmark POC #224 [#52219247662](https://github.com/yitao2/tasks-manager/actions/runs/52219247662) 同 SHA 完整 success（18/18）。真实登录、改密、重置和初始凭据仍受 KDF 门禁阻断，人工验收未开始。
 > 主线：`main`；产品运行时代码基线仍为 `ea13507`。Worker 测试脚本基线为 `73da8c6`；文档-only 提交不自动视为产品代码重新验收。
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 

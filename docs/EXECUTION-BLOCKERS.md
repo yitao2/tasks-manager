@@ -9,8 +9,8 @@
 
 - Remote KDF Run #126（[52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173)）已终态失败：本地 build-and-test 与 benchmark Worker 构建成功，但远程脚本在 Bash 解析阶段失败；Wrangler Remote Dev 未启动，没有 Cloudflare KDF 请求或 Analytics 数据，deploy-phase0 已 skipped。
 - 在 #126 之后，main 已将 Worker 名称替换逻辑提取为独立 Node 模块、将远程调用矩阵提取为 Bash 脚本，并增加 stub npx/curl 的 1,082 请求本地模拟，以及独立 Cloudflare Analytics 指标校验器和负向单测。以上模拟不连接 Cloudflare，不能作为远程性能证据。
-- 当前 main 精确 SHA 为 `5319d86e9461dee8a900e37abad05a8413bc65d6`。Product Worker #802（[52219247738](https://github.com/yitao2/tasks-manager/actions/runs/52219247738)）与 Auth Benchmark POC #224（[52219247662](https://github.com/yitao2/tasks-manager/actions/runs/52219247662)）正在对此 SHA 并行验收；本节写入时两者均未取得终态结果。
-- Run #126 的 `confirm_remote_test=true` 仅对应其 checkout SHA `143549856d273cb7c097f2dcee984f20d3fd6773`，不得复用于后续 SHA。当前 SHA 的远程 KDF 执行必须等本地 CI 全部通过后，再取得针对准确 SHA 的新单次授权。
+- **KDF/benchmark 代码验收 SHA：** `5319d86e9461dee8a900e37abad05a8413bc65d6`；Product Worker #802（54/54）与 Auth Benchmark POC #224（18/18）均完整 success，main 后续仅有文档校准提交。
+- Run #126 的 `confirm_remote_test=true` 仅对应旧 checkout SHA `143549856d273cb7c097f2dcee984f20d3fd6773`，不得复用。KDF/benchmark 代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 的 Product Worker #802（54/54）与 Auth Benchmark POC #224（18/18）现已全绿；新 main SHA 远程测试仍需重新取得单次授权。
 - `WorkerKdfGate` 继续 fail closed；Workers Free CPU、并发、内存 P999 和 Cloudflare Token 实际权限均尚无远程测量证据。真实登录、改密、密码重置和初始凭据签发不得放行。
 
 ## 2026-12-28 Remote Dev 云端生命周期边界

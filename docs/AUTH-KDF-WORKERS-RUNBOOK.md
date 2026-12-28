@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：Remote KDF Run #126 因 Bash parse fail 未启动 Wrangler Remote Dev；无 Cloudflare KDF 请求或 Analytics。KDF/benchmark 代码验收 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 的 Product Worker #802 已通过新增 helper/Analytics/harness 前置检查但全量仍在运行；Auth Benchmark POC #224 正在本地 Wasm 构建。完成 CI 后仍须对准确最新 main SHA 重新取得 Remote Dev 单次授权，生产 KDF 保持 fail closed。
+> 状态：KDF/benchmark 代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 的 Product Worker #802 完整 success（54/54），Auth Benchmark POC #224 完整 success（18/18）。本地脚本、Analytics validator、1,082 请求 stub、Wasm 与 Worker 构建均通过。Remote Dev 尚未由新 SHA 运行；新 main SHA 需用户重新单次授权，生产 KDF 和真实凭据路径保持 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
