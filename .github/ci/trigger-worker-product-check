@@ -122,3 +122,6 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 rerun full Worker after exact username matching fix for administrator reset Chromium smoke; post-SSR Session/Password Change Batch, KDF Web Crypto/CSPRNG, organization, analytics and migrations steps must execute
 
 2026-12-28 rerun full Worker after auth-navigation smoke now awaits only GET /api/admin/users?q=smoke-member instead of racing initial unfiltered directory load; execute all post-SSR checks
+
+
+2026-12-28 rerun full Worker after exact q=smoke-member response matching and DOM second-column exact username row selection; validate full SSR flow and all downstream Batch/KDF/org/analytics/migration steps

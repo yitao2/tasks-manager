@@ -2,7 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-当前执行路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。main HEAD 为 `b657f92b9e74214ded7dec92c0de38f8029c8046`。Worker #830 对 SHA `9e49b08` 前 31 项成功，Step 32 管理员重置浏览器 smoke 因宽泛用户名筛选命中前缀相似账号并等待错误固定 ID（预期 910000002，实际 API 路径 930000009）失败；API 本身返回预期 KDF 503。提交 `b657f92` 已从目录响应精确匹配用户名，并动态使用该账号 ID。Core #624 对旧 SHA success；最新 SHA 必须同 SHA 双轨复验。后续 Worker Batch/KDF/组织/统计/migration 步骤在 #830 未执行。A/B/C/D 本地工作线并行，KDF/生产动作分别授权。
+详细阶段、并行关系和退出条件见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。当前 main HEAD 为 `7e2d5e4`。Worker #833 对 `0051471` 前 31 项通过，Step 32 在 UI 目录行等待处失败；当前修正 `cf034d1` 将监听锁定在 q=smoke-member，`7e2d5e4` 以第二列精确匹配用户名并断言行 ID 与 API 一致。等待最新 SHA Worker/Core 同 SHA 完整复验，旧 Core #626 不作为最新证据。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

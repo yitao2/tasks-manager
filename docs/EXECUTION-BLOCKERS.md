@@ -4,19 +4,20 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件 |
 |---|---|---|---|
-| BLK-CI-WORKER-827 | 已修复，待复验 | #827 Step 32 复用了已登出的管理员 Token；`3b6bd1c` 改用独立 browser_admin_token | 最新 Worker 完整通过管理员浏览器及后续检查 |
-| BLK-CI-WORKER-828 | 已修复，待复验 | #828 Step 5 Rustfmt 差异；`c52318b` 修正 KDF 源文件格式 | 最新 Worker 完整通过 |
-| BLK-CI-WORKER-829 | 已修复，待复验 | #829 Step 10 Clippy unused SendWrapper；`058be8b` 将导入限定到 poc-kdf-tests feature | 最新 Worker 完整通过 Clippy/native tests/Runtime/D1/组织/统计/migrations |
-| BLK-CI-WORKER-830 | 已修复，待复验 | #830 Run 52254938718 对 `9e49b08` Step 32 因宽泛 `smoke-member` 匹配混入 `smoke-membership...`、固定 ID 错误而超时；真实 API 已返回 KDF 503。提交 `b657f92` 已从目录 JSON 精确匹配 username 并动态使用 ID | 最新 Worker 完整运行 Step 32–53，Core 同 SHA success |
-| BLK-CI-CORE-624 | 已通过旧 SHA，当前 SHA 待复验 | Core #624 Run 52254938507 对 `9e49b08` success；当前 main 已前进 | 当前 SHA Product Core success |
-| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Wrangler Remote Dev 启动前失败，无 Cloudflare 请求/Analytics；旧 SHA 授权不可复用 | 本地 CI 全绿后用户对精确 SHA 单次授权，完成资源测量和安全评审 |
-| BLK-M5-22 | 待人工执行 | 22 项隔离人工旅程无实际操作记录 | 操作者逐项记录角色、环境、SHA、步骤、预期/实际和证据 |
-| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 容量、迁移、快照/回滚未授权 | 对具体目标和操作单独授权 |
-| BLK-PROD-DR | 独立授权阻塞 | 生产备份、Time Travel、远程恢复和 RPO/RTO 未演练 | 定义目标并单独授权 |
-| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式部署及访问入口未授权 | 对精确 SHA 的部署与入口分别授权 |
-| BLK-PILOT | 独立授权阻塞 | KDF/生产认证、部署、入口、灾备门禁未通过 | 所有前置门禁通过后再批准试用 |
+| BLK-CI-WORKER-827 | 已修复，待复验 | #827 管理员浏览器复用了已登出的 Session；`3b6bd1c` 使用独立 browser_admin_token | 当前 Worker 完整通过 |
+| BLK-CI-WORKER-828 | 已修复，待复验 | #828 Rustfmt 差异；`c52318b` 已修正 | 当前 Worker 完整通过 |
+| BLK-CI-WORKER-829 | 已修复，待复验 | #829 formal Clippy unused SendWrapper；`058be8b` 已 cfg feature-gate | 当前 Worker 完整通过 |
+| BLK-CI-WORKER-830 | 已修复，待复验 | #830 目标账号错误固定 ID；`b657f92` 使用目录响应 ID | 当前 Worker 完整通过 |
+| BLK-CI-WORKER-833 | 已修复，待复验 | #833 Step 32 UI 目录行等待失败；`cf034d1` 精确捕获 q=smoke-member 搜索响应，`7e2d5e4` 精确匹配第二列用户名并校验 ID | 最新 Worker Step 32–53 全部实际 success |
+| BLK-CI-CORE-626 | 已通过旧 SHA，当前 SHA待复验 | #626 对 `0051471` success | 当前 main SHA Core success |
+| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 样本；旧授权失效 | 本地 CI 全绿后，用户对准确 SHA 单独授权并完成资源/安全评审 |
+| BLK-M5-22 | 待人工执行 | 22 项隔离人工旅程无人工记录 | 实际操作者逐项记录角色、环境、SHA、操作和证据 |
+| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 容量、迁移与回滚未授权 | 对明确目标和操作单独授权 |
+| BLK-PROD-DR | 独立授权阻塞 | 生产备份、Time Travel、恢复与 RPO/RTO 未演练 | 定义目标并单独授权 |
+| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式部署和访问入口未授权 | 精确 SHA 部署与入口分别授权 |
+| BLK-PILOT | 独立授权阻塞 | KDF/生产认证、部署、入口、灾备门禁未通过 | 前置门禁满足后单独授权 |
 
-失败后 skipped 的检查不计通过。A/B/C/D 本地工作继续并行；冻结 BLK-016、BLK-035 方案 A、BLK-037 方案 B 不重新打开。
+失败 run 的 skipped 步骤不计通过。A/B/C/D 本地工作继续并行；冻结 BLK-016、BLK-035 方案 A、BLK-037 方案 B 不重新打开。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

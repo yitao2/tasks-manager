@@ -2,9 +2,9 @@
 
 ## 2026-12-28 当前自动化与人工状态（人工状态不变）
 
-- Worker #830 前 31 项自动化检查成功，Step 32 管理员重置 Chromium 用例因宽泛用户名匹配选中前缀相似账号、固定 ID 期望错误而失败；真实 API 按 KDF Gate 返回 503。提交 `b657f92` 已从目录 API 精确匹配 `smoke-member` 并动态使用其 ID，待新 SHA Worker/Core 双轨复验。
-- #830 Step 33–53 未执行；Session/改密 Batch、KDF 故障注入 Runtime、组织/统计 SQL 和 migrations ledger 均不能据旧 run 标记完成。
-- **22 项本地/隔离人工 M5 仍未开始**；CI、Playwright 和 SQL fixture 不可替代操作者实际操作记录。3 项真实员工、匿名业务样本和生产灾备用例继续分别授权。
+- Worker #833 前 31 项自动化通过，Step 32 在管理员账号目录 UI 行定位失败；搜索响应和 DOM 的竞态修正已合入 `cf034d1` / `7e2d5e4`，待新 SHA 完整 Worker/Core 验收。
+- #833 Step 33–53 未执行；Session/改密 Batch、KDF 故障注入 Runtime、组织/统计 SQL 和 migration ledger 仍待测。
+- **22 项本地/隔离人工 M5 仍未开始**；CI、Playwright、SQL fixture 不可代替人工页面/API 操作记录。3 项真实员工、匿名业务样本和生产灾备用例继续分别授权。
 
 ## 1. 执行边界
 

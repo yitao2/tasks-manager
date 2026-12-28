@@ -2,11 +2,11 @@
 
 ## 2026-12-28 当前认证验收状态（覆盖旧快照）
 
-- 管理员重置 Chromium 的独立 Session fixture 已由 `3b6bd1c` 修复；KDF Web Crypto fault-injection Rustfmt 已由 `c52318b` 修复；正式 Worker Clippy feature import 已由 `058be8b` 修复。
-- Worker #830 对 SHA `9e49b08` 前 31 项成功，Step 32 管理员重置浏览器用例失败于固定 ID 等待：真实请求路径为 `/api/admin/users/930000009/reset-password` 并返回正确 KDF 503，旧脚本却等待 ID `910000002`。根因是目录 DOM 模糊匹配前缀相似账号。
-- 提交 `b657f92` 已从目录 API `users` 精确选出用户名 `smoke-member`，并用 `targetUser.id` 验证 DOM 行、reset path 与响应；当前最新 SHA 待完整 Worker/Core 复验。
-- #830 Step 33–53 未执行：Session Cookie Batch、改密 Batch rollback、KDF Web Crypto/CSPRNG Worker Runtime、账号/组织/统计 SQL、fresh migrations/ledger 继续待测。
-- 真实密码登录/Session 成功签发/首次改密/主动改密/管理员重置成功路径仍受 `WorkerKdfGate` 保护；Remote KDF 实测需对准确 SHA 单独取得一次性授权。
+- 管理员重置 Chromium 浏览器路径：Worker #830 对前一 SHA 的 POST 实际返回预期 KDF 503，但测试目标行选择和固定 ID 匹配错误，已由 `b657f92` 改为目录 JSON 精确选账号并动态使用 ID。
+- Worker #833 对 `0051471` 前 31 项成功，Step 32 等待账号目录表格行失败。原始日志显示 API 响应中的精确 `smoke-member` ID 为 910000002，UI 行定位未完成。当前 `cf034d1` 将 response listener 限定为 q=smoke-member，`7e2d5e4` 通过第二列精确 username 单元格等待渲染并断言 ID 一致；待最新 CI。
+- #833 的 Session Cookie Batch、Password Change Batch rollback、KDF Web Crypto/CSPRNG Worker Runtime、组织/账号/统计 SQL 和 migrations/ledger 均 skipped，不能标记完成。
+- Core #626 对前一 SHA `0051471` success；当前 main SHA 尚待双轨完整验收。
+- 真实成功登录、Session 签发、首次/主动改密、管理员密码重置成功仍受 `WorkerKdfGate` 约束；Remote KDF 只能在准确 SHA 获得新的单次授权后执行。
 
 ## 2026-12-28 最新认证验收状态（覆盖下方较早快照）
 
