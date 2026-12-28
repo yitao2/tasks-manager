@@ -243,17 +243,30 @@ async function changePassword(userId, sessionId, label, expectedStatus, barrierS
     changePassword(910002004, 910002041, "concurrent password change slot 1", null, 1),
     changePassword(910002004, 910002042, "concurrent password change slot 2", null, 2),
   ]);
+  const afterRace = snapshot();
+  const concurrentResponseSummary = concurrentResults.map(({ status, body }) => ({
+    status,
+    error: body.error,
+    auth_version: body.auth_version,
+  }));
+  const concurrentUserAfterRace = afterRace.users.find((item) => item.id === 910002004);
   assert.deepEqual(
     concurrentResults.map((item) => item.status).sort((a, b) => a - b),
     [200, 409],
-    "same expected auth_version must produce exactly one winner and one Conflict",
+    "same expected auth_version must produce exactly one winner and one Conflict; " + JSON.stringify({
+      responses: concurrentResponseSummary,
+      barrier_entries: afterRace.password_change_barrier_entries,
+      auth_version: concurrentUserAfterRace?.auth_version ?? null,
+      password_change_audits: afterRace.password_change_audits,
+      revoked_old_sessions: afterRace.sessions
+        .filter((item) => item.user_id === 910002004)
+        .every((item) => item.revoked_at !== null),
+    }),
   );
   const loser = concurrentResults.find((item) => item.status === 409);
   assert.ok(loser, "one concurrent request must lose with Conflict");
   assert.equal(loser.body.error, "password_change_conflict");
   assert.equal(loser.body.auth_version, null);
-
-  const afterRace = snapshot();
   const concurrentUser = afterRace.users.find((item) => item.id === 910002004);
   assert.deepEqual(
     {

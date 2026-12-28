@@ -1,5 +1,7 @@
 //! 仅供隔离 Worker 验收 D1 改密 Batch 原子性使用的测试入口。
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 use teamwork_identity_application::{
     login::{PasswordVerificationError, PasswordVerifier},
@@ -17,6 +19,7 @@ use topcoat::{
 use worker::{
     d1::D1Type,
     send::{IntoSendFuture, SendWrapper},
+    Delay,
 };
 
 use crate::password_change_repository::D1PasswordChangeRepository;
@@ -143,6 +146,10 @@ impl PasswordChangeCredentialRepository for BarrierPasswordChangeCredentialRepos
             if count.is_some_and(|row| row.waiter_count == 2) {
                 return Ok(credential);
             }
+
+            // Yield to the Worker event loop so the concurrent request can finish its own
+            // credential read and insert the second barrier slot before this request times out.
+            Delay::from(Duration::from_millis(2)).await;
         }
 
         Err(PasswordChangeCredentialError::Unavailable)
