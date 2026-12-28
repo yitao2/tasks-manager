@@ -146,3 +146,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 Product Worker: rerun full Worker acceptance after exact Rustfmt correction in password_change_test_api.rs; require the D1 concurrent read-barrier smoke to execute and pass
 
 2026-12-28 rerun full Worker after adding asynchronous Worker Delay yields to the concurrent D1 read barrier; diagnostics now include only response status/error/auth_version and non-secret D1 counters
+
+2026-12-28 rerun full Product Worker after rustfmt import-order correction for Worker Delay read-barrier scheduling; verify concurrent password change D1 winner/conflict and all downstream steps

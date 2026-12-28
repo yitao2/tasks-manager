@@ -17,9 +17,9 @@ use topcoat::{
     router::{StatusCode, content::Json, route},
 };
 use worker::{
+    Delay,
     d1::D1Type,
     send::{IntoSendFuture, SendWrapper},
-    Delay,
 };
 
 use crate::password_change_repository::D1PasswordChangeRepository;
