@@ -2,13 +2,10 @@
 
 ## 2026-12-28 当前自动化与人工状态（最新 main 基线）
 
-Product Worker #844 [Run 52276663162](https://github.com/yitao2/tasks-manager/actions/runs/52276663162) 与 Product Core #636 [Run 52276663027](https://github.com/yitao2/tasks-manager/actions/runs/52276663027) 已对同一 SHA `ee29fd1` 启动，仍在运行。前一 Worker #843 [Run 52276040608](https://github.com/yitao2/tasks-manager/actions/runs/52276040608) 对 SHA `08adfc1` 仅在 Step 5 Rustfmt 失败；原始日志为隔离 D1 并发适配器返回类型换行差异，没有进入编译或 D1 并发测试。已在 `ee29fd1` 按 rustfmt 精确修复。
-Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤成功，只有缓存命中的 cargo-audit 安装 skipped；Core 16 项实际检查通过）。Product Core #634 [Run 52274019341](https://github.com/yitao2/tasks-manager/actions/runs/52274019341) 对 SHA `5590724` 已通过两个独立 SQLite 连接/线程同 auth_version 的并发 SQL 回归。
-- Worker #841 已通过管理员重置 Chromium、Session/改密 Batch、KDF Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复和 fresh migrations/ledger。
-- Worker D1 HTTP 并发改密 read-barrier 测试已实现，等待 Worker #844 最终同步 SHA 运行结果。
-- **22 项本地/隔离人工 M5 仍待实际操作者逐项执行。** 自动化 CI/Playwright/SQL fixture 不代替人工页面/API 操作记录。另 3 项真实员工、匿名真实业务样本双人复算、生产灾备仍分别授权阻塞。
-
-
+Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功；Worker 56 个实际步骤、Core 16 项实际检查均 0 failure，唯一 skipped 均为缓存命中的 cargo-audit 安装，审计本身通过。
+- Worker #847 已通过管理员重置/认证 Chromium、Session Cookie 和并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、Age/Wrangler 本地恢复和 fresh migration/ledger。
+- 22 项本地/隔离人工 M5 仍待实际操作者逐项执行。自动化 CI/Playwright/SQL fixture 不代替页面/API 人工操作记录。另 3 项真实员工、真实匿名业务样本双人复算、生产灾备仍分别受独立授权门禁约束。
+- WorkerKdfGate 继续 fail closed；真实登录成功/凭据签发不因本轮本地 KDF candidate Runtime 通过而获批。
 ## 1. 执行边界
 
 本矩阵是 `docs/PRODUCT-DEVELOPMENT-PLAN.md` M5 的隔离验收工作表，与 `docs/INTERNAL-PILOT-PLAN.md` 配套。

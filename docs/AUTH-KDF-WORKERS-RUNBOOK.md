@@ -1,6 +1,6 @@
 # TeamWork 认证 KDF Workers 远程验证 Runbook
 
-> **2026-12-28 当前 KDF 主线状态：** Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过。本地 KDF candidate Worker Runtime 已验证 PBKDF2 Web Crypto/CSPRNG、随机 Salt、正确/错误密码、dummy verification、初始凭据 round-trip，以及 getRandomValues/importKey/deriveBits 故障到 Unavailable 的 fail-closed。该结果不代表 Workers Free CPU/内存/并发实测、生产 KDF 算法审批或真实成功登录。WorkerKdfGate 继续 fail closed；Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 性能/Analytics 样本，旧授权失效。M5 22 项人工旅程及生产/真实员工事项仍需按范围单独授权。
+> **2026-12-28 当前 KDF 主线状态：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整通过。本地 PBKDF2 candidate Worker Runtime 已验证 Web Crypto/CSPRNG、随机 Salt、正确/错误密码、dummy verification、初始凭据 round-trip，以及 getRandomValues/importKey/deriveBits 故障映射 Unavailable；WorkerKdfGate 仍 fail closed，不能据此宣称生产 KDF 已批准。Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/内存/并发/Analytics 样本，旧 SHA 授权失效；新测量需精确 SHA 单独授权。M5 22 项人工旅程及生产/真实员工事项仍需按范围分别授权。
 
 > 版本：0.2.0
 > 日期：2026-12-28

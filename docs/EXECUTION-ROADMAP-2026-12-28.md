@@ -17,13 +17,14 @@
 
 ## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 当前唯一开发分支为 `main`；最新 Rustfmt 修复 SHA：`ee29fd16bd143e19afd8f2222387fe24631abbc8`。
-- Product Worker #844 [Run 52276663162](https://github.com/yitao2/tasks-manager/actions/runs/52276663162) 与 Product Core #636 [Run 52276663027](https://github.com/yitao2/tasks-manager/actions/runs/52276663027) 已对同一 SHA `ee29fd1` 启动，仍在运行。前一 Worker #843 [Run 52276040608](https://github.com/yitao2/tasks-manager/actions/runs/52276040608) 对 SHA `08adfc1` 仅在 Step 5 Rustfmt 失败；原始日志为隔离 D1 并发适配器返回类型换行差异，没有进入编译或 D1 并发测试。已在 `ee29fd1` 按 rustfmt 精确修复。
-- Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤成功，只有缓存命中的 cargo-audit 安装 skipped；Core 16 项实际检查通过）。Product Core #634 [Run 52274019341](https://github.com/yitao2/tasks-manager/actions/runs/52274019341) 对 SHA `5590724` 已通过两个独立 SQLite 连接/线程同 auth_version 的并发 SQL 回归。
-- Worker #841 覆盖 SSR/Chromium、管理员重置 fail-closed、Session Cookie D1 Batch、Password Change D1 Batch rollback/success、PBKDF2 Web Crypto/CSPRNG Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。
-- Worker D1 HTTP 并发改密补测已实现：两个请求通过本地 D1 read barrier，先读取同一旧 `auth_version`，然后竞争真实 `D1PasswordChangeRepository` Batch；检查恰好一个 200、一个 409 Conflict、版本只递增一次、只追加一条审计、全部旧 Session 撤销。该测试在 Worker #844 完整运行并通过前不得关闭。
-- 22 项本地/隔离人工 M5 仍需操作者执行。Remote KDF、远程 D1、生产 DR、部署/入口和真实员工试用各有独立授权门禁。
-
+- 当前最新完整验收 SHA：28727c042be089071b2788d36a05db8f9ca4397e；唯一开发分支为 main。
+- Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 在同一 SHA 终态 success。Worker 56 个实际步骤成功、0 failure，1 个缓存命中安装步骤 skipped；Core 16 项实际检查成功、0 failure，1 个缓存命中安装步骤 skipped。两个 Rust 依赖审计均实际执行成功。
+- Worker #847 Step 32 SSR/Chromium、Step 33 Session Cookie D1 Batch cleanup、Step 34 password-change D1 Batch failure/concurrency、Step 35 PBKDF2 Web Crypto Runtime 均 success。Step 34 实际通过双请求同版本竞争：一个 200、一个 409；只提交一个 auth_version 更新、一条审计并撤销全部旧 Session。
+- Worker #847 Step 36–53 均实际 success：团队/项目归档、账号创建、Bootstrap、登录限流、凭据查询、管理员资料/审计、RBAC、账号禁用/归档、Analytics 时间边界与 Scope、Session 原子性、详情权限重校验、项目目录 Scope、fresh migrations/ledger。没有因前置失败而跳过的后续业务检查。
+- 本轮竞态测试修复 9b73b96 给测试屏障轮询加入 Worker Delay；cb0f6eb 修正导入顺序；28727c0 用 SendFuture 包装非 Send Delay future，保持 Topcoat 路由 Future 的 Send 契约。生产 D1 SQL、Batch 和错误映射未作测试性放宽。
+- Core #639 覆盖 Rustfmt、Workspace tests、Clippy、Rust audit、任务 D1 transaction、统计容量、Identity/Session Schema、组织/RBAC/Audit migrations。
+- B1 本地/隔离自动化收口完成。下一阶段转 B2：执行 M5 矩阵的 22 项本地/隔离人工旅程并逐项留证。自动化 CI/Playwright 不能替代操作者人工验收。
+- Remote KDF、生产 D1、生产 DR、正式部署/访问入口、真实员工试用仍是相互独立的授权门禁。未经对应明确授权不得执行；WorkerKdfGate 保持 fail closed。
 ## 3. 并行工作包
 
 | 工作包 | 范围 | 并行关系 | 交付条件 |

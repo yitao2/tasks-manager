@@ -2,14 +2,11 @@
 
 ## 2026-12-28 当前认证验收状态（最新 main 基线）
 
-Product Worker #844 [Run 52276663162](https://github.com/yitao2/tasks-manager/actions/runs/52276663162) 与 Product Core #636 [Run 52276663027](https://github.com/yitao2/tasks-manager/actions/runs/52276663027) 已对同一 SHA `ee29fd1` 启动，仍在运行。前一 Worker #843 [Run 52276040608](https://github.com/yitao2/tasks-manager/actions/runs/52276040608) 对 SHA `08adfc1` 仅在 Step 5 Rustfmt 失败；原始日志为隔离 D1 并发适配器返回类型换行差异，没有进入编译或 D1 并发测试。已在 `ee29fd1` 按 rustfmt 精确修复。
-Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤成功，只有缓存命中的 cargo-audit 安装 skipped；Core 16 项实际检查通过）。Product Core #634 [Run 52274019341](https://github.com/yitao2/tasks-manager/actions/runs/52274019341) 对 SHA `5590724` 已通过两个独立 SQLite 连接/线程同 auth_version 的并发 SQL 回归。
-- Worker #841 已通过 KDF 候选 Runtime、管理员重置 fail-closed Chromium、Session Cookie D1 Batch cleanup、Password Change D1 Batch rollback/success，以及组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh migrations/ledger。
-- SQLite 同 expected_auth_version 并发 SQL 模型已由 Core #634 验证通过；它不等于 Worker D1 HTTP 并发。
-- Worker D1 HTTP 并发改密补测已实现：两个请求通过本地 D1 read barrier，先读取同一旧 `auth_version`，然后竞争真实 `D1PasswordChangeRepository` Batch；检查恰好一个 200、一个 409 Conflict、版本只递增一次、只追加一条审计、全部旧 Session 撤销。该测试在 Worker #844 完整运行并通过前不得关闭。
-- 真实成功登录、真实 Session 签发、首次/主动改密成功、一次性初始凭据交付和管理员重置成功仍受 `WorkerKdfGate` 保护；Remote KDF 需准确 SHA 单独授权，22 项人工 M5 未开始。
-
-
+- Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 对 SHA 28727c0 的 56 个实际步骤全部通过；Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 的 16 项实际检查全部通过。两条都只有缓存命中的 cargo-audit 安装步骤 skipped，依赖审计主体均执行成功。
+- Worker #847 Step 32 管理员重置/认证 SSR Chromium、Step 33 Session Cookie D1 Batch failure cleanup、Step 34 并发改密 D1 Batch、Step 35 PBKDF2 candidate Worker Runtime 均 success；Step 36–53 组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope/迁移与 ledger 均实际 success。
+- Worker D1 HTTP 并发改密已关闭：两个请求经 read barrier 读取同一旧 auth_version 后竞争生产 D1 Batch；Worker #847 实际验证恰好一条 200、一条 409、版本仅递增一次、仅追加一条审计、全部旧 Session 撤销。修复只调整隔离测试屏障调度；生产事务与冲突分类未放宽。
+- Core #639 同时通过 Workspace tests、Clippy、依赖审计、任务 D1 transaction、统计容量和 Identity/Session/组织/RBAC/Audit Schema/Migrations。
+- 仍未验收/授权：真实成功登录与 Session 签发、初始凭据、首次/主动改密与管理员重置成功继续受 WorkerKdfGate 保护；Remote KDF 需对精确 SHA 单独授权。22 项人工 M5、真实员工试用、真实业务样本双人复算和生产 DR 仍未执行。
 ## 2026-12-28 最新认证验收状态（覆盖下方较早快照）
 
 - 最新 Worker 检查：#822 [Run 52246034824](https://github.com/yitao2/tasks-manager/actions/runs/52246034824) failure，定位为 auth-navigation 的 pending Session fixture Token 重复；#823 [Run 52247463772](https://github.com/yitao2/tasks-manager/actions/runs/52247463772) 对 SHA `566d7a373d0f252068b00303e78935c4d5d36873` 运行中。不得据此标记导航 smoke 通过。
@@ -151,7 +148,7 @@ Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/ac
 - [x] Worker D1 Batch 运行时原子性：本地 Wrangler D1 分别注入 `password.changed` audit INSERT 与 Session revoke UPDATE 失败，验证用户更新/审计/Session 撤销整批回滚；另验证成功路径写入哈希、激活 pending 账号、递增 auth_version、撤销全部旧 Session 并追加单条审计。Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 与 #840 [Run 52268949620](https://github.com/yitao2/tasks-manager/actions/runs/52268949620) Step 34 均通过。
 - [x] 改密更新/审计/Session 撤销批次的 audit failure 和 revoke failure 整批回滚，以及成功提交路径：Worker #840 Step 34 通过。
 - [x] SQLite SQL 并发模型：`test_concurrent_password_change_same_auth_version_has_exactly_one_winner` 使用两个独立 SQLite 连接/线程执行生产 Worker SQL，验证同 expected auth_version 仅一个事务更新/审计/撤销成功、另一个全零变更，版本只递增一次且全部旧 Session 撤销。Product Core #634（Run `52274019341`，SHA `5590724`）Workspace tests 实际通过。此证据只关闭 SQL 模型子项，不代表 Worker D1 HTTP E2E。
-- [ ] Worker D1 HTTP 并发改密：隔离测试入口已新增双请求 read barrier，确保两个请求都读取同一 expected auth_version 后竞争生产 D1 Batch；脚本检查一个 200、一个 409、单次 auth_version 递增、单条审计及全部旧 Session 撤销。提交 `60e79ea`/`49c1808` 已实现，等待最终同步 SHA 的 Worker 实际运行通过后关闭。
+- [x] Worker D1 HTTP 并发改密：Worker #847（Run 52279587023，SHA 28727c0）实际通过两个请求读取同一旧 auth_version 后竞争生产 D1 Batch；断言恰好一个 200、一个 409、版本只递增一次、仅追加一条审计、全部旧 Session 撤销。测试屏障使用 Worker Delay + SendFuture 保证事件循环让出与路由 Future Send；生产 D1 Batch/冲突分类未改变。
 - [x] `PasswordChangeService` 按 UTF-8 字节数的应用层边界：`invalid_requests_fail_before_any_credential_or_storage_access` 覆盖当前密码空/1025、新密码空/11/1025、非法 user/session/time 在任何仓储/KDF/D1 写入前拒绝；`password_byte_length_boundaries_are_inclusive` 覆盖新密码 12/1024、当前密码 1024 字节及多字节字符。Product Core #628（Run `52259176334`，SHA `8c025f4`）Workspace tests success；HTTP 边界与真实 KDF 改密仍独立验收。
 - [x] Worker HTTP 改密字节边界：`ui-smoke.sh` 使用 pending 合成 Session 对新密码空/11/12/1024/1025 字节、当前密码空/1024/1025 字节逐项请求；非法输入预期 400，合法长度在 KDF Gate 下预期 503；每项检查 no-store、无 Set-Cookie/密码回显，且账号/Session/审计 D1 快照不变。Product Worker #817 [Run 52241091132](https://github.com/yitao2/tasks-manager/actions/runs/52241091132) 日志证明脚本已执行完 8 个请求并越过该循环到达后续 rate-limit D1 Batch 汇总提示；8 组 payload/response/header 文件全部生成，未触发该循环中的断言失败。整条 `ui-smoke.sh` 随后因本地 Worker 被 `stop_wrangler` 关闭后未重启，pending Session 后续请求连接失败（curl exit 7），所以本项只关闭 HTTP byte-boundary 子测试，不代表整条 UI smoke 通过。脚本缺少 Worker 重启点已在 `343d81bde219f056222581392e7d498170d4c406` 修复，等待下一轮完整 Worker 验收。
 - [x] KDF Gate 下首次/强制改密 HTTP 失败路径：pending 合成 Session 的 `/api/auth/change-password` 返回 503 `password_change_unavailable`、no-store、无 Set-Cookie；前后密码哈希、auth_version、Session、审计快照完全一致。pending Session 可访问 ChangePassword 能力但 BusinessApi 仍 401，且可正常登出。Product Worker #810 [Run `52228322263`](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 与 #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 通过。

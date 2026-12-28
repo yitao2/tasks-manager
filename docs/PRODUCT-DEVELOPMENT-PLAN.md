@@ -2,14 +2,14 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前唯一开发分支为 `main`；最新代码修复 SHA：`ee29fd16bd143e19afd8f2222387fe24631abbc8`。
-- Product Worker #844 [Run 52276663162](https://github.com/yitao2/tasks-manager/actions/runs/52276663162) 与 Product Core #636 [Run 52276663027](https://github.com/yitao2/tasks-manager/actions/runs/52276663027) 已对同一 SHA `ee29fd1` 启动，仍在运行。前一 Worker #843 [Run 52276040608](https://github.com/yitao2/tasks-manager/actions/runs/52276040608) 对 SHA `08adfc1` 仅在 Step 5 Rustfmt 失败；原始日志为隔离 D1 并发适配器返回类型换行差异，没有进入编译或 D1 并发测试。已在 `ee29fd1` 按 rustfmt 精确修复。
-- Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤成功，只有缓存命中的 cargo-audit 安装 skipped；Core 16 项实际检查通过）。Product Core #634 [Run 52274019341](https://github.com/yitao2/tasks-manager/actions/runs/52274019341) 对 SHA `5590724` 已通过两个独立 SQLite 连接/线程同 auth_version 的并发 SQL 回归。
-- Worker #841 已通过正式/隔离 Wasm、Clippy、Rust/npm audit、KDF Closure Web Crypto/CSPRNG Runtime、管理员重置 fail-closed Chromium、Session/改密 D1 Batch rollback/success、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。
-- Worker D1 HTTP 并发改密补测已实现：两个请求通过本地 D1 read barrier，先读取同一旧 `auth_version`，然后竞争真实 `D1PasswordChangeRepository` Batch；检查恰好一个 200、一个 409 Conflict、版本只递增一次、只追加一条审计、全部旧 Session 撤销。该测试在 Worker #844 完整运行并通过前不得关闭。
-- 本地/隔离 B1 其他自动化已收口；B2 的 22 项人工 M5 仍待操作者逐项执行和记录。
-- `WorkerKdfGate` 继续 fail closed；真实密码成功登录/Session 签发/初始凭据/改密/重置、Workers Free 真实 KDF 资源测量与算法审批、远程 D1、生产灾备、部署/访问入口和真实员工试用仍未完成或未获授权。
-
+- 当前唯一开发分支为 main；最新完整本地/隔离验收 SHA：28727c042be089071b2788d36a05db8f9ca4397e。
+- Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对同一 SHA 完整终态 success。Worker 56 个实际步骤通过、0 failure；仅 Step 13 cargo-audit 安装因缓存命中 skipped，Rust audit 主体执行成功。Core 16 项实际检查通过、0 failure；仅 Step 8 cargo-audit 安装因缓存命中 skipped，依赖审计主体执行成功。
+- Worker 已通过正式 Wasm 构建、Rustfmt、Clippy、Session/KDF/改密三个隔离 Feature、native adapter tests、Rust/npm audit、Playwright/Chromium、Age 加密与真实 Wrangler 本地 D1 备份恢复、Topcoat 构建、SSR/Chromium、Session Cookie D1 Batch 故障清理。
+- 并发改密 D1 HTTP 回归已关闭：Worker #847 Step 34 使用两个独立 HTTP 请求读取同一旧 auth_version 后竞争生产 D1PasswordChangeRepository Batch，实际断言并通过恰好一个 200 与一个 409；版本只递增一次、只追加一条改密审计、全部旧 Session 撤销。测试屏障用 worker::Delay 并由 worker::send::SendFuture 适配路由 Future 的 Send 约束，没有修改生产 SQL、事务或冲突分类。
+- Worker #847 Step 35–53 全部实际通过，覆盖 PBKDF2 Web Crypto/CSPRNG Runtime、团队/项目归档、账号创建、首个管理员 Bootstrap、登录限流、凭据查找、管理员资料与审计、RBAC、账号禁用/归档、Analytics 时区与 Scope、改密/重置 SQL、Session 签发、详情权限撤销、项目目录 Scope、fresh D1 migrations 和 migration ledger。
+- Core #639 完整通过 Workspace tests、Clippy、依赖审计、任务事务、统计容量基准、Identity/Session Schema、组织/RBAC/Audit migrations。
+- 本地/隔离自动化 B1 的代码与 CI 收口已完成；B2 的 22 项人工 M5 仍待操作者逐项执行并记录。3 项真实员工、真实匿名业务样本双人复算、生产灾备仍各需独立授权。
+- WorkerKdfGate 继续 fail closed。真实密码成功登录/Session 签发/初始凭据/改密/重置、Workers Free 真实 KDF CPU/内存/并发测量与算法审批、远程 D1、生产灾备、部署/访问入口和真实员工试用仍未完成或未获授权。Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 性能样本；旧 SHA 授权已失效。
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 
 > 目标：先恢复可靠的主线验收，再并发关闭本地功能与人工验收缺口；生产认证和上线门禁按依赖顺序单独完成。不得用旧 SHA 的成功结果替代最新主线证据。

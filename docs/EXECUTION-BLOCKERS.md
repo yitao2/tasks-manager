@@ -4,18 +4,18 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件 |
 |---|---|---|---|
-| BLK-CI-WORKER-RUSTFMT-843 | 已修复，待复验 | Worker #843 对 SHA `08adfc1` 在 Step 5 Rustfmt 失败；唯一差异为 `password_change_test_api.rs:91` 返回类型格式。已在 `ee29fd1` 修正，未发生编译或测试失败。 | Worker #844 对最终同步 SHA Rustfmt 和完整检查成功。 |
-| BLK-AUTH-PW-CONCURRENCY-SQL | 已关闭（SQL 模型） | Core #634 对 SHA `5590724` 执行两个独立 SQLite 连接/线程同 expected-auth_version 并发竞争，验证单一更新/审计/撤销胜者。 | 无；该证据不替代 Worker D1 HTTP E2E。 |
-| BLK-AUTH-PW-CONCURRENCY-D1 | 已实现，待 Worker CI | 隔离测试路由含 D1 read barrier：两个请求先读取同一凭据快照，再提交生产 D1 Batch；检查恰好 1×200 + 1×409、版本只增一次、单条审计、全部旧 Session 撤销。 | Worker #844 在最终同步 SHA 实际执行 smoke 并通过全部后续检查。 |
-| BLK-CI-CORE-635 | 已通过父 SHA，最终同步 SHA 待验 | Core #635 对 SHA `08adfc1` 16 项实际检查成功。 | Worker #844 对应最终 SHA 的 Core 也成功。 |
-| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本，旧 SHA 授权失效。 | 用户对准确 SHA 单独授权并完成资源与算法安全评审。 |
-| BLK-M5-22 | 待人工执行 | 22 项隔离人工旅程尚无操作者执行记录。 | 操作者逐项记录角色、环境、SHA、预期/实际及证据。 |
-| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照及回滚未执行。 | 对目标和操作单独授权。 |
-| BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、恢复与 RPO/RTO 未演练。 | 定义目标后单独授权。 |
-| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未开放。 | 对精确 SHA 部署和入口分别授权。 |
-| BLK-PILOT | 独立授权阻塞 | 生产 KDF/认证、部署、入口、灾备及试用门禁未通过。 | 全部门禁通过后单独授权。 |
+| BLK-CI-WORKER-847 | 已通过 | Worker #847 对 SHA 28727c0 的 56 个实际步骤 success、0 failure；1 个 cargo-audit 安装步骤因缓存命中 skipped，audit 主体 success。 | 无 |
+| BLK-CI-CORE-639 | 已通过 | Core #639 对 SHA 28727c0 的 16 项实际检查 success、0 failure；1 个 cargo-audit 安装步骤因缓存命中 skipped，audit 主体 success。 | 无 |
+| BLK-AUTH-PW-CONCURRENCY-D1 | 已关闭（Worker D1 HTTP） | Worker #847 Step 34 实际通过同一 auth_version 的双请求竞争：恰好 1×200 + 1×409、版本只递增一次、审计一条、全部旧 Session 撤销。 | 无；真实 KDF 改密成功路径仍受 WorkerKdfGate/Remote KDF 门禁。 |
+| BLK-CI-WORKER-POST-34 | 已关闭 | Worker #847 Step 35–53 全部实际 success，覆盖 KDF Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh migrations/ledger。 | 无 |
+| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本；旧 SHA 授权失效。 | 用户对精确 SHA 单独授权并完成资源/算法安全评审。 |
+| BLK-M5-22 | 待人工执行 | 22 项本地/隔离人工旅程仍无操作者完成记录。 | 操作者逐项记录角色、环境、SHA、步骤、预期/实际和证据。 |
+| BLK-REAL-PILOT | 独立授权阻塞 | 真实员工试用不得用合成 Session 或未批准 KDF 替代。 | 生产认证、KDF、部署、入口和安全门禁通过后单独授权。 |
+| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照与回滚未执行。 | 对目标和操作单独授权。 |
+| BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、恢复与 RPO/RTO 未演练。 | 定义目标并单独授权。 |
+| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未开放。 | 对精确 SHA 部署与入口分别授权。 |
 
-本地/隔离自动化 B1 尚待最终 SHA 的并发 D1 HTTP smoke；失败步骤 skipped 不算通过。M5 人工和生产授权状态不得因自动化 success 而自动关闭。
+本地/隔离自动化 B1 已收口；当前进入 B2 的 22 项人工 M5。生产和远程动作继续按各自授权边界管理。失败 run 的 skipped 步骤不计通过。
 
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
