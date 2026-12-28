@@ -2371,7 +2371,7 @@ browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$(cat "$state_dir/smoke-empty-scope.token")"
 kdf_gate_browser_username="smoke-kdf-gate-browser"
 node "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$kdf_gate_browser_username"
-node "$(dirname "$0")/auth-navigation-smoke.mjs" "$browser_base_url" "$(cat "$state_dir/smoke-navigation-pending.token")" "$browser_member_token"
+node "$(dirname "$0")/auth-navigation-smoke.mjs" "$browser_base_url" "$(cat "$state_dir/smoke-navigation-pending.token")" "$browser_member_token" "$admin_session_token"
 kdf_gate_browser_account_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT COUNT(*) AS count FROM users WHERE username = '$kdf_gate_browser_username'" --json | \
   node -e '
