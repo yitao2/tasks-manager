@@ -1,6 +1,8 @@
 //! 仅供隔离 Worker Runtime smoke 验证生产 PBKDF2 候选适配器。
 
+use js_sys::{Function, Object, Reflect};
 use serde::Serialize;
+use wasm_bindgen::JsValue;
 use teamwork_identity_application::{
     account_creation::InitialCredentialIssuer,
     login::{PasswordVerificationError, PasswordVerifier},
@@ -32,6 +34,12 @@ struct KdfCandidateSmokeResponse {
     corrupt_hash_rejected: bool,
     /// 一次性初始凭据可通过同一候选哈希再次验证。
     initial_credential_round_trip: bool,
+    /// CSPRNG 抛出异常时，密码哈希与初始凭据签发均 fail closed。
+    csprng_failure_unavailable: bool,
+    /// SubtleCrypto.importKey 拒绝时，密码验证与哈希生成均 fail closed。
+    import_key_failure_unavailable: bool,
+    /// SubtleCrypto.deriveBits 拒绝时，密码验证与哈希生成均 fail closed。
+    derive_bits_failure_unavailable: bool,
 }
 
 /// 通过真实 Workers Web Crypto 与 CSPRNG 检查生产 PBKDF2 候选适配器。
@@ -42,7 +50,7 @@ struct KdfCandidateSmokeResponse {
 pub async fn test_kdf_candidate_runtime(
     _cx: &Cx,
 ) -> Result<(StatusCode, Json<KdfCandidateSmokeResponse>)> {
-    let candidate = WorkerPbkdf2Candidate;
+    let candidate = WorkerPbkdf2Candidate::default();
     let password = b"synthetic-kdf-round-trip-password-v1";
     let incorrect_password = b"synthetic-kdf-incorrect-password-v1";
 
@@ -106,6 +114,51 @@ pub async fn test_kdf_candidate_runtime(
         Err(_) => false,
     };
 
+    // 先由真实 Runtime 生成有效哈希，故障注入只替换后续 Web Crypto 调用。
+    let failure_test_hash = match candidate.hash_password(password).await {
+        Ok(hash) => hash,
+        Err(_) => return smoke_failure(),
+    };
+
+    let csprng_candidate = WorkerPbkdf2Candidate::with_crypto_for_test(mock_crypto(
+        Function::new_no_args("throw new Error('mock getRandomValues failure')"),
+        Function::new_no_args("return Promise.reject(new Error('unused importKey'))"),
+        Function::new_no_args("return Promise.reject(new Error('unused deriveBits'))"),
+    ));
+    let csprng_failure_unavailable = matches!(
+        csprng_candidate.hash_password(password).await,
+        Err(teamwork_identity_application::password_change::PasswordHashError::Unavailable)
+    ) && matches!(
+        csprng_candidate.issue().await,
+        Err(teamwork_identity_application::account_creation::CredentialIssueError::Unavailable)
+    );
+
+    let import_key_candidate = WorkerPbkdf2Candidate::with_crypto_for_test(mock_crypto(
+        Function::new_with_args("array", "array.fill(7); return array"),
+        Function::new_no_args("return Promise.reject(new Error('mock importKey failure'))"),
+        Function::new_no_args("return Promise.reject(new Error('unused deriveBits'))"),
+    ));
+    let import_key_failure_unavailable = matches!(
+        import_key_candidate.verify_password(password, Some(&failure_test_hash)).await,
+        Err(PasswordVerificationError::Unavailable)
+    ) && matches!(
+        import_key_candidate.hash_password(password).await,
+        Err(teamwork_identity_application::password_change::PasswordHashError::Unavailable)
+    );
+
+    let derive_bits_candidate = WorkerPbkdf2Candidate::with_crypto_for_test(mock_crypto(
+        Function::new_with_args("array", "array.fill(9); return array"),
+        Function::new_no_args("return Promise.resolve({})"),
+        Function::new_no_args("return Promise.reject(new Error('mock deriveBits failure'))"),
+    ));
+    let derive_bits_failure_unavailable = matches!(
+        derive_bits_candidate.verify_password(password, Some(&failure_test_hash)).await,
+        Err(PasswordVerificationError::Unavailable)
+    ) && matches!(
+        derive_bits_candidate.hash_password(password).await,
+        Err(teamwork_identity_application::password_change::PasswordHashError::Unavailable)
+    );
+
     let response = KdfCandidateSmokeResponse {
         ok: randomized_salt
             && versioned_hash_format
@@ -113,7 +166,10 @@ pub async fn test_kdf_candidate_runtime(
             && incorrect_password_rejected
             && unknown_account_dummy_verification
             && corrupt_hash_rejected
-            && initial_credential_round_trip,
+            && initial_credential_round_trip
+            && csprng_failure_unavailable
+            && import_key_failure_unavailable
+            && derive_bits_failure_unavailable,
         randomized_salt,
         versioned_hash_format,
         correct_password_verified,
@@ -121,6 +177,9 @@ pub async fn test_kdf_candidate_runtime(
         unknown_account_dummy_verification,
         corrupt_hash_rejected,
         initial_credential_round_trip,
+        csprng_failure_unavailable,
+        import_key_failure_unavailable,
+        derive_bits_failure_unavailable,
     };
     let status = if response.ok {
         StatusCode::OK
@@ -142,6 +201,32 @@ fn smoke_failure() -> Result<(StatusCode, Json<KdfCandidateSmokeResponse>)> {
             unknown_account_dummy_verification: false,
             corrupt_hash_rejected: false,
             initial_credential_round_trip: false,
+            csprng_failure_unavailable: false,
+            import_key_failure_unavailable: false,
+            derive_bits_failure_unavailable: false,
         }),
     ))
+}
+/// 创建仅用于隔离 KDF 故障注入的 Web Crypto mock 对象。
+fn mock_crypto(
+    get_random_values: Function,
+    import_key: Function,
+    derive_bits: Function,
+) -> JsValue {
+    let subtle = Object::new();
+    Reflect::set(&subtle, &JsValue::from_str("importKey"), import_key.as_ref())
+        .expect("必须设置隔离 importKey mock");
+    Reflect::set(&subtle, &JsValue::from_str("deriveBits"), derive_bits.as_ref())
+        .expect("必须设置隔离 deriveBits mock");
+
+    let crypto = Object::new();
+    Reflect::set(
+        &crypto,
+        &JsValue::from_str("getRandomValues"),
+        get_random_values.as_ref(),
+    )
+    .expect("必须设置隔离 getRandomValues mock");
+    Reflect::set(&crypto, &JsValue::from_str("subtle"), subtle.as_ref())
+        .expect("必须设置隔离 SubtleCrypto mock");
+    crypto.into()
 }

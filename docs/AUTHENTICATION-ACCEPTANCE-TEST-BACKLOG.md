@@ -2,6 +2,14 @@
 
 > 更新日期：2026-12-28
 > 最新 Core 自动化基线：Product Core #616 [Run 52239263000](https://github.com/yitao2/tasks-manager/actions/runs/52239263000) 完整 success，改密服务 UTF-8 字节边界及非法输入前置拒绝测试通过。最新完整 Worker 基线仍为 Product Worker #814 [Run 52237275530](https://github.com/yitao2/tasks-manager/actions/runs/52237275530)，SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a`，54 success、1 cached install skipped、0 failure。Product Worker #816 [Run 52239269792](https://github.com/yitao2/tasks-manager/actions/runs/52239269792) 的改密 D1 smoke 第 34 步因静态 guard 匹配分行的 batch 调用而误报，未启动 Wrangler Worker；已修复 guard，commit `e7b26b2bf8c3d11ec3f573bdb8a6198218e5d23d`，待重验。真实登录、改密、重置和初始凭据仍受 KDF 门禁阻断；人工 UAT 未开始。
+## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
+
+- Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 和 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 均完整通过。Core 17/17；Worker 56 个实际步骤 success、1 个 `Install cargo-audit` 因缓存命中 skipped、0 failure。
+- Worker #826 实际通过 SSR/Chromium 认证导航、Session Cookie D1 Batch 故障清理、改密 D1 Batch 原子回滚、PBKDF2 候选正常 Worker Web Crypto/CSPRNG Runtime、账号/组织/RBAC、统计、Age/Wrangler 本地备份恢复、fresh D1 migrations 与 ledger。
+- 上述 B0 成功后，`main` 又新增两项管理员密码重置 503 fail-closed 浏览器检查（提交 `41649c2` 与 `1bec903`）。最新 `main` HEAD 为 `1bec903f5ea944e4356bf461adee6df0aaaa3f89`；这两项尚未被 #826 覆盖，需和本次 KDF 异常注入一同由新 SHA Core/Worker 验收。
+- 本批次为隔离 KDF 候选新增 `getRandomValues`、`subtle.importKey`、`subtle.deriveBits` 异常注入；要求密码哈希、验证和初始凭据签发在相应 Web Crypto 故障下映射 Unavailable。入口只在 `poc-kdf-tests` feature 下，返回非敏感布尔状态，不签发 Cookie、不写业务 D1。此代码当前待 CI 实测。
+- M5 22 项本地/隔离人工 UAT 仍未开始；3 项真实员工、真实匿名业务样本双人复算、生产灾备仍需分别授权。自动化成功不得记作人工 UAT 成功。
+
 > 主线：`main`；最新完整已验收代码基线为 Worker #814 的 SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a`。后续改密测试代码与 workflow 必须等待新 SHA 验收。
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 

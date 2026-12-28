@@ -9,7 +9,7 @@ use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
 use subtle::ConstantTimeEq;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
-use worker::send::SendFuture;
+use worker::send::{SendFuture, SendWrapper};
 
 use teamwork_identity_application::{
     account_creation::{CredentialIssueError, InitialCredential, InitialCredentialIssuer},
@@ -26,17 +26,39 @@ const DUMMY_PASSWORD: &[u8] = b"teamwork-dummy-password-v1";
 const DUMMY_SALT: &[u8] = b"teamwork-dummy-auth-v1";
 
 /// 固定参数的 Web Crypto PBKDF2 候选适配器；目前不接入正式 API。
-pub(crate) struct WorkerPbkdf2Candidate;
+#[derive(Default)]
+pub(crate) struct WorkerPbkdf2Candidate {
+    #[cfg(feature = "poc-kdf-tests")]
+    crypto_override: Option<SendWrapper<JsValue>>,
+}
 
 impl WorkerPbkdf2Candidate {
+    /// 为隔离 Runtime 故障注入构造带有替代 Web Crypto 对象的候选适配器。
+    #[cfg(feature = "poc-kdf-tests")]
+    pub(crate) fn with_crypto_for_test(crypto: JsValue) -> Self {
+        Self {
+            crypto_override: Some(SendWrapper::new(crypto)),
+        }
+    }
+
+    /// 读取真实 Workers Web Crypto，或使用隔离测试提供的故障注入对象。
+    fn crypto(&self) -> Result<JsValue, ()> {
+        #[cfg(feature = "poc-kdf-tests")]
+        if let Some(crypto) = &self.crypto_override {
+            return Ok(crypto.0.clone());
+        }
+
+        let global = js_sys::global();
+        Reflect::get(&global, &JsValue::from_str("crypto")).map_err(|_| ())
+    }
+
     /// 使用 Workers CSPRNG 生成固定长度随机字节。
-    async fn random_bytes(length: usize) -> Result<Vec<u8>, ()> {
+    async fn random_bytes(&self, length: usize) -> Result<Vec<u8>, ()> {
         if length == 0 || length > 65_536 {
             return Err(());
         }
 
-        let global = js_sys::global();
-        let crypto = Reflect::get(&global, &JsValue::from_str("crypto")).map_err(|_| ())?;
+        let crypto = self.crypto()?;
         let get_random_values = Reflect::get(&crypto, &JsValue::from_str("getRandomValues"))
             .map_err(|_| ())?
             .dyn_into::<Function>()
@@ -50,7 +72,8 @@ impl WorkerPbkdf2Candidate {
     }
 
     /// 使用 Workers 原生 SubtleCrypto 执行固定安全参数的 PBKDF2-HMAC-SHA256。
-    async fn derive(password: &[u8], salt: &[u8]) -> Result<[u8; DERIVED_KEY_BYTES], ()> {
+    async fn derive(&self, password: &[u8], salt: &[u8]) -> Result<[u8; DERIVED_KEY_BYTES], ()> {
+        let crypto = self.crypto()?;
         SendFuture::new(async move {
             if password.is_empty()
                 || password.len() > 1_024
@@ -60,8 +83,6 @@ impl WorkerPbkdf2Candidate {
                 return Err(());
             }
 
-            let global = js_sys::global();
-            let crypto = Reflect::get(&global, &JsValue::from_str("crypto")).map_err(|_| ())?;
             let subtle = Reflect::get(&crypto, &JsValue::from_str("subtle")).map_err(|_| ())?;
 
             let import_key = Reflect::get(&subtle, &JsValue::from_str("importKey"))
@@ -192,12 +213,12 @@ impl WorkerPbkdf2Candidate {
     }
 
     /// 使用随机 salt 和固定参数生成版本化哈希文本。
-    async fn encode_password(password: &[u8]) -> Result<String, ()> {
+    async fn encode_password(&self, password: &[u8]) -> Result<String, ()> {
         if password.len() < 12 || password.len() > 1_024 {
             return Err(());
         }
-        let salt = Self::random_bytes(SALT_BYTES).await?;
-        let derived = Self::derive(password, &salt).await?;
+        let salt = self.random_bytes(SALT_BYTES).await?;
+        let derived = self.derive(password, &salt).await?;
         let mut encoded = String::from(HASH_PREFIX);
         encoded.push_str(&Self::encode_hex(&salt));
         encoded.push('$');
@@ -206,10 +227,10 @@ impl WorkerPbkdf2Candidate {
     }
 
     /// 生成一次性高熵初始密码；明文只交给当前 HTTP 成功响应。
-    async fn issue_initial_credential() -> Result<InitialCredential, ()> {
-        let random = Self::random_bytes(INITIAL_PASSWORD_BYTES).await?;
+    async fn issue_initial_credential(&self) -> Result<InitialCredential, ()> {
+        let random = self.random_bytes(INITIAL_PASSWORD_BYTES).await?;
         let initial_password = Self::encode_hex(&random);
-        let password_hash = Self::encode_password(initial_password.as_bytes()).await?;
+        let password_hash = self.encode_password(initial_password.as_bytes()).await?;
         Ok(InitialCredential {
             initial_password,
             password_hash,
@@ -225,7 +246,7 @@ impl PasswordVerifier for WorkerPbkdf2Candidate {
     ) -> Result<bool, PasswordVerificationError> {
         let Some(stored_hash) = stored_hash else {
             // 未知/禁用/归档账号使用固定 dummy salt 执行相同工作因子。
-            Self::derive(DUMMY_PASSWORD, DUMMY_SALT)
+            self.derive(DUMMY_PASSWORD, DUMMY_SALT)
                 .await
                 .map_err(|_| PasswordVerificationError::Unavailable)?;
             return Ok(false);
@@ -233,7 +254,7 @@ impl PasswordVerifier for WorkerPbkdf2Candidate {
 
         let (salt, expected) = Self::parse_hash(stored_hash)
             .map_err(|_| PasswordVerificationError::InvalidEncoding)?;
-        let actual = Self::derive(password, &salt)
+        let actual = self.derive(password, &salt)
             .await
             .map_err(|_| PasswordVerificationError::Unavailable)?;
         Ok(bool::from(actual[..].ct_eq(&expected[..])))
@@ -242,7 +263,7 @@ impl PasswordVerifier for WorkerPbkdf2Candidate {
 
 impl PasswordHashGenerator for WorkerPbkdf2Candidate {
     async fn hash_password(&self, password: &[u8]) -> Result<String, PasswordHashError> {
-        Self::encode_password(password)
+        self.encode_password(password)
             .await
             .map_err(|_| PasswordHashError::Unavailable)
     }
@@ -250,7 +271,7 @@ impl PasswordHashGenerator for WorkerPbkdf2Candidate {
 
 impl InitialCredentialIssuer for WorkerPbkdf2Candidate {
     async fn issue(&self) -> Result<InitialCredential, CredentialIssueError> {
-        Self::issue_initial_credential()
+        self.issue_initial_credential()
             .await
             .map_err(|_| CredentialIssueError::Unavailable)
     }

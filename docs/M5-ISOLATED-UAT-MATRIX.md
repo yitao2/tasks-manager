@@ -2,6 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
+> **最新自动化基线（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤 success、1 cached cargo-audit install skipped、0 failure）。Worker 覆盖认证导航、Session/改密 D1 Batch、PBKDF2 候选正常 Worker Runtime、组织/RBAC、统计、本地备份恢复和完整 migrations/ledger。随后 main 新增的管理员密码重置浏览器旅程和当前新增的 KDF 异常故障注入仍待下一轮验收。22 项人工 UAT 未执行，3 项真实员工/真实样本/生产灾备场景仍需单独授权。
 > 最新 Core 自动化基线：Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 对提交 `8d5fc97d8d2d89246fcc9a7692b4f2c764abd6ff` 完整 success（16 个实际检查步骤 success、1 个 cargo-audit 安装步骤缓存命中 skipped）。最新完整 Worker 复验：Product Worker #812 [Run 52229898676](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 对精确 SHA `f7c5b17228f0eaa310682545f620f8cda60262a8` 完整 success（54 success、1 cached install skipped、0 failure），复验最新认证 backlog、主计划、执行队列、阻塞台账和 M5 矩阵，以及 Rust/Wasm、D1、备份恢复、SSR/Chromium 与 migrations/ledger。人工 M5 UAT 仍未开始；自动化通过不自动修改人工验收状态。Auth Benchmark POC #228 [#52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对 KDF 代码 SHA `c0246dd` 18/18 success。人工 M5 UAT 仍未开始；自动化通过不自动修改人工验收状态。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 

@@ -39,6 +39,13 @@
 - 安全契约要求错误响应不暴露内部 `auth_version`。测试已在 Commit `b772edf019a45da6ea61d0bd9b9a93e3bfd38bc3` 修正为检查该属性不存在；不改 API 响应。
 - Worker #824 的 Step 33 之后包含 Session Cookie Batch、Password Change Batch、KDF candidate Runtime、组织生命周期与最终 migrations/ledger，均因 Step 32 失败而 skipped。下一轮必须在准确最终 SHA 上全部执行。
 
+## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
+
+- Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 和 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 均完整通过。Core 17/17；Worker 56 个实际步骤 success、1 个 `Install cargo-audit` 因缓存命中 skipped、0 failure。
+- Worker #826 实际通过 SSR/Chromium 认证导航、Session Cookie D1 Batch 故障清理、改密 D1 Batch 原子回滚、PBKDF2 候选正常 Worker Web Crypto/CSPRNG Runtime、账号/组织/RBAC、统计、Age/Wrangler 本地备份恢复、fresh D1 migrations 与 ledger。
+- 上述 B0 成功后，`main` 又新增两项管理员密码重置 503 fail-closed 浏览器检查（提交 `41649c2` 与 `1bec903`）。最新 `main` HEAD 为 `1bec903f5ea944e4356bf461adee6df0aaaa3f89`；这两项尚未被 #826 覆盖，需和本次 KDF 异常注入一同由新 SHA Core/Worker 验收。
+- 本批次为隔离 KDF 候选新增 `getRandomValues`、`subtle.importKey`、`subtle.deriveBits` 异常注入；要求密码哈希、验证和初始凭据签发在相应 Web Crypto 故障下映射 Unavailable。入口只在 `poc-kdf-tests` feature 下，返回非敏感布尔状态，不签发 Cookie、不写业务 D1。此代码当前待 CI 实测。
+- M5 22 项本地/隔离人工 UAT 仍未开始；3 项真实员工、真实匿名业务样本双人复算、生产灾备仍需分别授权。自动化成功不得记作人工 UAT 成功。
 ### 可并行工作线
 
 1. **A — 认证与账号非 KDF 缺口。** 并行核查登录限流与账号枚举一致性、Session 查询/撤销、账号状态和权限重验、首次改密/主动改密/管理员重置的授权与事务边界、错误码/no-store/Cookie/凭据不泄露。KDF 未获批前只补失败关闭和隔离测试，不伪造真实登录成功，不启用生产 KDF。

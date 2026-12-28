@@ -91,6 +91,9 @@ const baseUrl = process.argv[2];
     "unknown_account_dummy_verification",
     "corrupt_hash_rejected",
     "initial_credential_round_trip",
+    "csprng_failure_unavailable",
+    "import_key_failure_unavailable",
+    "derive_bits_failure_unavailable",
   ];
   assert.equal(body.ok, true, "all KDF candidate checks must pass");
   for (const field of expected) assert.equal(body[field], true, field + " must pass");
