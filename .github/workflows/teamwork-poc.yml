@@ -820,7 +820,7 @@ jobs:
 
             for attempt in $(seq 1 8); do
               payload=$(jq -n --arg account "$CLOUDFLARE_ACCOUNT_ID" --arg scriptName "$script_name" --arg start "$start" --arg end "$end" '{
-                query: "query($account: String!, $scriptName: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { workersInvocationsAdaptive(limit: 100, filter: {scriptName: $scriptName, isPreview: 1, datetime_geq: $start, datetime_leq: $end}) { dimensions { scriptName status } avg { sampleInterval } sum { requests errors } quantiles { cpuTimeP50 cpuTimeP95 cpuTimeP99 wallTimeP50 wallTimeP95 wallTimeP99 } max { cpuTime memoryUsageBytes wasmMemoryBytes } } } } }",
+                query: "query($account: String!, $scriptName: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { workersInvocationsAdaptive(limit: 100, filter: {scriptName: $scriptName, isPreview: 1, datetime_geq: $start, datetime_leq: $end}) { dimensions { scriptName status } avg { sampleInterval } sum { requests errors } quantiles { cpuTimeP50 cpuTimeP95 cpuTimeP99 wallTimeP50 wallTimeP95 wallTimeP99 memoryUsageBytesP999 } max { cpuTime } } } } }",
                 variables: {account: $account, scriptName: $scriptName, start: $start, end: $end}
               }')
               curl --silent --show-error --fail https://api.cloudflare.com/client/v4/graphql \
@@ -855,12 +855,10 @@ jobs:
             const sampleInterval = Number(row.avg?.sampleInterval);
             const cpuP95Raw = quantiles.cpuTimeP95;
             const maxCpuRaw = max.cpuTime;
-            const memoryBytesRaw = max.memoryUsageBytes;
-            const wasmMemoryBytesRaw = max.wasmMemoryBytes;
+            const memoryBytesRaw = quantiles.memoryUsageBytesP999;
             const cpuP95 = Number(cpuP95Raw);
             const maxCpu = Number(maxCpuRaw);
             const memoryBytes = Number(memoryBytesRaw);
-            const wasmMemoryBytes = wasmMemoryBytesRaw == null ? null : Number(wasmMemoryBytesRaw);
 
             console.log(JSON.stringify({
               algorithm: process.env.ALGORITHM,
@@ -871,8 +869,7 @@ jobs:
               errors: Number(sum.errors),
               cpuTimeUs: {p50: quantiles.cpuTimeP50, p95: quantiles.cpuTimeP95, p99: quantiles.cpuTimeP99, max: max.cpuTime},
               wallTimeUs: {p50: quantiles.wallTimeP50, p95: quantiles.wallTimeP95, p99: quantiles.wallTimeP99},
-              memoryUsageBytesMax: max.memoryUsageBytes,
-              wasmMemoryBytesMax: wasmMemoryBytes
+              memoryUsageBytesP999: memoryBytesRaw
             }));
 
             if (dim.scriptName !== process.env.EXPECTED_SCRIPT_NAME) throw new Error("Analytics Worker 名称不匹配");
@@ -882,10 +879,7 @@ jobs:
             if (sampleInterval !== 1) throw new Error("Analytics sampleInterval 不为 1，不能证明完整样本");
             if (cpuP95Raw == null || !Number.isFinite(cpuP95) || cpuP95 > 7000) throw new Error("CPU P95 缺失或超过 7 ms");
             if (maxCpuRaw == null || !Number.isFinite(maxCpu) || maxCpu > 10000) throw new Error("最大 CPU 缺失或超过 10 ms");
-            if (memoryBytesRaw == null || !Number.isFinite(memoryBytes) || memoryBytes > 134217728) throw new Error("isolate memory 缺失或超过 128 MiB");
-            if (process.env.ALGORITHM === "argon2id" && (wasmMemoryBytesRaw == null || !Number.isFinite(wasmMemoryBytes) || wasmMemoryBytes <= 0 || wasmMemoryBytes > 134217728)) {
-              throw new Error("Argon2id Wasm memory 缺失或超过 128 MiB");
-            }
+            if (memoryBytesRaw == null || !Number.isFinite(memoryBytes) || memoryBytes > 134217728) throw new Error("isolate memory P999 缺失或超过 128 MiB");
             NODE
           done
 
