@@ -853,10 +853,14 @@ jobs:
             const quantiles = row.quantiles ?? {};
             const max = row.max ?? {};
             const sampleInterval = Number(row.avg?.sampleInterval);
-            const cpuP95 = Number(quantiles.cpuTimeP95);
-            const maxCpu = Number(max.cpuTime);
-            const memoryBytes = Number(max.memoryUsageBytes);
-            const wasmMemoryBytes = max.wasmMemoryBytes == null ? null : Number(max.wasmMemoryBytes);
+            const cpuP95Raw = quantiles.cpuTimeP95;
+            const maxCpuRaw = max.cpuTime;
+            const memoryBytesRaw = max.memoryUsageBytes;
+            const wasmMemoryBytesRaw = max.wasmMemoryBytes;
+            const cpuP95 = Number(cpuP95Raw);
+            const maxCpu = Number(maxCpuRaw);
+            const memoryBytes = Number(memoryBytesRaw);
+            const wasmMemoryBytes = wasmMemoryBytesRaw == null ? null : Number(wasmMemoryBytesRaw);
 
             console.log(JSON.stringify({
               algorithm: process.env.ALGORITHM,
@@ -876,10 +880,10 @@ jobs:
             if (!Number.isFinite(Number(sum.requests)) || Number(sum.requests) < 541) throw new Error("Analytics 请求样本不足 541");
             if (Number(sum.errors) !== 0) throw new Error("Analytics errors 非零");
             if (sampleInterval !== 1) throw new Error("Analytics sampleInterval 不为 1，不能证明完整样本");
-            if (!Number.isFinite(cpuP95) || cpuP95 > 7000) throw new Error("CPU P95 缺失或超过 7 ms");
-            if (!Number.isFinite(maxCpu) || maxCpu > 10000) throw new Error("最大 CPU 缺失或超过 10 ms");
-            if (!Number.isFinite(memoryBytes) || memoryBytes > 134217728) throw new Error("isolate memory 缺失或超过 128 MiB");
-            if (process.env.ALGORITHM === "argon2id" && (!Number.isFinite(wasmMemoryBytes) || wasmMemoryBytes <= 0 || wasmMemoryBytes > 134217728)) {
+            if (cpuP95Raw == null || !Number.isFinite(cpuP95) || cpuP95 > 7000) throw new Error("CPU P95 缺失或超过 7 ms");
+            if (maxCpuRaw == null || !Number.isFinite(maxCpu) || maxCpu > 10000) throw new Error("最大 CPU 缺失或超过 10 ms");
+            if (memoryBytesRaw == null || !Number.isFinite(memoryBytes) || memoryBytes > 134217728) throw new Error("isolate memory 缺失或超过 128 MiB");
+            if (process.env.ALGORITHM === "argon2id" && (wasmMemoryBytesRaw == null || !Number.isFinite(wasmMemoryBytes) || wasmMemoryBytes <= 0 || wasmMemoryBytes > 134217728)) {
               throw new Error("Argon2id Wasm memory 缺失或超过 128 MiB");
             }
             NODE
