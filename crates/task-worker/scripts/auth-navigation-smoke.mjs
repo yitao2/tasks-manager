@@ -97,18 +97,22 @@ try {
   // Session API 不可用时，前端不能猜测身份或错误地重定向用户。
   {
     const { context, page } = await newContext(null, "认证查询不可用");
-    let intercepted = 0;
     await page.route("**/api/auth/session", async (route) => {
-      intercepted += 1;
       await route.fulfill({
         status: 503,
         headers: { "content-type": "application/json", "cache-control": "no-store" },
         body: JSON.stringify({ ok: false, error: "authentication_unavailable", user: null }),
       });
     });
-    await navigateAndSettle(page, "/my-tasks", "/my-tasks");
-    assert.ok(intercepted >= 1, "浏览器必须查询服务器 Session 状态");
-    assert.equal(new URL(page.url()).pathname, "/my-tasks");
+    const unavailableSessionResponse = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/auth/session" && response.status() === 503
+    );
+    await page.goto(new URL("/my-tasks", baseUrl).href, { waitUntil: "domcontentloaded" });
+    const response = await unavailableSessionResponse;
+    assert.equal(response.headers()["cache-control"], "no-store");
+    await page.waitForTimeout(100);
+    assert.equal(new URL(page.url()).pathname, "/my-tasks",
+      "Session 查询不可用时不得猜测身份或重定向");
     await context.close();
   }
 
