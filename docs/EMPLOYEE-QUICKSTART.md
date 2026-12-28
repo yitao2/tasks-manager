@@ -1,19 +1,16 @@
 # TeamWork 员工快速上手手册（验收草稿）
 
-> **2026-12-28 最新本地/隔离自动化状态：** Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤、Core 16 项实际检查；Worker 仅 cargo-audit 安装缓存命中 skipped，审计主体实际通过）。覆盖 SSR/Chromium、管理员重置 fail-closed、Session/改密 D1 Batch、KDF Web Crypto/CSPRNG Runtime、组织/账号/RBAC/Analytics、Age/Wrangler 本地恢复及 fresh migrations/ledger。后续 Core #634 已通过同一 auth_version 的 SQLite 双连接并发 SQL 模型；新增 Worker D1 HTTP 双请求屏障测试已合入，最终 SHA 的 Worker CI 尚待复验。以上均为本地/隔离自动化，不构成人工 UAT 或生产验收；22 项人工 M5 仍待实际操作者记录，真实 KDF/凭据成功路径、远程 D1、生产灾备、部署/入口和真实员工试用仍未完成或未获授权。
+> **当前验收基线：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功。Worker 56 个实际步骤、Core 16 项实际检查均无失败；各只有一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体均执行成功。
 
+Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cookie 与并发改密 D1 Batch、PBKDF2 candidate Worker Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。并发改密实际验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
+
+上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。22 项本地/隔离人工 M5 仍待操作者逐项执行；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要独立授权。
+>
 > 状态：内部验收草稿，**不是已发布的员工操作手册**。
 > 目标读者：普通成员、任务负责人、协作人员。
-> 状态校准日期：2026-12-27。
+> 状态校准日期：2026-12-28。
 >
-> 当前验收基线以 `docs/EXECUTION-PLAN.md` 为准。Product Core [#52128217485](https://github.com/yitao2/tasks-manager/actions/runs/52128217485) 与 Product Worker [#52128217461](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 均对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 完整通过。该轮覆盖个人统计参考计算器的 collaborator/observer 可见任务，以及账号生命周期、代理授权 409/503、D1 事务回滚等 Worker 回归。证据来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、部署和内部访问授权未完成，本文仅供测试和 UAT 准备。
-
-> **最新验收状态（2026-12-27）：** Core 与 Worker 对同一 SHA `173fa921` 的最新双轨结果均通过；所有证据仍来自本地隔离环境和合成身份，不是员工 UAT。生产 KDF/真实登录、生产部署和内部访问授权未完成，本手册仍为验收草稿。
-
-> **历史验收记录：** 早期 Worker/Core 结果仅保留作历史追溯；当前唯一有效验收基线以 `docs/EXECUTION-ROADMAP-2026-12-28.md` 和 `docs/PRODUCT-DEVELOPMENT-PLAN.md` 顶部状态为准。
-> **当前交付/授权边界：** 本地 KDF candidate Runtime 已通过，但只在隔离 Worker 里验证 Web Crypto/CSPRNG 正确性和故障 fail-closed；`WorkerKdfGate` 继续 fail closed，真实成功登录、Session 签发、初始凭据、改密和管理员重置仍不可用于真实员工。Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本，旧 SHA 授权失效。远程 D1、生产灾备、正式部署/访问入口和真实员工试用仍须分别单独授权。本文所引 CI 均不构成人工 UAT 或生产验收。
-> **当前交付/授权边界：** 本地 KDF candidate Runtime 已通过，但只在隔离 Worker 里验证 Web Crypto/CSPRNG 正确性和故障 fail-closed；`WorkerKdfGate` 继续 fail closed，真实成功登录、Session 签发、初始凭据、改密和管理员重置仍不可用于真实员工。Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本，旧 SHA 授权失效。远程 D1、生产灾备、正式部署/访问入口和真实员工试用仍须分别单独授权。本文所引 CI 均不构成人工 UAT 或生产验收。
-
+> 真实员工试用尚未获批；本手册仅用于本地/隔离 UAT 准备。
 ## 1. 系统用途
 
 TeamWork 用于记录任务负责人、状态、优先级、截止日期、进度、阻塞原因和变更历史。系统支持员工自主创建任务，也支持具备相应 Team/Project Scope `task:assign` 权限的管理者分配任务。第一版通知渠道只有站内通知。

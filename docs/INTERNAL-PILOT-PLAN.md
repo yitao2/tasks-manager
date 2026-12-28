@@ -1,19 +1,16 @@
 # TeamWork 内部试用计划与验收记录模板
 
-> **2026-12-28 最新本地/隔离自动化状态：** Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤、Core 16 项实际检查；Worker 仅 cargo-audit 安装缓存命中 skipped，审计主体实际通过）。覆盖 SSR/Chromium、管理员重置 fail-closed、Session/改密 D1 Batch、KDF Web Crypto/CSPRNG Runtime、组织/账号/RBAC/Analytics、Age/Wrangler 本地恢复及 fresh migrations/ledger。后续 Core #634 已通过同一 auth_version 的 SQLite 双连接并发 SQL 模型；新增 Worker D1 HTTP 双请求屏障测试已合入，最终 SHA 的 Worker CI 尚待复验。以上均为本地/隔离自动化，不构成人工 UAT 或生产验收；22 项人工 M5 仍待实际操作者记录，真实 KDF/凭据成功路径、远程 D1、生产灾备、部署/入口和真实员工试用仍未完成或未获授权。
+> **当前验收基线：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功。Worker 56 个实际步骤、Core 16 项实际检查均无失败；各只有一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体均执行成功。
 
+Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cookie 与并发改密 D1 Batch、PBKDF2 candidate Worker Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。并发改密实际验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
+
+上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。22 项本地/隔离人工 M5 仍待操作者逐项执行；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要独立授权。
+>
 > 版本：0.1.0
-> 日期：2026-12-25
-> 状态：准备稿；**当前不可启动真实员工试用**
-> 对应计划：`docs/PRODUCT-DEVELOPMENT-PLAN.md` M5
-> 原则：测试账号验收、受控试用、真实员工分批启用是三个不同阶段；不得跳过前置门禁。
-
-> **最新自动化验收（2026-12-27）：** Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整通过；Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整通过，新增代理授权重叠窗口 D1 migration 与代理人越权撤销 403 Chromium 回归通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 的本地 PBKDF2 Web Crypto 参考向量与 Wasm 构建通过。以上仍是本地/隔离自动化证据；真实 KDF 资源测量/凭据登录、远程 D1/生产灾备、部署和员工 UAT 未完成，因此内部试用保持未启动。
-
-> **历史验收记录：** 早期 Worker/Core 结果仅保留作历史追溯；当前唯一有效验收基线以 `docs/EXECUTION-ROADMAP-2026-12-28.md` 和 `docs/PRODUCT-DEVELOPMENT-PLAN.md` 顶部状态为准。
-> **当前交付/授权边界：** 本地 KDF candidate Runtime 已通过，但只在隔离 Worker 里验证 Web Crypto/CSPRNG 正确性和故障 fail-closed；`WorkerKdfGate` 继续 fail closed，真实成功登录、Session 签发、初始凭据、改密和管理员重置仍不可用于真实员工。Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本，旧 SHA 授权失效。远程 D1、生产灾备、正式部署/访问入口和真实员工试用仍须分别单独授权。本文所引 CI 均不构成人工 UAT 或生产验收。
-> **当前交付/授权边界：** 本地 KDF candidate Runtime 已通过，但只在隔离 Worker 里验证 Web Crypto/CSPRNG 正确性和故障 fail-closed；`WorkerKdfGate` 继续 fail closed，真实成功登录、Session 签发、初始凭据、改密和管理员重置仍不可用于真实员工。Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本，旧 SHA 授权失效。远程 D1、生产灾备、正式部署/访问入口和真实员工试用仍须分别单独授权。本文所引 CI 均不构成人工 UAT 或生产验收。
-
+> 日期：2026-12-28
+> 状态：准备稿；**当前不可启动真实员工试用**。
+> 对应计划：docs/PRODUCT-DEVELOPMENT-PLAN.md M5。
+> 原则：自动化验收、隔离人工 UAT、受控试用、真实员工分批启用是不同阶段，不得跳过门禁。
 ## 1. 当前启动状态
 
 隔离环境人工操作用例见 [M5 隔离环境人工验收矩阵](M5-ISOLATED-UAT-MATRIX.md)。该矩阵把自动化证据、人工执行和授权阻塞分开记录；CI 通过不会自动关闭人工用例。

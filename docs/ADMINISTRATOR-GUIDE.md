@@ -1,19 +1,16 @@
 # TeamWork 管理员操作手册（验收草稿）
 
-> **2026-12-28 最新本地/隔离自动化状态：** Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤、Core 16 项实际检查；Worker 仅 cargo-audit 安装缓存命中 skipped，审计主体实际通过）。覆盖 SSR/Chromium、管理员重置 fail-closed、Session/改密 D1 Batch、KDF Web Crypto/CSPRNG Runtime、组织/账号/RBAC/Analytics、Age/Wrangler 本地恢复及 fresh migrations/ledger。后续 Core #634 已通过同一 auth_version 的 SQLite 双连接并发 SQL 模型；新增 Worker D1 HTTP 双请求屏障测试已合入，最终 SHA 的 Worker CI 尚待复验。以上均为本地/隔离自动化，不构成人工 UAT 或生产验收；22 项人工 M5 仍待实际操作者记录，真实 KDF/凭据成功路径、远程 D1、生产灾备、部署/入口和真实员工试用仍未完成或未获授权。
+> **当前验收基线：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功。Worker 56 个实际步骤、Core 16 项实际检查均无失败；各只有一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体均执行成功。
 
+Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cookie 与并发改密 D1 Batch、PBKDF2 candidate Worker Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。并发改密实际验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
+
+上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。22 项本地/隔离人工 M5 仍待操作者逐项执行；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要独立授权。
+>
 > 状态：内部验收草稿，**不是生产操作手册**。
 > 适用对象：系统管理员、获授权的团队/项目管理者。
-> 版本基线：`main`；状态校准日期：2026-12-27。
+> 版本基线：main；状态校准日期：2026-12-28。
 >
-> 产品代码验收基线：Product Core [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 与 Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均完整 success。Worker 包含 Rustfmt/Wasm/Clippy、local D1 备份恢复、SSR/Chromium、账号生命周期、Project Leader 归档恢复负向旅程、代理审计触发器与有效状态列表回归。两者均使用本地/隔离环境，不代表人工 UAT 或生产验收。生产 KDF/真实登录、远程 D1、生产灾备、部署和员工 UAT 未完成/未获授权；`WorkerKdfGate` 继续 fail closed。本文仍为验收草稿，不得用于生产账号发放或生产数据操作。
-
-> **最新自动化验收状态（2026-12-27）：** 最新 Core/Worker 证据分别见 #52128217485 和 #52128217461；具体 SHA 见上方基线和 `docs/EXECUTION-PLAN.md`。自动化不代表人工 UAT 或生产验收。
-
-> **历史验收记录：** 早期 Worker/Core 结果仅保留作历史追溯；当前唯一有效验收基线以 `docs/EXECUTION-ROADMAP-2026-12-28.md` 和 `docs/PRODUCT-DEVELOPMENT-PLAN.md` 顶部状态为准。
-> **当前交付/授权边界：** 本地 KDF candidate Runtime 已通过，但只在隔离 Worker 里验证 Web Crypto/CSPRNG 正确性和故障 fail-closed；`WorkerKdfGate` 继续 fail closed，真实成功登录、Session 签发、初始凭据、改密和管理员重置仍不可用于真实员工。Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本，旧 SHA 授权失效。远程 D1、生产灾备、正式部署/访问入口和真实员工试用仍须分别单独授权。本文所引 CI 均不构成人工 UAT 或生产验收。
-> **当前交付/授权边界：** 本地 KDF candidate Runtime 已通过，但只在隔离 Worker 里验证 Web Crypto/CSPRNG 正确性和故障 fail-closed；`WorkerKdfGate` 继续 fail closed，真实成功登录、Session 签发、初始凭据、改密和管理员重置仍不可用于真实员工。Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本，旧 SHA 授权失效。远程 D1、生产灾备、正式部署/访问入口和真实员工试用仍须分别单独授权。本文所引 CI 均不构成人工 UAT 或生产验收。
-
+> 本手册不授权生产账号发放、远程 D1 操作或员工访问开放。
 ## 1. 管理职责与授权原则
 
 系统以服务端 Session、RBAC 角色和资源 Scope 决定操作权限。页面隐藏按钮只是交互提示，不能替代服务端校验。

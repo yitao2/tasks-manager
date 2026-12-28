@@ -1,10 +1,11 @@
 # TeamWork 系统设置、D1 备份与恢复 Spec
 
 > 版本：0.1.0
-> 日期：2026-12-19
-> 状态：只读设置页/API 与备份辅助工具已实现；Product Worker #841（Run `52271594684`，SHA `03edc54`）通过本地/隔离 Age + Wrangler D1 加密备份、独立恢复及业务快照检查（56 个实际步骤通过，1 个 cargo-audit 安装缓存命中 skipped，审计主体通过）。该证据不代表生产 D1、Time Travel、外部异地介质、生产恢复或 RPO/RTO 已验收；上述生产项目仍待独立授权和演练。
-> 对照：产品主计划 /admin/settings、BLK-031、Phase 0 安全门禁
+> 日期：2026-12-28
+> 状态：只读设置页/API 与备份辅助工具已实现；Product Worker #847（Run 52279587023，SHA 28727c0）已通过本地/隔离 Age + Wrangler D1 加密备份、独立恢复及后续本地 D1 恢复检查。该证据不代表生产 D1、Time Travel、外部异地介质、生产恢复或 RPO/RTO 已验收；上述生产项目仍待独立授权和演练。
+> 对照：产品主计划 /admin/settings、BLK-031、Phase 0 安全门禁。
 
+> **交付边界：** 本地/隔离自动化已通过；生产备份介质登记、Time Travel、生产 D1 restore、RPO/RTO 与双人复核尚未完成或未获授权。
 ## 1. 目标与边界
 
 为系统管理员提供只读运行状态、系统运维说明和可审计的备份/恢复入口。第一版坚持 Free-first，不在 Worker 中保存 Cloudflare API Token，不允许浏览器直接触发远程 D1 导出、导入、Time Travel restore 或修改 Cloudflare 资源。
