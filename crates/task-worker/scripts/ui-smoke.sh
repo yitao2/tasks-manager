@@ -1622,7 +1622,53 @@ fs.writeFileSync(
 );
 NODE
 
-while IFS=pending_business_status="$(curl --silent --output "$state_dir/pending-business.json" --write-out "%{http_code}" \
+for case_name in new-empty new-11-bytes new-12-bytes new-1024-bytes new-1025-bytes current-empty current-1024-bytes current-1025-bytes; do
+  case "$case_name" in
+    new-empty) expected_status=400; expected_error=new_password_policy_violation ;;
+    new-11-bytes) expected_status=400; expected_error=new_password_policy_violation ;;
+    new-12-bytes) expected_status=503; expected_error=password_change_unavailable ;;
+    new-1024-bytes) expected_status=503; expected_error=password_change_unavailable ;;
+    new-1025-bytes) expected_status=400; expected_error=new_password_policy_violation ;;
+    current-empty) expected_status=400; expected_error=invalid_password_request ;;
+    current-1024-bytes) expected_status=503; expected_error=password_change_unavailable ;;
+    current-1025-bytes) expected_status=400; expected_error=invalid_password_request ;;
+    *) echo "Unknown password boundary case: $case_name" >&2; exit 1 ;;
+  esac
+  payload_file="$state_dir/password-boundary-$case_name.json"
+  response_file="$state_dir/password-boundary-$case_name.response.json"
+  headers_file="$state_dir/password-boundary-$case_name.headers"
+  case_status="$(curl --silent --output "$response_file" --dump-header "$headers_file" --write-out "%{http_code}" \
+    --request POST \
+    --header "Cookie: __Host-session=$pending_session_token" \
+    --header "Origin: $base_url" \
+    --header "Sec-Fetch-Site: same-origin" \
+    --header "Content-Type: application/json" \
+    --data-binary "@$payload_file" \
+    "$base_url/api/auth/change-password")"
+  if [[ "$case_status" != "$expected_status" ]] || grep -qi '^set-cookie:' "$headers_file"; then
+    echo "Password byte boundary $case_name expected HTTP $expected_status without Cookie, received $case_status." >&2
+    cat "$response_file" >&2
+    exit 1
+  fi
+  assert_single_no_store_header "$headers_file" "改密密码字节边界 $case_name"
+  node --input-type=commonjs - "$response_file" "$expected_error" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, process.argv[3]);
+assert.equal(body.next_action, null);
+assert.equal(JSON.stringify(body).includes("synthetic-current-password"), false);
+assert.equal(JSON.stringify(body).includes("界"), false);
+NODE
+  boundary_state_after="$(capture_password_state 910000003)"
+  if [[ "$change_state_before" != "$boundary_state_after" ]]; then
+    echo "Password byte boundary $case_name must not mutate credentials, auth_version, sessions or audit." >&2
+    exit 1
+  fi
+done
+
+pending_business_status="$(curl --silent --output "$state_dir/pending-business.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$pending_session_token" \
   "$base_url/api/admin/users?limit=10")"
 if [[ "$pending_business_status" != "401" ]]; then
@@ -2716,41 +2762,6 @@ stop_wrangler
 python3 "$(dirname "$0")/summarize-d1-analytics-meta.py" "$analytics_meta_file"
 
 echo "Topcoat SSR, HMAC, trusted-source, login rate-limit D1 Batch failure injection, account creation/reset/change KDF fail-closed, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
-\t' read -r case_name expected_status expected_error; do
-  payload_file="$state_dir/password-boundary-$case_name.json"
-  response_file="$state_dir/password-boundary-$case_name.response.json"
-  headers_file="$state_dir/password-boundary-$case_name.headers"
-  case_status="$(curl --silent --output "$response_file" --dump-header "$headers_file" --write-out "%{http_code}" \
-    --request POST \
-    --header "Cookie: __Host-session=$pending_session_token" \
-    --header "Origin: $base_url" \
-    --header "Sec-Fetch-Site: same-origin" \
-    --header "Content-Type: application/json" \
-    --data-binary "@$payload_file" \
-    "$base_url/api/auth/change-password")"
-  if [[ "$case_status" != "$expected_status" ]] || grep -qi '^set-cookie:' "$headers_file"; then
-    echo "Password byte boundary $case_name expected HTTP $expected_status without Cookie, received $case_status." >&2
-    cat "$response_file" >&2
-    exit 1
-  fi
-  assert_single_no_store_header "$headers_file" "改密密码字节边界 $case_name"
-  node --input-type=commonjs - "$response_file" "$expected_error" <<'NODE'
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-assert.equal(body.ok, false);
-assert.equal(body.error, process.argv[3]);
-assert.equal(body.next_action, null);
-assert.equal(JSON.stringify(body).includes("synthetic-current-password"), false);
-assert.equal(JSON.stringify(body).includes("界"), false);
-NODE
-  boundary_state_after="$(capture_password_state 910000003)"
-  if [[ "$change_state_before" != "$boundary_state_after" ]]; then
-    echo "Password byte boundary $case_name must not mutate credentials, auth_version, sessions or audit." >&2
-    exit 1
-  fi
-done < "$state_dir/password-boundary-cases.tsv"
-
 pending_business_status="$(curl --silent --output "$state_dir/pending-business.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$pending_session_token" \
   "$base_url/api/admin/users?limit=10")"
