@@ -699,12 +699,20 @@ jobs:
           npm run test:worker-name
           npm run test:analytics
           bash -n scripts/run-remote-kdf-benchmark.sh
+          node --check scripts/preflight-cloudflare-analytics.mjs
           bash scripts/test-remote-kdf-benchmark.sh
           npm run build
 
       - name: Validate remote benchmark shell syntax
         working-directory: poc/auth-benchmark
         run: bash -n scripts/run-remote-kdf-benchmark.sh
+
+      - name: Preflight Cloudflare Workers Analytics GraphQL schema and read access
+        working-directory: poc/auth-benchmark
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_TEST_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/preflight-cloudflare-analytics.mjs
 
       - name: Run one-time remote development benchmark
         working-directory: poc/auth-benchmark

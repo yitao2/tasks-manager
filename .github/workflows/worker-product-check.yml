@@ -80,10 +80,11 @@ jobs:
       - name: Test Cloudflare Analytics benchmark result validator
         working-directory: poc/auth-benchmark
         run: node --test scripts/test-validate-cloudflare-analytics.mjs
-      - name: Validate KDF remote benchmark shell and request harness
+      - name: Validate KDF remote benchmark shell, Analytics preflight and request harness
         working-directory: poc/auth-benchmark
         run: |
           bash -n scripts/run-remote-kdf-benchmark.sh
+          node --check scripts/preflight-cloudflare-analytics.mjs
           bash scripts/test-remote-kdf-benchmark.sh
       - name: Verify pinned npm package manager
         run: |
