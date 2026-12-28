@@ -5,14 +5,14 @@
 - Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) 对 SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6` 完整 success（54 success、1 个缓存命中 skipped、0 failure）；Rust audit 步骤实际执行并通过。
 - #809 的隔离 KDF Runtime smoke 已真实启动本地 Wrangler Worker，覆盖随机 salt、固定版本化哈希、正确/错误密码、未知账号 dummy KDF、损坏哈希拒绝和初始凭据 round-trip。认证待测台账已更新本地候选通过项；这不代表生产适配器启用或算法获批。
 - Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 已完整 success：Workspace tests、Clippy、依赖审计、任务 D1 事务、统计容量基准、Identity/Session Schema、组织/RBAC/Audit migrations 均通过；1 个 cargo-audit 安装步骤缓存命中 skipped。
-- Product Worker #810 [Run 52228322263](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 对 SHA `01b6e8590cb8f38e44daa537e2464f3456009ec1` 完整 success：54 个实际检查步骤成功、1 个 cargo-audit 安装步骤缓存命中 skipped、0 failure。该 Run 后续的计划/台账/M5 文档校准提交尚待下一轮 Product Worker 复验。
+- Product Worker #812 [Run 52229898676](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 对 SHA `f7c5b17228f0eaa310682545f620f8cda60262a8` 完整 success：54 个实际检查步骤成功、1 个 cargo-audit 安装步骤命中缓存 skipped、0 failure；最新文档校准已被完整 Worker 轨道复验。
 - `main` 是唯一分支，无开放 PR。Remote KDF #126 失败于 Remote Dev 启动之前，没有云端性能数据；旧授权不能复用。真实认证成功路径继续受 `WorkerKdfGate` 保护。
 - M5 矩阵共 25 项：22 项可本地/隔离人工执行，3 项真实员工、真实业务样本和生产灾备用例授权阻塞。CI 和静态审查均不能替代人工 UAT。
 
 ### 当前执行队列
 
-1. 完成 Product Worker #810 全量步骤核对；失败项读取日志、修复、更新台账并重跑。
-2. 补齐不依赖生产 KDF 的认证拒绝路径、账号详情/创建界面、安全边界和文档待测项。
+1. Product Worker #812 已通过最新文档基线；新增 LoginService 空密码 dummy KDF 与 dummy runtime failure 两项单测已提交 `eb3e1852afe92be71caa7d7d1d65b668dc293651`，待 Product Core/Worker 在同一最新主线提交后并行验收。
+2. 继续补齐不依赖生产 KDF 的认证拒绝路径、账号详情/创建界面和权限安全边界。
 3. 准备 M5 的 22 项本地/隔离人工旅程，逐角色记录执行人与复核人；不把 CI 结果填成人工通过。
 4. 等本地 CI 全绿后，申请对最终准确 main SHA 进行一次性 Cloudflare Free Remote Dev KDF 测量；未经批准不解除 KDF Gate。
 5. 远程 D1、生产迁移、生产灾备、部署/入口开放和真实员工试用继续各自独立授权。
