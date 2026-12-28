@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "\${BENCHMARK_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]]
-[[ "\${BENCHMARK_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]*$ ]]
-: "\${RUNNER_TEMP:?GitHub Actions runner temporary directory is required}"
+[[ "${BENCHMARK_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]]
+[[ "${BENCHMARK_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]*$ ]]
+: "${RUNNER_TEMP:?GitHub Actions runner temporary directory is required}"
 report="$RUNNER_TEMP/auth-benchmark-report.txt"; : > "$report"
 printf '%s\n' 'remote_algorithms=argon2id,pbkdf2-webcrypto' 'cold_samples_per_algorithm=1' 'warm_waves_per_concurrency=30' 'scrypt_remote_test=skipped_128MiB_theoretical_memory_baseline' >> "$report"
 launcher_pid=""; session_pid=""; current_log=""; current_algorithm=""; status_file=""
@@ -18,7 +18,7 @@ stop_remote() {
     kill -KILL -- "-$session_pid" 2>/dev/null || true
   fi
   if [[ -n "$launcher_pid" ]]; then set +e; wait "$launcher_pid"; rc=$?; set -e; fi
-  [[ -z "$status_file" ]] || printf 'algorithm=%s\nlauncher_wait_exit_code=%s\nsession_pid=%s\nsession_stopped=true\n' "$current_algorithm" "$rc" "\${session_pid:-unknown}" >> "$status_file"
+  [[ -z "$status_file" ]] || printf 'algorithm=%s\nlauncher_wait_exit_code=%s\nsession_pid=%s\nsession_stopped=true\n' "$current_algorithm" "$rc" "${session_pid:-unknown}" >> "$status_file"
   launcher_pid=""; session_pid=""
 }
 finish() {
@@ -43,7 +43,7 @@ for algorithm in argon2id pbkdf2-webcrypto; do
   # 由 session leader 写出自身 PID；setsid --wait 的 launcher 可 wait 并取得真实退出码。
   setsid --wait bash -c 'echo "$$" > "$1"; shift; exec "$@"' _ "$pid_file" npx wrangler dev --remote --ip 127.0.0.1 --port 8787 >"$current_log" 2>&1 &
   launcher_pid=$!
-  attempts="\${REMOTE_READY_ATTEMPTS:-90}"; interval="\${REMOTE_READY_INTERVAL_SECONDS:-2}"
+  attempts="${REMOTE_READY_ATTEMPTS:-90}"; interval="${REMOTE_READY_INTERVAL_SECONDS:-2}"
   [[ "$attempts" =~ ^[1-9][0-9]*$ && "$interval" =~ ^[0-9]+([.][0-9]+)?$ ]]
   ready=false
   for attempt in $(seq 1 "$attempts"); do
@@ -69,13 +69,13 @@ for algorithm in argon2id pbkdf2-webcrypto; do
         response="$RUNNER_TEMP/response-$algorithm-$concurrency-$repetition-$index.txt"; result="$RUNNER_TEMP/result-$algorithm-$concurrency-$repetition-$index.txt"
         (
           http="$(curl --silent --show-error --connect-timeout 3 --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
-          if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then echo "ok status=$http" > "$result"; else echo "fail status=\${http:-000}" > "$result"; exit 1; fi
+          if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then echo "ok status=$http" > "$result"; else echo "fail status=${http:-000}" > "$result"; exit 1; fi
         ) &
         pids+=("$!"); result_files+=("$result")
       done
       failed=0
-      for pid in "\${pids[@]}"; do wait "$pid" || failed=1; done
-      for result in "\${result_files[@]}"; do [[ -f "$result" ]] && cat "$result" >> "$report" || failed=1; done
+      for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+      for result in "${result_files[@]}"; do [[ -f "$result" ]] && cat "$result" >> "$report" || failed=1; done
       [[ "$failed" -eq 0 ]] || { echo "KDF 合成请求失败，benchmark fail closed。" >&2; exit 1; }
     done
   done

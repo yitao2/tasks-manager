@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # 独立本地 stub harness：不连接 Cloudflare，验证 1,082 请求矩阵和失败进程清理。
-script_dir="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 work="$tmp/work"; temp="$tmp/temp"; bin="$tmp/bin"; mkdir -p "$work/scripts" "$temp" "$bin"
 cp "$script_dir/apply-benchmark-worker-name.mjs" "$script_dir/run-remote-kdf-benchmark.sh" "$script_dir/sanitize-wrangler-log.mjs" "$work/scripts/"
@@ -9,7 +9,7 @@ printf '%s\n' 'name = "teamwork-auth-benchmark"' 'main = "build/worker/shim.mjs"
 cat > "$bin/npx" <<'NPX'
 #!/usr/bin/env bash
 echo "$BASHPID" >> "$NPX_PID_TRACE"
-if [[ "\${FAKE_EXIT:-}" == yes ]]; then echo "startup Bearer test-secret https://temporary.workers.dev"; exit 37; fi
+if [[ "${FAKE_EXIT:-}" == yes ]]; then echo "startup Bearer test-secret https://temporary.workers.dev"; exit 37; fi
 exec sleep 300
 NPX
 cat > "$bin/curl" <<'CURL'
@@ -17,8 +17,8 @@ cat > "$bin/curl" <<'CURL'
 out=""; url=""
 while (($#)); do case "$1" in --output) out="$2"; shift 2 ;; http://127.0.0.1:8787/bench/*) url="$1"; shift ;; *) shift ;; esac; done
 echo "$url" >> "$TRACE"
-if [[ "\${FAKE_HTTP:-200}" != 200 ]]; then echo bad > "$out"; printf '%s' "$FAKE_HTTP"; exit 0; fi
-if [[ "\${FAKE_EXIT:-}" == yes ]]; then echo bad > "$out"; printf 000; exit 0; fi
+if [[ "${FAKE_HTTP:-200}" != 200 ]]; then echo bad > "$out"; printf '%s' "$FAKE_HTTP"; exit 0; fi
+if [[ "${FAKE_EXIT:-}" == yes ]]; then echo bad > "$out"; printf 000; exit 0; fi
 echo 'ok, output_bytes=32, wall_time_ms=1' > "$out"; printf 200
 CURL
 chmod +x "$bin/npx" "$bin/curl"
@@ -29,3 +29,41 @@ test "$(wc -l < "$tmp/trace")" -eq 1082
 for f in "$temp"/wrangler-*.status; do grep -q session_stopped=true "$f"; done
 while read -r pid; do kill -0 "$pid" 2>/dev/null && exit 1 || true; done < "$tmp/pids"
 echo "Remote KDF 1,082-request success harness passed."
+
+# Failure injection: HTTP 503 must fail closed and clean the session.
+run_failure() {
+  local label="$1"; shift
+  local dir="$tmp/$label"; mkdir -p "$dir"
+  cp "$temp/auth-benchmark-wrangler.base.toml" "$dir/auth-benchmark-wrangler.base.toml"
+  set +e
+  (cd "$work"; PATH="$bin:$PATH" RUNNER_TEMP="$dir" BENCHMARK_RUN_ID=4243 BENCHMARK_RUN_ATTEMPT=1 \
+    NPX_PID_TRACE="$tmp/$label-pids" TRACE="$tmp/$label-trace" env "$@" bash scripts/run-remote-kdf-benchmark.sh) > "$tmp/$label-output" 2>&1
+  local rc=$?; set -e
+  test "$rc" -ne 0
+  echo "$dir"
+}
+failure_dir="$(run_failure http503 FAKE_HTTP=503)"
+grep -q '冷请求状态码或响应体不正确' "$tmp/http503-output"
+grep -q session_stopped=true "$failure_dir/wrangler-argon2id.status"
+while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "HTTP 503 leaked process"; exit 1; } || true; done < "$tmp/http503-pids"
+
+# Early Wrangler exit must preserve exit code and sanitize URL/token material.
+crash_dir="$(run_failure crash FAKE_EXIT=yes CLOUDFLARE_API_TOKEN=test-secret CLOUDFLARE_ACCOUNT_ID=account-secret)"
+grep -q 'exit_code=37' "$tmp/crash-output"
+grep -q '\[REDACTED\]' "$tmp/crash-output"
+! grep -q 'test-secret\|account-secret\|temporary.workers.dev' "$tmp/crash-output"
+grep -q 'startup_exit_code=37' "$crash_dir/wrangler-argon2id.status"
+
+# Startup timeout must leave an explicit status and reap the process group.
+timeout_dir="$tmp/timeout"; mkdir -p "$timeout_dir"
+cp "$temp/auth-benchmark-wrangler.base.toml" "$timeout_dir/auth-benchmark-wrangler.base.toml"
+set +e
+(cd "$work"; PATH="$bin:$PATH" RUNNER_TEMP="$timeout_dir" BENCHMARK_RUN_ID=4244 BENCHMARK_RUN_ATTEMPT=1 \
+ NPX_PID_TRACE="$tmp/timeout-pids" TRACE="$tmp/timeout-trace" FAKE_HTTP=000 \
+ REMOTE_READY_ATTEMPTS=2 REMOTE_READY_INTERVAL_SECONDS=0.1 bash scripts/run-remote-kdf-benchmark.sh) > "$tmp/timeout-output" 2>&1
+timeout_rc=$?; set -e
+test "$timeout_rc" -ne 0
+grep -q 'startup=timeout' "$timeout_dir/wrangler-argon2id.status"
+grep -q session_stopped=true "$timeout_dir/wrangler-argon2id.status"
+while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "timeout leaked process"; exit 1; } || true; done < "$tmp/timeout-pids"
+echo "Remote KDF failure harness passed: HTTP 503, Wrangler exit 37, timeout, redaction and process cleanup."

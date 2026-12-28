@@ -591,3 +591,12 @@
 - 已核对可信来源 IP、HMAC 双维度限流、未知账号 dummy KDF、Session 签发失败 Cookie 清理、auth_version 并发守卫、改密/重置 D1 Batch、审计与旧 Session 撤销、PBKDF2 固定参数/随机 Salt/严格编码/constant-time 比较和 Runtime 错误映射。
 - 静态审查未发现需立即修复的认证授权或事务缺陷；此结论不关闭生产 KDF/真实认证待测项。
 - 待补项仍为 Remote Dev 真实资源测量与算法审批，以及批准后的真实 Worker Runtime 成功路径 E2E；WorkerKdfGate 保持 fail closed。
+
+
+## 2026-12-29 Remote KDF #127 失败诊断修复状态
+
+- Run #127 [52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 使用 SHA `58b29fbef2a9f439c78800573c70789e368efa21`。本地构建、测试和 Analytics 预检通过，但 Wrangler Remote Dev 在本地代理就绪前退出；没有 KDF 请求、CPU/内存/并发或 Analytics 有效样本，不能用于算法选型。
+- 旧脚本只检查 `setsid` launcher PID，未可靠记录 session leader PID 与退出码；失败路径也没有安全保留诊断日志。因此目前不能把失败归因于 Cloudflare Token 权限或 Wrangler 兼容性。
+- 新实现让 session leader 写出 PID，使用 `setsid --wait` 获取退出状态；失败时清理整个进程组并记录每个算法的 status。原始 Wrangler 日志只留在 Runner 临时目录，URL、Bearer 凭据、Token 和 Account ID 脱敏后才输出/上传。
+- 回归 harness 固定验证 1,082 请求矩阵，并注入 HTTP 503、Wrangler 提前退出（退出码 37）、就绪超时、脱敏和进程清理；本地 CI 需实际通过后才能关闭脚本修复项。远程失败不改变 `WorkerKdfGate` fail closed 状态。
+- 本批次不触发 Remote Dev，不部署、不迁移 D1、不开放公网入口。新 SHA 的本地 CI 通过后，仍需用户重新手动启动一次 Remote KDF workflow；Run #127 授权不延伸至新 SHA。

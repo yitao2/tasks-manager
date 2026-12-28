@@ -76,6 +76,15 @@ jobs:
         working-directory: poc/auth-benchmark
         run: npm run test:pbkdf2
 
+      - name: Validate Remote Dev diagnostics and failure harness
+        working-directory: poc/auth-benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/run-remote-kdf-benchmark.sh scripts/test-remote-kdf-benchmark.sh
+          node --check scripts/sanitize-wrangler-log.mjs
+          bash scripts/test-remote-kdf-benchmark.sh
+
       - name: Build Worker Wasm artifact
         working-directory: poc/auth-benchmark
         run: npm run build

@@ -1314,3 +1314,9 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 已完成正式认证代码的静态审查，范围与结论见 `docs/AUTH-KDF-WORKERS-RUNBOOK.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
 - 没有发现可在不改变安全策略的前提下需要立即修复的代码缺陷；不为制造代码变更而修改已通过实现。
 - 真正的外部阻塞仍是 BLK-KDF-REMOTE：Remote Dev 尚无任何有效 Cloudflare CPU/内存/并发样本，必须对最新准确 SHA 单独授权。未取得授权前不执行远程操作，WorkerKdfGate 保持 fail closed。
+
+
+## 2026-12-29 Remote KDF #127 启动诊断
+
+- #127 在 Wrangler Remote Dev 启动阶段失败，无有效 Cloudflare KDF/Analytics 样本。新诊断补充真实 Session PID、退出码、脱敏日志、状态 Artifact 和失败路径 harness；CI 通过前保持 BLK-KDF-REMOTE 阻塞。
+- 新 SHA 仍须用户重新单次授权；不重跑 #127、不复用其授权。WorkerKdfGate 继续 fail closed。
