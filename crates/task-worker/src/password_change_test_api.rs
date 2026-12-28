@@ -72,9 +72,10 @@ fn map_error(error: PasswordChangeError) -> (StatusCode, &'static str) {
         PasswordChangeError::AuthenticationFailed => {
             (StatusCode::UNAUTHORIZED, "current_password_invalid")
         }
-        PasswordChangeError::StorageUnavailable => {
-            (StatusCode::SERVICE_UNAVAILABLE, "password_change_unavailable")
-        }
+        PasswordChangeError::StorageUnavailable => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "password_change_unavailable",
+        ),
         PasswordChangeError::Conflict => (StatusCode::CONFLICT, "password_change_conflict"),
     }
 }
