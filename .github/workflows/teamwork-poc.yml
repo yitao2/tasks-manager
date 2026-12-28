@@ -569,7 +569,7 @@ jobs:
           echo "D1 本地导出、恢复、表结构、索引和数据比较通过"
 
   deploy-phase0:
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_deploy == true
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_deploy == true && inputs.confirm_remote_test != true
     needs: build-and-test
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -611,7 +611,7 @@ jobs:
         run: npm run deploy:phase0
 
   remote-auth-benchmark:
-    if: inputs.confirm_remote_test == true
+    if: inputs.confirm_remote_test == true && inputs.confirm_deploy != true
     needs: build-and-test
     runs-on: ubuntu-latest
     timeout-minutes: 25
