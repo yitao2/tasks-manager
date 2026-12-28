@@ -2,7 +2,7 @@
 
 ## 2026-12-28 当前自动化与人工状态（最新 main 基线）
 
-- **最新全量自动化证据：** Product Core #632 [Run 52268949698](https://github.com/yitao2/tasks-manager/actions/runs/52268949698) 与 Product Worker #840 [Run 52268949620](https://github.com/yitao2/tasks-manager/actions/runs/52268949620) 对 SHA `b3a2c4827114c08e11a6745540ff26a1e0ca00ae` 均终态 success；Core 16 项、Worker 56 项实际检查通过，Worker 仅 1 个 cargo-audit 安装缓存命中 skipped，审计本身通过。
+- **最新全量自动化证据：** Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 与 Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 对 SHA `03edc54ed01d2de4e33ec03e9e3a114c06daab7c` 均终态 success；Core 16 项、Worker 56 项实际检查通过，Worker 仅 1 个 cargo-audit 安装缓存命中 skipped，审计本身通过。
 - 已通过 SSR/Chromium、管理员重置 KDF fail-closed、Session/改密 Batch 故障回滚、PBKDF2 候选 Worker Web Crypto Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复、fresh D1 migrations 与 ledger。
 - **22 项本地/隔离人工 M5 仍待实际操作者执行。** 自动化 CI/Playwright/SQL fixture 不代替人工页面/API 操作记录。另 3 项真实员工、匿名真实业务样本双人复算、生产灾备仍分别授权阻塞。
 
@@ -112,10 +112,9 @@ M5 阶段 A 退出条件：
 
 截至 2026-12-28：
 
-- 自动化：Product Worker #838 对产品代码 SHA `980eb73` 完整通过；Product Core #632 [Run 52268949698](https://github.com/yitao2/tasks-manager/actions/runs/52268949698) 与 Product Worker #840 [Run 52268949620](https://github.com/yitao2/tasks-manager/actions/runs/52268949620) 对当前主线 SHA `b3a2c48` 也均终态 success（Core 16 项、Worker 56 项实际检查通过；0 failure，Worker 仅 1 个 cargo-audit 安装步骤因缓存命中 skipped）。
-- 重点覆盖 SSR/Chromium、管理员重置 fail-closed、Session/改密 D1 Batch、KDF Web Crypto/CSPRNG 候选 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复、fresh D1 migrations 与 ledger。
-- 人工：22 项本地/隔离人工用例仍全部待执行，操作者必须逐项记录 M5 ID、角色、隔离环境、SHA、预期/实际和脱敏证据。CI/Playwright/SQL fixture 不等同人工操作。
-- 授权阻塞：真实员工试用、匿名真实业务样本双人复算、生产灾备、Remote KDF、远程 D1、正式部署/入口分别需要单独授权。
+- 自动化：Product Core #633 与 Product Worker #841 对 SHA `03edc54` 均终态 success（Core 16 项、Worker 56 项实际检查通过；0 failure，Worker 仅 1 个 cargo-audit 安装步骤因缓存命中 skipped）。覆盖 SSR/Chromium、管理员重置 fail-closed、Session/改密 D1 Batch、KDF Web Crypto/CSPRNG Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复、fresh D1 migrations 与 ledger。
+- 并发改密：新增 SQLite 双连接/线程同 expected_auth_version 竞争回归，等待下一轮 Core CI；该测试证明 SQL/事务模型，只能关闭模型层子项，不替代 Worker D1 HTTP 并发旅程。
+- 人工：22 项本地/隔离人工用例仍全部待执行；3 项真实员工/匿名样本/生产灾备继续分别授权阻塞。
 
 ## 2026-12-27 自动化证据更新（Product Worker #52051460796）
 

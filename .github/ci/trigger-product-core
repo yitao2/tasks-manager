@@ -253,3 +253,5 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-28 Product Core: validate refreshed administrator/employee/FAQ/pilot/backup handbooks and M5 manual status snapshot against current source; keep production/manual authorization boundaries explicit
 
 2026-12-28 Product Core: validate current authentication acceptance ledger updates for candidate KDF fault-injection separation, pending forced-change navigation, password-change batch atomicity and KDF-gated reset browser coverage
+
+2026-12-28 Product Core: run the new two-connection same-auth_version password-change SQLite concurrency SQL regression; keep Worker D1 HTTP concurrency as a separate pending E2E requirement

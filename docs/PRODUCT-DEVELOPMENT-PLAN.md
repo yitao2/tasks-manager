@@ -2,12 +2,13 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前唯一开发分支为 `main`；最新主线 SHA：`b3a2c4827114c08e11a6745540ff26a1e0ca00ae`。
-- Product Worker #840 [Run 52268949620](https://github.com/yitao2/tasks-manager/actions/runs/52268949620) 对该 SHA 终态 success：56 个实际步骤成功、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，Rust 依赖审计主体实际执行并通过。
-- Product Core #632 [Run 52268949698](https://github.com/yitao2/tasks-manager/actions/runs/52268949698) 对同一 SHA 终态 success：16 项实际检查通过；`cargo-audit` 安装命中缓存跳过，审计实际通过。
-- #840 实际通过正式/隔离 Wasm 构建、Clippy、native adapter tests、Rust/npm audit、KDF harness、Chromium、Age 加密与本地 D1 备份恢复、Topcoat build/restore、SSR/Chromium、Session Cookie Batch failure cleanup、Password Change Batch rollback、PBKDF2 候选 Worker Web Crypto Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope SQL、全新 D1 migrations 和 Migration Ledger。
-- KDF Runtime CSPRNG/importKey/deriveBits 故障注入使用编译期 `wasm_bindgen::closure::Closure`，并验证映射为适配器级 `Unavailable`；生产 `WorkerKdfGate` 仍保持 fail closed。
-- B1 本地/隔离自动化收口已完成。B2 仍有 22 项人工 UAT 待操作者逐项记录；真实员工、真实匿名样本双人复算、生产灾备、Remote KDF、远程 D1、正式部署/访问入口仍有独立授权门禁。
+- 当前唯一开发分支为 `main`；本轮认证验收基线 SHA：`03edc54ed01d2de4e33ec03e9e3a114c06daab7c`。
+- Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对该 SHA 终态 success：16 项实际检查通过；`Install cargo-audit` 因缓存命中 skipped，Rust 依赖审计本身通过。
+- Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 对同一 SHA 终态 success：56 个实际步骤成功、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，审计实际通过。
+- #841 再次覆盖正式/隔离 Wasm 构建、Clippy、native adapter、Rust/npm audit、KDF harness、Chromium、Age/Wrangler 本地备份恢复、Topcoat、SSR/Chromium、Session Cookie/Password Change D1 Batch、PBKDF2 Web Crypto/CSPRNG Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、fresh D1 migrations 与 Migration Ledger。
+- 认证验收台账已经关闭有 #840/#841 直接证据的 KDF adapter 故障映射、pending 强制改密导航、管理员重置 fail-closed Chromium、Session/改密 Batch 原子性子项。并发改密唯一胜者仍未有 Worker D1 HTTP 级证据；新增的两个独立 SQLite 连接竞争测试已写入，等待 Core CI 复验。
+- `WorkerKdfGate` 继续 fail closed；真实密码成功登录/Session 签发/初始凭据/改密/重置成功，以及 Remote KDF 资源测量、生产 D1/DR、部署/访问入口和真实员工试用仍未完成或未获授权。
+- M5 22 项本地/隔离人工旅程仍待操作者逐项记录；3 项真实员工、真实样本双人复算与生产灾备继续分别授权。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 

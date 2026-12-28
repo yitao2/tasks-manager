@@ -2,7 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-当前 main SHA `b3a2c4827114c08e11a6745540ff26a1e0ca00ae` 的 Product Core #632（16 项实际检查）和 Product Worker #840（56 个实际步骤）均终态 success；仅 cargo-audit 安装命中缓存跳过，依赖审计实际通过。Worker 全量覆盖 KDF Closure Runtime、管理员重置 Chromium、Session/改密 Batch、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。认证验收台账现关闭已由 #840 直接验证的 KDF adapter fault mapping、pending 首次改密导航、D1 Batch failure atomicity 和 KDF-gated admin reset browser path；真实密码成功路径、Session 成功签发、并发改密唯一胜者、22 项人工 M5 和生产/远程授权门禁保持开放。
+Product Core #633 与 Product Worker #841 对 SHA `03edc54` 均终态 success（Core 16 项、Worker 56 项实际检查通过；唯一 skipped 为缓存命中 cargo-audit 安装，审计实际通过）。Worker 全量覆盖 Closure KDF Runtime、管理员重置 Chromium、Session/改密 Batch、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。认证台账已拆分并关闭具备直接证据的自动化子项；真实成功登录/凭据发放、并发改密 Worker D1 HTTP 竞争和生产 KDF 门禁仍未关闭。新增 SQLite 双连接 same-auth_version 竞争回归正在等待 Core CI；通过后只关闭 SQL 模型层子项，真实 D1 HTTP 并发仍需独立验证。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

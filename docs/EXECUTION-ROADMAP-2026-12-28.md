@@ -17,11 +17,11 @@
 
 ## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 当前 main SHA：`b3a2c4827114c08e11a6745540ff26a1e0ca00ae`，唯一开发分支为 `main`。
-- Product Core #632 [Run 52268949698](https://github.com/yitao2/tasks-manager/actions/runs/52268949698) 和 Product Worker #840 [Run 52268949620](https://github.com/yitao2/tasks-manager/actions/runs/52268949620) 对同一 SHA 终态 success。Core 16 项实际检查通过；Worker 56 个实际步骤成功；两条轨道仅因缓存命中跳过 cargo-audit 工具安装，审计主体均执行通过。
-- Worker #840 通过 SSR/Chromium、管理员密码重置 KDF fail-closed 浏览器路径、Session Cookie D1 Batch failure cleanup、Password Change D1 Batch failure atomicity/success、PBKDF2 candidate Worker Web Crypto Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh D1 migrations 和 Migration Ledger。
-- 已校准交付手册与 M5 状态快照；没有改动产品运行时代码。最终产品代码树仍由 Worker #838（SHA `980eb73`）完整验证，#840 对包含手册和验收台账的最终 main 再完整验证。
-- 自动化 B1 收口完成；22 项隔离人工 M5 仍待操作者实际执行并记录；3 项真实员工/匿名样本/生产灾备及 Remote KDF/远程 D1/部署入口分别授权。
+- 当前认证验收基线 SHA：`03edc54ed01d2de4e33ec03e9e3a114c06daab7c`，唯一开发分支为 `main`。
+- Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 和 Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 对同一 SHA 终态 success。Core 16 项、Worker 56 项实际检查全部通过；两条轨道仅因 cargo-audit 安装缓存命中 skipped，依赖审计主体均执行成功。
+- Worker #841 覆盖 SSR/Chromium、管理员重置 fail-closed、Session/改密 D1 Batch 回滚、KDF Closure Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。
+- 新增本地 SQL 并发模型回归：两个独立 SQLite 连接同时使用同一 expected auth_version 和不同有效 Session 提交生产 SQL，预期一个事务更新/审计/撤销成功，另一个全零变更；验证只产生一条审计、只递增一次 auth_version、全部旧 Session 撤销。该测试已合入 Core 测试目录，等待新的 Product Core CI 实测；它不等于 Worker D1 HTTP 并发请求验收。
+- 自动化 B1 本地/隔离收口已完成；22 项人工 M5、真实凭据成功路径和生产/远程授权门禁仍保持开放。
 
 ## 3. 并行工作包
 

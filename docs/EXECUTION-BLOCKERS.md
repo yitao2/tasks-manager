@@ -4,20 +4,22 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件 |
 |---|---|---|---|
-| BLK-CI-WORKER-KDF-RUNTIME | 已关闭（本地/隔离） | Worker #838 与 #840 Step 35 PBKDF2 candidate Worker Web Crypto Runtime success；CSPRNG/importKey/deriveBits 故障均映射 Unavailable，使用编译期 Closure。 | 无；真实 Workers Free 资源和算法审批由 BLK-KDF-REMOTE 管理。 |
-| BLK-CI-WORKER-POST-KDF | 已关闭 | Worker #840 Step 36–53 全部实际 success：组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh migrations、ledger。 | 无。 |
-| BLK-CI-WORKER-ADMIN-RESET | 已关闭（fail-closed browser path） | Worker #840 Step 32 管理员重置 Chromium 路径 success；动态目标账号定位、POST 503、无 Cookie/一次性凭据及无 D1 修改断言通过。真实重置成功仍受 KDF 门禁。 | 无；真实凭据签发不能据此关闭。 |
-| BLK-CI-WORKER-SESSION-BATCH | 已关闭 | Worker #840 Step 33 Session Cookie failure cleanup success。 | 无。 |
-| BLK-CI-WORKER-PASSWORD-BATCH | 已关闭（D1 原子性） | Worker #840 Step 34 覆盖 audit INSERT failure、Session revoke UPDATE failure 的整批回滚与成功路径；并发改密唯一胜者另行跟踪。 | 无；并发唯一胜者测试另列认证待办。 |
-| BLK-CI-CORE-632 | 已通过 | Product Core #632 对当前 main `b3a2c48` 16 项实际检查 success；audit 主体通过。 | 无。 |
-| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本，旧 SHA 授权失效。 | 用户对准确 SHA 另行授权；完成资源与算法安全评审。 |
-| BLK-M5-22 | 待人工执行 | 22 项隔离人工旅程尚无操作者执行记录。 | 操作者逐项记录角色、隔离环境、SHA、预期/实际和证据。 |
-| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照与回滚未执行。 | 对目标和操作步骤单独授权。 |
+| BLK-CI-WORKER-KDF-RUNTIME | 已关闭（本地/隔离） | Worker #841 Step 35 PBKDF2 candidate Worker Web Crypto Runtime success；CSPRNG/importKey/deriveBits 故障映射 Unavailable，compile-time Closure。 | 无；真实 Workers Free 资源和算法审批由 BLK-KDF-REMOTE 管理。 |
+| BLK-CI-WORKER-POST-KDF | 已关闭 | Worker #841 Step 36–53 全部实际 success：组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh migrations、ledger。 | 无。 |
+| BLK-CI-WORKER-ADMIN-RESET | 已关闭（fail-closed browser path） | Worker #841 Step 32 管理员重置 Chromium：POST 503、无 Cookie/一次性凭据、D1 无变化。真实重置成功仍受 KDF 门禁。 | 无；真实凭据签发不能据此关闭。 |
+| BLK-CI-WORKER-SESSION-BATCH | 已关闭 | Worker #841 Step 33 Session Cookie failure cleanup success。 | 无。 |
+| BLK-CI-WORKER-PASSWORD-BATCH | 已关闭（D1 原子性） | Worker #841 Step 34 覆盖 audit INSERT failure、Session revoke UPDATE failure 整批回滚和成功路径；HTTP 并发唯一胜者另行跟踪。 | 无；并发唯一胜者测试另列认证待办。 |
+| BLK-AUTH-PW-CONCURRENCY-SQL | 待 Core CI 复验 | 新增 `test_concurrent_password_change_same_auth_version_has_exactly_one_winner`：独立 SQLite 连接并发执行真实 Worker SQL，验证一个胜者/一个零变更、单条审计、单次 auth_version 递增和全部旧 Session 撤销。 | 新 Product Core run 对当前 SHA 执行 identity-domain 全部 `test_*.py` 并通过。 |
+| BLK-AUTH-PW-CONCURRENCY-D1 | 待实现/验收 | Worker D1 HTTP 层尚无两请求同 expected_auth_version 并发的端到端运行时证据。 | 增加隔离 Worker D1 并发旅程，确认仅一请求成功、另一个 Conflict/拒绝，且无额外审计/状态变更。 |
+| BLK-CI-CORE-633 | 已通过当前验收 SHA | Product Core #633 对 `03edc54` 16 项实际检查 success；新 SQLite 并发测试在后续提交中增加，需下一轮 Core 复验。 | 新测试 SHA Core success。 |
+| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本，旧 SHA 授权失效。 | 用户对准确 SHA 单独授权并完成资源/算法安全评审。 |
+| BLK-M5-22 | 待人工执行 | 22 项隔离人工旅程尚无操作者记录。 | 操作者逐项记录角色、环境、SHA、预期/实际及证据。 |
+| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照及回滚未执行。 | 对目标和操作单独授权。 |
 | BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、恢复与 RPO/RTO 未演练。 | 定义目标后单独授权。 |
-| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未开放。 | 对精确 SHA 的部署、入口分别授权。 |
+| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未开放。 | 对精确 SHA 部署和入口分别授权。 |
 | BLK-PILOT | 独立授权阻塞 | 生产 KDF/认证、部署、入口、灾备及试用门禁未通过。 | 全部门禁通过后单独授权。 |
 
-本地/隔离 Worker 自动化 B1 已收口；A/B/C/D 的独立非阻塞项继续并行。失败步骤 skipped 不算通过；M5 人工和生产授权状态不得因自动化 success 而自动关闭。
+本地/隔离自动化 B1 已收口；失败步骤 skipped 不算通过。M5 人工和生产授权状态不得因自动化 success 而自动关闭。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

@@ -1,5 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sqlite3
+import tempfile
+import threading
 import unittest
 
 
@@ -214,6 +217,110 @@ class PasswordMutationQueryTests(unittest.TestCase):
                 ).fetchone(),
                 ("old-encoded-hash", "disabled" if user_id == 4 else "archived"),
             )
+
+    def test_concurrent_password_change_same_auth_version_has_exactly_one_winner(self):
+        """并发请求使用相同 auth_version 时，CAS 只能允许一个凭据更新成功。"""
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "password-change-concurrency.sqlite"
+            setup = sqlite3.connect(database_path, timeout=15)
+            setup.execute("PRAGMA foreign_keys = ON")
+            for migration in sorted(MIGRATIONS.glob("*.sql")):
+                setup.executescript(migration.read_text(encoding="utf-8"))
+
+            setup.execute(
+                """
+                INSERT INTO users (
+                    id, username, username_normalized, display_name, password_hash,
+                    status, force_password_reset, auth_version, created_at, updated_at
+                ) VALUES (9001, 'concurrent-pending', 'concurrent-pending',
+                          '并发改密验收账号', 'old-encoded-hash',
+                          'pending', 1, 0, 100, 100)
+                """
+            )
+            setup.executemany(
+                """
+                INSERT INTO sessions (
+                    id, user_id, token_hash, auth_version, expires_at, revoked_at, created_at
+                ) VALUES (?, 9001, ?, 0, 999999, NULL, 100)
+                """,
+                [
+                    (9011, bytes([0x11]) * 32),
+                    (9012, bytes([0x12]) * 32),
+                ],
+            )
+            setup.commit()
+            setup.close()
+
+            start_together = threading.Barrier(2)
+
+            def commit_change(session_id):
+                connection = sqlite3.connect(
+                    database_path,
+                    timeout=15,
+                    isolation_level=None,
+                )
+                connection.execute("PRAGMA foreign_keys = ON")
+                try:
+                    start_together.wait(timeout=10)
+                    # BEGIN IMMEDIATE matches SQLite/D1's serialized write transaction:
+                    # both callers hold the same stale auth_version snapshot.
+                    connection.execute("BEGIN IMMEDIATE")
+                    now = 200
+                    changed = connection.execute(
+                        read_query("auth_password_change_update.sql"),
+                        ("new-encoded-hash", now, 9001, 0, session_id),
+                    ).rowcount
+                    audited = connection.execute(
+                        read_query("auth_password_change_audit.sql"),
+                        (9001, 9001, 0, now),
+                    ).rowcount
+                    revoked = connection.execute(
+                        read_query("auth_revoke_all_sessions_after_credential_change.sql"),
+                        (now, 9001),
+                    ).rowcount
+                    connection.commit()
+                    return changed, audited, revoked
+                except BaseException:
+                    connection.rollback()
+                    raise
+                finally:
+                    connection.close()
+
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                results = list(executor.map(commit_change, (9011, 9012)))
+
+            self.assertEqual(
+                sorted(results),
+                [(0, 0, 0), (1, 1, 2)],
+                "same auth_version concurrent updates must have exactly one atomic winner",
+            )
+
+            final = sqlite3.connect(database_path)
+            try:
+                self.assertEqual(
+                    final.execute(
+                        "SELECT status, password_hash, force_password_reset, auth_version "
+                        "FROM users WHERE id=9001"
+                    ).fetchone(),
+                    ("active", "new-encoded-hash", 0, 1),
+                )
+                self.assertEqual(
+                    final.execute(
+                        "SELECT COUNT(*) FROM audit_logs "
+                        "WHERE action='password.changed' AND target_id=9001"
+                    ).fetchone()[0],
+                    1,
+                )
+                self.assertEqual(
+                    final.execute(
+                        "SELECT COUNT(*) FROM sessions "
+                        "WHERE user_id=9001 AND revoked_at IS NOT NULL"
+                    ).fetchone()[0],
+                    2,
+                    "both old Sessions must be revoked by the winning transaction",
+                )
+            finally:
+                final.close()
 
     def test_admin_password_reset_requires_explicit_global_permission_and_revokes_sessions(self):
         self._add_sessions(3, 40, 2)
