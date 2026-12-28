@@ -7,7 +7,8 @@
     "build": "worker-build --release",
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
-    "test:pbkdf2": "node scripts/test-pbkdf2.mjs"
+    "test:pbkdf2": "node scripts/test-pbkdf2.mjs",
+    "test:worker-name": "node --test scripts/apply-benchmark-worker-name.test.mjs"
   },
   "devDependencies": {
     "wrangler": "4.142.0"
