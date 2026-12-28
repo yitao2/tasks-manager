@@ -93,7 +93,7 @@
 - 远程候选：Argon2id 19 MiB/t=2/p=1 与 PBKDF2-HMAC-SHA256 600,000 iterations。
 - scrypt N=2^17/r=8/p=1 理论工作内存约 128 MiB，等于 Workers Free isolate 上限，不再安排远程 OOM 测试；本地算法参考向量和编译检查保留。
 - 每算法 1 次冷请求 + 并发 1/2/5/10 各 30 轮，541 次请求；每个响应都必须经过 HTTP 状态和正文断言。
-- Analytics 精确匹配 Preview Worker 名称，要求唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1、CPU P95/max CPU/isolate memory。Argon2id 还要求非零 Wasm memory 峰值。
+- Analytics 精确匹配 Preview Worker 名称，要求唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1、CPU P95/max CPU/isolate memory P999。isolate memory 统计包括 Wasm allocations。
 - 任何 CPU P95 > 7 ms、max CPU > 10 ms、memory > 128 MiB、指标缺失或抽样都判定为失败/未测量，不降低参数。
 - 不升级付费计划。若 Free 无法满足候选安全基线，保持 WorkerKdfGate fail closed，再评估免费身份提供方或暂停自建密码登录。候选测试成功也不自动等于生产算法获批。
 
