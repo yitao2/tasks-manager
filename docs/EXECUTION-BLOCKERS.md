@@ -5,6 +5,12 @@
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
+## 2026-12-28 最新 CI 追踪补充
+
+- Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) success（51/51）；Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) success（16/16）。
+- Product Worker #800 [#52218391106](https://github.com/yitao2/tasks-manager/actions/runs/52218391106) 当前仍在运行，checkout SHA `a6e6877b1862a44ee3b803ebccc0eed9848088c9`；新增 KDF 名称工具测试步骤未得到终态结果。
+
+## 2026-12-28 最新状态补充（优先于下方历史快照）
 ## 2026-12-28 最新状态补充（优先于下方历史快照）
 
 - **当前 main HEAD：** `46ce02f115ab1c2fea509612a0e7781ff6ffc173`。

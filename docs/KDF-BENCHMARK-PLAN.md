@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-28
-> 状态：候选适配器本地/隔离正确性由 Product Worker #52211357713 通过；Remote KDF Run #52215952173 在 Bash 解析阶段失败，未启动 Wrangler Remote Dev。名称脚本已在 46ce02f 修复并加 3 个 Node 单测，本地镜像 3/3 通过，待 GitHub CI 和新的单次远程授权。生产 KDF 未选型，WorkerKdfGate fail closed。
+> 状态：候选适配器本地/隔离正确性由 Product Worker #52211357713 通过；Remote KDF Run #52215952173 在 Bash 解析阶段失败、未启动 Wrangler Remote Dev。commit 46ce02f 已将名称改写逻辑抽成 Node 模块，3 个本地镜像单测通过，并已接入 Product Worker #800 的独立 CI 步骤；待该 CI 成功后再请求新的单次远程授权。生产 KDF 未选型，WorkerKdfGate fail closed。
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据

@@ -1,5 +1,12 @@
 # TeamWork 持续执行计划
 
+## 2026-12-28 CI 并行验收增量
+
+- Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 对 SHA `784893ab80dce6e7226ca9de3fbecde4e0c2f0eb` 完整 success，`check` Job 51/51 成功；该版本先于后续 Node helper 检查步骤。
+- Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success，`rust` Job 16/16 成功。
+- Product Worker #800 [#52218391106](https://github.com/yitao2/tasks-manager/actions/runs/52218391106) 对 SHA `a6e6877b1862a44ee3b803ebccc0eed9848088c9` 正在执行；其中新增 KDF Worker name helper Node 单测与 `poc/auth-benchmark/**` PR path filter，步骤工作目录已改为相对 `GITHUB_WORKSPACE` 的 `poc/auth-benchmark`。尚未将 #800 记为通过。
+
+## 2026-12-28 最新并行推进校准
 ## 2026-12-28 最新并行推进校准
 
 - **Remote KDF Run #126：** [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的本地构建和 benchmark Worker 构建均成功；`Run one-time remote development benchmark` 在 Bash 解析阶段因 heredoc 终止符缩进和 JS 模板字符串转义错误失败。Wrangler Remote Dev 未启动，没有远程 KDF 请求/Analytics；`deploy-phase0` skipped。

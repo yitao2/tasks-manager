@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：候选适配器本地/隔离正确性由 Product Worker #52211357713 通过；Remote KDF Run #52215952173 的远程 Bash 脚本解析失败，未启动 Wrangler Remote Dev。46ce02f 已提取 Node 脚本并新增 3 个测试（本地镜像 3/3 通过），待 GitHub CI；新 SHA 需重新获得用户单次远程授权。生产 KDF 与真实凭据链路仍 fail closed。
+> 状态：候选适配器本地/隔离正确性由 Product Worker #52211357713 通过；Remote KDF Run #52215952173 在 Bash 解析阶段失败，未启动 Wrangler Remote Dev。46ce02f 的独立 Node helper 与 3 个单测已接入 Product Worker #800，当前工作目录修复后正等待该 CI 验收；通过后仍需用户对新 SHA 单次授权。生产 KDF 和真实凭据路径保持 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
