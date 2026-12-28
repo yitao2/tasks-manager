@@ -1,8 +1,8 @@
 # TeamWork 认证 KDF Workers 远程验证 Runbook
 
-> 版本：0.1.0
-> 日期：2026-12-25
-> 状态：用户曾于 2026-12-18 授权一次性合成 Remote Dev 验证，但该授权不覆盖当前已变化的 main commit；执行当前 SHA 前须重新取得该 SHA 的单次授权。远程命令尚未运行。当前 Wrangler 配置、执行方式与平台限制已重新核对
+> 版本：0.2.0
+> 日期：2026-12-28
+> 状态：本地 PBKDF2 参考向量已通过；生产候选适配器的隔离 Worker Runtime Smoke 已提交，待 Product Worker 对精确 main SHA 复验。Remote Dev 尚未执行；当前 main SHA 需要单独授权。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
@@ -70,14 +70,23 @@ Workers Logs 会将 CPU / wall durations 向下取整到整数毫秒；低于 1 
 
 ## 4. 测试矩阵
 
-每个算法独立执行：
-- 冷启动：新 remote session / 新 isolate。
-- 热运行：同一 isolate 连续请求。
-- 并发：1、2、5、10。
-- 每组记录请求数、成功数、失败数、CPU P50/P95/P99、wall time P50/P95/P99、错误 outcome。
-- 记录 Worker 运行时版本、commit SHA、算法参数、测试日期和账户套餐。
-- 任何 exceededCpu、exceededMemory、Error 1102 都视为该测试组失败。
+远程只运行以下两项固定安全基线候选：
 
+| 候选 | 参数 | 远程执行 |
+|---|---|---|
+| Argon2id | m=19 MiB、t=2、p=1 | 是，Rust/Wasm |
+| PBKDF2-HMAC-SHA256 | 600,000 iterations，32-byte 输出 | 是，Workers Web Crypto |
+| scrypt | N=2^17、r=8、p=1 | 否；理论工作内存约 128 MiB，已等于 Free isolate 内存预算，不再远程验证已知 OOM 风险 |
+
+每个远程算法独立创建临时 Remote Dev 会话，并执行：
+
+- 冷请求 1 次。
+- 热请求并发档位 1、2、5、10；每档 30 轮，合计 540 次热请求。
+- 每算法合计 541 次请求；两算法合计 1,082 次请求。
+- 每次请求都必须返回 HTTP 200，且响应以 ok, output_bytes=32, wall_time_ms= 开头；任何超时、非 200、错误正文或缺失结果立即失败。
+- 每个算法完成后立即停止 Wrangler 进程；原始日志只保留在 GitHub Runner 临时目录，不上传、不输出临时 Preview URL。
+
+Analytics 必须按本次 workflow run ID 生成的精确 Worker 名称过滤，并使用 isPreview=1 只读取 Preview 流量。每算法必须得到唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1。必须实际返回 CPU P95、最大 CPU 和 isolate memory；Argon2id 还必须返回非零 Wasm memory 峰值。CPU P95 目标不超过 7,000 μs，最大 CPU 不超过 10,000 μs，isolate/Wasm memory 不超过 128 MiB。任何指标缺失、采样间隔不为 1、状态分组不唯一或超阈值都失败关闭；无数据不等于通过。
 ## 5. 算法验收门槛
 
 - Argon2id：19 MiB / t=2 / p=1，不能降参。
@@ -130,3 +139,11 @@ Workers Logs 会将 CPU / wall durations 向下取整到整数毫秒；低于 1 
 ## 2026-12-26 本地 Web Crypto 参考向量验收（已通过）
 
 Auth Benchmark POC 的 Worker 端参考向量检查已由 Auth Benchmark #51978746392 完整通过：本地 Wrangler Worker 调用 `/bench/pbkdf2-webcrypto` 时，Workers 原生 SubtleCrypto 派生结果与 Node Web Crypto 固定独立向量逐字节一致。该流程使用 `wrangler dev --local`，不使用远程 Worker、D1 binding 或真实用户密码。此结果仅证明本地 Worker Runtime 算法输出兼容性，不代替 Workers Free CPU/内存/并发实测与算法审批；2026-12-18 一次性 Remote Dev 授权不覆盖当前 main SHA，新的远程 benchmark 仍需针对准确 SHA 单次授权。
+
+## 2026-12-28 当前远程验证边界
+
+- 远程只测 Argon2id 与 PBKDF2；scrypt 的 128 MiB 理论内存边界只保留本地参考向量，不通过实际 OOM 来验证。
+- 保持 wrangler.toml 只有五个根配置项，无任何 binding；workers_dev=false、preview_urls=false。工作流不运行 wrangler deploy、versions upload、D1 migration 或 routes/custom domains 操作。
+- Remote Dev 会将代码上传并在 Cloudflare 临时 Preview 环境中执行，因此属于真实远程代码执行，不是本地模拟。它不代表生产部署，但仍需对当前准确 main SHA 作单次明确授权。
+- 用户已明确不使用 TinyFish、不购买 Cloudflare 付费计划。测试限于当前 Free 计划；如果最小 Token 权限不够，停止，不自动扩大为 Workers Admin。
+- Cloudflare API Token 先尝试 account-scoped Workers Scripts Edit 与 Account Analytics Read；如 Remote Dev 返回明确权限不足，保留错误证据并停止，不添加 D1/KV/R2/Routes/DNS 权限。

@@ -1,6 +1,6 @@
 # TeamWork 持续执行计划
 
-## 当前执行状态（2026-12-27 最新校准）
+## 当前执行状态（2026-12-28 最新校准）
 
 - **Product Core：** 最新 [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success：workspace tests/Clippy、统计独立参考复算和容量基准通过。
 - **Product Worker：** 最新 [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对同一 SHA 完整 success：Rustfmt、正式/隔离 Wasm、Clippy、原生 Worker tests、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、账号生命周期完整快照、Project Leader 归档后恢复 404、Team/Project 代理权限失效边界、migration 0029 审计触发器回滚/去重、代理列表有效状态查询、fresh migrations/ledger 均通过。两条轨道均为本地/隔离自动化，不等同人工 UAT 或生产验收。
@@ -526,3 +526,12 @@
 - 创建/撤销仓储使用单条 `INSERT ... RETURNING id` / `UPDATE ... RETURNING id` 确认主行是否实际变更，由数据库触发器在同一 SQL 语句事务内负责事件；不依赖跨 Batch 语句 `changes()`，也不把包含触发器写入的 D1 `meta.changes` 总数误当成主行数。Cloudflare D1 文档推荐条件写入使用 `UPDATE ... WHERE ... RETURNING`，且 `meta.changes` 采用 SQLite `sqlite3_total_changes()`。
 - 同时修复 `GET /api/delegations` 的 `is_active` 语义：按当前时间、双方账号状态、双方 Scope membership、委派人当前直接权限和 Scope 状态计算实际有效性；无效但未撤销的记录在 UI 标记为“当前无效”。
 - Product Core #52134545218 与 Product Worker #52134545226 对 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均完整通过，包含完整 D1/Worker/Chromium 路径。该改动未访问远程或生产 D1。
+
+## 2026-12-28 KDF 当前执行状态与人工门禁
+
+- ca05ebd 的 Product Worker #52205233676 失败于 Rustfmt，KDF feature build 与 Worker Runtime smoke 未运行；Rustfmt 已在 main 修复，当前 main 精确 SHA 尚未取得对应 CI 证据。
+- 用户现在需要做的第一步是手动启动 TeamWork - Product Worker 的 workflow_dispatch（branch=main）。这只运行本地/隔离自动化，不接触 Cloudflare 远程资源。
+- Remote KDF workflow 已收敛为 Argon2id/PBKDF2 两候选，每项 541 请求；请求响应与 Preview Analytics CPU/内存缺失或超阈值均失败关闭。scrypt 不远程做 128 MiB OOM 测试。
+- 只有 Product Worker 精确 SHA 通过、远程工作流可执行条件复核后，用户才需要创建 Cloudflare API Token 并写入 GitHub Actions Secrets，然后单次手动启动 Remote Dev；confirm_remote_test=true、confirm_deploy=false。
+- 不使用 TinyFish、不购买付费计划；若 Cloudflare Free 下候选都不满足安全基线，不降低 KDF 参数，继续 fail closed 并评估免费身份提供方/认证替代架构。
+- 后续独立门禁：M5 隔离环境人工角色验收；公司批准的匿名业务样本与第二复核人；生产 D1 Time Travel/外部加密备份介质/恢复演练；远程 D1、生产部署和访问开放的逐项授权。

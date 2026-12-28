@@ -1,10 +1,19 @@
 # TeamWork 执行阻塞与决策台账
 
-> 更新日期：2026-12-27
+> 更新日期：2026-12-28
 > 最近决策：2026-12-25 用户确认 BLK-016 统计时区/窗口、BLK-035 账号终态归档方案 A、BLK-037 Session 固定 30 天方案 B
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
+## 2026-12-28 当前状态校准（优先于历史快照）
+
+- 当前 main HEAD 为 7690120。ca05ebd 对应 Product Worker #52205233676 在 Rustfmt 失败，KDF feature Wasm build 与 Worker Runtime smoke 被跳过；Rustfmt 已修复，但当前精确 SHA 尚无可读取的 Product Worker CI 运行记录。
+- 已加入非默认 feature poc-kdf-tests 的隔离 HTTP Runtime Smoke。只有该 feature build 通过并且本地 Wrangler Runtime smoke 实际运行成功，才能关闭候选适配器正确性子项；默认产品 Worker 测试路由必须返回 404。
+- Remote Dev workflow 已改为 Argon2id + PBKDF2 两算法、每算法 541 次请求，并对请求响应及 Preview Analytics 样本/错误/采样/CPU/内存实施 fail-closed 校验。它尚未实际运行，也未验证 Cloudflare API Token 的远程权限。
+- 不使用 TinyFish，不购买付费计划。当前只考虑 Cloudflare Free。Remote Dev 仍属于临时 Preview 远程执行，须对准确 main SHA 单次授权。
+- 当前需要用户先执行：Actions → TeamWork - Product Worker → Run workflow，branch 选择 main，运行纯本地/隔离 CI；取得该精确 SHA 的绿色结果后，再进入 Remote Dev Token 与单次授权步骤。
+- BLK-004 真实密码登录/Session/初始凭据/首次改密/重置仍受 KDF 生产算法审批约束；候选 Worker Runtime smoke 通过不解除它。
+- BLK-005 远程 D1、生产迁移、正式部署和内部/公网访问开放必须逐项授权。BLK-031 生产 Time Travel、外部加密备份介质与远程恢复/RPO/RTO 证据未完成。M5 人工 UAT 及匿名真实统计样本双人复算也仍未完成。
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
 - **最新 Product Worker：** [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success（49 success、1 cache-hit skipped、0 failure）。通过 Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session Cookie 故障注入、账号/组织/RBAC/统计 D1 专项与 fresh migrations/ledger。
 - **最新 Product Core：** [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对同一 SHA 完整 success；新增统计 API 窗口解析器单测通过，Workspace tests/Clippy、analytics 三档 SQLite 容量基准、Identity/Session 与组织/RBAC D1 专项通过。

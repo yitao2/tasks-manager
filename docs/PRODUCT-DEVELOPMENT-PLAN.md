@@ -17,7 +17,7 @@
 
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
-## 当前执行状态（2026-12-27 最新校准，优先于下方历史记录）
+## 当前执行状态（2026-12-28 最新校准，优先于下方历史记录）
 - **最新 Core / Worker 自动化验收（分轨记录）：** Product Core [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 与 Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 均对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success。Core workspace tests/Clippy、统计独立参考复算和分析容量基准通过；Worker Rustfmt、正式/隔离 Wasm、Clippy、原生 Worker tests、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、账号生命周期完整快照、Project Leader 归档后恢复 404 负向旅程、Team/Project 代理权限失效边界、migration 0029 审计触发器、事件失败回滚与去重、代理列表实际有效状态 SQL、fresh migrations/ledger 均通过。代理创建/撤销使用单条 `RETURNING` 写入并由数据库触发器追加审计。所有结果均为本地/隔离自动化，不代表人工 UAT 或生产验收。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地参考向量/Wasm 构建，不代表 Workers Free 真实资源测量或生产算法审批。
 - **最新统计窗口边界验收：** `ea13507` 新增 API 窗口解析器单测，覆盖默认 30 天、快捷 7/30/90 天、自定义 365 天接受与 366 天拒绝、部分/混合参数和非法公历日期；Core 与 Worker 双轨均通过。该项关闭 BLK-016 的实现/自动化验收，不关闭真实匿名业务样本双人复算或远程 D1 容量门禁。
 - **多层级任务分配浏览器旅程已覆盖：** Chromium 明确通过管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；任务分配依据有效 Team/Project Scope 权限和成员资格，不要求目标负责人必须是操作者的直属汇报下级。直属层级约束适用于账号创建和管理角色授予。
@@ -1756,3 +1756,9 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - D1 仓储使用单条 `INSERT ... RETURNING id` / `UPDATE ... RETURNING id` 确认写入是否发生，避免依赖跨 Batch `changes()` 或将 D1 `meta.changes` 总数误判为主行数。
 - `GET /api/delegations` 的 `is_active` 改为反映实际有效权限：时间窗、撤销状态、双方账号状态、双方 Scope membership、Scope 状态、委派人当前直接权限和 permission.delegable 均参与计算；失效但未撤销的历史记录在 UI 显示“当前无效”。
 - Product Core #52134545218 与 Product Worker #52134545226 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均完整 success。M5-ORG-008 自动化覆盖通过；人工 M5 UAT 仍待执行。
+
+## 2026-12-28 KDF 验收状态校准
+
+- 生产 PBKDF2 候选适配器隔离 Worker Runtime smoke 已提交为非默认 Cargo feature；首次提交的 Product Worker 在 Rustfmt 失败，feature build 与 Runtime smoke 未执行。格式修复已提交 main，当前精确 SHA 的 Worker CI 待人工触发并核对。
+- 远程 KDF 只测试 Argon2id 与 PBKDF2；scrypt 的 128 MiB 理论工作内存不安排远程 OOM 测试。新矩阵每算法 541 次请求，Analytics 缺失/采样/请求错误/超 CPU 或内存均失败关闭。
+- 不使用 TinyFish，不购买付费服务；只在 Cloudflare Free 下验证。Remote Dev 需用户针对通过 CI 的精确 SHA 单次授权，不包括远程 D1、生产部署或访问入口开放。
