@@ -166,7 +166,8 @@ try {
     const body = await response.json();
     assert.equal(body.ok, false);
     assert.equal(body.error, "password_change_unavailable");
-    assert.equal(body.auth_version, null);
+    assert.equal(Object.hasOwn(body, "auth_version"), false,
+      "改密错误响应不得暴露 auth_version");
     assert.equal(response.headers()["cache-control"], "no-store");
     assert.equal(response.headers()["set-cookie"] ?? null, null);
     await page.waitForFunction(() => {
