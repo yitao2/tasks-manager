@@ -9,6 +9,7 @@ use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
 use subtle::ConstantTimeEq;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
+use worker::send::SendFuture;
 
 use teamwork_identity_application::{
     account_creation::{CredentialIssueError, InitialCredential, InitialCredentialIssuer},
@@ -50,6 +51,7 @@ impl WorkerPbkdf2Candidate {
 
     /// 使用 Workers 原生 SubtleCrypto 执行固定安全参数的 PBKDF2-HMAC-SHA256。
     async fn derive(password: &[u8], salt: &[u8]) -> Result<[u8; DERIVED_KEY_BYTES], ()> {
+        SendFuture::new(async move {
         if password.is_empty()
             || password.len() > 1_024
             || salt.len() < SALT_BYTES
@@ -125,6 +127,8 @@ impl WorkerPbkdf2Candidate {
             .map_err(|_| ())?;
         let output = Uint8Array::new(&bits).to_vec();
         output.try_into().map_err(|_| ())
+        })
+        .await
     }
 
     /// 将固定长度字节编码为小写十六进制。
