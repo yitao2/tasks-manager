@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+
+# 失败时记录真实失败命令与行号；便于定位大型本地 Worker smoke 的非预期退出码。
+trap 'status=$?; printf "UI smoke command failed: line=%s exit=%s command=%q\\n" "$LINENO" "$status" "$BASH_COMMAND" >&2' ERR
 
 port="${PORT:-8787}"
 base_url="http://127.0.0.1:${port}"
