@@ -18,6 +18,15 @@
 任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
 
 ## 当前执行状态（2026-12-28 最新校准，优先于下方历史记录）
+
+## 2026-12-28 KDF 远程基准与并行 CI 最新状态（main 5319d86e9461）
+
+- Remote KDF Run #126（[52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173)）已终态失败：本地 build-and-test 与 benchmark Worker 构建成功，但远程脚本在 Bash 解析阶段失败；Wrangler Remote Dev 未启动，没有 Cloudflare KDF 请求或 Analytics 数据，deploy-phase0 已 skipped。
+- 在 #126 之后，main 已将 Worker 名称替换逻辑提取为独立 Node 模块、将远程调用矩阵提取为 Bash 脚本，并增加 stub npx/curl 的 1,082 请求本地模拟，以及独立 Cloudflare Analytics 指标校验器和负向单测。以上模拟不连接 Cloudflare，不能作为远程性能证据。
+- 当前 main 精确 SHA 为 `5319d86e9461dee8a900e37abad05a8413bc65d6`。Product Worker #802（[52219247738](https://github.com/yitao2/tasks-manager/actions/runs/52219247738)）与 Auth Benchmark POC #224（[52219247662](https://github.com/yitao2/tasks-manager/actions/runs/52219247662)）正在对此 SHA 并行验收；本节写入时两者均未取得终态结果。
+- Run #126 的 `confirm_remote_test=true` 仅对应其 checkout SHA `143549856d273cb7c097f2dcee984f20d3fd6773`，不得复用于后续 SHA。当前 SHA 的远程 KDF 执行必须等本地 CI 全部通过后，再取得针对准确 SHA 的新单次授权。
+- `WorkerKdfGate` 继续 fail closed；Workers Free CPU、并发、内存 P999 和 Cloudflare Token 实际权限均尚无远程测量证据。真实登录、改密、密码重置和初始凭据签发不得放行。
+
 - **最新 Core / Worker 自动化验收（分轨记录）：** Product Core [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 与 Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 均对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success。Core workspace tests/Clippy、统计独立参考复算和分析容量基准通过；Worker Rustfmt、正式/隔离 Wasm、Clippy、原生 Worker tests、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、账号生命周期完整快照、Project Leader 归档后恢复 404 负向旅程、Team/Project 代理权限失效边界、migration 0029 审计触发器、事件失败回滚与去重、代理列表实际有效状态 SQL、fresh migrations/ledger 均通过。代理创建/撤销使用单条 `RETURNING` 写入并由数据库触发器追加审计。所有结果均为本地/隔离自动化，不代表人工 UAT 或生产验收。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 仅证明本地参考向量/Wasm 构建，不代表 Workers Free 真实资源测量或生产算法审批。
 - **最新统计窗口边界验收：** `ea13507` 新增 API 窗口解析器单测，覆盖默认 30 天、快捷 7/30/90 天、自定义 365 天接受与 366 天拒绝、部分/混合参数和非法公历日期；Core 与 Worker 双轨均通过。该项关闭 BLK-016 的实现/自动化验收，不关闭真实匿名业务样本双人复算或远程 D1 容量门禁。
 - **多层级任务分配浏览器旅程已覆盖：** Chromium 明确通过管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；任务分配依据有效 Team/Project Scope 权限和成员资格，不要求目标负责人必须是操作者的直属汇报下级。直属层级约束适用于账号创建和管理角色授予。

@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：候选适配器本地/隔离正确性由 Product Worker #52211357713 通过；Remote KDF Run #52215952173 在 Bash 解析阶段失败，未启动 Wrangler Remote Dev。46ce02f 的独立 Node helper 与 3 个单测已接入 Product Worker #800，当前工作目录修复后正等待该 CI 验收；通过后仍需用户对新 SHA 单次授权。生产 KDF 和真实凭据路径保持 fail closed。
+> 状态：Remote KDF Run #126 已因 Bash 脚本解析错误失败，未启动 Wrangler Remote Dev、没有远程 KDF 请求或 Analytics。main 5319d86e9461dee8a900e37abad05a8413bc65d6 已加入独立 Node Worker 命名工具、Bash 请求矩阵、本地 stub 模拟和 Analytics 校验器；Product Worker #802 与 Auth Benchmark POC #224 正在并行验收。只有这些本地 CI 通过后，才对新的准确 SHA 重新取得单次远程授权；生产 WorkerKdfGate 继续 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
@@ -169,3 +169,14 @@ Auth Benchmark POC 的 Worker 端参考向量检查已由 Auth Benchmark #519787
 - [Run #52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的 build-and-test、rustfmt、worker-build 与隔离 benchmark Worker 构建成功。随后 Bash 因 Node heredoc 结束标记缩进和 JS 模板字符串转义错误在脚本解析阶段退出；未启动 Wrangler Remote Dev，不存在远程算法请求或 Analytics 数据。
 - 修复 commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 将名称改写抽到纯 Node 模块并加 3 个 `node:test` 案例，容器本地镜像 3/3 pass；GitHub CI 尚待验证。
 - Run #126 的授权只覆盖其精确 checkout SHA；新 SHA 完成 CI 后仍需用户再次明确授权。不得把旧授权用于新提交。
+
+## 9. 一次性远程测试凭据清理
+
+本节适用于 KDF Remote Dev 工作流使用的专用账户 API Token；不适用于生产/Phase 0 部署 Token。
+
+1. **先等 GitHub Actions 整次 Run 进入终态**（completed / success、failure 或 cancelled），确认没有仍在执行的 `remote-auth-benchmark` Job。禁止在 benchmark 正常运行期间撤销 Token。
+2. 打开 [Cloudflare Account API Tokens](https://dash.cloudflare.com/?to=/:account/api-tokens)，找到本次专用令牌（名称：`TeamWork KDF Remote Benchmark`），点击 **Revoke**。即使本次运行在 Remote Dev 启动前失败，也应在确认 Run 终态后撤销，不把令牌留作下一次尝试复用。
+3. 打开 [GitHub Repository Actions Secrets](https://github.com/yitao2/tasks-manager/settings/secrets/actions)，删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。
+4. **不要顺手删除 `CLOUDFLARE_ACCOUNT_ID`**：它是账户标识，不是 API 凭据，并被 Phase 0 部署工作流共用。不要删除或替换独立的 `CLOUDFLARE_API_TOKEN` 部署 Secret。
+5. 记录撤销完成时间和对应 Run ID，不记录 Token 明文。若后续需要再次远程测试，必须新建最小权限、短有效期的专用 Token，并对新的准确 main SHA 重新取得单次授权。
+

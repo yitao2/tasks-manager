@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-28
-> 状态：候选适配器本地/隔离正确性由 Product Worker #52211357713 通过；Remote KDF Run #52215952173 在 Bash 解析阶段失败、未启动 Wrangler Remote Dev。commit 46ce02f 已将名称改写逻辑抽成 Node 模块，3 个本地镜像单测通过，并已接入 Product Worker #800 的独立 CI 步骤；待该 CI 成功后再请求新的单次远程授权。生产 KDF 未选型，WorkerKdfGate fail closed。
+> 状态：Remote KDF Run #126 已因 Bash 脚本解析错误失败，未启动 Wrangler Remote Dev、没有远程 KDF 请求或 Analytics。main 5319d86e9461dee8a900e37abad05a8413bc65d6 已加入独立 Node Worker 命名工具、Bash 请求矩阵、本地 stub 模拟和 Analytics 校验器；Product Worker #802 与 Auth Benchmark POC #224 正在并行验收。只有这些本地 CI 通过后，才对新的准确 SHA 重新取得单次远程授权；生产 WorkerKdfGate 继续 fail closed。
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据
@@ -114,3 +114,14 @@
 - [Run #52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的 build-and-test、worker-build 和隔离 benchmark Worker 构建成功；随后远程执行 step 因嵌套 Node heredoc 结束标记缩进错误、内联 JS 模板字符串转义错误而 Bash parse fail。失败发生在启动 Wrangler 之前，没有远程算法请求或 Analytics 数据。
 - Commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 以独立 `scripts/apply-benchmark-worker-name.mjs` 取代内联 heredoc，并增加 3 个 `node:test` 用例；容器本地镜像 3/3 pass，GitHub CI 待验证。
 - 新 commit 不属于 Run #126 的单次授权。完成 GitHub CI 后，必须由用户对最新准确 SHA 重新触发 Remote KDF 并设置 `confirm_remote_test=true`、`confirm_deploy=false`。
+
+## 9. 一次性远程测试凭据清理
+
+本节适用于 KDF Remote Dev 工作流使用的专用账户 API Token；不适用于生产/Phase 0 部署 Token。
+
+1. **先等 GitHub Actions 整次 Run 进入终态**（completed / success、failure 或 cancelled），确认没有仍在执行的 `remote-auth-benchmark` Job。禁止在 benchmark 正常运行期间撤销 Token。
+2. 打开 [Cloudflare Account API Tokens](https://dash.cloudflare.com/?to=/:account/api-tokens)，找到本次专用令牌（名称：`TeamWork KDF Remote Benchmark`），点击 **Revoke**。即使本次运行在 Remote Dev 启动前失败，也应在确认 Run 终态后撤销，不把令牌留作下一次尝试复用。
+3. 打开 [GitHub Repository Actions Secrets](https://github.com/yitao2/tasks-manager/settings/secrets/actions)，删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。
+4. **不要顺手删除 `CLOUDFLARE_ACCOUNT_ID`**：它是账户标识，不是 API 凭据，并被 Phase 0 部署工作流共用。不要删除或替换独立的 `CLOUDFLARE_API_TOKEN` 部署 Secret。
+5. 记录撤销完成时间和对应 Run ID，不记录 Token 明文。若后续需要再次远程测试，必须新建最小权限、短有效期的专用 Token，并对新的准确 main SHA 重新取得单次授权。
+
