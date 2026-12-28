@@ -125,3 +125,6 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 
 
 2026-12-28 rerun full Worker after exact q=smoke-member response matching and DOM second-column exact username row selection; validate full SSR flow and all downstream Batch/KDF/org/analytics/migration steps
+
+
+2026-12-28 rerun full Worker with enhanced KDF Runtime smoke error-body diagnostics; identify the HTTP 500 cause after health endpoint succeeds, then execute all account/org/analytics/migration checks

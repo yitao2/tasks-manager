@@ -2,11 +2,11 @@
 
 ## 2026-12-28 当前认证验收状态（覆盖旧快照）
 
-- 管理员重置 Chromium 浏览器路径：Worker #830 对前一 SHA 的 POST 实际返回预期 KDF 503，但测试目标行选择和固定 ID 匹配错误，已由 `b657f92` 改为目录 JSON 精确选账号并动态使用 ID。
-- Worker #833 对 `0051471` 前 31 项成功，Step 32 等待账号目录表格行失败。原始日志显示 API 响应中的精确 `smoke-member` ID 为 910000002，UI 行定位未完成。当前 `cf034d1` 将 response listener 限定为 q=smoke-member，`7e2d5e4` 通过第二列精确 username 单元格等待渲染并断言 ID 一致；待最新 CI。
-- #833 的 Session Cookie Batch、Password Change Batch rollback、KDF Web Crypto/CSPRNG Worker Runtime、组织/账号/统计 SQL 和 migrations/ledger 均 skipped，不能标记完成。
-- Core #626 对前一 SHA `0051471` success；当前 main SHA 尚待双轨完整验收。
-- 真实成功登录、Session 签发、首次/主动改密、管理员密码重置成功仍受 `WorkerKdfGate` 约束；Remote KDF 只能在准确 SHA 获得新的单次授权后执行。
+- Product Core #628 对 SHA `8c025f4` Workspace tests 全部通过，已关闭两项应用层待测：空密码限流后 dummy verification 且不可用时不签 Session；PasswordChangeService UTF-8 byte boundaries（空/11/12/1024/1025 字节、多字节字符、非法请求在仓储/KDF 前拒绝）。证据已写入本清单对应条目。
+- Worker #835 对同 SHA 的 Step 32 管理员重置 Chromium success、Step 33 Session Cookie D1 Batch rollback success、Step 34 Password Change D1 Batch rollback success。Step 35 KDF candidate Worker Runtime 失败：本地 Wrangler /health 200，候选端点返回 500；原 smoke 在检查状态码前未读取 response body，根因未确定。
+- 诊断提交 `ee2524a` 已调整 `kdf-candidate-smoke.sh`：先读取 body，再断言 200，失败时记录最多 4,000 字符响应正文；不放宽现有安全断言。下一 SHA 必须重跑 Worker 并定位 500。
+- Worker #835 Step 36–53 的团队/项目归档、账号创建/Bootstrap、登录限流、账号目录、审计、角色、归档、Analytics、Session、Scope 和 migrations/ledger 均 skipped，继续待测。
+- 真实密码登录/Session 成功签发/首次改密/主动改密/管理员重置成功仍受 `WorkerKdfGate` 保护；Remote KDF 资源测量需对精确 SHA 单独取得一次性授权。
 
 ## 2026-12-28 最新认证验收状态（覆盖下方较早快照）
 
@@ -116,7 +116,7 @@
 - [ ] 在 KDF 选型获批后实现生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer，并使用平台 CSPRNG 生成 salt 和一次性密码。
 - [ ] 使用真实 Workers Free 资源证据完成算法正确性、参数上限、冷/热请求、1/2/5/10 并发、CPU、内存、P95 和失败率验收。
 - [x] 应用层 BLK-036 回归（非真实登录 API E2E）：空白用户名在来源限流后执行 dummy verification；损坏 stored hash 走 dummy verification 且不签发 Session；Session 冲突统一为认证失败，存储故障映射为 unavailable。Product Core Run `51568058982` 中对应 5 项 login 单测通过。
-- [ ] 空密码应用层路径：新增两个 LoginService 回归，验证来源/账号限流之后执行空输入 dummy KDF、不读取凭据、不签发 Session；dummy KDF 不可用时映射 `StorageUnavailable`。代码提交 `f77341e4a47dbed1c4732b4362ae1dbed1030d0f`（已按两条 CI 原始 rustfmt 日志修正格式），等待修复后 Product Core/Worker 并行验收。
+- [x] 空密码应用层路径：`empty_password_runs_dummy_verification_after_both_rate_limits` 与 `empty_password_dummy_runtime_failure_fails_closed_without_session` 验证来源/账号限流后执行 dummy KDF、不读取凭据、不签发 Session，dummy KDF 不可用时 fail closed。Product Core #628（Run `52259176334`，SHA `8c025f4`）Workspace tests 通过；此项仅关闭应用层单测，不代表真实登录成功路径获批。
 - [ ] 登录成功 API 路径：有效 active 用户、pending 用户、正确/错误密码、未知用户、disabled、archived、损坏哈希及成功 Session 浏览器旅程；当前生产 KDF Gate 未解除，不能伪造成功。
 - [x] 登录 API KDF fail-closed 路径：本地 Wrangler 使用合成账号请求 `/api/auth/login`，返回 503、no-store，不签发 Cookie、不回显测试密码或 Secret；登录限流来源摘要仍按可信 `CF-Connecting-IP` 而非 `X-Forwarded-For` 分桶。Product Worker #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 完整通过。
 - [x] 请求体大小：当前 HTTP smoke 对 `/api/auth/bootstrap`、`/api/admin/users`、`/api/manager/users` 验证恰好 8192 字节的 JSON 可进入认证处理（匿名 401）；对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 验证 8193 字节返回 413；对未配置窄范围 BodyLimit 的 `/api/notifications/read` 发送 8193 字节仍到达认证层返回 401。所有响应同时验证 no-store、安全响应头、无 Cookie 与无凭据回显。Product Worker Run `51721299824`（SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4`）Step 23 实际通过。
@@ -146,7 +146,7 @@
 - [x] 改密 SQL 状态迁移契约（SQLite migrations + 实际 Worker SQL）：首次改密使 pending 用户转为 active、清除 force_password_reset、更新哈希并递增 auth_version，追加 `password.changed` 审计并撤销全部旧 Session；旧 auth_version 不得写入。Product Worker #810（Run 52228322263）的 `test_auth_password_mutation_queries.py` 通过。
 - [ ] Worker D1 Batch 运行时证明用户更新、审计和全部 Session 撤销由同一 Batch 原子提交。隔离入口使用生产 `PasswordChangeService` / `D1PasswordChangeRepository`，由本地 Wrangler D1 trigger 分别注入 `password.changed` audit INSERT 与 Session revoke UPDATE 失败并验证整批回滚，另验证成功路径。Product Worker #816 的 smoke 在 Wrangler 启动前被错误静态守卫阻止：守卫要求 `db.batch` 连写，但源码实际为分行的 `db` + `.batch(vec![update, audit, revoke_sessions])`。已在 `password-change-batch-smoke.sh` 修正守卫，commit `e7b26b2bf8c3d11ec3f573bdb8a6198218e5d23d`；必须在新 Worker run 实际执行 audit/revoke failure 与成功路径后，才可关闭此项。
 - [ ] 更新/审计/撤销任一失败时全量回滚；并发改密只能有一个版本成功。
-- [ ] `PasswordChangeService` 按 UTF-8 字节数的应用层边界：当前密码 1–1024 字节，新密码 12–1024 字节；用例覆盖当前密码空/1025、新密码空/11/1025、12/1024 有效边界、多字节字符和非法 user/session/time 在任何仓储/KDF/D1 写入前拒绝。代码提交 `8297d3d89817d64fccb255651223183f76e2d000`，等待 Product Core 在最新 SHA 验收。
+- [x] `PasswordChangeService` 按 UTF-8 字节数的应用层边界：`invalid_requests_fail_before_any_credential_or_storage_access` 覆盖当前密码空/1025、新密码空/11/1025、非法 user/session/time 在任何仓储/KDF/D1 写入前拒绝；`password_byte_length_boundaries_are_inclusive` 覆盖新密码 12/1024、当前密码 1024 字节及多字节字符。Product Core #628（Run `52259176334`，SHA `8c025f4`）Workspace tests success；HTTP 边界与真实 KDF 改密仍独立验收。
 - [x] Worker HTTP 改密字节边界：`ui-smoke.sh` 使用 pending 合成 Session 对新密码空/11/12/1024/1025 字节、当前密码空/1024/1025 字节逐项请求；非法输入预期 400，合法长度在 KDF Gate 下预期 503；每项检查 no-store、无 Set-Cookie/密码回显，且账号/Session/审计 D1 快照不变。Product Worker #817 [Run 52241091132](https://github.com/yitao2/tasks-manager/actions/runs/52241091132) 日志证明脚本已执行完 8 个请求并越过该循环到达后续 rate-limit D1 Batch 汇总提示；8 组 payload/response/header 文件全部生成，未触发该循环中的断言失败。整条 `ui-smoke.sh` 随后因本地 Worker 被 `stop_wrangler` 关闭后未重启，pending Session 后续请求连接失败（curl exit 7），所以本项只关闭 HTTP byte-boundary 子测试，不代表整条 UI smoke 通过。脚本缺少 Worker 重启点已在 `343d81bde219f056222581392e7d498170d4c406` 修复，等待下一轮完整 Worker 验收。
 - [x] KDF Gate 下首次/强制改密 HTTP 失败路径：pending 合成 Session 的 `/api/auth/change-password` 返回 503 `password_change_unavailable`、no-store、无 Set-Cookie；前后密码哈希、auth_version、Session、审计快照完全一致。pending Session 可访问 ChangePassword 能力但 BusinessApi 仍 401，且可正常登出。Product Worker #810 [Run `52228322263`](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 与 #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 通过。
 - [ ] 成功后 Cookie 清理；旧 Session 立即失效；重新登录后获得 BusinessApi Session。

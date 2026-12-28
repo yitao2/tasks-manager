@@ -4,18 +4,17 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件 |
 |---|---|---|---|
-| BLK-CI-WORKER-827 | 已修复，待复验 | #827 管理员浏览器复用了已登出的 Session；`3b6bd1c` 使用独立 browser_admin_token | 当前 Worker 完整通过 |
-| BLK-CI-WORKER-828 | 已修复，待复验 | #828 Rustfmt 差异；`c52318b` 已修正 | 当前 Worker 完整通过 |
-| BLK-CI-WORKER-829 | 已修复，待复验 | #829 formal Clippy unused SendWrapper；`058be8b` 已 cfg feature-gate | 当前 Worker 完整通过 |
-| BLK-CI-WORKER-830 | 已修复，待复验 | #830 目标账号错误固定 ID；`b657f92` 使用目录响应 ID | 当前 Worker 完整通过 |
-| BLK-CI-WORKER-833 | 已修复，待复验 | #833 Step 32 UI 目录行等待失败；`cf034d1` 精确捕获 q=smoke-member 搜索响应，`7e2d5e4` 精确匹配第二列用户名并校验 ID | 最新 Worker Step 32–53 全部实际 success |
-| BLK-CI-CORE-626 | 已通过旧 SHA，当前 SHA待复验 | #626 对 `0051471` success | 当前 main SHA Core success |
-| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 样本；旧授权失效 | 本地 CI 全绿后，用户对准确 SHA 单独授权并完成资源/安全评审 |
-| BLK-M5-22 | 待人工执行 | 22 项隔离人工旅程无人工记录 | 实际操作者逐项记录角色、环境、SHA、操作和证据 |
-| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 容量、迁移与回滚未授权 | 对明确目标和操作单独授权 |
-| BLK-PROD-DR | 独立授权阻塞 | 生产备份、Time Travel、恢复与 RPO/RTO 未演练 | 定义目标并单独授权 |
+| BLK-CI-WORKER-833 | 已修复，待复验 | #833 Step 32 UI 目录行定位失败；`cf034d1` 精确监听 q 参数，`7e2d5e4` 精确匹配第二列用户名；当前 #835 Step 32 已通过 | 已解除 |
+| BLK-CI-WORKER-835-KDF | 诊断增强已提交，根因待定位 | #835 Step 35 本地 Worker `/health` 200，但 `/__test/kdf-candidate` HTTP 500；旧 smoke 未输出响应正文，Step 36–53 skipped；`ee2524a` 已增加受限错误正文日志 | 新 Worker 输出实际 500 body，定位和修复原因；Step 35 success 后完成 Step 36–53 |
+| BLK-CI-CORE-628 | 已通过 | Core #628 Run 52259176334 对 `8c025f4` 16 项实际检查 success | 诊断增量后的 SHA 再通过 Core |
+| BLK-AUTH-EMPTY-PASSWORD | 已关闭（应用层） | Core #628 Workspace tests 通过空密码限流后 dummy verification 与 dummy KDF 不可用 fail closed 两项单测 | 无；真实登录成功仍属 KDF 门禁 |
+| BLK-AUTH-PW-BYTE-BOUNDARY | 已关闭（应用层） | Core #628 Workspace tests 通过 UTF-8 byte boundary 有效区间和非法请求在仓储/KDF 前拒绝测试 | 无；HTTP 与真实 KDF 旅程另行验收 |
+| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Wrangler Remote Dev 启动前失败，无 Cloudflare 资源/Analytics 样本；旧 SHA 授权失效 | 本地 CI 全绿后用户对精确 SHA 单次授权并完成 CPU/memory P999/并发/P95/1102 与安全评审 |
+| BLK-M5-22 | 待人工执行 | 22 项本地/隔离人工旅程无操作者记录 | 操作者逐项记录角色、环境、SHA、步骤、预期/实际与证据 |
+| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 容量、迁移、快照/回滚未授权 | 对目标及操作步骤单独授权 |
+| BLK-PROD-DR | 独立授权阻塞 | 生产备份、Time Travel、恢复及 RPO/RTO 未演练 | 定义目标并单独授权 |
 | BLK-PROD-DEPLOY | 独立授权阻塞 | 正式部署和访问入口未授权 | 精确 SHA 部署与入口分别授权 |
-| BLK-PILOT | 独立授权阻塞 | KDF/生产认证、部署、入口、灾备门禁未通过 | 前置门禁满足后单独授权 |
+| BLK-PILOT | 独立授权阻塞 | KDF/生产认证、部署、入口、灾备门禁未通过 | 所有前置门禁通过后再单独授权 |
 
 失败 run 的 skipped 步骤不计通过。A/B/C/D 本地工作继续并行；冻结 BLK-016、BLK-035 方案 A、BLK-037 方案 B 不重新打开。
 

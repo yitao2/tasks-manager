@@ -2,9 +2,10 @@
 
 ## 2026-12-28 当前自动化与人工状态（人工状态不变）
 
-- Worker #833 前 31 项自动化通过，Step 32 在管理员账号目录 UI 行定位失败；搜索响应和 DOM 的竞态修正已合入 `cf034d1` / `7e2d5e4`，待新 SHA 完整 Worker/Core 验收。
-- #833 Step 33–53 未执行；Session/改密 Batch、KDF 故障注入 Runtime、组织/统计 SQL 和 migration ledger 仍待测。
-- **22 项本地/隔离人工 M5 仍未开始**；CI、Playwright、SQL fixture 不可代替人工页面/API 操作记录。3 项真实员工、匿名业务样本和生产灾备用例继续分别授权。
+- Worker #835 Step 32 管理员重置 Chromium、Step 33 Session Cookie D1 Batch failure cleanup、Step 34 Password Change D1 Batch rollback 均 success；Step 35 KDF candidate Web Crypto runtime 返回 HTTP 500，Step 36–53 未执行。
+- 诊断修复 `ee2524a` 已让 smoke 在断言前读取 500 body 并将最多 4,000 字符写入失败日志；待最新 SHA CI 获取具体错误并修复。
+- Core #628 对 SHA `8c025f4` 完整 success；同时关闭空密码 LoginService 和 PasswordChangeService UTF-8 字节边界两项应用层测试。
+- **22 项本地/隔离人工 M5 仍未开始**；CI、Playwright、SQL fixture 不可替代操作者实际操作记录。3 项真实员工、真实匿名样本、生产灾备用例分别授权阻塞。
 
 ## 1. 执行边界
 

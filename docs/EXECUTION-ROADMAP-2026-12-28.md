@@ -17,14 +17,14 @@
 
 ## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 当前 main HEAD：`7e2d5e4224fa4d9b89fd0aa3bef93e365a8c5dc9`。最新认证导航脚本分两处消除搜索竞态：`cf034d1` 要求捕获的目录响应必须带 `q=smoke-member`；`7e2d5e4` 等待 UI 表格第二列精确用户名渲染，再校验该行 ID 与 API 返回的 `targetUser.id` 一致。
-- Product Core #626 [Run 52257187539](https://github.com/yitao2/tasks-manager/actions/runs/52257187539) 对 SHA `0051471` 完整 success；Rustfmt、Workspace tests、Clippy、audit、任务 D1、统计容量、Identity/Session 与组织/RBAC/Audit migrations 均通过。
-- Product Worker #833 [Run 52257187639](https://github.com/yitao2/tasks-manager/actions/runs/52257187639) 对 SHA `0051471` failure 于 Step 32 SSR/Chromium smoke。前 31 项成功，包含正式/隔离 Wasm build、Clippy、native tests、Rust/npm audits、KDF benchmark harness、Chromium 安装、Age 加密和真实 Wrangler 本地 D1 备份恢复、Topcoat build/restore。
-- #833 原始日志显示：脚本收到目录 API 的精确 `smoke-member` 结果，`targetUser.id=910000002`；但在 UI 中等待 ID/账号同时匹配的行时超时。它没有到达点击重置及检查响应的阶段，因此不能把浏览器管理员重置旅程记为通过。
-- 当前已合入两处测试修正：`cf034d1` 在 Playwright response listener 中同时校验 `q=smoke-member`，避免捕获首次无筛选的初始化目录 GET；`7e2d5e4` 用 DOM 第二列精确匹配用户名并等待该行渲染，然后断言第一列 ID 与 API 返回一致。该修复尚无 CI 结果。
-- #833 Step 33–53 全部因 Step 32 失败而 skipped；Session Cookie Batch、Password Change Batch rollback、KDF Web Crypto/CSPRNG Runtime、组织/账号/统计 SQL、fresh migrations/ledger 必须在最新完整 Worker run 中执行。
-- 历史修复：#827 Session fixture 由 `3b6bd1c` 修复；#828 Rustfmt 由 `c52318b` 修复；#829 Clippy feature import 由 `058be8b` 修复；#830 初始目标账号 ID 匹配由 `b657f92` 修复。当前浏览器 smoke 继续以独立测试夹具问题排查，不调整服务端权限实现。
-- M5 22 项本地/隔离人工旅程仍未开始；3 项真实员工、真实匿名业务样本和生产灾备各有独立授权门禁。自动化不能替代人工 UAT。
+- 文档诊断提交前 main：`8c025f493b548cfb98dd08ae279767c3e61ac61f`；当前 main 已额外包含 KDF Runtime smoke 诊断增强 `ee2524a9c61d93278dbd58b4b3a033f9cf4c8c3c`。
+- Product Core #628 [Run 52259176334](https://github.com/yitao2/tasks-manager/actions/runs/52259176334) 对 SHA `8c025f4` 终态 success：16 个实际检查通过，覆盖 Rustfmt、Workspace tests、Clippy、Rust audit、任务 D1 transaction、统计容量、Identity/Session schema 和组织/RBAC/Audit migrations；cargo-audit 安装命中缓存跳过，审计主体执行成功。
+- Product Worker #835 [Run 52259176413](https://github.com/yitao2/tasks-manager/actions/runs/52259176413) 对同一 SHA failure 于 Step 35。Step 32 SSR/Chromium、Step 33 Session Cookie D1 Batch 失败清理、Step 34 Password Change D1 Batch 原子回滚均 success；其余此前实际检查成功，cargo-audit 安装命中缓存跳过。
+- #835 Step 35 启动 feature-gated 本地 Wrangler Worker，`/health` 返回 200，但 `/__test/kdf-candidate` 返回 HTTP 500，而 smoke 期望 200。旧 smoke 在状态码断言前未读取 body；Wrangler log tail 只有启动/health 信息，无法从该 run 得到 handler 的具体错误正文。Step 36–53 因此 skipped，不能计通过。
+- 诊断修复提交 `ee2524a9c61d93278dbd58b4b3a033f9cf4c8c3c`：`kdf-candidate-smoke.sh` 现在先读取响应正文，再断言 200，并将状态码及最多 4,000 字符的错误响应正文写入断言日志。它不放宽状态码、Cookie 或响应字段检查，只补齐失败证据。
+- 本轮 Core #628 同时通过 Workspace tests，确认 LoginService 空密码两项应用层回归和 PasswordChangeService UTF-8 字节边界拒绝/包含测试通过，后续在认证待测台账分别关闭。
+- 下一轮必须在诊断脚本 + 文档/marker 的同一 SHA 上并行重跑 Worker/Core；重点读取 KDF smoke 响应 body，定位 500 的真实错误，再执行 Step 36–53 的账号/组织/统计/migrations 检查。
+- M5 22 项本地/隔离人工旅程仍未开始；3 项真实员工、真实匿名业务样本双人复算、生产灾备分别受独立授权门禁限制。自动化通过不得记作人工 UAT。
 
 ## 3. 并行工作包
 

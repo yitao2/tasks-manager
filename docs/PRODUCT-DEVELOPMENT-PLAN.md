@@ -2,10 +2,12 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前执行路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)，A/B/C/D 工作线并行，KDF 与生产动作按门禁串行。
-- 当前 main HEAD：`7e2d5e4224fa4d9b89fd0aa3bef93e365a8c5dc9`。Worker #833 对前一 SHA `0051471` 前 31 项通过，Step 32 的管理员目录 UI 行等待失败；`cf034d1` 已将搜索 response listener 限定为精确 q 参数，`7e2d5e4` 改为按第二列精确账号匹配渲染行，并校验 UI/API ID 一致。两处修正待当前 SHA 双轨验收。
-- Core #626 对 `0051471` 通过，但不能替代当前 SHA。#833 Step 33–53 未执行，必须在最新 Worker run 中补齐。
-- 22 项隔离人工 M5 未开始；Remote KDF、远程 D1、生产 DR、正式部署/入口及员工试用各自需要独立授权。
+- 当前权威路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)，A/B/C/D 本地工作线并行，KDF 和生产动作按依赖及单独授权串行。
+- Product Core #628（Run [52259176334](https://github.com/yitao2/tasks-manager/actions/runs/52259176334)）对 SHA `8c025f4` 完整通过 16 项实际检查。
+- Product Worker #835（Run [52259176413](https://github.com/yitao2/tasks-manager/actions/runs/52259176413)）对同一 SHA 的 Step 32 SSR/Chromium、Step 33 Session Cookie D1 Batch、Step 34 Password Change D1 Batch 均 success；Step 35 KDF candidate Worker Runtime 返回 HTTP 500，未达到 200 预期。
+- 提交 `ee2524a` 已增强 KDF smoke：状态码断言前读取 body，并输出最多 4,000 字符的错误响应正文。当前 main 需将诊断增量与台账同步后重新执行双轨；Step 36–53 仍未验收。
+- Core #628 Workspace tests 已通过空密码 LoginService 和 PasswordChangeService UTF-8 字节边界应用层回归，认证待测台账可关闭这两项。
+- `WorkerKdfGate` 保持 fail closed；22 项本地/隔离人工 M5 尚未执行。Remote KDF、远程 D1、生产灾备、正式部署/访问入口和真实员工试用各自需要独立授权。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 

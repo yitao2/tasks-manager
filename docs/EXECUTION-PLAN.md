@@ -2,7 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-详细阶段、并行关系和退出条件见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。当前 main HEAD 为 `7e2d5e4`。Worker #833 对 `0051471` 前 31 项通过，Step 32 在 UI 目录行等待处失败；当前修正 `cf034d1` 将监听锁定在 q=smoke-member，`7e2d5e4` 以第二列精确匹配用户名并断言行 ID 与 API 一致。等待最新 SHA Worker/Core 同 SHA 完整复验，旧 Core #626 不作为最新证据。
+具体阶段、并行工作线及门禁见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。Core #628 对 SHA `8c025f4` 终态 success；Worker #835 对同 SHA 完成 Step 32–34 success，但 Step 35 KDF candidate Worker Runtime 返回 HTTP 500，后续 Step 36–53 skipped。修复后的 KDF smoke 诊断已在 `ee2524a` 合入：读取响应 body 并将有限长度内容纳入失败日志。下一批将文档状态和两个 trigger marker 同步到同一 commit，并对准确 SHA 重新并行执行 Worker/Core。Core #628 同时关闭空密码 LoginService 和 UTF-8 byte-boundary PasswordChangeService 两项应用层单测。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 
