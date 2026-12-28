@@ -2,8 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-当前任务顺序、并发关系和阶段退出条件以 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md) 为准。文档更新前 main HEAD 为 `348ea55c0812cab0e96a5d047cfd42e9c304920c`；Product Worker #827（Run [52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213)）正在验收管理员密码重置 KDF fail-closed Chromium 流程，终态尚未取得。#822/#824 的历史失败原因和修复已在路线中说明；后续 steps 曾被 skipped，必须由新完整 Worker run 验收。A/B/C/D 并行；KDF/生产发布按独立授权串行。
-
+当前详细执行路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。最新 main HEAD 为 `3b6bd1c9e87f0e22c898b37ee8581811fd9773c6`；Worker #827（Run [52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213)）在旧 SHA `f14e8d6` 的 Step 32 因管理员浏览器测试复用了已登出的 Token 失败。修复已合入 `3b6bd1c`：重置浏览器验收改用独立 `browser_admin_token`。#827 后续 Session/改密 Batch、KDF Runtime、组织及 migrations 步骤均 skipped，必须在最新 SHA 的完整 Worker run 中重验。此前 Core #621 + Worker #826 对 `d21daac` 的全量成功保留为上一轮基线，不视为当前主线通过。此次同步后更新两个触发标记，对最新同一 SHA 并行触发 Worker/Core。A/B/C/D 并行，KDF/生产动作按授权门禁串行。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

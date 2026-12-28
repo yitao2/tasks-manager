@@ -103,3 +103,6 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 第二轮 Worker/Core 复验：认证改密 503 响应必须不包含 auth_version；已修正浏览器 smoke，等待新 SHA 双轨完整验收。
 
 2026-12-28 run admin password-reset KDF fail-closed browser verification in the integrated auth navigation Playwright smoke
+
+
+2026-12-28 rerun complete Worker after isolating the admin reset browser smoke from the previously logged-out admin Session; validate KDF Web Crypto fault injection, all D1 failure paths, organization lifecycle and fresh migrations on the exact main SHA

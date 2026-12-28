@@ -2,28 +2,11 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前执行路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。A（认证非 KDF）、B（组织/RBAC）、C（统计/数据正确性）、D（M5/文档）并行推进；KDF 远程测量和生产发布动作按独立门禁串行。
-- 文档更新前 main HEAD 为 `348ea55c0812cab0e96a5d047cfd42e9c304920c`；Product Worker #827（Run [52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213)）针对该 SHA 运行中。该 SHA 含新增管理员密码重置 Chromium fail-closed 操作，必须取得完整 Worker 终态。
-- Worker #822 的导航失败来自 pending/browser-member 合成 Session Token 冲突；Worker #824 后续失败来自测试错误期待 `auth_version: null`，而 API 按安全契约省略字段。对应夹具及断言已修正，不能再沿用旧失败快照。
-- 本地人工 M5 的 22 项仍须实际执行；真实 KDF、真实凭据及员工试用不可用旧自动化结果替代。远程 KDF、远程 D1、生产灾备、正式部署/入口、真实员工和真实样本都需单独授权。
-
-
-> 文档类型：产品级开发主计划（Product Development Master Plan）
-> 版本：1.0.0
-> 日期：2026-12-18
-> 状态：执行基线
-> 仓库：yitao2/tasks-manager
-> 目标：交付一套可供公司内部 20–100 人稳定使用的任务管理系统，优先使用 Cloudflare Free，但不以牺牲安全和数据正确性换取免费额度。
-
-本文件定义最终产品交付范围、工作分解、阶段顺序、依赖关系、验收标准和发布流程。它与现有文档分工如下：
-- 本文件：产品级完整开发路线与交付验收。
-- EXECUTION-PLAN.md：近期执行队列和持续推进规则。
-- TEAMWORK-SYSTEM-DESIGN.md：产品业务规则、数据模型和总体技术设计。
-- 各模块 SPEC / TEST-SPEC / D1-SCHEMA：具体实现契约。
-- EXECUTION-BLOCKERS.md：待决策、授权和技术阻塞。
-- PHASE-0-CURRENT-STATUS.md：Cloudflare 远程环境证据。
-
-任何实现必须遵循已冻结 Spec；若计划与 Spec 冲突，先修订文档，不允许实现自行选择。
+- 当前权威工作顺序、依赖与 A/B/C/D 并发安排见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。
+- 当前 main HEAD：`3b6bd1c9e87f0e22c898b37ee8581811fd9773c6`。完整通过的上一轮双轨 SHA 是 `d21daac2159562fef3adf7f0a5ef9c075530c542`（Core #621 / Worker #826），之后的管理员密码重置浏览器验收和 KDF Web Crypto 故障注入尚需最新 SHA 重验。
+- Worker #827（Run [52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213)）对旧 SHA `f14e8d6` 在 Step 32 失败。根因是登出测试撤销了 `smoke-admin.token`，管理员重置浏览器测试误复用该 Token；`3b6bd1c` 已改用独立且未撤销的 `browser_admin_token`。不涉及产品认证逻辑变更。
+- #827 Step 33–53 skipped，不能标记通过；必须在新 SHA 全量执行。当前仍不得绕过 `WorkerKdfGate`。
+- 22 项隔离人工 M5 未执行；远程 KDF、远程 D1、生产备份恢复、正式部署/访问入口和真实员工试用继续分别授权。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 

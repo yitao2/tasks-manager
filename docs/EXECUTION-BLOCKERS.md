@@ -4,17 +4,16 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件 |
 |---|---|---|---|
-| BLK-CI-827 | 运行中 | Worker #827 Run 52252466213，main SHA `348ea55c0812cab0e96a5d047cfd42e9c304920c`；新增管理员密码重置浏览器测试尚待完整终态 | Worker 所有关键步骤通过；失败项读取原始 logs、修复和复跑 |
-| BLK-CI-CORE | 待触发 | Product Core #620 的 SHA 早于当前认证浏览器增量 | 最新文档/代码合并并更新 marker 后，同 SHA Core/Worker 双轨 success |
-| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Wrangler Remote Dev 前失败，无 Cloudflare 请求/Analytics；旧 SHA 授权失效 | 本地 CI 全绿后，用户对准确 SHA 单次授权，完成 CPU/memory P999/并发/P95/失败率/1102 指标和安全审查 |
-| BLK-M5-22 | 待人工执行 | 22 项本地/隔离旅程无人工通过记录 | 实际操作人员按 M5 矩阵记录角色、环境、SHA、步骤、结果和证据 |
+| BLK-CI-LATEST-WORKER | 已修复，待复验 | Worker #827 Run 52252466213 对 SHA `f14e8d6` Step 32 failure；管理员浏览器验收误用已在前序登出步骤撤销的 `smoke-admin.token`。Commit `3b6bd1c` 改为独立 `browser_admin_token` | 最新 main SHA 的 Worker 完整 success；确认步骤 33–53 均实际执行 |
+| BLK-CI-LATEST-CORE | 待触发 | Core #621 / Worker #826 只验证旧 SHA `d21daac`，未包含之后 KDF Web Crypto 异常注入与管理员重置浏览器覆盖 | 更新双轨 marker 后同一 SHA 的 Core、Worker 均 success |
+| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Wrangler Remote Dev 启动前失败，没有 Cloudflare 请求/Analytics；旧 SHA 授权不可复用 | 当前本地 CI 全绿后，用户对精确 SHA 单次授权；完成 CPU/memory P999/并发/P95/失败率/1102 与安全审查 |
+| BLK-M5-22 | 待人工执行 | 22 项本地/隔离人工旅程没有可复核人工记录 | 实际操作者按 M5 矩阵记录角色、环境、SHA、步骤、预期/实际和证据 |
 | BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 容量、迁移、快照/回滚未授权 | 对具体目标、SHA 和操作步骤单独授权 |
 | BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、远程恢复及 RPO/RTO 未演练 | 明确介质/目标/RPO/RTO 并单独授权 |
-| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未授权 | 对精确 SHA 的部署和入口范围分别授权 |
+| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署与访问入口未授权 | 对精确 SHA 的部署和入口范围分别授权 |
 | BLK-PILOT | 独立授权阻塞 | KDF/生产认证、部署、入口、灾备门禁未通过 | 所有前置门禁通过后再单独批准真实试用范围 |
 
-#822/#824 属于测试夹具/测试期望错误，并非已证实产品鉴权漏洞；其后 skipped 步骤不能记通过。以上授权只阻塞对应远程动作，A/B/C/D 本地工作继续并行。冻结的 BLK-016、BLK-035 方案 A、BLK-037 方案 B 不重新打开。
-
+#822、#824 和 #827 的失败均已定位到测试夹具/测试响应契约，不应误记为已确认的产品认证漏洞；但相应失败后 skipped 的项目不能算通过。远程授权只阻塞依赖的远程动作，A/B/C/D 本地工作继续并行。冻结的 BLK-016、BLK-035 方案 A、BLK-037 方案 B 不重新打开。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 
