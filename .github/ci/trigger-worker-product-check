@@ -83,3 +83,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 rerun Product Worker for corrected password-change D1 Batch guard and HTTP UTF-8 password boundary smoke; verify failure rollback and default test route isolation
 
 2026-12-28 rerun Worker with ERR command-line diagnostics for UI smoke exit code investigation
+
+2026-12-28 rerun Worker after removing the duplicated 1,097-line ui-smoke test block
