@@ -2,7 +2,9 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：Remote KDF Run #126 在 Bash heredoc 解析阶段失败，未启动 Remote Dev。拆分脚本、Analytics 严格校验、Run Attempt 隔离和 1,082 请求 / HTTP 503 本地 harness 已由 Product Worker #807（54 success、1 cache skip、0 failure）与 Auth Benchmark POC #228（18/18）验收；文档基线 Product Worker #808（54 success、1 cache skip、0 failure）通过。最新文档提交 `bb6d2b1` 将再由 Product Worker 验收。Cloudflare 远程性能数据仍为空；新 main SHA 需单次授权，`WorkerKdfGate` fail closed。
+> **最新本地/隔离自动化证据（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤通过、1 个缓存安装步骤 skipped、0 failure）。Worker 实测覆盖 Topcoat SSR/Chromium、认证导航、Session Cookie 和改密 D1 Batch 故障回滚、PBKDF2 候选正常 Web Crypto Runtime、账号/组织/RBAC、统计、本地 Age/Wrangler 备份恢复与完整 migrations/ledger。
+> **当前 HEAD 与未验收变更：** main 当前包含管理员密码重置 503 fail-closed 浏览器旅程（`41649c2`、`1bec903`）以及 KDF 候选 CSPRNG/importKey/deriveBits 异常注入实现（`348ea55`）；这些新增代码必须由最新 SHA 的 Worker/Core CI 实测通过后才能标记完成。
+> **外部与人工门禁：** Remote KDF #126 在 Wrangler Remote Dev 启动前失败，无 Cloudflare 请求或 CPU/内存/并发/Analytics 样本；旧 SHA 授权失效，当前无新的 Remote Dev 授权。`WorkerKdfGate` 继续 fail closed。M5 22 项人工 UAT 尚未开始，3 项真实员工/匿名真实样本/生产灾备场景仍需分别授权。本文所引 CI 都是本地/隔离自动化，不构成生产或人工验收。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件

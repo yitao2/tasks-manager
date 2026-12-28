@@ -8,6 +8,10 @@
 
 > **最新自动化验收状态（2026-12-27）：** 最新 Core/Worker 证据分别见 #52128217485 和 #52128217461；具体 SHA 见上方基线和 `docs/EXECUTION-PLAN.md`。自动化不代表人工 UAT 或生产验收。
 
+> **最新本地/隔离自动化证据（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤通过、1 个缓存安装步骤 skipped、0 failure）。Worker 实测覆盖 Topcoat SSR/Chromium、认证导航、Session Cookie 和改密 D1 Batch 故障回滚、PBKDF2 候选正常 Web Crypto Runtime、账号/组织/RBAC、统计、本地 Age/Wrangler 备份恢复与完整 migrations/ledger。
+> **当前 HEAD 与未验收变更：** main 当前包含管理员密码重置 503 fail-closed 浏览器旅程（`41649c2`、`1bec903`）以及 KDF 候选 CSPRNG/importKey/deriveBits 异常注入实现（`348ea55`）；这些新增代码必须由最新 SHA 的 Worker/Core CI 实测通过后才能标记完成。
+> **外部与人工门禁：** Remote KDF #126 在 Wrangler Remote Dev 启动前失败，无 Cloudflare 请求或 CPU/内存/并发/Analytics 样本；旧 SHA 授权失效，当前无新的 Remote Dev 授权。`WorkerKdfGate` 继续 fail closed。M5 22 项人工 UAT 尚未开始，3 项真实员工/匿名真实样本/生产灾备场景仍需分别授权。本文所引 CI 都是本地/隔离自动化，不构成生产或人工验收。
+
 ## 1. 管理职责与授权原则
 
 系统以服务端 Session、RBAC 角色和资源 Scope 决定操作权限。页面隐藏按钮只是交互提示，不能替代服务端校验。
