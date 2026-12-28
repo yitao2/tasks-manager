@@ -12,7 +12,7 @@ use topcoat::{
     context::Cx,
     router::{StatusCode, content::Json, route},
 };
-use wasm_bindgen::{closure::Closure, JsValue};
+use wasm_bindgen::{JsValue, closure::Closure};
 use worker::send::SendWrapper;
 
 use crate::auth_kdf_pbkdf2_candidate::WorkerPbkdf2Candidate;
@@ -231,17 +231,13 @@ struct MockCrypto {
     _derive_bits: DeriveBitsMock,
 }
 
-type GetRandomValuesMock =
-    Closure<dyn FnMut(JsValue) -> std::result::Result<JsValue, JsValue>>;
-type ImportKeyMock =
-    Closure<dyn FnMut(JsValue, JsValue, JsValue, JsValue, JsValue) -> Promise>;
+type GetRandomValuesMock = Closure<dyn FnMut(JsValue) -> std::result::Result<JsValue, JsValue>>;
+type ImportKeyMock = Closure<dyn FnMut(JsValue, JsValue, JsValue, JsValue, JsValue) -> Promise>;
 type DeriveBitsMock = Closure<dyn FnMut(JsValue, JsValue, JsValue) -> Promise>;
 
 /// 构造同步抛出异常的 CSPRNG mock，覆盖 getRandomValues 故障。
 fn get_random_values_failure_mock() -> GetRandomValuesMock {
-    Closure::new(|_array: JsValue| {
-        Err(JsValue::from_str("mock getRandomValues failure"))
-    })
+    Closure::new(|_array: JsValue| Err(JsValue::from_str("mock getRandomValues failure")))
 }
 
 /// 构造填充固定字节的 CSPRNG mock，仅用于后续 Web Crypto 故障注入。
