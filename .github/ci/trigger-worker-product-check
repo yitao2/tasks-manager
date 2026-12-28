@@ -112,3 +112,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 
 
 2026-12-28 rerun Worker and verify feature-gated SendWrapper Clippy import fix from 058be8b, including full Chromium, D1 failure-injection, KDF Web Crypto fault-injection and migrations after #829 stopped at Clippy
+
+2026-12-28 Fix auth-navigation browser smoke to select exact smoke-member account ID after broad search, preventing smoke-membership prefix collision.

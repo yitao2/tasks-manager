@@ -216,10 +216,17 @@ try {
     assert.equal(searchResponse.status(), 200, "管理员账号目录搜索必须成功");
     const directoryBody = await searchResponse.json();
     assert.ok(directoryBody.ok, "管理员账号目录 API 必须返回 ok");
-    const row = page.locator("#global-user-directory-list tr").filter({
-      hasText: "smoke-member",
-    }).first();
+    const targetUser = directoryBody.users.find((user) => user.username === "smoke-member");
+    assert.ok(targetUser, "账号目录搜索结果必须包含精确用户名 smoke-member");
+    assert.equal(targetUser.id, 910000002, "管理员重置回归必须锁定指定的合成目标账号");
+    const row = page.locator("#global-user-directory-list tr")
+      .filter({ hasText: new RegExp(`\\b${targetUser.id}\\b`) })
+      .filter({ hasText: targetUser.username })
+      .first();
     await row.waitFor({ state: "visible" });
+    const rowCells = row.locator("td");
+    assert.equal(await rowCells.nth(0).innerText(), String(targetUser.id));
+    assert.equal(await rowCells.nth(1).innerText(), targetUser.username);
     const resetButton = row.getByRole("button", { name: "重置密码", exact: true });
     await resetButton.waitFor({ state: "visible" });
     assert.equal(await resetButton.isEnabled(), true);
