@@ -12,7 +12,7 @@
 - Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 已完整成功：Workspace tests/Clippy、依赖审计、任务 D1 事务、统计容量基准、Identity/Session schema、组织/RBAC/Audit migrations 通过；1 个 cargo-audit 安装步骤因缓存跳过。
 - Product Worker #812 [Run 52229898676](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 对 SHA `f7c5b17228f0eaa310682545f620f8cda60262a8` 完整 success：54 个实际检查步骤成功、1 个 cargo-audit 安装步骤命中缓存 skipped、0 failure；最新主计划、执行队列、阻塞台账、M5 矩阵和认证待测台账均已通过文档门禁。
 - Remote KDF #126 [Run 52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 在 Bash heredoc 解析失败，发生于 Wrangler Remote Dev 启动前；没有 Cloudflare 请求或 Analytics 样本。旧 SHA 授权不可复用。最新 main SHA 必须重新得到一次性明确授权。
-- LoginService 已新增空密码 dummy KDF 路径与 dummy KDF runtime failure 两项单测，提交 `eb3e1852afe92be71caa7d7d1d65b668dc293651`；尚未被本轮 Product Core/Worker CI 验收，验证前不关闭对应待测项。
+- LoginService 已新增空密码 dummy KDF 路径与 dummy KDF runtime failure 两项单测，最终格式修复提交为 `f77341e4a47dbed1c4732b4362ae1dbed1030d0f`。Product Core #614 [Run 52236982089](https://github.com/yitao2/tasks-manager/actions/runs/52236982089) 与 Product Worker #813 [Run 52236988341](https://github.com/yitao2/tasks-manager/actions/runs/52236988341) 均只在 Check formatting 失败，原始 diff 指向同一文件同一两行（`crates/identity-application/src/login.rs`）；后续 workspace tests、Worker tests 和 D1 检查均未执行。已按 rustfmt 的精确 diff 修复，必须在最新 SHA 重跑并通过后关闭待测项。
 - M5 人工验收矩阵 25 项中，22 项属于本地/隔离人工演练，3 项真实员工、真实匿名样本和生产灾备用例授权阻塞。当前无人工 UAT 通过记录。
 - 远程 KDF、远程 D1、生产迁移、正式部署/访问入口、生产灾备和真实员工试用是独立授权项；任何一项授权不包含其余动作。
 
