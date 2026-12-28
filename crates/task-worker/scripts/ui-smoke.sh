@@ -2763,6 +2763,9 @@ capture_d1_analytics_meta
 stop_wrangler
 python3 "$(dirname "$0")/summarize-d1-analytics-meta.py" "$analytics_meta_file"
 
+# Restore the normal Secret configuration before the pending-Session assertions below.
+start_local_worker_with_env "$auth_smoke_env_file" "restore normal authentication configuration after rate-limit tests"
+
 echo "Topcoat SSR, HMAC, trusted-source, login rate-limit D1 Batch failure injection, account creation/reset/change KDF fail-closed, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
 pending_business_status="$(curl --silent --output "$state_dir/pending-business.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$pending_session_token" \
@@ -3856,5 +3859,8 @@ assert_rate_limit_snapshot_unchanged "$state_dir/rate-limit-before-reservation-f
 capture_d1_analytics_meta
 stop_wrangler
 python3 "$(dirname "$0")/summarize-d1-analytics-meta.py" "$analytics_meta_file"
+
+# Restore the normal Secret configuration before the pending-Session assertions below.
+start_local_worker_with_env "$auth_smoke_env_file" "restore normal authentication configuration after rate-limit tests"
 
 echo "Topcoat SSR, HMAC, trusted-source, login rate-limit D1 Batch failure injection, account creation/reset/change KDF fail-closed, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
