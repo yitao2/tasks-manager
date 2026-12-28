@@ -2,7 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-当前详细执行路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。最新 main HEAD 为 `3b6bd1c9e87f0e22c898b37ee8581811fd9773c6`；Worker #827（Run [52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213)）在旧 SHA `f14e8d6` 的 Step 32 因管理员浏览器测试复用了已登出的 Token 失败。修复已合入 `3b6bd1c`：重置浏览器验收改用独立 `browser_admin_token`。#827 后续 Session/改密 Batch、KDF Runtime、组织及 migrations 步骤均 skipped，必须在最新 SHA 的完整 Worker run 中重验。此前 Core #621 + Worker #826 对 `d21daac` 的全量成功保留为上一轮基线，不视为当前主线通过。此次同步后更新两个触发标记，对最新同一 SHA 并行触发 Worker/Core。A/B/C/D 并行，KDF/生产动作按授权门禁串行。
+详细执行顺序与并行关系见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。当前 main HEAD 为 `c52318b3d84eb9487febd109356316fca217a1aa`。Worker #827 的管理员 Session fixture 问题由 `3b6bd1c` 修复；Worker #828 在 `241bf8b` 的 Step 5 Rustfmt 失败已由 `c52318b` 按原始 diff 修复。Worker #828 后续步骤未执行，Core #622 只覆盖旧 SHA，均不能关闭最新主线验收。下一步将双 trigger marker 与文档校准合并为一个提交，在最新同 SHA 并行执行完整 Worker/Core。A/B/C/D 并行；KDF/生产动作分别授权。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

@@ -2,11 +2,10 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前权威工作顺序、依赖与 A/B/C/D 并发安排见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。
-- 当前 main HEAD：`3b6bd1c9e87f0e22c898b37ee8581811fd9773c6`。完整通过的上一轮双轨 SHA 是 `d21daac2159562fef3adf7f0a5ef9c075530c542`（Core #621 / Worker #826），之后的管理员密码重置浏览器验收和 KDF Web Crypto 故障注入尚需最新 SHA 重验。
-- Worker #827（Run [52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213)）对旧 SHA `f14e8d6` 在 Step 32 失败。根因是登出测试撤销了 `smoke-admin.token`，管理员重置浏览器测试误复用该 Token；`3b6bd1c` 已改用独立且未撤销的 `browser_admin_token`。不涉及产品认证逻辑变更。
-- #827 Step 33–53 skipped，不能标记通过；必须在新 SHA 全量执行。当前仍不得绕过 `WorkerKdfGate`。
-- 22 项隔离人工 M5 未执行；远程 KDF、远程 D1、生产备份恢复、正式部署/访问入口和真实员工试用继续分别授权。
+- 当前权威路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。A/B/C/D 本地工作线并行；KDF 与生产发布事项依授权门禁串行。
+- 当前 main HEAD 为 `c52318b3d84eb9487febd109356316fca217a1aa`。#827 在管理员浏览器测试复用已撤销 Session 失败，已提交 `3b6bd1c` 修复；#828 在 Worker Rustfmt 失败，已按 CI diff 在 `c52318b` 修复。
+- #828 的 Core 对应 run #622 曾在旧 SHA `241bf8b` 上执行，不能替代最新双轨验收。下一轮必须在最新同一 SHA 上执行 Worker + Core。
+- 22 项本地/隔离人工 M5 未执行；远程 KDF、远程 D1、生产灾备、正式部署/入口和真实员工试用各自独立授权，不因本轮“严格执行”表述而自动获准。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 

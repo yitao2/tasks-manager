@@ -1,11 +1,11 @@
 # M5 隔离环境人工验收矩阵
 
-## 2026-12-28 当前自动化 / 人工验收状态（人工状态不变）
+## 2026-12-28 当前自动化与人工状态（人工状态不变）
 
-- Worker #827 对旧 SHA `f14e8d6` 的管理员重置 Chromium 验收因复用已撤销 `smoke-admin.token` 失败；`3b6bd1c` 已改用独立 `browser_admin_token`，待最新 SHA 完整 Worker 复验。
-- 最近完整自动化双轨基线仍为 Core #621 + Worker #826，对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542`。新增管理员密码重置浏览器交互和 KDF Web Crypto 异常注入尚须当前 SHA 的 CI 证据。
-- **22 项本地/隔离人工 M5 仍未开始。** 只有操作者实际通过产品页面/API 执行并记录后，才能将人工项目标记通过；CI/Playwright/SQL fixture 不作为人工证据。
-- 3 项真实员工、真实匿名业务样本双人复算、生产灾备用例继续授权阻塞，不由 KDF Remote Dev 授权覆盖。
+- Worker #827 的管理员重置浏览器失败已由 `3b6bd1c` 修复：测试现在使用未被先前 logout smoke 撤销的管理员 Session。
+- Worker #828 的 KDF Web Crypto fault-injection Rustfmt 失败已由 `c52318b` 修复；其运行未到达 SSR/Chromium、D1 Batch、KDF Runtime、组织及 migrations 步骤，必须在新 SHA 重跑。
+- 最近完整双轨通过仍是 Core #621 + Worker #826（SHA `d21daac2159562fef3adf7f0a5ef9c075530c542`）；当前主线新增用例尚未完成验收。
+- **22 项本地/隔离人工 M5 仍未开始**；只有实际操作者完成页面/API 操作并记录后才能标记通过。3 项真实员工、真实业务样本、生产灾备用例继续授权阻塞。
 
 ## 1. 执行边界
 

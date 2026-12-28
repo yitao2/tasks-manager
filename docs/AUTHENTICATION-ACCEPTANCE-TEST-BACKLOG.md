@@ -1,13 +1,12 @@
 # 认证与账号生命周期集中验收清单
 
-## 2026-12-28 当前认证浏览器验收状态（覆盖旧快照）
+## 2026-12-28 当前认证验收状态（覆盖旧快照）
 
-- Worker #827 [Run 52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213) 对 SHA `f14e8d6` 失败于管理员密码重置浏览器步骤：`auth-navigation-smoke.mjs:206` 等待管理员页超时。
-- 根因：`ui-smoke.sh` 先使用 `smoke-admin.token` 登出并验证 Session 401，后又把同一 Token 传入管理员重置浏览器测试，导致已撤销的管理员 Session 被复用。
-- 修复提交：`3b6bd1c9e87f0e22c898b37ee8581811fd9773c6`，导航 smoke 改用独立的 `browser_admin_token`（由 `smoke-browser-admin.token` 提供），与之前登出回归隔离。该修复待最新 Worker 复验。
-- #827 的 Session Cookie Batch、Password Change Batch、KDF candidate Runtime、组织/账号/统计 SQL 和 migrations/ledger 因 Step 32 failure 全部 skipped；不能关闭相应待测项。
-- 管理员重置的预期响应仍是 KDF 503 `password_kdf_unavailable`、无初始密码/hash/token、无 Set-Cookie、no-store；这只是 KDF 未批准时的 fail-closed 行为，不代表生产密码重置成功。
-- 最近完整双轨通过仍是 Core #621 + Worker #826，对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542`；之后的 KDF Web Crypto `getRandomValues/importKey/deriveBits` 故障注入和管理员密码重置浏览器操作，须由当前 SHA 新 run 验收。
+- 管理员重置 Chromium 回归：#827 Run 52252466213 在管理员页导航处失败；根因是复用了已经登出的 `smoke-admin.token`，提交 `3b6bd1c` 已改用独立 `browser_admin_token`。
+- KDF Worker Web Crypto fault-injection：#828 Run 52253661613 在 Rustfmt 步骤失败，原因只涉及 `auth_kdf_pbkdf2_candidate.rs` 和 `kdf_test_api.rs` 格式；提交 `c52318b` 已按 CI 原始 diff 修正。相关 `getRandomValues/importKey/deriveBits` 的语义测试尚未运行，必须在最新 Worker CI 真正通过后关闭。
+- #828 后续 Session Cookie Batch、Password Change Batch、KDF candidate Worker Runtime、账号/组织/统计 SQL 和 fresh migration ledger 均 skipped，保持待测。
+- 当前 KDF Gate 仍按设计 503 fail closed；真实密码登录/Session 成功签发/首次改密/主动改密/管理员重置/初始凭据成功路径仍不能标记完成。
+- 最近完整双轨通过是 Core #621 + Worker #826 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542`；当前 `c52318b` 需要新双轨验收。
 
 ## 2026-12-28 最新认证验收状态（覆盖下方较早快照）
 

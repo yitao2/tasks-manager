@@ -15,15 +15,16 @@
 - 取消的 run 不算成功或失败；旧 SHA 结果不可替代最新 main 验收。
 - KDF 远程实测、生产 D1、正式部署、访问入口、生产灾备和真实员工试用分别需要独立授权；未经授权不执行。
 
-## 2. 当前 main 与已知失败
+## 2. 当前 main 与最近双轨失败（以本节为准）
 
-- 当前 main HEAD（文档同步后的代码基线）：`3b6bd1c9e87f0e22c898b37ee8581811fd9773c6`；前序路线文档 commit 为 `c3ffb7c536bb0b6559ca278cfb67ed238e2c5f77`，KDF Web Crypto 异常注入/交付文档基线随后合入，当前 main 已包含这些增量。
-- 最近一个完整通过的双轨基线仍是 Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) + Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794)，两者对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 完整通过（Core 17/17；Worker 56 个实际步骤成功、1 个 cargo-audit 安装步骤命中缓存 skipped、0 failure）。这些通过结果早于之后新增的管理员重置浏览器用例和 KDF Web Crypto 故障注入，不能代替本次最新 SHA 验收。
-- Product Worker #827 [Run 52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213) 对 SHA `f14e8d613a099a670e9f19f989a29fc5bd3240d0` 终态 failure。Step 32 综合 SSR/Chromium Smoke 在 `auth-navigation-smoke.mjs:206` 等待 `/admin/users` 超时；前置构建、Rustfmt、Clippy、原生 Worker、Rust/npm 审计及 Age/Wrangler 本地备份恢复通过。
-- #827 失败根因已由源码顺序确认：`ui-smoke.sh` 先使用 `smoke-admin.token` 执行登出并验证旧 Session 返回 401，随后却把同一个已撤销 Token 传入管理员密码重置浏览器测试。修复提交 `3b6bd1c9e87f0e22c898b37ee8581811fd9773c6` 改为传入独立的 `browser_admin_token`（来自 `smoke-browser-admin.token`，不参与前面的登出回归），没有修改产品认证逻辑。
-- #827 的 Step 33–53 均因 Step 32 失败而 skipped，包括 Session Cookie Batch、改密 Batch 故障回滚、KDF candidate Runtime、组织/账号/统计 SQL、fresh migrations 和 ledger；必须在修复后的完整 Worker run 中真实执行。
-- Worker #827 的 checkout SHA `f14e8d6` 也早于后续 `348ea55` 的 KDF Web Crypto/CSPRNG fault-injection 测试和文档更新；当前主线需同 SHA 重跑 Core/Worker。
-- M5 人工验收仍为 22 项本地/隔离旅程待执行，3 项真实员工/匿名业务样本/生产灾备依赖单独授权。自动化通过不自动关闭人工验收。
+- 当前 main HEAD：`c52318b3d84eb9487febd109356316fca217a1aa`。当前 HEAD 已包含：交付路线与专项台账同步（`c3ffb7c`）、KDF Web Crypto/CSPRNG 异常注入与 KDF/交付文档更新（`348ea55`、`9be70df`）、管理员浏览器 Session 夹具修复（`3b6bd1c`）、KDF 代码 Rustfmt 修复（`c52318b`）。
+- 上一轮完整双轨通过仍是 Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) + Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794)，SHA `d21daac2159562fef3adf7f0a5ef9c075530c542`；Core 17/17、Worker 56 实际步骤 success，1 个 cargo-audit install cache-hit skipped。
+- Worker #827 [Run 52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213) 在旧 SHA `f14e8d6` 的 Step 32 失败。原始日志定位到 `auth-navigation-smoke.mjs:206`：管理员重置浏览器页导航超时。根因是 `ui-smoke.sh` 先登出了 `smoke-admin.token`，后续又复用该 Token；已在 `3b6bd1c` 改为独立 `browser_admin_token`。
+- Product Core #622 [Run 52253661646](https://github.com/yitao2/tasks-manager/actions/runs/52253661646) 针对 `241bf8b` 仍在执行统计容量基准；其结果不能代表 `c52318b`。若最终 success，也只作为该 SHA 的 Core 历史证据。
+- Product Worker #828 [Run 52253661613](https://github.com/yitao2/tasks-manager/actions/runs/52253661613) 针对 SHA `241bf8b` 在 Step 5 `Check formatting` failure，后续步骤 6–53 全部 skipped。原始 Rustfmt diff 指向 `auth_kdf_pbkdf2_candidate.rs` 一处链式调用，以及 `kdf_test_api.rs` 的 import 顺序、两处 async 调用换行和两处 `Reflect::set` 参数换行；均属格式差异，不是语义测试失败。
+- 修复提交 `c52318b3d84eb9487febd109356316fca217a1aa` 已按 CI 精确 diff 格式化上述两文件。下一步对同步文档/trigger marker 后的准确 SHA 并行重跑 Core/Worker；Worker 必须实际跑过全部后续 49 项。
+- 本轮待重验重点：KDF `getRandomValues/importKey/deriveBits` 故障注入、管理员重置 fail-closed Chromium、Session Cookie Batch、改密 Batch 原子回滚、KDF 候选 Worker Runtime、组织/账号/统计 SQL 与 migrations/ledger。
+- M5 22 项隔离人工旅程仍未开始；3 项真实员工/真实匿名业务样本/生产灾备分别授权。自动化通过不等于人工验收。
 
 ## 3. 并行工作包
 
@@ -89,6 +90,6 @@
 
 - [x] 完成主计划、执行队列、阻塞、认证与 M5 台账同步，并更新本路线。
 - [x] 已取得 Worker #827 终态并读取原始日志；Step 32 根因是复用已撤销管理员 Session，修复提交 `3b6bd1c`。
-- [ ] 对更新后的准确 main SHA 执行 Product Worker + Product Core 并行完整验收。
+- [ ] 对修复后的准确 main SHA 执行 Product Worker + Product Core 并行完整验收。
 - [ ] CI 收敛后启动 A/B/C/D 的缺口盘点与并行收口。
 - [ ] 等本地 CI 全绿后，再由用户对准确 SHA 单独授权 KDF Remote Dev；本阶段不执行远程生产操作。
