@@ -2,7 +2,6 @@
 
 use js_sys::{Function, Object, Reflect};
 use serde::Serialize;
-use wasm_bindgen::JsValue;
 use teamwork_identity_application::{
     account_creation::InitialCredentialIssuer,
     login::{PasswordVerificationError, PasswordVerifier},
@@ -13,6 +12,7 @@ use topcoat::{
     context::Cx,
     router::{StatusCode, content::Json, route},
 };
+use wasm_bindgen::JsValue;
 
 use crate::auth_kdf_pbkdf2_candidate::WorkerPbkdf2Candidate;
 
@@ -139,7 +139,9 @@ pub async fn test_kdf_candidate_runtime(
         Function::new_no_args("return Promise.reject(new Error('unused deriveBits'))"),
     ));
     let import_key_failure_unavailable = matches!(
-        import_key_candidate.verify_password(password, Some(&failure_test_hash)).await,
+        import_key_candidate
+            .verify_password(password, Some(&failure_test_hash))
+            .await,
         Err(PasswordVerificationError::Unavailable)
     ) && matches!(
         import_key_candidate.hash_password(password).await,
@@ -152,7 +154,9 @@ pub async fn test_kdf_candidate_runtime(
         Function::new_no_args("return Promise.reject(new Error('mock deriveBits failure'))"),
     ));
     let derive_bits_failure_unavailable = matches!(
-        derive_bits_candidate.verify_password(password, Some(&failure_test_hash)).await,
+        derive_bits_candidate
+            .verify_password(password, Some(&failure_test_hash))
+            .await,
         Err(PasswordVerificationError::Unavailable)
     ) && matches!(
         derive_bits_candidate.hash_password(password).await,
@@ -214,10 +218,18 @@ fn mock_crypto(
     derive_bits: Function,
 ) -> JsValue {
     let subtle = Object::new();
-    Reflect::set(&subtle, &JsValue::from_str("importKey"), import_key.as_ref())
-        .expect("必须设置隔离 importKey mock");
-    Reflect::set(&subtle, &JsValue::from_str("deriveBits"), derive_bits.as_ref())
-        .expect("必须设置隔离 deriveBits mock");
+    Reflect::set(
+        &subtle,
+        &JsValue::from_str("importKey"),
+        import_key.as_ref(),
+    )
+    .expect("必须设置隔离 importKey mock");
+    Reflect::set(
+        &subtle,
+        &JsValue::from_str("deriveBits"),
+        derive_bits.as_ref(),
+    )
+    .expect("必须设置隔离 deriveBits mock");
 
     let crypto = Object::new();
     Reflect::set(

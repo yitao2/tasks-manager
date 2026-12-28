@@ -254,7 +254,8 @@ impl PasswordVerifier for WorkerPbkdf2Candidate {
 
         let (salt, expected) = Self::parse_hash(stored_hash)
             .map_err(|_| PasswordVerificationError::InvalidEncoding)?;
-        let actual = self.derive(password, &salt)
+        let actual = self
+            .derive(password, &salt)
             .await
             .map_err(|_| PasswordVerificationError::Unavailable)?;
         Ok(bool::from(actual[..].ct_eq(&expected[..])))
