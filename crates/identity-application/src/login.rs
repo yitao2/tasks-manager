@@ -192,7 +192,9 @@ pub enum LoginError {
     AuthenticationFailed,
     /// 来源或账号共享额度已耗尽。
     RateLimited,
-    /// D1、HMAC、KDF 或 Session 持久化不可用。
+    /// 密码 KDF 运行时不可用；不得签发 Session。
+    KdfUnavailable,
+    /// D1、HMAC 或 Session 持久化不可用。
     StorageUnavailable,
 }
 
@@ -318,7 +320,7 @@ where
                 return Err(LoginError::StorageUnavailable);
             }
             Err(PasswordVerificationError::Unavailable) => {
-                return Err(LoginError::StorageUnavailable);
+                return Err(LoginError::KdfUnavailable);
             }
         };
 
@@ -354,8 +356,10 @@ where
     async fn verify_dummy_password(&self) -> Result<(), LoginError> {
         match self.password_verifier.verify_password(&[], None).await {
             Ok(_) => Ok(()),
-            Err(PasswordVerificationError::InvalidEncoding)
-            | Err(PasswordVerificationError::Unavailable) => Err(LoginError::StorageUnavailable),
+            Err(PasswordVerificationError::InvalidEncoding) => {
+                Err(LoginError::StorageUnavailable)
+            }
+            Err(PasswordVerificationError::Unavailable) => Err(LoginError::KdfUnavailable),
         }
     }
 }
@@ -735,7 +739,7 @@ mod tests {
             Err(PasswordVerificationError::Unavailable);
         assert_eq!(
             block_on(unavailable_dummy.login(request())),
-            Err(LoginError::StorageUnavailable)
+            Err(LoginError::KdfUnavailable)
         );
         assert_eq!(unavailable_dummy.password_verifier.calls.get(), 2);
         assert!(unavailable_dummy.session_issuer.calls.borrow().is_empty());
@@ -777,7 +781,7 @@ mod tests {
 
         assert_eq!(
             block_on(service.login(invalid)),
-            Err(LoginError::StorageUnavailable)
+            Err(LoginError::KdfUnavailable)
         );
         assert_eq!(service.password_verifier.calls.get(), 1);
         assert_eq!(*service.password_verifier.last_hash.borrow(), None);
@@ -844,7 +848,7 @@ mod tests {
         );
         assert_eq!(
             block_on(verifier_failure_service.login(request())),
-            Err(LoginError::StorageUnavailable)
+            Err(LoginError::KdfUnavailable)
         );
         assert!(
             verifier_failure_service
