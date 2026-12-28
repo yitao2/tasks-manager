@@ -9,7 +9,7 @@
 
 ## 2026-12-28 并行审查批次（静态审查结果已记录，人工门禁保持开放）
 
-- **M5 文档/矩阵审查：** 已核对 M5 隔离验收矩阵与管理员/员工/事故文档的职责边界；矩阵中的 22 项人工用例保留独立执行记录字段。静态核对不等于隔离环境人工点击，不得把这些项目标记为 UAT 通过；逐角色人工演练仍待执行。
+- **M5 文档/矩阵审查：** 已核对 M5 隔离验收矩阵与管理员/员工/事故文档的职责边界；矩阵共 25 项，其中 22 项可在本地/隔离环境人工执行，另 3 项真实员工、真实业务样本和生产灾备用例受授权门禁阻塞。每项均保留独立执行记录字段。静态核对不等于隔离环境人工点击，不得把这些项目标记为 UAT 通过；逐角色人工演练仍待执行。
 - **代理与角色授权边界审查：** 静态交叉核对 delegation_management.rs、delegation.rs、delegation_repository.rs、authorization_repository.rs、role_repository.rs、migration 0005/0007/0029、授权查询 SQL 与现有 Core/Worker 回归。创建时要求委派人本人、同 Scope 直接权限和委派权限；D1 复核账号/双方成员资格；有效权限解析重新验证时间窗、双方账号/成员资格及委派人当前直接权限；撤销限定委派人或 system_admin；角色写入再次校验逐级直属关系与 Scope。未发现需要立即修改代码的遗漏边界；既有自动化证据不替代人工 UAT。
 - **统计匿名样本协议审查：** 已对照 ANALYTICS-REAL-DATA-RECALCULATION.md 与 validate_analytics_sample.py，核对严格 CSV 列、伪名、UTC 时间、Scope/成员关系及 task/event/update/collaborator/notification/audit 引用校验；已有 9 项验证器单测由 Product Core #51981103018 通过。未发现足以支持修改校验器规则的协议冲突；真实匿名样本仍须公司批准并由第二复核人独立复算。
 - **KDF 候选本地正确性：** Product Worker #52211357713 对 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 通过非默认 feature Wasm build、本地 Runtime smoke 与默认路由 404 检查；远程测量另由 Run #52215952173 继续，二者证据不可混为一谈。
