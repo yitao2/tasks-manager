@@ -6,13 +6,15 @@
 - #809 的隔离 KDF Runtime smoke 已真实启动本地 Wrangler Worker，覆盖随机 salt、固定版本化哈希、正确/错误密码、未知账号 dummy KDF、损坏哈希拒绝和初始凭据 round-trip。认证待测台账已更新本地候选通过项；这不代表生产适配器启用或算法获批。
 - Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 已完整 success：Workspace tests、Clippy、依赖审计、任务 D1 事务、统计容量基准、Identity/Session Schema、组织/RBAC/Audit migrations 均通过；1 个 cargo-audit 安装步骤缓存命中 skipped。
 - Product Worker #812 [Run 52229898676](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 对 SHA `f7c5b17228f0eaa310682545f620f8cda60262a8` 完整 success：54 个实际检查步骤成功、1 个 cargo-audit 安装步骤命中缓存 skipped、0 failure；最新文档校准已被完整 Worker 轨道复验。
+- Product Core #615 [Run 52237268984](https://github.com/yitao2/tasks-manager/actions/runs/52237268984) 与 Product Worker #814 [Run 52237275530](https://github.com/yitao2/tasks-manager/actions/runs/52237275530) 均完整 success；#814 对 SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a` 完成 54 个实际检查步骤，1 个缓存命中 skipped，0 failure。
 - `main` 是唯一分支，无开放 PR。Remote KDF #126 失败于 Remote Dev 启动之前，没有云端性能数据；旧授权不能复用。真实认证成功路径继续受 `WorkerKdfGate` 保护。
 - M5 矩阵共 25 项：22 项可本地/隔离人工执行，3 项真实员工、真实业务样本和生产灾备用例授权阻塞。CI 和静态审查均不能替代人工 UAT。
 
 ### 当前执行队列
 
-1. Product Worker #812 已通过最新文档基线；新增 LoginService 空密码 dummy KDF 与 dummy runtime failure 两项单测已由 `f77341e4a47dbed1c4732b4362ae1dbed1030d0f` 修正 rustfmt；首次 Core/Worker 运行因同一格式差异在 Check formatting 提前失败，尚未执行后续测试，已按原始日志修复并准备对新 SHA 重跑。
-2. 继续补齐不依赖生产 KDF 的认证拒绝路径、账号详情/创建界面和权限安全边界。
+1. 空密码 dummy-KDF 两项测试已由 Product Core #615 / Worker #814 完整验收。改密应用服务字节边界测试提交 `8297d3d89817d64fccb255651223183f76e2d000`，待 Product Core 最新 SHA 复验。
+2. 改密 D1 Batch 隔离 Worker 运行时测试已接入 `worker-product-check.yml`：非默认 feature build + `password-change-batch-smoke.sh`，验证 audit INSERT/Session revoke 失败时整批回滚及成功路径。#815 [Run 52238756859](https://github.com/yitao2/tasks-manager/actions/runs/52238756859) 因新测试路由一个 rustfmt 分支格式提前失败；已按原始日志修复提交 `6d8bc5fc9ba508ff5b687fa2f03fe9ed855271a8`，必须对最新主线完整重跑。
+3. 在 `ui-smoke.sh` 加入默认构建中 `/__test/password-change` 必须 404；后续合并补齐 HTTP 密码字节边界（400/503、no-store、无 Cookie、D1 状态不变）。
 3. 准备 M5 的 22 项本地/隔离人工旅程，逐角色记录执行人与复核人；不把 CI 结果填成人工通过。
 4. 等本地 CI 全绿后，申请对最终准确 main SHA 进行一次性 Cloudflare Free Remote Dev KDF 测量；未经批准不解除 KDF Gate。
 5. 远程 D1、生产迁移、生产灾备、部署/入口开放和真实员工试用继续各自独立授权。
