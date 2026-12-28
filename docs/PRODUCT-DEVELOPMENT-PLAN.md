@@ -34,11 +34,11 @@
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 
-- Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 和 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 均完整通过。Core 17/17；Worker 56 个实际步骤 success、1 个 `Install cargo-audit` 因缓存命中 skipped、0 failure。
-- Worker #826 实际通过 SSR/Chromium 认证导航、Session Cookie D1 Batch 故障清理、改密 D1 Batch 原子回滚、PBKDF2 候选正常 Worker Web Crypto/CSPRNG Runtime、账号/组织/RBAC、统计、Age/Wrangler 本地备份恢复、fresh D1 migrations 与 ledger。
-- 上述 B0 成功后，`main` 又新增两项管理员密码重置 503 fail-closed 浏览器检查（提交 `41649c2` 与 `1bec903`）。最新 `main` HEAD 为 `1bec903f5ea944e4356bf461adee6df0aaaa3f89`；这两项尚未被 #826 覆盖，需和本次 KDF 异常注入一同由新 SHA Core/Worker 验收。
-- 本批次为隔离 KDF 候选新增 `getRandomValues`、`subtle.importKey`、`subtle.deriveBits` 异常注入；要求密码哈希、验证和初始凭据签发在相应 Web Crypto 故障下映射 Unavailable。入口只在 `poc-kdf-tests` feature 下，返回非敏感布尔状态，不签发 Cookie、不写业务 D1。此代码当前待 CI 实测。
-- M5 22 项本地/隔离人工 UAT 仍未开始；3 项真实员工、真实匿名业务样本双人复算、生产灾备仍需分别授权。自动化成功不得记作人工 UAT 成功。
+- Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 完整终态 success。Worker 56 个实际步骤成功、0 failure；Core 16 项实际检查成功、0 failure。每条仅一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体实际通过。
+- Worker #848 验证新人工 UAT helper 的 Node 语法、默认 `ui-smoke.sh` 路径以及完整 Worker 自动化，不会在 CI 打开 headed browser 或进入等待。覆盖 SSR/Chromium、管理员重置 fail-closed、Session/并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、本地 Age/Wrangler 恢复和 fresh migrations/ledger。
+- B1 本地/隔离自动化已关闭。B2 22 项人工 M5 入口已准备并通过 CI 默认路径验证，但真实桌面启动和 22 项页面/API 操作仍待操作者完成。
+- Remote KDF、真实生产 KDF 成功路径、远程 D1/生产迁移、生产 DR、正式部署/访问入口、真实员工试用仍分别受授权门禁约束；`WorkerKdfGate` 保持 fail closed。
+
 ### 可并行工作线
 
 1. **A — 认证与账号非 KDF 缺口。** 并行核查登录限流与账号枚举一致性、Session 查询/撤销、账号状态和权限重验、首次改密/主动改密/管理员重置的授权与事务边界、错误码/no-store/Cookie/凭据不泄露。KDF 未获批前只补失败关闭和隔离测试，不伪造真实登录成功，不启用生产 KDF。

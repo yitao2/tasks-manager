@@ -1,6 +1,6 @@
 # TeamWork 交付提速执行路线（2026-12-28）
 
-> 状态：执行中；当前阶段 P0 主线验收恢复。
+> 状态：执行中；P0 主线恢复与 P1 本地/隔离自动化收口已完成，当前阶段为 P2 人工 M5。
 > 当前唯一开发分支：`main`。
 > 本文优先级高于其他执行台账的历史状态快照；产品范围和业务规则仍由 `PRODUCT-DEVELOPMENT-PLAN.md` 及冻结 Spec 定义。
 
@@ -37,24 +37,28 @@
 
 ## 4. 严格执行顺序
 
-### P0 — 当前主线恢复
-1. 先取得 Worker #827 终态和原始日志；若失败，定位第一个真实失败命令，修复测试或产品代码。
-2. 将本路线与执行、阻塞、认证、M5 台账同步到 main，并一起更新 Core/Worker 两个触发标记。
-3. 在最终 SHA 上并行执行 Product Core 和 Product Worker。Worker 必须完整跑完 SSR/Chromium、Session Cookie Batch、Password Change Batch、KDF candidate Runtime、组织生命周期、认证/账号/统计 D1 和 fresh migrations/ledger。
-4. 两轨均为终态 success，且没有未解释的 skipped 检查，P0 才关闭。
+### P0 — 当前主线恢复（已关闭）
 
-### P1 — A/B/C/D 并行收口
-1. A/B/C 各自盘点专项验收文档里的真实未关闭项，仅补缺口，不重复已通过的测试。
-2. 每条工作线完成代码、测试与专项台账更新后，集中形成 feature-sized commit。
-3. D 同步校验管理员指南、员工快速上手、FAQ/Runbook、备份恢复边界和 M5 证据记录模板。
-4. 有共享源文件、migration 或 fixture 的事项先明确写入所有权，避免并发冲突。
+- Product Worker #848 与 Product Core #640 已在同一 SHA `8edfcc8` 终态 success。
+- Worker 56 项实际步骤、Core 16 项实际检查全部成功；唯一 skipped 为缓存命中的 cargo-audit 安装步骤，审计主体通过。
+- 管理员重置 Chromium、Session Cookie Batch、并发改密 D1 Batch、KDF Runtime、组织/账号/统计/Scope 与 migrations/ledger 均在 Worker #848 实际执行通过。
+- 新增人工 M5 browser harness 通过 Node 语法检查和默认 CI 路径验证，CI 不会进入交互模式。
 
-### P2 — M5 本地/隔离人工验收
-1. 对矩阵中 22 项可本地/隔离执行的旅程逐项实际操作。
-2. 角色覆盖 system_admin、team_manager、team_supervisor、team_leader、member、project_leader/member。
-3. 人工验收必须由操作者实际通过产品页面/API 操作并记录；CI、Chromium automation、SQL fixture 均不计人工通过。
-4. 无法由当前执行主体访问隔离 UI 的用例保持“待执行”，不得伪造签字或结果。
-5. 3 项真实员工、真实匿名业务样本、生产灾备仍标记授权阻塞。
+### P1 — A/B/C/D 并行收口（本地/隔离自动化已关闭）
+
+- A 认证/账号非 KDF：Session/Cookie 失败清理、改密 Batch、并发改密单赢家、管理员重置 fail-closed、账号创建/归档/Bootstrap/限流等自动化已由 #848 覆盖。
+- B 组织/RBAC：多层直属关系、Team/Project Scope、代理授权、禁用/归档/权限撤销与审计原子性自动化已通过。
+- C 统计/数据：Core 统计查询容量、Worker Analytics 时区窗口/导出/Scope 与数据库迁移检查已通过。
+- D 交付资料：管理员/员工/运维文档已同步最新验收边界；M5 矩阵增加本地 headed Chromium opt-in 入口和操作记录规则。文档仍为验收草稿，不等于生产手册发布。
+- 上述结论只关闭本地/隔离自动化 B1；不关闭 22 项人工 UAT，也不批准真实 KDF 或生产行为。
+
+### P2 — M5 本地/隔离人工验收（当前执行阶段）
+
+1. 在 Ubuntu 桌面进入 `crates/task-worker`，按 M5 矩阵的 3.1 节启动 `M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh`。
+2. 首次确认 10 个独立 Chromium 身份窗口均能加载预期本地页面；任何启动/导航失败均记录为缺陷，不计通过。
+3. 对矩阵内 22 项本地/隔离用例逐项通过产品页面/API 操作，记录日期、角色、环境、精确 SHA、预期/实际、HTTP 状态/错误码和脱敏证据。
+4. 认证成功路径仍受 `WorkerKdfGate` 保护；对应真实凭据用例应按矩阵标记 blocked/待授权，不通过合成 Session 伪装真实登录。
+5. 3 项真实员工、真实匿名业务样本双人复算和生产灾备仍分别授权阻塞。
 
 ### P3 — KDF 与真实认证（串行发布门禁）
 1. P0/P1 相关本地 CI 全绿，冻结精确 main SHA。
@@ -83,6 +87,15 @@
 - 一次功能批次只运行一次同 SHA 的 Worker/Core 全量 CI；发现失败后只针对失败根因修复，不反复触发相同未变更任务。
 - 唯一允许暂停的理由：真实外部授权、不可用环境、证据缺失或产品决策冲突。暂停时记录影响和解除条件，其他任务继续。
 - 不得在任务台账里用“基本完成”“应该通过”等模糊状态代替通过/失败/待测/授权阻塞。
+
+## 6. 当前立即动作
+
+- [x] 主线恢复：Product Worker #848 / Core #640 在同一 SHA `8edfcc8` 完整通过。
+- [x] 本地自动化 B1：认证/账号、组织/RBAC、统计/数据、备份恢复、KDF candidate runtime 和 Migration Ledger 的 Worker/Core 检查全部通过。
+- [x] 新增 M5 本地 headed Chromium harness；Worker #848 已验证 Node 语法和默认自动化路径不会进入人工等待。
+- [ ] 操作者首次运行 M5 manual harness，确认 10 个角色窗口启动并可导航。
+- [ ] 操作者逐项执行 M5 矩阵的 22 项隔离人工验收并留证。
+- [ ] 所有本地人工门禁完成后，再分别处理 Remote KDF、生产 D1、生产 DR、部署/入口及真实员工试用；每项都需独立授权。
 
 ## 6. 当前立即动作
 
