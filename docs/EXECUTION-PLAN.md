@@ -13,18 +13,16 @@
 
 - Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 对 SHA `784893ab80dce6e7226ca9de3fbecde4e0c2f0eb` 完整 success，`check` Job 51/51 成功；该版本先于后续 Node helper 检查步骤。
 - Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success，`rust` Job 16/16 成功。
-- Product Worker #800 [#52218391106](https://github.com/yitao2/tasks-manager/actions/runs/52218391106) 对 SHA `a6e6877b1862a44ee3b803ebccc0eed9848088c9` 正在执行；其中新增 KDF Worker name helper Node 单测与 `poc/auth-benchmark/**` PR path filter，步骤工作目录已改为相对 `GITHUB_WORKSPACE` 的 `poc/auth-benchmark`。尚未将 #800 记为通过。
+- Product Worker #800 [#52218391106](https://github.com/yitao2/tasks-manager/actions/runs/52218391106) 后被新的 Product Worker 并发组运行取消（`cancelled`），不得作为通过证据；后续 #802 才重新验收相关变更。
 
-## 2026-12-28 最新并行推进校准
-## 2026-12-28 最新并行推进校准
+## 2026-12-28 早期并行推进记录（Run #126 后续脚本修复前）
 
 - **Remote KDF Run #126：** [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的本地构建和 benchmark Worker 构建均成功；`Run one-time remote development benchmark` 在 Bash 解析阶段因 heredoc 终止符缩进和 JS 模板字符串转义错误失败。Wrangler Remote Dev 未启动，没有远程 KDF 请求/Analytics；`deploy-phase0` skipped。
 - **脚本修复：** commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 将名称重写代码抽到 `poc/auth-benchmark/scripts/apply-benchmark-worker-name.mjs`，增加 3 个 Node 单测并接入 benchmark build step。本地镜像 Node 测试 3/3 通过；GitHub CI 待验证。新 SHA 不在 Run #126 的授权范围内，未获新授权前不启动 Remote Dev。
 - **Product Core #611：** [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` success；新增严格 UTC `Z` 与 `YYYY-MM-DD` 日期格式负向测试已包含在 Python test discovery 中。
-- **产品 Worker #796：** [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 的最近检查为 46 步成功、无失败，正在核验本地 D1 migration ledger；不含后续 46ce Node 工具变更。
+- **产品 Worker #796：** [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 已完整 success（51/51）；不含后续 Node helper、Bash harness 与 Analytics validator 变更。
 
-## 当前执行状态（2026-12-28 最新校准）
-## 当前执行状态（2026-12-28 最新校准）
+## 2026-12-28 早期自动化验收基线（历史记录）
 
 - **Product Core：** 最新 [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success：workspace tests/Clippy、统计独立参考复算和容量基准通过。
 - **Product Worker：** 最新 [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对同一 SHA 完整 success：Rustfmt、正式/隔离 Wasm、Clippy、原生 Worker tests、依赖审计、Age/Wrangler local D1 备份恢复、Topcoat artifact、SSR/Chromium、账号生命周期完整快照、Project Leader 归档后恢复 404、Team/Project 代理权限失效边界、migration 0029 审计触发器回滚/去重、代理列表有效状态查询、fresh migrations/ledger 均通过。两条轨道均为本地/隔离自动化，不等同人工 UAT 或生产验收。

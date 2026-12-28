@@ -18,13 +18,12 @@
 - Wrangler 4.142.0 teardown 的源码证据只证明本地 runtime / tail / proxy 的关闭，不足以证明 Cloudflare 端 Preview session 删除或具体保留时限。
 - 每次经单次授权的 Remote Dev Run 终态后，按 Run ID 精确核对两个临时 Worker 名称；只处理实际可见的本次资源。不得扩大删除范围，也不得声称无残留而没有 Dashboard 证据。
 
-## 2026-12-28 最新 CI 追踪补充
+## 2026-12-28 CI 追踪补充（#802 启动前快照）
 
 - Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) success（51/51）；Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) success（16/16）。
-- Product Worker #800 [#52218391106](https://github.com/yitao2/tasks-manager/actions/runs/52218391106) 当前仍在运行，checkout SHA `a6e6877b1862a44ee3b803ebccc0eed9848088c9`；新增 KDF 名称工具测试步骤未得到终态结果。
+- Product Worker #800 [#52218391106](https://github.com/yitao2/tasks-manager/actions/runs/52218391106) 后被新的 Product Worker 并发组运行取消（`cancelled`），不得作为通过证据。当前 #802/#224 的并行状态见本文顶部最新快照。
 
-## 2026-12-28 最新状态补充（优先于下方历史快照）
-## 2026-12-28 最新状态补充（优先于下方历史快照）
+## 2026-12-28 Run #126 失败分析快照（后续脚本拆分前）
 
 - **当前 main HEAD：** `46ce02f115ab1c2fea509612a0e7781ff6ffc173`。
 - **Remote KDF #126：** [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的构建成功，远程运行脚本在 Bash 解析阶段失败；原因是内联 Node heredoc terminator 缩进和 JS 模板字符串转义错误。未启动 Wrangler Remote Dev，无远程 KDF 请求或 Analytics。部署 Job skipped。
@@ -32,8 +31,7 @@
 - **Product Core #611：** [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) success，严格样本日期/UTC 格式回归通过。真实匿名样本双人复算继续待批。
 - **未关闭门禁：** Workers Free CPU/内存/并发证据、生产 KDF 审批、真实凭据认证、远程 D1/生产部署、生产灾备、M5 人工 UAT 均保持开放；`WorkerKdfGate` fail closed。
 
-## 2026-12-28 当前状态校准（优先于历史快照）
-## 2026-12-28 当前状态校准（优先于历史快照）
+## 2026-12-28 旧状态快照（提交 143549856 时）
 
 - **主线代码基线：** 本次台账校准开始时 main HEAD 为 143549856d273cb7c097f2dcee984f20d3fd6773；文档同步提交会推进 main，但不会改变已启动 Run #126 的 checkout SHA。
 - **Product Worker KDF 候选正确性：** [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 对 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 完整 success。非默认 poc-kdf-tests Wasm feature build 和本地 Wrangler Runtime smoke 通过；默认 Worker 的 /__test/kdf-candidate 路由 404 检查也通过。只关闭候选适配器本地正确性项，不代表 Cloudflare Free 远程资源测量。
