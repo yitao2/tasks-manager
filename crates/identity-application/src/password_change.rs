@@ -354,6 +354,41 @@ mod tests {
         }
     }
 
+    type TestPasswordChangeService = PasswordChangeService<
+        FakeCredentialRepository,
+        FakeVerifier,
+        FakeHasher,
+        FakeChangeRepository,
+    >;
+
+    fn successful_service() -> TestPasswordChangeService {
+        PasswordChangeService::new(
+            FakeCredentialRepository {
+                result: RefCell::new(Some(credential(UserStatus::Active))),
+                unavailable: false,
+                calls: Cell::new(0),
+            },
+            FakeVerifier {
+                result: Ok(true),
+                dummy_result: Ok(false),
+                calls: Cell::new(0),
+                dummy_calls: Cell::new(0),
+            },
+            FakeHasher {
+                result: Ok("new-versioned-hash".to_owned()),
+                calls: Cell::new(0),
+            },
+            FakeChangeRepository {
+                result: Ok(()),
+                calls: Cell::new(0),
+                last_user: Cell::new(0),
+                last_session: Cell::new(0),
+                last_version: Cell::new(0),
+                last_hash: RefCell::new(None),
+            },
+        )
+    }
+
     fn block_on<F: Future>(future: F) -> F::Output {
         let mut context = Context::from_waker(Waker::noop());
         let mut future = std::pin::pin!(future);
@@ -450,39 +485,95 @@ mod tests {
 
     #[test]
     fn invalid_requests_fail_before_any_credential_or_storage_access() {
-        let service = PasswordChangeService::new(
-            FakeCredentialRepository {
-                result: RefCell::new(Some(credential(UserStatus::Active))),
-                unavailable: false,
-                calls: Cell::new(0),
-            },
-            FakeVerifier {
-                result: Ok(true),
-                dummy_result: Ok(false),
-                calls: Cell::new(0),
-                dummy_calls: Cell::new(0),
-            },
-            FakeHasher {
-                result: Ok("unused".to_owned()),
-                calls: Cell::new(0),
-            },
-            FakeChangeRepository {
-                result: Ok(()),
-                calls: Cell::new(0),
-                last_user: Cell::new(0),
-                last_session: Cell::new(0),
-                last_version: Cell::new(0),
-                last_hash: RefCell::new(None),
-            },
-        );
-        let mut invalid = request();
-        invalid.new_password.clear();
+        let service = successful_service();
+        let over_limit = format!("{}ab", "界".repeat(341));
+        assert_eq!(over_limit.len(), 1_025);
+
+        let mut empty_current = request();
+        empty_current.current_password.clear();
+
+        let mut oversized_current = request();
+        oversized_current.current_password = over_limit.clone();
+
+        let mut empty_new = request();
+        empty_new.new_password.clear();
+
+        let mut short_new = request();
+        short_new.new_password = format!("{}ab", "界".repeat(3));
+        assert_eq!(short_new.new_password.len(), 11);
+
+        let mut oversized_new = request();
+        oversized_new.new_password = over_limit;
+
+        let cases = [
+            (7, 11, empty_current, "empty current password"),
+            (7, 11, oversized_current, "current password over 1024 bytes"),
+            (7, 11, empty_new, "empty new password"),
+            (7, 11, short_new, "new password shorter than 12 bytes"),
+            (7, 11, oversized_new, "new password over 1024 bytes"),
+            (0, 11, request(), "non-positive user id"),
+            (7, 0, request(), "non-positive Session id"),
+        ];
+
+        for (user_id, session_id, invalid, label) in cases {
+            assert_eq!(
+                block_on(service.change_password(user_id, session_id, invalid)),
+                Err(PasswordChangeError::InvalidRequest),
+                "{label}",
+            );
+        }
+
+        let mut negative_time = request();
+        negative_time.now_ms = -1;
         assert_eq!(
-            block_on(service.change_password(7, 11, invalid)),
-            Err(PasswordChangeError::InvalidRequest)
+            block_on(service.change_password(7, 11, negative_time)),
+            Err(PasswordChangeError::InvalidRequest),
+            "negative timestamp",
         );
+
         assert_eq!(service.credential_repository.calls.get(), 0);
+        assert_eq!(service.password_verifier.calls.get(), 0);
+        assert_eq!(service.password_hasher.calls.get(), 0);
         assert_eq!(service.change_repository.calls.get(), 0);
+    }
+
+    #[test]
+    fn password_byte_length_boundaries_are_inclusive() {
+        let current_at_limit = format!("{}a", "界".repeat(341));
+        let new_at_limit = format!("{}a", "界".repeat(341));
+        assert_eq!(current_at_limit.len(), 1_024);
+        assert_eq!(new_at_limit.len(), 1_024);
+
+        let cases = [
+            {
+                let mut value = request();
+                value.new_password = "界".repeat(4);
+                assert_eq!(value.new_password.len(), 12);
+                value
+            },
+            {
+                let mut value = request();
+                value.new_password = new_at_limit;
+                value
+            },
+            {
+                let mut value = request();
+                value.current_password = current_at_limit;
+                value
+            },
+        ];
+
+        for (index, value) in cases.into_iter().enumerate() {
+            let service = successful_service();
+            assert_eq!(
+                block_on(service.change_password(7, 11, value)),
+                Ok(PasswordChangeResult {
+                    user_id: 7,
+                    auth_version: 4,
+                }),
+                "inclusive password byte boundary case {index}",
+            );
+        }
     }
 
     #[test]
