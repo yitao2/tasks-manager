@@ -102,7 +102,7 @@
 - [ ] 在 KDF 选型获批后实现生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer，并使用平台 CSPRNG 生成 salt 和一次性密码。
 - [ ] 使用真实 Workers Free 资源证据完成算法正确性、参数上限、冷/热请求、1/2/5/10 并发、CPU、内存、P95 和失败率验收。
 - [x] 应用层 BLK-036 回归（非真实登录 API E2E）：空白用户名在来源限流后执行 dummy verification；损坏 stored hash 走 dummy verification 且不签发 Session；Session 冲突统一为认证失败，存储故障映射为 unavailable。Product Core Run `51568058982` 中对应 5 项 login 单测通过。
-- [ ] 空密码应用层路径：新增两个 LoginService 回归，验证来源/账号限流之后执行空输入 dummy KDF、不读取凭据、不签发 Session；dummy KDF 不可用时映射 `StorageUnavailable`。代码提交 `eb3e1852afe92be71caa7d7d1d65b668dc293651`，等待本轮 Product Core 验收。
+- [ ] 空密码应用层路径：新增两个 LoginService 回归，验证来源/账号限流之后执行空输入 dummy KDF、不读取凭据、不签发 Session；dummy KDF 不可用时映射 `StorageUnavailable`。代码提交 `f77341e4a47dbed1c4732b4362ae1dbed1030d0f`（已按两条 CI 原始 rustfmt 日志修正格式），等待修复后 Product Core/Worker 并行验收。
 - [ ] 登录成功 API 路径：有效 active 用户、pending 用户、正确/错误密码、未知用户、disabled、archived、损坏哈希及成功 Session 浏览器旅程；当前生产 KDF Gate 未解除，不能伪造成功。
 - [x] 登录 API KDF fail-closed 路径：本地 Wrangler 使用合成账号请求 `/api/auth/login`，返回 503、no-store，不签发 Cookie、不回显测试密码或 Secret；登录限流来源摘要仍按可信 `CF-Connecting-IP` 而非 `X-Forwarded-For` 分桶。Product Worker #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 完整通过。
 - [x] 请求体大小：当前 HTTP smoke 对 `/api/auth/bootstrap`、`/api/admin/users`、`/api/manager/users` 验证恰好 8192 字节的 JSON 可进入认证处理（匿名 401）；对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 验证 8193 字节返回 413；对未配置窄范围 BodyLimit 的 `/api/notifications/read` 发送 8193 字节仍到达认证层返回 401。所有响应同时验证 no-store、安全响应头、无 Cookie 与无凭据回显。Product Worker Run `51721299824`（SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4`）Step 23 实际通过。
