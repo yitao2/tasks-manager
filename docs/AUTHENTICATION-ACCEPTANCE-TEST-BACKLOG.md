@@ -133,6 +133,7 @@
 - [ ] Worker D1 Batch 运行时证明用户更新、审计和全部 Session 撤销由同一 Batch 原子提交。已新增仅在非默认 `poc-password-change-tests` feature 下编译的隔离入口和本地 Wrangler 故障注入脚本 `password-change-batch-smoke.sh`：使用生产 `PasswordChangeService` / `D1PasswordChangeRepository`，分别注入 `password.changed` audit INSERT 与 Session revoke UPDATE 失败，并验证整批回滚；另验证成功路径。workflow 已加入 feature build 和 smoke step；Product Worker #815 在前置格式步骤失败，未实际执行本测试。修复后新 SHA 必须完整通过，才可关闭此项。
 - [ ] 更新/审计/撤销任一失败时全量回滚；并发改密只能有一个版本成功。
 - [ ] `PasswordChangeService` 按 UTF-8 字节数的应用层边界：当前密码 1–1024 字节，新密码 12–1024 字节；用例覆盖当前密码空/1025、新密码空/11/1025、12/1024 有效边界、多字节字符和非法 user/session/time 在任何仓储/KDF/D1 写入前拒绝。代码提交 `8297d3d89817d64fccb255651223183f76e2d000`，等待 Product Core 在最新 SHA 验收。
+- [ ] Worker HTTP 改密字节边界：`ui-smoke.sh` 使用 pending 合成 Session 对新密码空/11/12/1024/1025 字节、当前密码空/1024/1025 字节逐项请求；非法输入预期 400，合法长度在 KDF Gate 下预期 503；每项检查 no-store、无 Set-Cookie/密码回显，且账号/Session/审计 D1 快照不变。代码已加入并修正于 `225407c6840ef226cc639a499fe6b7923264abc3`，等待最新 Product Worker 完整验收。
 - [x] KDF Gate 下首次/强制改密 HTTP 失败路径：pending 合成 Session 的 `/api/auth/change-password` 返回 503 `password_change_unavailable`、no-store、无 Set-Cookie；前后密码哈希、auth_version、Session、审计快照完全一致。pending Session 可访问 ChangePassword 能力但 BusinessApi 仍 401，且可正常登出。Product Worker #810 [Run `52228322263`](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 与 #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 通过。
 - [ ] 成功后 Cookie 清理；旧 Session 立即失效；重新登录后获得 BusinessApi Session。
 - [ ] Chromium：首次登录必须改密、管理员重置后必须改密、已登录用户主动改密、成功后重新登录。
