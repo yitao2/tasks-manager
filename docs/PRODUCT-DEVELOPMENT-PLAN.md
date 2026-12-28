@@ -38,7 +38,7 @@
 
 ### 当前执行顺序
 
-1. Product Worker #812 已完成最新文档基线复验；当前新增 LoginService 空密码 dummy-KDF/运行时故障关闭单测由代码提交 `eb3e1852afe92be71caa7d7d1d65b668dc293651` 引入，等待并行 Product Core/Worker 新 SHA 验收。
+1. Product Worker #812 已完成最新文档基线复验；当前新增 LoginService 空密码 dummy-KDF/运行时故障关闭单测由代码提交 `f77341e4a47dbed1c4732b4362ae1dbed1030d0f` 引入并按两条原始 rustfmt 诊断修正格式；修复后 Product Core/Worker 并行验收待完成。
 2. 继续完成不依赖远程授权的认证负向测试、UI/安全待测项和 M5 可自动化覆盖；人工操作记录与 CI 证据分栏保存。
 3. 取得最新 SHA 的单次 KDF Remote Dev 授权后，才进行 Workers Free 资源实测和算法审批；未批准前不切换正式认证适配器。
 4. KDF/认证闭环通过后，再分别申请远程 D1、生产灾备、部署/访问开放和真实员工试用授权。
