@@ -90,6 +90,12 @@
 - B2：普通问题；自行处理，不打断用户。
 - 关闭卡点时必须附验证证据和受影响文档/测试。
 
+## 2026-12-28 账号生命周期自动化验收关闭记录
+
+- Product Worker #779 [Run 52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471)，checkout SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success。已通过本地合成 D1 / Chromium 的账号 disable/enable 权限快照、归档前后 Session/membership/Scope role/双向 delegation 快照、4 条 `delegation.revoked` 事件、任务/审计历史保留，以及归档 Batch 五类故障注入回滚测试。
+- 因此 `docs/EXECUTION-PLAN.md` 原列“禁用后权限不可用/重新启用授权恢复”“归档后成员/角色/代理快照”“归档 Batch 事件/成员/角色失败回滚”自动化待补项已关闭。
+- M5-ORG-005 / 006 / 007 人工 UAT 仍待执行；Cloudflare 生产 D1、真实凭据、生产 KDF、生产部署和备份恢复门禁不受此本地 CI 结果影响。
+
 ## 当前卡点
 
 当前仍需集中跟踪的产品/安全决策：

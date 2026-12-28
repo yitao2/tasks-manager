@@ -440,34 +440,31 @@
 - **待补的明确断言：** 在隔离 D1/Worker 回归中，为一个用户配置 Team/Project 直接角色与代理授权，禁用后断言有效权限为空、重新启用后旧 Session 仍无效且未过期授权恢复；再单独验证 archive 后 memberships/roles/delegations 均不可恢复。若现有测试已覆盖其中任一项，应引用精确测试名与 Workflow SHA 关闭对应子项，不能以静态代码推导代替动态证据。
 
 
-## 2026-12-27 账号生命周期自动化覆盖第三轮：证据边界与待补断言
+## 2026-12-27 账号生命周期自动化覆盖第三轮：验收关闭与人工 UAT 边界
 
-### 已复核的现有证据
+### 已关闭的自动化验收项（以精确 Run / SHA 为证据）
 
-- test-organization-resource-lifecycle.py 已真实执行 Team/Project 归档、级联、恢复、历史成员重新加入和代理撤销的 SQLite migration 回归。项目归档测试断言成员 inactive、Scope role revoked、delegation revoked 且存在 delegation.revoked 事件；恢复后旧成员/角色/代理不复活。Team 归档测试断言 Team 与子 Project 成员关系终止、Scope 角色和代理撤销；恢复 Team 需要显式新经理成员关系和新角色授予，子 Project 不自动恢复。
-- organization-resource-lifecycle-browser-smoke.mjs 覆盖管理员/团队经理页面归档与恢复流程、目录 Scope 隔离、Team 恢复不自动恢复子 Project、Project 恢复不恢复旧成员和 Scope 角色。
-- 账号归档 SQL 的 D1 Batch 明确包含 Session 撤销、Task collaborator 清理、Team/Project membership 终止、双向 Team/Project delegation 事件及撤销、Scope roles 撤销与审计；Batch 固定 10 条并要求全部成功。归档查询均以同一归档审计记录为前置，确保事务顺序与审计绑定。
-- 账号禁用/启用 smoke 已断言状态、auth_version、Session 数量、审计事件与失败回滚；启用不会恢复旧 Session。
+- **禁用期间授权失效、启用后授权恢复：** Product Worker #779 [Run 52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471)，checkout SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567`，完整 success。该 Run 的 `crates/task-worker/scripts/ui-smoke.sh` 已包含独立的 Team/Project Scope 夹具：目标用户和 peer 具有双向 Team/Project memberships、直接 Scope roles 以及四条双向 delegations。禁用后快照断言 `auth_version=1`、Session 数量为 0、有效 Scope roles / delegations 为 0，而 memberships 保留 2 条、原始 delegations 保留 4 条；重新启用后断言 `auth_version=2`、Scope roles 恢复 2 项、有效 delegations 恢复 4 条，旧 Session 仍不可用。该结果证明临时禁用不删除授权事实，但权限在 disabled 状态下不生效。
+- **账号终态归档 Chromium + D1 快照：** 同一 Product Worker #779 通过 `ui-smoke.sh` 调用 `browser-logout-smoke.mjs`，使用真实 Chromium 管理目录 UI 归档已禁用的合成账号。浏览器断言包括归档前状态、归档按钮、HTTP 200、归档目录显示、归档操作消失、重复归档返回 409 `archived_account_immutable`，以及原账号 Session 立即返回 401。归档后 D1 快照断言：`status=archived`、`auth_version=1`、活动 Session / membership / Scope role / delegation 均为 0，双向 delegation 撤销 4 条且有 4 条 `delegation.revoked` 事件，任务与任务事件各保留 1 条。
+- **归档事务原子性和策略负向测试：** 同一 Run 的 `Verify terminal account archival D1 Batch ordering and rollback` 步骤通过；`crates/identity-domain/tests/test_account_archive_queries.py` 在该 checkout SHA 已包含审计写入失败、Task collaborator 审计失败、delegation event 失败、membership cleanup 失败、Scope role revoke 失败等 Batch 回滚注入，以及直属下级阻止归档、独立 archive permission、append-only 审计和重复归档冲突测试。
+- **当前代码一致性复核：** 上述 `ui-smoke.sh` 关键 disable/enable 与 archive 快照断言均存在于 #779 的 checkout 版本；`browser-logout-smoke.mjs` 与 `test_account_archive_queries.py` 当前 blob 与 #779 checkout 完全一致。其后 `ui-smoke.sh` 有其他测试增量，但这组账户生命周期快照未被移除。
 
-### 仍缺少可独立引用的自动化断言
+### 已关闭的自动化待补项
 
-- 当前 ui-smoke.sh 中用于 disable/enable 的目标账号 910000002 未在该段落配置 Team/Project memberships、Scope roles 或 delegations；因此当前 HTTP smoke 不能证明禁用期间这些授权不可用、重新启用后未过期授权恢复。
-- 当前账号归档 Chromium 旅程对目标账号 910000005 断言 archived 状态、旧 Session 401 和归档审计，但其归档后 membership/role/delegation 的实际行快照未在该旅程中断言。归档 SQL 的实现和 Batch 顺序已有源码证据，不能替代该 HTTP/D1 端到端快照。
-- test-organization-resource-lifecycle.py 验证的是 Team/Project 资源归档，不是用户账号归档；不得将它引用为账号归档的双向授权撤销回归。
+1. 原待补“禁用后有效权限清空、重新启用后未过期授权恢复、旧 Session 不恢复”——已由上述 #779 本地 D1/Worker smoke 关闭。
+2. 原待补“账号归档后 Team/Project memberships、Scope roles、双向 delegations 的 D1 快照及撤销事件”——已由上述 #779 Chromium + D1 快照关闭。
+3. 原待补“delegation event、membership cleanup、Scope role revoke 失败时整个归档 Batch 回滚”——已由上述 #779 及归档查询测试关闭。
 
-### 待补自动化（不阻断其他开发）
+### 仍保持开放的边界
 
-1. 为独立账号状态夹具配置 Team/Project membership、直接 Scope role、作为 delegator 的代理授权、作为 delegatee 的代理授权及有效 Session。禁用后通过正式 HTTP/API 验证该用户的有效权限为空、不能调用受保护资源、代理双方均不再获得该授权；启用后确认旧 Session 仍 401，未到期且未撤销的原成员关系/角色/代理授权按产品语义恢复有效。
-2. 为独立归档目标配置相同的双向 Team/Project 授权关系；走管理员 Chromium 归档后，直接查询 D1 快照断言 Team/Project membership 全部 inactive、Scope roles 全部 revoked、delegations 全部 revoked、每条相关 delegation 有 delegation.revoked 事件，旧 Session 401，任务/审计历史保留。
-3. 注入归档 Batch 中 delegation event、membership cleanup 或 role revoke 任一 statement 失败，断言账号状态、auth_version、Session、membership、roles、delegations 与审计全部回滚；若现有测试已覆盖，补充精确脚本/测试名和 Workflow SHA 后关闭重复项。
-4. 在完成以上隔离测试之前，ACCOUNT-ARCHIVE 的“SQL 已包含撤销步骤”和“账号归档 HTTP/D1 全量端到端已验证”必须分开陈述。
+- 自动化证据全部来自本地 Wrangler、隔离 D1、合成身份与 Chromium；不构成 Cloudflare 生产 D1、生产凭据、真实员工数据或生产部署验收。
+- M5-ORG-005、M5-ORG-006、M5-ORG-007 的人工 UAT 仍待执行。角色用户现场操作、人工结果复核与签字不能由 CI 自动化替代。
+- 归档仍遵循 BLK-035 方案 A：先禁用、调整在职直属下级，再做不可逆终态归档；不得归档最后一名有效 system_admin。KDF 生产门禁与远程部署门禁不因本项自动化通过而改变。
 
 ### 本轮结论
 
-- Team/Project 资源生命周期的成员/角色/代理恢复边界有自动化回归；账号禁用/启用和账号终态归档的业务 SQL 已实现且有部分 HTTP 证据。
-- 账号状态授权恢复和账号归档后的 membership/role/delegation D1 快照仍为待补测试，不属于生产授权阻塞；可以在本地隔离环境继续完成。
-- M5-ORG-005、M5-ORG-006、M5-ORG-007 的人工状态仍待执行；自动化结果不改变人工 UAT 状态。
-
+- **账号禁用/启用和账号终态归档的上述自动化测试已关闭**，证据为 Product Worker #779（Run ID 52126743471，SHA 8b030f4）和其执行的本地 D1 / Chromium / rollback tests。
+- **人工 M5 UAT、生产环境验收仍开放**；不得把自动化通过描述为人工验收或生产通过。
 
 ## 2026-12-27 CI 触发策略复核与文档提交验收边界
 

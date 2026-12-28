@@ -19,6 +19,14 @@
 
 ## 当前执行状态（2026-12-28 最新校准，优先于下方历史记录）
 
+## 账号生命周期自动化验收基线（2026-12-28）
+
+- Product Worker #779 [Run 52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 在代码 SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success。
+- 已自动化验证：disable 后 Team/Project 直接角色与双向代理权限不可用、membership/delegation 事实保留；enable 后授权按产品语义重新有效但旧 Session 不恢复；终态 archive 经 Chromium UI 执行，原 Session 失效，Team/Project membership / Scope role / delegation 全部撤销，4 条撤销事件追加，任务历史保留；归档审计、collaborator 审计、delegation event、membership cleanup、Scope role revoke 五类失败注入均验证 D1 Batch 原子回滚。
+- 本项仅关闭本地合成数据自动化待补测试。M5-ORG-005 / 006 / 007 人工 UAT、真实 Cloudflare 环境与生产发布仍保持独立待验收。
+
+
+
 
 ## 2026-12-28 KDF Analytics 严格类型与 Remote Dev 失败清理回归（待 CI）
 
