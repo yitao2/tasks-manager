@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-28
-> 状态：本地 PBKDF2 Runtime 固定向量已通过；生产候选适配器隔离 Worker Runtime 验收入口已提交，待精确 SHA 的 Product Worker CI 复验。Remote Dev 尚未执行，旧授权不覆盖当前 main SHA。
+> 状态：Product Worker #52211357713 已通过生产 PBKDF2 候选适配器的本地/隔离 Wasm + Worker Runtime 正确性验收；Remote KDF Run #52215952173 正在执行 build-and-test 前置 Job，尚未产生 Cloudflare CPU/内存/并发数据。生产 KDF 仍未选型，WorkerKdfGate 保持 fail closed。
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据
@@ -101,3 +101,11 @@
 
 - 使用 Cloudflare Workers GraphQL `workersInvocationsAdaptive.quantiles.memoryUsageBytesP999` 作为 isolate 内存尾部分位指标；Cloudflare 文档指出 128 MB isolate 内存包括 JavaScript heap 和 WebAssembly allocations。
 - 不再依赖单独 Wasm memory analytics 字段。指标缺失即未测量/失败关闭；P999 不超过 128 MiB 也不代表生产部署获批。
+
+## 2026-12-28 候选适配器本地 CI 验收与远程执行追踪
+
+- Product Worker [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 对 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 完整 success：非默认 poc-kdf-tests Wasm feature build 与本地 Wrangler Worker Runtime smoke 均通过；覆盖随机 salt、版本化哈希、正确/错误密码、未知账号 dummy verification、损坏哈希拒绝、初始凭据 round-trip；默认 Worker 对隔离路由返回 404。
+- 该成功只证明候选实现的本地/隔离正确性，不证明 Cloudflare Free 的 CPU、内存、并发、错误率，也不批准算法进入正式认证链路。
+- Remote Run [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 失败在远程 Job 的 cargo fmt，原因是 Rust 1.98.1 未安装 rustfmt；失败发生在 Wrangler Remote Dev 启动之前，故没有远程 KDF 测量数据。
+- commit 143549856d273cb7c097f2dcee984f20d3fd6773 为远程 Job 加入 components: rustfmt。Run [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用该 SHA，最近一次检查仍在 build-and-test，远程 benchmark 尚未启动。
+- 最终只有在两个算法各自的 HTTP 请求矩阵和匹配的 Cloudflare Analytics 样本全部通过后，才能提交 CPU/内存结果进入安全评审；指标缺失仍按未测量处理。

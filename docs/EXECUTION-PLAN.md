@@ -7,6 +7,14 @@
 - **多层任务分配：** Chromium 已验证管理员、team-manager、team-supervisor、team-leader 四类角色分配任务；成员进度/阻塞/验收/重开、任务通知、成员 Scope 生命周期和无关 Team 独立角色保留断言通过。
 - **执行边界：** 两条验收均使用本地 Wrangler、隔离 D1、合成 Session 和测试数据；不等同人工 UAT 或生产验收。生产 KDF/真实凭据登录、远程 D1/容量、生产灾备、部署/访问开放、真实员工试用仍受独立授权门禁约束。
 
+## 2026-12-28 并行审查批次（静态审查结果已记录，人工门禁保持开放）
+
+- **M5 文档/矩阵审查：** 已核对 M5 隔离验收矩阵与管理员/员工/事故文档的职责边界；矩阵中的 22 项人工用例保留独立执行记录字段。静态核对不等于隔离环境人工点击，不得把这些项目标记为 UAT 通过；逐角色人工演练仍待执行。
+- **代理与角色授权边界审查：** 静态交叉核对 delegation_management.rs、delegation.rs、delegation_repository.rs、authorization_repository.rs、role_repository.rs、migration 0005/0007/0029、授权查询 SQL 与现有 Core/Worker 回归。创建时要求委派人本人、同 Scope 直接权限和委派权限；D1 复核账号/双方成员资格；有效权限解析重新验证时间窗、双方账号/成员资格及委派人当前直接权限；撤销限定委派人或 system_admin；角色写入再次校验逐级直属关系与 Scope。未发现需要立即修改代码的遗漏边界；既有自动化证据不替代人工 UAT。
+- **统计匿名样本协议审查：** 已对照 ANALYTICS-REAL-DATA-RECALCULATION.md 与 validate_analytics_sample.py，核对严格 CSV 列、伪名、UTC 时间、Scope/成员关系及 task/event/update/collaborator/notification/audit 引用校验；已有 9 项验证器单测由 Product Core #51981103018 通过。未发现足以支持修改校验器规则的协议冲突；真实匿名样本仍须公司批准并由第二复核人独立复算。
+- **KDF 候选本地正确性：** Product Worker #52211357713 对 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 通过非默认 feature Wasm build、本地 Runtime smoke 与默认路由 404 检查；远程测量另由 Run #52215952173 继续，二者证据不可混为一谈。
+- **当前远程 Run：** [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用 SHA 143549856d273cb7c097f2dcee984f20d3fd6773。最近检查仍在 build-and-test，尚未启动 Remote Dev；Run #52214020335 的失败根因为远程 Job 漏装 rustfmt，已在该 SHA 修复。
+
 ## 并行执行批次（2026-12-27）
 
 以下工作相互独立，可并行推进；不得把等待授权的远程/生产工作混入本地执行：

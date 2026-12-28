@@ -7,13 +7,15 @@
 
 ## 2026-12-28 当前状态校准（优先于历史快照）
 
-- 当前 main HEAD 在本次静态校准前为 781ffba；本行提交后以 GitHub main 实际 HEAD 为准。ca05ebd 对应 Product Worker #52205233676 在 Rustfmt 失败，KDF feature Wasm build 与 Worker Runtime smoke 被跳过；Rustfmt 已修复，但当前精确 SHA 尚无可读取的 Product Worker CI 运行记录。
-- 已加入非默认 feature poc-kdf-tests 的隔离 HTTP Runtime Smoke。只有该 feature build 通过并且本地 Wrangler Runtime smoke 实际运行成功，才能关闭候选适配器正确性子项；默认产品 Worker 测试路由必须返回 404。
-- Remote Dev workflow 已改为 Argon2id + PBKDF2 两算法、每算法 541 次请求，并对请求响应及 Preview Analytics 样本/错误/采样/CPU/内存 P999 实施 fail-closed 校验；同一次 dispatch 禁止同时运行 KDF 测试和生产部署。它尚未实际运行，也未验证 Cloudflare API Token 的远程权限。
-- 不使用 TinyFish，不购买付费计划。当前只考虑 Cloudflare Free。Remote Dev 仍属于临时 Preview 远程执行，须对准确 main SHA 单次授权。
-- 当前需要用户先执行：Actions → TeamWork - Product Worker → Run workflow，branch 选择 main，运行纯本地/隔离 CI；取得该精确 SHA 的绿色结果后，再进入 Remote Dev Token 与单次授权步骤。
-- BLK-004 真实密码登录/Session/初始凭据/首次改密/重置仍受 KDF 生产算法审批约束；候选 Worker Runtime smoke 通过不解除它。
-- BLK-005 远程 D1、生产迁移、正式部署和内部/公网访问开放必须逐项授权。BLK-031 生产 Time Travel、外部加密备份介质与远程恢复/RPO/RTO 证据未完成。M5 人工 UAT 及匿名真实统计样本双人复算也仍未完成。
+- **主线代码基线：** 本次台账校准开始时 main HEAD 为 143549856d273cb7c097f2dcee984f20d3fd6773；文档同步提交会推进 main，但不会改变已启动 Run #126 的 checkout SHA。
+- **Product Worker KDF 候选正确性：** [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 对 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 完整 success。非默认 poc-kdf-tests Wasm feature build 和本地 Wrangler Runtime smoke 通过；默认 Worker 的 /__test/kdf-candidate 路由 404 检查也通过。只关闭候选适配器本地正确性项，不代表 Cloudflare Free 远程资源测量。
+- **Remote KDF Run #125：** [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 的 build-and-test success；remote-auth-benchmark 在 cargo fmt --all -- --check 失败，根因为远程 Job Rust toolchain 未安装 rustfmt（cargo-fmt is not installed）。失败发生在 build 阶段，尚未启动 Wrangler Remote Dev，也没有 Cloudflare KDF 请求或 Analytics 数据。
+- **修复与 Run #126：** commit 143549856d273cb7c097f2dcee984f20d3fd6773 已为远程 Job 增加 components: rustfmt。[Run #52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用该精确 SHA；最近一次检查时 build-and-test 仍在进行，尚未进入远程 KDF 执行阶段。部署确认值为 false；本次不授权任何远程 D1 migration 或正式 Worker 部署。
+- **Secrets 可用性边界：** Run #125 已通过环境变量非空与隔离 Wrangler 配置检查，说明 GitHub 能向 Job 提供两个 Secret；由于失败在 KDF build 前，Cloudflare Token 的实际 API 权限/有效性尚未验证。
+- 不使用 TinyFish，不购买付费计划；当前只验证 Cloudflare Free。若最小 Token 权限不足，保留失败证据并停止，不自动扩展权限。
+- BLK-001/013 的 CPU、并发、错误率和内存 P999 数据尚无；WorkerKdfGate 必须继续 fail closed。BLK-004 真实密码登录/Session/初始凭据/首次改密/重置仍受生产算法审批约束。
+- BLK-005 远程 D1、生产迁移、正式部署和内部/公网访问开放必须逐项授权。BLK-031 生产 Time Travel、外部加密备份介质与远程恢复/RPO/RTO 证据未完成。M5 隔离人工 UAT 及匿名真实统计样本双人复算也仍未完成。
+
 ## 2026-12-27 当前状态校准（优先于后续历史快照）
 - **最新 Product Worker：** [#52109826059](https://github.com/yitao2/tasks-manager/actions/runs/52109826059) 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整 success（49 success、1 cache-hit skipped、0 failure）。通过 Rustfmt、正式/隔离 Wasm、Clippy、Worker 原生测试、Rust/npm audit、Age/Wrangler local D1 备份恢复、Topcoat、SSR/Chromium、Session Cookie 故障注入、账号/组织/RBAC/统计 D1 专项与 fresh migrations/ledger。
 - **最新 Product Core：** [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对同一 SHA 完整 success；新增统计 API 窗口解析器单测通过，Workspace tests/Clippy、analytics 三档 SQLite 容量基准、Identity/Session 与组织/RBAC D1 专项通过。

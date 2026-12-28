@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：本地 PBKDF2 参考向量已通过；生产候选适配器的隔离 Worker Runtime Smoke 已提交，待 Product Worker 对精确 main SHA 复验。Remote Dev 尚未执行；当前 main SHA 需要单独授权。
+> 状态：Product Worker #52211357713 已完成候选适配器本地/隔离 Runtime 正确性验收；Remote KDF Run #52215952173 正在执行 build-and-test 前置 Job，Remote Dev 尚未启动。生产 KDF 与真实凭据路径仍保持 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
@@ -154,3 +154,12 @@ Auth Benchmark POC 的 Worker 端参考向量检查已由 Auth Benchmark #519787
 - Cloudflare Workers GraphQL `workersInvocationsAdaptive` 公开提供 `quantiles.memoryUsageBytesP50` 至 `memoryUsageBytesP999`。当前工作流采用 `memoryUsageBytesP999`，而不是依赖非文档化的 Wasm 单独内存字段。
 - Cloudflare isolate 128 MB 上限包括 JavaScript heap 与 WebAssembly allocations，因此整体 isolate memory P999 可用于检查 KDF Wasm 的内存预算；单独 Wasm memory 指标不再作为必需项。
 - 内存分位缺失时仍判未测量/失败关闭。即使 P999 小于 128 MB，也只表示这批 invocation 的采样分位值，不意味着可忽略并发、隔离实例共享状态和突发峰值风险。
+
+## 2026-12-28 GitHub Actions 执行记录
+
+- Product Worker [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 对 b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 完整 success，隔离 feature Wasm build 与本地 Wrangler Runtime smoke 已通过；默认 Worker 的隔离路由 404 检查亦通过。此项仅属本地/隔离正确性证据。
+- Remote KDF Run [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 的 build-and-test Job success；远程 benchmark Job 因 cargo fmt 报 cargo-fmt is not installed 而失败。失败发生在 Remote Dev 启动前，没有 Cloudflare 请求或 Analytics 数据。
+- commit 143549856d273cb7c097f2dcee984f20d3fd6773 已给 remote-auth-benchmark 的 Rust 1.98.1 toolchain 增加 components: rustfmt。
+- Remote KDF Run [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用该修复 SHA。最近一次检查时 build-and-test Job 仍在执行，尚未进入 remote-auth-benchmark 阶段；此时无需再次触发 workflow。
+- Run #125 的环境检查已确认 GitHub 为 Job 提供了两个非空 Secret，但 Cloudflare Token 的远程 API 权限尚未实际验证。只有远程 benchmark 真正启动并与 Analytics 成功交互后，才能判断 Token 可用性。
+- 本流程不执行 deploy-phase0、远程 D1 migration、正式 Worker 部署或路由开放；若将来失败于权限范围，不扩大 Token 权限，保留错误证据并停止。

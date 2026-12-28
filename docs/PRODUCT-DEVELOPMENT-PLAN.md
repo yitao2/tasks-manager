@@ -24,7 +24,9 @@
 - **成员 Scope 隔离审计已通过：** 离队/恢复只验证本次涉及的 Team `910000201` 和 Project `910000203`；无关 Team `910000101` 的独立有效授权必须保留。测试修复未放宽产品权限或审计逻辑。
 - **组织与代理边界已通过 Core 回归：** 162 项 D1 回归覆盖逐级角色权限、Scope 成员约束、代理权限白名单、同 Scope、时间窗、不可转授/自我委派拒绝、代理撤销不可逆及 append-only 事件。
 - **唯一开发主线：** `main`，仓库仅保留 `main`。本轮修改了代理授权仓储、审计触发器迁移和授权列表有效状态查询；产品代码通过上述精确 SHA 的 Core/Worker 双轨验收。
-- **KDF / 灾备边界：** PBKDF2 本地参考向量和 Age/Wrangler local D1 备份恢复通过；不代表真实 Workers Free CPU/内存/并发测量、生产 KDF 审批、远程恢复或真实 RPO/RTO。`WorkerKdfGate` 继续 fail closed。
+- **KDF 候选正确性：** Product Worker [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 对精确 SHA `b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3` 完整 success；非默认 `poc-kdf-tests` Worker Wasm feature build、本地 Wrangler Runtime HTTP smoke 均通过，覆盖随机 salt、版本化哈希格式、正确/错误密码验证、未知账号 dummy verification、损坏哈希拒绝和初始凭据 round-trip；同轮默认 Worker smoke 对 `/__test/kdf-candidate` 返回 404。该结果只关闭候选实现的本地/隔离正确性子项，不代表远程性能测量或生产算法审批。
+- **KDF 远程执行：** Remote KDF Run [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 在远程 Job 的本地构建阶段因未安装 `rustfmt` 失败，尚未启动 Cloudflare Remote Dev。已由 commit `143549856d273cb7c097f2dcee984f20d3fd6773` 为该 Job 安装 rustfmt。Run [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用该 SHA；最近一次检查仍在 `build-and-test`，尚未开始 Remote Dev。Cloudflare CPU/内存/并发仍未测量，`WorkerKdfGate` 继续 fail closed。
+- **灾备边界：** Age/Wrangler local D1 备份恢复通过；不代表生产 Time Travel、远程恢复或真实 RPO/RTO。
 - **M5 状态：** 自动化、静态源码核对、人工演练分栏记录。四类任务分配自动化已通过；隔离环境逐角色人工 UAT 仍未执行，手册继续为验收草稿。
 - **当前无授权依赖的执行队列：**
   1. 按 `docs/M5-ISOLATED-UAT-MATRIX.md` 完成本地隔离人工演练，逐项记录执行人、复核人、精确 SHA、环境和结果；自动化不能代替人工执行。

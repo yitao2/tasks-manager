@@ -535,10 +535,11 @@
 - 仓储使用单条 `INSERT/UPDATE ... RETURNING id` 判断是否实际写入；代理列表 `is_active` 同步检查时间、撤销、双方账号、双方 Scope membership、Scope 状态和委派人直接权限。
 - Product Core #52134545218 与 Product Worker #52134545226 对 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均通过。以上为自动化证据，不代表 M5 人工 UAT 或生产验收。
 
-## 2026-12-28 生产 PBKDF2 候选 Worker Runtime 验收
+## 2026-12-28 生产 PBKDF2 候选 Worker Runtime 验收（本地/隔离子项已关闭）
 
-- [ ] 非默认 feature poc-kdf-tests 的 Worker Wasm build 实际通过。
-- [ ] local Wrangler Worker Runtime HTTP smoke 实际通过：随机 salt、版本化 hash 格式、正确/错误密码、未知账号 dummy KDF、损坏哈希 InvalidEncoding、一次性初始凭据 round-trip。
-- [ ] 默认生产 Worker 对 /__test/kdf-candidate 返回 404，证明隔离测试路由没有进入默认构建。
-- ca05ebd 的 Product Worker #52205233676 在 Rustfmt 前置步骤失败，上述 feature build/smoke 均未执行；Rustfmt 修复后必须在当前精确 main SHA 上重新运行 Product Worker。
-- 通过后只关闭本地候选适配器 Runtime correctness 子项；Workers Free 远程资源测量、生产算法审批和 BLK-004 真实凭据认证仍保持阻塞。
+- [x] 非默认 feature poc-kdf-tests 的 Worker Wasm build 实际通过。
+- [x] local Wrangler Worker Runtime HTTP smoke 实际通过：随机 salt、版本化 hash 格式、正确/错误密码、未知账号 dummy KDF、损坏哈希拒绝、一次性初始凭据 round-trip。
+- [x] 默认生产 Worker 对 /__test/kdf-candidate 返回 404，证明隔离测试路由没有进入默认构建。
+- Product Worker [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 对精确 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 完整 success；步骤 Check isolated KDF candidate HTTP test feature build、Test production PBKDF2 candidate through isolated Worker Web Crypto runtime 和正式 Worker Smoke test Topcoat SSR routes and assets with local Wrangler 均 success。后者在默认配置中验证 /__test/kdf-candidate 为 404。
+- 本节只关闭候选适配器的本地 Worker/Wasm 正确性子项，不表示真实 Workers Free CPU/内存/并发、生产 KDF 审批或 BLK-004 真实凭据认证通过。
+- Remote KDF Run [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 后续在远程 Job 的 cargo fmt 步骤失败（缺少 rustfmt），Remote Dev 尚未启动。修复提交 143549856d273cb7c097f2dcee984f20d3fd6773 已增加该组件；[Run #52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 正在重新执行本地前置检查，远程资源结果仍待本轮实际运行。
