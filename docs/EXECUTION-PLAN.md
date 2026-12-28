@@ -43,7 +43,7 @@
 - **代码提交：** `697cdfe5de16edd4624e425e89043f94403e2c31`。修复缺失数值字段的独立错误诊断；临时 Worker 名称现在包含 GitHub `GITHUB_RUN_ID` 与 `GITHUB_RUN_ATTEMPT`，Analytics 使用相同完整名称过滤，避免同一 workflow rerun 混合前次样本。
 - **失败清理 harness：** stub 进程 PID 改用 Bash `BASHPID` 记录；成功及 HTTP 503 失败路径均断言本地 Wrangler 进程已回收。此前 Linux `setsid` 最小实验验证了会话 leader 进程组按负 PGID 终止并 wait 的行为；仓库测试仍须 CI 验证。
 - **上轮失败：** Product Worker #805 [#52221366974](https://github.com/yitao2/tasks-manager/actions/runs/52221366974) 在 SHA `376e1c268dcbfbc46f9b9e20736c25446fb75e61` 的 Analytics validator 15 项中 11 通过、4 失败；失败仅为 4 条“缺失字段”测试的错误文案断言未同步新校验器，新增 12 条严格类型断言全部通过。该次运行不记为通过。
-- **Auth Benchmark CI：** #225 对旧 SHA `0fd662a` 仍在执行；#226 对 `376e1c2` 被更新提交取消；#227 对 `697cdfe` 排队。旧 SHA 结果不得替代当前提交验收。
+- **Auth Benchmark 历史状态校正：** #225 后已终态完成；#226 被新提交取消；#227 后对 `697cdfe` success（18/18）；最终由 Auth Benchmark POC #228 对 SHA `c0246dd` success（18/18）。这些旧 Run 不能替代当前 KDF Remote Dev 的实际 CPU/内存测量。
 - **下一步验收：** 本次文档同步同时更新 Product Worker trigger marker，令 Product Worker 在新 main SHA 上重跑完整文档、Rust/Wasm、Analytics validator、Bash stub、D1/Chromium 等检查。新旧 run 只按各自 `head_sha` 归档。
 - **远程门禁：** Run #126 之前后都未完成任何 Cloudflare KDF 远程性能测量；本次提交没有触发 Remote Dev。最终主线本地 CI 全绿后，仍须对准确最新 SHA 取得新的单次授权。`WorkerKdfGate` 保持 fail closed。
 
@@ -56,7 +56,7 @@
 ## 2026-12-28 早期并行推进记录（Run #126 后续脚本修复前）
 
 - **Remote KDF Run #126：** [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的本地构建和 benchmark Worker 构建均成功；`Run one-time remote development benchmark` 在 Bash 解析阶段因 heredoc 终止符缩进和 JS 模板字符串转义错误失败。Wrangler Remote Dev 未启动，没有远程 KDF 请求/Analytics；`deploy-phase0` skipped。
-- **脚本修复：** commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 将名称重写代码抽到 `poc/auth-benchmark/scripts/apply-benchmark-worker-name.mjs`，增加 3 个 Node 单测并接入 benchmark build step。本地镜像 Node 测试 3/3 通过；GitHub CI 待验证。新 SHA 不在 Run #126 的授权范围内，未获新授权前不启动 Remote Dev。
+- **脚本修复（后续已完成 CI 验收）：** commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 将名称重写代码抽到 `poc/auth-benchmark/scripts/apply-benchmark-worker-name.mjs`，最初增加 3 个 Node 单测；后续 Run Attempt 隔离和 stub/Analytics 严格校验由 Product Worker #807（54 success、1 cached install skipped、0 failure）与 Auth Benchmark POC #228（18/18）对 SHA `c0246dd` 验收通过。
 - **Product Core #611：** [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` success；新增严格 UTC `Z` 与 `YYYY-MM-DD` 日期格式负向测试已包含在 Python test discovery 中。
 - **产品 Worker #796：** [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 已完整 success（51/51）；不含后续 Node helper、Bash harness 与 Analytics validator 变更。
 
