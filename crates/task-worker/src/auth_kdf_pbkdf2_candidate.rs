@@ -9,7 +9,9 @@ use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
 use subtle::ConstantTimeEq;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
-use worker::send::{SendFuture, SendWrapper};
+use worker::send::SendFuture;
+#[cfg(feature = "poc-kdf-tests")]
+use worker::send::SendWrapper;
 
 use teamwork_identity_application::{
     account_creation::{CredentialIssueError, InitialCredential, InitialCredentialIssuer},
