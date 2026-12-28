@@ -44,7 +44,7 @@ if ! grep -Fq 'D1PasswordChangeRepository::new(cx)' "$worker_dir/src/password_ch
   echo "The isolated route must call the production D1PasswordChangeRepository." >&2
   exit 1
 fi
-if ! grep -Fq 'db.batch(vec![update, audit, revoke_sessions])' "$worker_dir/src/password_change_repository.rs"; then
+if ! grep -Fq '.batch(vec![update, audit, revoke_sessions])' "$worker_dir/src/password_change_repository.rs"; then
   echo "The production password-change repository must keep update, audit and Session revoke in one D1 batch." >&2
   exit 1
 fi
