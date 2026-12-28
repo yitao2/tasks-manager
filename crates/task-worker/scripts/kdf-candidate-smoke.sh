@@ -75,11 +75,14 @@ const baseUrl = process.argv[2];
   const response = await fetch(new URL("/__test/kdf-candidate", baseUrl), {
     headers: { Accept: "application/json" },
   });
-  assert.equal(response.status, 200, "KDF candidate Worker smoke must return HTTP 200");
+  const raw = await response.text();
+  assert.equal(
+    response.status,
+    200,
+    `KDF candidate Worker smoke must return HTTP 200; received ${response.status}: ${raw.slice(0, 4_000)}`,
+  );
   assert.equal(response.headers.get("set-cookie"), null,
     "KDF candidate smoke must not issue a Session Cookie");
-
-  const raw = await response.text();
   assert.doesNotMatch(raw, /synthetic-kdf-round-trip-password-v1|\$teamwork\$pbkdf2/,
     "KDF candidate smoke must not expose synthetic plaintext or stored hashes");
   const body = JSON.parse(raw);
