@@ -77,6 +77,9 @@ jobs:
       - name: Test isolated KDF benchmark Worker name helper
         working-directory: poc/auth-benchmark
         run: node --test scripts/apply-benchmark-worker-name.test.mjs
+      - name: Test Cloudflare Analytics benchmark result validator
+        working-directory: poc/auth-benchmark
+        run: node --test scripts/test-validate-cloudflare-analytics.mjs
       - name: Validate KDF remote benchmark shell and request harness
         working-directory: poc/auth-benchmark
         run: |

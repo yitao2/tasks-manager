@@ -8,7 +8,8 @@
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "test:pbkdf2": "node scripts/test-pbkdf2.mjs",
-    "test:worker-name": "node --test scripts/apply-benchmark-worker-name.test.mjs"
+    "test:worker-name": "node --test scripts/apply-benchmark-worker-name.test.mjs",
+    "test:analytics": "node --test scripts/test-validate-cloudflare-analytics.mjs"
   },
   "devDependencies": {
     "wrangler": "4.142.0"
