@@ -41,7 +41,7 @@
 - 新增组织资源生命周期 Chromium 旅程断言通过：管理员创建 Team 并指定初始经理；团队经理编辑授权 Team 与 Project；团队经理不能创建/归档 Team；团队经理创建、编辑、归档、筛选和恢复授权 Project；归档 Project 目录跨 Team Scope 隔离；Team 归档级联子 Project；Team 恢复必须指定新经理且不恢复子 Project；团队经理可恢复授权 Team 内 Project；Project 恢复不复活旧成员或 Scope 角色。
 - 同轮通过 Rustfmt、Worker Wasm build/Clippy、原生 Worker adapter tests、Rust/npm 依赖审计、Age + Wrangler local D1 备份恢复、Topcoat Worker artifact、SSR/Chromium、账号/Session/组织 D1 专项、fresh migrations 和 ledger。文档静态校验亦通过。
 - 该证据只关闭本地隔离 D1/合成身份下的组织资源生命周期自动化验收，不代表远程 D1、生产部署或员工 UAT。
-- 当前仍需推进：M5 管理员/员工/事故手册逐项可复现性审查；真实 Worker HTTP Session 签发失败 Cookie 清理故障注入（不得绕过 KDF Gate）；真实业务样本人工复算（需获批匿名样本及第二复核人）。生产 KDF/真实认证、远程 D1、生产灾备、部署和 UAT 仍受独立授权门禁限制。
+- 当前仍需推进：M5 管理员/员工/事故手册已完成一轮源码/文档静态交叉审查，发现的委派人/代理人撤销术语歧义已修正；22 项本地/隔离人工演练仍未执行，不能视为 UAT 通过。Session 签发失败后的 Cookie 清理故障注入已由 Product Worker #52032040106 关闭，并由 #52211357713 在最新 Worker 全量 CI 再次通过；该测试只覆盖 D1 Session INSERT 与 session.created 审计 INSERT 失败，不代表真实登录成功。真实业务样本双人复算仍需获批匿名样本及第二复核人。生产 KDF/真实认证、远程 D1、生产灾备、部署和 UAT 仍受独立授权门禁限制。
 
 ## 1. 产品目标与交付边界
 

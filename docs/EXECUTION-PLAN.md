@@ -15,6 +15,12 @@
 - **KDF 候选本地正确性：** Product Worker #52211357713 对 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 通过非默认 feature Wasm build、本地 Runtime smoke 与默认路由 404 检查；远程测量另由 Run #52215952173 继续，二者证据不可混为一谈。
 - **当前远程 Run：** [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用 SHA 143549856d273cb7c097f2dcee984f20d3fd6773。最近检查仍在 build-and-test，尚未启动 Remote Dev；Run #52214020335 的失败根因为远程 Job 漏装 rustfmt，已在该 SHA 修复。
 
+## 2026-12-28 Session Cookie 失败清理子项复验
+
+- `crates/task-worker/scripts/session-cookie-failure-smoke.sh` 已复核：只在非默认 `poc-session-tests` feature 下启动 local Wrangler Worker，直接调用生产 `start_and_persist_session()`；分别通过 local D1 trigger 注入 Session INSERT 和 `session.created` audit INSERT 失败。两种情况断言 HTTP 503、无 Session 行、无 Session 创建审计行、Set-Cookie 不含未持久化 Token。
+- Product Worker #52032040106 已关闭该故障注入子项；Product Worker [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 在 SHA `b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3` 再次通过该步骤，默认 Worker 的 feature 测试路由仍由 SSR smoke 检查为 404。
+- **关闭范围严格限定为失败签发后的 Cookie 清理与 D1 原子回滚。** 正常密码验证、真实登录成功、真实初始凭据/Session 签发和真实改密仍受 `WorkerKdfGate` 阻断；不得将该隔离测试解释为 BLK-004 关闭。
+
 ## 并行执行批次（2026-12-27）
 
 以下工作相互独立，可并行推进；不得把等待授权的远程/生产工作混入本地执行：
