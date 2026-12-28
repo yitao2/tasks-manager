@@ -2,10 +2,10 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前权威路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。A/B/C/D 本地工作线并行；KDF 与生产发布事项依授权门禁串行。
-- 当前 main HEAD 为 `c52318b3d84eb9487febd109356316fca217a1aa`。#827 在管理员浏览器测试复用已撤销 Session 失败，已提交 `3b6bd1c` 修复；#828 在 Worker Rustfmt 失败，已按 CI diff 在 `c52318b` 修复。
-- #828 的 Core 对应 run #622 曾在旧 SHA `241bf8b` 上执行，不能替代最新双轨验收。下一轮必须在最新同一 SHA 上执行 Worker + Core。
-- 22 项本地/隔离人工 M5 未执行；远程 KDF、远程 D1、生产灾备、正式部署/入口和真实员工试用各自独立授权，不因本轮“严格执行”表述而自动获准。
+- 当前权威路线及并行工作分配见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。A（认证非 KDF）、B（组织/RBAC）、C（统计/数据）、D（M5/交付资料）并行推进；KDF 远程实测和生产发布动作按依赖与单独授权串行。
+- 当前 main HEAD：058be8bb4cdcc4026719194091e6e403414f23dd。Worker #829 对前一 SHA 295fe2d 的唯一失败是正式 Worker Clippy 将 feature-only 的 SendWrapper 无条件导入判定为 unused；提交 058be8b 已将其改为 poc-kdf-tests 条件导入。
+- Core #623 对 SHA 295fe2d 全部检查通过；cargo-audit 安装步骤因缓存跳过但审计本身成功。由于 SHA 早于 058be8b，仍需对当前 HEAD 补一次 Core/Worker 同 SHA 复验。
+- 真实认证成功旅程继续受 WorkerKdfGate fail closed 约束；22 项本地/隔离人工 M5 尚未执行。远程 KDF、远程 D1、生产灾备、正式部署/访问入口和真实员工试用各自需要独立授权。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 

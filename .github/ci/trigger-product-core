@@ -228,3 +228,6 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 
 
 2026-12-28 re-run Product Core on the final synchronized main SHA after KDF Web Crypto/CSPRNG failure-injection formatting and acceptance-ledger reconciliation
+
+
+2026-12-28 rerun Product Core on the same exact main SHA as Worker after feature-gating SendWrapper and synchronizing #829 Clippy failure evidence across acceptance ledgers

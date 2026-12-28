@@ -2,11 +2,11 @@
 
 ## 2026-12-28 当前认证验收状态（覆盖旧快照）
 
-- 管理员重置 Chromium 回归：#827 Run 52252466213 在管理员页导航处失败；根因是复用了已经登出的 `smoke-admin.token`，提交 `3b6bd1c` 已改用独立 `browser_admin_token`。
-- KDF Worker Web Crypto fault-injection：#828 Run 52253661613 在 Rustfmt 步骤失败，原因只涉及 `auth_kdf_pbkdf2_candidate.rs` 和 `kdf_test_api.rs` 格式；提交 `c52318b` 已按 CI 原始 diff 修正。相关 `getRandomValues/importKey/deriveBits` 的语义测试尚未运行，必须在最新 Worker CI 真正通过后关闭。
-- #828 后续 Session Cookie Batch、Password Change Batch、KDF candidate Worker Runtime、账号/组织/统计 SQL 和 fresh migration ledger 均 skipped，保持待测。
-- 当前 KDF Gate 仍按设计 503 fail closed；真实密码登录/Session 成功签发/首次改密/主动改密/管理员重置/初始凭据成功路径仍不能标记完成。
-- 最近完整双轨通过是 Core #621 + Worker #826 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542`；当前 `c52318b` 需要新双轨验收。
+- 管理员重置 Chromium：Worker #827 因复用已经登出的管理员 Session 失败，已由 3b6bd1c 改为独立 browser_admin_token。
+- KDF Web Crypto fault-injection Rustfmt：Worker #828 在 Step 5 失败，已由 c52318b 按日志修复。
+- KDF formal Worker Clippy：Worker #829 在 Step 10 失败，原因是正式构建无条件导入仅用于隔离 feature 的 SendWrapper；058be8b 已加 #[cfg(feature = poc-kdf-tests)] 条件导入。该次 Worker 未执行 native tests 与后续 Session/改密 Batch、KDF Runtime、账号/组织/统计 SQL、migrations；当前必须完整复验。
+- Core #623 对 SHA 295fe2d 的 Workspace tests、Clippy、审计、统计容量和 migrations 均通过；当前 main 058be8b 尚无对应 Worker/Core 同 SHA 结果。
+- 真实 KDF CPU/内存/并发远程资源测量与算法批准仍待用户针对精确 SHA 单次授权；生产登录/真实 Session 签发/首次改密/主动改密/密码重置/初始凭据成功路径继续受 WorkerKdfGate 保护。
 
 ## 2026-12-28 最新认证验收状态（覆盖下方较早快照）
 

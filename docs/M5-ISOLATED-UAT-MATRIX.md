@@ -2,10 +2,9 @@
 
 ## 2026-12-28 当前自动化与人工状态（人工状态不变）
 
-- Worker #827 的管理员重置浏览器失败已由 `3b6bd1c` 修复：测试现在使用未被先前 logout smoke 撤销的管理员 Session。
-- Worker #828 的 KDF Web Crypto fault-injection Rustfmt 失败已由 `c52318b` 修复；其运行未到达 SSR/Chromium、D1 Batch、KDF Runtime、组织及 migrations 步骤，必须在新 SHA 重跑。
-- 最近完整双轨通过仍是 Core #621 + Worker #826（SHA `d21daac2159562fef3adf7f0a5ef9c075530c542`）；当前主线新增用例尚未完成验收。
-- **22 项本地/隔离人工 M5 仍未开始**；只有实际操作者完成页面/API 操作并记录后才能标记通过。3 项真实员工、真实业务样本、生产灾备用例继续授权阻塞。
+- 管理员重置 Chromium Session 夹具由 3b6bd1c 修复；KDF 故障注入 Rustfmt 由 c52318b 修复；KDF 正式构建 Clippy unused import 由 058be8b 修复。#827/#828/#829 均未完成其后续全量步骤，当前 main 仍需完整 Worker/Core 双轨验证。
+- 最近的 Core #623 仅对 295fe2d 通过，当前 058be8b 尚无同 SHA 完整验收。
+- **22 项本地/隔离人工 M5 仍未开始**；必须由操作者实际完成产品页面/API 操作并记录，CI/Playwright/SQL fixture 不可替代。3 项真实员工、匿名业务样本、生产灾备用例继续独立授权阻塞。
 
 ## 1. 执行边界
 

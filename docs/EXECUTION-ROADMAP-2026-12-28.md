@@ -15,16 +15,15 @@
 - 取消的 run 不算成功或失败；旧 SHA 结果不可替代最新 main 验收。
 - KDF 远程实测、生产 D1、正式部署、访问入口、生产灾备和真实员工试用分别需要独立授权；未经授权不执行。
 
-## 2. 当前 main 与最近双轨失败（以本节为准）
+## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 当前 main HEAD：`c52318b3d84eb9487febd109356316fca217a1aa`。当前 HEAD 已包含：交付路线与专项台账同步（`c3ffb7c`）、KDF Web Crypto/CSPRNG 异常注入与 KDF/交付文档更新（`348ea55`、`9be70df`）、管理员浏览器 Session 夹具修复（`3b6bd1c`）、KDF 代码 Rustfmt 修复（`c52318b`）。
-- 上一轮完整双轨通过仍是 Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) + Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794)，SHA `d21daac2159562fef3adf7f0a5ef9c075530c542`；Core 17/17、Worker 56 实际步骤 success，1 个 cargo-audit install cache-hit skipped。
-- Worker #827 [Run 52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213) 在旧 SHA `f14e8d6` 的 Step 32 失败。原始日志定位到 `auth-navigation-smoke.mjs:206`：管理员重置浏览器页导航超时。根因是 `ui-smoke.sh` 先登出了 `smoke-admin.token`，后续又复用该 Token；已在 `3b6bd1c` 改为独立 `browser_admin_token`。
-- Product Core #622 [Run 52253661646](https://github.com/yitao2/tasks-manager/actions/runs/52253661646) 针对 `241bf8b` 仍在执行统计容量基准；其结果不能代表 `c52318b`。若最终 success，也只作为该 SHA 的 Core 历史证据。
-- Product Worker #828 [Run 52253661613](https://github.com/yitao2/tasks-manager/actions/runs/52253661613) 针对 SHA `241bf8b` 在 Step 5 `Check formatting` failure，后续步骤 6–53 全部 skipped。原始 Rustfmt diff 指向 `auth_kdf_pbkdf2_candidate.rs` 一处链式调用，以及 `kdf_test_api.rs` 的 import 顺序、两处 async 调用换行和两处 `Reflect::set` 参数换行；均属格式差异，不是语义测试失败。
-- 修复提交 `c52318b3d84eb9487febd109356316fca217a1aa` 已按 CI 精确 diff 格式化上述两文件。下一步对同步文档/trigger marker 后的准确 SHA 并行重跑 Core/Worker；Worker 必须实际跑过全部后续 49 项。
-- 本轮待重验重点：KDF `getRandomValues/importKey/deriveBits` 故障注入、管理员重置 fail-closed Chromium、Session Cookie Batch、改密 Batch 原子回滚、KDF 候选 Worker Runtime、组织/账号/统计 SQL 与 migrations/ledger。
-- M5 22 项隔离人工旅程仍未开始；3 项真实员工/真实匿名业务样本/生产灾备分别授权。自动化通过不等于人工验收。
+- 当前 main HEAD：058be8bb4cdcc4026719194091e6e403414f23dd。
+- Product Core #623 [Run 52254101640](https://github.com/yitao2/tasks-manager/actions/runs/52254101640) 对 SHA 295fe2d8096d6baa7cc1de868326dc535ecea8db 终态 success：Rustfmt、Workspace tests、Clippy、Rust audit、任务 D1 事务、统计容量基准、Identity/Session schema、组织/RBAC/Audit migrations 全部通过；cargo-audit 安装步骤因缓存命中 skipped，但审计主体实际执行并通过。
+- Product Worker #829 [Run 52254101648](https://github.com/yitao2/tasks-manager/actions/runs/52254101648) 对同一 SHA 295fe2d 失败于 Step 10 Run formal Worker Wasm Clippy。Step 5 Rustfmt 和正式/隔离 Wasm build（步骤 6–9）均通过。原始日志定位唯一错误为 auth_kdf_pbkdf2_candidate.rs:12 无条件导入 SendWrapper，正式构建未使用且 -D warnings 将其视为错误；Worker native tests 与后续步骤 11–53 因此 skipped。
+- 修复提交 058be8bb4cdcc4026719194091e6e403414f23dd 将 SendWrapper 改为 #[cfg(feature = poc-kdf-tests)] 条件导入，正式构建仍只导入 SendFuture；未添加 lint allow，也未改变 KDF 参数或运行路径。
+- 下一轮必须在当前 main 的单一准确 SHA 上并行运行 Worker/Core。Worker 需完整执行 Clippy、native tests、依赖审计、KDF fault-injection harness、npm audit、Age/Wrangler 备份恢复、管理员重置 Chromium、Session/改密 Batch rollback、KDF candidate Runtime、组织/账号/统计 SQL、fresh migrations/ledger。
+- #827 的管理员 Session fixture 失败由 3b6bd1c 修复；#828 Rustfmt 差异由 c52318b 修复；#829 的 Clippy unused import 由 058be8b 修复。三者均已精确定位，最新 Worker 仍需复验完整闭环。
+- M5 22 项本地/隔离人工旅程仍未开始；3 项真实员工/真实匿名业务样本/生产灾备分别授权。自动化通过不等于人工验收。
 
 ## 3. 并行工作包
 
