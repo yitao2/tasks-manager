@@ -2,7 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 双轨完整成功：Worker 56 个实际步骤、Core 16 项实际检查均 0 failure；每条仅一个缓存命中的 cargo-audit 安装步骤 skipped，审计主体均通过。Worker 同时验证了 opt-in 本地 headed Chromium helper 的 Node 语法和默认自动化流程不受影响。人工桌面运行命令与退出清理说明见 [M5 隔离验收矩阵](M5-ISOLATED-UAT-MATRIX.md)。当前进入 B2：22 项本地/隔离人工 M5 仍待操作者逐项执行；真实员工、Remote KDF、生产 D1/DR、正式部署/入口继续分别授权，`WorkerKdfGate` 保持 fail closed。
+Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 双轨完整成功：Worker 56 个实际步骤、Core 16 项实际检查均 0 failure；每条仅一个缓存命中的 cargo-audit 安装步骤 skipped，审计主体均通过。Worker 同时验证了 opt-in 本地 headed Chromium helper 的 Node 语法和默认自动化流程不受影响。人工桌面运行命令与退出清理说明见 [M5 隔离验收矩阵](M5-ISOLATED-UAT-MATRIX.md)。当前进入 B2：22 项本地/隔离人工 M5 仍待操作者逐项执行。2026-12-29 已完成 B 部分认证源码静态审查，未发现需立即修复的授权/事务缺陷；Remote KDF 资源测量、算法批准和真实认证成功路径仍需单独授权/验收，`WorkerKdfGate` 保持 fail closed。真实员工、生产 D1/DR、正式部署/入口继续分别授权。
 
 ## 2026-12-28 最新已验收基线（当前代码自动化主线已关闭）
 
@@ -701,3 +701,10 @@ Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/ac
 - 只有 Product Worker 精确 SHA 通过、远程工作流可执行条件复核后，用户才需要创建 Cloudflare API Token 并写入 GitHub Actions Secrets，然后单次手动启动 Remote Dev；confirm_remote_test=true、confirm_deploy=false。
 - 不使用 TinyFish、不购买付费计划；若 Cloudflare Free 下候选都不满足安全基线，不降低 KDF 参数，继续 fail closed 并评估免费身份提供方/认证替代架构。
 - 后续独立门禁：M5 隔离环境人工角色验收；公司批准的匿名业务样本与第二复核人；生产 D1 Time Travel/外部加密备份介质/恢复演练；远程 D1、生产部署和访问开放的逐项授权。
+
+## 2026-12-29 B 部分认证与 KDF 审查
+
+- 已审查登录限流与账号枚举防护、Session 签发与 Cookie 失败清理、首次/主动改密、管理员密码重置、D1 原子 Batch、auth_version 并发约束、生产 KDF Gate 与 PBKDF2 候选。
+- 静态审查未发现需立即修复的认证授权或事务缺陷；已将审查范围、结论和未关闭门禁同步至认证验收清单与 KDF Runbook。
+- 下一步串行关键路径：准确 SHA 单次授权 → Remote Dev 资源测量 → 算法/参数安全评审 → 生产适配器接入 → 真实 Worker Runtime 认证 E2E。任何一步未通过，WorkerKdfGate 不得解除。
+- 本轮未运行 Remote Dev、未触达远程 D1/生产环境，未使用真实员工凭据。

@@ -8,13 +8,13 @@
 | BLK-CI-CORE-640 | 已通过 | Core #640 对 SHA `8edfcc8` 的 16 项实际检查 success、0 failure；仅 cargo-audit 安装因缓存命中 skipped，审计主体通过。 | 无 |
 | BLK-M5-HARNESS | 已关闭（CI/默认路径） | Worker #848 已验证新增脚本 Node 语法、默认 UI smoke 路径、Chromium 安装及完整 Worker 检查；headed 模式具备 localhost/CI/TTY 安全保护，尚待操作者首次桌面启动。 | 无；首次桌面运行由操作者完成并反馈启动结果。 |
 | BLK-M5-22 | 待人工执行 | 22 项本地/隔离人工旅程仍无操作者完成记录；新入口 `M5_MANUAL_UAT_MODE=1` 已提供本地 headed Chromium 与临时 D1/Session fixture。 | 操作者在 Ubuntu 桌面运行 M5 指令，逐项记录角色、环境、SHA、操作、预期/实际和脱敏证据。 |
-| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本；旧 SHA 授权失效。 | 用户对精确 SHA 单独授权并完成资源/算法安全评审。 |
+| BLK-AUTH-STATIC-REVIEW | 已关闭（源码审查） | 2026-12-29 对 LoginService、Session 签发/撤销、改密/重置 D1 Batch、WorkerKdfGate 与 PBKDF2 候选完成静态审查；未发现需立即修复的授权或事务缺陷。此项不代表生产 KDF/真实登录验收。 | 无；生产 KDF 仍由 BLK-KDF-REMOTE 阻塞。 |\n| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本；旧 SHA 授权失效。 | 用户对精确 SHA 单独授权并完成资源/算法安全评审。 |
 | BLK-REAL-PILOT | 独立授权阻塞 | 真实员工试用不得以合成 Session 或未批准 KDF 替代。 | 生产认证、KDF、部署、入口和安全门禁通过后单独授权。 |
 | BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照与回滚未执行。 | 对目标和操作分别授权。 |
 | BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、恢复与 RPO/RTO 未演练。 | 定义目标并单独授权。 |
 | BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未开放。 | 对精确 SHA 部署与入口分别授权。 |
 
-B1 本地/隔离自动化已收口；当前唯一可由本地操作者继续推进的工作是 B2 的 22 项人工 M5。生产和远程动作继续按各自授权边界管理。失败 run 的 skipped 步骤不计通过。
+B1 本地/隔离自动化与本轮认证源码静态审查已完成；B2 的 22 项人工 M5 仍待操作者执行。Remote KDF 真实资源测量仍需针对准确 main SHA 单独授权；生产和远程动作继续按各自授权边界管理。失败 run 的 skipped 步骤不计通过。
 
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
@@ -1306,3 +1306,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 
 - `.github/workflows/teamwork-poc.yml` 改用 Cloudflare Workers GraphQL `quantiles.memoryUsageBytesP999`，移除非必要的单独 Wasm memory 字段依赖。Cloudflare 128 MB isolate 限制包括 JavaScript heap 与 WebAssembly allocations。
 - 当前工作流仍未经实际 Remote Dev 验证；如果 Analytics schema /权限/采样行为与预期不同，测试应失败关闭，不扩大权限或降低 KDF 参数。
+
+
+## 2026-12-29 B 部分认证审查状态
+
+- 已完成正式认证代码的静态审查，范围与结论见 `docs/AUTH-KDF-WORKERS-RUNBOOK.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
+- 没有发现可在不改变安全策略的前提下需要立即修复的代码缺陷；不为制造代码变更而修改已通过实现。
+- 真正的外部阻塞仍是 BLK-KDF-REMOTE：Remote Dev 尚无任何有效 Cloudflare CPU/内存/并发样本，必须对最新准确 SHA 单独授权。未取得授权前不执行远程操作，WorkerKdfGate 保持 fail closed。

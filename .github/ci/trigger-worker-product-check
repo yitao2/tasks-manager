@@ -152,3 +152,6 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 rerun full Worker after wrapping non-Send worker::Delay in worker::send::SendFuture; require isolated password-change feature build and concurrent D1 smoke plus all downstream checks
 
 2026-12-28 rerun full Worker after adding opt-in M5_MANUAL_UAT_MODE local headed Chromium harness; verify Node syntax and default ui-smoke CI path without enabling manual mode
+
+
+2026-12-29 B authentication/KDF source review docs and acceptance ledger synchronization; rerun current-main Worker checks

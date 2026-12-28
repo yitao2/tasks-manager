@@ -267,3 +267,6 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-28 rerun Product Core on the exact same main SHA after wrapping the Worker Delay future with the existing SendFuture adapter
 
 2026-12-28 rerun Product Core on the exact same main SHA as Worker after adding opt-in local-only M5 manual headed Chromium harness and execution matrix instructions
+
+
+2026-12-29 B authentication/KDF source review docs and acceptance ledger synchronization; rerun current-main Core checks

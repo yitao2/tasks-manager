@@ -584,3 +584,9 @@
 - Product Worker [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 对精确 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 完整 success；步骤 Check isolated KDF candidate HTTP test feature build、Test production PBKDF2 candidate through isolated Worker Web Crypto runtime 和正式 Worker Smoke test Topcoat SSR routes and assets with local Wrangler 均 success。后者在默认配置中验证 /__test/kdf-candidate 为 404。
 - 本节只关闭候选适配器的本地 Worker/Wasm 正确性子项，不表示真实 Workers Free CPU/内存/并发、生产 KDF 审批或 BLK-004 真实凭据认证通过。
 - Remote KDF Run [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 后续在远程 Job 的 cargo fmt 步骤失败（缺少 rustfmt），Remote Dev 尚未启动。修复提交 143549856d273cb7c097f2dcee984f20d3fd6773 已增加该组件；[Run #52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 正在重新执行本地前置检查，远程资源结果仍待本轮实际运行。
+## 2026-12-29 B 部分源码审查
+
+- 审查代码基线：`8edfcc8d12e65ba58fb720c417549e6e7cab593e`；审查范围包括 LoginService、PasswordChangeService、PasswordResetService、D1LoginRepository、D1 Session issuer/repository、D1PasswordChangeRepository、D1PasswordResetRepository、WorkerKdfGate、WorkerPbkdf2Candidate 与相关 SQL。
+- 已核对可信来源 IP、HMAC 双维度限流、未知账号 dummy KDF、Session 签发失败 Cookie 清理、auth_version 并发守卫、改密/重置 D1 Batch、审计与旧 Session 撤销、PBKDF2 固定参数/随机 Salt/严格编码/constant-time 比较和 Runtime 错误映射。
+- 静态审查未发现需立即修复的认证授权或事务缺陷；此结论不关闭生产 KDF/真实认证待测项。
+- 待补项仍为 Remote Dev 真实资源测量与算法审批，以及批准后的真实 Worker Runtime 成功路径 E2E；WorkerKdfGate 保持 fail closed。

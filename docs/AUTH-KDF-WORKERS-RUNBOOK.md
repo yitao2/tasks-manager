@@ -193,3 +193,30 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 
 **结论边界：** 工作流杀掉 Wrangler 进程并验证本地进程退出，只能证明 Runner 端会话/代理停止；不能单凭此项声称 Cloudflare 端 Preview session 已删除，也不能反过来断言它会永久残留。每次真实 Remote Dev 运行终态后，必须在 Cloudflare Dashboard → Workers & Pages 对照本次唯一名称 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-argon2id` 与 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-pbkdf2-webcrypto` 做一次存在性核查。若列表中确实出现这两个精确命名的临时 Worker，只删除本次 Run 的对应项并记录结果；不得用模糊匹配删除其他 Worker。若列表中未显示，记录“Dashboard 未发现对应命名资源”，不要将其包装为平台删除 API 的直接证据。
 
+
+
+## 2026-12-29 B 部分：认证与 KDF 源码审查（代码基线 8edfcc8）
+
+本轮对以下正式实现进行静态安全审查：LoginService、PasswordChangeService、PasswordResetService、D1LoginRepository、D1 Session issuer/repository、D1PasswordChangeRepository、D1PasswordResetRepository、WorkerKdfGate、WorkerPbkdf2Candidate 与相关 D1 SQL。
+
+### 已确认的安全约束
+
+- 登录来源只接受 Cloudflare 注入的 CF-Connecting-IP；不信任 X-Forwarded-For。来源与规范化账号使用独立维度 HMAC-SHA-256 摘要限流，限流存储或 Secret 不可用时 fail closed。
+- 未知/禁用/归档账号走 dummy KDF；损坏的已存哈希触发 dummy 工作后按认证失败处理。KDF Runtime 不可用时不签发 Session。
+- Session 使用高熵 Token，D1 持久化和 session.created 审计成功后才保留 Cookie；持久化失败清理新 Cookie。签发 SQL 校验账号仍 active/pending 且 auth_version 未变化。
+- 改密要求已认证 ChangePassword Session；D1 guarded update 再次验证该 Session、账号状态和 auth_version。密码更新、审计和全部旧 Session 撤销位于同一 Batch；并发旧版本竞争已由 Worker #847 的 1×200 / 1×409 HTTP 测试验收。
+- 管理员重置在读取阶段校验 system_admin 权限，写入 SQL 再校验操作者权限、目标状态及 auth_version；密码更新、审计和旧 Session 撤销原子执行。一次性明文只在本次成功响应返回。
+- PBKDF2 候选固定为 HMAC-SHA256 / 600,000 iterations / 16-byte random salt / 32-byte output；哈希格式严格解析，比较使用 constant-time，未知账号使用固定 dummy 派生。Web Crypto/CSPRNG 故障映射为 Unavailable。
+- 正式 Worker 仍注入 WorkerKdfGate；候选适配器不接入正式路由。不得把本地候选 Runtime 通过解释为生产算法批准。
+
+### 审查结论与未关闭项
+
+本轮静态审查未发现需要立即修改的认证授权或 D1 事务缺陷；这不是对 Cloudflare 生产运行时的证明，也不代表真实密码登录成功路径已验收。
+
+仍未关闭：
+1. Remote Dev 对 Argon2id 与 PBKDF2 的真实 Workers Free CPU、memoryUsageBytesP999、并发 1/2/5/10、P95、失败率及 Error 1102 实测。
+2. 算法与参数安全评审；指标缺失、样本不可关联、CPU P95 超过 7 ms、最大 CPU 超过 10 ms、内存超过 128 MiB 或出现 exceededCpu/exceededMemory/1102 均判不通过。
+3. 获批后生产 KDF 接入，以及真实 Worker Runtime 的管理员 Bootstrap、登录、Session 签发、首次/主动改密、管理员重置成功路径与故障回滚 E2E。
+4. WorkerKdfGate 在上述条件全部通过前保持 fail closed。
+
+本轮未运行 Remote Dev、未调用 Cloudflare API、未迁移远程 D1、未部署 Worker，也未使用真实密码或员工数据。Remote KDF 仍需用户针对届时准确 main SHA 单独授权；旧 SHA 授权不可复用。
