@@ -67,3 +67,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 fix Run Attempt-aware Worker-name test fixtures and rerun Product Worker CI
 2026-12-28 final docs baseline after Product Worker #807 and Auth Benchmark POC #228 success
 2026-12-28 KDF Run #126 root-cause follow-up, Run Attempt naming and authorization status documentation
+
+2026-12-28 rerun Product Worker after main M5 UAT and execution-plan calibration b457dd24318761efa020d52dc9a9104ab61c54d0
