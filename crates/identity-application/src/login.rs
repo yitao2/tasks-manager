@@ -356,9 +356,7 @@ where
     async fn verify_dummy_password(&self) -> Result<(), LoginError> {
         match self.password_verifier.verify_password(&[], None).await {
             Ok(_) => Ok(()),
-            Err(PasswordVerificationError::InvalidEncoding) => {
-                Err(LoginError::StorageUnavailable)
-            }
+            Err(PasswordVerificationError::InvalidEncoding) => Err(LoginError::StorageUnavailable),
             Err(PasswordVerificationError::Unavailable) => Err(LoginError::KdfUnavailable),
         }
     }
