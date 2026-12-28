@@ -17,6 +17,7 @@ on:
       - "crates/task-worker/package.json"
       - "crates/task-worker/wrangler.jsonc"
       - "crates/task-worker/migrations/**"
+      - "poc/auth-benchmark/**"
       - ".github/workflows/worker-product-check.yml"
   workflow_dispatch:
 
@@ -73,6 +74,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24.15.0"
+      - name: Test isolated KDF benchmark Worker name helper
+        working-directory: ../../poc/auth-benchmark
+        run: node --test scripts/apply-benchmark-worker-name.test.mjs
       - name: Verify pinned npm package manager
         run: |
           npm_version="$(npx --yes npm@12.1.0 --version)"
