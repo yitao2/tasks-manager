@@ -2318,6 +2318,7 @@ assert.equal(body.ok, true);
 assert.deepEqual(body.projects.map((project) => project.id), [910000204], "team manager may only see archived projects in the owned active team");
 NODE
 node --check "$(dirname "$0")/browser-logout-smoke.mjs"
+node --check "$(dirname "$0")/auth-navigation-smoke.mjs"
 node --check "$(dirname "$0")/task-collaboration-ui-smoke.mjs"
 node --check "$(dirname "$0")/task-lifecycle-browser-smoke.mjs"
 node --check "$(dirname "$0")/session-load-smoke.mjs"
@@ -2358,6 +2359,7 @@ browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$(cat "$state_dir/smoke-empty-scope.token")"
 kdf_gate_browser_username="smoke-kdf-gate-browser"
 node "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$kdf_gate_browser_username"
+node "$(dirname "$0")/auth-navigation-smoke.mjs" "$browser_base_url" "$(cat "$state_dir/smoke-pending.token")" "$browser_member_token"
 kdf_gate_browser_account_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT COUNT(*) AS count FROM users WHERE username = '$kdf_gate_browser_username'" --json | \
   node -e '
@@ -2762,8 +2764,5 @@ assert_rate_limit_snapshot_unchanged "$state_dir/rate-limit-before-reservation-f
 capture_d1_analytics_meta
 stop_wrangler
 python3 "$(dirname "$0")/summarize-d1-analytics-meta.py" "$analytics_meta_file"
-
-# Restore the normal Secret configuration before the pending-Session assertions below.
-start_local_worker_with_env "$auth_smoke_env_file" "restore normal authentication configuration after rate-limit tests"
 
 echo "Topcoat SSR, HMAC, trusted-source, login rate-limit D1 Batch failure injection, account creation/reset/change KDF fail-closed, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
