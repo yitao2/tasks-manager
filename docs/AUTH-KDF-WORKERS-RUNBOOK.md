@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：Auth Benchmark POC #227（SHA `697cdfe`）完整成功 18/18；Product Worker #806 在独立 Worker-name helper 测试的两条旧格式 fixture 断言失败，原因已定位并修正，等待新 SHA 双轨 CI。Remote KDF Run #126 未启动 Wrangler Remote Dev；无 Cloudflare 性能数据。生产 KDF 与真实凭据操作继续 fail closed。
+> 状态：Product Worker #807 对代码 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整 success（54 成功、1 个 cargo-audit 安装步骤 skipped、0 failure）；Auth Benchmark POC #228 同 SHA success（18/18）。Analytics 严格类型校验、Run Attempt Worker 名称、BASHPID 进程清理与 HTTP 503 stub 均已本地 CI 验收。Remote KDF Run #126 未启动 Wrangler Remote Dev、无远程性能数据；新 SHA 仍需用户单次授权，生产 KDF/真实凭据保持 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件

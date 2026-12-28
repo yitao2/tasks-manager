@@ -1,9 +1,19 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-28
-> 最新 Core 自动化基线：Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 完整 success（16/16），当前样本 CSV validator 11 项测试通过。最新完整 Worker 基线：Product Worker #802 [#52219247738](https://github.com/yitao2/tasks-manager/actions/runs/52219247738) 对 KDF 代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 完整 success（54/54）；Auth Benchmark POC #224 [#52219247662](https://github.com/yitao2/tasks-manager/actions/runs/52219247662) 同 SHA 完整 success（18/18）。真实登录、改密、重置和初始凭据仍受 KDF 门禁阻断，人工验收未开始。
-> 主线：`main`；产品运行时代码基线仍为 `ea13507`。Worker 测试脚本基线为 `73da8c6`；文档-only 提交不自动视为产品代码重新验收。
+> 最新 Core 自动化基线：Product Core #612 [#52220847534](https://github.com/yitao2/tasks-manager/actions/runs/52220847534) success（16 成功、1 个 cargo-audit 安装步骤因缓存命中跳过）。最新完整 Worker：Product Worker #807 [#52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144)，SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2`，54 成功、1 skipped、0 failure；Auth Benchmark POC #228 [#52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 同 SHA 18/18 success。真实登录、改密、重置和初始凭据仍受 KDF 门禁阻断；人工 UAT 未开始。
+> 主线：`main`；当前已完整验收的产品代码 SHA 为 `c0246dd796c698832005d0bffdb5c3da28eb31e2`。文档-only 提交不自动视为产品代码重新验收。
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
+
+
+## 2026-12-28 自动化待测项最新校准（覆盖下方较早的待测快照）
+
+- **Session 签发失败 Cookie 清理：已关闭。** Product Worker #52032040106 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 通过隔离 `poc-session-tests` Worker HTTP 故障注入；后续 Product Worker #52211357713 对 SHA `b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3` 再次通过。Session INSERT 与 `session.created` audit INSERT 两种失败均验证 503、无 Session/审计残留、无未持久化 Token Cookie；默认 Worker 对测试路由 404。
+- **账号生命周期自动化覆盖缺口：已关闭。** Product Worker #52128217461 对 SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 通过 disable/enable 权限恢复与旧 Session 失效、账号归档后 membership/Scope role/delegation 撤销与任务历史保留、delegation event/membership cleanup/role revoke 事务失败回滚及 Worker HTTP 409/503 分类。下文 2026-12-27 的“三项新增待补测试项”及“等待 CI”记录保留为历史问题分析，不再列为当前待补项。
+- **KDF 本地候选与测试 harness：已通过本地/隔离 CI。** Product Worker #807（54 成功、1 个缓存命中安装步骤 skipped）和 Auth Benchmark POC #228（18/18）在同一 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整通过。包含候选 Worker feature Wasm/Runtime smoke、默认测试路由 404、15 项 Analytics validator tests、Run Attempt 命名隔离、1,082 请求本地 stub、HTTP 503 fail-closed 和本地 Wrangler 进程清理。
+- **仍未关闭：** Workers Free 真实 KDF CPU/内存/并发及 Analytics 数据；生产密码算法审批；真实登录成功、真实 Session 签发、首次/主动改密、密码重置、真实初始凭据/管理员 Bootstrap；这些都不能由本地 Worker Runtime 或合成 Session 结果代替，`WorkerKdfGate` 继续 fail closed。
+- **其他独立发布门禁：** 真实远程 D1 容量与迁移、生产 Time Travel/外部加密备份/恢复与 RPO/RTO、部署和访问入口、真实员工 UAT、匿名业务样本双人复算仍需各自授权或人工复核。
+- Product Worker #805/#806 是上述修复前的真实失败记录，分别因缺失指标错误诊断断言和 Run Attempt helper 测试 fixture 过期而失败；后续修复已由 #807/#228 在精确新 SHA 复验通过，不得把两个历史失败 run 记作通过。
 
 本文用于追踪“已写代码”与“已完整验收”的差异。只要对应测试尚未完成，功能状态就保持“已实现 / 待测试”或“受安全门禁阻塞”，不能表述为产品可用。
 

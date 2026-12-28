@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-28
-> 状态：Auth Benchmark POC #227（SHA `697cdfe`）18/18 success；Product Worker #806 失败于两条遗漏 Run Attempt 的 helper fixtures，现已修正并补充缺失 Attempt 的负向测试，等待新 SHA 双轨 CI。Cloudflare Remote Dev 尚无成功测量，生产 `WorkerKdfGate` 保持 fail closed。
+> 状态：Product Worker #807（SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2`）54 个成功步骤、1 个工具缓存步骤 skipped、0 failure；Auth Benchmark POC #228 同 SHA 18/18 success。15 项 Analytics validator tests、Run Attempt 隔离、1,082 请求 stub、HTTP 503 fail-closed 与本地 Wrangler 进程清理已通过本地 CI。Cloudflare Remote Dev 尚无成功测量，生产 `WorkerKdfGate` 保持 fail closed。
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据
