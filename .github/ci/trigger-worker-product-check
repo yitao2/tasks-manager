@@ -140,3 +140,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 Product Worker: rerun full worker after marking only evidence-backed auth automation items complete; preserve true login/KDF success and concurrent password-change race as pending gates
 
 2026-12-28 Product Worker: re-run complete Worker against concurrent password-change SQL regression documentation; do not treat SQLite concurrency model as a D1 HTTP concurrency proof
+
+2026-12-28 Product Worker: final synchronized SHA includes deterministic same-auth_version D1 HTTP concurrency barrier; execute complete Batch smoke and verify 1x200, 1x409, one version increment, one audit, all Sessions revoked, plus all remaining 56 checks

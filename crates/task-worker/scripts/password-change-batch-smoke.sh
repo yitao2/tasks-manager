@@ -44,6 +44,14 @@ if ! grep -Fq 'D1PasswordChangeRepository::new(cx)' "$worker_dir/src/password_ch
   echo "The isolated route must call the production D1PasswordChangeRepository." >&2
   exit 1
 fi
+if ! grep -Fq 'BarrierPasswordChangeCredentialRepository' "$worker_dir/src/password_change_test_api.rs"; then
+  echo "The concurrent password-change test must hold both credential snapshots behind the D1 read barrier." >&2
+  exit 1
+fi
+if ! grep -Fq 'poc_password_change_read_barrier' "$worker_dir/src/password_change_test_api.rs"; then
+  echo "The concurrent password-change test must use its isolated D1 read-barrier table." >&2
+  exit 1
+fi
 if ! grep -Fq '.batch(vec![update, audit, revoke_sessions])' "$worker_dir/src/password_change_repository.rs"; then
   echo "The production password-change repository must keep update, audit and Session revoke in one D1 batch." >&2
   exit 1
