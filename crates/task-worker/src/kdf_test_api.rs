@@ -77,12 +77,12 @@ pub async fn test_kdf_candidate_runtime(
             .await,
         Ok(false)
     );
-    let unknown_account_dummy_verification = matches!(
-        candidate.verify_password(&[], None).await,
-        Ok(false)
-    );
+    let unknown_account_dummy_verification =
+        matches!(candidate.verify_password(&[], None).await, Ok(false));
     let corrupt_hash_rejected = matches!(
-        candidate.verify_password(password, Some("$corrupt$hash")).await,
+        candidate
+            .verify_password(password, Some("$corrupt$hash"))
+            .await,
         Err(PasswordVerificationError::InvalidEncoding)
     );
     let initial_credential_round_trip = match candidate.issue().await {
