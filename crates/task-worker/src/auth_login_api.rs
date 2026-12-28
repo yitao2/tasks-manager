@@ -68,10 +68,7 @@ fn map_login_error(error: LoginError) -> (StatusCode, &'static str) {
         }
         LoginError::AuthenticationFailed => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
         LoginError::RateLimited => (StatusCode::TOO_MANY_REQUESTS, "login_rate_limited"),
-        LoginError::KdfUnavailable => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            "password_kdf_unavailable",
-        ),
+        LoginError::KdfUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "password_kdf_unavailable"),
         LoginError::StorageUnavailable => (
             StatusCode::SERVICE_UNAVAILABLE,
             "authentication_unavailable",
