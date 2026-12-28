@@ -237,3 +237,5 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 
 
 2026-12-28 run Product Core on same final main SHA as Worker after exact administrator reset target selection and handbook/runbook status synchronization
+
+2026-12-28 rerun Product Core on the exact same SHA as Worker after narrowing the administrator directory browser response wait to q=smoke-member, excluding initial unfiltered load races

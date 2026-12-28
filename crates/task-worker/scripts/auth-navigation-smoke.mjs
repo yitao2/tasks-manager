@@ -206,10 +206,12 @@ try {
     await navigateAndSettle(page, "/admin/users", "/admin/users");
     await page.locator("#global-user-directory").waitFor({ state: "visible" });
 
-    const searchResponsePromise = page.waitForResponse((response) =>
-      new URL(response.url()).pathname === "/api/admin/users"
-      && response.request().method() === "GET"
-    );
+    const searchResponsePromise = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/admin/users"
+        && response.request().method() === "GET"
+        && url.searchParams.get("q") === "smoke-member";
+    });
     await page.locator("#global-user-directory-search").fill("smoke-member");
     await page.locator("#global-user-directory-search-button").click();
     const searchResponse = await searchResponsePromise;
