@@ -19,6 +19,17 @@
 
 ## 当前执行状态（2026-12-28 最新校准，优先于下方历史记录）
 
+## 2026-12-28 KDF 与产品 Worker 并行 CI 最新校准（代码验收 SHA c0246dd796c698832005d0bffdb5c3da28eb31e2）
+
+- Product Worker #807 [Run 52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144) 对 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整 success：54 个步骤成功、1 个 `Install cargo-audit` 因工具缓存命中跳过、0 failure；Rust 依赖审计步骤实际执行并通过。
+- Auth Benchmark POC #228 [Run 52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对同一 SHA 完整 success（18/18）。
+- 两个失败 run 均已跟进修复：Product Worker #805 [52221366974](https://github.com/yitao2/tasks-manager/actions/runs/52221366974) 的 4 条缺失字段诊断断言与 #806 [52222052854](https://github.com/yitao2/tasks-manager/actions/runs/52222052854) 的 2 条旧 Worker-name fixtures 已修正；#807 在精确新 SHA 完整通过。
+- 本轮本地验收包括 15 项 Analytics validator tests、Worker-name Run Attempt 隔离测试、Bash 语法、1,082 请求 stub、HTTP 503 fail-closed、Wrangler 进程组清理、正式/隔离 Wasm、Clippy、Worker Runtime smoke 和默认路由 404。它们不等于 Cloudflare 远程性能测量。
+- main 当前产品代码/CI 验收 SHA 为 `c0246dd796c698832005d0bffdb5c3da28eb31e2`；之后的 `3d20b3c` 为文档校准提交。下一轮 Worker CI 用于复核当前文档基线。
+- Remote KDF Run #126 [52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 在 Bash parse 阶段失败，未启动 Wrangler Remote Dev；没有 Cloudflare KDF 请求或 CPU/内存/并发 Analytics 数据。新 SHA 仍需单次用户授权。
+- `WorkerKdfGate` 继续 fail closed。真实密码登录、Session 成功签发、初始凭据、改密和重置仍未放行；远程 D1、生产部署/入口、灾备与真实员工 UAT 继续各自独立授权。
+
+
 ### Session 签发失败 Cookie 清理自动化验收关闭
 
 - Product Worker #727 [Run 52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106)，代码 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437`，完整 Job success。
@@ -27,7 +38,7 @@
 
 
 
-## 2026-12-28 KDF 本地 CI 当前校准（优先于旧快照）
+## 2026-12-28 KDF 本地 CI 当前校准（已由 #807 / #228 验收；历史状态）
 
 - **Auth Benchmark POC #227：** [Run 52221891544](https://github.com/yitao2/tasks-manager/actions/runs/52221891544) 对代码 SHA `697cdfe5de16edd4624e425e89043f94403e2c31` 完整 success（18/18）。该轨道验证 Cargo 格式/native tests、Wasm Clippy、Worker Build、依赖审计、PBKDF2 Web Crypto reference vector 与本地 Worker smoke；不包含 Product Worker 单独运行的 Worker-name helper Node tests。
 - **Product Worker #806：** [Run 52222052854](https://github.com/yitao2/tasks-manager/actions/runs/52222052854) checkout SHA `b6b5b6eca4d64ae9cd3b11efb5c03a529c869029`，失败于 `Test isolated KDF benchmark Worker name helper`。44 个 Worker native tests 已通过；失败原因是两条测试 fixture 仍使用旧命名格式：成功断言漏掉 `-2-`，重复 base name 负向用例也漏掉 Run Attempt，导致在检查重复 base name 前先被白名单拒绝。不是 Rust Worker 实现错误，没有执行 Cloudflare API 或 Remote Dev。

@@ -1,5 +1,16 @@
 # TeamWork 持续执行计划
 
+## 2026-12-28 KDF 与产品 Worker 并行 CI 最新校准（代码验收 SHA c0246dd796c698832005d0bffdb5c3da28eb31e2）
+
+- Product Worker #807 [Run 52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144) 对 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整 success：54 个步骤成功、1 个 `Install cargo-audit` 因工具缓存命中跳过、0 failure；Rust 依赖审计步骤实际执行并通过。
+- Auth Benchmark POC #228 [Run 52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对同一 SHA 完整 success（18/18）。
+- 两个失败 run 均已跟进修复：Product Worker #805 [52221366974](https://github.com/yitao2/tasks-manager/actions/runs/52221366974) 的 4 条缺失字段诊断断言与 #806 [52222052854](https://github.com/yitao2/tasks-manager/actions/runs/52222052854) 的 2 条旧 Worker-name fixtures 已修正；#807 在精确新 SHA 完整通过。
+- 本轮本地验收包括 15 项 Analytics validator tests、Worker-name Run Attempt 隔离测试、Bash 语法、1,082 请求 stub、HTTP 503 fail-closed、Wrangler 进程组清理、正式/隔离 Wasm、Clippy、Worker Runtime smoke 和默认路由 404。它们不等于 Cloudflare 远程性能测量。
+- main 当前产品代码/CI 验收 SHA 为 `c0246dd796c698832005d0bffdb5c3da28eb31e2`；之后的 `3d20b3c` 为文档校准提交。下一轮 Worker CI 用于复核当前文档基线。
+- Remote KDF Run #126 [52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 在 Bash parse 阶段失败，未启动 Wrangler Remote Dev；没有 Cloudflare KDF 请求或 CPU/内存/并发 Analytics 数据。新 SHA 仍需单次用户授权。
+- `WorkerKdfGate` 继续 fail closed。真实密码登录、Session 成功签发、初始凭据、改密和重置仍未放行；远程 D1、生产部署/入口、灾备与真实员工 UAT 继续各自独立授权。
+
+
 ## 2026-12-28 KDF 远程基准代码基线（5319d86e9461；后续回归见后续增量）
 
 - Remote KDF Run #126（[52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173)）已终态失败：本地 build-and-test 与 benchmark Worker 构建成功，但远程脚本在 Bash 解析阶段失败；Wrangler Remote Dev 未启动，没有 Cloudflare KDF 请求或 Analytics 数据，deploy-phase0 已 skipped。
@@ -10,7 +21,7 @@
 
 
 
-## 2026-12-28 KDF Analytics 严格类型与 Remote Dev 失败清理回归（待 CI）
+## 2026-12-28 KDF Analytics 严格类型与 Remote Dev 失败清理回归（已由 #807 / #228 通过）
 
 - **代码提交：** `0fd662a76c5f941aaf94773d325e060bee784401`。Analytics 校验器现在拒绝数字字符串、布尔值、负值、非整数计数、非有限数、非数组 GraphQL errors，并要求固定算法与 Run ID Worker 命名后缀一致。
 - **新增失败路径测试：** `test-validate-cloudflare-analytics.mjs` 扩展类型与命名负向用例；`test-remote-kdf-benchmark.sh` 增加 HTTP 503 stub 注入，验证 fail-closed 并确认成功/失败时本地 Wrangler 进程组都被回收。stub 全程不连接 Cloudflare。
@@ -19,7 +30,7 @@
 - **授权边界：** 仅本地校验和 stub 进程清理测试。没有运行 Wrangler Remote Dev、没有 Cloudflare 请求或 Analytics；生产 `WorkerKdfGate` 继续 fail closed。后续远程测试必须对最终准确 main SHA 重新取得单次授权。
 
 
-## 2026-12-28 KDF Analytics / Run Attempt 隔离回归（待 CI）
+## 2026-12-28 KDF Analytics / Run Attempt 隔离回归（已由 #807 / #228 通过）
 
 - **代码提交：** `697cdfe5de16edd4624e425e89043f94403e2c31`。修复缺失数值字段的独立错误诊断；临时 Worker 名称现在包含 GitHub `GITHUB_RUN_ID` 与 `GITHUB_RUN_ATTEMPT`，Analytics 使用相同完整名称过滤，避免同一 workflow rerun 混合前次样本。
 - **失败清理 harness：** stub 进程 PID 改用 Bash `BASHPID` 记录；成功及 HTTP 503 失败路径均断言本地 Wrangler 进程已回收。此前 Linux `setsid` 最小实验验证了会话 leader 进程组按负 PGID 终止并 wait 的行为；仓库测试仍须 CI 验证。
