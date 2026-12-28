@@ -878,7 +878,7 @@ jobs:
             if (dim.scriptName !== process.env.EXPECTED_SCRIPT_NAME) throw new Error("Analytics Worker 名称不匹配");
             if (dim.status !== "success") throw new Error("存在非 success invocation：" + dim.status);
             if (!Number.isFinite(Number(sum.requests)) || Number(sum.requests) < 541) throw new Error("Analytics 请求样本不足 541");
-            if (Number(sum.errors) !== 0) throw new Error("Analytics errors 非零");
+            if (sum.errors == null || Number(sum.errors) !== 0) throw new Error("Analytics errors 缺失或非零");
             if (sampleInterval !== 1) throw new Error("Analytics sampleInterval 不为 1，不能证明完整样本");
             if (cpuP95Raw == null || !Number.isFinite(cpuP95) || cpuP95 > 7000) throw new Error("CPU P95 缺失或超过 7 ms");
             if (maxCpuRaw == null || !Number.isFinite(maxCpu) || maxCpu > 10000) throw new Error("最大 CPU 缺失或超过 10 ms");
