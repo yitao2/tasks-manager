@@ -31,6 +31,7 @@ if [[ "$*" != "$expected" ]]; then
   exit 2
 fi
 printf '%s\n' "$*" >> "$NPX_TRACE"
+printf '%s\n' "$" >> "$NPX_PID_TRACE"
 exec sleep 300
 NPX
 
@@ -64,8 +65,13 @@ case "$url" in
     ;;
 esac
 
-printf 'ok, output_bytes=32, wall_time_ms=1\n' > "$output_file"
 printf '%s\n' "$url" >> "$CURL_TRACE"
+if [[ "${FAKE_CURL_STATUS:-200}" != "200" ]]; then
+  printf 'synthetic failure\n' > "$output_file"
+  printf '%s' "$FAKE_CURL_STATUS"
+  exit 0
+fi
+printf 'ok, output_bytes=32, wall_time_ms=1\n' > "$output_file"
 printf '200'
 CURL
 
@@ -78,6 +84,7 @@ chmod +x "$fake_bin/npx" "$fake_bin/curl"
   BENCHMARK_RUN_ID="424242" \
   CURL_TRACE="$tmp_dir/curl-trace.log" \
   NPX_TRACE="$tmp_dir/npx-trace.log" \
+  NPX_PID_TRACE="$tmp_dir/success-pids.log" \
   bash "$work_dir/scripts/run-remote-kdf-benchmark.sh"
 )
 
@@ -96,4 +103,46 @@ grep -q '^name = "teamwork-auth-benchmark-424242-pbkdf2-webcrypto"$' "$work_dir/
 grep -q '^workers_dev = false$' "$work_dir/wrangler.toml"
 grep -q '^preview_urls = false$' "$work_dir/wrangler.toml"
 
-echo "KDF Remote Dev harness simulation passed: 1082 requests, 2 synthetic sessions, 0 Cloudflare calls."
+while IFS= read -r pid; do
+  if kill -0 "$pid" 2>/dev/null; then
+    echo "successful benchmark left a Wrangler process running: $pid" >&2
+    exit 1
+  fi
+done < "$tmp_dir/success-pids.log"
+
+echo "KDF Remote Dev harness success-path simulation passed: 1082 requests, 2 synthetic sessions."
+
+# 注入 HTTP 503，验证失败关闭并清理本地 Wrangler 进程组；不会调用 Cloudflare。
+failure_work_dir="$tmp_dir/failure-work"
+failure_runner_temp="$tmp_dir/failure-runner-temp"
+mkdir -p "$failure_work_dir/scripts" "$failure_runner_temp"
+cp "$script_dir/apply-benchmark-worker-name.mjs" "$failure_work_dir/scripts/"
+cp "$script_dir/run-remote-kdf-benchmark.sh" "$failure_work_dir/scripts/"
+cp "$runner_temp/auth-benchmark-wrangler.base.toml" "$failure_runner_temp/auth-benchmark-wrangler.base.toml"
+
+set +e
+(
+  cd "$failure_work_dir"
+  PATH="$fake_bin:$PATH" \
+  RUNNER_TEMP="$failure_runner_temp" \
+  BENCHMARK_RUN_ID="424243" \
+  CURL_TRACE="$tmp_dir/failure-curl-trace.log" \
+  NPX_TRACE="$tmp_dir/failure-npx-trace.log" \
+  NPX_PID_TRACE="$tmp_dir/failure-pids.log" \
+  FAKE_CURL_STATUS="503" \
+  bash "$failure_work_dir/scripts/run-remote-kdf-benchmark.sh"
+) > "$tmp_dir/failure-run.log" 2>&1
+failure_status=$?
+set -e
+
+test "$failure_status" -ne 0
+grep -q "Remote Dev 已响应，但冷请求状态码或响应体不正确" "$tmp_dir/failure-run.log"
+test "$(wc -l < "$tmp_dir/failure-pids.log")" -eq 1
+failure_pid="$(cat "$tmp_dir/failure-pids.log")"
+if kill -0 "$failure_pid" 2>/dev/null; then
+  echo "failed benchmark left a Wrangler process running: $failure_pid" >&2
+  exit 1
+fi
+
+echo "KDF Remote Dev failure-path simulation passed: HTTP 503 failed closed and the local Wrangler process was reaped; 0 Cloudflare calls."
+

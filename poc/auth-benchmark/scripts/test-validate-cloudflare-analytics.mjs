@@ -146,3 +146,57 @@ test("rejects a non-object response and missing invocation metadata", () => {
     expectedScriptName,
   }), /缺少本次 benchmark/);
 });
+
+
+test("rejects coercible, negative, fractional and non-finite metric values", () => {
+  const invalidCases = [
+    ["string request count", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].sum.requests = "541"; }, /非负安全整数/],
+    ["fractional request count", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].sum.requests = 541.5; }, /非负安全整数/],
+    ["boolean error count", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].sum.errors = false; }, /非负安全整数/],
+    ["negative error count", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].sum.errors = -1; }, /非负安全整数/],
+    ["string sample interval", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].avg.sampleInterval = "1"; }, /非负有限数值/],
+    ["negative sample interval", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].avg.sampleInterval = -1; }, /非负有限数值/],
+    ["string CPU P95", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].quantiles.cpuTimeP95 = "6500"; }, /非负有限数值/],
+    ["negative CPU P95", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].quantiles.cpuTimeP95 = -1; }, /非负有限数值/],
+    ["boolean maximum CPU", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].max.cpuTime = true; }, /非负有限数值/],
+    ["negative maximum CPU", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].max.cpuTime = -1; }, /非负有限数值/],
+    ["negative isolate memory P999", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].quantiles.memoryUsageBytesP999 = -1; }, /非负有限数值/],
+    ["non-finite isolate memory P999", (data) => { data.data.viewer.accounts[0].workersInvocationsAdaptive[0].quantiles.memoryUsageBytesP999 = Infinity; }, /非负有限数值/],
+  ];
+
+  for (const [description, mutate, expectedError] of invalidCases) {
+    const data = validAnalytics();
+    mutate(data);
+    assert.throws(() => validateAnalytics(data, options), expectedError, description);
+  }
+});
+
+test("rejects malformed or algorithm-mismatched expected Worker names", () => {
+  assert.throws(
+    () => validateAnalytics(validAnalytics(), {
+      algorithm: "scrypt",
+      expectedScriptName,
+    }),
+    /有效算法/,
+  );
+  assert.throws(
+    () => validateAnalytics(validAnalytics(), {
+      algorithm: "pbkdf2-webcrypto",
+      expectedScriptName,
+    }),
+    /预期 Worker 名称与算法不匹配/,
+  );
+  assert.throws(
+    () => validateAnalytics(validAnalytics(), {
+      algorithm: "argon2id",
+      expectedScriptName: "teamwork-auth-benchmark-latest-argon2id",
+    }),
+    /预期 Worker 名称与算法不匹配/,
+  );
+});
+
+test("rejects malformed GraphQL errors metadata", () => {
+  const data = validAnalytics();
+  data.errors = "not-an-array";
+  assert.throws(() => validateAnalytics(data, options), /errors 字段格式异常/);
+});
