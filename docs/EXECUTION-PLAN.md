@@ -1,5 +1,24 @@
 # TeamWork 持续执行计划
 
+## 2026-12-28 当前主线增量校准
+
+- Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) 对 SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6` 完整 success（54 success、1 个缓存命中 skipped、0 failure）；Rust audit 步骤实际执行并通过。
+- #809 的隔离 KDF Runtime smoke 已真实启动本地 Wrangler Worker，覆盖随机 salt、固定版本化哈希、正确/错误密码、未知账号 dummy KDF、损坏哈希拒绝和初始凭据 round-trip。认证待测台账已更新本地候选通过项；这不代表生产适配器启用或算法获批。
+- Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 已完整 success：Workspace tests、Clippy、依赖审计、任务 D1 事务、统计容量基准、Identity/Session Schema、组织/RBAC/Audit migrations 均通过；1 个 cargo-audit 安装步骤缓存命中 skipped。
+- Product Worker #810 [Run 52228322263](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 正在复验主线与文档；以 Workflow 最终结论为准，尚未终态前不得关闭验收。
+- `main` 是唯一分支，无开放 PR。Remote KDF #126 失败于 Remote Dev 启动之前，没有云端性能数据；旧授权不能复用。真实认证成功路径继续受 `WorkerKdfGate` 保护。
+- M5 矩阵共 25 项：22 项可本地/隔离人工执行，3 项真实员工、真实业务样本和生产灾备用例授权阻塞。CI 和静态审查均不能替代人工 UAT。
+
+### 当前执行队列
+
+1. 完成 Product Worker #810 全量步骤核对；失败项读取日志、修复、更新台账并重跑。
+2. 补齐不依赖生产 KDF 的认证拒绝路径、账号详情/创建界面、安全边界和文档待测项。
+3. 准备 M5 的 22 项本地/隔离人工旅程，逐角色记录执行人与复核人；不把 CI 结果填成人工通过。
+4. 等本地 CI 全绿后，申请对最终准确 main SHA 进行一次性 Cloudflare Free Remote Dev KDF 测量；未经批准不解除 KDF Gate。
+5. 远程 D1、生产迁移、生产灾备、部署/入口开放和真实员工试用继续各自独立授权。
+
+---
+
 ## 2026-12-28 TeamWork KDF Workflow 跟进与当前门禁
 
 - **失败 Run 已查明并跟进：** Remote KDF #126 [Run 52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) checkout SHA `143549856d273cb7c097f2dcee984f20d3fd6773`。`build-and-test`、remote benchmark 的授权/Secret/config 校验、Rust toolchain、worker-build 和 isolated benchmark Worker build 均通过；唯一失败步骤为 `Run one-time remote development benchmark`。原始日志为 `here-document ... wanted NODE` / `syntax error: unexpected end of file`。根因是 inline Bash Node heredoc 结束标记多缩进两个空格，Bash 无法识别关闭标记。失败发生在 Wrangler Remote Dev 启动前：没有 Cloudflare KDF 请求、没有 Analytics 数据，`deploy-phase0` skipped。
