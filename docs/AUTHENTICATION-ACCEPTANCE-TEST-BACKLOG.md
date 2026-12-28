@@ -90,7 +90,10 @@
 - [x] 候选密码哈希生成与完整验证闭环（隔离 Worker Runtime）：Product Worker #809 实际启动仅启用非默认 `poc-kdf-tests` feature 的本地 Wrangler Worker，验证 16-byte CSPRNG salt、同密码不同 salt、正确/错误密码、固定版本化哈希格式和存储往返。证据：[Product Worker #809](https://github.com/yitao2/tasks-manager/actions/runs/52226599245)，SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6`，`kdf-candidate-smoke.sh` 输出 `Production PBKDF2 candidate Worker Runtime round-trip smoke passed.` 仅关闭候选适配器本地正确性；生产 PasswordVerifier 正式路由集成仍受远程资源测量和算法审批门禁约束。
 - [x] Workers Web Crypto PBKDF2-HMAC-SHA256 固定参考向量：本地 Wrangler Worker Runtime 输出与独立 Node Web Crypto 参考向量逐字节一致；Auth Benchmark #51969081825 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。仅关闭固定向量正确性子项，不代表生产算法/参数获批。
 - [x] 同密码不同 salt 得到不同哈希；同一 hash 正确密码验证成功、错误密码失败；覆盖候选存储格式完整 round-trip。Product Worker #809 的隔离 Worker Runtime 端到端 smoke 全部通过；不代表候选已注入正式认证路由。
-- [ ] 常量时间比较、未知账号 dummy KDF、损坏存储哈希路径、空密码 dummy 输入及 KDF runtime failure 的错误分类。
+- [x] 候选验证比较使用 `subtle::ConstantTimeEq` 对 32-byte 派生值进行常量时间比较；隔离 Worker Runtime smoke 分别验证正确/错误密码分支（Product Worker #812，Run `52229898676`）。该证据为调用路径/实现审查，不是计时侧信道测量。
+- [x] 未知/不可用账号使用 `verify_password(&[], None)` 运行固定工作因子的 dummy KDF，且返回 false；候选 Worker Runtime smoke 已通过（Product Worker #812，Run `52229898676`）。
+- [x] 损坏存储哈希在 Worker Runtime 中返回 `InvalidEncoding`；LoginService 对损坏哈希再执行 dummy verification，失败时映射为 `StorageUnavailable`，不签发 Session（应用层单测由既有 Product Core 验收覆盖）。
+- [ ] 对 Worker Web Crypto `importKey` / `deriveBits` 和 CSPRNG 的实际运行时异常做隔离故障注入，证明映射为 `Unavailable` / HTTP 503、无 Cookie、无凭据或 D1 半成品。
 - [x] CSPRNG 候选路径：适配器使用 Workers `crypto.getRandomValues` 生成 16-byte salt 与 24-byte 初始随机字节；隔离 Worker Runtime 验证 salt 随机化、初始凭据 48 位小写十六进制长度及哈希往返。证据：Product Worker #809。此处验证的是 API 使用与格式/往返，不是统计熵证明；明文不入 D1/日志/审计仍按下方正式认证和数据路径专项单独验收。
 - [x] Worker Wasm target 下 `js-sys` / Web Crypto ImportKey / deriveBits 的本地 Wrangler Runtime 固定向量兼容性；Auth Benchmark #51969081825 已通过。该测试只证明运行时调用和输出正确，不得把墙钟时间冒充 CPU time。
 - [ ] Workers Free 真实 CPU/内存/并发资源测量与算法参数审批；仍需单次授权。
@@ -99,7 +102,9 @@
 - [ ] 在 KDF 选型获批后实现生产 PasswordVerifier / PasswordHashGenerator / InitialCredentialIssuer，并使用平台 CSPRNG 生成 salt 和一次性密码。
 - [ ] 使用真实 Workers Free 资源证据完成算法正确性、参数上限、冷/热请求、1/2/5/10 并发、CPU、内存、P95 和失败率验收。
 - [x] 应用层 BLK-036 回归（非真实登录 API E2E）：空白用户名在来源限流后执行 dummy verification；损坏 stored hash 走 dummy verification 且不签发 Session；Session 冲突统一为认证失败，存储故障映射为 unavailable。Product Core Run `51568058982` 中对应 5 项 login 单测通过。
-- [ ] 登录 API：有效 active 用户、pending 用户、错误密码、未知用户、disabled、archived、损坏哈希、空白用户名、超长输入。
+- [ ] 空密码应用层路径：新增两个 LoginService 回归，验证来源/账号限流之后执行空输入 dummy KDF、不读取凭据、不签发 Session；dummy KDF 不可用时映射 `StorageUnavailable`。代码提交 `eb3e1852afe92be71caa7d7d1d65b668dc293651`，等待本轮 Product Core 验收。
+- [ ] 登录成功 API 路径：有效 active 用户、pending 用户、正确/错误密码、未知用户、disabled、archived、损坏哈希及成功 Session 浏览器旅程；当前生产 KDF Gate 未解除，不能伪造成功。
+- [x] 登录 API KDF fail-closed 路径：本地 Wrangler 使用合成账号请求 `/api/auth/login`，返回 503、no-store，不签发 Cookie、不回显测试密码或 Secret；登录限流来源摘要仍按可信 `CF-Connecting-IP` 而非 `X-Forwarded-For` 分桶。Product Worker #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 完整通过。
 - [x] 请求体大小：当前 HTTP smoke 对 `/api/auth/bootstrap`、`/api/admin/users`、`/api/manager/users` 验证恰好 8192 字节的 JSON 可进入认证处理（匿名 401）；对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 验证 8193 字节返回 413；对未配置窄范围 BodyLimit 的 `/api/notifications/read` 发送 8193 字节仍到达认证层返回 401。所有响应同时验证 no-store、安全响应头、无 Cookie 与无凭据回显。Product Worker Run `51721299824`（SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4`）Step 23 实际通过。
 - [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
 - [x] 登录限流 HTTP 来源隔离：两次本地合成登录请求携带不同 `X-Forwarded-For`，但 D1 只有一个可信 `CF-Connecting-IP` 来源摘要桶（attempt_count=2）；两个规范化账号产生独立 account 摘要桶（各 1 次）。KDF Gate 返回 503，未签发 Cookie、未回显密码/Secret。Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）综合 HTTP smoke 通过。
@@ -127,6 +132,7 @@
 - [x] 改密 SQL 状态迁移契约（SQLite migrations + 实际 Worker SQL）：首次改密使 pending 用户转为 active、清除 force_password_reset、更新哈希并递增 auth_version，追加 `password.changed` 审计并撤销全部旧 Session；旧 auth_version 不得写入。Product Worker #810（Run 52228322263）的 `test_auth_password_mutation_queries.py` 通过。
 - [ ] Worker D1 Batch 运行时证明上述用户更新、审计和全部 Session 撤销由同一 Batch 原子提交；需补齐实际 Worker 故障注入/并发改密验证。
 - [ ] 更新/审计/撤销任一失败时全量回滚；并发改密只能有一个版本成功。
+- [x] KDF Gate 下首次/强制改密 HTTP 失败路径：pending 合成 Session 的 `/api/auth/change-password` 返回 503 `password_change_unavailable`、no-store、无 Set-Cookie；前后密码哈希、auth_version、Session、审计快照完全一致。pending Session 可访问 ChangePassword 能力但 BusinessApi 仍 401，且可正常登出。Product Worker #810 [Run `52228322263`](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 与 #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 通过。
 - [ ] 成功后 Cookie 清理；旧 Session 立即失效；重新登录后获得 BusinessApi Session。
 - [ ] Chromium：首次登录必须改密、管理员重置后必须改密、已登录用户主动改密、成功后重新登录。
 
@@ -141,6 +147,7 @@
 - [ ] Chromium：重置按钮权限显隐、确认对话框、一次性密码显示/复制、重置后旧浏览器 Session 失效、目标用户首次改密。
 - [ ] 团队 Scope 的 `user:reset_password:team` 目前仅在权限目录注册、没有授予任何角色；在角色政策经产品 Spec/迁移明确批准前，不开放团队级重置接口。
 - [x] D1 管理员重置 SQL 回归：覆盖全局权限要求、非管理员拒绝、最后一个 active system_admin 保护，以及审计失败时密码更新与 Session 撤销整体回滚。Product Core Run `51704561156` 通过；一次性明文密码签发仍受 KDF Gate 阻断。
+- [x] KDF Gate 下管理员重置 HTTP 失败路径：`/api/admin/users/{id}/reset-password` 返回 503 `password_kdf_unavailable`、no-store、无 Set-Cookie/一次性密码；前后目标账号 password_hash、auth_version、活跃 Session 和 credential audit 快照不变。Product Worker #810 [Run `52228322263`](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 与 #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 通过。
 
 ### ACCOUNT-DETAIL：管理员账号详情
 
@@ -180,7 +187,8 @@
 - [x] D1 AccountRepository 二次拒绝未 trim 的 username/display_name/email，并拒绝 lowercase 规范化后超过 128 字节的用户名；仓储返回 `InvalidInput`，Application 映射为 `InvalidIdentifier`。Product Worker `51727069526` Step 7 原生单测实际执行 `account_repository::tests` 与 `admin_bootstrap_repository::tests`，34/34 全部通过。
 - [ ] 初始密码仅在本次创建成功响应展示一次；日志、审计、后续目录/详情均无明文密码或哈希。
 - [ ] Chromium：管理员创建、直属管理者创建、无权限用户拒绝、团队/角色选项随授权变化、一次性密码复制、安全交付指引。
-  - [x] KDF Gate 关闭时管理员账号创建失败路径：Playwright 使用本地合成管理员 Session 提交表单，验证 503 `password_kdf_unavailable`、不返回账号 ID/一次性密码、不显示凭据面板、错误提示完成异步渲染、表单恢复可操作且 D1 无半成品账号；Product Worker #51933737120（SHA `00d95af8fd409b404dc8ec4b3fe74e415139d5d1`）全量成功。此子项不代表真实 KDF 成功创建/凭据签发/首次登录已验收。
+  - [x] KDF Gate 关闭时账号创建 HTTP 失败路径：系统管理员与团队管理者分别通过本地合成 Session 请求创建账号，均返回 503 `password_kdf_unavailable`、不返回 user_id/初始密码、不签发 Cookie，且 D1 不留下用户/成员/角色/审计半成品。Product Worker #810 [Run `52228322263`](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 与 #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 的 `ui-smoke.sh` 通过。此项不代表真实 KDF 成功创建/凭据签发/首次登录已验收。
+- [x] KDF Gate 关闭时管理员账号创建浏览器 UX：Playwright 验证 503 `password_kdf_unavailable`、无账号 ID/一次性密码、不显示凭据面板、提示完成异步渲染且表单恢复可操作；Product Worker #51933737120（SHA `00d95af8fd409b404dc8ec4b3fe74e415139d5d1`）通过。
 - [x] 管理员选择 member 时允许不选团队；选择 team_leader/team_supervisor/team_manager 时团队字段必须变为 required；表单 reset 并按成功路径派发 team change 后 required 状态恢复正确。Playwright 本地合成管理员 Session 回归由 Product Worker [#51954507518](https://github.com/yitao2/tasks-manager/actions/runs/51954507518) 对 SHA `b761d0f908d160fbe342e0d697d42968cd93d3c7` 完整通过（46/47 success、0 failure、1 cache-hit skipped）。该测试不创建真实账号，真实初始凭据签发仍受 KDF Gate 阻断。
 - [ ] 首次登录后只能访问 ChangePassword API；完成改密后账号 active、force_password_reset=0、旧 Session 失效并重新登录。
 - [x] D1 账号创建仓储回归：覆盖系统管理员创建顶层经理、经理/主管/组长只能创建直属下一层、组长不能创建主管、创建者不能被请求体替换为直属上级、审计失败回滚，以及 pending 成员关系不能提前重新激活。Product Core Run `51704561156` 通过；真实凭据签发/首次登录仍受 KDF Gate 阻断。
