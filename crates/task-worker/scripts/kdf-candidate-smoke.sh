@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-port="\${KDF_CANDIDATE_PORT:-8789}"
-base_url="http://127.0.0.1:\${port}"
+port="${KDF_CANDIDATE_PORT:-8789}"
+base_url="http://127.0.0.1:${port}"
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 worker_dir="$(cd "$script_dir/.." && pwd)"
 state_dir="$(mktemp -d)"
