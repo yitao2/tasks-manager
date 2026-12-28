@@ -1,12 +1,13 @@
 # 认证与账号生命周期集中验收清单
 
-## 2026-12-28 当前认证验收状态（最新 main 基线）
+## 2026-12-29 当前认证验收状态（最新 main 基线）
 
-- Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 对 SHA 28727c0 的 56 个实际步骤全部通过；Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 的 16 项实际检查全部通过。两条都只有缓存命中的 cargo-audit 安装步骤 skipped，依赖审计主体均执行成功。
-- Worker #847 Step 32 管理员重置/认证 SSR Chromium、Step 33 Session Cookie D1 Batch failure cleanup、Step 34 并发改密 D1 Batch、Step 35 PBKDF2 candidate Worker Runtime 均 success；Step 36–53 组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope/迁移与 ledger 均实际 success。
-- Worker D1 HTTP 并发改密已关闭：两个请求经 read barrier 读取同一旧 auth_version 后竞争生产 D1 Batch；Worker #847 实际验证恰好一条 200、一条 409、版本仅递增一次、仅追加一条审计、全部旧 Session 撤销。修复只调整隔离测试屏障调度；生产事务与冲突分类未放宽。
-- Core #639 同时通过 Workspace tests、Clippy、依赖审计、任务 D1 transaction、统计容量和 Identity/Session/组织/RBAC/Audit Schema/Migrations。
-- 仍未验收/授权：真实成功登录与 Session 签发、初始凭据、首次/主动改密与管理员重置成功继续受 WorkerKdfGate 保护；Remote KDF 需对精确 SHA 单独授权。22 项人工 M5、真实员工试用、真实业务样本双人复算和生产 DR 仍未执行。
+- Product Worker #848 与 Product Core #640 对代码基线 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 均完整 success；Worker 56 个实际步骤、Core 16 项实际检查成功，只有缓存命中的 cargo-audit 安装步骤 skipped，审计主体实际通过。
+- Worker #848 实际通过 PBKDF2 候选 Runtime、Web Crypto/CSPRNG 异常路径、管理员重置 fail-closed、Session Cookie Batch、并发改密 D1 Batch、账号/组织/限流/RBAC/审计/Scope 和 migrations/ledger。
+- 2026-12-29 已完成登录、Session、改密、管理员重置、KDF Gate 与 PBKDF2 候选的源码级静态审查；未发现需要立即修复的认证授权或 D1 事务缺陷。该结论不代替 Cloudflare 真实资源测量或生产成功路径验收。
+- 仍未验收/授权：Workers Free Remote Dev CPU、memoryUsageBytesP999、并发、P95、失败率与 1102 实测；算法/参数批准；真实登录、Session 签发、初始凭据、首次/主动改密与管理员重置成功路径。WorkerKdfGate 继续 fail closed。
+- Remote KDF 必须对准确 main SHA 单独取得一次明确授权；不包含远程 D1、生产部署或访问入口。22 项人工 M5、真实员工试用、真实业务样本双人复算和生产 DR 仍独立管理。
+
 ## 2026-12-28 最新认证验收状态（覆盖下方较早快照）
 
 - 最新 Worker 检查：#822 [Run 52246034824](https://github.com/yitao2/tasks-manager/actions/runs/52246034824) failure，定位为 auth-navigation 的 pending Session fixture Token 重复；#823 [Run 52247463772](https://github.com/yitao2/tasks-manager/actions/runs/52247463772) 对 SHA `566d7a373d0f252068b00303e78935c4d5d36873` 运行中。不得据此标记导航 smoke 通过。

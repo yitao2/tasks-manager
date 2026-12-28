@@ -1,12 +1,8 @@
 # TeamWork 认证 KDF Workers 远程验证 Runbook
 
-> **2026-12-28 当前 KDF 主线状态：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整通过。本地 PBKDF2 candidate Worker Runtime 已验证 Web Crypto/CSPRNG、随机 Salt、正确/错误密码、dummy verification、初始凭据 round-trip，以及 getRandomValues/importKey/deriveBits 故障映射 Unavailable；WorkerKdfGate 仍 fail closed，不能据此宣称生产 KDF 已批准。Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/内存/并发/Analytics 样本，旧 SHA 授权失效；新测量需精确 SHA 单独授权。M5 22 项人工旅程及生产/真实员工事项仍需按范围分别授权。
-
-> 版本：0.2.0
-> 日期：2026-12-28
-> **最新本地/隔离自动化证据（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤通过、1 个缓存安装步骤 skipped、0 failure）。Worker 实测覆盖 Topcoat SSR/Chromium、认证导航、Session Cookie 和改密 D1 Batch 故障回滚、PBKDF2 候选正常 Web Crypto Runtime、账号/组织/RBAC、统计、本地 Age/Wrangler 备份恢复与完整 migrations/ledger。
-> **当前 HEAD 与未验收变更：** main 当前包含管理员密码重置 503 fail-closed 浏览器旅程（`41649c2`、`1bec903`）以及 KDF 候选 CSPRNG/importKey/deriveBits 异常注入实现（`348ea55`）；这些新增代码必须由最新 SHA 的 Worker/Core CI 实测通过后才能标记完成。
-> **外部与人工门禁：** Remote KDF #126 在 Wrangler Remote Dev 启动前失败，无 Cloudflare 请求或 CPU/内存/并发/Analytics 样本；旧 SHA 授权失效，当前无新的 Remote Dev 授权。`WorkerKdfGate` 继续 fail closed。M5 22 项人工 UAT 尚未开始，3 项真实员工/匿名真实样本/生产灾备场景仍需分别授权。本文所引 CI 都是本地/隔离自动化，不构成生产或人工验收。
+> **2026-12-29 当前 KDF 主线状态：** Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对代码基线 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 双轨完整通过。B 部分已完成源码级静态审查，未发现需要立即修复的认证授权或 D1 事务缺陷；PBKDF2 候选 Runtime 与异常路径已由 Worker #848 验收，但生产 Worker 仍使用 WorkerKdfGate。
+> **最新本地/隔离自动化证据：** Worker #848 的 56 个实际步骤与 Core #640 的 16 项实际检查均成功；各自只有缓存命中的 cargo-audit 安装步骤 skipped，依赖审计主体均实际通过。
+> **外部与人工门禁：** Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/内存/并发/Analytics 样本；旧 SHA 授权失效。真实资源测量、算法批准和真实认证成功路径仍未完成。WorkerKdfGate 继续 fail closed。M5 22 项人工 UAT、真实员工、生产 D1/DR、部署/访问入口仍分别管理。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
