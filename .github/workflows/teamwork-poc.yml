@@ -720,8 +720,27 @@ jobs:
           for algorithm in argon2id pbkdf2-webcrypto; do
             benchmark_name="teamwork-auth-benchmark-${BENCHMARK_RUN_ID}-${algorithm}"
             cp "$RUNNER_TEMP/auth-benchmark-wrangler.base.toml" wrangler.toml
-            sed -i -E "s/^name[[:space:]]*=[[:space:]]*\\"teamwork-auth-benchmark\\"[[:space:]]*$/name = \\"${benchmark_name}\\"/" wrangler.toml
-            grep -Fqx "name = \\"${benchmark_name}\\"" wrangler.toml
+            BENCHMARK_WORKER_NAME="$benchmark_name" node --input-type=module <<'NODE'
+            import fs from "node:fs";
+
+            const path = "wrangler.toml";
+            const name = process.env.BENCHMARK_WORKER_NAME;
+            if (!/^teamwork-auth-benchmark-\d+-(argon2id|pbkdf2-webcrypto)$/.test(name ?? "")) {
+              throw new Error("临时 Worker 名称不在当前 run/算法白名单内");
+            }
+            const content = fs.readFileSync(path, "utf8");
+            const lines = content.split("\n");
+            const nameLines = lines
+              .map((line, index) => ({line, index}))
+              .filter(({line}) => /^name\s*=\s*"teamwork-auth-benchmark"\s*$/.test(line));
+            if (nameLines.length !== 1) throw new Error("Wrangler 基础 Worker name 必须且只能出现一次");
+            lines[nameLines[0].index] = \`name = "\${name}"\`;
+            fs.writeFileSync(path, lines.join("\n"));
+            const actual = fs.readFileSync(path, "utf8");
+            if (!actual.split("\n").includes(\`name = "\${name}"\`)) {
+              throw new Error("临时 Worker name 替换结果校验失败");
+            }
+            NODE
             echo "$benchmark_name" >> "$RUNNER_TEMP/auth-benchmark-worker-names.txt"
 
             log="$RUNNER_TEMP/wrangler-${algorithm}.log"
