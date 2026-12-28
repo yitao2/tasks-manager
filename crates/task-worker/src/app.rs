@@ -88,6 +88,11 @@ pub mod session_test_api;
 #[path = "kdf_test_api.rs"]
 pub mod kdf_test_api;
 
+/// 仅在隔离 Worker 构建中编译的改密 D1 Batch 故障注入 API。
+#[cfg(feature = "poc-password-change-tests")]
+#[path = "password_change_test_api.rs"]
+pub mod password_change_test_api;
+
 use crate::{
     authorization_repository::D1AuthorizationRepository,
     delegation_repository::D1DelegationRepository,
