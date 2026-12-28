@@ -13,6 +13,11 @@
 - Run #126 的 `confirm_remote_test=true` 仅对应其 checkout SHA `143549856d273cb7c097f2dcee984f20d3fd6773`，不得复用于后续 SHA。当前 SHA 的远程 KDF 执行必须等本地 CI 全部通过后，再取得针对准确 SHA 的新单次授权。
 - `WorkerKdfGate` 继续 fail closed；Workers Free CPU、并发、内存 P999 和 Cloudflare Token 实际权限均尚无远程测量证据。真实登录、改密、密码重置和初始凭据签发不得放行。
 
+## 2026-12-28 Remote Dev 云端生命周期边界
+
+- Wrangler 4.142.0 teardown 的源码证据只证明本地 runtime / tail / proxy 的关闭，不足以证明 Cloudflare 端 Preview session 删除或具体保留时限。
+- 每次经单次授权的 Remote Dev Run 终态后，按 Run ID 精确核对两个临时 Worker 名称；只处理实际可见的本次资源。不得扩大删除范围，也不得声称无残留而没有 Dashboard 证据。
+
 ## 2026-12-28 最新 CI 追踪补充
 
 - Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) success（51/51）；Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) success（16/16）。

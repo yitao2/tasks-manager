@@ -125,3 +125,15 @@
 4. **不要顺手删除 `CLOUDFLARE_ACCOUNT_ID`**：它是账户标识，不是 API 凭据，并被 Phase 0 部署工作流共用。不要删除或替换独立的 `CLOUDFLARE_API_TOKEN` 部署 Secret。
 5. 记录撤销完成时间和对应 Run ID，不记录 Token 明文。若后续需要再次远程测试，必须新建最小权限、短有效期的专用 Token，并对新的准确 main SHA 重新取得单次授权。
 
+
+
+## Wrangler Remote Dev 生命周期与云端资源核查
+
+Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
+
+- `RemoteRuntimeController.teardown()` 在 [Wrangler 4.142.0 源码](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/RemoteRuntimeController.ts#L498-L511) 中调用父类 teardown、清除 refresh timer、abort 当前操作并终止 active tail WebSocket；该方法没有显式调用删除 Preview session 的 HTTP API。
+- `DevEnv.teardown()` 会调用各 runtime 的 teardown，见 [DevEnv.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/DevEnv.ts#L236-L250)。
+- `createPreviewSession()` 会向 `/accounts/{accountId}/workers/scripts/{name}/subdomain/edge-preview` 发起 Preview session 初始化请求，见 [create-worker-preview.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/dev/create-worker-preview.ts#L202-L267)。当前检查到的 SDK 客户端代码没有提供足以证明服务端 Preview session 删除/保留时限的证据。
+
+**结论边界：** 工作流杀掉 Wrangler 进程并验证本地进程退出，只能证明 Runner 端会话/代理停止；不能单凭此项声称 Cloudflare 端 Preview session 已删除，也不能反过来断言它会永久残留。每次真实 Remote Dev 运行终态后，必须在 Cloudflare Dashboard → Workers & Pages 对照本次唯一名称 `teamwork-auth-benchmark-<Run ID>-argon2id` 与 `teamwork-auth-benchmark-<Run ID>-pbkdf2-webcrypto` 做一次存在性核查。若列表中确实出现这两个精确命名的临时 Worker，只删除本次 Run 的对应项并记录结果；不得用模糊匹配删除其他 Worker。若列表中未显示，记录“Dashboard 未发现对应命名资源”，不要将其包装为平台删除 API 的直接证据。
+

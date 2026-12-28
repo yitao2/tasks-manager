@@ -19,6 +19,8 @@
 
 ## 当前执行状态（2026-12-28 最新校准，优先于下方历史记录）
 
+- **KDF Remote Dev 资源收尾边界：** Wrangler 4.142.0 源码可确认本地 teardown 会关闭 runtime / tail / proxy，但没有在对应 teardown 方法中显式调用 Preview 删除 API；远程 Run 结束后需按精确 Run ID 在 Workers & Pages 核查临时命名资源。详见 KDF Runbook。不能仅凭本地 PID 退出宣称云端资源已删除。
+
 ## 2026-12-28 KDF 远程基准与并行 CI 最新状态（main 5319d86e9461）
 
 - Remote KDF Run #126（[52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173)）已终态失败：本地 build-and-test 与 benchmark Worker 构建成功，但远程脚本在 Bash 解析阶段失败；Wrangler Remote Dev 未启动，没有 Cloudflare KDF 请求或 Analytics 数据，deploy-phase0 已 skipped。
