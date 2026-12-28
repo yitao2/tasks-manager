@@ -136,3 +136,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 Product Worker on the final acceptance-ledger synchronization SHA; revalidate Closure-based KDF Runtime plus all 56 checks against the synchronized plan and blocker ledger
 
 2026-12-28 Product Worker: validate refreshed handbooks and M5 matrix snapshots; rerun complete local/isolation checks on the synchronized documentation SHA without changing product runtime behavior
+
+2026-12-28 Product Worker: rerun full worker after marking only evidence-backed auth automation items complete; preserve true login/KDF success and concurrent password-change race as pending gates

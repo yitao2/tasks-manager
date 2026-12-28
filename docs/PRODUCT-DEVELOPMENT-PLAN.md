@@ -2,13 +2,12 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前唯一开发分支为 `main`；产品代码最新验收 SHA：`980eb730e2b312be040b08a0cf6c5ba65aacbb8a`。
-- Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 对该 SHA 终态 success：**56 个实际步骤成功、0 failure**；仅 `Install cargo-audit` 因缓存命中 skipped，Rust 依赖审计实际执行并通过。
-- #838 已实际验证：正式/隔离 Wasm 构建、Clippy、native adapter tests、Rust/npm audit、KDF harness、Chromium、Age 加密与本地 D1 备份恢复、Topcoat build/restore、SSR/Chromium、Session Cookie D1 Batch failure cleanup、Password Change D1 Batch rollback、PBKDF2 KDF candidate Worker Web Crypto Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope SQL、全新 D1 migrations 与 Migration Ledger。
-- KDF Runtime 的 CSPRNG/importKey/deriveBits 故障注入已从动态 `Function::new*` 改为编译期 `wasm_bindgen::closure::Closure`；#838 Step 35 成功，且 Step 36–53 全部继续实际执行成功。该候选只运行于隔离 Worker，不接入正式 API、不发真实 Session、不写业务账号；`WorkerKdfGate` 仍保持 fail closed。
-- Product Core #630 [Run 52264211894](https://github.com/yitao2/tasks-manager/actions/runs/52264211894) 对前一功能 SHA `da7eb97` 完整 success。随后 Worker Rustfmt-only 修正形成 `980eb73`；本次验收台账同步提交同时更新两条 trigger marker，将在同一最终文档 SHA 再并行跑 Product Worker 与 Product Core。
-- M5 矩阵共 25 项：22 项本地/隔离人工旅程尚待操作者实际执行并记录；3 项真实员工试用、匿名真实业务样本双人复算和生产灾备需要分别授权。
-- Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本；旧 SHA 授权已失效。远程 KDF、远程 D1、正式部署/入口、生产 DR 与真实员工试用不得由本地 CI 成功自动推导为已授权。
+- 当前唯一开发分支为 `main`；最新主线 SHA：`b3a2c4827114c08e11a6745540ff26a1e0ca00ae`。
+- Product Worker #840 [Run 52268949620](https://github.com/yitao2/tasks-manager/actions/runs/52268949620) 对该 SHA 终态 success：56 个实际步骤成功、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，Rust 依赖审计主体实际执行并通过。
+- Product Core #632 [Run 52268949698](https://github.com/yitao2/tasks-manager/actions/runs/52268949698) 对同一 SHA 终态 success：16 项实际检查通过；`cargo-audit` 安装命中缓存跳过，审计实际通过。
+- #840 实际通过正式/隔离 Wasm 构建、Clippy、native adapter tests、Rust/npm audit、KDF harness、Chromium、Age 加密与本地 D1 备份恢复、Topcoat build/restore、SSR/Chromium、Session Cookie Batch failure cleanup、Password Change Batch rollback、PBKDF2 候选 Worker Web Crypto Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope SQL、全新 D1 migrations 和 Migration Ledger。
+- KDF Runtime CSPRNG/importKey/deriveBits 故障注入使用编译期 `wasm_bindgen::closure::Closure`，并验证映射为适配器级 `Unavailable`；生产 `WorkerKdfGate` 仍保持 fail closed。
+- B1 本地/隔离自动化收口已完成。B2 仍有 22 项人工 UAT 待操作者逐项记录；真实员工、真实匿名样本双人复算、生产灾备、Remote KDF、远程 D1、正式部署/访问入口仍有独立授权门禁。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 

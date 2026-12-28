@@ -1,6 +1,7 @@
 # TeamWork 认证 KDF Workers 远程验证 Runbook
 
-> **2026-12-28 当前 KDF 主线状态：** Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 对 SHA `980eb73` 完整通过（56 个实际步骤 success、1 个 cargo-audit 安装因缓存命中 skipped、0 failure）。本地 KDF candidate Worker Runtime 已通过固定 PBKDF2 Web Crypto/CSPRNG、随机 Salt、正确/错误密码、dummy verification、初始凭据 round-trip，以及 getRandomValues/importKey/deriveBits 故障 fail-closed；故障 mock 使用 compile-time wasm-bindgen Closure。该测试不代表 Cloudflare Remote Dev 资源测量、真实登录成功或生产 KDF 算法审批。Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 请求和性能样本，旧授权失效；WorkerKdfGate 继续 fail closed。M5 22 项隔离人工旅程未开始，3 项真实员工/匿名样本/生产灾备仍需分别授权。
+> **2026-12-28 当前 KDF 主线状态：** Product Worker #840 [Run 52268949620](https://github.com/yitao2/tasks-manager/actions/runs/52268949620) 对 SHA `b3a2c48` 完整通过 56 个实际步骤；候选 PBKDF2 Web Crypto/CSPRNG Runtime 与 getRandomValues/importKey/deriveBits 故障到 Unavailable 的 fail-closed 映射均通过。该测试仅为本地隔离 Worker Runtime，不代表真实 Workers Free CPU/内存/并发测量、生产 KDF 选型审批或真实成功登录。Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 性能/Analytics 样本，旧 SHA 授权失效；WorkerKdfGate 继续 fail closed。M5 22 项本地人工 UAT 未开始，3 项真实员工/真实样本/生产灾备依赖独立授权。
+
 > 版本：0.2.0
 > 日期：2026-12-28
 > **最新本地/隔离自动化证据（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤通过、1 个缓存安装步骤 skipped、0 failure）。Worker 实测覆盖 Topcoat SSR/Chromium、认证导航、Session Cookie 和改密 D1 Batch 故障回滚、PBKDF2 候选正常 Web Crypto Runtime、账号/组织/RBAC、统计、本地 Age/Wrangler 备份恢复与完整 migrations/ledger。

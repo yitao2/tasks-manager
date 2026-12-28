@@ -17,12 +17,11 @@
 
 ## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 当前产品代码验收 SHA：`980eb730e2b312be040b08a0cf6c5ba65aacbb8a`，唯一开发分支 `main`。
-- Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 对该 SHA 完整 success：56 个实际步骤 success、1 个 cargo-audit 安装步骤因缓存命中 skipped、0 failure。
-- 重点关闭：Step 32 SSR/Chromium；Step 33 Session Cookie D1 Batch failure cleanup；Step 34 Password Change D1 Batch atomic rollback；Step 35 PBKDF2 candidate Worker Web Crypto Runtime（含 CSPRNG/importKey/deriveBits fail-closed 故障注入）；Step 36–51 组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope；Step 52 fresh D1 migrations；Step 53 migration ledger。全部实际 success。
-- Product Core #630 [Run 52264211894](https://github.com/yitao2/tasks-manager/actions/runs/52264211894) 在前一 SHA `da7eb97` 完整 success。后续 `980eb73` 只包含 Worker KDF test mock 的 rustfmt 规范化及 Worker trigger marker，没有修改 Core 业务逻辑。此次验收台账同步会同时更新两条 marker，在最终同步 SHA 并行重跑两轨。
-- 自动化 B1 本地收口完成；B2 M5 仍有 22 项隔离人工旅程待操作者记录，另 3 项依赖真实员工/业务样本/生产灾备授权。不得把 Playwright 或 SQL fixtures 计作人工 UAT。
-- Remote KDF、远程 D1、正式部署/访问入口、生产灾备和真实员工试用依然各自独立授权；WorkerKdfGate 保持 fail closed。
+- 当前 main SHA：`b3a2c4827114c08e11a6745540ff26a1e0ca00ae`，唯一开发分支为 `main`。
+- Product Core #632 [Run 52268949698](https://github.com/yitao2/tasks-manager/actions/runs/52268949698) 和 Product Worker #840 [Run 52268949620](https://github.com/yitao2/tasks-manager/actions/runs/52268949620) 对同一 SHA 终态 success。Core 16 项实际检查通过；Worker 56 个实际步骤成功；两条轨道仅因缓存命中跳过 cargo-audit 工具安装，审计主体均执行通过。
+- Worker #840 通过 SSR/Chromium、管理员密码重置 KDF fail-closed 浏览器路径、Session Cookie D1 Batch failure cleanup、Password Change D1 Batch failure atomicity/success、PBKDF2 candidate Worker Web Crypto Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh D1 migrations 和 Migration Ledger。
+- 已校准交付手册与 M5 状态快照；没有改动产品运行时代码。最终产品代码树仍由 Worker #838（SHA `980eb73`）完整验证，#840 对包含手册和验收台账的最终 main 再完整验证。
+- 自动化 B1 收口完成；22 项隔离人工 M5 仍待操作者实际执行并记录；3 项真实员工/匿名样本/生产灾备及 Remote KDF/远程 D1/部署入口分别授权。
 
 ## 3. 并行工作包
 

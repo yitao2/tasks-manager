@@ -2,7 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-Product Worker #838 对 SHA `980eb73` 完整通过 56 个实际步骤（仅 cargo-audit 安装因缓存命中 skipped，audit 本身通过）。KDF candidate Worker Web Crypto Runtime Closure 修复和 CSPRNG/importKey/deriveBits 失败映射通过；SSR/Chromium、Session/改密 Batch、组织/账号/Bootstrap/限流/权限/Analytics/Scope、fresh migrations 与 ledger 也全部通过。Product Core #630 对前一 SHA `da7eb97` 完整 success；此次主线验收同步会更新 Core/Worker 双 trigger marker，在同一最终文档 SHA 并行复验。B1 本地自动化收口完成，下一阶段为 B2：22 项本地/隔离人工 M5，必须由操作者完成真实 UI/API 操作并记录，不得由自动化替代。Remote KDF、真实密码登录成功路径、生产 D1/DR、正式部署/入口、真实员工试用保持独立授权门禁。详见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。
+当前 main SHA `b3a2c4827114c08e11a6745540ff26a1e0ca00ae` 的 Product Core #632（16 项实际检查）和 Product Worker #840（56 个实际步骤）均终态 success；仅 cargo-audit 安装命中缓存跳过，依赖审计实际通过。Worker 全量覆盖 KDF Closure Runtime、管理员重置 Chromium、Session/改密 Batch、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。认证验收台账现关闭已由 #840 直接验证的 KDF adapter fault mapping、pending 首次改密导航、D1 Batch failure atomicity 和 KDF-gated admin reset browser path；真实密码成功路径、Session 成功签发、并发改密唯一胜者、22 项人工 M5 和生产/远程授权门禁保持开放。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

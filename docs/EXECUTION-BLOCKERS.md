@@ -4,12 +4,12 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件 |
 |---|---|---|---|
-| BLK-CI-WORKER-KDF-RUNTIME | 已关闭（本地/隔离） | Worker #838 Step 35 PBKDF2 candidate Worker Web Crypto Runtime success；动态 Function mock 已替换为 compile-time Closure，CSPRNG/importKey/deriveBits 故障均 fail closed。 | 无；生产 KDF 算法/资源评审仍由 BLK-KDF-REMOTE 管理。 |
-| BLK-CI-WORKER-POST-KDF | 已关闭 | Worker #838 Step 36–53 全部实际 success：组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh migrations、ledger。 | 无。 |
-| BLK-CI-WORKER-ADMIN-RESET | 已关闭 | Worker #838 Step 32 SSR/Chromium 管理员重置浏览器旅程 success。 | 无。 |
-| BLK-CI-WORKER-SESSION-BATCH | 已关闭 | Worker #838 Step 33 Session Cookie failure cleanup success。 | 无。 |
-| BLK-CI-WORKER-PASSWORD-BATCH | 已关闭 | Worker #838 Step 34 Password Change D1 Batch rollback success。 | 无。 |
-| BLK-CI-CORE-630 | 已通过前一 SHA | Core #630 对 `da7eb97` 完整 success；最终同步 SHA 将再执行 Core。 | 本轮最终 SHA Core success。 |
+| BLK-CI-WORKER-KDF-RUNTIME | 已关闭（本地/隔离） | Worker #838 与 #840 Step 35 PBKDF2 candidate Worker Web Crypto Runtime success；CSPRNG/importKey/deriveBits 故障均映射 Unavailable，使用编译期 Closure。 | 无；真实 Workers Free 资源和算法审批由 BLK-KDF-REMOTE 管理。 |
+| BLK-CI-WORKER-POST-KDF | 已关闭 | Worker #840 Step 36–53 全部实际 success：组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh migrations、ledger。 | 无。 |
+| BLK-CI-WORKER-ADMIN-RESET | 已关闭（fail-closed browser path） | Worker #840 Step 32 管理员重置 Chromium 路径 success；动态目标账号定位、POST 503、无 Cookie/一次性凭据及无 D1 修改断言通过。真实重置成功仍受 KDF 门禁。 | 无；真实凭据签发不能据此关闭。 |
+| BLK-CI-WORKER-SESSION-BATCH | 已关闭 | Worker #840 Step 33 Session Cookie failure cleanup success。 | 无。 |
+| BLK-CI-WORKER-PASSWORD-BATCH | 已关闭（D1 原子性） | Worker #840 Step 34 覆盖 audit INSERT failure、Session revoke UPDATE failure 的整批回滚与成功路径；并发改密唯一胜者另行跟踪。 | 无；并发唯一胜者测试另列认证待办。 |
+| BLK-CI-CORE-632 | 已通过 | Product Core #632 对当前 main `b3a2c48` 16 项实际检查 success；audit 主体通过。 | 无。 |
 | BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本，旧 SHA 授权失效。 | 用户对准确 SHA 另行授权；完成资源与算法安全评审。 |
 | BLK-M5-22 | 待人工执行 | 22 项隔离人工旅程尚无操作者执行记录。 | 操作者逐项记录角色、隔离环境、SHA、预期/实际和证据。 |
 | BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照与回滚未执行。 | 对目标和操作步骤单独授权。 |
