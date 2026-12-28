@@ -214,3 +214,5 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-28 verify current authentication acceptance ledger and password-change application boundary tests after local D1 failure-injection guard fix
 
 2026-12-28 verify distinct LoginError::KdfUnavailable mapping and dummy verifier failure regression with workspace tests
+
+2026-12-28 rerun Core after exact rustfmt correction to LoginService KDF unavailable mapping
