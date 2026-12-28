@@ -132,10 +132,10 @@ function snapshot() {
       (SELECT json_group_array(json_object(
         'id', id, 'status', status, 'password_hash', password_hash,
         'force_password_reset', force_password_reset, 'auth_version', auth_version
-      )) FROM users WHERE id IN (910002001, 910002002, 910002003)) AS users_json,
+      )) FROM users WHERE id IN (910002001, 910002002, 910002003, 910002004)) AS users_json,
       (SELECT json_group_array(json_object(
         'id', id, 'user_id', user_id, 'auth_version', auth_version, 'revoked_at', revoked_at
-      )) FROM sessions WHERE user_id IN (910002001, 910002002, 910002003)) AS sessions_json,
+      )) FROM sessions WHERE user_id IN (910002001, 910002002, 910002003, 910002004)) AS sessions_json,
       (SELECT COUNT(*) FROM audit_logs
         WHERE action = 'password.changed' AND target_id IN (910002001, 910002002, 910002003, 910002004)
       ) AS password_change_audits,
