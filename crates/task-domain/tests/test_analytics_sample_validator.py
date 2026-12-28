@@ -71,6 +71,16 @@ class AnalyticsSampleValidatorTests(unittest.TestCase):
         self.assertEqual(counts["tasks"], 1)
         self.assertEqual(counts["task_events"], 2)
 
+    def test_iso_week_date_is_rejected(self):
+        path = self.root / "tasks.csv"
+        content = path.read_text(encoding="utf-8")
+        path.write_text(
+            content.replace("2026-12-28", "2026-W01-1", 1),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValidationError, "due_date_shanghai must be YYYY-MM-DD"):
+            validate_dataset(self.root)
+
     def test_unexpected_pii_column_is_rejected(self):
         self._write("users.csv", ["user_key", "account_status", "email"], [
             ["usr_000000000001", "active", "person@example.invalid"],
@@ -102,6 +112,16 @@ class AnalyticsSampleValidatorTests(unittest.TestCase):
             "event_key", "task_key", "actor_key", "event_type", "created_at_utc",
             "event_order", "old_value", "new_value",
         ], [["event_000000000001", "task_000000000001", "usr_000000000001", "task.created", "2026-12-20T08:00:00+08:00", "1", "", ""]])
+        with self.assertRaisesRegex(ValidationError, "UTC timestamp"):
+            validate_dataset(self.root)
+
+    def test_utc_offset_without_z_suffix_is_rejected(self):
+        path = self.root / "task_events.csv"
+        content = path.read_text(encoding="utf-8")
+        path.write_text(
+            content.replace("2026-12-20T00:00:00Z", "2026-12-20T00:00:00+00:00", 1),
+            encoding="utf-8",
+        )
         with self.assertRaisesRegex(ValidationError, "UTC timestamp"):
             validate_dataset(self.root)
 

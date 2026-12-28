@@ -108,7 +108,10 @@ def _timestamp(value: str | None, file_name: str, line: int, field: str, errors:
     if optional and not value:
         return None
     try:
-        parsed = datetime.fromisoformat((value or "").replace("Z", "+00:00"))
+        # 协议要求规范化 UTC 时间戳以大写 Z 结尾；不接受 +00:00 等等价但非规范格式。
+        if not value or not value.endswith("Z"):
+            raise ValueError
+        parsed = datetime.fromisoformat(value[:-1] + "+00:00")
         if parsed.tzinfo is None or parsed.utcoffset() != timedelta(0):
             raise ValueError
         return parsed.astimezone(timezone.utc)
@@ -121,7 +124,10 @@ def _date(value: str | None, file_name: str, line: int, field: str, errors: list
     if optional and not value:
         return
     try:
-        date.fromisoformat(value or "")
+        # Python 的 fromisoformat 也接受 ISO 周日期；样本协议只允许 YYYY-MM-DD。
+        if not value or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError
+        date.fromisoformat(value)
     except ValueError:
         errors.append(f"{file_name}:{line}: {field} must be YYYY-MM-DD")
 
