@@ -19,7 +19,7 @@ use topcoat::{
 use worker::{
     Delay,
     d1::D1Type,
-    send::{IntoSendFuture, SendWrapper},
+    send::{IntoSendFuture, SendFuture, SendWrapper},
 };
 
 use crate::password_change_repository::D1PasswordChangeRepository;
@@ -149,7 +149,10 @@ impl PasswordChangeCredentialRepository for BarrierPasswordChangeCredentialRepos
 
             // Yield to the Worker event loop so the concurrent request can finish its own
             // credential read and insert the second barrier slot before this request times out.
-            Delay::from(Duration::from_millis(2)).await;
+            SendFuture::new(async move {
+                Delay::from(Duration::from_millis(2)).await;
+            })
+            .await;
         }
 
         Err(PasswordChangeCredentialError::Unavailable)

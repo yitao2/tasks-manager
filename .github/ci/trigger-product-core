@@ -263,3 +263,5 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-28 rerun Product Core on the exact synchronized main SHA after adding Worker Delay event-loop yields and safe concurrent D1 smoke diagnostics
 
 2026-12-28 rerun Product Core on the exact main SHA after rustfmt import-order correction for Worker Delay read-barrier scheduling
+
+2026-12-28 rerun Product Core on the exact same main SHA after wrapping the Worker Delay future with the existing SendFuture adapter
