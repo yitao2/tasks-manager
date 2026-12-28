@@ -741,6 +741,57 @@ mod tests {
         assert!(unavailable_dummy.session_issuer.calls.borrow().is_empty());
     }
     #[test]
+    fn empty_password_runs_dummy_verification_after_both_rate_limits() {
+        let service = service(
+            true,
+            true,
+            Ok(Some(credential(UserStatus::Active, false))),
+            Ok(false),
+            Ok(()),
+        );
+        let mut invalid = request();
+        invalid.password.clear();
+
+        assert_eq!(
+            block_on(service.login(invalid)),
+            Err(LoginError::AuthenticationFailed)
+        );
+        assert_eq!(
+            *service.rate_limiter.calls.borrow(),
+            vec!["source", "account"]
+        );
+        assert_eq!(service.credential_repository.calls.get(), 0);
+        assert_eq!(service.password_verifier.calls.get(), 1);
+        assert_eq!(*service.password_verifier.last_hash.borrow(), None);
+        assert!(service.password_verifier.last_password.borrow().is_empty());
+        assert!(service.session_issuer.calls.borrow().is_empty());
+    }
+
+    #[test]
+    fn empty_password_dummy_runtime_failure_fails_closed_without_session() {
+        let mut service = service(
+            true,
+            true,
+            Ok(None),
+            Ok(false),
+            Ok(()),
+        );
+        service.password_verifier.dummy_result =
+            Err(PasswordVerificationError::Unavailable);
+
+        let mut invalid = request();
+        invalid.password.clear();
+
+        assert_eq!(
+            block_on(service.login(invalid)),
+            Err(LoginError::StorageUnavailable)
+        );
+        assert_eq!(service.password_verifier.calls.get(), 1);
+        assert_eq!(*service.password_verifier.last_hash.borrow(), None);
+        assert!(service.session_issuer.calls.borrow().is_empty());
+    }
+
+    #[test]
     fn malformed_password_runs_dummy_verification_after_both_rate_limits() {
         let service = service(
             true,
