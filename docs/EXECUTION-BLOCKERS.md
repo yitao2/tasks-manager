@@ -7,7 +7,7 @@
 
 ## 2026-12-28 当前状态校准（优先于历史快照）
 
-- 当前 main HEAD 为 7690120。ca05ebd 对应 Product Worker #52205233676 在 Rustfmt 失败，KDF feature Wasm build 与 Worker Runtime smoke 被跳过；Rustfmt 已修复，但当前精确 SHA 尚无可读取的 Product Worker CI 运行记录。
+- 当前 main HEAD 在本轮文档校准前为 b1eb886；最新具体 SHA 以 GitHub main 为准。ca05ebd 对应 Product Worker #52205233676 在 Rustfmt 失败，KDF feature Wasm build 与 Worker Runtime smoke 被跳过；Rustfmt 已修复，但当前精确 SHA 尚无可读取的 Product Worker CI 运行记录。
 - 已加入非默认 feature poc-kdf-tests 的隔离 HTTP Runtime Smoke。只有该 feature build 通过并且本地 Wrangler Runtime smoke 实际运行成功，才能关闭候选适配器正确性子项；默认产品 Worker 测试路由必须返回 404。
 - Remote Dev workflow 已改为 Argon2id + PBKDF2 两算法、每算法 541 次请求，并对请求响应及 Preview Analytics 样本/错误/采样/CPU/内存实施 fail-closed 校验。它尚未实际运行，也未验证 Cloudflare API Token 的远程权限。
 - 不使用 TinyFish，不购买付费计划。当前只考虑 Cloudflare Free。Remote Dev 仍属于临时 Preview 远程执行，须对准确 main SHA 单次授权。
@@ -1148,3 +1148,9 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 发现管理员手册与历史权限复核台账把 Project archive 和 restore 写成同一授权集合。
 - 对照 `OrganizationResourceService::restore_project`、D1 `restore_project_atomic`、迁移 0013 归档撤权 trigger 及 M5-ORG-007：Project archive 可由系统管理员、Project Scope `project:manage` 或所属 Team Scope `team:manage` 执行；restore 的最终 D1 写入守卫只允许系统管理员或所属 active Team 的 `team:manage`。方案 A 已撤销旧 Project Scope 角色，不能把历史 project_leader 当作恢复权限。
 - 管理员手册与本台账已分开记录归档/恢复权限；不修改运行时代码。该复核为源码契约校准，不替代 M5 人工演练。
+
+
+## 2026-12-28 Workers Analytics 内存字段修正
+
+- `.github/workflows/teamwork-poc.yml` 改用 Cloudflare Workers GraphQL `quantiles.memoryUsageBytesP999`，移除非必要的单独 Wasm memory 字段依赖。Cloudflare 128 MB isolate 限制包括 JavaScript heap 与 WebAssembly allocations。
+- 当前工作流仍未经实际 Remote Dev 验证；如果 Analytics schema /权限/采样行为与预期不同，测试应失败关闭，不扩大权限或降低 KDF 参数。
