@@ -130,7 +130,7 @@
 - [ ] 空白/控制字符策略和两次确认校验；边界按冻结密码策略验证。
 - [ ] 新 salt 不重复；哈希格式可解析、参数超限拒绝；错误密码不改变用户/Session。
 - [x] 改密 SQL 状态迁移契约（SQLite migrations + 实际 Worker SQL）：首次改密使 pending 用户转为 active、清除 force_password_reset、更新哈希并递增 auth_version，追加 `password.changed` 审计并撤销全部旧 Session；旧 auth_version 不得写入。Product Worker #810（Run 52228322263）的 `test_auth_password_mutation_queries.py` 通过。
-- [ ] Worker D1 Batch 运行时证明上述用户更新、审计和全部 Session 撤销由同一 Batch 原子提交；需补齐实际 Worker 故障注入/并发改密验证。
+- [ ] Worker D1 Batch 运行时证明用户更新、审计和全部 Session 撤销由同一 Batch 原子提交。已新增仅在非默认 `poc-password-change-tests` feature 下编译的隔离入口和本地 Wrangler 故障注入脚本 `password-change-batch-smoke.sh`：使用生产 `PasswordChangeService` / `D1PasswordChangeRepository`，分别注入 `password.changed` audit INSERT 与 Session revoke UPDATE 失败，并验证整批回滚；另验证成功路径。代码已提交（`bb202bda`、`f58a3380`、`f0d08037`、`873797b2`、`b7587dba`），尚未接入 Product Worker workflow / 尚未 CI 验收；在实际 Worker smoke 通过前继续保持待测。
 - [ ] 更新/审计/撤销任一失败时全量回滚；并发改密只能有一个版本成功。
 - [x] KDF Gate 下首次/强制改密 HTTP 失败路径：pending 合成 Session 的 `/api/auth/change-password` 返回 503 `password_change_unavailable`、no-store、无 Set-Cookie；前后密码哈希、auth_version、Session、审计快照完全一致。pending Session 可访问 ChangePassword 能力但 BusinessApi 仍 401，且可正常登出。Product Worker #810 [Run `52228322263`](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 与 #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 通过。
 - [ ] 成功后 Cookie 清理；旧 Session 立即失效；重新登录后获得 BusinessApi Session。
