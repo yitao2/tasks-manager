@@ -138,9 +138,11 @@ M5 阶段 A 退出条件：
 
 截至 2026-12-28：
 
-- 自动化：Product Core #633 与 Product Worker #841 对 SHA `03edc54` 均终态 success（Core 16 项、Worker 56 项实际检查通过；0 failure，Worker 仅 1 个 cargo-audit 安装步骤因缓存命中 skipped）。覆盖 SSR/Chromium、管理员重置 fail-closed、Session/改密 D1 Batch、KDF Web Crypto/CSPRNG Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复、fresh D1 migrations 与 ledger。
-- 并发改密：新增 SQLite 双连接/线程同 expected_auth_version 竞争回归，等待下一轮 Core CI；该测试证明 SQL/事务模型，只能关闭模型层子项，不替代 Worker D1 HTTP 并发旅程。
-- 人工：22 项本地/隔离人工用例仍全部待执行；3 项真实员工/匿名样本/生产灾备继续分别授权阻塞。
+- **最新自动化基线：** Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8` 双轨终态 success。Worker 56 个实际步骤、Core 16 项实际检查均 0 failure；每条仅 cargo-audit 安装因缓存命中 skipped，审计主体实际成功。
+- **自动化覆盖：** Worker #848 已通过新人工 UAT helper 语法、默认 ui-smoke 路径、SSR/Chromium、管理员重置、Session/并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复及 fresh migrations/ledger。
+- **并发改密：** Worker #847 已实际通过同一旧 auth_version 双请求 D1 HTTP 竞争：一个 200、一个 409；auth_version 只递增一次、只新增一条审计、全部旧 Session 撤销。
+- **人工执行入口：** `M5_MANUAL_UAT_MODE=1` 可在 Ubuntu 桌面启动本地 headed Chromium 与 10 个独立合成身份窗口；只绑定 localhost，按 Enter 后自动清理临时 Worker/D1/Session。Worker #848 验证了脚本语法和默认自动化路径；首次桌面启动尚待操作者确认。
+- **人工状态：** 22 项本地/隔离人工用例仍全部待执行；3 项真实员工/匿名样本/生产灾备继续分别授权阻塞。不得以 CI 绿灯替代人工操作记录。
 
 ## 2026-12-27 自动化证据更新（Product Worker #52051460796）
 
