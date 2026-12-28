@@ -1,5 +1,14 @@
 # 认证与账号生命周期集中验收清单
 
+## 2026-12-28 最新 main 认证浏览器覆盖（待完整 CI 验收）
+
+- 文档更新前 main HEAD：`348ea55c0812cab0e96a5d047cfd42e9c304920c`；Product Worker #827 Run [52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213) 正在对该 SHA 执行综合 Worker Smoke。
+- `auth-navigation-smoke.mjs` 已增加 system_admin Session 参数；浏览器实际进入 `/admin/users`、搜索合成 `smoke-member`、点击“重置密码”并接受确认。
+- 当前 KDF Gate 预期 503 `password_kdf_unavailable`；检查不返回一次性密码/hash/token，不签发 Cookie，响应 no-store，管理员 Session 保留，界面错误提示展示、重置按钮恢复、一次性凭据面板隐藏、无未处理 JS 异常。
+- 此项只验收 KDF 未获批时的 fail-closed 交互，不代表真实密码重置成功。真实登录、Session 成功签发、首登改密、主动改密、管理员密码派生和初始凭据成功路径仍被 `WorkerKdfGate` 阻断。
+- Worker #822 pending fixture 冲突和 #824 对 `auth_version` 的错误期望均已修复；对应 skipped 的 Batch/KDF/组织/migration 步骤需由最新完整 Worker run 验收，未通过前保持待测。
+
+
 > 更新日期：2026-12-28
 > 最新 Core 自动化基线：Product Core #616 [Run 52239263000](https://github.com/yitao2/tasks-manager/actions/runs/52239263000) 完整 success，改密服务 UTF-8 字节边界及非法输入前置拒绝测试通过。最新完整 Worker 基线仍为 Product Worker #814 [Run 52237275530](https://github.com/yitao2/tasks-manager/actions/runs/52237275530)，SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a`，54 success、1 cached install skipped、0 failure。Product Worker #816 [Run 52239269792](https://github.com/yitao2/tasks-manager/actions/runs/52239269792) 的改密 D1 smoke 第 34 步因静态 guard 匹配分行的 batch 调用而误报，未启动 Wrangler Worker；已修复 guard，commit `e7b26b2bf8c3d11ec3f573bdb8a6198218e5d23d`，待重验。真实登录、改密、重置和初始凭据仍受 KDF 门禁阻断；人工 UAT 未开始。
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）

@@ -1,5 +1,13 @@
 # TeamWork 完整产品开发计划
 
+## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
+
+- 当前执行路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。A（认证非 KDF）、B（组织/RBAC）、C（统计/数据正确性）、D（M5/文档）并行推进；KDF 远程测量和生产发布动作按独立门禁串行。
+- 文档更新前 main HEAD 为 `348ea55c0812cab0e96a5d047cfd42e9c304920c`；Product Worker #827（Run [52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213)）针对该 SHA 运行中。该 SHA 含新增管理员密码重置 Chromium fail-closed 操作，必须取得完整 Worker 终态。
+- Worker #822 的导航失败来自 pending/browser-member 合成 Session Token 冲突；Worker #824 后续失败来自测试错误期待 `auth_version: null`，而 API 按安全契约省略字段。对应夹具及断言已修正，不能再沿用旧失败快照。
+- 本地人工 M5 的 22 项仍须实际执行；真实 KDF、真实凭据及员工试用不可用旧自动化结果替代。远程 KDF、远程 D1、生产灾备、正式部署/入口、真实员工和真实样本都需单独授权。
+
+
 > 文档类型：产品级开发主计划（Product Development Master Plan）
 > 版本：1.0.0
 > 日期：2026-12-18

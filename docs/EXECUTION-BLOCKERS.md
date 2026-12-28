@@ -1,5 +1,21 @@
 # TeamWork 执行阻塞与决策台账
 
+## 2026-12-28 当前阻塞状态（覆盖旧 SHA 快照）
+
+| 编号 | 状态 | 证据与影响 | 解除条件 |
+|---|---|---|---|
+| BLK-CI-827 | 运行中 | Worker #827 Run 52252466213，main SHA `348ea55c0812cab0e96a5d047cfd42e9c304920c`；新增管理员密码重置浏览器测试尚待完整终态 | Worker 所有关键步骤通过；失败项读取原始 logs、修复和复跑 |
+| BLK-CI-CORE | 待触发 | Product Core #620 的 SHA 早于当前认证浏览器增量 | 最新文档/代码合并并更新 marker 后，同 SHA Core/Worker 双轨 success |
+| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Wrangler Remote Dev 前失败，无 Cloudflare 请求/Analytics；旧 SHA 授权失效 | 本地 CI 全绿后，用户对准确 SHA 单次授权，完成 CPU/memory P999/并发/P95/失败率/1102 指标和安全审查 |
+| BLK-M5-22 | 待人工执行 | 22 项本地/隔离旅程无人工通过记录 | 实际操作人员按 M5 矩阵记录角色、环境、SHA、步骤、结果和证据 |
+| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 容量、迁移、快照/回滚未授权 | 对具体目标、SHA 和操作步骤单独授权 |
+| BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、远程恢复及 RPO/RTO 未演练 | 明确介质/目标/RPO/RTO 并单独授权 |
+| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未授权 | 对精确 SHA 的部署和入口范围分别授权 |
+| BLK-PILOT | 独立授权阻塞 | KDF/生产认证、部署、入口、灾备门禁未通过 | 所有前置门禁通过后再单独批准真实试用范围 |
+
+#822/#824 属于测试夹具/测试期望错误，并非已证实产品鉴权漏洞；其后 skipped 步骤不能记通过。以上授权只阻塞对应远程动作，A/B/C/D 本地工作继续并行。冻结的 BLK-016、BLK-035 方案 A、BLK-037 方案 B 不重新打开。
+
+
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 
 - Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 和 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 均完整通过。Core 17/17；Worker 56 个实际步骤 success、1 个 `Install cargo-audit` 因缓存命中 skipped、0 failure。

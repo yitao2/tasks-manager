@@ -1,5 +1,13 @@
 # M5 隔离环境人工验收矩阵
 
+## 2026-12-28 最新自动化状态（人工状态不变）
+
+- 文档更新前 main HEAD：`348ea55c0812cab0e96a5d047cfd42e9c304920c`；Product Worker #827 Run [52252466213](https://github.com/yitao2/tasks-manager/actions/runs/52252466213) 正在执行管理员密码重置 fail-closed 浏览器旅程，尚无终态。
+- 当前自动化新增了 system_admin 从账号目录实际点击重置密码、收到 KDF 503、无凭据泄漏和 UI 恢复的 Chromium 检查；该结果需要该 SHA 的完整 Worker 成功后才可标记自动化通过。
+- Worker #822/#824 的失败根因与测试修复已由执行路线记录。后续 skipped 的 Session Batch、改密 Batch、KDF candidate Runtime、组织和 migration 仍需完整执行。
+- 22 项本地/隔离人工 M5 继续“待执行”；3 项真实员工、真实匿名样本、生产灾备用例继续“授权阻塞”。任何 CI/Playwright 自动化都不能代替实际操作者的人工记录。
+
+
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
 > **最新自动化基线（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤 success、1 cached cargo-audit install skipped、0 failure）。Worker 覆盖认证导航、Session/改密 D1 Batch、PBKDF2 候选正常 Worker Runtime、组织/RBAC、统计、本地备份恢复和完整 migrations/ledger。随后 main 新增的管理员密码重置浏览器旅程和当前新增的 KDF 异常故障注入仍待下一轮验收。22 项人工 UAT 未执行，3 项真实员工/真实样本/生产灾备场景仍需单独授权。
