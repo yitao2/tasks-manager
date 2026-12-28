@@ -135,7 +135,7 @@
 - 更新产品主计划、持续执行队列、认证验收 backlog、阻塞台账、管理员手册、员工快速上手、FAQ/事故 Runbook、灾备 Spec 和内部试用计划，校准 PBKDF2 Runtime 最新证据与生产门禁；所有手册仍标记验收草稿。
 - `test-backup-d1-wrangler-age.sh` 在原有真实 Age + Wrangler local D1 往返、SQLite integrity_check、foreign_key_check 和 15 类关系快照基础上，新增 10 项独立业务不变量；分别在源库和恢复库直接只读 SQLite 核对。覆盖任务/项目 Team Scope、负责人/进展作者/事件操作者有效成员关系、通知事件引用、Session auth_version、汇报关系、进度更新/事件一致性、Team/Project 角色成员关系。
 - Product Worker [#51976032205](https://github.com/yitao2/tasks-manager/actions/runs/51976032205) 对 SHA `e08453a6d85520809069e2278f36c2f766252740` 的真实 Age + Wrangler local D1 备份恢复步骤已 success；Age/restore mock、Rustfmt、Wasm build、Wasm Clippy、Worker native tests、Rust/npm audit 及 Topcoat build 正在按完整工作流执行。整轮 Worker 未最终 success 前不宣称本轮完整验收关闭。
-- Session 签发失败 Cookie 清理仍未有真实 Worker Runtime 故障注入证据。现有正常登出 Chromium E2E 不等同于签发失败清理；真实登录仍受 KDF Gate 阻断，不允许新增生产绕过。
+- **Session 签发失败 Cookie 清理已关闭：** Product Worker #727 [Run 52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106)，checkout SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437`，完整 Job success。步骤 `Test isolated Worker HTTP Session Cookie cleanup after D1 Batch failures`、`Verify Session issuance and session.created D1 atomicity` 均 success。隔离 Worker feature 直接调用生产 `start_and_persist_session()`，本地 D1 trigger 分别注入 Session INSERT 与 `session.created` audit INSERT 失败；两种 HTTP 响应均为 503 `session_issue_failed`，无 Session 行、无 session.created 审计残留、无未持久化的非空 `__Host-session` Cookie。默认 Worker 的同一路由也在独立本地 smoke 中断言 HTTP 404。当前 `session-cookie-failure-smoke.sh` 与 `session_test_api.rs` blob 与该验收 SHA 完全一致；本地 Worker/隔离 D1，不代表真实密码登录或生产 D1。
 
 
 ## 2026-12-27 Product Worker #51976032205 完整验收关闭
@@ -174,7 +174,7 @@
 ### 当前执行队列（按依赖继续，不因授权门禁停止本地工作）
 
 1. **M5 文档可复现性审查：** 逐项对照当前页面、API、权限矩阵和脚本，修订管理员手册、员工快速上手、FAQ/事故 Runbook；明确哪些步骤只在隔离环境可执行，哪些必须等待生产授权。静态链接检查不能代替人工路径核对。
-2. **Session 签发失败 Cookie 清理：** 现有 Topcoat CookieJar 适配器级测试已通过；继续评估正式 Worker HTTP 旅程的安全注入点。若必须越过真实 KDF Gate 才能触达，不添加测试旁路，保留为授权后验收并记录阻塞原因。
+2. **Session 签发失败 Cookie 清理：已关闭。** Product Worker #727 对两个独立 D1 Batch 失败注入均验证 503、无 Cookie 泄漏和无部分 D1 状态；默认 Worker 路由 404。
 3. **真实业务样本复算准备：** 匿名统计 CSV 校验器 9 项单测已通过；完善样本脱敏/字段映射/双人复核流程。未获批准样本前不运行、不伪造真实业务结论。
 4. **持续全量回归：** 每次代码变更运行对应 Core/Worker 检查，Rust 文件变更先执行 `cargo fmt --all`；测试状态同步开发计划与验收台账。
 5. **授权门禁保持关闭：** Workers Free KDF CPU/内存/并发测量与算法审批、真实认证闭环、远程 D1 容量/生产操作、生产 Time Travel/异地备份、正式部署和员工 UAT 需要逐项单次授权。其他本地工作继续推进。
@@ -215,7 +215,7 @@
 
 - `main` 当前 HEAD `9f1aafdad0fd286e0a7d6a0048fd0d84912e3046`；无其他分支、无开放 PR。
 - Product Worker [#52020847689](https://github.com/yitao2/tasks-manager/actions/runs/52020847689) 对该精确 SHA 完整 success；npm lockfile 持久化工作流 [#52021751303](https://github.com/yitao2/tasks-manager/actions/runs/52021751303) success。
-- 该提交主要校准 M5 文档与验收状态。继续队列不变：手册逐条可复现性审查、Session 签发失败 Cookie 清理边界评估、匿名真实业务样本双人复算准备；不得跨越 KDF/远程 D1/生产灾备/部署/UAT 授权门禁。
+- 该提交主要校准 M5 文档与验收状态。继续队列：手册逐条可复现性审查、匿名真实业务样本双人复算准备；Session 签发失败 Cookie 清理已由 Product Worker #727 关闭。不得跨越 KDF/远程 D1/生产灾备/部署/UAT 授权门禁。
 
 
 ## 2026-12-27 Session Cookie 故障注入可行性审查
@@ -223,7 +223,7 @@
 - `start_and_persist_session()` 在 Topcoat `session::start` 后计算时间并调用 SessionIssueService；时间转换失败及 Repository issue 失败都会调用 `clear_failed_session_cookie()`。D1 Session INSERT 与 `session.created` audit INSERT 位于同一 Batch，并检查结果数量和 changes。
 - 当前 `failed_d1_session_persistence_clears_the_new_cookie` 直接验证生产清理 helper 对 Topcoat SessionState、CookieJar 和最终 Set-Cookie 的影响；它不是 Worker Runtime HTTP 故障注入。
 - 登录路由明确注入 `WorkerKdfGate`，该适配器所有密码验证/派生均返回 unavailable。因此正常登录 HTTP 不能到达 Session issuer；不应通过更改 Gate、伪造成功密码或给正式登录增加测试参数解决。
-- 隔离验证方向：测试专用 Worker 构建中直接调用生产 `start_and_persist_session()`，由本地 D1 trigger 制造 Batch 失败并检查 HTTP 响应 Cookie；入口须通过 `#[cfg(feature = "poc-session-tests")]` 或等价编译期隔离，默认/生产 Wasm artifact 必须验证该入口不存在。该方向尚未实现或验收，不能标记关闭。
+- **该隔离验证方向已实现并验收：** Product Worker #727 [Run 52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106)，checkout SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437`，完整 Job success。步骤 `Test isolated Worker HTTP Session Cookie cleanup after D1 Batch failures`、`Verify Session issuance and session.created D1 atomicity` 均 success。隔离 Worker feature 直接调用生产 `start_and_persist_session()`，本地 D1 trigger 分别注入 Session INSERT 与 `session.created` audit INSERT 失败；两种 HTTP 响应均为 503 `session_issue_failed`，无 Session 行、无 session.created 审计残留、无未持久化的非空 `__Host-session` Cookie。默认 Worker 的同一路由也在独立本地 smoke 中断言 HTTP 404。当前 `session-cookie-failure-smoke.sh` 与 `session_test_api.rs` blob 与该验收 SHA 完全一致；本地 Worker/隔离 D1，不代表真实密码登录或生产 D1。 `app.rs` 通过 `#[cfg(feature = "poc-session-tests")]` 包含测试路由；Product Worker #727 的默认 Worker smoke 也验证 `/__test/session-issue` 返回 404。
 
 ## 2026-12-27 M5 源码可复现性复核增量
 
@@ -584,6 +584,11 @@
 - 创建/撤销仓储使用单条 `INSERT ... RETURNING id` / `UPDATE ... RETURNING id` 确认主行是否实际变更，由数据库触发器在同一 SQL 语句事务内负责事件；不依赖跨 Batch 语句 `changes()`，也不把包含触发器写入的 D1 `meta.changes` 总数误当成主行数。Cloudflare D1 文档推荐条件写入使用 `UPDATE ... WHERE ... RETURNING`，且 `meta.changes` 采用 SQLite `sqlite3_total_changes()`。
 - 同时修复 `GET /api/delegations` 的 `is_active` 语义：按当前时间、双方账号状态、双方 Scope membership、委派人当前直接权限和 Scope 状态计算实际有效性；无效但未撤销的记录在 UI 标记为“当前无效”。
 - Product Core #52134545218 与 Product Worker #52134545226 对 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 均完整通过，包含完整 D1/Worker/Chromium 路径。该改动未访问远程或生产 D1。
+
+## 2026-12-28 Session 签发失败 Cookie 清理自动化验收关闭
+
+- Product Worker #727 [Run 52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106)，checkout SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437`，完整 Job success。步骤 `Test isolated Worker HTTP Session Cookie cleanup after D1 Batch failures`、`Verify Session issuance and session.created D1 atomicity` 均 success。隔离 Worker feature 直接调用生产 `start_and_persist_session()`，本地 D1 trigger 分别注入 Session INSERT 与 `session.created` audit INSERT 失败；两种 HTTP 响应均为 503 `session_issue_failed`，无 Session 行、无 session.created 审计残留、无未持久化的非空 `__Host-session` Cookie。默认 Worker 的同一路由也在独立本地 smoke 中断言 HTTP 404。当前 `session-cookie-failure-smoke.sh` 与 `session_test_api.rs` blob 与该验收 SHA 完全一致；本地 Worker/隔离 D1，不代表真实密码登录或生产 D1。
+- 该项只关闭 Session helper / HTTP / 本地 D1 故障注入及默认 Worker 路由隔离的自动化测试。真实密码登录、真实 KDF、生产 D1 和生产凭据仍受独立门禁约束；不因本项通过而放行。
 
 ## 2026-12-28 KDF 本地 CI 当前校准（优先于旧快照）
 

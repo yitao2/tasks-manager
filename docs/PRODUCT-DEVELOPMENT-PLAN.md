@@ -19,6 +19,14 @@
 
 ## 当前执行状态（2026-12-28 最新校准，优先于下方历史记录）
 
+### Session 签发失败 Cookie 清理自动化验收关闭
+
+- Product Worker #727 [Run 52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106)，代码 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437`，完整 Job success。
+- 已覆盖 Session INSERT 和 `session.created` audit INSERT 两种本地 D1 Batch 故障；Worker HTTP 均返回 503，Cookie 不包含未持久化 Token，D1 无 Session/审计残留；默认 Worker 的 feature-gated route 返回 404。
+- 本地隔离测试通过不意味着真实密码登录或生产 KDF 已通过，`WorkerKdfGate` 继续 fail closed。
+
+
+
 ## 2026-12-28 KDF 本地 CI 当前校准（优先于旧快照）
 
 - **Auth Benchmark POC #227：** [Run 52221891544](https://github.com/yitao2/tasks-manager/actions/runs/52221891544) 对代码 SHA `697cdfe5de16edd4624e425e89043f94403e2c31` 完整 success（18/18）。该轨道验证 Cargo 格式/native tests、Wasm Clippy、Worker Build、依赖审计、PBKDF2 Web Crypto reference vector 与本地 Worker smoke；不包含 Product Worker 单独运行的 Worker-name helper Node tests。

@@ -98,6 +98,12 @@
 - B2：普通问题；自行处理，不打断用户。
 - 关闭卡点时必须附验证证据和受影响文档/测试。
 
+## 2026-12-28 Session 签发失败 Cookie 清理已关闭
+
+- Product Worker #727 [Run 52032040106](https://github.com/yitao2/tasks-manager/actions/runs/52032040106)，SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437`，完整 Job success。
+- 两个真实 Worker Runtime HTTP 故障注入分别制造 Session INSERT 与 `session.created` audit INSERT 失败；两者均 503、无 Session/审计部分写入、无未持久化 Cookie；默认 Worker 路由在本地 smoke 中为 404。
+- **关闭范围：** 仅本地 feature-gated Worker HTTP + Wrangler local D1 自动化。真实密码登录/KDF、Cloudflare 生产 D1 与正式凭据交付仍开放，不能以本项替代。
+
 ## 2026-12-28 账号生命周期自动化验收关闭记录
 
 - Product Worker #779 [Run 52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471)，checkout SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success。已通过本地合成 D1 / Chromium 的账号 disable/enable 权限快照、归档前后 Session/membership/Scope role/双向 delegation 快照、4 条 `delegation.revoked` 事件、任务/审计历史保留，以及归档 Batch 五类故障注入回滚测试。
