@@ -87,7 +87,7 @@ END;
 SQL
 npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/password-change-fixture.sql" --yes
 
-WORKER_BUILD_BIN="$script_dir/worker-build-poc-password-change-tests.sh" \
+WORKER_BUILD_BIN="$script_dir/worker-build-poc-session-tests.sh" \
   setsid npx wrangler dev --local --ip 127.0.0.1 --port "$port" --persist-to "$state_dir" \
   >"$log_file" 2>&1 &
 wrangler_pid=$!
