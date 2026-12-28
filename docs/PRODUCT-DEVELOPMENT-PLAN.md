@@ -27,6 +27,9 @@
 - Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 对精确主线触发提交 `8d5fc97d8d2d89246fcc9a7692b4f2c764abd6ff` 完整成功：16 个实际检查步骤 success、1 个 cargo-audit 安装步骤因缓存命中 skipped、0 failure。Workspace tests、Clippy、Rust audit、任务事务、统计查询容量基准、Identity/Session Schema 和组织/RBAC/Audit migrations 均通过。
 - Product Core #615 [Run 52237268984](https://github.com/yitao2/tasks-manager/actions/runs/52237268984) 完整 success：Workspace tests、Clippy、Rust audit、任务 D1 事务、统计容量、Identity/Session Schema、组织/RBAC/Audit migrations 全部通过；cargo-audit 安装命中缓存 skipped。
 - Product Worker #814 [Run 52237275530](https://github.com/yitao2/tasks-manager/actions/runs/52237275530) 对 SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a` 完整 success：54 个实际检查步骤成功、1 个缓存安装步骤 skipped、0 failure；覆盖空密码 dummy KDF 回归、PBKDF2 候选 Runtime、SSR/Chromium、本地 Age/Wrangler D1 恢复、账号/组织/权限 D1 与 migrations/ledger。
+- Product Core #616 [Run 52239263000](https://github.com/yitao2/tasks-manager/actions/runs/52239263000) 完整 success：改密应用服务 UTF-8 字节边界与非法请求前置拒绝测试通过，Workspace/Clippy/Rust audit、统计容量、Identity/Session 与组织/RBAC migrations 通过。
+- Product Worker #816 [Run 52239269792](https://github.com/yitao2/tasks-manager/actions/runs/52239269792) 通过格式、正式/隔离 Wasm build、Clippy、原生测试、Rust/npm audit、Age/Wrangler D1 恢复、SSR/Chromium 和 Session Cookie 故障注入；第 34 步改密 D1 smoke 因静态守卫匹配错误提前退出，未启动该 smoke 的 Wrangler Worker，后续步骤 skipped，不计为通过。守卫误要求 `db.batch` 连写，而生产仓储实际为换行后的 `.batch(vec![update, audit, revoke_sessions])`；已修正为匹配真实表达式，提交 `e7b26b2bf8c3d11ec3f573bdb8a6198218e5d23d`，待重跑。
+- Worker HTTP 改密字节边界已在 `ui-smoke.sh` 加入 8 个 UTF-8 输入场景，验证 400/503、no-store、无 Set-Cookie/凭据回显和 D1 状态不变；插入残留循环已清理，提交 `225407c6840ef226cc639a499fe6b7923264abc3`，尚未由 Worker CI 验收。
 - Product Worker #815 [Run 52238756859](https://github.com/yitao2/tasks-manager/actions/runs/52238756859) 仅在 `Check formatting` 失败，原始 diff 指向新测试路由的一处 rustfmt 格式；后续测试步骤未执行。已按原始日志修复提交 `6d8bc5fc9ba508ff5b687fa2f03fe9ed855271a8`，待最新 SHA 完整复验。
 - Product Worker #812 [Run 52229898676](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 对精确提交 `f7c5b17228f0eaa310682545f620f8cda60262a8` 完整 success：54 个实际检查步骤成功、1 个 cargo-audit 安装步骤命中缓存 skipped、0 failure。复验最新主计划/执行台账/M5/认证文档、Rust/Wasm、Clippy、Worker 原生测试、KDF 候选 Runtime、Age/Wrangler local D1、SSR/Chromium、认证/账号/组织查询与 fresh migrations/ledger。
 - 仓库唯一开发分支为 `main`，当前没有开放 PR；后续功能按已确认的 main-only 方式提交，不保留长期开发分支。
@@ -41,11 +44,12 @@
 
 ### 当前执行顺序
 
-1. Product Core #615 与 Product Worker #814 已验证空密码 dummy KDF 路径和当前基线。改密应用服务新增按 UTF-8 字节数验证的边界测试（提交 `8297d3d89817d64fccb255651223183f76e2d000`），待最新 Core 验收。
-2. Worker 已新增非默认 `poc-password-change-tests` feature、生产 D1 改密仓储隔离故障注入入口与 `password-change-batch-smoke.sh`；Worker workflow 已加入 feature build 和本地 D1 Batch smoke。#815 [Run 52238756859](https://github.com/yitao2/tasks-manager/actions/runs/52238756859) 在 Check formatting 失败，原始 diff 只涉及 `password_change_test_api.rs` 一个分支格式；已按日志修复提交 `6d8bc5fc9ba508ff5b687fa2f03fe9ed855271a8`，#815 后续步骤未执行，必须对最新 SHA 重跑。
-3. 完成改密 12/1024 字节边界的应用服务与 Worker HTTP 回归，并运行本地 D1 审计失败、Session 撤销失败整批回滚及成功路径；仅在新 Core/Worker CI 全部通过后关闭待测项。
-4. 持续准备 M5 的 22 项隔离人工旅程；CI、静态审查和人工演练分别记录。
-5. 取得最新 SHA 的单次 KDF Remote Dev 授权后，才进行 Workers Free 资源实测和算法审批；远程 D1、生产灾备、部署/访问开放和真实员工试用继续各自独立授权。
+1. 空密码 dummy-KDF 路径由 Core #615 / Worker #814 验收；改密服务 UTF-8 字节边界由 Core #616 验收。
+2. 重新运行并通过 Worker 改密 D1 Batch 隔离 smoke：修复 #816 的错误静态守卫（提交 `e7b26b2bf8c3d11ec3f573bdb8a6198218e5d23d`）后，必须实际触发 Wrangler 并验证 audit INSERT/Session revoke 故障整批回滚及成功路径。
+3. 同一 Worker 轮次验证 `ui-smoke.sh` 的 8 个 HTTP 改密字节边界场景；当前脚本提交 `225407c6840ef226cc639a499fe6b7923264abc3` 尚待 CI。
+4. 持续准备 M5 的 22 项本地/隔离人工旅程；CI、静态审查和人工操作记录分开保存。
+5. 取得准确最新 main SHA 的单次 KDF Remote Dev 授权后，才进行 Workers Free 资源实测和算法审批；远程 D1、生产灾备、部署/访问开放和真实员工试用继续各自独立授权。
+
 
 ## 2026-12-28 KDF 与产品 Worker 并行 CI 最新校准（代码验收 SHA c0246dd796c698832005d0bffdb5c3da28eb31e2）
 
