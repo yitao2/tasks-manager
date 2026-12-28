@@ -97,7 +97,7 @@ async function checkLoginSourceBucket(username, forwardedFor) {
   assert.equal(response.status, 503,
     "WorkerKdfGate 必须保持 fail closed，不能在本地测试中接受凭据");
   assert.equal(body.ok, false);
-  assert.equal(body.error, "authentication_unavailable");
+  assert.equal(body.error, "password_kdf_unavailable");
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("set-cookie"), null,
     "KDF 不可用时不得签发 Session Cookie");
