@@ -162,7 +162,7 @@
 - Product Worker #51978743802 对 SHA `8314153fe7dbd9c1be7f7bbe756a7955f0fa6a88` 完整 success；40/40 原生测试通过，含 Session Cookie 适配器级失败清理测试。
 - Product Core #51979925456 完整 success：个人/Team/Project Scope 的独立 Python 统计参考复算通过。Product Core #51981103018 完整 success：匿名统计样本校验器 9 项单元测试通过。
 - Auth Benchmark #51978746392 success；只证明本地 Worker Runtime 固定参考向量正确，不代表 Workers Free 真实 CPU/内存/并发测量或生产算法审批。
-- 仍未关闭的事项：真实 Worker HTTP D1 Batch Cookie 清理故障注入、真实业务样本人工复算、生产 KDF、远程 D1、生产 Time Travel/异地介质、正式部署和员工 UAT。所有非授权本地工作继续推进，不把门禁项冒充完成。
+- 仍未关闭的事项：真实业务样本人工复算、生产 KDF、远程 D1、生产 Time Travel/异地介质、正式部署和员工 UAT。Session 签发失败 Cookie 清理已由 Product Worker #727 完成隔离 Worker HTTP 故障注入验收；所有非授权本地工作继续推进，不把门禁项冒充完成。
 
 
 ## 2026-12-27 组织资源生命周期 Chromium 全量验收通过
@@ -431,13 +431,13 @@
 - **结论边界：** 源码静态审查支持“SSR 当前不输出私有业务数据”的结论；现有 smoke 不是针对所有页面/所有角色的 SSR 数据泄漏 fuzz 测试。认证 backlog 中的“页面无 SSR 私有数据泄露”保持待补完整负向断言；不得因静态审查而标记为全项自动化关闭。
 
 
-## 2026-12-27 账号禁用/启用与终态归档语义复核
+## 2026-12-27 账号禁用/启用与终态归档语义复核（历史静态审查；自动化补测已由后续 Run 关闭）
 
 - `D1AccountStatusRepository::change_status_atomic` 在同一 D1 Batch 中条件更新用户状态和 `auth_version`、写入审计并撤销该用户全部未过期 Session；SQL 不撤销其 Team/Project memberships、直接角色或代理授权。
 - `D1AuthorizationRepository` 的直接与有效授权查询都要求当前用户为 active；代理授权有效性还要求委派人、代理人和双方 Scope 成员资格均有效。因此 disabled 用户不能访问业务 API，也不能作为有效委派来源；重新启用后，仍未到期且未撤销的原授权可重新生效，但旧 Session 已撤销，不会因启用而恢复。
 - 终态 archive 路径与 disable 不同：归档 Batch 会撤销 Session、移除 Team/Project 成员关系、撤销对应 Scope 角色和代理授权并写入审计；归档用户不能通过 enable API 恢复。该差异符合“先禁用、再归档”的终态归档决策。
 - 当前 Worker smoke 已覆盖禁用后旧 Session 失效、启用后旧 Session 仍失效，以及归档后 Session 失效；本轮源码审查确认数据库授权过滤与状态语义一致。
-- **待补的明确断言：** 在隔离 D1/Worker 回归中，为一个用户配置 Team/Project 直接角色与代理授权，禁用后断言有效权限为空、重新启用后旧 Session 仍无效且未过期授权恢复；再单独验证 archive 后 memberships/roles/delegations 均不可恢复。若现有测试已覆盖其中任一项，应引用精确测试名与 Workflow SHA 关闭对应子项，不能以静态代码推导代替动态证据。
+- **当时列出的待补断言已关闭：** 后续 Product Worker #779 [Run 52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471)，checkout SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567`，完整 success。该 Run 的 `ui-smoke.sh` 已通过 disable/enable 的 Team/Project roles、双向 delegations、memberships 与 Session 快照；`browser-logout-smoke.mjs` 已通过 Chromium 终态归档、旧 Session 401、重复归档 409、四条代理撤销事件和任务/事件历史保留；归档 Batch 五类故障注入也通过。详细断言和自动化/人工验收边界见紧随其后的“账号生命周期自动化覆盖第三轮：验收关闭与人工 UAT 边界”。
 
 
 ## 2026-12-27 账号生命周期自动化覆盖第三轮：验收关闭与人工 UAT 边界
