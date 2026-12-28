@@ -59,7 +59,8 @@ INSERT INTO users
 VALUES
   (910002001, 'password-change-audit-failure', 'password-change-audit-failure', '改密审计故障注入账号', 'poc-old-password-hash', 'pending', 1, 0, $now_ms, $now_ms),
   (910002002, 'password-change-revoke-failure', 'password-change-revoke-failure', 'Session 撤销故障注入账号', 'poc-old-password-hash', 'pending', 1, 0, $now_ms, $now_ms),
-  (910002003, 'password-change-success', 'password-change-success', '改密成功路径账号', 'poc-old-password-hash', 'pending', 1, 0, $now_ms, $now_ms);
+  (910002003, 'password-change-success', 'password-change-success', '改密成功路径账号', 'poc-old-password-hash', 'pending', 1, 0, $now_ms, $now_ms),
+  (910002004, 'password-change-concurrent', 'password-change-concurrent', '并发改密竞争账号', 'poc-old-password-hash', 'pending', 1, 0, $now_ms, $now_ms);
 
 INSERT INTO sessions
   (id, user_id, token_hash, auth_version, expires_at, revoked_at, created_at)
@@ -69,8 +70,15 @@ VALUES
   (910002021, 910002002, X'2121212121212121212121212121212121212121212121212121212121212121', 0, $expires_at, NULL, $now_ms),
   (910002022, 910002002, X'2222222222222222222222222222222222222222222222222222222222222222', 0, $expires_at, NULL, $now_ms),
   (910002031, 910002003, X'3131313131313131313131313131313131313131313131313131313131313131', 0, $expires_at, NULL, $now_ms),
-  (910002032, 910002003, X'3232323232323232323232323232323232323232323232323232323232323232', 0, $expires_at, NULL, $now_ms);
+  (910002032, 910002003, X'3232323232323232323232323232323232323232323232323232323232323232', 0, $expires_at, NULL, $now_ms),
+  (910002041, 910002004, X'4141414141414141414141414141414141414141414141414141414141414141', 0, $expires_at, NULL, $now_ms),
+  (910002042, 910002004, X'4242424242424242424242424242424242424242424242424242424242424242', 0, $expires_at, NULL, $now_ms);
 
+CREATE TABLE poc_password_change_read_barrier (
+    user_id INTEGER NOT NULL,
+    slot INTEGER NOT NULL CHECK (slot IN (1, 2)),
+    PRIMARY KEY (user_id, slot)
+);
 CREATE TRIGGER poc_abort_password_change_audit
 BEFORE INSERT ON audit_logs
 WHEN NEW.target_id = 910002001 AND NEW.action = 'password.changed'
@@ -129,8 +137,11 @@ function snapshot() {
         'id', id, 'user_id', user_id, 'auth_version', auth_version, 'revoked_at', revoked_at
       )) FROM sessions WHERE user_id IN (910002001, 910002002, 910002003)) AS sessions_json,
       (SELECT COUNT(*) FROM audit_logs
-        WHERE action = 'password.changed' AND target_id IN (910002001, 910002002, 910002003)
-      ) AS password_change_audits
+        WHERE action = 'password.changed' AND target_id IN (910002001, 910002002, 910002003, 910002004)
+      ) AS password_change_audits,
+      (SELECT COUNT(*) FROM poc_password_change_read_barrier
+        WHERE user_id = 910002004
+      ) AS password_change_barrier_entries
   `;
   const output = execFileSync("npx", [
     "wrangler", "d1", "execute", "DB", "--local",
@@ -144,10 +155,19 @@ function snapshot() {
     users: JSON.parse(row.users_json).sort((a, b) => a.id - b.id),
     sessions: JSON.parse(row.sessions_json).sort((a, b) => a.id - b.id),
     password_change_audits: Number(row.password_change_audits),
+    password_change_barrier_entries: Number(row.password_change_barrier_entries),
   };
 }
 
-async function changePassword(userId, sessionId, label, expectedStatus) {
+async function changePassword(userId, sessionId, label, expectedStatus, barrierSlot = null) {
+  const requestBody = {
+    user_id: userId,
+    session_id: sessionId,
+    current_password: "poc-current-password",
+    new_password: "poc-new-password",
+  };
+  if (barrierSlot !== null) requestBody.barrier_slot = barrierSlot;
+
   const response = await fetch(new URL("/__test/password-change", baseUrl), {
     method: "POST",
     headers: {
@@ -155,27 +175,26 @@ async function changePassword(userId, sessionId, label, expectedStatus) {
       Origin: baseUrl,
       "Sec-Fetch-Site": "same-origin",
     },
-    body: JSON.stringify({
-      user_id: userId,
-      session_id: sessionId,
-      current_password: "poc-current-password",
-      new_password: "poc-new-password",
-    }),
+    body: JSON.stringify(requestBody),
   });
-  assert.equal(response.status, expectedStatus, label + " HTTP status");
+  if (expectedStatus !== null) assert.equal(response.status, expectedStatus, label + " HTTP status");
   assert.equal(response.headers.has("set-cookie"), false, label + " must not issue a Cookie");
   const body = await response.json();
-  assert.equal(body.ok, expectedStatus === 200, label + " success field");
-  if (expectedStatus === 503) {
+  assert.equal(body.ok, response.status === 200, label + " success field");
+  if (response.status === 503) {
     assert.equal(body.error, "password_change_unavailable", label + " stable error");
     assert.equal(body.auth_version, null, label + " must not return an auth_version on failure");
+  } else if (response.status === 409) {
+    assert.equal(body.error, "password_change_conflict", label + " stable conflict");
+    assert.equal(body.auth_version, null, label + " conflict must not return an auth_version");
   } else {
+    assert.equal(response.status, 200, label + " must be success, conflict or unavailable");
     assert.equal(body.error, null, label + " error field");
     assert.equal(body.auth_version, 1, label + " increments auth_version exactly once");
   }
   assert.equal(JSON.stringify(body).includes("poc-current-password"), false, label + " must not echo current password");
   assert.equal(JSON.stringify(body).includes("poc-new-password"), false, label + " must not echo new password");
-  return body;
+  return { status: response.status, body };
 }
 
 (async () => {
@@ -211,7 +230,47 @@ async function changePassword(userId, sessionId, label, expectedStatus) {
   assert.equal(sessions.length, 2, "fixture must contain two old Sessions");
   assert.ok(sessions.every((item) => item.revoked_at !== null), "all old Sessions must be revoked");
   assert.equal(after.password_change_audits, 1, "successful password change appends one audit");
-  process.stdout.write("Password-change D1 Batch audit/revocation rollback and success smoke passed.\n");
+  // 两个请求先通过 D1 屏障确认都读取 auth_version=0，再同时竞争同一旧版本。
+  const concurrentResults = await Promise.all([
+    changePassword(910002004, 910002041, "concurrent password change slot 1", null, 1),
+    changePassword(910002004, 910002042, "concurrent password change slot 2", null, 2),
+  ]);
+  assert.deepEqual(
+    concurrentResults.map((item) => item.status).sort((a, b) => a - b),
+    [200, 409],
+    "same expected auth_version must produce exactly one winner and one Conflict",
+  );
+  const loser = concurrentResults.find((item) => item.status === 409);
+  assert.ok(loser, "one concurrent request must lose with Conflict");
+  assert.equal(loser.body.error, "password_change_conflict");
+  assert.equal(loser.body.auth_version, null);
+
+  const afterRace = snapshot();
+  const concurrentUser = afterRace.users.find((item) => item.id === 910002004);
+  assert.deepEqual(
+    {
+      status: concurrentUser.status,
+      password_hash: concurrentUser.password_hash,
+      force_password_reset: concurrentUser.force_password_reset,
+      auth_version: concurrentUser.auth_version,
+    },
+    {
+      status: "active",
+      password_hash: "poc-new-password-hash",
+      force_password_reset: 0,
+      auth_version: 1,
+    },
+    "concurrent race must commit exactly one credential version",
+  );
+  const concurrentSessions = afterRace.sessions.filter((item) => item.user_id === 910002004);
+  assert.equal(concurrentSessions.length, 2, "concurrent fixture must contain two old Sessions");
+  assert.ok(concurrentSessions.every((item) => item.revoked_at !== null),
+    "the winning Batch must revoke every old Session");
+  assert.equal(afterRace.password_change_audits, 2,
+    "initial success and exactly one concurrent winner must append two audits");
+  assert.equal(afterRace.password_change_barrier_entries, 2,
+    "both concurrent requests must reach the read barrier before either can commit");
+  process.stdout.write("Password-change D1 Batch rollback, success and concurrent single-winner smoke passed.\n");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

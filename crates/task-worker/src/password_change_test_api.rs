@@ -4,14 +4,19 @@ use serde::{Deserialize, Serialize};
 use teamwork_identity_application::{
     login::{PasswordVerificationError, PasswordVerifier},
     password_change::{
-        PasswordChangeError, PasswordChangeRequest, PasswordChangeService, PasswordHashError,
-        PasswordHashGenerator,
+        PasswordChangeCredential, PasswordChangeCredentialError,
+        PasswordChangeCredentialRepository, PasswordChangeError, PasswordChangeRequest,
+        PasswordChangeService, PasswordHashError, PasswordHashGenerator,
     },
 };
 use topcoat::{
     Result,
     context::Cx,
     router::{StatusCode, content::Json, route},
+};
+use worker::{
+    d1::D1Type,
+    send::{IntoSendFuture, SendWrapper},
 };
 
 use crate::password_change_repository::D1PasswordChangeRepository;
@@ -24,6 +29,9 @@ struct PasswordChangeTestRequest {
     session_id: i64,
     current_password: String,
     new_password: String,
+    /// 仅供并发竞争屏障使用；普通故障/成功用例必须省略。
+    #[serde(default)]
+    barrier_slot: Option<i64>,
 }
 
 /// 隔离改密测试响应；不回显密码或密码哈希。
@@ -64,6 +72,86 @@ impl PasswordHashGenerator for TestPasswordHashGenerator {
     }
 }
 
+const CONCURRENT_PASSWORD_CHANGE_USER_ID: i64 = 910002004;
+
+#[derive(Deserialize)]
+struct ReadBarrierCountRow {
+    waiter_count: i64,
+}
+
+/// 仅供本地并发测试的凭据仓储包装器。
+///
+/// 每个请求先读取真实 D1 凭据快照，再登记唯一屏障槽位；两个请求都读取旧快照后才会返回。
+struct BarrierPasswordChangeCredentialRepository<'a> {
+    cx: &'a Cx,
+    slot: i64,
+}
+
+impl PasswordChangeCredentialRepository for BarrierPasswordChangeCredentialRepository<'_> {
+    async fn find_password_credential(
+        &self,
+        user_id: i64,
+    ) -> std::result::Result<
+        Option<PasswordChangeCredential>,
+        PasswordChangeCredentialError,
+    > {
+        if user_id != CONCURRENT_PASSWORD_CHANGE_USER_ID || !(1..=2).contains(&self.slot) {
+            return Err(PasswordChangeCredentialError::Unavailable);
+        }
+
+        let credential = D1PasswordChangeRepository::new(self.cx)
+            .find_password_credential(user_id)
+            .await?;
+        if credential.is_none() {
+            return Ok(None);
+        }
+
+        let db = SendWrapper::new(
+            topcoat_cloudflare::env(self.cx)
+                .d1("DB")
+                .map_err(|_| PasswordChangeCredentialError::Unavailable)?,
+        );
+        let user_id_text = user_id.to_string();
+        let slot_text = self.slot.to_string();
+        let user_id_param = D1Type::Text(user_id_text.as_str());
+        let slot_param = D1Type::Text(slot_text.as_str());
+
+        let inserted_slot = db
+            .prepare(
+                "INSERT INTO poc_password_change_read_barrier (user_id, slot) VALUES (?1, ?2) RETURNING slot",
+            )
+            .bind_refs([&user_id_param, &slot_param])
+            .map_err(|_| PasswordChangeCredentialError::Unavailable)?
+            .first::<i64>(Some("slot"))
+            .into_send()
+            .await
+            .map_err(|_| PasswordChangeCredentialError::Unavailable)?;
+        if inserted_slot != Some(self.slot) {
+            return Err(PasswordChangeCredentialError::Unavailable);
+        }
+
+        // 每次 D1 await 都让出事件循环；另一请求插入自己的槽位后，两边才继续。
+        for _ in 0..256 {
+            let count = db
+                .prepare(
+                    "SELECT COUNT(*) AS waiter_count FROM poc_password_change_read_barrier WHERE user_id = ?1",
+                )
+                .bind_refs([&user_id_param])
+                .map_err(|_| PasswordChangeCredentialError::Unavailable)?
+                .first::<ReadBarrierCountRow>(None)
+                .into_send()
+                .await
+                .map_err(|_| PasswordChangeCredentialError::Unavailable)?;
+
+            if count.is_some_and(|row| row.waiter_count == 2) {
+                return Ok(credential);
+            }
+        }
+
+        Err(PasswordChangeCredentialError::Unavailable)
+    }
+}
+
 fn map_error(error: PasswordChangeError) -> (StatusCode, &'static str) {
     match error {
         PasswordChangeError::InvalidRequest => {
@@ -84,27 +172,30 @@ fn map_error(error: PasswordChangeError) -> (StatusCode, &'static str) {
 ///
 /// 该路由绕过正式 Session/KDF 认证，仅接受可丢弃的合成账号与固定测试密码。
 /// 默认构建不包含此路由；不得启用该 Cargo feature 部署到任何远程环境。
-#[route(POST "/__test/password-change")]
-pub async fn change_password_for_test(
+async fn execute_password_change<C>(
     cx: &Cx,
-    Json(input): Json<PasswordChangeTestRequest>,
-) -> Result<(StatusCode, Json<PasswordChangeTestResponse>)> {
+    user_id: i64,
+    session_id: i64,
+    current_password: String,
+    new_password: String,
+    credential_repository: C,
+) -> Result<(StatusCode, Json<PasswordChangeTestResponse>)>
+where
+    C: PasswordChangeCredentialRepository,
+{
     let service = PasswordChangeService::new(
-        D1PasswordChangeRepository::new(cx),
+        credential_repository,
         TestPasswordVerifier,
         TestPasswordHashGenerator,
         D1PasswordChangeRepository::new(cx),
     );
     let request = PasswordChangeRequest {
-        current_password: input.current_password,
-        new_password: input.new_password,
+        current_password,
+        new_password,
         now_ms: now_ms(),
     };
 
-    match service
-        .change_password(input.user_id, input.session_id, request)
-        .await
-    {
+    match service.change_password(user_id, session_id, request).await {
         Ok(result) => Ok((
             StatusCode::OK,
             Json(PasswordChangeTestResponse {
@@ -125,6 +216,46 @@ pub async fn change_password_for_test(
             ))
         }
     }
+}
+
+/// 仅在显式启用 poc-password-change-tests 的本地 Worker 中调用生产 D1 改密仓储。
+///
+/// 该路由绕过正式 Session/KDF 认证，仅接受可丢弃的合成账号与固定测试密码。
+/// 默认构建不包含此路由；不得启用该 Cargo feature 部署到任何远程环境。
+#[route(POST "/__test/password-change")]
+pub async fn change_password_for_test(
+    cx: &Cx,
+    Json(input): Json<PasswordChangeTestRequest>,
+) -> Result<(StatusCode, Json<PasswordChangeTestResponse>)> {
+    let PasswordChangeTestRequest {
+        user_id,
+        session_id,
+        current_password,
+        new_password,
+        barrier_slot,
+    } = input;
+
+    if let Some(slot) = barrier_slot {
+        return execute_password_change(
+            cx,
+            user_id,
+            session_id,
+            current_password,
+            new_password,
+            BarrierPasswordChangeCredentialRepository { cx, slot },
+        )
+        .await;
+    }
+
+    execute_password_change(
+        cx,
+        user_id,
+        session_id,
+        current_password,
+        new_password,
+        D1PasswordChangeRepository::new(cx),
+    )
+    .await
 }
 
 fn now_ms() -> i64 {
