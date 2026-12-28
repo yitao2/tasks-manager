@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态：只读设置页/API 与备份辅助工具已实现；Product Worker #51931656713 已通过真实 Age + Wrangler 本地 D1 多表关系数据加密备份/独立恢复与快照比对；生产 D1、Time Travel、外部异地介质和生产 RPO/RTO 仍待完成
+> 状态：只读设置页/API 与备份辅助工具已实现；Product Worker #838（Run `52264403010`，SHA `980eb73`）和最终同步 SHA Product Worker #839（Run `52266126685`）均通过本地/隔离 Age + Wrangler D1 加密备份、独立恢复、业务快照检查；两个 Worker 均 56 个实际步骤全绿、1 个 cargo-audit 安装缓存命中 skipped。该证据不代表生产 D1、Time Travel、外部异地介质、生产恢复或 RPO/RTO 已验收；上述生产项目仍待独立授权和演练。
 > 对照：产品主计划 /admin/settings、BLK-031、Phase 0 安全门禁
 
 ## 1. 目标与边界

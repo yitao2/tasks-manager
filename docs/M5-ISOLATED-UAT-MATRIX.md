@@ -2,7 +2,7 @@
 
 ## 2026-12-28 当前自动化与人工状态（最新 main 基线）
 
-- **最新全量自动化证据：** Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010)，SHA `980eb73`；56 个实际步骤 success、1 个 cargo-audit 安装缓存命中 skipped、0 failure。
+- **最新全量自动化证据：** Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 对产品代码 SHA `980eb73` 完整通过；Product Core #631 [Run 52266126703](https://github.com/yitao2/tasks-manager/actions/runs/52266126703) 和 Product Worker #839 [Run 52266126685](https://github.com/yitao2/tasks-manager/actions/runs/52266126685) 对最终同步 SHA `c5dc7e4` 也均终态 success（Core 16 项、Worker 56 项实际检查通过；Worker 仅 1 个 cargo-audit 安装步骤因缓存命中 skipped）。
 - 已通过 SSR/Chromium、管理员重置 KDF fail-closed、Session/改密 Batch 故障回滚、PBKDF2 候选 Worker Web Crypto Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复、fresh D1 migrations 与 ledger。
 - **22 项本地/隔离人工 M5 仍待实际操作者执行。** 自动化 CI/Playwright/SQL fixture 不代替人工页面/API 操作记录。另 3 项真实员工、匿名真实业务样本双人复算、生产灾备仍分别授权阻塞。
 
@@ -112,12 +112,11 @@ M5 阶段 A 退出条件：
 
 截至 2026-12-28：
 
-- 自动化：当前主线 Product Worker #809（SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6`）完整通过；本轮重新执行本地 Wrangler、Chromium、账号/组织/任务/协作/通知/统计/备份恢复及 D1 migration/ledger 检查。账号禁用/启用、终态归档、成员/角色/双向代理撤销、任务/通知全流程和代理 HTTP 409/503 分类均有本地自动化证据。
-- 文档：管理员/员工/FAQ/内部试用计划的主要页面、API、权限、错误码、版本冲突刷新规则和命令参数已做源码静态核对；本文件将剩余人工工作拆为具体用例。
-- 人工：所有可在本地/隔离环境执行的人工用例仍为待执行，包括 M5-TASK-002 四类管理角色逐一人工操作；真实员工试用、获批真实样本双人复算和生产事故/灾备演练为授权阻塞。CI 的合成 Session/自动化浏览器操作不等同于人工演练。
-- 真实业务数据：等待获批匿名样本和第二复核人；不读取生产数据，不将合成 fixture 作为真实样本。
-
-
+- 自动化：Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 对产品代码 SHA `980eb73` 完整通过，56 个实际步骤 success、1 个 cargo-audit 安装缓存命中 skipped、0 failure。Product Core #631 [Run 52266126703](https://github.com/yitao2/tasks-manager/actions/runs/52266126703) 和 Product Worker #839 [Run 52266126685](https://github.com/yitao2/tasks-manager/actions/runs/52266126685) 对最终同步 SHA `c5dc7e4` 也均终态 success（Core 16 项、Worker 56 项实际检查通过、0 failure）。覆盖 SSR/Chromium、管理员重置 KDF fail-closed、Session/改密 D1 Batch 故障回滚、PBKDF2 Web Crypto/CSPRNG 候选 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复、fresh D1 migrations 与 ledger。
+- 文档：管理员/员工/FAQ/内部试用计划及备份恢复 Spec 的主要页面、API、权限、错误码、版本冲突刷新规则、备份命令参数和安全门禁已做源码静态核对；这些手册仍标记为验收草稿，不能作为生产操作手册。
+- 人工：22 项本地/隔离人工用例仍全部待执行。执行者必须逐条记录 M5 ID、角色、隔离环境、准确 SHA、预期/实际、HTTP 状态/错误码和脱敏证据；尤其 M5-TASK-002 需管理员、团队经理、主管、组长分别演练。CI、Playwright 和 SQL fixture 均不等同人工操作。
+- 授权阻塞：M5-UAT-001 真实员工试用、M5-UAT-002 匿名真实业务样本双人复算、M5-UAT-003 生产灾备分别需要单独授权；远程 KDF/生产 D1/部署/入口也各有独立门禁。生产凭据成功路径仍受 WorkerKdfGate 保护。
+- 真实业务数据：等待获批匿名样本与第二复核人；不读取生产数据，不将合成 fixture 作为真实样本。
 
 ## 2026-12-27 自动化证据更新（Product Worker #52051460796）
 

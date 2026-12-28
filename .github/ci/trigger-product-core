@@ -249,3 +249,5 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-28 Product Core on final synchronized main after KDF test route replaces dynamic Function mocks with compile-time wasm-bindgen Closures and retains callback lifetimes; rerun Workspace tests, Clippy, SQL and migration validation
 
 2026-12-28 Product Core on the final acceptance-ledger synchronization SHA; Worker #838 completed all 56 checks on the immediately preceding product-code SHA 980eb73, with only docs and CI trigger markers changed afterward
+
+2026-12-28 Product Core: validate refreshed administrator/employee/FAQ/pilot/backup handbooks and M5 manual status snapshot against current source; keep production/manual authorization boundaries explicit

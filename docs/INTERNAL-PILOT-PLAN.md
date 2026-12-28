@@ -1,6 +1,6 @@
 # TeamWork 内部试用计划与验收记录模板
 
-> **2026-12-28 当前试用门禁：** Worker #830 在旧 SHA `9e49b08` 的前 31 项通过，Step 32 管理员重置 Chromium smoke 因目标账号筛选/ID 断言错误失败；修复 `b657f92` 已合入 main，最新 SHA 双轨复验待执行。此处全部为本地/隔离自动化证据，不构成人工 UAT。22 项本地隔离人工旅程未执行；真实员工试用不可启动，须先完成 KDF/真实凭据认证、部署、内部访问入口和灾备门禁，并获得单独授权。
+> **2026-12-28 最新本地/隔离自动化状态：** Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 对产品代码 SHA `980eb730e2b312be040b08a0cf6c5ba65aacbb8a` 完整通过：56 个实际步骤成功，只有 `Install cargo-audit` 因缓存命中 skipped，依赖审计主体实际通过。Product Core #631 [Run 52266126703](https://github.com/yitao2/tasks-manager/actions/runs/52266126703) 与 Product Worker #839 [Run 52266126685](https://github.com/yitao2/tasks-manager/actions/runs/52266126685) 对最终同步 SHA `c5dc7e49c6efafce18c68d5ae90e3a9ffdbeaac8` 均终态 success；Core 16 个实际检查通过，Worker 56 个实际步骤成功、1 个缓存安装步骤 skipped、0 failure。覆盖 KDF Web Crypto/CSPRNG 候选 Runtime、管理员重置 Chromium、Session/改密 D1 Batch 回滚、组织/账号/RBAC/Analytics、Age/Wrangler 本地恢复和 fresh migrations/ledger。以上均为本地/隔离自动化，不构成人工 UAT 或生产验收。M5 22 项本地/隔离人工旅程尚待操作者逐项记录；真实 KDF/凭据成功路径、远程 D1、生产灾备、部署/访问入口和真实员工试用仍未完成或未获授权。
 
 > 版本：0.1.0
 > 日期：2026-12-25
@@ -10,9 +10,9 @@
 
 > **最新自动化验收（2026-12-27）：** Product Core [#52109823653](https://github.com/yitao2/tasks-manager/actions/runs/52109823653) 对运行时代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 完整通过；Product Worker [#52116003141](https://github.com/yitao2/tasks-manager/actions/runs/52116003141) 对测试脚本 SHA `73da8c68958f23c1168db47cdcfac3fbe9ec3a12` 完整通过，新增代理授权重叠窗口 D1 migration 与代理人越权撤销 403 Chromium 回归通过。Auth Benchmark POC [#52109828206](https://github.com/yitao2/tasks-manager/actions/runs/52109828206) 的本地 PBKDF2 Web Crypto 参考向量与 Wasm 构建通过。以上仍是本地/隔离自动化证据；真实 KDF 资源测量/凭据登录、远程 D1/生产灾备、部署和员工 UAT 未完成，因此内部试用保持未启动。
 
-> **最新本地/隔离自动化证据（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤通过、1 个缓存安装步骤 skipped、0 failure）。Worker 实测覆盖 Topcoat SSR/Chromium、认证导航、Session Cookie 和改密 D1 Batch 故障回滚、PBKDF2 候选正常 Web Crypto Runtime、账号/组织/RBAC、统计、本地 Age/Wrangler 备份恢复与完整 migrations/ledger。
-> **当前 HEAD 与未验收变更：** main 当前包含管理员密码重置 503 fail-closed 浏览器旅程（`41649c2`、`1bec903`）以及 KDF 候选 CSPRNG/importKey/deriveBits 异常注入实现（`348ea55`）；这些新增代码必须由最新 SHA 的 Worker/Core CI 实测通过后才能标记完成。
-> **外部与人工门禁：** Remote KDF #126 在 Wrangler Remote Dev 启动前失败，无 Cloudflare 请求或 CPU/内存/并发/Analytics 样本；旧 SHA 授权失效，当前无新的 Remote Dev 授权。`WorkerKdfGate` 继续 fail closed。M5 22 项人工 UAT 尚未开始，3 项真实员工/匿名真实样本/生产灾备场景仍需分别授权。本文所引 CI 都是本地/隔离自动化，不构成生产或人工验收。
+> **历史验收记录：** 早期 Worker/Core 结果仅保留作历史追溯；当前唯一有效验收基线以 `docs/EXECUTION-ROADMAP-2026-12-28.md` 和 `docs/PRODUCT-DEVELOPMENT-PLAN.md` 顶部状态为准。
+> **当前交付/授权边界：** 本地 KDF candidate Runtime 已通过，但只在隔离 Worker 里验证 Web Crypto/CSPRNG 正确性和故障 fail-closed；`WorkerKdfGate` 继续 fail closed，真实成功登录、Session 签发、初始凭据、改密和管理员重置仍不可用于真实员工。Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本，旧 SHA 授权失效。远程 D1、生产灾备、正式部署/访问入口和真实员工试用仍须分别单独授权。本文所引 CI 均不构成人工 UAT 或生产验收。
+> **当前交付/授权边界：** 本地 KDF candidate Runtime 已通过，但只在隔离 Worker 里验证 Web Crypto/CSPRNG 正确性和故障 fail-closed；`WorkerKdfGate` 继续 fail closed，真实成功登录、Session 签发、初始凭据、改密和管理员重置仍不可用于真实员工。Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本，旧 SHA 授权失效。远程 D1、生产灾备、正式部署/访问入口和真实员工试用仍须分别单独授权。本文所引 CI 均不构成人工 UAT 或生产验收。
 
 ## 1. 当前启动状态
 
