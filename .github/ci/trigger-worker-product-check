@@ -98,3 +98,6 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 修复重复 pending/browser-member Session fixture；复验认证导航、改密 D1 Batch、UTF-8 边界、账号/组织/统计与完整本地 Worker smoke
 
 2026-12-28 rerun auth-navigation browser smoke after aligning change-password 503 assertion with response schema (no auth_version field)
+
+
+2026-12-28 第二轮 Worker/Core 复验：认证改密 503 响应必须不包含 auth_version；已修正浏览器 smoke，等待新 SHA 双轨完整验收。

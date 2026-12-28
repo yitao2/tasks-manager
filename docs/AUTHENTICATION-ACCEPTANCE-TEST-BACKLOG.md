@@ -16,6 +16,10 @@
 
 ## 2026-12-28 自动化待测项最新校准（覆盖下方较早的待测快照）
 
+- **最新复验（2026-12-28）：** Core #620 对 SHA `e2192edfdaa9ee63d2353d0ce686611996b1573d` 17/17 success。Worker #824 同 SHA 在 `auth-navigation-smoke.mjs:169` 测试断言失败；pending 导航检查已通过。失败因 API 正确省略 `auth_version`，测试错误期待 `null`。Commit `b772edf019a45da6ea61d0bd9b9a93e3bfd38bc3` 已修正为属性不存在断言，等待新 SHA Worker 复验。
+- Worker #824 后续 Session Cookie Batch、Password Change Batch、KDF candidate Runtime、组织生命周期、D1/migration 检查均 skipped，相关待测项继续未关闭。
+
+
 - **Session 签发失败 Cookie 清理：已关闭。** Product Worker #52032040106 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 通过隔离 `poc-session-tests` Worker HTTP 故障注入；后续 Product Worker #52211357713 对 SHA `b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3` 再次通过。Session INSERT 与 `session.created` audit INSERT 两种失败均验证 503、无 Session/审计残留、无未持久化 Token Cookie；默认 Worker 对测试路由 404。
 - **账号生命周期自动化覆盖缺口：已关闭。** Product Worker #52128217461 对 SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 通过 disable/enable 权限恢复与旧 Session 失效、账号归档后 membership/Scope role/delegation 撤销与任务历史保留、delegation event/membership cleanup/role revoke 事务失败回滚及 Worker HTTP 409/503 分类。下文 2026-12-27 的“三项新增待补测试项”及“等待 CI”记录保留为历史问题分析，不再列为当前待补项。
 - **KDF 本地候选与测试 harness：已通过本地/隔离 CI。** Product Worker #807（54 成功、1 个缓存命中安装步骤 skipped）和 Auth Benchmark POC #228（18/18）在同一 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整通过。包含候选 Worker feature Wasm/Runtime smoke、默认测试路由 404、15 项 Analytics validator tests、Run Attempt 命名隔离、1,082 请求本地 stub、HTTP 503 fail-closed 和本地 Wrangler 进程清理。

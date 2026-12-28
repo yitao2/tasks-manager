@@ -5,6 +5,13 @@
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
+## 2026-12-28 B0 第二轮状态（最新）
+
+- **CI-AUTH-NAV-002 已修复、待验收：** Worker #824 的失败点不是导航，而是 `auth-navigation-smoke.mjs:169` 将未返回的 `auth_version` 错判为必须等于 null。改密 KDF 503 响应不应返回该内部字段；Commit `b772edf019a45da6ea61d0bd9b9a93e3bfd38bc3` 已改成断言字段不存在。
+- **CI-B0-CORE：** Product Core #620 对 SHA `e2192edfdaa9ee63d2353d0ce686611996b1573d` 17/17 success。
+- **CI-B0-WORKER：** Product Worker #824 对同一 SHA 在 Step 32 failure；其后 Session Cookie Batch、改密 Batch、KDF Runtime、组织/数据测试和 migrations/ledger 全部 skipped。
+- **下一动作：** 本次台账与两条 trigger marker 合并后，对更新后的准确 main SHA 并行执行 Core/Worker；若仍失败，按原始日志逐项修复，不把跳过步骤算作通过。
+
 ## 2026-12-28 最新执行阻塞与纠偏（覆盖下方历史快照）
 
 - **CI-NAV-001（本地测试夹具冲突）：** Product Worker #822 [Run 52246034824](https://github.com/yitao2/tasks-manager/actions/runs/52246034824) 在 `auth-navigation-smoke.mjs` pending 导航阶段超时。`ui-smoke.sh` 中 navigation pending 与 browser-member Session 复用了 `tokenFor(0x47)`，产生相同 Token/hash。状态：已定位，修复待提交/待最新 Worker 复验；不能将该失败归因于产品认证路由。

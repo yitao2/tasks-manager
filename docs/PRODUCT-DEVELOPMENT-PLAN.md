@@ -32,6 +32,13 @@
 | B4 发布准备 | 生产 D1、备份/恢复、部署、访问入口分别授权并执行；随后进行内部员工试用 | 生产迁移与灾备演练、权限/安全检查、内部试用反馈和回归均完成 |
 | B5 正式交付 | 发布版本、运行手册、管理员/员工手册、已知限制和回滚方案 | 验收台账清零或明确批准遗留项；交付清单签署 |
 
+### B0 第二轮纠偏（2026-12-28）
+
+- Product Core #620 [Run 52248071662](https://github.com/yitao2/tasks-manager/actions/runs/52248071662) 对 SHA `e2192edfdaa9ee63d2353d0ce686611996b1573d` 17/17 success。
+- Product Worker #824 [Run 52248071688](https://github.com/yitao2/tasks-manager/actions/runs/52248071688) 对同 SHA 在 `ui-smoke.sh` Step 32 失败。导航 pending Session fixture 已分离，pending 路由跳转检查通过；新失败是测试错误地要求改密 KDF 503 响应显式返回 `auth_version: null`。
+- 安全契约要求错误响应不暴露内部 `auth_version`。测试已在 Commit `b772edf019a45da6ea61d0bd9b9a93e3bfd38bc3` 修正为检查该属性不存在；不改 API 响应。
+- Worker #824 的 Step 33 之后包含 Session Cookie Batch、Password Change Batch、KDF candidate Runtime、组织生命周期与最终 migrations/ledger，均因 Step 32 失败而 skipped。下一轮必须在准确最终 SHA 上全部执行。
+
 ### 可并行工作线
 
 1. **A — 认证与账号非 KDF 缺口。** 并行核查登录限流与账号枚举一致性、Session 查询/撤销、账号状态和权限重验、首次改密/主动改密/管理员重置的授权与事务边界、错误码/no-store/Cookie/凭据不泄露。KDF 未获批前只补失败关闭和隔离测试，不伪造真实登录成功，不启用生产 KDF。

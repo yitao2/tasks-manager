@@ -219,3 +219,6 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 
 
 2026-12-28 并行验收：执行计划与认证验收账本同步后，重跑最新 main SHA 的 Core 工作区测试、Clippy、身份事务与统计容量回归
+
+
+2026-12-28 第二轮 Worker/Core 复验：认证改密 503 响应必须不包含 auth_version；已修正浏览器 smoke，等待新 SHA 双轨完整验收。

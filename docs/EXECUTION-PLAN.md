@@ -26,6 +26,14 @@
 | 4 | 生产 KDF 接入与真实认证 E2E | 串行 | 登录、Session、首次/主动改密、重置与回滚全部通过 |
 | 5 | 远程 D1、生产备份恢复、部署、访问开放、员工试用 | 每类动作分别授权 | 生产发布检查清单和内部试用退出条件全部满足 |
 
+### B0 第二轮纠偏（2026-12-28）
+
+- Core #620 [Run 52248071662](https://github.com/yitao2/tasks-manager/actions/runs/52248071662)：精确 SHA `e2192edfdaa9ee63d2353d0ce686611996b1573d`，17/17 success。
+- Worker #824 [Run 52248071688](https://github.com/yitao2/tasks-manager/actions/runs/52248071688)：同 SHA，Step 32 `ui-smoke.sh` failure。原始日志明确为 `auth-navigation-smoke.mjs:169`，`body.auth_version` 实际 undefined、测试预期 null；pending 导航已越过此前超时位置。
+- 修复提交 `b772edf019a45da6ea61d0bd9b9a93e3bfd38bc3` 将断言改为 `Object.hasOwn(body, "auth_version") === false`，保持接口不泄露内部认证版本。当前待新 SHA 的完整 Worker/Core 复验。
+- Worker #823（SHA `566d7a373d0f252068b00303e78935c4d5d36873`）已被后续主线触发取消，不计为失败或成功。
+- 因 Worker #824 Step 32 失败，Session Cookie Batch、Password Change Batch、KDF candidate Runtime、组织生命周期、D1 查询回归和 migrations/ledger 均未执行；不能提前关闭相关待测项。
+
 ### 并发安排与提交纪律
 
 - 1A/1B/1C/1D 互不依赖的审查、测试和文档工作必须并发；修改同一文件、同一迁移或共享 fixture 时先划分文件所有权，避免并发冲突。
