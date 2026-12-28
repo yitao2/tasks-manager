@@ -25,7 +25,7 @@
 - #809 覆盖 Rustfmt、正式与隔离 Worker Wasm、Clippy、原生 Worker 测试、KDF benchmark harness/Analytics 校验、npm audit、Age 加密与 Wrangler local D1 备份恢复、Topcoat/SSR/Chromium、认证/账号/组织/统计 D1、fresh migrations 与 migration ledger。
 - PBKDF2 候选适配器的隔离 Worker Runtime smoke 在 #809 实际通过：随机 salt、固定哈希格式、正确/错误密码、未知账号 dummy KDF、损坏哈希拒绝和初始凭据 round-trip。入口仅存在于非默认 `poc-kdf-tests` feature；生产 API 仍使用 `WorkerKdfGate`。认证待测台账已在提交 `16314e596e60691a7bbe0c4ff2ab59996abdbdac` 校准本地候选通过项。
 - Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 对精确主线触发提交 `8d5fc97d8d2d89246fcc9a7692b4f2c764abd6ff` 完整成功：16 个实际检查步骤 success、1 个 cargo-audit 安装步骤因缓存命中 skipped、0 failure。Workspace tests、Clippy、Rust audit、任务事务、统计查询容量基准、Identity/Session Schema 和组织/RBAC/Audit migrations 均通过。
-- Product Worker #810 [Run 52228322263](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 对精确提交 `01b6e8590cb8f38e44daa537e2464f3456009ec1` 完整 success：54 个实际检查步骤成功、1 个 cargo-audit 安装步骤命中缓存 skipped、0 failure；Rust audit 步骤实际执行并成功。覆盖 PBKDF2 候选本地 Runtime、Session Cookie 失败清理、Age/Wrangler local D1、Topcoat SSR/Chromium、账号/组织/权限 D1、fresh migrations 与 ledger。注意：#810 之后又有文档校准提交，这些后续文档将由下一轮 Product Worker 复验。
+- Product Worker #812 [Run 52229898676](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 对精确提交 `f7c5b17228f0eaa310682545f620f8cda60262a8` 完整 success：54 个实际检查步骤成功、1 个 cargo-audit 安装步骤命中缓存 skipped、0 failure。复验最新主计划/执行台账/M5/认证文档、Rust/Wasm、Clippy、Worker 原生测试、KDF 候选 Runtime、Age/Wrangler local D1、SSR/Chromium、认证/账号/组织查询与 fresh migrations/ledger。
 - 仓库唯一开发分支为 `main`，当前没有开放 PR；后续功能按已确认的 main-only 方式提交，不保留长期开发分支。
 
 ### 尚未解除的认证与发布门禁
@@ -38,8 +38,8 @@
 
 ### 当前执行顺序
 
-1. 完成并复核 Product Worker #810 的最终 CI 结果；任何失败都必须查看原始步骤/日志、修复并在新 SHA 重跑。
-2. 持续完成不依赖远程授权的认证负向测试、UI/安全待测项、M5 操作手册与隔离人工验收准备；台账逐项保留证据。
+1. Product Worker #812 已完成最新文档基线复验；当前新增 LoginService 空密码 dummy-KDF/运行时故障关闭单测由代码提交 `eb3e1852afe92be71caa7d7d1d65b668dc293651` 引入，等待并行 Product Core/Worker 新 SHA 验收。
+2. 继续完成不依赖远程授权的认证负向测试、UI/安全待测项和 M5 可自动化覆盖；人工操作记录与 CI 证据分栏保存。
 3. 取得最新 SHA 的单次 KDF Remote Dev 授权后，才进行 Workers Free 资源实测和算法审批；未批准前不切换正式认证适配器。
 4. KDF/认证闭环通过后，再分别申请远程 D1、生产灾备、部署/访问开放和真实员工试用授权。
 
