@@ -2,7 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-Product Core #633 与 Product Worker #841 对 SHA `03edc54` 均终态 success（Core 16 项、Worker 56 项实际检查通过；唯一 skipped 为缓存命中 cargo-audit 安装，审计实际通过）。Worker 全量覆盖 Closure KDF Runtime、管理员重置 Chromium、Session/改密 Batch、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。认证台账已拆分并关闭具备直接证据的自动化子项；真实成功登录/凭据发放、并发改密 Worker D1 HTTP 竞争和生产 KDF 门禁仍未关闭。新增 SQLite 双连接 same-auth_version 竞争回归正在等待 Core CI；通过后只关闭 SQL 模型层子项，真实 D1 HTTP 并发仍需独立验证。
+Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤成功，只有缓存命中的 cargo-audit 安装 skipped；Core 16 项实际检查通过）。Product Core #634 [Run 52274019341](https://github.com/yitao2/tasks-manager/actions/runs/52274019341) 对 SHA `5590724` 终态 success，新增的两个独立 SQLite 连接/线程同 `auth_version` 竞争 SQL 回归通过。 Core #634 已通过同 expected_auth_version 的 SQLite 双连接竞争模型；Worker D1 HTTP 层新增确定性 read-barrier 并发测试，当前候选 SHA 为 `49c1808`，等待本次最终同步 SHA 的完整 Worker/Core 复验。要求一个 200、一个 409、版本仅递增一次、审计仅一条、所有旧 Session 撤销。真实成功登录/凭据发放、WorkerKdfGate、22 项人工 M5 和生产/远程授权门禁保持开放。详见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

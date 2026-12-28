@@ -2,13 +2,12 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前唯一开发分支为 `main`；本轮认证验收基线 SHA：`03edc54ed01d2de4e33ec03e9e3a114c06daab7c`。
-- Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对该 SHA 终态 success：16 项实际检查通过；`Install cargo-audit` 因缓存命中 skipped，Rust 依赖审计本身通过。
-- Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 对同一 SHA 终态 success：56 个实际步骤成功、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，审计实际通过。
-- #841 再次覆盖正式/隔离 Wasm 构建、Clippy、native adapter、Rust/npm audit、KDF harness、Chromium、Age/Wrangler 本地备份恢复、Topcoat、SSR/Chromium、Session Cookie/Password Change D1 Batch、PBKDF2 Web Crypto/CSPRNG Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、fresh D1 migrations 与 Migration Ledger。
-- 认证验收台账已经关闭有 #840/#841 直接证据的 KDF adapter 故障映射、pending 强制改密导航、管理员重置 fail-closed Chromium、Session/改密 Batch 原子性子项。并发改密唯一胜者仍未有 Worker D1 HTTP 级证据；新增的两个独立 SQLite 连接竞争测试已写入，等待 Core CI 复验。
-- `WorkerKdfGate` 继续 fail closed；真实密码成功登录/Session 签发/初始凭据/改密/重置成功，以及 Remote KDF 资源测量、生产 D1/DR、部署/访问入口和真实员工试用仍未完成或未获授权。
-- M5 22 项本地/隔离人工旅程仍待操作者逐项记录；3 项真实员工、真实样本双人复算与生产灾备继续分别授权。
+- 当前唯一开发分支为 `main`；并发改密 D1 HTTP 验收候选基线：`49c1808559069cbbdf3afd2f0f113d02d0a5c190`。
+- Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤成功，只有缓存命中的 cargo-audit 安装 skipped；Core 16 项实际检查通过）。Product Core #634 [Run 52274019341](https://github.com/yitao2/tasks-manager/actions/runs/52274019341) 对 SHA `5590724` 终态 success，新增的两个独立 SQLite 连接/线程同 `auth_version` 竞争 SQL 回归通过。
+- Worker #841 已通过正式/隔离 Wasm、Clippy、Rust/npm audit、KDF Closure Web Crypto/CSPRNG Runtime、管理员重置 fail-closed Chromium、Session/改密 D1 Batch 回滚/成功、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。
+- Worker D1 HTTP 并发改密补测已合入：隔离测试路由使用本地 D1 read barrier，确保两个请求都先读取同一旧 `auth_version`，再竞争真实 `D1PasswordChangeRepository` Batch。脚本断言恰好一个 200、一个 409 Conflict、版本只递增一次、仅追加一条审计、全部旧 Session 撤销。该 D1 HTTP 旅程等待最终同步 SHA 的 Worker CI 实际通过后才能关闭。
+- 本地/隔离 B1 其他自动化已收口；B2 的 22 项人工 M5 仍待操作者逐项执行和记录。
+- `WorkerKdfGate` 继续 fail closed。真实密码成功登录/Session 签发/初始凭据/改密/重置、Workers Free 真实 KDF 资源测量与算法审批、22 项人工 M5、远程 D1、生产灾备、部署/访问入口和真实员工试用仍未完成或未获授权。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 

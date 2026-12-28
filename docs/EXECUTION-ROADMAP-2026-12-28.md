@@ -17,11 +17,12 @@
 
 ## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 当前认证验收基线 SHA：`03edc54ed01d2de4e33ec03e9e3a114c06daab7c`，唯一开发分支为 `main`。
-- Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 和 Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 对同一 SHA 终态 success。Core 16 项、Worker 56 项实际检查全部通过；两条轨道仅因 cargo-audit 安装缓存命中 skipped，依赖审计主体均执行成功。
-- Worker #841 覆盖 SSR/Chromium、管理员重置 fail-closed、Session/改密 D1 Batch 回滚、KDF Closure Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。
-- 新增本地 SQL 并发模型回归：两个独立 SQLite 连接同时使用同一 expected auth_version 和不同有效 Session 提交生产 SQL，预期一个事务更新/审计/撤销成功，另一个全零变更；验证只产生一条审计、只递增一次 auth_version、全部旧 Session 撤销。该测试已合入 Core 测试目录，等待新的 Product Core CI 实测；它不等于 Worker D1 HTTP 并发请求验收。
-- 自动化 B1 本地/隔离收口已完成；22 项人工 M5、真实凭据成功路径和生产/远程授权门禁仍保持开放。
+- 当前唯一开发分支为 `main`；并发改密 D1 HTTP 验收候选基线：`49c1808559069cbbdf3afd2f0f113d02d0a5c190`。
+- Product Worker #841 [Run 52271594684](https://github.com/yitao2/tasks-manager/actions/runs/52271594684) 与 Product Core #633 [Run 52271594413](https://github.com/yitao2/tasks-manager/actions/runs/52271594413) 对 SHA `03edc54` 双轨完整通过（Worker 56 个实际步骤成功，只有缓存命中的 cargo-audit 安装 skipped；Core 16 项实际检查通过）。Product Core #634 [Run 52274019341](https://github.com/yitao2/tasks-manager/actions/runs/52274019341) 对 SHA `5590724` 终态 success，新增的两个独立 SQLite 连接/线程同 `auth_version` 竞争 SQL 回归通过。
+- Worker #841 覆盖 SSR/Chromium、管理员重置 fail-closed、Session Cookie D1 Batch、Password Change D1 Batch rollback/success、PBKDF2 Web Crypto/CSPRNG Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、Age/Wrangler 本地恢复、fresh migrations/ledger。
+- Worker D1 HTTP 并发改密补测已合入：隔离测试路由使用本地 D1 read barrier，确保两个请求都先读取同一旧 `auth_version`，再竞争真实 `D1PasswordChangeRepository` Batch。脚本断言恰好一个 200、一个 409 Conflict、版本只递增一次、仅追加一条审计、全部旧 Session 撤销。该 D1 HTTP 旅程等待最终同步 SHA 的 Worker CI 实际通过后才能关闭。
+- SQLite 同版本并发 SQL 模型由 Core #634 验证通过，但不替代 Worker D1 HTTP 实际请求竞争。
+- 自动化 B1 其他本地/隔离检查已完成；22 项本地/隔离人工 M5 仍需操作者实际执行。Remote KDF、远程 D1、生产 DR、部署/入口和真实员工试用各有独立授权门禁。
 
 ## 3. 并行工作包
 
