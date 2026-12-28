@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-28
-> 最新 Core 自动化基线：Product Core #615 [Run 52237268984](https://github.com/yitao2/tasks-manager/actions/runs/52237268984) 完整 success（实际检查全部通过，1 个 cargo-audit 安装步骤命中缓存 skipped）。最新完整 Worker 基线：Product Worker #814 [Run 52237275530](https://github.com/yitao2/tasks-manager/actions/runs/52237275530) 对 SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a` 完整 success（54 success、1 cached install skipped、0 failure）。Product Worker #815 [Run 52238756859](https://github.com/yitao2/tasks-manager/actions/runs/52238756859) 仅在新测试路由的 rustfmt 检查失败；后续步骤未执行，修复提交 `6d8bc5fc9ba508ff5b687fa2f03fe9ed855271a8` 尚待最新 CI 验收。真实登录、改密、重置和初始凭据仍受 KDF 门禁阻断；人工 UAT 未开始。
+> 最新 Core 自动化基线：Product Core #616 [Run 52239263000](https://github.com/yitao2/tasks-manager/actions/runs/52239263000) 完整 success，改密服务 UTF-8 字节边界及非法输入前置拒绝测试通过。最新完整 Worker 基线仍为 Product Worker #814 [Run 52237275530](https://github.com/yitao2/tasks-manager/actions/runs/52237275530)，SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a`，54 success、1 cached install skipped、0 failure。Product Worker #816 [Run 52239269792](https://github.com/yitao2/tasks-manager/actions/runs/52239269792) 的改密 D1 smoke 第 34 步因静态 guard 匹配分行的 batch 调用而误报，未启动 Wrangler Worker；已修复 guard，commit `e7b26b2bf8c3d11ec3f573bdb8a6198218e5d23d`，待重验。真实登录、改密、重置和初始凭据仍受 KDF 门禁阻断；人工 UAT 未开始。
 > 主线：`main`；最新完整已验收代码基线为 Worker #814 的 SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a`。后续改密测试代码与 workflow 必须等待新 SHA 验收。
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
@@ -130,7 +130,7 @@
 - [ ] 空白/控制字符策略和两次确认校验；边界按冻结密码策略验证。
 - [ ] 新 salt 不重复；哈希格式可解析、参数超限拒绝；错误密码不改变用户/Session。
 - [x] 改密 SQL 状态迁移契约（SQLite migrations + 实际 Worker SQL）：首次改密使 pending 用户转为 active、清除 force_password_reset、更新哈希并递增 auth_version，追加 `password.changed` 审计并撤销全部旧 Session；旧 auth_version 不得写入。Product Worker #810（Run 52228322263）的 `test_auth_password_mutation_queries.py` 通过。
-- [ ] Worker D1 Batch 运行时证明用户更新、审计和全部 Session 撤销由同一 Batch 原子提交。已新增仅在非默认 `poc-password-change-tests` feature 下编译的隔离入口和本地 Wrangler 故障注入脚本 `password-change-batch-smoke.sh`：使用生产 `PasswordChangeService` / `D1PasswordChangeRepository`，分别注入 `password.changed` audit INSERT 与 Session revoke UPDATE 失败，并验证整批回滚；另验证成功路径。workflow 已加入 feature build 和 smoke step；Product Worker #815 在前置格式步骤失败，未实际执行本测试。修复后新 SHA 必须完整通过，才可关闭此项。
+- [ ] Worker D1 Batch 运行时证明用户更新、审计和全部 Session 撤销由同一 Batch 原子提交。隔离入口使用生产 `PasswordChangeService` / `D1PasswordChangeRepository`，由本地 Wrangler D1 trigger 分别注入 `password.changed` audit INSERT 与 Session revoke UPDATE 失败并验证整批回滚，另验证成功路径。Product Worker #816 的 smoke 在 Wrangler 启动前被错误静态守卫阻止：守卫要求 `db.batch` 连写，但源码实际为分行的 `db` + `.batch(vec![update, audit, revoke_sessions])`。已在 `password-change-batch-smoke.sh` 修正守卫，commit `e7b26b2bf8c3d11ec3f573bdb8a6198218e5d23d`；必须在新 Worker run 实际执行 audit/revoke failure 与成功路径后，才可关闭此项。
 - [ ] 更新/审计/撤销任一失败时全量回滚；并发改密只能有一个版本成功。
 - [ ] `PasswordChangeService` 按 UTF-8 字节数的应用层边界：当前密码 1–1024 字节，新密码 12–1024 字节；用例覆盖当前密码空/1025、新密码空/11/1025、12/1024 有效边界、多字节字符和非法 user/session/time 在任何仓储/KDF/D1 写入前拒绝。代码提交 `8297d3d89817d64fccb255651223183f76e2d000`，等待 Product Core 在最新 SHA 验收。
 - [ ] Worker HTTP 改密字节边界：`ui-smoke.sh` 使用 pending 合成 Session 对新密码空/11/12/1024/1025 字节、当前密码空/1024/1025 字节逐项请求；非法输入预期 400，合法长度在 KDF Gate 下预期 503；每项检查 no-store、无 Set-Cookie/密码回显，且账号/Session/审计 D1 快照不变。代码已加入并修正于 `225407c6840ef226cc639a499fe6b7923264abc3`，等待最新 Product Worker 完整验收。
