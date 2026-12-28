@@ -553,6 +553,16 @@ if [[ "$default_kdf_test_status" != "404" ]]; then
   exit 1
 fi
 
+default_password_change_test_status="$(curl --silent --output "$state_dir/default-password-change-test-route.json" --write-out "%{http_code}" \
+  --request POST --header "Origin: $base_url" --header "Content-Type: application/json" \
+  --data '{"user_id":910002003,"session_id":910002031,"current_password":"poc-current-password","new_password":"poc-new-password"}' \
+  "$base_url/__test/password-change")"
+if [[ "$default_password_change_test_status" != "404" ]]; then
+  echo "The default Worker build must not expose the poc-password-change-tests route; received $default_password_change_test_status." >&2
+  cat "$state_dir/default-password-change-test-route.json" >&2
+  exit 1
+fi
+
 # Bootstrap HMAC、Origin/CSRF 与登录限流 HTTP 端到端回归。所有身份和 Secret 都是本次运行生成的合成值。
 node "$(dirname "$0")/auth-http-security-smoke.mjs" "$base_url" "$auth_smoke_secrets_file" \
   "$state_dir/smoke-admin.token" "$state_dir/smoke-member.token"
