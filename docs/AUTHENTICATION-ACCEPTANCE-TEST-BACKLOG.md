@@ -1,8 +1,8 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-28
-> 最新 Core 自动化基线：Product Core #612 [#52220847534](https://github.com/yitao2/tasks-manager/actions/runs/52220847534) success（16 成功、1 个 cargo-audit 安装步骤因缓存命中跳过）。最新完整 Worker：Product Worker #807 [#52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144)，SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2`，54 成功、1 skipped、0 failure；Auth Benchmark POC #228 [#52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 同 SHA 18/18 success。真实登录、改密、重置和初始凭据仍受 KDF 门禁阻断；人工 UAT 未开始。
-> 主线：`main`；当前已完整验收的产品代码 SHA 为 `c0246dd796c698832005d0bffdb5c3da28eb31e2`。文档-only 提交不自动视为产品代码重新验收。
+> 最新 Core 自动化基线：Product Core #615 [Run 52237268984](https://github.com/yitao2/tasks-manager/actions/runs/52237268984) 完整 success（实际检查全部通过，1 个 cargo-audit 安装步骤命中缓存 skipped）。最新完整 Worker 基线：Product Worker #814 [Run 52237275530](https://github.com/yitao2/tasks-manager/actions/runs/52237275530) 对 SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a` 完整 success（54 success、1 cached install skipped、0 failure）。Product Worker #815 [Run 52238756859](https://github.com/yitao2/tasks-manager/actions/runs/52238756859) 仅在新测试路由的 rustfmt 检查失败；后续步骤未执行，修复提交 `6d8bc5fc9ba508ff5b687fa2f03fe9ed855271a8` 尚待最新 CI 验收。真实登录、改密、重置和初始凭据仍受 KDF 门禁阻断；人工 UAT 未开始。
+> 主线：`main`；最新完整已验收代码基线为 Worker #814 的 SHA `f1ed0d82e427f4b2f6e94431f5f42529ea9d580a`。后续改密测试代码与 workflow 必须等待新 SHA 验收。
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
 
@@ -130,8 +130,9 @@
 - [ ] 空白/控制字符策略和两次确认校验；边界按冻结密码策略验证。
 - [ ] 新 salt 不重复；哈希格式可解析、参数超限拒绝；错误密码不改变用户/Session。
 - [x] 改密 SQL 状态迁移契约（SQLite migrations + 实际 Worker SQL）：首次改密使 pending 用户转为 active、清除 force_password_reset、更新哈希并递增 auth_version，追加 `password.changed` 审计并撤销全部旧 Session；旧 auth_version 不得写入。Product Worker #810（Run 52228322263）的 `test_auth_password_mutation_queries.py` 通过。
-- [ ] Worker D1 Batch 运行时证明用户更新、审计和全部 Session 撤销由同一 Batch 原子提交。已新增仅在非默认 `poc-password-change-tests` feature 下编译的隔离入口和本地 Wrangler 故障注入脚本 `password-change-batch-smoke.sh`：使用生产 `PasswordChangeService` / `D1PasswordChangeRepository`，分别注入 `password.changed` audit INSERT 与 Session revoke UPDATE 失败，并验证整批回滚；另验证成功路径。代码已提交（`bb202bda`、`f58a3380`、`f0d08037`、`873797b2`、`b7587dba`），尚未接入 Product Worker workflow / 尚未 CI 验收；在实际 Worker smoke 通过前继续保持待测。
+- [ ] Worker D1 Batch 运行时证明用户更新、审计和全部 Session 撤销由同一 Batch 原子提交。已新增仅在非默认 `poc-password-change-tests` feature 下编译的隔离入口和本地 Wrangler 故障注入脚本 `password-change-batch-smoke.sh`：使用生产 `PasswordChangeService` / `D1PasswordChangeRepository`，分别注入 `password.changed` audit INSERT 与 Session revoke UPDATE 失败，并验证整批回滚；另验证成功路径。workflow 已加入 feature build 和 smoke step；Product Worker #815 在前置格式步骤失败，未实际执行本测试。修复后新 SHA 必须完整通过，才可关闭此项。
 - [ ] 更新/审计/撤销任一失败时全量回滚；并发改密只能有一个版本成功。
+- [ ] `PasswordChangeService` 按 UTF-8 字节数的应用层边界：当前密码 1–1024 字节，新密码 12–1024 字节；用例覆盖当前密码空/1025、新密码空/11/1025、12/1024 有效边界、多字节字符和非法 user/session/time 在任何仓储/KDF/D1 写入前拒绝。代码提交 `8297d3d89817d64fccb255651223183f76e2d000`，等待 Product Core 在最新 SHA 验收。
 - [x] KDF Gate 下首次/强制改密 HTTP 失败路径：pending 合成 Session 的 `/api/auth/change-password` 返回 503 `password_change_unavailable`、no-store、无 Set-Cookie；前后密码哈希、auth_version、Session、审计快照完全一致。pending Session 可访问 ChangePassword 能力但 BusinessApi 仍 401，且可正常登出。Product Worker #810 [Run `52228322263`](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 与 #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 通过。
 - [ ] 成功后 Cookie 清理；旧 Session 立即失效；重新登录后获得 BusinessApi Session。
 - [ ] Chromium：首次登录必须改密、管理员重置后必须改密、已登录用户主动改密、成功后重新登录。
