@@ -1583,6 +1583,1174 @@ if [[ "$change_state_before" != "$change_state_after" ]]; then
   exit 1
 fi
 
+# Exercise the same password byte limits through the real HTTP handler.
+# Valid-length requests reach the fail-closed KDF gate (503); invalid lengths stop at 400.
+node --input-type=commonjs - "$state_dir" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const stateDir = process.argv[2];
+const currentLimit = "界".repeat(341) + "a";
+const currentOver = "界".repeat(341) + "ab";
+const newLimit = "界".repeat(341) + "a";
+const newOver = "界".repeat(341) + "ab";
+const cases = [
+  { name: "new-empty", current: "synthetic-current-password", next: "", status: 400, error: "new_password_policy_violation", bytes: 0 },
+  { name: "new-11-bytes", current: "synthetic-current-password", next: "界".repeat(3) + "ab", status: 400, error: "new_password_policy_violation", bytes: 11 },
+  { name: "new-12-bytes", current: "synthetic-current-password", next: "界".repeat(4), status: 503, error: "password_change_unavailable", bytes: 12 },
+  { name: "new-1024-bytes", current: "synthetic-current-password", next: newLimit, status: 503, error: "password_change_unavailable", bytes: 1024 },
+  { name: "new-1025-bytes", current: "synthetic-current-password", next: newOver, status: 400, error: "new_password_policy_violation", bytes: 1025 },
+  { name: "current-empty", current: "", next: "界".repeat(4), status: 400, error: "invalid_password_request", bytes: 0 },
+  { name: "current-1024-bytes", current: currentLimit, next: "界".repeat(4), status: 503, error: "password_change_unavailable", bytes: 1024 },
+  { name: "current-1025-bytes", current: currentOver, next: "界".repeat(4), status: 400, error: "invalid_password_request", bytes: 1025 },
+];
+for (const item of cases) {
+  assert.equal(Buffer.byteLength(item.next, "utf8"), item.name.startsWith("new-") ? item.bytes : Buffer.byteLength(item.next, "utf8"));
+  if (item.name.startsWith("current-") || item.name === "current-empty") {
+    assert.equal(Buffer.byteLength(item.current, "utf8"), item.bytes, item.name + " current-password byte count");
+  }
+  fs.writeFileSync(
+    path.join(stateDir, `password-boundary-${item.name}.json`),
+    JSON.stringify({ current_password: item.current, new_password: item.next }),
+    { mode: 0o600 },
+  );
+}
+fs.writeFileSync(
+  path.join(stateDir, "password-boundary-cases.tsv"),
+  cases.map((item) => [item.name, item.status, item.error].join("\t")).join("\n") + "\n",
+  { mode: 0o600 },
+);
+NODE
+
+while IFS=pending_business_status="$(curl --silent --output "$state_dir/pending-business.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$pending_session_token" \
+  "$base_url/api/admin/users?limit=10")"
+if [[ "$pending_business_status" != "401" ]]; then
+  echo "Expected pending Session to be rejected by BusinessApi, received $pending_business_status." >&2
+  cat "$state_dir/pending-business.json"
+  exit 1
+fi
+
+pending_logout_status="$(curl --silent --output "$state_dir/pending-logout.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$pending_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/auth/logout")"
+if [[ "$pending_logout_status" != "200" ]]; then
+  echo "Expected pending Session logout to succeed, received $pending_logout_status." >&2
+  cat "$state_dir/pending-logout.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/pending-logout.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.error, null);
+NODE
+
+pending_after_logout_status="$(curl --silent --output "$state_dir/pending-after-logout.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$pending_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$pending_after_logout_status" != "401" ]]; then
+  echo "Expected pending Session to be invalid after logout, received $pending_after_logout_status." >&2
+  cat "$state_dir/pending-after-logout.json"
+  exit 1
+fi
+
+# 最后一名 active system_admin 不得被禁用，保护系统恢复入口。
+last_admin_disable_status="$(curl --silent --output "$state_dir/last-admin-disable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000001/disable")"
+if [[ "$last_admin_disable_status" != "409" ]]; then
+  echo "Expected disabling the last active system admin to return 409, received $last_admin_disable_status." >&2
+  cat "$state_dir/last-admin-disable.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/last-admin-disable.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "last_system_admin");
+NODE
+
+# 普通成员不得执行系统级账号禁用/启用；管理员操作必须原子递增 auth_version、
+# 写入不可变审计并撤销既有 Session。重新启用账号不会恢复历史 Session。
+member_disable_status="$(curl --silent --output "$state_dir/member-disable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000001/disable")"
+if [[ "$member_disable_status" != "403" ]]; then
+  echo "Expected regular member account lifecycle operation to return 403, received $member_disable_status." >&2
+  cat "$state_dir/member-disable.json"
+  exit 1
+fi
+
+# 强制审计写入失败，验证状态更新 / auth_version / Session 撤销在 D1 Batch 中整体回滚。
+cat > "$state_dir/smoke-abort-account-disabled-audit.sql" <<'SQL'
+CREATE TRIGGER smoke_abort_account_disabled_audit
+BEFORE INSERT ON audit_logs
+WHEN NEW.action = 'account.disabled'
+BEGIN
+  SELECT RAISE(ABORT, 'smoke forced audit failure');
+END;
+SQL
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --file "$state_dir/smoke-abort-account-disabled-audit.sql" --yes
+
+rollback_disable_status="$(curl --silent --output "$state_dir/rollback-disable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000002/disable")"
+if [[ "$rollback_disable_status" != "503" ]]; then
+  echo "Expected an audit persistence failure to return 503, received $rollback_disable_status." >&2
+  cat "$state_dir/rollback-disable.json"
+  exit 1
+fi
+
+rollback_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE target_type = 'user' AND target_id = 910000002 AND action = 'account.disabled') AS disabled_audits FROM users WHERE id = 910000002" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$rollback_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, {
+  status: "active",
+  auth_version: 0,
+  active_sessions: 1,
+  disabled_audits: 0,
+});
+NODE
+
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "DROP TRIGGER smoke_abort_account_disabled_audit"
+
+admin_disable_status="$(curl --silent --output "$state_dir/admin-disable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000002/disable")"
+if [[ "$admin_disable_status" != "200" ]]; then
+  echo "Expected system admin to disable a member, received $admin_disable_status." >&2
+  cat "$state_dir/admin-disable.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/admin-disable.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user_id, 910000002);
+assert.equal(body.status, "disabled");
+assert.equal(Object.hasOwn(body, "auth_version"), false);
+assert.equal(Object.hasOwn(body, "token"), false);
+assert.equal(Object.hasOwn(body, "token_hash"), false);
+NODE
+
+revoked_member_session_status="$(curl --silent --output "$state_dir/revoked-member-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$member_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$revoked_member_session_status" != "401" ]]; then
+  echo "Expected account disable to revoke its existing Session, received $revoked_member_session_status." >&2
+  cat "$state_dir/revoked-member-session.json"
+  exit 1
+fi
+! grep -Fq "smoke-member" "$state_dir/revoked-member-session.json"
+
+disabled_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM user_roles ur JOIN users u ON u.id=ur.user_id AND u.status='active' WHERE ur.user_id=910000002 AND ur.scope_id IN (950000101,950000102) AND ur.scope_type IN ('team','project') AND ur.revoked_at IS NULL AND (ur.scope_type='team' AND EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id=tm.team_id WHERE tm.team_id=ur.scope_id AND tm.user_id=ur.user_id AND tm.status='active' AND t.status='active') OR ur.scope_type='project' AND EXISTS (SELECT 1 FROM project_members pm JOIN projects p ON p.id=pm.project_id WHERE pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' AND p.status='active'))) AS active_scope_roles, (SELECT COUNT(*) FROM permission_delegations d JOIN users dg ON dg.id=d.delegator_id AND dg.status='active' JOIN users de ON de.id=d.delegatee_id AND de.status='active' WHERE (d.delegator_id=910000002 OR d.delegatee_id=910000002) AND d.revoked_at IS NULL AND d.starts_at <= $(date +%s%3N) AND d.expires_at > $(date +%s%3N)) AS effective_delegations, (SELECT COUNT(*) FROM team_members WHERE user_id=910000002 AND team_id=950000101 AND status='active') + (SELECT COUNT(*) FROM project_members WHERE user_id=910000002 AND project_id=950000102 AND status='active') AS active_memberships, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000002 OR delegatee_id=910000002) AND revoked_at IS NULL) AS unrevoked_delegations FROM users WHERE id = 910000002" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$disabled_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, { status: "disabled", auth_version: 1, active_sessions: 0, active_scope_roles: 0, effective_delegations: 0, active_memberships: 2, unrevoked_delegations: 4 });
+NODE
+
+admin_enable_status="$(curl --silent --output "$state_dir/admin-enable.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000002/enable")"
+if [[ "$admin_enable_status" != "200" ]]; then
+  echo "Expected system admin to re-enable a disabled member, received $admin_enable_status." >&2
+  cat "$state_dir/admin-enable.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/admin-enable.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user_id, 910000002);
+assert.equal(body.status, "active");
+assert.equal(Object.hasOwn(body, "auth_version"), false);
+NODE
+
+enabled_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id = 910000002 AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM user_roles ur JOIN users u ON u.id=ur.user_id AND u.status='active' WHERE ur.user_id=910000002 AND ur.scope_id IN (950000101,950000102) AND ur.scope_type IN ('team','project') AND ur.revoked_at IS NULL AND (ur.scope_type='team' AND EXISTS (SELECT 1 FROM team_members tm JOIN teams t ON t.id=tm.team_id WHERE tm.team_id=ur.scope_id AND tm.user_id=ur.user_id AND tm.status='active' AND t.status='active') OR ur.scope_type='project' AND EXISTS (SELECT 1 FROM project_members pm JOIN projects p ON p.id=pm.project_id WHERE pm.project_id=ur.scope_id AND pm.user_id=ur.user_id AND pm.status='active' AND p.status='active'))) AS active_scope_roles, (SELECT COUNT(*) FROM permission_delegations d JOIN users dg ON dg.id=d.delegator_id AND dg.status='active' JOIN users de ON de.id=d.delegatee_id AND de.status='active' WHERE (d.delegator_id=910000002 OR d.delegatee_id=910000002) AND d.revoked_at IS NULL AND d.starts_at <= $(date +%s%3N) AND d.expires_at > $(date +%s%3N)) AS effective_delegations, (SELECT COUNT(*) FROM team_members WHERE user_id=910000002 AND team_id=950000101 AND status='active') + (SELECT COUNT(*) FROM project_members WHERE user_id=910000002 AND project_id=950000102 AND status='active') AS active_memberships, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000002 OR delegatee_id=910000002) AND revoked_at IS NULL) AS unrevoked_delegations FROM users WHERE id = 910000002" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$enabled_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, { status: "active", auth_version: 2, active_sessions: 0, active_scope_roles: 2, effective_delegations: 4, active_memberships: 2, unrevoked_delegations: 4 });
+NODE
+
+still_revoked_session_status="$(curl --silent --output "$state_dir/still-revoked-member-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$member_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$still_revoked_session_status" != "401" ]]; then
+  echo "Expected re-enabling an account not to restore its old Session, received $still_revoked_session_status." >&2
+  cat "$state_dir/still-revoked-member-session.json"
+  exit 1
+fi
+
+# 为启用后的目标账号签发仅供本次 local D1 smoke 使用的新合成 Session。
+node --input-type=commonjs - "$state_dir/account-delegation-manager.token" "$state_dir/account-delegation-manager-session.sql" <<'NODE'
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const [tokenPath, sqlPath] = process.argv.slice(2);
+const raw = Buffer.alloc(32, 0x52);
+const token = raw.toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
+const tokenHash = crypto.createHash("sha256").update(raw).digest("hex");
+const now = Date.now();
+fs.writeFileSync(tokenPath, token, { mode: 0o600 });
+fs.writeFileSync(sqlPath,
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (910000002, X'" +
+  tokenHash + "', 2, " + (now + 3600000) + ", " + now + ");\n",
+  { mode: 0o600 });
+NODE
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/account-delegation-manager-session.sql" --yes
+delegation_manager_token="$(cat "$state_dir/account-delegation-manager.token")"
+delegation_start="$(($(date +%s%3N) + 60000))"
+delegation_expiry="$((delegation_start + 60000))"
+
+# 同一代理人/权限/Scope 的重叠窗口必须由 migration marker 映射为 409，而不是 503。
+cat > "$state_dir/delegation-overlap-request.json" <<JSON
+{"delegatee_id":940000004,"permission_key":"task:manage","scope_type":"team","scope_id":950000101,"starts_at":$delegation_start,"expires_at":$delegation_expiry}
+JSON
+overlap_delegation_status="$(curl --silent --output "$state_dir/delegation-overlap.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$delegation_manager_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data-binary "@$state_dir/delegation-overlap-request.json" \
+  "$base_url/api/delegations")"
+if [[ "$overlap_delegation_status" != "409" ]]; then
+  echo "Expected overlapping delegation to return 409, received $overlap_delegation_status." >&2
+  cat "$state_dir/delegation-overlap.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/delegation-overlap.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "delegation_conflict");
+NODE
+
+# 普通 D1 Batch 审计写入失败必须仍然是 503，并且不得留下半条代理记录。
+cat > "$state_dir/smoke-abort-delegation-event.sql" <<'SQL'
+CREATE TRIGGER smoke_abort_delegation_event
+BEFORE INSERT ON permission_delegation_events
+WHEN NEW.event_type = 'delegation.created'
+BEGIN
+  SELECT RAISE(ABORT, 'forced delegation event failure');
+END;
+SQL
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/smoke-abort-delegation-event.sql" --yes
+delegation_failure_start="$(($(date +%s%3N) + 60000))"
+delegation_failure_expiry="$((delegation_failure_start + 60000))"
+cat > "$state_dir/delegation-storage-failure-request.json" <<JSON
+{"delegatee_id":940000004,"permission_key":"task:reopen","scope_type":"team","scope_id":950000101,"starts_at":$delegation_failure_start,"expires_at":$delegation_failure_expiry}
+JSON
+ordinary_delegation_failure_status="$(curl --silent --output "$state_dir/delegation-storage-failure.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$delegation_manager_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data-binary "@$state_dir/delegation-storage-failure-request.json" \
+  "$base_url/api/delegations")"
+if [[ "$ordinary_delegation_failure_status" != "503" ]]; then
+  echo "Expected ordinary delegation D1 failure to remain 503, received $ordinary_delegation_failure_status." >&2
+  cat "$state_dir/delegation-storage-failure.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/delegation-storage-failure.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "delegation_unavailable");
+NODE
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "DROP TRIGGER smoke_abort_delegation_event" --yes
+delegation_failure_rows="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT COUNT(*) AS count FROM permission_delegations WHERE delegator_id=910000002 AND delegatee_id=940000004 AND scope_type='team' AND scope_id=950000101 AND permission_id=(SELECT id FROM permissions WHERE permission_key='task:reopen') AND revoked_at IS NULL" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(String(rows[0]?.count ?? -1));
+    });
+  ')"
+if [[ "$delegation_failure_rows" != "0" ]]; then
+  echo "Failed delegation Batch must not persist a delegation row." >&2
+  exit 1
+fi
+
+status_audit_actions="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT action FROM audit_logs WHERE target_type = 'user' AND target_id = 910000002 ORDER BY id" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(rows.map((row) => row.action).join(","));
+    });
+  ')"
+if [[ "$status_audit_actions" != "account.disabled,account.enabled" ]]; then
+  echo "Expected append-only account lifecycle audit entries, received: $status_audit_actions" >&2
+  exit 1
+fi
+
+# 账号终态归档：仅允许 system_admin 归档已禁用账号；归档撤销 Session 和全部当前组织授权。
+active_archive_status="$(curl --silent --output "$state_dir/archive-active-target.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000002/archive")"
+if [[ "$active_archive_status" != "409" ]]; then
+  echo "Expected active account archival to require prior disable (409), received $active_archive_status." >&2
+  cat "$state_dir/archive-active-target.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/archive-active-target.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, "account_must_be_disabled");
+NODE
+
+member_archive_status="$(curl --silent --output "$state_dir/member-archive-denied.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$browser_member_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/admin/users/910000005/archive")"
+if [[ "$member_archive_status" != "403" ]]; then
+  echo "Expected a regular member to be denied account archival, received $member_archive_status." >&2
+  cat "$state_dir/member-archive-denied.json"
+  exit 1
+fi
+
+# 有效 Session 登出必须先完成 D1 撤销与审计，再清理 Cookie；重复登出保持幂等。
+admin_logout_status="$(curl --silent --output "$state_dir/admin-logout.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/auth/logout")"
+if [[ "$admin_logout_status" != "200" ]]; then
+  echo "Expected a valid admin Session logout to return 200, received $admin_logout_status." >&2
+  cat "$state_dir/admin-logout.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/admin-logout.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.error, null);
+assert.equal(Object.hasOwn(body, "user_id"), false);
+assert.equal(Object.hasOwn(body, "session_id"), false);
+NODE
+
+admin_logout_replay_status="$(curl --silent --output "$state_dir/admin-logout-replay.json" --write-out "%{http_code}" \
+  --request POST \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  --header "Origin: $base_url" \
+  --header "Sec-Fetch-Site: same-origin" \
+  "$base_url/api/auth/logout")"
+if [[ "$admin_logout_replay_status" != "200" ]]; then
+  echo "Expected replayed logout to remain idempotent, received $admin_logout_replay_status." >&2
+  cat "$state_dir/admin-logout-replay.json"
+  exit 1
+fi
+
+post_logout_session_status="$(curl --silent --output "$state_dir/admin-after-logout.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$admin_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$post_logout_session_status" != "401" ]]; then
+  echo "Expected logged-out Session to be rejected immediately, received $post_logout_session_status." >&2
+  cat "$state_dir/admin-after-logout.json"
+  exit 1
+fi
+
+admin_session_token_hash="$(ADMIN_SESSION_TOKEN="$admin_session_token" node -e '
+  const crypto = require("node:crypto");
+  const token = process.env.ADMIN_SESSION_TOKEN.replace(/-/g, "+").replace(/_/g, "/");
+  const raw = Buffer.from(token, "base64");
+  process.stdout.write(crypto.createHash("sha256").update(raw).digest("hex"));
+')"
+
+logout_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT (SELECT COUNT(*) FROM sessions WHERE user_id = 910000001 AND token_hash = X'$admin_session_token_hash' AND revoked_at IS NULL AND expires_at > $(date +%s%3N)) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE actor_id = 910000001 AND action = 'session.revoked' AND target_type = 'session' AND target_id = (SELECT id FROM sessions WHERE token_hash = X'$admin_session_token_hash')) AS logout_audits" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$logout_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+// 查询按刚登出的 TokenHash 限定；独立 Playwright Session 不属于本次快照。
+assert.equal(Number(snapshot.active_sessions), 0);
+assert.equal(Number(snapshot.logout_audits), 1);
+NODE
+
+expired_session_status="$(curl --silent --output "$state_dir/expired-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$expired_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$expired_session_status" != "401" ]]; then
+  echo "Expected an expired local Session to return 401, received $expired_session_status." >&2
+  cat "$state_dir/expired-session.json"
+  exit 1
+fi
+! grep -Fq "smoke-member" "$state_dir/expired-session.json"
+
+node --input-type=commonjs - "$home_file" "$state_dir" <<'NODE'
+const fs = require("node:fs");
+const html = fs.readFileSync(process.argv[2], "utf8");
+const outputDir = process.argv[3];
+const css = html.match(/href=["']([^"']+\.css(?:\?[^"']*)?)["']/);
+const js = html.match(/src=["']([^"']+\.js(?:\?[^"']*)?)["']/);
+
+if (!css || !js) {
+  throw new Error("SSR output did not contain both CSS and JavaScript asset URLs.");
+}
+
+fs.writeFileSync(`${outputDir}/css-url`, css[1]);
+fs.writeFileSync(`${outputDir}/js-url`, js[1]);
+NODE
+
+for asset_kind in css js; do
+  asset_path="$(cat "$state_dir/$asset_kind-url")"
+  asset_url="$(node -p 'new URL(process.argv[1], process.argv[2]).href' "$asset_path" "$base_url")"
+  echo "Fetching SSR $asset_kind asset: $asset_url" >&2
+  curl --silent --show-error --fail --dump-header "$state_dir/$asset_kind-headers" "$asset_url" -o "$state_dir/$asset_kind"
+  if [[ ! -f "$state_dir/$asset_kind" || ! -s "$state_dir/$asset_kind" ]]; then
+    echo "Expected a non-empty $asset_kind asset from SSR." >&2
+    echo "Asset path: $asset_path" >&2
+    echo "SSR home response:" >&2
+    cat "$home_file" >&2
+    echo "Wrangler log:" >&2
+    tail -n 120 "$log_file" >&2
+    exit 1
+  fi
+done
+
+assert_static_security_headers() {
+  local headers_file="$1"
+  local context="$2"
+  local expected
+  for expected in \
+    'X-Content-Type-Options: nosniff' \
+    'Referrer-Policy: strict-origin-when-cross-origin' \
+    'X-Frame-Options: DENY' \
+    'Permissions-Policy: camera=(), microphone=(), geolocation=()' \
+    'Cross-Origin-Opener-Policy: same-origin' \
+    'Cross-Origin-Resource-Policy: same-origin'; do
+    local header_count
+    header_count="$(tr -d '\r' < "$headers_file" | grep -Ficx "$expected" || true)"
+    if [[ "$header_count" != "1" ]]; then
+      echo "$context expected exactly one $expected header, received $header_count exact matches." >&2
+      cat "$headers_file" >&2
+      exit 1
+    fi
+  done
+}
+assert_static_security_headers "$state_dir/css-headers" "CSS asset"
+assert_static_security_headers "$state_dir/js-headers" "JavaScript asset"
+
+# 只有 SSR 引用的 JS 资源下载完成后，才能对实际服务资产执行静态断言。
+grep -Fq 'endpoint: "/api/admin/users"' "$state_dir/js"
+grep -Fq 'endpoint: "/api/manager/users"' "$state_dir/js"
+grep -Fq 'next_cursor_id' "$state_dir/js"
+grep -Fq 'params.set("cursor_id"' "$state_dir/js"
+grep -Fq 'params.set("team_id"' "$state_dir/js"
+grep -Fq '/api/admin/settings/status' "$state_dir/js"
+grep -Fq '/api/admin/backup/status' "$state_dir/js"
+grep -Fq '/api/admin/backup/runbook' "$state_dir/js"
+grep -Fq 'membership-candidates' "$state_dir/js"
+grep -Fq '/api/teams/' "$state_dir/js"
+grep -Fq 'task-edit-panel' "$state_dir/js"
+grep -Fq 'task-collaborators-panel' "$state_dir/js"
+grep -Fq 'task.collaboration_role === "observer"' "$state_dir/js"
+grep -Fq 'task.collaboration_role === "collaborator"' "$state_dir/js"
+grep -Fq '/api/tasks/edit' "$state_dir/js"
+grep -Fq '/api/tasks/collaborators/query' "$state_dir/js"
+grep -Fq '/api/tasks/collaborators/add' "$state_dir/js"
+grep -Fq '/api/tasks/collaborators/remove' "$state_dir/js"
+grep -Fq 'unreadCountRequestVersion' "$state_dir/js"
+grep -Fq 'if (pendingReload)' "$state_dir/js"
+grep -Fq 'pendingReload = true' "$state_dir/js"
+grep -Fq 'reportsRequestVersion' "$state_dir/js"
+grep -Fq 'Promise.allSettled' "$state_dir/js"
+grep -Fq '刷新统计' "$state_dir/js"
+grep -Fq 'reportSectionError' "$state_dir/js"
+grep -Fq '部分统计数据加载失败' "$state_dir/js"
+grep -Fq 'function reportPercent' "$state_dir/js"
+grep -Fq '/api/analytics/personal.csv' "$state_dir/js"
+grep -Fq '/analytics/workload.csv' "$state_dir/js"
+grep -Fq '/analytics/progress.csv' "$state_dir/js"
+grep -Fq '/api/admin/audit?' "$state_dir/js"
+grep -Fq '/api/admin/audit.csv?' "$state_dir/js"
+grep -Fq 'audit:read' "$state_dir/js"
+grep -Fq 'audit:export' "$state_dir/js"
+
+if grep -En "$unsafe_dom_sink_pattern" "$state_dir/js"; then
+  echo "Unsafe DOM/HTML execution sink found in served JavaScript asset." >&2
+  exit 1
+fi
+
+grep -Fq ".app-shell" "$state_dir/css"
+grep -Fq "/api/analytics/personal" "$state_dir/js"
+grep -Fq '/analytics/workload' "$state_dir/js"
+grep -Fq '/analytics/progress' "$state_dir/js"
+grep -Fq 'function loadReports()' "$state_dir/js"
+grep -Fq '/api/roles/grant' "$state_dir/js"
+grep -Fq '/api/roles/revoke' "$state_dir/js"
+grep -Fq '/api/delegations' "$state_dir/js"
+grep -Fq 'delegation.can_revoke || isSystemAdmin()' "$state_dir/js"
+grep -Fq '__clear__' "$state_dir/js"
+grep -Fq '明确选择清空直属上级' "$state_dir/js"
+grep -Fq '/api/users/' "$state_dir/js"
+grep -Fq '/api/notifications/read"' "$state_dir/js"
+grep -Fq '/api/notifications/read-all"' "$state_dir/js"
+grep -Fq '"/api/tasks"' "$state_dir/js"
+grep -Fq '"/api/tasks/progress"' "$state_dir/js"
+grep -Fq '"/api/tasks/status"' "$state_dir/js"
+grep -Fq '"/api/me/permissions"' "$state_dir/js"
+grep -Fq '"/members"' "$state_dir/js"
+grep -Fq 'detailStatusLabels[task.status]' "$state_dir/js"
+grep -Fq 'detailPriorityLabels[task.priority]' "$state_dir/js"
+grep -Fq 'statusLabels[task.status]' "$state_dir/js"
+grep -Fq 'priorityLabels[task.priority]' "$state_dir/js"
+grep -Fq 'id="task-team"' "$state_dir/my-tasks.html"
+grep -Fq 'id="task-project"' "$state_dir/my-tasks.html"
+grep -Fq 'id="task-priority"' "$state_dir/my-tasks.html"
+grep -Fq 'id="task-due-date-from"' "$state_dir/my-tasks.html"
+grep -Fq 'id="task-due-date-to"' "$state_dir/my-tasks.html"
+grep -Fq 'id="task-due-date-clear"' "$state_dir/my-tasks.html"
+grep -Fq 'due_date_from: dueDateFromFilter.value || null' "$state_dir/js"
+grep -Fq 'due_date_to: dueDateToFilter.value || null' "$state_dir/js"
+grep -Fq 'scheduleDueDateReload' "$state_dir/js"
+grep -Fq 'dueDateFilterHint.hidden' "$state_dir/js"
+grep -Fq 'mine_only: true' "$state_dir/js"
+grep -Fq 'priority: priorityFilter.value || null' "$state_dir/js"
+grep -Fq 'team_id: teamFilter.value ? Number(teamFilter.value) : null' "$state_dir/js"
+grep -Fq 'project_id: projectFilter.value ? Number(projectFilter.value) : null' "$state_dir/js"
+grep -Fq 'requestVersion !== queryVersion' "$state_dir/js"
+grep -Fq 'adminDirectoryRequestVersion' "$state_dir/js"
+grep -Fq 'requestVersion === adminDirectoryRequestVersion' "$state_dir/js"
+grep -Fq 'roleMembersRequestVersion' "$state_dir/js"
+grep -Fq 'delegationMembersRequestVersion' "$state_dir/js"
+grep -Fq 'managerMembersRequestVersion' "$state_dir/js"
+grep -Fq 'Promise.allSettled([' "$state_dir/js"
+grep -Fq 'permissionsState.status === "fulfilled"' "$state_dir/js"
+grep -Fq 'teamsState.status === "fulfilled"' "$state_dir/js"
+grep -Fq 'projectsState.status === "fulfilled"' "$state_dir/js"
+grep -Fq 'delegationState.status === "fulfilled"' "$state_dir/js"
+grep -Fq '管理页面已部分加载' "$state_dir/js"
+grep -Fq 'managerReferenceOutsideTeamCount' "$state_dir/js"
+grep -Fq 'selfManagerReferenceCount' "$state_dir/js"
+grep -Fq '直属上级不在当前团队成员目录' "$state_dir/js"
+grep -Fq '异常：直属上级指向本人' "$state_dir/js"
+grep -Fq 'cyclicOrOrphanedNodes' "$state_dir/js"
+grep -Fq '组织关系提示' "$state_dir/js"
+grep -Fq 'if (!isCurrent()) return []' "$state_dir/js"
+grep -Fq 'taskTargetsRequestVersion' "$state_dir/js"
+grep -Fq 'projectAssigneeRequestVersion' "$state_dir/js"
+grep -Fq 'Number(teamSelect.value) !== teamId' "$state_dir/js"
+grep -Fq 'Number(projectSelect.value) !== projectId' "$state_dir/js"
+grep -Fq 'requestVersion === taskTargetsRequestVersion' "$state_dir/js"
+grep -Fq '"/api/teams/"' "$state_dir/js"
+grep -Fq '"/api/projects"' "$state_dir/js"
+grep -Fq 'patchDirectoryJson' "$state_dir/js"
+grep -Fq 'status=archived' "$state_dir/js"
+grep -Fq 'team:manage' "$state_dir/js"
+grep -Fq 'project:manage' "$state_dir/js"
+grep -Fq 'expected_version: team.version' "$state_dir/js"
+grep -Fq 'expected_version: project.version' "$state_dir/js"
+grep -Fq 'initial_manager_id:' "$state_dir/js"
+grep -Fq 'initial_project_leader_id:' "$state_dir/js"
+grep -Fq '"/archive"' "$state_dir/js"
+grep -Fq '"/restore"' "$state_dir/js"
+grep -Fq 'id="team-resource-create-form"' "$state_dir/teams.html"
+grep -Fq 'id="team-resource-status"' "$state_dir/teams.html"
+grep -Fq 'id="project-resource-create-form"' "$state_dir/projects.html"
+grep -Fq 'id="project-resource-status"' "$state_dir/projects.html"
+
+for route in /my-tasks /teams /projects /notifications /admin/users /reports /admin/settings /tasks/1; do
+  status="$(curl --silent --output "$state_dir/route.html" --write-out "%{http_code}" "$base_url$route")"
+  if [[ "$status" != "200" ]]; then
+    echo "Expected HTTP 200 for $route, received $status." >&2
+    cat "$state_dir/route.html"
+    exit 1
+  fi
+done
+
+browser_admin_token="$(cat "$state_dir/smoke-browser-admin.token")"
+browser_member_token="$(cat "$state_dir/smoke-browser-member.token")"
+browser_membership_manager_token="$(cat "$state_dir/smoke-membership-manager.token")"
+browser_membership_target_token="$(cat "$state_dir/smoke-membership-target.token")"
+archived_project_status="$(curl --silent --output "$state_dir/manager-archived-projects.json" --write-out "%{http_code}" --header "Cookie: __Host-session=$browser_membership_manager_token" "$base_url/api/projects?status=archived")"
+if [[ "$archived_project_status" != "200" ]]; then
+  echo "Expected a team manager to read archived projects in the active team, received $archived_project_status." >&2
+  cat "$state_dir/manager-archived-projects.json"
+  exit 1
+fi
+node --input-type=commonjs - "$state_dir/manager-archived-projects.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.deepEqual(body.projects.map((project) => project.id), [910000204], "team manager may only see archived projects in the owned active team");
+NODE
+node --check "$(dirname "$0")/browser-logout-smoke.mjs"
+node --check "$(dirname "$0")/task-collaboration-ui-smoke.mjs"
+node --check "$(dirname "$0")/task-lifecycle-browser-smoke.mjs"
+node --check "$(dirname "$0")/session-load-smoke.mjs"
+node --check "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs"
+node --check "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs"
+# Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
+archive_pre_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id=910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action='account.archived' AND target_id=910000005) AS archive_audits, (SELECT COUNT(*) FROM team_members WHERE user_id=910000005 AND status='active') + (SELECT COUNT(*) FROM project_members WHERE user_id=910000005 AND status='active') AS active_memberships, (SELECT COUNT(*) FROM user_roles WHERE user_id=910000005 AND scope_type IN ('team','project') AND revoked_at IS NULL) AS active_scope_roles, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NULL) AS active_delegations, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NOT NULL) AS revoked_delegations, (SELECT COUNT(*) FROM permission_delegation_events WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND event_type='delegation.revoked') AS revocation_events, (SELECT COUNT(*) FROM tasks WHERE id=950000105) AS preserved_tasks, (SELECT COUNT(*) FROM task_events WHERE task_id=950000105) AS preserved_task_events FROM users WHERE id=910000005" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$archive_pre_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, {
+  status: "disabled",
+  auth_version: 0,
+  active_sessions: 1,
+  archive_audits: 0,
+  active_memberships: 2,
+  active_scope_roles: 2,
+  active_delegations: 4,
+  revoked_delegations: 0,
+  revocation_events: 0,
+  preserved_tasks: 1,
+  preserved_task_events: 1,
+}, "Chromium 归档前必须保留 Session、双向 Scope 授权和任务历史，且尚无归档审计");
+NODE
+
+browser_base_url="http://localhost:${port}"
+node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$(cat "$state_dir/smoke-empty-scope.token")"
+kdf_gate_browser_username="smoke-kdf-gate-browser"
+node "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$kdf_gate_browser_username"
+kdf_gate_browser_account_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT COUNT(*) AS count FROM users WHERE username = '$kdf_gate_browser_username'" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(String(rows[0]?.count ?? -1));
+    });
+  ')"
+if [[ "$kdf_gate_browser_account_count" != "0" ]]; then
+  echo "KDF-gated browser account creation must not persist a partial user row." >&2
+  exit 1
+fi
+denied_scope_export_audits="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT COUNT(*) AS count FROM audit_logs WHERE actor_id = 950000001 AND action = 'audit.exported' AND target_type IN ('team', 'project') AND target_id IN ('910000201', '910000203')" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(String(rows[0]?.count ?? -1));
+    });
+  ')"
+if [[ "$denied_scope_export_audits" != "0" ]]; then
+  echo "Denied team/project CSV requests must not create audit.exported records." >&2
+  exit 1
+fi
+task_lifecycle_member_token="$(cat "$state_dir/smoke-task-lifecycle-member.token")"
+node "$(dirname "$0")/task-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$task_lifecycle_member_token" "$browser_membership_manager_token" "910000101" "940000008" "930000005" "$(cat "$state_dir/smoke-membership-supervisor.token")" "$(cat "$state_dir/smoke-membership-leader.token")" "$(cat "$state_dir/smoke-membership-leaf.token")" "930000006" "930000008" "930000009" "930000010" "930000011"
+node "$(dirname "$0")/organization-resource-lifecycle-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_membership_manager_token" "930000005" "$(cat "$state_dir/smoke-membership-project-leader.token")" "930000012"
+node "$(dirname "$0")/browser-logout-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$browser_member_token" "$browser_membership_manager_token" "$browser_membership_target_token" "$(cat "$state_dir/smoke-archive-target.token")"
+# 账号已由真实 Chromium 管理目录 UI 执行归档；此处继续核对服务端 Session 撤销、审计与不可重放。
+archive_target_session_token="$(cat "$state_dir/smoke-archive-target.token")"
+archived_session_status="$(curl --silent --output "$state_dir/archived-session.json" --write-out "%{http_code}" \
+  --header "Cookie: __Host-session=$archive_target_session_token" \
+  "$base_url/api/auth/session")"
+if [[ "$archived_session_status" != "401" ]]; then
+  echo "Expected account archival to revoke the target Session, received $archived_session_status." >&2
+  cat "$state_dir/archived-session.json"
+  exit 1
+fi
+
+archive_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id=910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action='account.archived' AND target_id=910000005) AS archive_audits, (SELECT COUNT(*) FROM team_members WHERE user_id=910000005 AND status='active') + (SELECT COUNT(*) FROM project_members WHERE user_id=910000005 AND status='active') AS active_memberships, (SELECT COUNT(*) FROM user_roles WHERE user_id=910000005 AND scope_type IN ('team','project') AND revoked_at IS NULL) AS active_scope_roles, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NULL) AS active_delegations, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NOT NULL) AS revoked_delegations, (SELECT COUNT(*) FROM permission_delegation_events WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND event_type='delegation.revoked') AS revocation_events, (SELECT COUNT(*) FROM tasks WHERE id=950000105) AS preserved_tasks, (SELECT COUNT(*) FROM task_events WHERE task_id=950000105) AS preserved_task_events FROM users WHERE id=910000005" --json | \
+  node -e '
+    let input = "";
+    process.stdin.on("data", (chunk) => input += chunk);
+    process.stdin.on("end", () => {
+      const parsed = JSON.parse(input);
+      const batches = Array.isArray(parsed) ? parsed : [parsed];
+      const rows = batches.flatMap((batch) => batch.results ?? []);
+      process.stdout.write(JSON.stringify(rows[0] ?? null));
+    });
+  ')"
+node --input-type=commonjs - "$archive_snapshot" <<'NODE'
+const assert = require("node:assert/strict");
+const snapshot = JSON.parse(process.argv[2]);
+assert.deepEqual(snapshot, {
+  status: "archived",
+  auth_version: 1,
+  active_sessions: 0,
+  archive_audits: 1,
+  active_memberships: 0,
+  active_scope_roles: 0,
+  active_delegations: 0,
+  revoked_delegations: 4,
+  revocation_events: 4,
+  preserved_tasks: 1,
+  preserved_task_events: 1,
+});
+NODE
+
+
+profile_snapshot_sql="$(cat <<'SQL'
+SELECT json_object(
+    'user', json((SELECT json_object(
+        'display_name', display_name,
+        'email', email
+    ) FROM users WHERE id = 940000004)),
+    'audit_count', (SELECT count(*) FROM audit_logs
+        WHERE action = 'account.updated'
+          AND target_type = 'user'
+          AND target_id = '940000004'),
+    'audit_metadata', json((SELECT json_group_array(json(metadata_json))
+        FROM audit_logs
+        WHERE action = 'account.updated'
+          AND target_type = 'user'
+          AND target_id = '940000004'
+        ORDER BY id))
+) AS snapshot;
+SQL
+)"
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --command "$profile_snapshot_sql" --json > "$state_dir/account-profile-snapshot.json"
+node - "$state_dir/account-profile-snapshot.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const parsed = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const batches = Array.isArray(parsed) ? parsed : [parsed];
+const rows = batches.flatMap((batch) => batch.results ?? []);
+const raw = rows[0]?.snapshot;
+assert.equal(typeof raw, "string", "Account profile snapshot must return JSON text.");
+const snapshot = JSON.parse(raw);
+assert.deepEqual(snapshot.user, {
+  display_name: "通知隔离测试成员-资料更新",
+  email: null,
+}, "PATCH must update display_name, preserve omitted fields, then clear an explicitly selected email.");
+assert.equal(snapshot.audit_count, 3, "Each successful profile mutation must append exactly one audit event.");
+assert.equal(snapshot.audit_metadata.length, 3);
+for (const metadata of snapshot.audit_metadata) {
+  assert.deepEqual(Object.keys(metadata), ["requested_fields"],
+    "Profile audit metadata must contain only the requested field names.");
+}
+const serializedMetadata = JSON.stringify(snapshot.audit_metadata);
+assert.ok(!serializedMetadata.includes("profile-smoke@example.invalid"),
+  "Profile audit metadata must not contain email values.");
+assert.ok(!serializedMetadata.includes("通知隔离测试成员-资料更新"),
+  "Profile audit metadata must not contain display-name values.");
+NODE
+
+membership_snapshot_sql="$(cat <<'SQL'
+SELECT json_object(
+    'team_membership', json((SELECT json_object(
+        'status', status, 'joined_by', joined_by, 'left_at', left_at, 'left_by', left_by
+    ) FROM team_members WHERE team_id = 910000201 AND user_id = 930000006)),
+    'project_membership', json((SELECT json_object(
+        'status', status, 'joined_by', joined_by, 'left_at', left_at, 'left_by', left_by
+    ) FROM project_members WHERE project_id = 910000203 AND user_id = 930000006)),
+    'scope_roles', json((SELECT json_group_array(json_object(
+        'role_id', role_id, 'scope_type', scope_type, 'scope_id', scope_id,
+        'revoked_at', revoked_at, 'revoked_by', revoked_by
+    )) FROM (SELECT * FROM user_roles WHERE user_id = 930000006 AND ((scope_type = 'team' AND scope_id = 910000201) OR (scope_type = 'project' AND scope_id = 910000203)) ORDER BY CASE scope_type WHEN 'team' THEN 0 WHEN 'project' THEN 1 ELSE 2 END, role_id))),
+    'unrelated_scope_roles', json((SELECT json_group_array(json_object(
+        'role_id', role_id, 'scope_type', scope_type, 'scope_id', scope_id,
+        'revoked_at', revoked_at, 'revoked_by', revoked_by
+    )) FROM (SELECT * FROM user_roles WHERE user_id = 930000006
+        AND scope_type = 'team' AND scope_id = 910000101 ORDER BY role_id))),
+    'membership_audit', json((SELECT json_group_array(json_object(
+        'action', action, 'target_id', target_id
+    )) FROM (SELECT * FROM audit_logs
+        WHERE json_extract(metadata_json, '$.user_id') = 930000006
+          AND ((action IN ('team.member_added', 'team.member_removed') AND target_id = 910000201)
+            OR (action IN ('project.member_added', 'project.member_removed') AND target_id = 910000203))
+        ORDER BY id))),
+    'delegations', json((SELECT json_group_array(json_object(
+        'revoked_at', revoked_at, 'revoked_by', revoked_by
+    )) FROM (SELECT * FROM permission_delegations
+        WHERE delegator_id = 930000005 AND delegatee_id = 930000006
+        ORDER BY id))),
+    'delegation_events', json((SELECT json_group_array(json_object(
+        'event_type', event_type, 'actor_id', actor_id,
+        'delegator_id', delegator_id, 'delegatee_id', delegatee_id
+    )) FROM (SELECT * FROM permission_delegation_events
+        WHERE delegator_id = 930000005 AND delegatee_id = 930000006
+        ORDER BY id)))
+) AS snapshot;
+SQL
+)"
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --command "$membership_snapshot_sql" --json > "$state_dir/membership-lifecycle.json"
+node - "$state_dir/membership-lifecycle.json" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const parsed = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const batches = Array.isArray(parsed) ? parsed : [parsed];
+const rows = batches.flatMap((batch) => batch.results ?? []);
+const raw = rows[0]?.snapshot;
+assert.equal(typeof raw, "string", "Membership lifecycle snapshot must return JSON text.");
+const snapshot = JSON.parse(raw);
+
+assert.equal(snapshot.team_membership.status, "active", "Direct report must be rejoined to the team.");
+assert.equal(snapshot.team_membership.joined_by, 930000005);
+assert.equal(snapshot.team_membership.left_at, null);
+assert.equal(snapshot.team_membership.left_by, null);
+assert.equal(snapshot.project_membership.status, "inactive",
+  "Rejoining a team must not restore the removed project membership.");
+assert.ok(snapshot.project_membership.left_at != null);
+assert.equal(snapshot.project_membership.left_by, 930000005);
+assert.deepEqual(
+  snapshot.scope_roles.map(({ role_id, scope_type, scope_id, revoked_by }) =>
+    ({ role_id, scope_type, scope_id, revoked_by })),
+  [
+    { role_id: 4, scope_type: "team", scope_id: 910000201, revoked_by: 930000005 },
+    { role_id: 8, scope_type: "team", scope_id: 910000201, revoked_by: 930000005 },
+    { role_id: 6, scope_type: "project", scope_id: 910000203, revoked_by: 930000005 },
+  ],
+  "Old team/project role grants must remain revoked after membership is restored.",
+);
+assert.ok(snapshot.scope_roles.every((role) => role.revoked_at != null));
+assert.deepEqual(
+  snapshot.unrelated_scope_roles.map(({ role_id, scope_type, scope_id, revoked_at, revoked_by }) =>
+    ({ role_id, scope_type, scope_id, revoked_at, revoked_by })),
+  [{ role_id: 8, scope_type: "team", scope_id: 910000101, revoked_at: null, revoked_by: null }],
+  "Leaving and rejoining another Team must not revoke the member's independent Team Scope role.",
+);
+const auditCounts = snapshot.membership_audit.reduce((counts, item) => {
+  counts[item.action] = (counts[item.action] ?? 0) + 1;
+  return counts;
+}, {});
+assert.deepEqual(auditCounts, {
+  "team.member_added": 2,
+  "project.member_added": 2,
+  "project.member_removed": 2,
+  "team.member_removed": 1,
+}, "Join, leave, project cascade, and rejoin must each be audited exactly once.");
+
+assert.equal(snapshot.delegations.length, 1, "Exactly one scoped delegation must be created.");
+assert.ok(snapshot.delegations[0].revoked_at != null, "The delegation record must be permanently revoked.");
+assert.equal(snapshot.delegations[0].revoked_by, 930000005);
+assert.deepEqual(snapshot.delegation_events.map((event) => ({
+  event_type: event.event_type,
+  actor_id: event.actor_id,
+  delegator_id: event.delegator_id,
+  delegatee_id: event.delegatee_id,
+})), [
+  { event_type: "delegation.created", actor_id: 930000005, delegator_id: 930000005, delegatee_id: 930000006 },
+  { event_type: "delegation.revoked", actor_id: 930000005, delegator_id: 930000005, delegatee_id: 930000006 },
+], "Delegation creation and revocation must each produce one immutable actor-attributed event.");
+NODE
+
+# 真实 Scope/任务/通知合成数据上的 20/50/100 用户 × 5 只读 API + 1 任务进度写 API 用户请求序列，每档重复三轮；每档峰值并发用户数等于用户数。
+# 仅对当前隔离 Wrangler local D1 执行；不代表 Cloudflare 线上 CPU/延迟/容量。
+for load_profile in "20:0" "50:10000" "100:50000"; do
+  IFS=: read -r load_users load_offset <<< "$load_profile"
+  TASK_LOAD_USER_COUNT="$load_users" \
+    TASK_LOAD_FIXTURE_OFFSET="$load_offset" \
+    TASK_LOAD_ROUNDS=3 \
+    node "$(dirname "$0")/session-load-smoke.mjs" "$state_dir" "http://localhost:${port}"
+done
+
+# 输出任务列表与进度写入的 D1 元数据分位数；日志只包含固定查询步骤标签，不含业务标识。
+node - "$log_file" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const lines = fs.readFileSync(process.argv[2], "utf8").split(/\r?\n/);
+const groups = new Map();
+const pattern = /d1_task(?:_write)? (?:query|step)=([a-z_]+) duration_ms=(\d+) rows_read=(\d+) rows_written=(\d+)/g;
+
+for (const line of lines) {
+  for (const match of line.matchAll(pattern)) {
+    const [, key, duration, rowsRead, rowsWritten] = match;
+    const samples = groups.get(key) ?? [];
+    samples.push({
+      duration: Number(duration),
+      rowsRead: Number(rowsRead),
+      rowsWritten: Number(rowsWritten),
+    });
+    groups.set(key, samples);
+  }
+}
+
+const required = ["list", "progress_update_task", "progress_insert_update", "progress_insert_event"];
+for (const key of required) {
+  assert.ok(groups.has(key), `缺少 D1 元数据日志：${key}`);
+}
+
+function percentile(values, ratio) {
+  const ordered = [...values].sort((a, b) => a - b);
+  return ordered[Math.min(ordered.length - 1, Math.ceil(ordered.length * ratio) - 1)];
+}
+
+for (const key of required) {
+  const samples = groups.get(key);
+  const durations = samples.map((sample) => sample.duration);
+  const rowsRead = samples.map((sample) => sample.rowsRead);
+  const rowsWritten = samples.map((sample) => sample.rowsWritten);
+  console.log(
+    `D1 容量元数据 query=${key} n=${samples.length} duration_ms_p50=${percentile(durations, 0.50)} duration_ms_p95=${percentile(durations, 0.95)} duration_ms_max=${Math.max(...durations)} rows_read_p95=${percentile(rowsRead, 0.95)} rows_written_p95=${percentile(rowsWritten, 0.95)}`,
+  );
+}
+NODE
+
+# 登录限流 Secret 缺失/过短：分别重启本地 Worker，验证 HTTP fail closed，
+# 并在请求前后比对整个 D1 限流摘要表，确保没有半写入或明文身份记录。
+rate_limit_snapshot() {
+  local output_file=$1
+  npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+    --command "SELECT dimension, lower(hex(key_digest)) AS key_digest, window_started_at, attempt_count, updated_at FROM auth_login_rate_limits ORDER BY dimension, key_digest" \
+    --json > "$output_file"
+}
+assert_rate_limit_snapshot_unchanged() {
+  local before_file=$1
+  local after_file=$2
+  node - "$before_file" "$after_file" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+function rows(file) {
+  const payload = JSON.parse(fs.readFileSync(file, "utf8"));
+  return payload.flatMap((batch) => batch.results ?? []).map((row) => ({
+    dimension: row.dimension,
+    key_digest: row.key_digest,
+    window_started_at: row.window_started_at,
+    attempt_count: row.attempt_count,
+    updated_at: row.updated_at,
+  }));
+}
+assert.deepEqual(
+  rows(process.argv[3]),
+  rows(process.argv[2]),
+  "缺失/过短限流 Secret 时不得写入或更新 D1 限流摘要桶",
+);
+NODE
+}
+capture_d1_analytics_meta() {
+  grep -E "d1_analytics query=" "$log_file" >> "$analytics_meta_file" || true
+}
+
+start_local_worker_with_env() {
+  local env_file=$1
+  local label=$2
+  capture_d1_analytics_meta
+  stop_wrangler
+  : > "$log_file"
+  setsid npx wrangler dev \
+    --local \
+    --ip 127.0.0.1 \
+    --port "$port" \
+    --persist-to "$state_dir" \
+    --env-file "$env_file" \
+    >"$log_file" 2>&1 &
+  wrangler_pid=$!
+
+  local ready=false
+  for _ in $(seq 1 45); do
+    if curl --silent --show-error --fail "$base_url/health" >/dev/null 2>&1; then
+      ready=true
+      break
+    fi
+    if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then
+      cat "$log_file"
+      echo "Wrangler local Worker exited during $label configuration test." >&2
+      return 1
+    fi
+    sleep 1
+  done
+  if [[ "$ready" != true ]]; then
+    cat "$log_file"
+    echo "Wrangler local Worker did not become ready for $label configuration test." >&2
+    return 1
+  fi
+}
+
+rate_limit_baseline="$state_dir/auth-rate-limit-before-secret-config-tests.json"
+rate_limit_after_missing="$state_dir/auth-rate-limit-after-missing-secret.json"
+rate_limit_after_short="$state_dir/auth-rate-limit-after-short-secret.json"
+rate_limit_snapshot "$rate_limit_baseline"
+
+start_local_worker_with_env "$auth_rate_limit_missing_env_file" "missing Secret"
+node "$(dirname "$0")/auth-rate-limit-secret-fail-closed-smoke.mjs" "$base_url" missing
+rate_limit_snapshot "$rate_limit_after_missing"
+assert_rate_limit_snapshot_unchanged "$rate_limit_baseline" "$rate_limit_after_missing"
+
+start_local_worker_with_env "$auth_rate_limit_short_env_file" "short Secret"
+node "$(dirname "$0")/auth-rate-limit-secret-fail-closed-smoke.mjs" "$base_url" short
+rate_limit_snapshot "$rate_limit_after_short"
+assert_rate_limit_snapshot_unchanged "$rate_limit_baseline" "$rate_limit_after_short"
+
+# 验证正式 D1 Batch：cleanup 或 source quota reservation 任一步失败，都必须 fail closed 且不留下部分状态。
+stop_wrangler
+cat > "$state_dir/rate-limit-seed.sql" <<'SQL'
+INSERT INTO auth_login_rate_limits
+  (dimension, key_digest, window_started_at, attempt_count, updated_at)
+VALUES ('account', zeroblob(32), 1, 1, 1);
+SQL
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/rate-limit-seed.sql" --yes
+cat > "$state_dir/rate-limit-reject-cleanup.sql" <<'SQL'
+CREATE TRIGGER reject_expired_rate_limit_cleanup
+BEFORE DELETE ON auth_login_rate_limits
+WHEN OLD.updated_at < 1000000000000
+BEGIN
+  SELECT RAISE(ABORT, 'injected rate-limit cleanup failure');
+END;
+SQL
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/rate-limit-reject-cleanup.sql" --yes
+rate_limit_snapshot "$state_dir/rate-limit-before-cleanup-failure.json"
+start_local_worker_with_env "$auth_smoke_env_file" "D1 Batch cleanup failure"
+node "$(dirname "$0")/auth-rate-limit-batch-fail-closed-smoke.mjs" "$base_url" cleanup
+rate_limit_snapshot "$state_dir/rate-limit-after-cleanup-failure.json"
+assert_rate_limit_snapshot_unchanged "$state_dir/rate-limit-before-cleanup-failure.json" "$state_dir/rate-limit-after-cleanup-failure.json"
+
+stop_wrangler
+cat > "$state_dir/rate-limit-reject-reservation.sql" <<'SQL'
+DROP TRIGGER reject_expired_rate_limit_cleanup;
+CREATE TRIGGER reject_source_rate_limit_reservation
+BEFORE INSERT ON auth_login_rate_limits
+WHEN NEW.dimension = 'source'
+BEGIN
+  SELECT RAISE(ABORT, 'injected source reservation failure');
+END;
+SQL
+npx wrangler d1 execute DB --local --persist-to "$state_dir" --file "$state_dir/rate-limit-reject-reservation.sql" --yes
+rate_limit_snapshot "$state_dir/rate-limit-before-reservation-failure.json"
+start_local_worker_with_env "$auth_smoke_env_file" "D1 Batch reservation failure"
+node "$(dirname "$0")/auth-rate-limit-batch-fail-closed-smoke.mjs" "$base_url" reservation
+rate_limit_snapshot "$state_dir/rate-limit-after-reservation-failure.json"
+assert_rate_limit_snapshot_unchanged "$state_dir/rate-limit-before-reservation-failure.json" "$state_dir/rate-limit-after-reservation-failure.json"
+
+capture_d1_analytics_meta
+stop_wrangler
+python3 "$(dirname "$0")/summarize-d1-analytics-meta.py" "$analytics_meta_file"
+
+echo "Topcoat SSR, HMAC, trusted-source, login rate-limit D1 Batch failure injection, account creation/reset/change KDF fail-closed, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
+\t' read -r case_name expected_status expected_error; do
+  payload_file="$state_dir/password-boundary-$case_name.json"
+  response_file="$state_dir/password-boundary-$case_name.response.json"
+  headers_file="$state_dir/password-boundary-$case_name.headers"
+  case_status="$(curl --silent --output "$response_file" --dump-header "$headers_file" --write-out "%{http_code}" \
+    --request POST \
+    --header "Cookie: __Host-session=$pending_session_token" \
+    --header "Origin: $base_url" \
+    --header "Sec-Fetch-Site: same-origin" \
+    --header "Content-Type: application/json" \
+    --data-binary "@$payload_file" \
+    "$base_url/api/auth/change-password")"
+  if [[ "$case_status" != "$expected_status" ]] || grep -qi '^set-cookie:' "$headers_file"; then
+    echo "Password byte boundary $case_name expected HTTP $expected_status without Cookie, received $case_status." >&2
+    cat "$response_file" >&2
+    exit 1
+  fi
+  assert_single_no_store_header "$headers_file" "改密密码字节边界 $case_name"
+  node --input-type=commonjs - "$response_file" "$expected_error" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, false);
+assert.equal(body.error, process.argv[3]);
+assert.equal(body.next_action, null);
+assert.equal(JSON.stringify(body).includes("synthetic-current-password"), false);
+assert.equal(JSON.stringify(body).includes("界"), false);
+NODE
+  boundary_state_after="$(capture_password_state 910000003)"
+  if [[ "$change_state_before" != "$boundary_state_after" ]]; then
+    echo "Password byte boundary $case_name must not mutate credentials, auth_version, sessions or audit." >&2
+    exit 1
+  fi
+done < "$state_dir/password-boundary-cases.tsv"
+
 pending_business_status="$(curl --silent --output "$state_dir/pending-business.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$pending_session_token" \
   "$base_url/api/admin/users?limit=10")"
