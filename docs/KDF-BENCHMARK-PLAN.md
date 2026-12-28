@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-28
-> 状态：Product Worker #52211357713 已通过生产 PBKDF2 候选适配器的本地/隔离 Wasm + Worker Runtime 正确性验收；Remote KDF Run #52215952173 正在执行 build-and-test 前置 Job，尚未产生 Cloudflare CPU/内存/并发数据。生产 KDF 仍未选型，WorkerKdfGate 保持 fail closed。
+> 状态：候选适配器本地/隔离正确性由 Product Worker #52211357713 通过；Remote KDF Run #52215952173 在 Bash 解析阶段失败，未启动 Wrangler Remote Dev。名称脚本已在 46ce02f 修复并加 3 个 Node 单测，本地镜像 3/3 通过，待 GitHub CI 和新的单次远程授权。生产 KDF 未选型，WorkerKdfGate fail closed。
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据
@@ -109,3 +109,8 @@
 - Remote Run [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 失败在远程 Job 的 cargo fmt，原因是 Rust 1.98.1 未安装 rustfmt；失败发生在 Wrangler Remote Dev 启动之前，故没有远程 KDF 测量数据。
 - commit 143549856d273cb7c097f2dcee984f20d3fd6773 为远程 Job 加入 components: rustfmt。Run [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用该 SHA，最近一次检查仍在 build-and-test，远程 benchmark 尚未启动。
 - 最终只有在两个算法各自的 HTTP 请求矩阵和匹配的 Cloudflare Analytics 样本全部通过后，才能提交 CPU/内存结果进入安全评审；指标缺失仍按未测量处理。
+## 2026-12-28 Run #126 远程脚本失败与修复
+
+- [Run #52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的 build-and-test、worker-build 和隔离 benchmark Worker 构建成功；随后远程执行 step 因嵌套 Node heredoc 结束标记缩进错误、内联 JS 模板字符串转义错误而 Bash parse fail。失败发生在启动 Wrangler 之前，没有远程算法请求或 Analytics 数据。
+- Commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 以独立 `scripts/apply-benchmark-worker-name.mjs` 取代内联 heredoc，并增加 3 个 `node:test` 用例；容器本地镜像 3/3 pass，GitHub CI 待验证。
+- 新 commit 不属于 Run #126 的单次授权。完成 GitHub CI 后，必须由用户对最新准确 SHA 重新触发 Remote KDF 并设置 `confirm_remote_test=true`、`confirm_deploy=false`。

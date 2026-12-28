@@ -5,6 +5,15 @@
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
+## 2026-12-28 最新状态补充（优先于下方历史快照）
+
+- **当前 main HEAD：** `46ce02f115ab1c2fea509612a0e7781ff6ffc173`。
+- **Remote KDF #126：** [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的构建成功，远程运行脚本在 Bash 解析阶段失败；原因是内联 Node heredoc terminator 缩进和 JS 模板字符串转义错误。未启动 Wrangler Remote Dev，无远程 KDF 请求或 Analytics。部署 Job skipped。
+- **修复状态：** `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 将名称改写逻辑提取到独立 Node 模块，增加 3 个单测；本地镜像测试 3/3 通过，GitHub CI 仍待验证。此 SHA 不属于 Run #126 授权范围；完成 CI 后仍须用户重新授权才能启动 Remote Dev。
+- **Product Core #611：** [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) success，严格样本日期/UTC 格式回归通过。真实匿名样本双人复算继续待批。
+- **未关闭门禁：** Workers Free CPU/内存/并发证据、生产 KDF 审批、真实凭据认证、远程 D1/生产部署、生产灾备、M5 人工 UAT 均保持开放；`WorkerKdfGate` fail closed。
+
+## 2026-12-28 当前状态校准（优先于历史快照）
 ## 2026-12-28 当前状态校准（优先于历史快照）
 
 - **主线代码基线：** 本次台账校准开始时 main HEAD 为 143549856d273cb7c097f2dcee984f20d3fd6773；文档同步提交会推进 main，但不会改变已启动 Run #126 的 checkout SHA。

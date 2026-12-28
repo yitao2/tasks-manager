@@ -170,3 +170,10 @@ Team/Project 查询会校验资源本身处于 active 状态；不能仅凭 memb
 - 已补充任务 ID 13：由团队经理负责，当前用户仅作为 observer；独立参考模型现从 `task_collaborators` 关系读取任务并去重。
 - Product Core #52128217485 与 Product Worker #52128217461 对 main SHA `173fa9217e76abbe24dcdad5023b0872ff80f691` 均通过，新增用例的 SQL 结果与独立参考结果一致。
 - 这只关闭合成数据参考计算器的可见任务集合差异；真实匿名样本、第二复核人和生产数据授权仍未完成。
+
+## 2026-12-28 严格日期与 UTC 格式校验补强
+
+- 样本协议要求 UTC ISO-8601 时间戳以 `Z` 结尾；验证器现在拒绝等价但不符合约定的 `+00:00` 后缀。
+- 日期协议限定 `YYYY-MM-DD`；验证器在 `date.fromisoformat` 前增加完整格式正则，拒绝 ISO 周日期等额外形式。
+- 新增 `test_utc_offset_without_z_suffix_is_rejected` 与 `test_iso_week_date_is_rejected`；Product Core [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` success。
+- 仅关闭输入格式校验子项；真实匿名样本授权、双人复算与数据正确性评估仍待执行。

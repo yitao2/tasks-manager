@@ -1,5 +1,13 @@
 # TeamWork 持续执行计划
 
+## 2026-12-28 最新并行推进校准
+
+- **Remote KDF Run #126：** [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的本地构建和 benchmark Worker 构建均成功；`Run one-time remote development benchmark` 在 Bash 解析阶段因 heredoc 终止符缩进和 JS 模板字符串转义错误失败。Wrangler Remote Dev 未启动，没有远程 KDF 请求/Analytics；`deploy-phase0` skipped。
+- **脚本修复：** commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 将名称重写代码抽到 `poc/auth-benchmark/scripts/apply-benchmark-worker-name.mjs`，增加 3 个 Node 单测并接入 benchmark build step。本地镜像 Node 测试 3/3 通过；GitHub CI 待验证。新 SHA 不在 Run #126 的授权范围内，未获新授权前不启动 Remote Dev。
+- **Product Core #611：** [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` success；新增严格 UTC `Z` 与 `YYYY-MM-DD` 日期格式负向测试已包含在 Python test discovery 中。
+- **产品 Worker #796：** [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 的最近检查为 46 步成功、无失败，正在核验本地 D1 migration ledger；不含后续 46ce Node 工具变更。
+
+## 当前执行状态（2026-12-28 最新校准）
 ## 当前执行状态（2026-12-28 最新校准）
 
 - **Product Core：** 最新 [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success：workspace tests/Clippy、统计独立参考复算和容量基准通过。

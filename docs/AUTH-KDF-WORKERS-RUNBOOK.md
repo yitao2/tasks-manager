@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：Product Worker #52211357713 已完成候选适配器本地/隔离 Runtime 正确性验收；Remote KDF Run #52215952173 正在执行 build-and-test 前置 Job，Remote Dev 尚未启动。生产 KDF 与真实凭据路径仍保持 fail closed。
+> 状态：候选适配器本地/隔离正确性由 Product Worker #52211357713 通过；Remote KDF Run #52215952173 的远程 Bash 脚本解析失败，未启动 Wrangler Remote Dev。46ce02f 已提取 Node 脚本并新增 3 个测试（本地镜像 3/3 通过），待 GitHub CI；新 SHA 需重新获得用户单次远程授权。生产 KDF 与真实凭据链路仍 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
@@ -164,3 +164,8 @@ Auth Benchmark POC 的 Worker 端参考向量检查已由 Auth Benchmark #519787
 - Remote KDF Run [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用该修复 SHA。最近一次检查时 build-and-test Job 仍在执行，尚未进入 remote-auth-benchmark 阶段；此时无需再次触发 workflow。
 - Run #125 的环境检查已确认 GitHub 为 Job 提供了两个非空 Secret，但 Cloudflare Token 的远程 API 权限尚未实际验证。只有远程 benchmark 真正启动并与 Analytics 成功交互后，才能判断 Token 可用性。
 - 本流程不执行 deploy-phase0、远程 D1 migration、正式 Worker 部署或路由开放；若将来失败于权限范围，不扩大 Token 权限，保留错误证据并停止。
+## 2026-12-28 Run #126 执行失败与修复
+
+- [Run #52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的 build-and-test、rustfmt、worker-build 与隔离 benchmark Worker 构建成功。随后 Bash 因 Node heredoc 结束标记缩进和 JS 模板字符串转义错误在脚本解析阶段退出；未启动 Wrangler Remote Dev，不存在远程算法请求或 Analytics 数据。
+- 修复 commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 将名称改写抽到纯 Node 模块并加 3 个 `node:test` 案例，容器本地镜像 3/3 pass；GitHub CI 尚待验证。
+- Run #126 的授权只覆盖其精确 checkout SHA；新 SHA 完成 CI 后仍需用户再次明确授权。不得把旧授权用于新提交。
