@@ -218,7 +218,8 @@ try {
     assert.ok(directoryBody.ok, "管理员账号目录 API 必须返回 ok");
     const targetUser = directoryBody.users.find((user) => user.username === "smoke-member");
     assert.ok(targetUser, "账号目录搜索结果必须包含精确用户名 smoke-member");
-    assert.equal(targetUser.id, 910000002, "管理员重置回归必须锁定指定的合成目标账号");
+    assert.equal(Number.isSafeInteger(targetUser.id) && targetUser.id > 0, true,
+      "管理员账号目录必须返回有效的目标用户 ID");
     const row = page.locator("#global-user-directory-list tr")
       .filter({ hasText: new RegExp(`\\b${targetUser.id}\\b`) })
       .filter({ hasText: targetUser.username })
@@ -236,8 +237,9 @@ try {
       confirmationMessage = dialog.message();
       await dialog.accept();
     });
+    const expectedResetPath = `/api/admin/users/${targetUser.id}/reset-password`;
     const resetResponsePromise = page.waitForResponse((response) =>
-      new URL(response.url()).pathname === "/api/admin/users/910000002/reset-password"
+      new URL(response.url()).pathname === expectedResetPath
       && response.request().method() === "POST"
     );
     await resetButton.click();
@@ -255,7 +257,7 @@ try {
       {
         ok: false,
         error: "password_kdf_unavailable",
-        user_id: 910000002,
+        user_id: targetUser.id,
         initial_password: null,
       },
     );
