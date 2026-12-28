@@ -7,9 +7,9 @@
 
 ## 2026-12-28 当前状态校准（优先于历史快照）
 
-- 当前 main HEAD 在本轮文档校准前为 b1eb886；最新具体 SHA 以 GitHub main 为准。ca05ebd 对应 Product Worker #52205233676 在 Rustfmt 失败，KDF feature Wasm build 与 Worker Runtime smoke 被跳过；Rustfmt 已修复，但当前精确 SHA 尚无可读取的 Product Worker CI 运行记录。
+- 当前 main HEAD 在本次静态校准前为 781ffba；本行提交后以 GitHub main 实际 HEAD 为准。ca05ebd 对应 Product Worker #52205233676 在 Rustfmt 失败，KDF feature Wasm build 与 Worker Runtime smoke 被跳过；Rustfmt 已修复，但当前精确 SHA 尚无可读取的 Product Worker CI 运行记录。
 - 已加入非默认 feature poc-kdf-tests 的隔离 HTTP Runtime Smoke。只有该 feature build 通过并且本地 Wrangler Runtime smoke 实际运行成功，才能关闭候选适配器正确性子项；默认产品 Worker 测试路由必须返回 404。
-- Remote Dev workflow 已改为 Argon2id + PBKDF2 两算法、每算法 541 次请求，并对请求响应及 Preview Analytics 样本/错误/采样/CPU/内存实施 fail-closed 校验。它尚未实际运行，也未验证 Cloudflare API Token 的远程权限。
+- Remote Dev workflow 已改为 Argon2id + PBKDF2 两算法、每算法 541 次请求，并对请求响应及 Preview Analytics 样本/错误/采样/CPU/内存 P999 实施 fail-closed 校验；同一次 dispatch 禁止同时运行 KDF 测试和生产部署。它尚未实际运行，也未验证 Cloudflare API Token 的远程权限。
 - 不使用 TinyFish，不购买付费计划。当前只考虑 Cloudflare Free。Remote Dev 仍属于临时 Preview 远程执行，须对准确 main SHA 单次授权。
 - 当前需要用户先执行：Actions → TeamWork - Product Worker → Run workflow，branch 选择 main，运行纯本地/隔离 CI；取得该精确 SHA 的绿色结果后，再进入 Remote Dev Token 与单次授权步骤。
 - BLK-004 真实密码登录/Session/初始凭据/首次改密/重置仍受 KDF 生产算法审批约束；候选 Worker Runtime smoke 通过不解除它。
