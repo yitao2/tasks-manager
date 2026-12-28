@@ -5,6 +5,16 @@
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
+## 2026-12-28 最新执行阻塞与纠偏（覆盖下方历史快照）
+
+- **CI-NAV-001（本地测试夹具冲突）：** Product Worker #822 [Run 52246034824](https://github.com/yitao2/tasks-manager/actions/runs/52246034824) 在 `auth-navigation-smoke.mjs` pending 导航阶段超时。`ui-smoke.sh` 中 navigation pending 与 browser-member Session 复用了 `tokenFor(0x47)`，产生相同 Token/hash。状态：已定位，修复待提交/待最新 Worker 复验；不能将该失败归因于产品认证路由。
+- **CI-WORKER-LATEST：** Product Worker #823 [Run 52247463772](https://github.com/yitao2/tasks-manager/actions/runs/52247463772) 针对 SHA `566d7a373d0f252068b00303e78935c4d5d36873` 处于运行中；其结果只覆盖该 SHA。提交任何测试修复后必须在新最终 SHA 重跑，不引用旧结果关闭项目。
+- **CI-CORE-LATEST：** Product Core #619 已成功，但 head SHA `1856b8da89a01d65906b6da5dd5cd65baf9a7638` 早于当前 `main`。最新执行基线必须对最终 SHA 再做 Core/Worker 并行验收。
+- **BLK-KDF-REMOTE（真实外部授权/资源测量）：** 旧 Remote KDF #126 于 Wrangler Remote Dev 启动前失败，无 Cloudflare 请求或 Analytics。当前没有 CPU、内存 P999、并发、P95、失败率或 1102 指标证据。需要在本地 CI 全绿后由用户对准确 SHA 重新单次授权；在性能和安全评审前 `WorkerKdfGate` 保持 fail closed。
+- **BLK-M5-UAT（人工操作证据）：** 25 项中 22 项可本地/隔离执行，3 项需真实员工、匿名业务样本和生产灾备授权。当前无人工验收记录；不得以 CI 替代。
+- **BLK-PRODUCTION（独立授权）：** 远程 D1/生产迁移、正式 Worker 部署、访问入口开放、生产备份/恢复/RPO/RTO、真实员工试用及真实业务样本双人复算互不包含；必须逐项取得单独授权。
+- **执行原则：** 以上 KDF/生产授权只阻塞对应远程动作；认证非 KDF、本地组织/RBAC、统计与文档/M5 隔离任务继续并发推进。
+
 ## 2026-12-28 最新主线增量（优先于下方历史快照）
 
 - Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) 对 SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6` 完整通过：54 success、1 cache-hit skipped、0 failure；依赖审计实际执行成功。

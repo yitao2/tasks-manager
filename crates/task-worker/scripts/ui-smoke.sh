@@ -211,7 +211,8 @@ statements.push(
 fs.writeFileSync(path.join(stateDir, "smoke-pending.token"), pendingSession.token);
 
  // 导航浏览器测试使用独立 pending Session；前面的 pending 登出回归会撤销 smoke-pending.token。
-const navigationPendingSession = tokenFor(0x47);
+// 与 browser-member Session 使用不同标识，避免两个用户共享同一个合成 Token。
+const navigationPendingSession = tokenFor(0x46);
 statements.push(
   "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
     pendingActor.id + ", X'" + navigationPendingSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
@@ -248,6 +249,9 @@ statements.push(
     browserMemberActor.id + ", 2, 'global', NULL, " + actors[0].id + ", " + now + ")",
 );
 const browserMemberSession = tokenFor(0x47);
+if (navigationPendingSession.tokenHash === browserMemberSession.tokenHash) {
+  throw new Error("导航 pending 与 browser-member fixture 必须使用不同 Session Token");
+}
 statements.push(
   "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
     browserMemberActor.id + ", X'" + browserMemberSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"

@@ -6,6 +6,14 @@
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 
 
+## 2026-12-28 最新认证验收状态（覆盖下方较早快照）
+
+- 最新 Worker 检查：#822 [Run 52246034824](https://github.com/yitao2/tasks-manager/actions/runs/52246034824) failure，定位为 auth-navigation 的 pending Session fixture Token 重复；#823 [Run 52247463772](https://github.com/yitao2/tasks-manager/actions/runs/52247463772) 对 SHA `566d7a373d0f252068b00303e78935c4d5d36873` 运行中。不得据此标记导航 smoke 通过。
+- 本次失败的直接测试夹具原因：`smoke-navigation-pending.token` 与 `smoke-browser-member.token` 都由 `tokenFor(0x47)` 派生，具有完全相同的原始 Token 与 SHA-256 token_hash。修复后需使用不同标识，并在 Worker CI 确认 pending Session API 返回 200、路由进入 `/change-password`。
+- Core #619 虽然 success，但 head SHA `1856b8da89a01d65906b6da5dd5cd65baf9a7638` 不是当前最新主线。空密码 dummy-KDF、改密字节边界、改密 D1 Batch 运行时等状态必须以最新最终 SHA 的 Core/Worker 结果重新校准。
+- KDF 相关真实成功路径仍未验收：首个管理员初始化、生产密码登录、Session 成功签发、首次/主动改密和管理员重置仍受 `WorkerKdfGate` 门禁；Remote KDF 必须在准确 SHA 的新单次授权后执行。
+- 其余未完成项继续按本清单未勾选项跟踪；不得因为本次更新文档而批量勾选。远程测量、人工 UAT、真实员工和生产环境验收继续区分记录。
+
 ## 2026-12-28 自动化待测项最新校准（覆盖下方较早的待测快照）
 
 - **Session 签发失败 Cookie 清理：已关闭。** Product Worker #52032040106 对精确 SHA `5b4c83cab8a0ddfea613f933e0685b9f02c40437` 通过隔离 `poc-session-tests` Worker HTTP 故障注入；后续 Product Worker #52211357713 对 SHA `b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3` 再次通过。Session INSERT 与 `session.created` audit INSERT 两种失败均验证 503、无 Session/审计残留、无未持久化 Token Cookie；默认 Worker 对测试路由 404。

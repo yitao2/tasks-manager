@@ -93,3 +93,6 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-28 rerun authenticated navigation browser smoke after waiting for the actual Session 503 response before no-redirect assertion
 
 2026-12-28 rerun auth navigation browser smoke with an independent pending Session fixture not revoked by logout tests
+
+
+2026-12-28 修复重复 pending/browser-member Session fixture；复验认证导航、改密 D1 Batch、UTF-8 边界、账号/组织/统计与完整本地 Worker smoke

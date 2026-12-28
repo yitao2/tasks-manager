@@ -1,5 +1,40 @@
 # TeamWork 持续执行计划
 
+## 2026-12-28 执行恢复队列（最新，按此顺序持续推进）
+
+### 当前基线与真实失败
+
+- 当前 `main` 基线：`566d7a373d0f252068b00303e78935c4d5d36873`；唯一分支为 `main`，开放 PR 为 0。
+- Product Worker #822 [Run 52246034824](https://github.com/yitao2/tasks-manager/actions/runs/52246034824) 已终态 failure。前置 Rustfmt、Wasm、Clippy、原生 Worker 测试、Rust/npm audit、KDF harness、Age/Wrangler 本地 D1 备份恢复均通过；第 32 步 Topcoat SSR/Chromium 的 `auth-navigation-smoke.mjs` 超时，后续步骤 skipped。
+- #822 原始日志定位到 `navigateAndSettle()` 第 67 行：pending 用户访问 `/my-tasks` 后 10 秒内未跳转至 `/change-password`。检查 `ui-smoke.sh` 后发现导航 pending Session 与 `smoke-browser-member` Session 均由 `tokenFor(0x47)` 生成，Token 和 token_hash 完全相同；这是隔离数据夹具冲突，不能作为产品路由失败结论。
+- Product Worker #823 [Run 52247463772](https://github.com/yitao2/tasks-manager/actions/runs/52247463772) 当前记录为 `in_progress`，运行 SHA `566d7a373d0f252068b00303e78935c4d5d36873`；它尚不能关闭 #822 的失败。后续修复提交需用新的准确 SHA 复验。
+- Product Core #619 [Run 52245910791](https://github.com/yitao2/tasks-manager/actions/runs/52245910791) success，但只覆盖旧 SHA `1856b8da89a01d65906b6da5dd5cd65baf9a7638`，不能替代最新主线 Core 验收。
+- Remote KDF #126 [Run 52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 在 Wrangler Remote Dev 启动前失败，没有任何 Cloudflare KDF 请求或资源样本；旧 SHA 授权失效。`WorkerKdfGate` 继续 fail closed。
+- M5 人工矩阵为 25 项，其中 22 项可在本地/隔离环境执行、3 项依赖真实员工/匿名业务样本/生产灾备授权；当前没有人工 UAT 完成记录。
+
+### 执行批次
+
+| 顺序 | 工作包 | 执行方式 | 完成判据 |
+|---|---|---|---|
+| 0 | 修复 Session fixture 冲突：导航 pending Token 改为唯一字节标识，并增加与 browser member Token 的唯一性断言 | 单点修复；不改产品鉴权逻辑 | 本地静态检查 + 最新 Worker 中浏览器导航 smoke 成功 |
+| 1A | 认证非 KDF 缺口：Session 生命周期、限流/枚举、账号状态/权限重验、失败关闭 UX、改密/重置 D1 Batch | 与 1B/1C/1D 并行 | 对应 backlog 中每个待测项有精确 SHA 与测试结果 |
+| 1B | 组织与 RBAC：逐级账号创建、Scope 边界、代理授权、禁用/归档恢复、审计回滚 | 与 1A/1C/1D 并行 | Spec 对应的自动化缺口关闭；M5 人工结果单独记录 |
+| 1C | 统计与数据正确性：独立复算、JSON/CSV 一致性、上海日期边界、EXPLAIN、容量基准 | 与 1A/1B/1D 并行 | 只补缺口，不重复已通过基线；Core/Worker 使用相同数据语义 |
+| 1D | 22 项本地/隔离 M5 演练与交付文档校准 | 与自动化工作线并行 | 每项有执行人、环境、步骤、预期/实际结果、证据和复测记录 |
+| 2 | Product Worker + Product Core 集成验收 | 批次 1 收敛后同一 SHA 并行 | 两轨道均 success，所有 skipped/failed 都解释清楚 |
+| 3 | Remote KDF 资源测量与算法批准 | 串行；需要当前 SHA 的单次明确授权 | 数据完整、资源限制内有余量、安全评审批准 |
+| 4 | 生产 KDF 接入与真实认证 E2E | 串行 | 登录、Session、首次/主动改密、重置与回滚全部通过 |
+| 5 | 远程 D1、生产备份恢复、部署、访问开放、员工试用 | 每类动作分别授权 | 生产发布检查清单和内部试用退出条件全部满足 |
+
+### 并发安排与提交纪律
+
+- 1A/1B/1C/1D 互不依赖的审查、测试和文档工作必须并发；修改同一文件、同一迁移或共享 fixture 时先划分文件所有权，避免并发冲突。
+- 每轮把相关功能、测试、文档和 CI marker 合并成一个 feature-sized commit，直接提交 `main`；再并行跑 Core/Worker。避免一次一个小文档提交触发重复 CI。
+- 自动化通过不代表人工通过；本地模拟不代表 Cloudflare Remote Dev；Remote Dev 不代表生产部署；不得跨层级引用验收结论。
+- 失败项第一时间追踪原始日志和失败 job；找到根因后修复、重跑、更新此队列和专项 backlog。不得把失败 run 留在历史备注里而不关闭。
+- 真实授权阻塞只暂停依赖该授权的子任务，不暂停 1A–1D 的本地工作。
+
+
 ## 2026-12-28 当前主线增量校准
 
 - Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) 对 SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6` 完整 success（54 success、1 个缓存命中 skipped、0 failure）；Rust audit 步骤实际执行并通过。
