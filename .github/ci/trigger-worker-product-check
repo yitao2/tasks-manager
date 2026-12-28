@@ -53,3 +53,5 @@ Rustfmt correction for D1 delegation repository and final audit-trigger transact
 
 
 2026-12-28 KDF candidate Worker Runtime smoke follow-up on exact main SHA
+
+2026-12-28 修复 KDF candidate Web Crypto 非 Send Future 后重跑 Product Worker
