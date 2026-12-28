@@ -75,7 +75,7 @@ jobs:
         with:
           node-version: "24.15.0"
       - name: Test isolated KDF benchmark Worker name helper
-        working-directory: ../../poc/auth-benchmark
+        working-directory: poc/auth-benchmark
         run: node --test scripts/apply-benchmark-worker-name.test.mjs
       - name: Verify pinned npm package manager
         run: |
