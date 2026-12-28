@@ -769,15 +769,8 @@ mod tests {
 
     #[test]
     fn empty_password_dummy_runtime_failure_fails_closed_without_session() {
-        let mut service = service(
-            true,
-            true,
-            Ok(None),
-            Ok(false),
-            Ok(()),
-        );
-        service.password_verifier.dummy_result =
-            Err(PasswordVerificationError::Unavailable);
+        let mut service = service(true, true, Ok(None), Ok(false), Ok(()));
+        service.password_verifier.dummy_result = Err(PasswordVerificationError::Unavailable);
 
         let mut invalid = request();
         invalid.password.clear();
