@@ -11,7 +11,7 @@
 
 ### 当前执行队列
 
-1. Product Worker #812 已通过最新文档基线；新增 LoginService 空密码 dummy KDF 与 dummy runtime failure 两项单测已提交 `eb3e1852afe92be71caa7d7d1d65b668dc293651`，待 Product Core/Worker 在同一最新主线提交后并行验收。
+1. Product Worker #812 已通过最新文档基线；新增 LoginService 空密码 dummy KDF 与 dummy runtime failure 两项单测已由 `f77341e4a47dbed1c4732b4362ae1dbed1030d0f` 修正 rustfmt；首次 Core/Worker 运行因同一格式差异在 Check formatting 提前失败，尚未执行后续测试，已按原始日志修复并准备对新 SHA 重跑。
 2. 继续补齐不依赖生产 KDF 的认证拒绝路径、账号详情/创建界面和权限安全边界。
 3. 准备 M5 的 22 项本地/隔离人工旅程，逐角色记录执行人与复核人；不把 CI 结果填成人工通过。
 4. 等本地 CI 全绿后，申请对最终准确 main SHA 进行一次性 Cloudflare Free Remote Dev KDF 测量；未经批准不解除 KDF Gate。
