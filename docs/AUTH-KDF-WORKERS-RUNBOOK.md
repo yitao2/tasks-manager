@@ -86,7 +86,7 @@ Workers Logs 会将 CPU / wall durations 向下取整到整数毫秒；低于 1 
 - 每次请求都必须返回 HTTP 200，且响应以 ok, output_bytes=32, wall_time_ms= 开头；任何超时、非 200、错误正文或缺失结果立即失败。
 - 每个算法完成后立即停止 Wrangler 进程；原始日志只保留在 GitHub Runner 临时目录，不上传、不输出临时 Preview URL。
 
-Analytics 必须按本次 workflow run ID 生成的精确 Worker 名称过滤，并使用 isPreview=1 只读取 Preview 流量。每算法必须得到唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1。必须实际返回 CPU P95、最大 CPU 和 isolate memory；Argon2id 还必须返回非零 Wasm memory 峰值。CPU P95 目标不超过 7,000 μs，最大 CPU 不超过 10,000 μs，isolate/Wasm memory 不超过 128 MiB。任何指标缺失、采样间隔不为 1、状态分组不唯一或超阈值都失败关闭；无数据不等于通过。
+Analytics 必须按本次 workflow run ID 生成的精确 Worker 名称过滤，并使用 isPreview=1 只读取 Preview 流量。每算法必须得到唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1。必须实际返回 CPU P95、最大 CPU 和 isolate memory；Argon2id 还必须返回非零 Wasm memory P999。CPU P95 目标不超过 7,000 μs，最大 CPU 不超过 10,000 μs，isolate/Wasm memory 不超过 128 MiB。任何指标缺失、采样间隔不为 1、状态分组不唯一或超阈值都失败关闭；无数据不等于通过。
 ## 5. 算法验收门槛
 
 - Argon2id：19 MiB / t=2 / p=1，不能降参。
@@ -105,7 +105,7 @@ Analytics 必须按本次 workflow run ID 生成的精确 Worker 名称过滤，
 | 冷启动 CPU / wall time | 待填写 |
 | 热运行 CPU P50/P95/P99 | 待填写 |
 | 并发 1/2/5/10 结果 | 待填写 |
-| 最大观测内存 / 是否直接测量 | 待填写 |
+| isolate memory P999 / 是否直接测量 | 待填写 |
 | Error 1102 / exceededCpu / exceededMemory | 待填写 |
 | 结论 | 未执行，不得选型 |
 
@@ -147,3 +147,10 @@ Auth Benchmark POC 的 Worker 端参考向量检查已由 Auth Benchmark #519787
 - Remote Dev 会将代码上传并在 Cloudflare 临时 Preview 环境中执行，因此属于真实远程代码执行，不是本地模拟。它不代表生产部署，但仍需对当前准确 main SHA 作单次明确授权。
 - 用户已明确不使用 TinyFish、不购买 Cloudflare 付费计划。测试限于当前 Free 计划；如果最小 Token 权限不够，停止，不自动扩大为 Workers Admin。
 - Cloudflare API Token 先尝试 account-scoped Workers Scripts Edit 与 Account Analytics Read；如 Remote Dev 返回明确权限不足，保留错误证据并停止，不添加 D1/KV/R2/Routes/DNS 权限。
+
+
+## 2026-12-28 Analytics 内存字段校准
+
+- Cloudflare Workers GraphQL `workersInvocationsAdaptive` 公开提供 `quantiles.memoryUsageBytesP50` 至 `memoryUsageBytesP999`。当前工作流采用 `memoryUsageBytesP999`，而不是依赖非文档化的 Wasm 单独内存字段。
+- Cloudflare isolate 128 MB 上限包括 JavaScript heap 与 WebAssembly allocations，因此整体 isolate memory P999 可用于检查 KDF Wasm 的内存预算；单独 Wasm memory 指标不再作为必需项。
+- 内存分位缺失时仍判未测量/失败关闭。即使 P999 小于 128 MB，也只表示这批 invocation 的采样分位值，不意味着可忽略并发、隔离实例共享状态和突发峰值风险。
