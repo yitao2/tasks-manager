@@ -1605,9 +1605,13 @@ const cases = [
   { name: "current-1025-bytes", current: currentOver, next: "界".repeat(4), status: 400, error: "invalid_password_request", bytes: 1025 },
 ];
 for (const item of cases) {
-  assert.equal(Buffer.byteLength(item.next, "utf8"), item.name.startsWith("new-") ? item.bytes : Buffer.byteLength(item.next, "utf8"));
-  if (item.name.startsWith("current-") || item.name === "current-empty") {
+  if (item.name.startsWith("new-")) {
+    assert.equal(Buffer.byteLength(item.next, "utf8"), item.bytes, item.name + " new-password byte count");
+  }
+  if (item.name.startsWith("current-")) {
     assert.equal(Buffer.byteLength(item.current, "utf8"), item.bytes, item.name + " current-password byte count");
+  } else if (item.name === "current-empty") {
+    assert.equal(Buffer.byteLength(item.current, "utf8"), 0);
   }
   fs.writeFileSync(
     path.join(stateDir, `password-boundary-${item.name}.json`),
@@ -1615,11 +1619,6 @@ for (const item of cases) {
     { mode: 0o600 },
   );
 }
-fs.writeFileSync(
-  path.join(stateDir, "password-boundary-cases.tsv"),
-  cases.map((item) => [item.name, item.status, item.error].join("\t")).join("\n") + "\n",
-  { mode: 0o600 },
-);
 NODE
 
 for case_name in new-empty new-11-bytes new-12-bytes new-1024-bytes new-1025-bytes current-empty current-1024-bytes current-1025-bytes; do
