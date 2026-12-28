@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-28
-> 状态：代码提交 `0fd662a76c5f941aaf94773d325e060bee784401` 新增 Analytics 类型严格校验和 Remote Dev HTTP 503 失败清理测试；Auth Benchmark POC #225 正在验收，Product Worker 将由下一提交触发。此前 #802/#224 success 只覆盖旧代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6`。本次新增代码待 CI 验收；没有远程 CPU/内存/并发数据，生产 `WorkerKdfGate` 继续 fail closed。
+> 状态：最新代码提交 `697cdfe5de16edd4624e425e89043f94403e2c31` 加入 Run Attempt 隔离、严格 Analytics 缺失/类型校验与 BASHPID 进程清理断言。Product Worker #805 在 15 个 Analytics 测试中 11 通过、4 个旧缺失消息断言失败；新 Product Worker/Auth Benchmark CI 待验收。Cloudflare Remote Dev 尚无成功测量，生产 `WorkerKdfGate` 保持 fail closed。
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据

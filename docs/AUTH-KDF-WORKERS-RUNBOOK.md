@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：代码提交 `0fd662a76c5f941aaf94773d325e060bee784401` 加固 Analytics 数值类型/算法命名校验及 HTTP 503 失败清理 harness；Auth Benchmark POC #225 正在验收，Product Worker 待新 trigger marker 触发。此前 #802/#224 的成功仅覆盖 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6`。未取得本次新代码 CI 全绿前不启动 Remote Dev；生产 KDF 与真实凭据路径继续 fail closed。
+> 状态：最新 KDF 代码提交 `697cdfe5de16edd4624e425e89043f94403e2c31` 已增加 Run Attempt 唯一 Worker 名称、严格 Analytics 指标类型与缺失值诊断，并修复 stub harness PID 记录。Product Worker #805 曾在 4 条旧缺失字段断言上失败；新的 Worker/Auth Benchmark CI 待完成。没有任何远程 KDF 性能证据；新 SHA 未经用户单次授权不得启动 Remote Dev，生产 KDF/真实凭据保持 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件

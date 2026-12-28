@@ -5,7 +5,7 @@
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
-## 2026-12-28 KDF 远程基准代码基线（5319d86e9461；后续新回归见下节）
+## 2026-12-28 KDF 远程基准代码基线（5319d86e9461；后续回归见后续增量）
 
 - Remote KDF Run #126（[52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173)）已终态失败：本地 build-and-test 与 benchmark Worker 构建成功，但远程脚本在 Bash 解析阶段失败；Wrangler Remote Dev 未启动，没有 Cloudflare KDF 请求或 Analytics 数据，deploy-phase0 已 skipped。
 - 在 #126 之后，main 已将 Worker 名称替换逻辑提取为独立 Node 模块、将远程调用矩阵提取为 Bash 脚本，并增加 stub npx/curl 的 1,082 请求本地模拟，以及独立 Cloudflare Analytics 指标校验器和负向单测。以上模拟不连接 Cloudflare，不能作为远程性能证据。
@@ -21,6 +21,16 @@
 - **旧基线边界：** Product Worker #802（54 个成功步骤、1 个 cargo-audit 安装步骤 skipped、0 failure）与 Auth Benchmark POC #224（18/18）只验收代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6`，不覆盖本次 `0fd662a` 的新改动。
 - **本次验收：** Auth Benchmark POC #225 已由该代码提交触发；Product Worker 会由本次同步文档与 CI trigger marker 的下一次提交触发。两者均须在各自精确 checkout SHA 上成功后才能关闭待测项。
 - **授权边界：** 仅本地校验和 stub 进程清理测试。没有运行 Wrangler Remote Dev、没有 Cloudflare 请求或 Analytics；生产 `WorkerKdfGate` 继续 fail closed。后续远程测试必须对最终准确 main SHA 重新取得单次授权。
+
+
+## 2026-12-28 KDF Analytics / Run Attempt 隔离回归（待 CI）
+
+- **代码提交：** `697cdfe5de16edd4624e425e89043f94403e2c31`。修复缺失数值字段的独立错误诊断；临时 Worker 名称现在包含 GitHub `GITHUB_RUN_ID` 与 `GITHUB_RUN_ATTEMPT`，Analytics 使用相同完整名称过滤，避免同一 workflow rerun 混合前次样本。
+- **失败清理 harness：** stub 进程 PID 改用 Bash `BASHPID` 记录；成功及 HTTP 503 失败路径均断言本地 Wrangler 进程已回收。此前 Linux `setsid` 最小实验验证了会话 leader 进程组按负 PGID 终止并 wait 的行为；仓库测试仍须 CI 验证。
+- **上轮失败：** Product Worker #805 [#52221366974](https://github.com/yitao2/tasks-manager/actions/runs/52221366974) 在 SHA `376e1c268dcbfbc46f9b9e20736c25446fb75e61` 的 Analytics validator 15 项中 11 通过、4 失败；失败仅为 4 条“缺失字段”测试的错误文案断言未同步新校验器，新增 12 条严格类型断言全部通过。该次运行不记为通过。
+- **Auth Benchmark CI：** #225 对旧 SHA `0fd662a` 仍在执行；#226 对 `376e1c2` 被更新提交取消；#227 对 `697cdfe` 排队。旧 SHA 结果不得替代当前提交验收。
+- **下一步验收：** 本次文档同步同时更新 Product Worker trigger marker，令 Product Worker 在新 main SHA 上重跑完整文档、Rust/Wasm、Analytics validator、Bash stub、D1/Chromium 等检查。新旧 run 只按各自 `head_sha` 归档。
+- **远程门禁：** Run #126 之前后都未完成任何 Cloudflare KDF 远程性能测量；本次提交没有触发 Remote Dev。最终主线本地 CI 全绿后，仍须对准确最新 SHA 取得新的单次授权。`WorkerKdfGate` 保持 fail closed。
 
 ## 2026-12-28 Remote Dev 云端生命周期边界
 
