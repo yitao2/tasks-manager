@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新 Core 自动化基线：Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 对提交 `8d5fc97d8d2d89246fcc9a7694f2c764abd6ff` 完整 success（16 个实际检查步骤 success、1 个 cargo-audit 安装步骤缓存命中 skipped）。最新完整 Worker 成功基线：Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) 对精确 SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6` 完整 success（54 success、1 cached install skipped、0 failure）；#810 [Run 52228322263](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 正在复验更新后的主线，尚未终态，不计入通过。Auth Benchmark POC #228 [#52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对 KDF 代码 SHA `c0246dd` 18/18 success。#809 重新验收 Rust/Wasm、Chromium、D1、备份恢复和 migrations/ledger。人工 M5 UAT 仍未开始；自动化通过不自动修改人工验收状态。
+> 最新 Core 自动化基线：Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 对提交 `8d5fc97d8d2d89246fcc9a7692b4f2c764abd6ff` 完整 success（16 个实际检查步骤 success、1 个 cargo-audit 安装步骤缓存命中 skipped）。最新完整 Worker 成功基线：Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) 对精确 SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6` 完整 success（54 success、1 cached install skipped、0 failure）；#810 [Run 52228322263](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 正在复验更新后的主线，尚未终态，不计入通过。Auth Benchmark POC #228 [#52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对 KDF 代码 SHA `c0246dd` 18/18 success。#809 重新验收 Rust/Wasm、Chromium、D1、备份恢复和 migrations/ledger。人工 M5 UAT 仍未开始；自动化通过不自动修改人工验收状态。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
