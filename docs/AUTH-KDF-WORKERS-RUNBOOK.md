@@ -1,5 +1,7 @@
 # TeamWork 认证 KDF Workers 远程验证 Runbook
 
+> **2026-12-28 当前 KDF 主线状态：** Worker #830 前 31 项成功，但 Step 32 浏览器用例失败，导致 Step 33–53（包括 KDF Web Crypto/CSPRNG Worker Runtime、Session/改密 D1 Batch 和 migrations）未执行。管理员 reset 浏览器目标账号选择已在 `b657f92` 修复，最新 SHA 待双轨完整复验。Remote KDF #126 在 Wrangler Remote Dev 启动前失败，没有 Cloudflare 请求或 CPU/内存/并发/Analytics 样本；旧 SHA 一次性授权失效，当前没有新的 Remote Dev 授权。不得绕过 `WorkerKdfGate`。M5 22 项人工 UAT 未开始；远程 D1、生产备份/恢复、部署、入口开放及真实员工试用分别需要单独授权。下方 2026-12-18 授权只记录历史范围，不构成当前授权。
+
 > 版本：0.2.0
 > 日期：2026-12-28
 > **最新本地/隔离自动化证据（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤通过、1 个缓存安装步骤 skipped、0 failure）。Worker 实测覆盖 Topcoat SSR/Chromium、认证导航、Session Cookie 和改密 D1 Batch 故障回滚、PBKDF2 候选正常 Web Crypto Runtime、账号/组织/RBAC、统计、本地 Age/Wrangler 备份恢复与完整 migrations/ledger。

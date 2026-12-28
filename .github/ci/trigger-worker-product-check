@@ -117,3 +117,6 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 
 
 2026-12-28 rerun Worker after exact username selection from account directory response removed the smoke-member / smoke-membership prefix collision and dynamic reset user ID assertion; run all post-SSR steps
+
+
+2026-12-28 rerun full Worker after exact username matching fix for administrator reset Chromium smoke; post-SSR Session/Password Change Batch, KDF Web Crypto/CSPRNG, organization, analytics and migrations steps must execute
