@@ -55,6 +55,30 @@ Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/ac
 
 **认证前置：** 当前不能通过登录页创建这些可用身份。隔离自动化使用受控 Session fixture。若进行本地人工页面演练，必须从对应自动化脚本的临时测试环境和测试凭据开始，不得把 Token 复制到文档、聊天或持久化工单。
 
+### 3.1 本地人工 UAT 浏览器环境准备（opt-in）
+
+人工模式复用 `ui-smoke.sh` 的本地迁移和合成 fixture，但不会执行后续自动化断言；只有显式设置 `M5_MANUAL_UAT_MODE=1` 且使用交互式桌面终端时才启动。默认 CI/自动化行为保持不变。
+
+在 Ubuntu 桌面终端执行：
+
+```bash
+cd crates/task-worker
+npm ci
+npx playwright install chromium
+npm run build
+M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh
+```
+
+脚本会建立一次性本地 D1、运行完整 migrations、注入 synthetic Session，并启动仅绑定 `127.0.0.1` 的 Wrangler。随后打开独立 Chromium 窗口，分别加载系统管理员、团队经理、主管、组长、普通成员 A/B、项目负责人、项目成员、空 Scope 和 pending/KDF-gated 身份的对应页面。Cookie 只保存在各自 BrowserContext；不会打印或导出 Token。
+
+执行规则：
+
+1. 按窗口标题确认当前角色，再执行本矩阵对应的用例；项目负责人窗口主要用于核对该角色的 Scope/越权边界，不代表所有资源都必须可见。
+2. 必须通过产品页面/API 进行人工操作，不用 SQL 直接改写验收结果。fixture SQL 只负责构建测试前置状态。
+3. 每条用例分别记录 ID、角色、步骤、预期/实际、HTTP 状态/错误码和脱敏证据。浏览器启动本身不算通过。
+4. 完成后回到启动终端按 Enter。浏览器关闭后，脚本自动停止本地 Worker 并删除临时 D1、Session fixture、Secret 和日志。
+5. 不要在 CI、远程 Worker、生产 D1 或真实员工账号上运行。启动失败时记录错误并将对应人工项保留为待执行/失败，不得伪造通过。
+
 ## 4. 人工演练用例
 
 状态值统一为：`待执行`、`执行中`、`通过`、`失败`、`授权阻塞`、`不适用`。可在隔离环境执行的人工用例初始状态为待执行；真实员工、真实业务样本和生产事故/灾备操作按前置门禁标记授权阻塞。本文件不会因 CI 通过自动把人工状态改成通过。

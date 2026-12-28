@@ -62,6 +62,7 @@ node --check "$(dirname "$0")/../src/assets/tasks.js"
 node --check "$(dirname "$0")/auth-http-security-smoke.mjs"
 node --check "$(dirname "$0")/auth-rate-limit-secret-fail-closed-smoke.mjs"
 node --check "$(dirname "$0")/auth-rate-limit-batch-fail-closed-smoke.mjs"
+node --check "$(dirname "$0")/m5-manual-uat-browser.mjs"
 
 # Dynamic API data must use safe DOM text nodes, not HTML or code execution sinks.
 source_js="$(dirname "$0")/../src/assets/tasks.js"
@@ -544,6 +545,21 @@ if [[ "$ready" != true ]]; then
   echo "Wrangler local Worker did not become ready within 60 seconds." >&2
   exit 1
 fi
+
+if [[ "${M5_MANUAL_UAT_MODE:-0}" == "1" ]]; then
+  if [[ "${CI:-false}" == "true" ]]; then
+    echo "M5 manual UAT mode is local desktop only and cannot run in CI." >&2
+    exit 1
+  fi
+  if [[ ! -t 0 ]]; then
+    echo "M5 manual UAT mode requires an interactive terminal." >&2
+    exit 1
+  fi
+  node "$(dirname "$0")/m5-manual-uat-browser.mjs" "http://localhost:$port" "$state_dir"
+  echo "M5 manual UAT ended; stopping the local Worker and deleting temporary D1 state."
+  exit 0
+fi
+
 
 grep -Fq "TeamWork" "$home_file"
 grep -Fq "工作台" "$home_file"

@@ -9,7 +9,7 @@
 | BLK-AUTH-PW-CONCURRENCY-D1 | 已关闭（Worker D1 HTTP） | Worker #847 Step 34 实际通过同一 auth_version 的双请求竞争：恰好 1×200 + 1×409、版本只递增一次、审计一条、全部旧 Session 撤销。 | 无；真实 KDF 改密成功路径仍受 WorkerKdfGate/Remote KDF 门禁。 |
 | BLK-CI-WORKER-POST-34 | 已关闭 | Worker #847 Step 35–53 全部实际 success，覆盖 KDF Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope、fresh migrations/ledger。 | 无 |
 | BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本；旧 SHA 授权失效。 | 用户对精确 SHA 单独授权并完成资源/算法安全评审。 |
-| BLK-M5-22 | 待人工执行 | 22 项本地/隔离人工旅程仍无操作者完成记录。 | 操作者逐项记录角色、环境、SHA、步骤、预期/实际和证据。 |
+| BLK-M5-22 | 人工 harness 已实现，待 CI + 操作者执行 | 22 项本地/隔离人工旅程仍无操作者记录；`M5_MANUAL_UAT_MODE=1` 新增 headed Chromium 临时环境入口，尚待当前 SHA CI 验证。 | 当前 SHA Worker CI 通过后，由操作者运行本地 harness，逐项记录角色、环境、SHA、步骤、预期/实际和证据。 |
 | BLK-REAL-PILOT | 独立授权阻塞 | 真实员工试用不得用合成 Session 或未批准 KDF 替代。 | 生产认证、KDF、部署、入口和安全门禁通过后单独授权。 |
 | BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照与回滚未执行。 | 对目标和操作单独授权。 |
 | BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、恢复与 RPO/RTO 未演练。 | 定义目标并单独授权。 |
