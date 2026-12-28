@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const ALLOWED_ALGORITHMS = new Set(["argon2id", "pbkdf2-webcrypto"]);
-const WORKER_NAME_PATTERN = /^teamwork-auth-benchmark-\d+-(argon2id|pbkdf2-webcrypto)$/;
+const WORKER_NAME_PATTERN = /^teamwork-auth-benchmark-\d+-[1-9]\d*-(argon2id|pbkdf2-webcrypto)$/;
 
 /**
  * 校验当前一次性 KDF Remote Dev 的 Cloudflare Analytics 汇总。
@@ -55,6 +55,9 @@ export function validateAnalytics(data, { algorithm, expectedScriptName } = {}) 
   }
 
   const asNonNegativeNumber = (value, label) => {
+    if (value === null || value === undefined || value === "") {
+      throw new Error(label + " 缺失");
+    }
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
       throw new Error(label + " 必须是非负有限数值");
     }
@@ -62,6 +65,9 @@ export function validateAnalytics(data, { algorithm, expectedScriptName } = {}) 
   };
 
   const asNonNegativeInteger = (value, label) => {
+    if (value === null || value === undefined || value === "") {
+      throw new Error(label + " 缺失");
+    }
     if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
       throw new Error(label + " 必须是非负安全整数");
     }

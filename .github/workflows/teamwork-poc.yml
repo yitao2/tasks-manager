@@ -666,10 +666,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${GITHUB_RUN_ID}" =~ ^[0-9]+$ ]]
+          [[ "${GITHUB_RUN_ID}" =~ ^[1-9][0-9]*$ ]]
+          [[ "${GITHUB_RUN_ATTEMPT}" =~ ^[1-9][0-9]*$ ]]
           cp wrangler.toml "$RUNNER_TEMP/auth-benchmark-wrangler.base.toml"
           : > "$RUNNER_TEMP/auth-benchmark-worker-names.txt"
           echo "BENCHMARK_RUN_ID=${GITHUB_RUN_ID}" >> "$GITHUB_ENV"
+          echo "BENCHMARK_RUN_ATTEMPT=${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -731,7 +733,7 @@ jobs:
           end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
           for algorithm in argon2id pbkdf2-webcrypto; do
-            script_name="teamwork-auth-benchmark-${BENCHMARK_RUN_ID}-${algorithm}"
+            script_name="teamwork-auth-benchmark-${BENCHMARK_RUN_ID}-${BENCHMARK_RUN_ATTEMPT}-${algorithm}"
             analytics="$RUNNER_TEMP/cloudflare-analytics-${algorithm}.json"
             found=false
 

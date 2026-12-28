@@ -15,7 +15,7 @@ const baseConfig = [
 test("replaces only the base name with the current run and algorithm", () => {
   const updated = applyBenchmarkWorkerName(
     baseConfig,
-    "teamwork-auth-benchmark-52215952173-argon2id",
+    "teamwork-auth-benchmark-52215952173-2-argon2id",
   );
 
   assert.match(updated, /^name = "teamwork-auth-benchmark-52215952173-argon2id"$/m);
@@ -26,18 +26,18 @@ test("replaces only the base name with the current run and algorithm", () => {
 
 test("rejects a worker name from another run or an unapproved algorithm", () => {
   assert.throws(
-    () => applyBenchmarkWorkerName(baseConfig, "teamwork-auth-benchmark-123-scrypt"),
+    () => applyBenchmarkWorkerName(baseConfig, "teamwork-auth-benchmark-123-2-scrypt"),
     /白名单/,
   );
   assert.throws(
-    () => applyBenchmarkWorkerName(baseConfig, "teamwork-auth-benchmark-123-argon2id-extra"),
+    () => applyBenchmarkWorkerName(baseConfig, "teamwork-auth-benchmark-123-2-argon2id-extra"),
     /白名单/,
   );
 });
 
 test("rejects a missing or duplicated base name instead of guessing", () => {
   assert.throws(
-    () => applyBenchmarkWorkerName('main = "worker.mjs"\n', "teamwork-auth-benchmark-123-argon2id"),
+    () => applyBenchmarkWorkerName('main = "worker.mjs"\n', "teamwork-auth-benchmark-123-2-argon2id"),
     /必须且只能出现一次/,
   );
   const duplicated = baseConfig + 'name = "teamwork-auth-benchmark"\n';
@@ -45,4 +45,13 @@ test("rejects a missing or duplicated base name instead of guessing", () => {
     () => applyBenchmarkWorkerName(duplicated, "teamwork-auth-benchmark-123-argon2id"),
     /必须且只能出现一次/,
   );
+});
+
+
+test("isolates workflow reruns by their distinct Run Attempt", () => {
+  const attemptOne = applyBenchmarkWorkerName(baseConfig, "teamwork-auth-benchmark-52215952173-1-argon2id");
+  const attemptTwo = applyBenchmarkWorkerName(baseConfig, "teamwork-auth-benchmark-52215952173-2-argon2id");
+  assert.notEqual(attemptOne, attemptTwo);
+  assert.match(attemptOne, /52215952173-1-argon2id/);
+  assert.match(attemptTwo, /52215952173-2-argon2id/);
 });

@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { validateAnalytics } from "./validate-cloudflare-analytics.mjs";
 
-const expectedScriptName = "teamwork-auth-benchmark-424242-argon2id";
+const expectedScriptName = "teamwork-auth-benchmark-424242-2-argon2id";
 
 function validAnalytics() {
   return {
@@ -76,7 +76,7 @@ test("rejects a missing or duplicated Analytics status group", () => {
 test("rejects a Worker name that does not match this exact run and algorithm", () => {
   const data = validAnalytics();
   data.data.viewer.accounts[0].workersInvocationsAdaptive[0].dimensions.scriptName =
-    "teamwork-auth-benchmark-previous-argon2id";
+    "teamwork-auth-benchmark-424242-1-argon2id";
   assert.throws(() => validateAnalytics(data, options), /Worker 名称不匹配/);
 });
 
@@ -189,7 +189,7 @@ test("rejects malformed or algorithm-mismatched expected Worker names", () => {
   assert.throws(
     () => validateAnalytics(validAnalytics(), {
       algorithm: "argon2id",
-      expectedScriptName: "teamwork-auth-benchmark-latest-argon2id",
+      expectedScriptName: "teamwork-auth-benchmark-424242-argon2id",
     }),
     /预期 Worker 名称与算法不匹配/,
   );

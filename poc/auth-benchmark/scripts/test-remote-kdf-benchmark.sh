@@ -31,7 +31,7 @@ if [[ "$*" != "$expected" ]]; then
   exit 2
 fi
 printf '%s\n' "$*" >> "$NPX_TRACE"
-printf '%s\n' "$" >> "$NPX_PID_TRACE"
+printf '%s\n' "$BASHPID" >> "$NPX_PID_TRACE"
 exec sleep 300
 NPX
 
@@ -82,6 +82,7 @@ chmod +x "$fake_bin/npx" "$fake_bin/curl"
   PATH="$fake_bin:$PATH" \
   RUNNER_TEMP="$runner_temp" \
   BENCHMARK_RUN_ID="424242" \
+  BENCHMARK_RUN_ATTEMPT="2" \
   CURL_TRACE="$tmp_dir/curl-trace.log" \
   NPX_TRACE="$tmp_dir/npx-trace.log" \
   NPX_PID_TRACE="$tmp_dir/success-pids.log" \
@@ -99,7 +100,7 @@ test "$pbkdf2_count" -eq 541
 test "$remote_sessions" -eq 2
 grep -q '^expected_requests_per_algorithm=541$' "$runner_temp/auth-benchmark-report.txt"
 grep -q '^expected_total_requests=1082$' "$runner_temp/auth-benchmark-report.txt"
-grep -q '^name = "teamwork-auth-benchmark-424242-pbkdf2-webcrypto"$' "$work_dir/wrangler.toml"
+grep -q '^name = "teamwork-auth-benchmark-424242-2-pbkdf2-webcrypto"$' "$work_dir/wrangler.toml"
 grep -q '^workers_dev = false$' "$work_dir/wrangler.toml"
 grep -q '^preview_urls = false$' "$work_dir/wrangler.toml"
 
@@ -126,6 +127,7 @@ set +e
   PATH="$fake_bin:$PATH" \
   RUNNER_TEMP="$failure_runner_temp" \
   BENCHMARK_RUN_ID="424243" \
+  BENCHMARK_RUN_ATTEMPT="3" \
   CURL_TRACE="$tmp_dir/failure-curl-trace.log" \
   NPX_TRACE="$tmp_dir/failure-npx-trace.log" \
   NPX_PID_TRACE="$tmp_dir/failure-pids.log" \

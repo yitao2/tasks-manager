@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # 只对当前 GitHub Run / 算法进行合成数据远程测量；不得改成公开 URL 或生产数据。
-[[ "${BENCHMARK_RUN_ID:-}" =~ ^[0-9]+$ ]]
+[[ "${BENCHMARK_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]]
+[[ "${BENCHMARK_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]*$ ]]
 : "${RUNNER_TEMP:?GitHub Actions runner temporary directory is required}"
 
 report="$RUNNER_TEMP/auth-benchmark-report.txt"
@@ -21,7 +22,7 @@ cleanup() {
 }
 
 for algorithm in argon2id pbkdf2-webcrypto; do
-  benchmark_name="teamwork-auth-benchmark-$BENCHMARK_RUN_ID-$algorithm"
+  benchmark_name="teamwork-auth-benchmark-$BENCHMARK_RUN_ID-$BENCHMARK_RUN_ATTEMPT-$algorithm"
   cp "$RUNNER_TEMP/auth-benchmark-wrangler.base.toml" wrangler.toml
   BENCHMARK_WORKER_NAME="$benchmark_name" node scripts/apply-benchmark-worker-name.mjs
   echo "$benchmark_name" >> "$RUNNER_TEMP/auth-benchmark-worker-names.txt"
