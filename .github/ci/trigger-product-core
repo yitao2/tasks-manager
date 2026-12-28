@@ -257,3 +257,5 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-28 Product Core: run the new two-connection same-auth_version password-change SQLite concurrency SQL regression; keep Worker D1 HTTP concurrency as a separate pending E2E requirement
 
 2026-12-28 Product Core: final synchronized SHA includes two-connection SQLite same-auth_version concurrency model plus isolated Worker D1 HTTP race test; rerun all Core acceptance
+
+2026-12-28 Product Core: rerun full Core acceptance on the final synchronized SHA after correcting Rustfmt in the isolated D1 password-change concurrency adapter

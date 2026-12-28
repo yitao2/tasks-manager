@@ -91,10 +91,7 @@ impl PasswordChangeCredentialRepository for BarrierPasswordChangeCredentialRepos
     async fn find_password_credential(
         &self,
         user_id: i64,
-    ) -> std::result::Result<
-        Option<PasswordChangeCredential>,
-        PasswordChangeCredentialError,
-    > {
+    ) -> std::result::Result<Option<PasswordChangeCredential>, PasswordChangeCredentialError> {
         if user_id != CONCURRENT_PASSWORD_CHANGE_USER_ID || !(1..=2).contains(&self.slot) {
             return Err(PasswordChangeCredentialError::Unavailable);
         }
