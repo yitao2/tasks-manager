@@ -18,7 +18,8 @@
 每次授权运行会按算法分别把 Worker 名称临时改为 `teamwork-auth-benchmark-<GITHUB_RUN_ID>-<algorithm>`（例如 `...-argon2id`、`...-scrypt`、`...-pbkdf2-webcrypto`）。Cloudflare Analytics 只接受与当前 Run ID 和算法都完全匹配的 scriptName，避免 30 分钟窗口混入前一次运行或其他算法的数据。Wrangler 原始启动日志只保留在临时 Runner 目录，不输出到 workflow log，也不上传 artifact；因为日志可能包含临时远程 URL。
 - `workers_dev=false` 关闭稳定 workers.dev route；`preview_urls=false` 关闭 Version URLs。Version URL 不是隔离 Preview，它会让上传版本使用其已有配置和资源；本流程不得运行 `wrangler versions upload`、`wrangler deploy` 或任何持久化发布命令。
 - `wrangler dev --remote` 自己仍会产生临时远程开发执行环境。GitHub Actions 只通过 `127.0.0.1` 本地代理发请求，不输出或分享任何临时远程 URL；命令结束后停止所有 Wrangler 进程，不把临时 URL 当作可用/受保护的生产入口。
-- 不读取、不打印、不复制任何 Secret 值；只通过环境变量存在性检查确认专用 benchmark token 与 account ID 已配置。Token 不得拥有 D1/KV/R2 权限。
+- **当前 benchmark Worker 没有独立的 `BENCH_TOKEN` 请求级校验。** 这是与早期计划草案不同的实现：本次调用边界依赖 Wrangler 使用专用 Cloudflare API Token 建立 Remote Dev 会话，代理仅绑定 GitHub Runner 的 `127.0.0.1`，且工作流不公开临时远程 URL、workers.dev、Version URL、route 或自定义域名。该 Token 只认证 Wrangler/Cloudflare 控制面，不会自动变成 Worker 请求头。任何未来若需外部浏览器、公共 URL、持久化 Preview/部署或共享路由访问，必须先给 Worker 增加并测试应用层请求认证；当前无请求级 Token 的实现不得复用到公开场景。
+- 不读取、不打印、不复制任何 Secret 值；只通过环境变量存在性检查确认专用 benchmark API token 与 account ID 已配置。该 Token 不得拥有 D1/KV/R2 权限。
 
 验证范围严格限定：
 - 只上传 poc/auth-benchmark 的合成测试代码与固定合成输入。

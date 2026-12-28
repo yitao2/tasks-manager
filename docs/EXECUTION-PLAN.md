@@ -15,6 +15,12 @@
 - **KDF 候选本地正确性：** Product Worker #52211357713 对 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 通过非默认 feature Wasm build、本地 Runtime smoke 与默认路由 404 检查；远程测量另由 Run #52215952173 继续，二者证据不可混为一谈。
 - **当前远程 Run：** [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用 SHA 143549856d273cb7c097f2dcee984f20d3fd6773。最近检查仍在 build-and-test，尚未启动 Remote Dev；Run #52214020335 的失败根因为远程 Job 漏装 rustfmt，已在该 SHA 修复。
 
+## 2026-12-28 KDF Remote Dev 调用面审查
+
+- 已静态核对 `poc/auth-benchmark/src/runtime.rs`、`src/lib.rs`、`wrangler.toml`、`Cargo.toml`、`package.json` 与 `teamwork-poc.yml` 远程 job：Worker 仅按固定 URL path 选取 Argon2id/PBKDF2/scrypt 函数，参数/密码/salt 为源码固定值，不读取 body/query，不访问 D1/KV/R2/DO，不发起普通外部 fetch；当前实际远程工作流仅对 Argon2id 和 PBKDF2-WebCrypto 发 GET。
+- 明确发现旧版 KDF-BENCHMARK-PLAN 中 `BENCH_TOKEN` 请求校验要求与当前实现不符：Worker route 未读取或验证此变量。当前流程的运行边界是 Cloudflare API Token 认证 Wrangler Remote Dev 会话、Runner 内 `127.0.0.1` 本地代理、`workers_dev=false`、`preview_urls=false`、无 bindings、无 URL 分享；这不是 Worker 层请求认证。已同步修正文档，明确该实现禁止复用到公开 URL/共享 Preview/持久化部署；若未来出现这类需求，先实现独立请求级认证并测试。
+- Cloudflare 官方文档确认 `wrangler dev --remote` 会把 Worker 代码上传并在 Cloudflare 临时远程开发环境执行，且远程模式中的 bindings 会连接远端资源；本审查因此不将其描述为本地模拟。当前无 binding 配置并不代表禁止 Worker 代码通过普通网络 API 发起外连，因此继续保持无外部 fetch 的源代码约束。
+
 ## 2026-12-28 Session Cookie 失败清理子项复验
 
 - `crates/task-worker/scripts/session-cookie-failure-smoke.sh` 已复核：只在非默认 `poc-session-tests` feature 下启动 local Wrangler Worker，直接调用生产 `start_and_persist_session()`；分别通过 local D1 trigger 注入 Session INSERT 和 `session.created` audit INSERT 失败。两种情况断言 HTTP 503、无 Session 行、无 Session 创建审计行、Set-Cookie 不含未持久化 Token。

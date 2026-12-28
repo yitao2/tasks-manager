@@ -31,12 +31,12 @@
 
 ## 4. 测量方式
 
-1. 使用现有 poc/auth-benchmark Wrangler remote development，不创建持久化 Worker，不绑定正式 D1，不访问真实用户数据。
-2. 请求必须校验 BENCH_TOKEN；只允许预设算法和参数白名单，拒绝任意迭代次数/内存参数。
-3. 每个参数先 warm-up 5 次，再运行 30 次；记录 p50/p95 wall time、成功/失败、Worker CPU limit 1102 和内存错误。
-4. 以 Cloudflare 实际 Worker 执行结果为准；本地 Node/Wasm wall time 只作预筛选，不能替代 Workers Free CPU 验证。
-5. 目标是 p95 不超过 7 ms，给 10 ms CPU 上限保留至少 30% 余量；任何 1102、内存错误或参数无法稳定复现均判失败。
-6. 端点只用于短期验证，完成后删除临时 Worker 和密钥。
+1. 使用现有 poc/auth-benchmark Wrangler Remote Dev；不创建持久化部署，不绑定 D1/KV/R2 等资源，不访问真实用户数据。Worker 仅按固定路径选择算法，参数、密码和 salt 均为源码固定值；不读取请求体或查询参数。
+2. **当前没有 Worker 层 `BENCH_TOKEN` 请求校验。** 运行边界依赖专用 Cloudflare API Token 建立 Wrangler Remote Dev 控制会话，以及 GitHub Runner 内绑定到 `127.0.0.1` 的本地代理；工作流只从同一 Runner 通过该代理发送固定 GET 请求。该 API Token 用于 Cloudflare 控制面，不是每个 Worker 请求携带的应用层凭据。不得输出/分享临时远程 URL，不得开放 workers.dev、Version URL、自定义域名或 route。若未来改成任何可公开访问的部署/Preview，必须先实现并测试独立请求级认证（包括 BENCH_TOKEN 或等效机制），不得沿用当前无请求级 Token 的实现。
+3. 当前 Remote KDF workflow 的采样方式为：每个算法 1 个 cold sample；之后并发度 1、2、5、10 各执行 30 波，全部请求均要求 HTTP 200 和固定 32-byte 输出。每个算法预期 541 个请求，两个算法合计 1,082 个请求；scrypt 远程运行跳过，因为理论工作内存接近 128 MiB isolate 上限。
+4. 以 Cloudflare 实际 Worker Analytics 为准；记录请求数、错误数、sampleInterval、CPU P50/P95/P99/max、墙钟 P50/P95/P99 和 memoryUsageBytes P999。本地 Node/Wasm wall time 只作预筛选，不能替代 Workers Free CPU/内存验证。
+5. 目标是 CPU P95 不超过 7,000 μs、单次最大 CPU 不超过 10,000 μs、memoryUsageBytes P999 不超过 134,217,728 bytes；Analytics 样本不唯一、不完整或缺字段均判未通过，不用墙钟时间代替 CPU 时间。
+6. 每个算法完成采样后停止其 Wrangler Remote Dev 进程；只记录可由 Runner 进程退出和日志确认的停止证据。不创建需另行删除的持久化 Worker、密钥或 route。
 
 ## 5. 生产安全约束
 
