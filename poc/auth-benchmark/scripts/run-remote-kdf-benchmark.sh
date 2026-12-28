@@ -1,105 +1,85 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-# 只对当前 GitHub Run / 算法进行合成数据远程测量；不得改成公开 URL 或生产数据。
-[[ "${BENCHMARK_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]]
-[[ "${BENCHMARK_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]*$ ]]
-: "${RUNNER_TEMP:?GitHub Actions runner temporary directory is required}"
-
-report="$RUNNER_TEMP/auth-benchmark-report.txt"
-: > "$report"
-echo "remote_algorithms=argon2id,pbkdf2-webcrypto" >> "$report"
-echo "cold_samples_per_algorithm=1" >> "$report"
-echo "warm_waves_per_concurrency=30" >> "$report"
-echo "scrypt_remote_test=skipped_128MiB_theoretical_memory_baseline" >> "$report"
-
-cleanup() {
-  if [[ -n "${wrangler_pid:-}" ]]; then
-    kill -- "-$wrangler_pid" >/dev/null 2>&1 || true
-    wait "$wrangler_pid" >/dev/null 2>&1 || true
-    wrangler_pid=""
-  fi
+[[ "\${BENCHMARK_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]]
+[[ "\${BENCHMARK_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]*$ ]]
+: "\${RUNNER_TEMP:?GitHub Actions runner temporary directory is required}"
+report="$RUNNER_TEMP/auth-benchmark-report.txt"; : > "$report"
+printf '%s\n' 'remote_algorithms=argon2id,pbkdf2-webcrypto' 'cold_samples_per_algorithm=1' 'warm_waves_per_concurrency=30' 'scrypt_remote_test=skipped_128MiB_theoretical_memory_baseline' >> "$report"
+launcher_pid=""; session_pid=""; current_log=""; current_algorithm=""; status_file=""
+sanitize_log() {
+  [[ -f "$current_log" ]] || return 0
+  node scripts/sanitize-wrangler-log.mjs "$current_log" "$RUNNER_TEMP/wrangler-$current_algorithm.sanitized.log"
 }
-
+stop_remote() {
+  local rc=0
+  if [[ -n "$session_pid" ]] && kill -0 "$session_pid" 2>/dev/null; then
+    kill -TERM -- "-$session_pid" 2>/dev/null || true
+    for _ in $(seq 1 20); do kill -0 "$session_pid" 2>/dev/null || break; sleep 0.1; done
+    kill -KILL -- "-$session_pid" 2>/dev/null || true
+  fi
+  if [[ -n "$launcher_pid" ]]; then set +e; wait "$launcher_pid"; rc=$?; set -e; fi
+  [[ -z "$status_file" ]] || printf 'algorithm=%s\nlauncher_wait_exit_code=%s\nsession_pid=%s\nsession_stopped=true\n' "$current_algorithm" "$rc" "\${session_pid:-unknown}" >> "$status_file"
+  launcher_pid=""; session_pid=""
+}
+finish() {
+  local rc=$?; trap - EXIT
+  [[ -z "$launcher_pid" ]] || stop_remote || true
+  if [[ -f "$current_log" ]]; then
+    sanitize_log || true
+    if [[ "$rc" -ne 0 ]]; then echo "Wrangler sanitized diagnostics ($current_algorithm):" >&2; tail -n 80 "$RUNNER_TEMP/wrangler-$current_algorithm.sanitized.log" >&2 || true; fi
+  fi
+  exit "$rc"
+}
+trap finish EXIT
 for algorithm in argon2id pbkdf2-webcrypto; do
-  benchmark_name="teamwork-auth-benchmark-$BENCHMARK_RUN_ID-$BENCHMARK_RUN_ATTEMPT-$algorithm"
+  current_algorithm="$algorithm"
+  name="teamwork-auth-benchmark-$BENCHMARK_RUN_ID-$BENCHMARK_RUN_ATTEMPT-$algorithm"
   cp "$RUNNER_TEMP/auth-benchmark-wrangler.base.toml" wrangler.toml
-  BENCHMARK_WORKER_NAME="$benchmark_name" node scripts/apply-benchmark-worker-name.mjs
-  echo "$benchmark_name" >> "$RUNNER_TEMP/auth-benchmark-worker-names.txt"
-
-  log="$RUNNER_TEMP/wrangler-$algorithm.log"
-  setsid npx wrangler dev --remote --ip 127.0.0.1 --port 8787 >"$log" 2>&1 &
-  wrangler_pid=$!
-  trap cleanup EXIT
-
-  cold_response="$RUNNER_TEMP/response-$algorithm-cold.txt"
+  BENCHMARK_WORKER_NAME="$name" node scripts/apply-benchmark-worker-name.mjs
+  echo "$name" >> "$RUNNER_TEMP/auth-benchmark-worker-names.txt"
+  current_log="$RUNNER_TEMP/wrangler-$algorithm.log"
+  status_file="$RUNNER_TEMP/wrangler-$algorithm.status"; : > "$status_file"
+  pid_file="$RUNNER_TEMP/wrangler-$algorithm.session-pid"; rm -f "$pid_file"
+  # 由 session leader 写出自身 PID；setsid --wait 的 launcher 可 wait 并取得真实退出码。
+  setsid --wait bash -c 'echo "$$" > "$1"; shift; exec "$@"' _ "$pid_file" npx wrangler dev --remote --ip 127.0.0.1 --port 8787 >"$current_log" 2>&1 &
+  launcher_pid=$!
+  attempts="\${REMOTE_READY_ATTEMPTS:-90}"; interval="\${REMOTE_READY_INTERVAL_SECONDS:-2}"
+  [[ "$attempts" =~ ^[1-9][0-9]*$ && "$interval" =~ ^[0-9]+([.][0-9]+)?$ ]]
   ready=false
-  for attempt in $(seq 1 90); do
-    status="$(curl --silent --show-error --connect-timeout 2 --max-time 30 --output "$cold_response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
-    if [[ "$status" == "200" ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$cold_response"; then
-      ready=true
-      echo "algorithm=$algorithm cold_request=success" | tee -a "$report"
-      break
+  for attempt in $(seq 1 "$attempts"); do
+    [[ ! -s "$pid_file" ]] || session_pid="$(cat "$pid_file")"
+    response="$RUNNER_TEMP/response-$algorithm-cold.txt"
+    http="$(curl --silent --show-error --connect-timeout 2 --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
+    if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then ready=true; echo "algorithm=$algorithm cold_request=success" | tee -a "$report"; break; fi
+    if [[ -n "$http" && "$http" != 000 ]]; then echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2; exit 1; fi
+    if [[ -n "$session_pid" ]] && ! kill -0 "$session_pid" 2>/dev/null; then
+      set +e; wait "$launcher_pid"; exit_code=$?; set -e; launcher_pid=""
+      echo "Wrangler Remote Dev 在本地代理就绪前退出；exit_code=$exit_code" >&2
+      sanitize_log; tail -n 80 "$RUNNER_TEMP/wrangler-$algorithm.sanitized.log" >&2 || true
+      echo "algorithm=$algorithm startup_exit_code=$exit_code startup=failed" >> "$status_file"; exit 1
     fi
-    if [[ -n "$status" && "$status" != "000" ]]; then
-      echo "Remote Dev 已响应，但冷请求状态码或响应体不正确。"
-      exit 1
-    fi
-    if ! kill -0 "$wrangler_pid" >/dev/null 2>&1; then
-      echo "Wrangler Remote Dev 在本地代理就绪前退出；原始诊断日志仅保留在 runner 临时目录。"
-      exit 1
-    fi
-    sleep 2
+    sleep "$interval"
   done
-  test "$ready" = true || {
-    echo "Remote Dev 未在 180 秒内就绪；原始诊断日志仅保留在 runner 临时目录。"
-    exit 1
-  }
-
+  if [[ "$ready" != true ]]; then echo "Remote Dev 启动超时；attempts=$attempts interval_seconds=$interval" >&2; echo "algorithm=$algorithm startup=timeout attempts=$attempts" >> "$status_file"; exit 1; fi
   for concurrency in 1 2 5 10; do
     echo "algorithm=$algorithm concurrency=$concurrency waves=30" | tee -a "$report"
     for repetition in $(seq 1 30); do
-      pids=()
-      result_files=()
+      pids=(); result_files=()
       for index in $(seq 1 "$concurrency"); do
-        response="$RUNNER_TEMP/response-$algorithm-$concurrency-$repetition-$index.txt"
-        result="$RUNNER_TEMP/result-$algorithm-$concurrency-$repetition-$index.txt"
+        response="$RUNNER_TEMP/response-$algorithm-$concurrency-$repetition-$index.txt"; result="$RUNNER_TEMP/result-$algorithm-$concurrency-$repetition-$index.txt"
         (
-          status="$(curl --silent --show-error --connect-timeout 3 --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
-          if [[ "$status" == "200" ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then
-            echo "ok status=$status" > "$result"
-          else
-            echo "fail status=${status:-000}" > "$result"
-            exit 1
-          fi
+          http="$(curl --silent --show-error --connect-timeout 3 --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
+          if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then echo "ok status=$http" > "$result"; else echo "fail status=\${http:-000}" > "$result"; exit 1; fi
         ) &
-        pids+=("$!")
-        result_files+=("$result")
+        pids+=("$!"); result_files+=("$result")
       done
-
-      batch_failed=0
-      for pid in "${pids[@]}"; do
-        if ! wait "$pid"; then batch_failed=1; fi
-      done
-      for result in "${result_files[@]}"; do
-        if [[ -f "$result" ]]; then
-          echo "algorithm=$algorithm concurrency=$concurrency wave=$repetition $(cat "$result")" >> "$report"
-        else
-          echo "algorithm=$algorithm concurrency=$concurrency wave=$repetition fail missing_result" >> "$report"
-          batch_failed=1
-        fi
-      done
-      if [[ "$batch_failed" -ne 0 ]]; then
-        echo "至少一个合成 KDF 请求失败；当前算法的 benchmark 失败。"
-        exit 1
-      fi
+      failed=0
+      for pid in "\${pids[@]}"; do wait "$pid" || failed=1; done
+      for result in "\${result_files[@]}"; do [[ -f "$result" ]] && cat "$result" >> "$report" || failed=1; done
+      [[ "$failed" -eq 0 ]] || { echo "KDF 合成请求失败，benchmark fail closed。" >&2; exit 1; }
     done
   done
-
-  cleanup
-  trap - EXIT
+  stop_remote; sanitize_log
   echo "algorithm=$algorithm remote_session_stopped=true" | tee -a "$report"
 done
-
-echo "expected_requests_per_algorithm=541" >> "$report"
-echo "expected_total_requests=1082" >> "$report"
+printf '%s\n' 'expected_requests_per_algorithm=541' 'expected_total_requests=1082' >> "$report"

@@ -703,6 +703,7 @@ jobs:
           bash -n scripts/run-remote-kdf-benchmark.sh
           node --check scripts/preflight-cloudflare-analytics.mjs
           bash scripts/test-remote-kdf-benchmark.sh
+          node --check scripts/sanitize-wrangler-log.mjs
           npm run build
 
       - name: Validate remote benchmark shell syntax
@@ -770,4 +771,6 @@ jobs:
           path: |
             ${{ runner.temp }}/auth-benchmark-report.txt
             ${{ runner.temp }}/cloudflare-analytics-*.json
+            ${{ runner.temp }}/wrangler-*.sanitized.log
+            ${{ runner.temp }}/wrangler-*.status
           if-no-files-found: ignore
