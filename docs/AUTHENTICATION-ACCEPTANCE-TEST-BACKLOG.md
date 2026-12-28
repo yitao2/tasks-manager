@@ -87,11 +87,11 @@
 **Worker PBKDF2 候选适配器（未启用、未选型）**
 
 - [x] `WorkerPbkdf2Candidate` 固定版本哈希解析与十六进制 codec：拒绝错误算法/版本/迭代次数、salt/digest 长度、大小写/非法十六进制及尾随字段；3 项 Worker 原生单测已通过 Product Worker #51952667299。此项仅证明编码解析，不证明 PBKDF2 派生正确性或生产算法已获批准。
-- [ ] 候选密码哈希生成与完整验证闭环：仍需验证 16-byte CSPRNG salt、同密码不同 salt、正确/错误密码验证、存储格式端到端读写及生产 PasswordVerifier 集成；独立参考向量的 Worker Runtime 派生结果已单独通过。
+- [x] 候选密码哈希生成与完整验证闭环（隔离 Worker Runtime）：Product Worker #809 实际启动仅启用非默认 `poc-kdf-tests` feature 的本地 Wrangler Worker，验证 16-byte CSPRNG salt、同密码不同 salt、正确/错误密码、固定版本化哈希格式和存储往返。证据：[Product Worker #809](https://github.com/yitao2/tasks-manager/actions/runs/52226599245)，SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6`，`kdf-candidate-smoke.sh` 输出 `Production PBKDF2 candidate Worker Runtime round-trip smoke passed.` 仅关闭候选适配器本地正确性；生产 PasswordVerifier 正式路由集成仍受远程资源测量和算法审批门禁约束。
 - [x] Workers Web Crypto PBKDF2-HMAC-SHA256 固定参考向量：本地 Wrangler Worker Runtime 输出与独立 Node Web Crypto 参考向量逐字节一致；Auth Benchmark #51969081825 对 SHA `f25d47c09f438da62d144bd6c04fa2279c5c4fa1` success。仅关闭固定向量正确性子项，不代表生产算法/参数获批。
-- [ ] 同密码不同 salt 得到不同哈希；同一 hash 正确密码验证成功、错误密码失败；覆盖候选存储格式完整 round-trip。
+- [x] 同密码不同 salt 得到不同哈希；同一 hash 正确密码验证成功、错误密码失败；覆盖候选存储格式完整 round-trip。Product Worker #809 的隔离 Worker Runtime 端到端 smoke 全部通过；不代表候选已注入正式认证路由。
 - [ ] 常量时间比较、未知账号 dummy KDF、损坏存储哈希路径、空密码 dummy 输入及 KDF runtime failure 的错误分类。
-- [ ] CSPRNG：salt 与初始密码使用 Workers `crypto.getRandomValues`；初始密码熵、长度、随机性检查；明文不进入 D1、日志或审计。
+- [x] CSPRNG 候选路径：适配器使用 Workers `crypto.getRandomValues` 生成 16-byte salt 与 24-byte 初始随机字节；隔离 Worker Runtime 验证 salt 随机化、初始凭据 48 位小写十六进制长度及哈希往返。证据：Product Worker #809。此处验证的是 API 使用与格式/往返，不是统计熵证明；明文不入 D1/日志/审计仍按下方正式认证和数据路径专项单独验收。
 - [x] Worker Wasm target 下 `js-sys` / Web Crypto ImportKey / deriveBits 的本地 Wrangler Runtime 固定向量兼容性；Auth Benchmark #51969081825 已通过。该测试只证明运行时调用和输出正确，不得把墙钟时间冒充 CPU time。
 - [ ] Workers Free 真实 CPU/内存/并发资源测量与算法参数审批；仍需单次授权。
 - [ ] 只有获得明确授权后才执行 Workers Free 远程 benchmark；记录平台 CPU time、峰值内存、冷/热请求、1/2/5/10 并发、P95、失败率和 1102 事件。真实指标达到安全余量并经算法批准之前，不得把候选注入 API。
