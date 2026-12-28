@@ -222,13 +222,22 @@ try {
     assert.ok(targetUser, "账号目录搜索结果必须包含精确用户名 smoke-member");
     assert.equal(Number.isSafeInteger(targetUser.id) && targetUser.id > 0, true,
       "管理员账号目录必须返回有效的目标用户 ID");
-    const row = page.locator("#global-user-directory-list tr")
-      .filter({ hasText: new RegExp(`\\b${targetUser.id}\\b`) })
-      .filter({ hasText: targetUser.username })
-      .first();
-    await row.waitFor({ state: "visible" });
+    const rows = page.locator("#global-user-directory-list tbody tr");
+    await page.waitForFunction((username) =>
+      Array.from(document.querySelectorAll("#global-user-directory-list tbody tr"))
+        .some((candidate) => candidate.cells[1]?.textContent?.trim() === username),
+    targetUser.username);
+    const matchingRowIndexes = await rows.evaluateAll((items, username) =>
+      items.flatMap((candidate, index) =>
+        candidate.cells[1]?.textContent?.trim() === username ? [index] : []
+      ),
+    targetUser.username);
+    assert.equal(matchingRowIndexes.length, 1,
+      "管理员账号目录 UI 必须且只能渲染一个精确用户名匹配行");
+    const row = rows.nth(matchingRowIndexes[0]);
     const rowCells = row.locator("td");
-    assert.equal(await rowCells.nth(0).innerText(), String(targetUser.id));
+    assert.equal(await rowCells.nth(0).innerText(), String(targetUser.id),
+      "账号目录 UI 行 ID 必须与搜索 API 返回的目标账号 ID 一致");
     assert.equal(await rowCells.nth(1).innerText(), targetUser.username);
     const resetButton = row.getByRole("button", { name: "重置密码", exact: true });
     await resetButton.waitFor({ state: "visible" });
