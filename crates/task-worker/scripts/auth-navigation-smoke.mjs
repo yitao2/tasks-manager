@@ -177,13 +177,18 @@ try {
     assert.equal(JSON.stringify(body).includes(newPassword), false);
     const cookies = await context.cookies(baseUrl.href);
     assert.ok(cookies.some((cookie) => cookie.name === "__Host-session" && cookie.value === pendingToken));
-    const sessionResponse = await page.request.get(new URL("/api/auth/session", baseUrl).href, {
-      headers: { cookie: "__Host-session=" + pendingToken },
+    const session = await page.evaluate(async () => {
+      const response = await fetch("/api/auth/session", {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { accept: "application/json" },
+      });
+      return { status: response.status, body: await response.json() };
     });
-    assert.equal(sessionResponse.status(), 200);
-    const session = await sessionResponse.json();
-    assert.equal(session.body?.user?.status, undefined);
-    assert.equal(session.next_action, "change_password");
+    assert.equal(session.status, 200);
+    assert.equal(session.body.ok, true);
+    assert.equal(session.body.user.status, "pending");
+    assert.equal(session.body.next_action, "change_password");
     await context.close();
   }
 
