@@ -2,7 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-详细阶段、并行关系和退出条件以 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md) 为准。当前 main HEAD 为 058be8bb4cdcc4026719194091e6e403414f23dd。Worker #829 在 SHA 295fe2d 的 Step 10 因正式构建未使用 SendWrapper import 触发 Clippy -D warnings 失败；058be8b 已限定为 poc-kdf-tests feature 条件导入。Core #623 对旧 SHA 295fe2d 完整成功；不能代替当前 HEAD 双轨验收。下一批把六份文档状态和两个 trigger marker 合并为一个提交，在同一 SHA 并行运行 Worker/Core。A/B/C/D 本地工作线继续并行；KDF/生产动作保持独立授权门禁。
+当前执行路线见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。main HEAD 为 `b657f92b9e74214ded7dec92c0de38f8029c8046`。Worker #830 对 SHA `9e49b08` 前 31 项成功，Step 32 管理员重置浏览器 smoke 因宽泛用户名筛选命中前缀相似账号并等待错误固定 ID（预期 910000002，实际 API 路径 930000009）失败；API 本身返回预期 KDF 503。提交 `b657f92` 已从目录响应精确匹配用户名，并动态使用该账号 ID。Core #624 对旧 SHA success；最新 SHA 必须同 SHA 双轨复验。后续 Worker Batch/KDF/组织/统计/migration 步骤在 #830 未执行。A/B/C/D 本地工作线并行，KDF/生产动作分别授权。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

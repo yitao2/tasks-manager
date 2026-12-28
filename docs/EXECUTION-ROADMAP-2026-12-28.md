@@ -17,13 +17,14 @@
 
 ## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 当前 main HEAD：058be8bb4cdcc4026719194091e6e403414f23dd。
-- Product Core #623 [Run 52254101640](https://github.com/yitao2/tasks-manager/actions/runs/52254101640) 对 SHA 295fe2d8096d6baa7cc1de868326dc535ecea8db 终态 success：Rustfmt、Workspace tests、Clippy、Rust audit、任务 D1 事务、统计容量基准、Identity/Session schema、组织/RBAC/Audit migrations 全部通过；cargo-audit 安装步骤因缓存命中 skipped，但审计主体实际执行并通过。
-- Product Worker #829 [Run 52254101648](https://github.com/yitao2/tasks-manager/actions/runs/52254101648) 对同一 SHA 295fe2d 失败于 Step 10 Run formal Worker Wasm Clippy。Step 5 Rustfmt 和正式/隔离 Wasm build（步骤 6–9）均通过。原始日志定位唯一错误为 auth_kdf_pbkdf2_candidate.rs:12 无条件导入 SendWrapper，正式构建未使用且 -D warnings 将其视为错误；Worker native tests 与后续步骤 11–53 因此 skipped。
-- 修复提交 058be8bb4cdcc4026719194091e6e403414f23dd 将 SendWrapper 改为 #[cfg(feature = poc-kdf-tests)] 条件导入，正式构建仍只导入 SendFuture；未添加 lint allow，也未改变 KDF 参数或运行路径。
-- 下一轮必须在当前 main 的单一准确 SHA 上并行运行 Worker/Core。Worker 需完整执行 Clippy、native tests、依赖审计、KDF fault-injection harness、npm audit、Age/Wrangler 备份恢复、管理员重置 Chromium、Session/改密 Batch rollback、KDF candidate Runtime、组织/账号/统计 SQL、fresh migrations/ledger。
-- #827 的管理员 Session fixture 失败由 3b6bd1c 修复；#828 Rustfmt 差异由 c52318b 修复；#829 的 Clippy unused import 由 058be8b 修复。三者均已精确定位，最新 Worker 仍需复验完整闭环。
-- M5 22 项本地/隔离人工旅程仍未开始；3 项真实员工/真实匿名业务样本/生产灾备分别授权。自动化通过不等于人工验收。
+- 当前 main HEAD：`b657f92b9e74214ded7dec92c0de38f8029c8046`。此 SHA 修正管理员重置浏览器 smoke：从账号目录 API 的 `users` 精确匹配 `username === "smoke-member"`，再用记录的 `id` 定位表格行、构造 reset API path 和校验响应，不再依赖宽泛用户名包含式筛选或固定 ID。
+- Product Core #624 [Run 52254938507](https://github.com/yitao2/tasks-manager/actions/runs/52254938507) 对 SHA `9e49b08b37c00e12b2720fc053646a07a106195d` 终态 success：Rustfmt、Workspace tests、Clippy、Rust audit、任务 D1 transaction、analytics scaling、Identity/Session schema、组织/RBAC/Audit migrations 均成功；cargo-audit 安装命中缓存跳过，但审计本身执行并通过。
+- Product Worker #830 [Run 52254938718](https://github.com/yitao2/tasks-manager/actions/runs/52254938718) 对 SHA `9e49b08` 终态 failure。前 31 项成功，包括 Rustfmt、正式/隔离 Wasm build、formal Clippy、native tests、Rust/npm audit、KDF benchmark harness/Analytics validator、Chromium 安装、Age 加密、真实 Wrangler 本地 D1 备份恢复、Topcoat Worker build 和本地 restore。
+- #830 Step 32 SSR/Chromium smoke 失败于 `auth-navigation-smoke.mjs:232` 的 `page.waitForResponse` 超时。原始 Wrangler 日志显示实际管理员重置 POST 路径为 `/api/admin/users/930000009/reset-password`，并已返回预期的 `503 password_kdf_unavailable`；旧脚本却等待固定路径 `/api/admin/users/910000002/reset-password`。
+- 根因是 UI 的包含式文本筛选 `hasText: "smoke-member"` 混入前缀相似的合成账号（如 `smoke-membership...`），随后脚本仍假设固定 ID。提交 `b657f92b9e74214ded7dec92c0de38f8029c8046` 从 `directoryBody.users` 精确按 username 匹配，并以返回的 `targetUser.id` 定位 DOM 行、构造请求路径和校验响应；未修改产品权限/API 逻辑。
+- #830 Step 33–53 因 Step 32 failure 未执行，包括 Session Cookie Batch、改密 D1 Batch rollback、KDF Web Crypto/CSPRNG 故障注入 Worker Runtime、账号/组织/统计 SQL、fresh migrations 和 ledger；这些必须在修复后的完整 Worker run 中真实执行。
+- #827 管理员 Session fixture 问题由 `3b6bd1c` 修复；#828 Rustfmt 由 `c52318b` 修复；#829 Clippy feature import 由 `058be8b` 修复；#830 账号目录目标选择问题由 `b657f92` 修复，等待最新 SHA 双轨复验。
+- M5 22 项本地/隔离人工旅程仍未开始；3 项真实员工、真实匿名业务样本双人复算、生产灾备分别受独立授权门禁限制。自动化通过不得记作人工 UAT。
 
 ## 3. 并行工作包
 

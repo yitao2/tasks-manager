@@ -4,18 +4,19 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件 |
 |---|---|---|---|
-| BLK-CI-WORKER-827 | 已修复，待当前 SHA 复验 | #827 Step 32 管理员页面导航失败，复用了先前已登出的 smoke-admin.token；3b6bd1c 改用独立 browser_admin_token | 最新 Worker 完整浏览器/后续检查通过 |
-| BLK-CI-WORKER-828 | 已修复，待当前 SHA 复验 | #828 Step 5 Rustfmt 差异；c52318b 按原始 diff 修复两个 KDF 源文件格式 | 最新 Worker Rustfmt、build、Clippy 和后续步骤通过 |
-| BLK-CI-WORKER-829 | 已修复，待当前 SHA 复验 | #829 Step 10 正式 Worker Clippy 将 SendWrapper 无条件导入判定为 unused；步骤 11–53 skipped；058be8b 改为 poc-kdf-tests 条件导入 | 最新 Worker Clippy/native tests/Runtime/D1/组织/统计/migrations 全部通过 |
-| BLK-CI-CORE-623 | 已通过旧 SHA，当前 SHA 待复验 | Core #623 Run 52254101640 对 295fe2d success；当前 main 已前进到 058be8b | 当前 SHA 的 Product Core success |
-| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Wrangler Remote Dev 启动前失败，无 Cloudflare 请求/Analytics；旧 SHA 授权不可复用 | 本地 CI 全绿后，用户对精确 SHA 单次授权并完成 CPU/memory P999/并发/P95/失败率/1102 与安全评审 |
-| BLK-M5-22 | 待人工执行 | 22 项本地/隔离人工旅程无实际操作记录 | 操作者逐项记录角色、环境、SHA、操作、结果和证据 |
-| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 容量、迁移、快照/回滚未授权 | 对目标与具体操作单独授权 |
-| BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、远程恢复与 RPO/RTO 未演练 | 定义目标后单独授权 |
-| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署与入口开放未授权 | 对精确 SHA 的部署/入口分别授权 |
-| BLK-PILOT | 独立授权阻塞 | KDF、生产认证、部署、入口、灾备门禁未通过 | 所有前置门禁通过后再单独批准试用范围 |
+| BLK-CI-WORKER-827 | 已修复，待复验 | #827 Step 32 复用了已登出的管理员 Token；`3b6bd1c` 改用独立 browser_admin_token | 最新 Worker 完整通过管理员浏览器及后续检查 |
+| BLK-CI-WORKER-828 | 已修复，待复验 | #828 Step 5 Rustfmt 差异；`c52318b` 修正 KDF 源文件格式 | 最新 Worker 完整通过 |
+| BLK-CI-WORKER-829 | 已修复，待复验 | #829 Step 10 Clippy unused SendWrapper；`058be8b` 将导入限定到 poc-kdf-tests feature | 最新 Worker 完整通过 Clippy/native tests/Runtime/D1/组织/统计/migrations |
+| BLK-CI-WORKER-830 | 已修复，待复验 | #830 Run 52254938718 对 `9e49b08` Step 32 因宽泛 `smoke-member` 匹配混入 `smoke-membership...`、固定 ID 错误而超时；真实 API 已返回 KDF 503。提交 `b657f92` 已从目录 JSON 精确匹配 username 并动态使用 ID | 最新 Worker 完整运行 Step 32–53，Core 同 SHA success |
+| BLK-CI-CORE-624 | 已通过旧 SHA，当前 SHA 待复验 | Core #624 Run 52254938507 对 `9e49b08` success；当前 main 已前进 | 当前 SHA Product Core success |
+| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Wrangler Remote Dev 启动前失败，无 Cloudflare 请求/Analytics；旧 SHA 授权不可复用 | 本地 CI 全绿后用户对精确 SHA 单次授权，完成资源测量和安全评审 |
+| BLK-M5-22 | 待人工执行 | 22 项隔离人工旅程无实际操作记录 | 操作者逐项记录角色、环境、SHA、步骤、预期/实际和证据 |
+| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 容量、迁移、快照/回滚未授权 | 对具体目标和操作单独授权 |
+| BLK-PROD-DR | 独立授权阻塞 | 生产备份、Time Travel、远程恢复和 RPO/RTO 未演练 | 定义目标并单独授权 |
+| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式部署及访问入口未授权 | 对精确 SHA 的部署与入口分别授权 |
+| BLK-PILOT | 独立授权阻塞 | KDF/生产认证、部署、入口、灾备门禁未通过 | 所有前置门禁通过后再批准试用 |
 
-所有失败均已定位到具体测试或 lint 根因，但失败 run 之后 skipped 的步骤不能算通过。A/B/C/D 本地工作继续并行；当前 SHA 需完整双轨验收。冻结 BLK-016、BLK-035 方案 A、BLK-037 方案 B 不重新打开。
+失败后 skipped 的检查不计通过。A/B/C/D 本地工作继续并行；冻结 BLK-016、BLK-035 方案 A、BLK-037 方案 B 不重新打开。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

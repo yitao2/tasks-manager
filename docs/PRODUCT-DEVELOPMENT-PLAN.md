@@ -2,10 +2,10 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前权威路线及并行工作分配见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。A（认证非 KDF）、B（组织/RBAC）、C（统计/数据）、D（M5/交付资料）并行推进；KDF 远程实测和生产发布动作按依赖与单独授权串行。
-- 当前 main HEAD：058be8bb4cdcc4026719194091e6e403414f23dd。Worker #829 对前一 SHA 295fe2d 的唯一失败是正式 Worker Clippy 将 feature-only 的 SendWrapper 无条件导入判定为 unused；提交 058be8b 已将其改为 poc-kdf-tests 条件导入。
-- Core #623 对 SHA 295fe2d 全部检查通过；cargo-audit 安装步骤因缓存跳过但审计本身成功。由于 SHA 早于 058be8b，仍需对当前 HEAD 补一次 Core/Worker 同 SHA 复验。
-- 真实认证成功旅程继续受 WorkerKdfGate fail closed 约束；22 项本地/隔离人工 M5 尚未执行。远程 KDF、远程 D1、生产灾备、正式部署/访问入口和真实员工试用各自需要独立授权。
+- 当前详细执行路线和 A/B/C/D 并行关系见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。
+- 当前 main HEAD：`b657f92b9e74214ded7dec92c0de38f8029c8046`。Worker #830 对旧 SHA `9e49b08` 前 31 项实际检查成功，Step 32 管理员重置 Chromium 用例因测试筛选错误账号 ID 失败；原始 Wrangler 日志确认真实 API 已返回预期的 KDF 503。提交 `b657f92` 已改为从目录 API 精确匹配 `smoke-member` 并动态使用其 ID。
+- Core #624 对前一 SHA `9e49b08` 全部检查通过；当前 SHA `b657f92` 仍需和 Worker 同 SHA 复验。Worker #830 Step 33–53 被跳过，不能标记通过。
+- `WorkerKdfGate` 继续 fail closed；22 项本地/隔离人工 M5 尚未执行。Remote KDF、远程 D1、生产灾备、正式部署/访问入口和真实员工试用均需分别授权。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 
