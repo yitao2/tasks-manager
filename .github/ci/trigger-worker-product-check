@@ -60,3 +60,4 @@ Rustfmt correction for D1 delegation repository and final audit-trigger transact
 2026-12-28 重跑 KDF SendFuture 格式修正后的 Product Worker
 docs-only-2026-12-28-kdf-and-parallel-review-5432cc09e3bdac0fe3b393886acbb96e420b0e4b
 kdf-worker-name-helper-ci-2026-12-28-46ce02f115ab1c2fea509612a0e7781ff6ffc173
+kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd669603ecef56e818
