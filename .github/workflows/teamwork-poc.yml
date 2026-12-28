@@ -710,7 +710,7 @@ jobs:
           echo "scrypt_remote_test=skipped_128MiB_theoretical_memory_baseline" >> "$report"
 
           cleanup() {
-            if [[ -n "\${wrangler_pid:-}" ]]; then
+            if [[ -n "${wrangler_pid:-}" ]]; then
               kill -- "-$wrangler_pid" >/dev/null 2>&1 || true
               wait "$wrangler_pid" >/dev/null 2>&1 || true
               wrangler_pid=""
@@ -718,18 +718,18 @@ jobs:
           }
 
           for algorithm in argon2id pbkdf2-webcrypto; do
-            benchmark_name="teamwork-auth-benchmark-\${BENCHMARK_RUN_ID}-\${algorithm}"
+            benchmark_name="teamwork-auth-benchmark-${BENCHMARK_RUN_ID}-${algorithm}"
             cp "$RUNNER_TEMP/auth-benchmark-wrangler.base.toml" wrangler.toml
-            sed -i -E "s/^name[[:space:]]*=[[:space:]]*\\"teamwork-auth-benchmark\\"[[:space:]]*$/name = \\"\${benchmark_name}\\"/" wrangler.toml
-            grep -Fqx "name = \\"\${benchmark_name}\\"" wrangler.toml
+            sed -i -E "s/^name[[:space:]]*=[[:space:]]*\\"teamwork-auth-benchmark\\"[[:space:]]*$/name = \\"${benchmark_name}\\"/" wrangler.toml
+            grep -Fqx "name = \\"${benchmark_name}\\"" wrangler.toml
             echo "$benchmark_name" >> "$RUNNER_TEMP/auth-benchmark-worker-names.txt"
 
-            log="$RUNNER_TEMP/wrangler-\${algorithm}.log"
+            log="$RUNNER_TEMP/wrangler-${algorithm}.log"
             setsid npx wrangler dev --remote --ip 127.0.0.1 --port 8787 >"$log" 2>&1 &
             wrangler_pid=$!
             trap cleanup EXIT
 
-            cold_response="$RUNNER_TEMP/response-\${algorithm}-cold.txt"
+            cold_response="$RUNNER_TEMP/response-${algorithm}-cold.txt"
             ready=false
             for attempt in $(seq 1 90); do
               status="$(curl --silent --show-error --connect-timeout 2 --max-time 30 --output "$cold_response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
@@ -759,14 +759,14 @@ jobs:
                 pids=()
                 result_files=()
                 for index in $(seq 1 "$concurrency"); do
-                  response="$RUNNER_TEMP/response-\${algorithm}-\${concurrency}-\${repetition}-\${index}.txt"
-                  result="$RUNNER_TEMP/result-\${algorithm}-\${concurrency}-\${repetition}-\${index}.txt"
+                  response="$RUNNER_TEMP/response-${algorithm}-${concurrency}-${repetition}-${index}.txt"
+                  result="$RUNNER_TEMP/result-${algorithm}-${concurrency}-${repetition}-${index}.txt"
                   (
                     status="$(curl --silent --show-error --connect-timeout 3 --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
                     if [[ "$status" == "200" ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then
                       echo "ok status=$status" > "$result"
                     else
-                      echo "fail status=\${status:-000}" > "$result"
+                      echo "fail status=${status:-000}" > "$result"
                       exit 1
                     fi
                   ) &
@@ -775,10 +775,10 @@ jobs:
                 done
 
                 batch_failed=0
-                for pid in "\${pids[@]}"; do
+                for pid in "${pids[@]}"; do
                   if ! wait "$pid"; then batch_failed=1; fi
                 done
-                for result in "\${result_files[@]}"; do
+                for result in "${result_files[@]}"; do
                   if [[ -f "$result" ]]; then
                     echo "algorithm=$algorithm concurrency=$concurrency wave=$repetition $(cat "$result")" >> "$report"
                   else
@@ -814,8 +814,8 @@ jobs:
           end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
           for algorithm in argon2id pbkdf2-webcrypto; do
-            script_name="teamwork-auth-benchmark-\${BENCHMARK_RUN_ID}-\${algorithm}"
-            analytics="$RUNNER_TEMP/cloudflare-analytics-\${algorithm}.json"
+            script_name="teamwork-auth-benchmark-${BENCHMARK_RUN_ID}-${algorithm}"
+            analytics="$RUNNER_TEMP/cloudflare-analytics-${algorithm}.json"
             found=false
 
             for attempt in $(seq 1 8); do
