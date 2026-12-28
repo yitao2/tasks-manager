@@ -96,3 +96,8 @@
 - Analytics 精确匹配 Preview Worker 名称，要求唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1、CPU P95/max CPU/isolate memory。Argon2id 还要求非零 Wasm memory 峰值。
 - 任何 CPU P95 > 7 ms、max CPU > 10 ms、memory > 128 MiB、指标缺失或抽样都判定为失败/未测量，不降低参数。
 - 不升级付费计划。若 Free 无法满足候选安全基线，保持 WorkerKdfGate fail closed，再评估免费身份提供方或暂停自建密码登录。候选测试成功也不自动等于生产算法获批。
+
+## 2026-12-28 Analytics 内存指标定义修订
+
+- 使用 Cloudflare Workers GraphQL `workersInvocationsAdaptive.quantiles.memoryUsageBytesP999` 作为 isolate 内存尾部分位指标；Cloudflare 文档指出 128 MB isolate 内存包括 JavaScript heap 和 WebAssembly allocations。
+- 不再依赖单独 Wasm memory analytics 字段。指标缺失即未测量/失败关闭；P999 不超过 128 MiB 也不代表生产部署获批。
