@@ -29,8 +29,9 @@ web-time = "1"
 
 [features]
 default = []
-# 仅供隔离测试使用；生产构建不得启用此功能。
+# 仅供隔离测试使用；这些 feature 不得进入生产构建。
 poc-session-tests = []
+poc-kdf-tests = []
 
 [workspace]
 resolver = "2"

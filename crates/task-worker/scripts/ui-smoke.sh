@@ -545,6 +545,14 @@ if [[ "$default_session_test_status" != "404" ]]; then
   exit 1
 fi
 
+default_kdf_test_status="$(curl --silent --output "$state_dir/default-kdf-test-route.json" --write-out "%{http_code}" \
+  "$base_url/__test/kdf-candidate")"
+if [[ "$default_kdf_test_status" != "404" ]]; then
+  echo "The default Worker build must not expose the poc-kdf-tests route; received $default_kdf_test_status." >&2
+  cat "$state_dir/default-kdf-test-route.json" >&2
+  exit 1
+fi
+
 # Bootstrap HMAC、Origin/CSRF 与登录限流 HTTP 端到端回归。所有身份和 Secret 都是本次运行生成的合成值。
 node "$(dirname "$0")/auth-http-security-smoke.mjs" "$base_url" "$auth_smoke_secrets_file" \
   "$state_dir/smoke-admin.token" "$state_dir/smoke-member.token"

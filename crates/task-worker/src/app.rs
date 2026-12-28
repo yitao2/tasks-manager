@@ -83,6 +83,11 @@ pub mod user_directory_api;
 #[path = "session_test_api.rs"]
 pub mod session_test_api;
 
+/// 仅在隔离 Worker 构建中编译的密码 KDF 候选端到端验收 API。
+#[cfg(feature = "poc-kdf-tests")]
+#[path = "kdf_test_api.rs"]
+pub mod kdf_test_api;
+
 use crate::{
     authorization_repository::D1AuthorizationRepository,
     delegation_repository::D1DelegationRepository,
