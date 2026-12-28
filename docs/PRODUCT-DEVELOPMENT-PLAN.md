@@ -19,6 +19,15 @@
 
 ## 当前执行状态（2026-12-28 最新校准，优先于下方历史记录）
 
+
+## 2026-12-28 KDF Analytics 严格类型与 Remote Dev 失败清理回归（待 CI）
+
+- **代码提交：** `0fd662a76c5f941aaf94773d325e060bee784401`。Analytics 校验器现在拒绝数字字符串、布尔值、负值、非整数计数、非有限数、非数组 GraphQL errors，并要求固定算法与 Run ID Worker 命名后缀一致。
+- **新增失败路径测试：** `test-validate-cloudflare-analytics.mjs` 扩展类型与命名负向用例；`test-remote-kdf-benchmark.sh` 增加 HTTP 503 stub 注入，验证 fail-closed 并确认成功/失败时本地 Wrangler 进程组都被回收。stub 全程不连接 Cloudflare。
+- **旧基线边界：** Product Worker #802（54 个成功步骤、1 个 cargo-audit 安装步骤 skipped、0 failure）与 Auth Benchmark POC #224（18/18）只验收代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6`，不覆盖本次 `0fd662a` 的新改动。
+- **本次验收：** Auth Benchmark POC #225 已由该代码提交触发；Product Worker 会由本次同步文档与 CI trigger marker 的下一次提交触发。两者均须在各自精确 checkout SHA 上成功后才能关闭待测项。
+- **授权边界：** 仅本地校验和 stub 进程清理测试。没有运行 Wrangler Remote Dev、没有 Cloudflare 请求或 Analytics；生产 `WorkerKdfGate` 继续 fail closed。后续远程测试必须对最终准确 main SHA 重新取得单次授权。
+
 - **KDF Remote Dev 资源收尾边界：** Wrangler 4.142.0 源码可确认本地 teardown 会关闭 runtime / tail / proxy，但没有在对应 teardown 方法中显式调用 Preview 删除 API；远程 Run 结束后需按精确 Run ID 在 Workers & Pages 核查临时命名资源。详见 KDF Runbook。不能仅凭本地 PID 退出宣称云端资源已删除。
 
 ## 2026-12-28 KDF 远程基准与并行 CI 最新状态（KDF 代码验收 SHA 5319d86e9461）

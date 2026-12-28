@@ -5,13 +5,22 @@
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
-## 2026-12-28 KDF 远程基准与并行 CI 最新状态（main 5319d86e9461）
+## 2026-12-28 KDF 远程基准代码基线（5319d86e9461；后续新回归见下节）
 
 - Remote KDF Run #126（[52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173)）已终态失败：本地 build-and-test 与 benchmark Worker 构建成功，但远程脚本在 Bash 解析阶段失败；Wrangler Remote Dev 未启动，没有 Cloudflare KDF 请求或 Analytics 数据，deploy-phase0 已 skipped。
 - 在 #126 之后，main 已将 Worker 名称替换逻辑提取为独立 Node 模块、将远程调用矩阵提取为 Bash 脚本，并增加 stub npx/curl 的 1,082 请求本地模拟，以及独立 Cloudflare Analytics 指标校验器和负向单测。以上模拟不连接 Cloudflare，不能作为远程性能证据。
 - **KDF/benchmark 代码验收 SHA：** `5319d86e9461dee8a900e37abad05a8413bc65d6`；Product Worker #802（54/54）与 Auth Benchmark POC #224（18/18）均完整 success，main 后续仅有文档校准提交。
 - Run #126 的 `confirm_remote_test=true` 仅对应旧 checkout SHA `143549856d273cb7c097f2dcee984f20d3fd6773`，不得复用。KDF/benchmark 代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 的 Product Worker #802（54/54）与 Auth Benchmark POC #224（18/18）现已全绿；新 main SHA 远程测试仍需重新取得单次授权。
 - `WorkerKdfGate` 继续 fail closed；Workers Free CPU、并发、内存 P999 和 Cloudflare Token 实际权限均尚无远程测量证据。真实登录、改密、密码重置和初始凭据签发不得放行。
+
+
+## 2026-12-28 KDF Analytics 严格类型与 Remote Dev 失败清理回归（待 CI）
+
+- **代码提交：** `0fd662a76c5f941aaf94773d325e060bee784401`。Analytics 校验器现在拒绝数字字符串、布尔值、负值、非整数计数、非有限数、非数组 GraphQL errors，并要求固定算法与 Run ID Worker 命名后缀一致。
+- **新增失败路径测试：** `test-validate-cloudflare-analytics.mjs` 扩展类型与命名负向用例；`test-remote-kdf-benchmark.sh` 增加 HTTP 503 stub 注入，验证 fail-closed 并确认成功/失败时本地 Wrangler 进程组都被回收。stub 全程不连接 Cloudflare。
+- **旧基线边界：** Product Worker #802（54 个成功步骤、1 个 cargo-audit 安装步骤 skipped、0 failure）与 Auth Benchmark POC #224（18/18）只验收代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6`，不覆盖本次 `0fd662a` 的新改动。
+- **本次验收：** Auth Benchmark POC #225 已由该代码提交触发；Product Worker 会由本次同步文档与 CI trigger marker 的下一次提交触发。两者均须在各自精确 checkout SHA 上成功后才能关闭待测项。
+- **授权边界：** 仅本地校验和 stub 进程清理测试。没有运行 Wrangler Remote Dev、没有 Cloudflare 请求或 Analytics；生产 `WorkerKdfGate` 继续 fail closed。后续远程测试必须对最终准确 main SHA 重新取得单次授权。
 
 ## 2026-12-28 Remote Dev 云端生命周期边界
 

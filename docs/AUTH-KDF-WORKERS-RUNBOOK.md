@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：KDF/benchmark 代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 的 Product Worker #802 完整 success（54/54），Auth Benchmark POC #224 完整 success（18/18）。本地脚本、Analytics validator、1,082 请求 stub、Wasm 与 Worker 构建均通过。Remote Dev 尚未由新 SHA 运行；新 main SHA 需用户重新单次授权，生产 KDF 和真实凭据路径保持 fail closed。
+> 状态：代码提交 `0fd662a76c5f941aaf94773d325e060bee784401` 加固 Analytics 数值类型/算法命名校验及 HTTP 503 失败清理 harness；Auth Benchmark POC #225 正在验收，Product Worker 待新 trigger marker 触发。此前 #802/#224 的成功仅覆盖 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6`。未取得本次新代码 CI 全绿前不启动 Remote Dev；生产 KDF 与真实凭据路径继续 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
