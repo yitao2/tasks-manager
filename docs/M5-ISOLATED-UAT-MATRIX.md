@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新 Core 自动化基线：Product Core #612 [#52220847534](https://github.com/yitao2/tasks-manager/actions/runs/52220847534) success（16 成功、1 skipped）。最新完整 Worker：Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) 对精确 SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6` 完整 success（54 个步骤 success、1 个 cargo-audit 安装步骤缓存命中 skipped、0 failure）；Auth Benchmark POC #228 [#52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对代码 SHA `c0246dd` 18/18 success。#809 重新验收当前主线文档、Rust/Wasm、Chromium、D1、备份恢复和 migrations/ledger。人工 M5 UAT 仍未开始；自动化通过不自动修改人工验收状态。
+> 最新 Core 自动化基线：Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 对提交 `8d5fc97d8d2d89246fcc9a7694f2c764abd6ff` 完整 success（16 个实际检查步骤 success、1 个 cargo-audit 安装步骤缓存命中 skipped）。最新完整 Worker 成功基线：Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) 对精确 SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6` 完整 success（54 success、1 cached install skipped、0 failure）；#810 [Run 52228322263](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 正在复验更新后的主线，尚未终态，不计入通过。Auth Benchmark POC #228 [#52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对 KDF 代码 SHA `c0246dd` 18/18 success。#809 重新验收 Rust/Wasm、Chromium、D1、备份恢复和 migrations/ledger。人工 M5 UAT 仍未开始；自动化通过不自动修改人工验收状态。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -32,7 +32,7 @@
 | 备份恢复 | `test-backup-d1-wrangler-age.sh`、`test-restore-d1-wrangler-local.sh`；Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) | 真实 Age、本地 Wrangler D1 独立恢复、SQLite 完整性/外键、关系快照和业务不变量 | 生产 Time Travel、异地介质、远程恢复、RPO/RTO |
 | 资源容量 | 本地 20/50/100 用户混合负载及 D1 元数据 smoke | 本地 Wrangler/SQLite 环境下的请求序列、延迟和查询元数据 | Cloudflare Workers Free 与远程 D1 真实容量/成本 |
 
-**解释规则：** 自动化入口列出某项能力，表示存在对应自动化覆盖，不代表矩阵中的整个人工旅程已经完成。Product Core #52134545218 与 Product Worker #52134545226 的结果只证明本地合成环境自动化；人工状态仍须逐项执行并记录。
+**解释规则：** 自动化入口列出某项能力，表示存在对应自动化覆盖，不代表矩阵中的整个人工旅程已经完成。当前完整本地自动化证据以 Product Core #613 与 Product Worker #809 为基线；这些结果只证明本地合成环境自动化，不代表 Cloudflare 生产环境、真实员工登录或人工点击通过。人工状态仍须逐项执行并记录。
 
 ## 3. 隔离验收账号与数据准备
 
