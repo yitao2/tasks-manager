@@ -77,6 +77,11 @@ jobs:
       - name: Test isolated KDF benchmark Worker name helper
         working-directory: poc/auth-benchmark
         run: node --test scripts/apply-benchmark-worker-name.test.mjs
+      - name: Validate KDF remote benchmark shell and request harness
+        working-directory: poc/auth-benchmark
+        run: |
+          bash -n scripts/run-remote-kdf-benchmark.sh
+          bash scripts/test-remote-kdf-benchmark.sh
       - name: Verify pinned npm package manager
         run: |
           npm_version="$(npx --yes npm@12.1.0 --version)"

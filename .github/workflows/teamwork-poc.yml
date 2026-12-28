@@ -698,6 +698,7 @@ jobs:
           npm run test:pbkdf2
           npm run test:worker-name
           bash -n scripts/run-remote-kdf-benchmark.sh
+          bash scripts/test-remote-kdf-benchmark.sh
           npm run build
 
       - name: Validate remote benchmark shell syntax
