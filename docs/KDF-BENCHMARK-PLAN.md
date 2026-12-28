@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-28
-> 状态：Product Worker #807（SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2`）54 个成功步骤、1 个工具缓存步骤 skipped、0 failure；Auth Benchmark POC #228 同 SHA 18/18 success。15 项 Analytics validator tests、Run Attempt 隔离、1,082 请求 stub、HTTP 503 fail-closed 与本地 Wrangler 进程清理已通过本地 CI。Cloudflare Remote Dev 尚无成功测量，生产 `WorkerKdfGate` 保持 fail closed。
+> 状态：Product Worker #807（SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2`）54 success、1 cache skip、0 failure；Auth Benchmark POC #228 同 SHA 18/18 success；Product Worker #808 对文档基线 `a5bafa7` 完整成功。Run #126 的 Bash heredoc 失败已拆分脚本并由本地 CI 覆盖，但 Cloudflare Remote Dev 尚无成功测量。新 main SHA 需用户单次授权，生产 `WorkerKdfGate` fail closed。
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据
@@ -102,18 +102,15 @@
 - 使用 Cloudflare Workers GraphQL `workersInvocationsAdaptive.quantiles.memoryUsageBytesP999` 作为 isolate 内存尾部分位指标；Cloudflare 文档指出 128 MB isolate 内存包括 JavaScript heap 和 WebAssembly allocations。
 - 不再依赖单独 Wasm memory analytics 字段。指标缺失即未测量/失败关闭；P999 不超过 128 MiB 也不代表生产部署获批。
 
-## 2026-12-28 候选适配器本地 CI 验收与远程执行追踪
+## 2026-12-28 Candidate / Local CI / Remote KDF Evidence
 
-- Product Worker [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 对 SHA b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3 完整 success：非默认 poc-kdf-tests Wasm feature build 与本地 Wrangler Worker Runtime smoke 均通过；覆盖随机 salt、版本化哈希、正确/错误密码、未知账号 dummy verification、损坏哈希拒绝、初始凭据 round-trip；默认 Worker 对隔离路由返回 404。
-- 该成功只证明候选实现的本地/隔离正确性，不证明 Cloudflare Free 的 CPU、内存、并发、错误率，也不批准算法进入正式认证链路。
-- Remote Run [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 失败在远程 Job 的 cargo fmt，原因是 Rust 1.98.1 未安装 rustfmt；失败发生在 Wrangler Remote Dev 启动之前，故没有远程 KDF 测量数据。
-- commit 143549856d273cb7c097f2dcee984f20d3fd6773 为远程 Job 加入 components: rustfmt。Run [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 使用该 SHA，最近一次检查仍在 build-and-test，远程 benchmark 尚未启动。
-- 最终只有在两个算法各自的 HTTP 请求矩阵和匹配的 Cloudflare Analytics 样本全部通过后，才能提交 CPU/内存结果进入安全评审；指标缺失仍按未测量处理。
-## 2026-12-28 Run #126 远程脚本失败与修复
+- Product Worker #807 [Run 52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144) 对 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整 success：54 success、1 个 cargo-audit 安装步骤因缓存命中 skipped、0 failure。隔离 KDF Candidate Wasm/本地 Worker Web Crypto smoke、严格 Analytics validator、Run Attempt Worker name、Bash syntax、1,082 request stub、HTTP 503 failure cleanup 均通过。
+- Auth Benchmark POC #228 [Run 52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对同一 SHA 18/18 success，PBKDF2 Worker Web Crypto 输出与固定参考向量一致。
+- Product Worker #808 [Run 52224833554](https://github.com/yitao2/tasks-manager/actions/runs/52224833554) 对文档基线 `a5bafa7` 完整 success（54 success、1 cache skip、0 failure）；当前最新文档 SHA `bb6d2b1` 由下一次 Product Worker 文档校验继续覆盖。
+- Remote KDF #126 [Run 52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 在 inline Node heredoc 结束标记缩进错误处失败，未启动 Wrangler Remote Dev；没有真实 Cloudflare 请求或 Analytics。后续已将 helper 和远程请求矩阵拆成独立脚本，并由 #807/#228 验收本地失败路径。
+- **尚无 Cloudflare Free 实测结果：** CPU P95/max、memoryUsageBytesP999、并发请求错误率、Analytics sample completeness 与 Token 实际 API 权限均未取得。旧 #126 authorization 只覆盖其原始 checkout SHA `143549856...`，不能复用；必须对最新 main SHA 再取得单次明确授权。
 
-- [Run #52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的 build-and-test、worker-build 和隔离 benchmark Worker 构建成功；随后远程执行 step 因嵌套 Node heredoc 结束标记缩进错误、内联 JS 模板字符串转义错误而 Bash parse fail。失败发生在启动 Wrangler 之前，没有远程算法请求或 Analytics 数据。
-- Commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 以独立 `scripts/apply-benchmark-worker-name.mjs` 取代内联 heredoc，并增加 3 个 `node:test` 用例；容器本地镜像 3/3 pass，GitHub CI 待验证。
-- 新 commit 不属于 Run #126 的单次授权。完成 GitHub CI 后，必须由用户对最新准确 SHA 重新触发 Remote KDF 并设置 `confirm_remote_test=true`、`confirm_deploy=false`。
+
 
 ## 9. 一次性远程测试凭据清理
 
@@ -135,5 +132,5 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 - `DevEnv.teardown()` 会调用各 runtime 的 teardown，见 [DevEnv.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/DevEnv.ts#L236-L250)。
 - `createPreviewSession()` 会向 `/accounts/{accountId}/workers/scripts/{name}/subdomain/edge-preview` 发起 Preview session 初始化请求，见 [create-worker-preview.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/dev/create-worker-preview.ts#L202-L267)。当前检查到的 SDK 客户端代码没有提供足以证明服务端 Preview session 删除/保留时限的证据。
 
-**结论边界：** 工作流杀掉 Wrangler 进程并验证本地进程退出，只能证明 Runner 端会话/代理停止；不能单凭此项声称 Cloudflare 端 Preview session 已删除，也不能反过来断言它会永久残留。每次真实 Remote Dev 运行终态后，必须在 Cloudflare Dashboard → Workers & Pages 对照本次唯一名称 `teamwork-auth-benchmark-<Run ID>-argon2id` 与 `teamwork-auth-benchmark-<Run ID>-pbkdf2-webcrypto` 做一次存在性核查。若列表中确实出现这两个精确命名的临时 Worker，只删除本次 Run 的对应项并记录结果；不得用模糊匹配删除其他 Worker。若列表中未显示，记录“Dashboard 未发现对应命名资源”，不要将其包装为平台删除 API 的直接证据。
+**结论边界：** 工作流杀掉 Wrangler 进程并验证本地进程退出，只能证明 Runner 端会话/代理停止；不能单凭此项声称 Cloudflare 端 Preview session 已删除，也不能反过来断言它会永久残留。每次真实 Remote Dev 运行终态后，必须在 Cloudflare Dashboard → Workers & Pages 对照本次唯一名称 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-argon2id` 与 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-pbkdf2-webcrypto` 做一次存在性核查。若列表中确实出现这两个精确命名的临时 Worker，只删除本次 Run 的对应项并记录结果；不得用模糊匹配删除其他 Worker。若列表中未显示，记录“Dashboard 未发现对应命名资源”，不要将其包装为平台删除 API 的直接证据。
 

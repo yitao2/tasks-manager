@@ -19,6 +19,15 @@
 
 ## 当前执行状态（2026-12-28 最新校准，优先于下方历史记录）
 
+### TeamWork workflow / KDF current status
+
+- Remote KDF #126 [Run 52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的构建和 benchmark Worker build 均通过，失败在远程执行脚本 Bash heredoc 解析阶段；根因为 Node heredoc 结束标记多缩进两个空格。Wrangler Remote Dev 未启动，无 Cloudflare 请求和 Analytics 数据。
+- 拆分脚本、Run ID/Attempt 唯一 Worker 命名、严格 Analytics 校验、1,082 请求 stub 与 HTTP 503 进程清理已由 Product Worker #807（54 success、1 cache skip、0 failure）和 Auth Benchmark POC #228（18/18）在 SHA `c0246dd` 验收通过。
+- Product Worker #808 [Run 52224833554](https://github.com/yitao2/tasks-manager/actions/runs/52224833554) 对文档基线 `a5bafa7` 完整成功（54 success、1 cached install skipped、0 failure）。本次 `bb6d2b1` 仅更新认证 backlog、Runbook、KDF 计划和 M5 矩阵，将再由下一个 Worker run 做文档门禁复验。
+- 目前唯一 KDF 技术/授权门禁是：对最终准确 main SHA 重新进行一次 Remote Dev 授权和 Cloudflare Free 实测。Run #126 的旧 SHA 授权无效；在 CPU/内存/并发/错误率测量与安全评审通过前，`WorkerKdfGate` 不解除。
+
+
+
 ## 2026-12-28 KDF 与产品 Worker 并行 CI 最新校准（代码验收 SHA c0246dd796c698832005d0bffdb5c3da28eb31e2）
 
 - Product Worker #807 [Run 52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144) 对 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整 success：54 个步骤成功、1 个 `Install cargo-audit` 因工具缓存命中跳过、0 failure；Rust 依赖审计步骤实际执行并通过。
@@ -57,7 +66,7 @@
 
 
 
-## 2026-12-28 KDF Analytics 严格类型与 Remote Dev 失败清理回归（待 CI）
+## 2026-12-28 KDF Analytics 严格类型与 Remote Dev 失败清理回归（已由 Product Worker #807 / Auth Benchmark POC #228 通过）
 
 - **代码提交：** `0fd662a76c5f941aaf94773d325e060bee784401`。Analytics 校验器现在拒绝数字字符串、布尔值、负值、非整数计数、非有限数、非数组 GraphQL errors，并要求固定算法与 Run ID Worker 命名后缀一致。
 - **新增失败路径测试：** `test-validate-cloudflare-analytics.mjs` 扩展类型与命名负向用例；`test-remote-kdf-benchmark.sh` 增加 HTTP 503 stub 注入，验证 fail-closed 并确认成功/失败时本地 Wrangler 进程组都被回收。stub 全程不连接 Cloudflare。
@@ -66,7 +75,7 @@
 - **授权边界：** 仅本地校验和 stub 进程清理测试。没有运行 Wrangler Remote Dev、没有 Cloudflare 请求或 Analytics；生产 `WorkerKdfGate` 继续 fail closed。后续远程测试必须对最终准确 main SHA 重新取得单次授权。
 
 
-## 2026-12-28 KDF Analytics / Run Attempt 隔离回归（待 CI）
+## 2026-12-28 KDF Analytics / Run Attempt 隔离回归（已由 Product Worker #807 / Auth Benchmark POC #228 通过）
 
 - **代码提交：** `697cdfe5de16edd4624e425e89043f94403e2c31`。修复缺失数值字段的独立错误诊断；临时 Worker 名称现在包含 GitHub `GITHUB_RUN_ID` 与 `GITHUB_RUN_ATTEMPT`，Analytics 使用相同完整名称过滤，避免同一 workflow rerun 混合前次样本。
 - **失败清理 harness：** stub 进程 PID 改用 Bash `BASHPID` 记录；成功及 HTTP 503 失败路径均断言本地 Wrangler 进程已回收。此前 Linux `setsid` 最小实验验证了会话 leader 进程组按负 PGID 终止并 wait 的行为；仓库测试仍须 CI 验证。

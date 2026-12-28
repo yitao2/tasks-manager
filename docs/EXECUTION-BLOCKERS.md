@@ -5,7 +5,15 @@
 > 对应计划：`docs/EXECUTION-PLAN.md`
 > 状态：持续维护
 
-## 2026-12-28 KDF 与产品 Worker 并行 CI 最新校准（代码验收 SHA c0246dd796c698832005d0bffdb5c3da28eb31e2）
+## 2026-12-28 TeamWork KDF Workflow 跟进与当前门禁
+
+- **失败 Run 已查明并跟进：** Remote KDF #126 [Run 52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) checkout SHA `143549856d273cb7c097f2dcee984f20d3fd6773`。`build-and-test`、remote benchmark 的授权/Secret/config 校验、Rust toolchain、worker-build 和 isolated benchmark Worker build 均通过；唯一失败步骤为 `Run one-time remote development benchmark`。原始日志为 `here-document ... wanted NODE` / `syntax error: unexpected end of file`。根因是 inline Bash Node heredoc 结束标记多缩进两个空格，Bash 无法识别关闭标记。失败发生在 Wrangler Remote Dev 启动前：没有 Cloudflare KDF 请求、没有 Analytics 数据，`deploy-phase0` skipped。
+- **已完成修复：** 把 Worker 名称改写与远程调用矩阵拆到独立 `.mjs/.sh`；临时 Worker 名称和 Analytics 查询统一使用 `GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT + algorithm`，隔离同一 workflow rerun。Analytics 校验严格拒绝字符串、布尔值、负值、非整数计数、非有限数和非法 Worker 名称。本地 stub 覆盖 1,082 次成功合成请求、HTTP 503 fail-closed，以及成功/失败后的 Wrangler 进程组清理。
+- **Product Worker #807：** [Run 52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144) 对 KDF/benchmark 代码 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整 success：54 步成功、1 个 `Install cargo-audit` 因工具缓存命中 skipped、0 failure；Rust audit 步骤实际执行并通过。
+- **Auth Benchmark POC #228：** [Run 52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 同一 SHA 完整 success（18/18），包括 Wasm build/Clippy、依赖审计、PBKDF2 Web Crypto reference vector 和本地 Worker Runtime smoke。
+- **最新产品 Worker 基线复核：** Product Worker #808 [Run 52224833554](https://github.com/yitao2/tasks-manager/actions/runs/52224833554) 对文档归档 SHA `a5bafa73a205d9ffbc72d3af1e702f18c6a6bcb9` 完整 success：54 步成功、1 个缓存命中的 `Install cargo-audit` skipped、0 failure。当前 `main` 为 `bb6d2b1598b2f925a0088bd4177837ad6562ad8a`，仅新增认证 backlog / Runbook / KDF 计划 / M5 矩阵状态校准；本次提交会通过 Worker trigger marker 对这些文档再验收。
+- **真正未关闭的 KDF 卡点：** 至今没有一次 Cloudflare Remote Dev 成功执行，因此没有 Workers Free CPU、内存 P999、并发、错误率数据，也未验证 Token 的实际 Cloudflare API 权限。Run #126 的单次授权只覆盖旧 SHA `143549856...`，不可复用。新的远程测试必须对本次最终准确 `main` SHA 重新取得单次明确授权。
+- **安全边界：** `WorkerKdfGate` 继续 fail closed；真实登录、Session 成功签发、初始凭据、改密和重置不得放行。远程 KDF 测试不运行 D1 migration、Phase 0/生产部署、routes、workers.dev 或公网入口开放。
 
 - Product Worker #807 [Run 52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144) 对 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整 success：54 个步骤成功、1 个 `Install cargo-audit` 因工具缓存命中跳过、0 failure；Rust 依赖审计步骤实际执行并通过。
 - Auth Benchmark POC #228 [Run 52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对同一 SHA 完整 success（18/18）。
@@ -108,6 +116,12 @@
 - B1：技术路线阻塞；先验证替代路径，独立工作继续。
 - B2：普通问题；自行处理，不打断用户。
 - 关闭卡点时必须附验证证据和受影响文档/测试。
+
+## 2026-12-28 代理授权冲突错误分类自动化关闭记录
+
+- Product Worker #779 [Run 52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52128217461) 对 SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success。
+- 重叠 Team `task:manage` 代理创建实际返回 409 `delegation_conflict`；普通 D1 `delegation.created` 审计 trigger 故障返回 503 `delegation_unavailable`，且失败 Batch 无半成品授权。
+- 技术错误分类自动化已关闭；M5-ORG-008 隔离环境人工演练仍待执行。
 
 ## 2026-12-28 Session 签发失败 Cookie 清理已关闭
 

@@ -1,6 +1,14 @@
 # TeamWork 持续执行计划
 
-## 2026-12-28 KDF 与产品 Worker 并行 CI 最新校准（代码验收 SHA c0246dd796c698832005d0bffdb5c3da28eb31e2）
+## 2026-12-28 TeamWork KDF Workflow 跟进与当前门禁
+
+- **失败 Run 已查明并跟进：** Remote KDF #126 [Run 52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) checkout SHA `143549856d273cb7c097f2dcee984f20d3fd6773`。`build-and-test`、remote benchmark 的授权/Secret/config 校验、Rust toolchain、worker-build 和 isolated benchmark Worker build 均通过；唯一失败步骤为 `Run one-time remote development benchmark`。原始日志为 `here-document ... wanted NODE` / `syntax error: unexpected end of file`。根因是 inline Bash Node heredoc 结束标记多缩进两个空格，Bash 无法识别关闭标记。失败发生在 Wrangler Remote Dev 启动前：没有 Cloudflare KDF 请求、没有 Analytics 数据，`deploy-phase0` skipped。
+- **已完成修复：** 把 Worker 名称改写与远程调用矩阵拆到独立 `.mjs/.sh`；临时 Worker 名称和 Analytics 查询统一使用 `GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT + algorithm`，隔离同一 workflow rerun。Analytics 校验严格拒绝字符串、布尔值、负值、非整数计数、非有限数和非法 Worker 名称。本地 stub 覆盖 1,082 次成功合成请求、HTTP 503 fail-closed，以及成功/失败后的 Wrangler 进程组清理。
+- **Product Worker #807：** [Run 52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144) 对 KDF/benchmark 代码 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整 success：54 步成功、1 个 `Install cargo-audit` 因工具缓存命中 skipped、0 failure；Rust audit 步骤实际执行并通过。
+- **Auth Benchmark POC #228：** [Run 52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 同一 SHA 完整 success（18/18），包括 Wasm build/Clippy、依赖审计、PBKDF2 Web Crypto reference vector 和本地 Worker Runtime smoke。
+- **最新产品 Worker 基线复核：** Product Worker #808 [Run 52224833554](https://github.com/yitao2/tasks-manager/actions/runs/52224833554) 对文档归档 SHA `a5bafa73a205d9ffbc72d3af1e702f18c6a6bcb9` 完整 success：54 步成功、1 个缓存命中的 `Install cargo-audit` skipped、0 failure。当前 `main` 为 `bb6d2b1598b2f925a0088bd4177837ad6562ad8a`，仅新增认证 backlog / Runbook / KDF 计划 / M5 矩阵状态校准；本次提交会通过 Worker trigger marker 对这些文档再验收。
+- **真正未关闭的 KDF 卡点：** 至今没有一次 Cloudflare Remote Dev 成功执行，因此没有 Workers Free CPU、内存 P999、并发、错误率数据，也未验证 Token 的实际 Cloudflare API 权限。Run #126 的单次授权只覆盖旧 SHA `143549856...`，不可复用。新的远程测试必须对本次最终准确 `main` SHA 重新取得单次明确授权。
+- **安全边界：** `WorkerKdfGate` 继续 fail closed；真实登录、Session 成功签发、初始凭据、改密和重置不得放行。远程 KDF 测试不运行 D1 migration、Phase 0/生产部署、routes、workers.dev 或公网入口开放。
 
 - Product Worker #807 [Run 52223523144](https://github.com/yitao2/tasks-manager/actions/runs/52223523144) 对 SHA `c0246dd796c698832005d0bffdb5c3da28eb31e2` 完整 success：54 个步骤成功、1 个 `Install cargo-audit` 因工具缓存命中跳过、0 failure；Rust 依赖审计步骤实际执行并通过。
 - Auth Benchmark POC #228 [Run 52223523091](https://github.com/yitao2/tasks-manager/actions/runs/52223523091) 对同一 SHA 完整 success（18/18）。
@@ -390,9 +398,9 @@
 - 复核文件：`crates/task-worker/src/delegation_repository.rs`、`crates/identity-application/src/delegation_management.rs`、`crates/task-worker/Cargo.toml`。
 - 当前仓储将 `db.batch(vec![insert, event]).await` 的执行错误统一映射为 `DelegationRepositoryError::Unavailable`；应用层将其映射为 `StorageUnavailable`。因此 migration 的重叠窗口约束可以阻止写入，但 API 可能把业务冲突返回为 503，而不是 409。
 - Batch 中的 INSERT 与审计 INSERT 仍然保持同一原子批次；不能通过先插入、捕获冲突后另行写审计的方式修复，也不能将所有 D1/SQLite constraint 错误统统映射为 Conflict。
-- 当前 `worker` 依赖固定为 `=0.8.7`。已确认 Cloudflare D1 Batch 在任一 statement 失败时整体回滚；Cloudflare 的 D1 错误包装会携带底层错误信息。仍需在精确的 workers-rs 0.8.7 API 与本地 Worker Runtime 中确认可稳定读取的错误字段/文本，再实现只匹配重叠窗口专用 marker 的分类。
-- **本轮未修改 Rust 代码**：尚未取得可执行的本地 Cargo/rustfmt 验收环境，也未完成 0.8.7 错误载荷的运行时复现；不得提交未经 rustfmt 和测试的 Rust 修改。
-- 下一步实现/验收条件：① 精确确认 0.8.7 的 D1 错误读取 API；② local D1 复现 migration marker 的真实错误载荷；③ 只将该 marker 映射为 409 `delegation_conflict`，普通 D1 故障仍为 503；④ 顺序重复与并发重叠均断言 HTTP 409、无新增授权行、无 `delegation.created` 事件；⑤ 普通 D1 故障注入断言 503 且 batch 无部分提交。
+- **关闭证据：** Product Worker #779 [Run 52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 对 SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 通过本地 Worker HTTP 对照：重叠 Team `task:manage` 请求返回 409 `delegation_conflict`；临时 D1 trigger 注入 `delegation.created` 审计写入失败时返回 503 `delegation_unavailable`，且失败 Batch 不留下代理记录。
+- **当前状态：已关闭。** Rust 仓储使用 workers-rs 0.8.7 `D1Error::cause()` 读取底层 marker，并保留普通 D1 error → 503 的 fail-closed 路径；对应 Rustfmt / Worker 全量验收由 #779 完成。
+- **关闭结论：** overlap marker → 409、普通 D1 审计写入故障 → 503，以及失败 Batch 原子回滚均有本地 Worker HTTP 运行时证据；M5-ORG-008 人工 UAT 仍待执行。
 
 ### M5 与认证验收状态再核对
 
@@ -410,7 +418,7 @@
 5. 保持 KDF、远程 D1、生产灾备、部署和访问开放等授权门禁关闭；不因这些门禁暂停本地工作。
 
 
-## 2026-12-27 代理授权与 Scope 成员生命周期第二轮源码审查
+## 2026-12-27 代理授权与 Scope 成员生命周期第二轮源码审查（历史快照；错误分类已由 #779 关闭）
 
 ### 已确认的安全约束
 
@@ -421,13 +429,12 @@
 
 ### 仍需保留的边界
 
-- 代理创建的重叠窗口冲突错误码问题仍未修复：D1 trigger 的 `RAISE(ABORT, 'delegation time window overlaps an existing grant')` 能阻止写入，但 Worker 仓储对 batch rejection 统一返回 `Unavailable`，API 会把冲突表现为 503。必须精确识别该 marker，其他 D1 故障保持 503。
-- 当前静态检查未证明 worker 0.8.7 的错误载荷在 Workers Runtime 中具体暴露形式；也未新增“普通 D1 故障仍 503”的并列负向测试。不能仅凭 SQLite migration 的错误文本直接改生产错误分类。
+- **当时的未证实边界已关闭：** Product Worker #779 已在 Wrangler local Worker Runtime 实测 `D1Error::cause()` 的 marker 分类：重叠授权 409 `delegation_conflict`；普通 `delegation.created` 审计 trigger 故障 503 `delegation_unavailable`；失败 Batch 无部分记录。不要再把该项列为开放技术卡点。
 - Team/Project 成员移除、资源归档和重新加入的触发器逻辑已静态核对；仍需保持对应 D1/Worker 自动化、隔离人工操作、生产环境结果三类证据分开记录。
 
 ### 后续并行任务
 
-1. 优先完成 D1 Batch 重叠错误载荷复现和精确 409 分类修复，附带普通 D1 故障仍 503 的对照测试。
+1. **代理重叠错误分类已关闭**；剩余仅为 M5-ORG-008 隔离环境人工 UAT。
 2. 继续核对账号 disable/enable 与 archive 的差异：临时禁用期间权限必须不可用；不可逆归档必须永久撤销 Session、成员、角色和代理授权。
 3. 核对 Team/Project 归档、恢复与成员重新加入的自动化夹具是否同时断言旧代理事件、旧角色不可复活，以及新的显式授予才能恢复访问。
 4. 不将本轮源码静态核对写成 M5 人工通过；M5-ORG-005、M5-ORG-007 等人工状态继续待执行。
