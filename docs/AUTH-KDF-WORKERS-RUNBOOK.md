@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：最新 KDF 代码提交 `697cdfe5de16edd4624e425e89043f94403e2c31` 已增加 Run Attempt 唯一 Worker 名称、严格 Analytics 指标类型与缺失值诊断，并修复 stub harness PID 记录。Product Worker #805 曾在 4 条旧缺失字段断言上失败；新的 Worker/Auth Benchmark CI 待完成。没有任何远程 KDF 性能证据；新 SHA 未经用户单次授权不得启动 Remote Dev，生产 KDF/真实凭据保持 fail closed。
+> 状态：Auth Benchmark POC #227（SHA `697cdfe`）完整成功 18/18；Product Worker #806 在独立 Worker-name helper 测试的两条旧格式 fixture 断言失败，原因已定位并修正，等待新 SHA 双轨 CI。Remote KDF Run #126 未启动 Wrangler Remote Dev；无 Cloudflare 性能数据。生产 KDF 与真实凭据操作继续 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件

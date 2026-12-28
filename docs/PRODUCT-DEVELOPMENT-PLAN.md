@@ -19,6 +19,16 @@
 
 ## 当前执行状态（2026-12-28 最新校准，优先于下方历史记录）
 
+## 2026-12-28 KDF 本地 CI 当前校准（优先于旧快照）
+
+- **Auth Benchmark POC #227：** [Run 52221891544](https://github.com/yitao2/tasks-manager/actions/runs/52221891544) 对代码 SHA `697cdfe5de16edd4624e425e89043f94403e2c31` 完整 success（18/18）。该轨道验证 Cargo 格式/native tests、Wasm Clippy、Worker Build、依赖审计、PBKDF2 Web Crypto reference vector 与本地 Worker smoke；不包含 Product Worker 单独运行的 Worker-name helper Node tests。
+- **Product Worker #806：** [Run 52222052854](https://github.com/yitao2/tasks-manager/actions/runs/52222052854) checkout SHA `b6b5b6eca4d64ae9cd3b11efb5c03a529c869029`，失败于 `Test isolated KDF benchmark Worker name helper`。44 个 Worker native tests 已通过；失败原因是两条测试 fixture 仍使用旧命名格式：成功断言漏掉 `-2-`，重复 base name 负向用例也漏掉 Run Attempt，导致在检查重复 base name 前先被白名单拒绝。不是 Rust Worker 实现错误，没有执行 Cloudflare API 或 Remote Dev。
+- **本次修复：** 成功期望改为 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-argon2id`；重复 base name fixture 使用合法 Run Attempt；新增缺少 Run Attempt 必须被白名单拒绝的负向断言。此提交同时更新 Product Worker trigger marker，并触发 Auth Benchmark POC 和 Product Worker 在相同新 SHA 上并行验收。
+- **远程执行状态：** Remote KDF Run #126 [52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 在脚本解析阶段失败，未启动 Wrangler Remote Dev；没有 Cloudflare KDF 请求或 Analytics 数据。后续尚无成功的远程 KDF 测量。
+- **安全门禁：** `WorkerKdfGate` 继续 fail closed；生产登录、Session 签发、初始凭据、改密、重置仍不得放行。新 SHA 的 Cloudflare Remote Dev 必须在本地 CI 全绿后由用户重新进行准确 SHA 的单次授权。不得部署、迁移远程 D1 或开放公网入口。
+
+
+
 ## 账号生命周期自动化验收基线（2026-12-28）
 
 - Product Worker #779 [Run 52126743471](https://github.com/yitao2/tasks-manager/actions/runs/52126743471) 在代码 SHA `8b030f479fc03a31ca87a1f986aa1bb709f28567` 完整 success。
