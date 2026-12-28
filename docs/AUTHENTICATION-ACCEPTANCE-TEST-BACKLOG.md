@@ -107,7 +107,8 @@
 - [x] 限流清理与来源额度预留的事务原子性模型：模拟清理成功但 source INSERT 失败、以及清理本身失败，两种情况下均回滚删除且不得产生来源额度桶。Product Core [#51949383244](https://github.com/yitao2/tasks-manager/actions/runs/51949383244) 对 SHA `f984f30ff9b50f82126addb89453909cc3433586` success；新增两个 `test_auth_login_rate_limit` 回归通过。
 - [x] Worker D1 Batch 运行时故障注入：本地 Wrangler 登录 HTTP 分别注入 cleanup DELETE 失败、source reservation INSERT 失败；两种情况均返回 503 `authentication_unavailable`、无 Session Cookie/凭据回显，且请求前后完整 D1 限流摘要桶快照一致。Product Worker [#51950036349](https://github.com/yitao2/tasks-manager/actions/runs/51950036349) 对 SHA `cb584a5cf577190ceee388db6c5df65b52970b14` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - [x] D1 登录限流仓储回归：覆盖额度边界/重置、source/account 桶独立、时间回拨、7 天过期清理、HMAC 域分离、存储摘要脱敏、参数拒绝和并发不超发。Product Core Run `51704561156` 全量 `test_*.py` 回归通过；该组测试不等同于 Worker HTTP 层对 `CF-Connecting-IP` 与伪造 `X-Forwarded-For` 的真实请求验收。
-- [ ] Session：随机 Token 熵、Cookie HttpOnly/Secure/SameSite/Path/Expires、D1 仅保存 TokenHash、Session 与 `session.created` 审计原子写入。
+- [x] Session D1 查询契约（SQLite migrations + 实际 Worker SQL）：active/pending 用户仅存 TokenHash；disabled/archived/stale auth_version 拒绝；固定 30 天上限、重复 TokenHash 拒绝、Session 与 `session.created` 审计回滚及 append-only 均通过 Product Worker #810（Run 52228322263）。这是隔离 SQLite SQL 回归，不是正式登录 HTTP E2E。
+- [ ] Session Token 的随机熵与 Worker HTTP Cookie HttpOnly/Secure/SameSite/Path/Expires 属性、真实登录成功后的浏览器 Session 旅程。
 - [x] Session 生命周期决策已按 DEC-0023 冻结：固定 30 天绝对有效期；无空闲超时、无滑动续期、无静默 refresh、无原地 Token/Cookie rotation、无 last_seen_at；到期重新登录签发新 Session。
 - [x] D1 Session 签发 SQL 回归：覆盖 active/pending 用户 hash-only Session、disabled/archived/stale auth_version 拒绝、非法 Hash/无界 expiry 拒绝、重复 TokenHash、Session 与审计原子回滚及 append-only 审计。Product Core Run `51704561156` 的 146 项 migration/query 回归全部通过；真实登录 Cookie/Token 旅程仍受 KDF Gate 阻断。
 - [x] D1 签发竞态守卫：模拟读取凭据后账号被禁用或 auth_version 递增，旧凭据快照不得创建 Session，也不得写入 `session.created` 审计。Product Core Run [#51947534636](https://github.com/yitao2/tasks-manager/actions/runs/51947534636) 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success；测试 `test_account_status_or_auth_version_change_after_credential_read_blocks_session_issue` 通过。
@@ -123,7 +124,8 @@
 - [ ] 新密码至少 12 字节且最多 1,024 字节；Application Service 与 HTTP handler 采用同一限制，不能只由浏览器校验。
 - [ ] 空白/控制字符策略和两次确认校验；边界按冻结密码策略验证。
 - [ ] 新 salt 不重复；哈希格式可解析、参数超限拒绝；错误密码不改变用户/Session。
-- [ ] guarded update、`password.changed` 审计、auth_version 递增、全部旧 Session 撤销属于同一个 D1 原子 Batch。
+- [x] 改密 SQL 状态迁移契约（SQLite migrations + 实际 Worker SQL）：首次改密使 pending 用户转为 active、清除 force_password_reset、更新哈希并递增 auth_version，追加 `password.changed` 审计并撤销全部旧 Session；旧 auth_version 不得写入。Product Worker #810（Run 52228322263）的 `test_auth_password_mutation_queries.py` 通过。
+- [ ] Worker D1 Batch 运行时证明上述用户更新、审计和全部 Session 撤销由同一 Batch 原子提交；需补齐实际 Worker 故障注入/并发改密验证。
 - [ ] 更新/审计/撤销任一失败时全量回滚；并发改密只能有一个版本成功。
 - [ ] 成功后 Cookie 清理；旧 Session 立即失效；重新登录后获得 BusinessApi Session。
 - [ ] Chromium：首次登录必须改密、管理员重置后必须改密、已登录用户主动改密、成功后重新登录。
@@ -172,7 +174,7 @@
 - [ ] 管理员团队角色创建要求 active team；顶层 member 可按规则不绑定团队。
 - [ ] team_manager 只能创建直属 team_supervisor；team_supervisor 只能创建直属 team_leader；team_leader 只能创建直属 member。
 - [ ] 管理者必须是目标团队 active 成员，并持有同 scope 的 create 与 role-assignment grants；不能跨团队、越级、改写 manager_id 或自我提权。
-- [ ] 创建用户、pending/force_password_reset、初始 team_members、初始 user_roles、`account.created` 审计同一 D1 Batch 原子提交。
+- [x] AccountRepository 创建 SQL 事务契约：创建 pending/force_password_reset 用户、初始 team membership、Scope role 和 `account.created` 审计；审计失败时用户/成员/角色全部回滚。Product Worker #810（Run 52228322263）的 `test_account_creation_repository.py` 直接提取 Rust 仓储 prepared SQL，并在 SQLite migration 数据库验证事务模型。此项是 SQL/事务回归，不等于 Cloudflare D1 Worker HTTP 账号创建成功旅程。
 - [ ] 并发相同 username/email 唯一性、规范化用户名大小写、空白输入、事务审计失败回滚、pending 团队成员关系。
 - [x] 直接调用 AccountCreationService 时同样拒绝用户名空白/超 128 字节/控制字符、lowercase 扩展后超 128 字节、显示名空白/超 120 Unicode 字符/控制字符、邮箱超 320 字节或控制字符；不依赖浏览器 maxlength。Product Core Run `51727066674` 对 SHA `1b9b32d` 全量 Workspace Tests 通过（13/13），无效输入在凭据签发前拒绝。
 - [x] D1 AccountRepository 二次拒绝未 trim 的 username/display_name/email，并拒绝 lowercase 规范化后超过 128 字节的用户名；仓储返回 `InvalidInput`，Application 映射为 `InvalidIdentifier`。Product Worker `51727069526` Step 7 原生单测实际执行 `account_repository::tests` 与 `admin_bootstrap_repository::tests`，34/34 全部通过。
