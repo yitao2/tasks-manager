@@ -1,7 +1,7 @@
 # 认证与账号生命周期集中验收清单
 
 > 更新日期：2026-12-28
-> 最新 Core 自动化基线：Product Core [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success。最新 Worker 自动化基线：Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对同一 SHA 完整 success，包含账号生命周期、Team/Project 代理有效状态、审计触发器回滚/去重、Project Leader 归档后恢复 404 和完整 local D1/Chromium 回归。两条轨道均为本地/隔离证据；人工演练仍独立记录，生产 KDF/真实认证/远程 D1/灾备与部署门禁仍未解除。
+> 最新 Core 自动化基线：Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success（16/16），含当前 11 项匿名统计 CSV validator tests。最新完整 Worker 自动化基线：Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 对 SHA `784893ab80dce6e7226ca9de3fbecde4e0c2f0eb` 完整 success（51/51）。Product Worker #802 正在对 `5319d86e9461dee8a900e37abad05a8413bc65d6` 复验新 KDF 本地 harness 和 Worker 全量流程，尚未终态；人工演练、真实 KDF/认证门禁仍独立保持开放。
 > 主线：`main`；产品运行时代码基线仍为 `ea13507`。Worker 测试脚本基线为 `73da8c6`；文档-only 提交不自动视为产品代码重新验收。
 > 原则：先完成独立功能实现，再集中执行本清单；每一项必须记录测试 SHA、运行编号、结果和缺陷修复提交。
 

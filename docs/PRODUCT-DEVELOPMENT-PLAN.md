@@ -21,11 +21,11 @@
 
 - **KDF Remote Dev 资源收尾边界：** Wrangler 4.142.0 源码可确认本地 teardown 会关闭 runtime / tail / proxy，但没有在对应 teardown 方法中显式调用 Preview 删除 API；远程 Run 结束后需按精确 Run ID 在 Workers & Pages 核查临时命名资源。详见 KDF Runbook。不能仅凭本地 PID 退出宣称云端资源已删除。
 
-## 2026-12-28 KDF 远程基准与并行 CI 最新状态（main 5319d86e9461）
+## 2026-12-28 KDF 远程基准与并行 CI 最新状态（KDF 代码验收 SHA 5319d86e9461）
 
 - Remote KDF Run #126（[52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173)）已终态失败：本地 build-and-test 与 benchmark Worker 构建成功，但远程脚本在 Bash 解析阶段失败；Wrangler Remote Dev 未启动，没有 Cloudflare KDF 请求或 Analytics 数据，deploy-phase0 已 skipped。
 - 在 #126 之后，main 已将 Worker 名称替换逻辑提取为独立 Node 模块、将远程调用矩阵提取为 Bash 脚本，并增加 stub npx/curl 的 1,082 请求本地模拟，以及独立 Cloudflare Analytics 指标校验器和负向单测。以上模拟不连接 Cloudflare，不能作为远程性能证据。
-- 当前 main 精确 SHA 为 `5319d86e9461dee8a900e37abad05a8413bc65d6`。Product Worker #802（[52219247738](https://github.com/yitao2/tasks-manager/actions/runs/52219247738)）与 Auth Benchmark POC #224（[52219247662](https://github.com/yitao2/tasks-manager/actions/runs/52219247662)）正在对此 SHA 并行验收；本节写入时两者均未取得终态结果。
+- KDF/benchmark 代码验收 SHA 为 `5319d86e9461dee8a900e37abad05a8413bc65d6`。Product Worker #802（[52219247738](https://github.com/yitao2/tasks-manager/actions/runs/52219247738)）与 Auth Benchmark POC #224（[52219247662](https://github.com/yitao2/tasks-manager/actions/runs/52219247662)）均固定 checkout 此 SHA；本节更新时均仍在执行、未取得终态结果。当前 main 后续仅有文档校准提交，不改变这两次运行的 checkout 内容。
 - Run #126 的 `confirm_remote_test=true` 仅对应其 checkout SHA `143549856d273cb7c097f2dcee984f20d3fd6773`，不得复用于后续 SHA。当前 SHA 的远程 KDF 执行必须等本地 CI 全部通过后，再取得针对准确 SHA 的新单次授权。
 - `WorkerKdfGate` 继续 fail closed；Workers Free CPU、并发、内存 P999 和 Cloudflare Token 实际权限均尚无远程测量证据。真实登录、改密、密码重置和初始凭据签发不得放行。
 
@@ -36,9 +36,9 @@
 - **组织与代理边界已通过 Core 回归：** 162 项 D1 回归覆盖逐级角色权限、Scope 成员约束、代理权限白名单、同 Scope、时间窗、不可转授/自我委派拒绝、代理撤销不可逆及 append-only 事件。
 - **唯一开发主线：** `main`，仓库仅保留 `main`。本轮修改了代理授权仓储、审计触发器迁移和授权列表有效状态查询；产品代码通过上述精确 SHA 的 Core/Worker 双轨验收。
 - **KDF 候选正确性：** Product Worker [#52211357713](https://github.com/yitao2/tasks-manager/actions/runs/52211357713) 对精确 SHA `b4d82c3cb2b967d6f30bff07b0491a2d676d7cf3` 完整 success；非默认 `poc-kdf-tests` Worker Wasm feature build、本地 Wrangler Runtime HTTP smoke 均通过，覆盖随机 salt、版本化哈希格式、正确/错误密码验证、未知账号 dummy verification、损坏哈希拒绝和初始凭据 round-trip；同轮默认 Worker smoke 对 `/__test/kdf-candidate` 返回 404。该结果只关闭候选实现的本地/隔离正确性子项，不代表远程性能测量或生产算法审批。
-- **KDF 远程执行最新校准：** Run [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 因缺少 rustfmt 在 `cargo fmt` 失败；Run [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 在 Bash 解析阶段因嵌套 Node heredoc 结束符缩进与 JS 模板字符串转义错误失败，未启动 Wrangler Remote Dev，没有 Cloudflare KDF 请求/Analytics。commit `46ce02f115ab1c2fea509612a0e7781ff6ffc173` 已将名称改写逻辑移到独立 `.mjs` 并新增 3 个 Node 单测，本地镜像 3/3 通过；`worker-product-check.yml` 已接入该单测，修正工作目录后由 Product Worker #800 验证中。`WorkerKdfGate` 继续 fail closed，新 SHA 需要新的单次远程授权。
-- **并行 CI 验收状态：** Product Worker [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 对 SHA `784893ab80dce6e7226ca9de3fbecde4e0c2f0eb` 完整 success（51 steps）；Product Core [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success（16 steps）。新 Product Worker #800 正在校验 KDF 名称工具及路径修复，尚未完成。
-- **匿名统计样本校验器严格格式补强：** Product Core [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success；新增 `Z` 后缀与 `YYYY-MM-DD` 严格格式负向用例通过。仅关闭输入格式子项，真实匿名样本双人复算仍待授权。
+- **KDF 远程执行最新校准：** Run [#52214020335](https://github.com/yitao2/tasks-manager/actions/runs/52214020335) 因缺少 rustfmt 在 `cargo fmt` 失败；Run [#52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 的 build 与隔离 Worker 构建通过，但远程脚本在 Bash 解析阶段失败，未启动 Wrangler Remote Dev，没有 Cloudflare KDF 请求或 Analytics。后续将请求矩阵抽成 Bash、Worker 命名与 Analytics 校验抽成 Node 模块，并以 stub harness 模拟 1,082 请求（不连接 Cloudflare）。Product Worker #802 已通过 3 项 Worker name tests、12 项 Cloudflare Analytics validator tests、Bash syntax 和 1,082 请求 harness；整轮仍在本地 Wrangler SSR smoke。Auth Benchmark POC #224 正在构建 Wasm artifact。两个 Job 都没有失败，但尚未终态完成。新 main SHA 必须取得新的单次 Remote Dev 授权，`WorkerKdfGate` 继续 fail closed。
+- **并行 CI 验收状态：** Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 完整 success（51/51）；Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 完整 success（16/16）；Product Worker #802 [#52219247738](https://github.com/yitao2/tasks-manager/actions/runs/52219247738) 对 KDF 代码验收 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 仍在本地 SSR smoke 阶段，已先通过本轮新增的 KDF scripts/harness 检查；Auth Benchmark POC #224 [#52219247662](https://github.com/yitao2/tasks-manager/actions/runs/52219247662) 同 SHA 正在 Build Worker Wasm artifact。均未报告失败，仍待终态。
+- **匿名统计样本校验器严格格式补强：** Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success；样本 CSV validator 现有 11 项测试，新增 UTC 大写 `Z` 和严格 `YYYY-MM-DD` 格式负向用例通过。只关闭格式验证子项，真实匿名样本授权和双人复算仍待完成。
 - **灾备边界：** Age/Wrangler local D1 备份恢复通过；不代表生产 Time Travel、远程恢复或真实 RPO/RTO。
 - **M5 状态：** 自动化、静态源码核对、人工演练分栏记录。四类任务分配自动化已通过；隔离环境逐角色人工 UAT 仍未执行，手册继续为验收草稿。
 - **当前无授权依赖的执行队列：**

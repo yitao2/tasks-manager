@@ -1,7 +1,7 @@
 # Workers Free 密码 KDF Benchmark 计划
 
 > 日期：2026-12-28
-> 状态：Remote KDF Run #126 已因 Bash 脚本解析错误失败，未启动 Wrangler Remote Dev、没有远程 KDF 请求或 Analytics。main 5319d86e9461dee8a900e37abad05a8413bc65d6 已加入独立 Node Worker 命名工具、Bash 请求矩阵、本地 stub 模拟和 Analytics 校验器；Product Worker #802 与 Auth Benchmark POC #224 正在并行验收。只有这些本地 CI 通过后，才对新的准确 SHA 重新取得单次远程授权；生产 WorkerKdfGate 继续 fail closed。
+> 状态：Remote KDF Run #126 因 Bash parse fail 未启动 Wrangler Remote Dev；无 Cloudflare 请求或 Analytics。KDF/benchmark 代码验收 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 的 Product Worker #802 已通过新增 Node/Bash/stub 前置检查但全量仍在运行，Auth Benchmark POC #224 正在本地 Wasm 构建。完成 CI 后仍须对准确最新 main SHA 重新取得 Remote Dev 单次授权，生产 `WorkerKdfGate` 保持 fail closed。
 > 目的：判断自建账号密码认证能否在 Cloudflare Workers Free 的资源限制内满足合理密码存储安全基线。
 
 ## 1. 约束与证据

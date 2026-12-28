@@ -2,7 +2,7 @@
 
 > 状态：**验收准备完成，人工执行尚未开始**。
 > 版本基线：以执行时记录的 `main` 完整 SHA 为准。
-> 最新 Core 自动化基线：Product Core [#52134545218](https://github.com/yitao2/tasks-manager/actions/runs/52134545218) 对产品代码 SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 完整 success。最新 Worker 自动化基线：Product Worker [#52134545226](https://github.com/yitao2/tasks-manager/actions/runs/52134545226) 对同一 SHA 完整 success；账号生命周期完整快照、Project Leader 归档后恢复 404 负向旅程、Team/Project 代理权限失效、审计触发器回滚/去重和授权列表有效状态均通过。人工 M5 UAT 仍未开始。
+> 最新 Core 自动化基线：Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success（16/16）。最新完整 Worker 自动化基线：Product Worker #796 [#52216718619](https://github.com/yitao2/tasks-manager/actions/runs/52216718619) 对 SHA `784893ab80dce6e7226ca9de3fbecde4e0c2f0eb` 完整 success（51/51）；Product Worker #802 对 KDF 代码 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 正在执行，已通过新增的 benchmark helper/Analytics/harness 本地检查，整轮未终态。人工 M5 UAT 仍未开始。
 > 目的：把现有自动化覆盖、仍需人工操作的界面旅程和发布授权门禁分开，避免将合成身份 CI 结果写成人工 UAT 结果。
 
 ## 1. 执行边界
@@ -81,7 +81,7 @@
 | M5-OPS-001 | SYS-ADMIN / 运维复核人 | 查看设置状态，执行本地备份/独立恢复 | 设置页只读；本地恢复后 schema、外键、关键关系与审计一致；双人复核记录完整 | Age/Wrangler local D1 backup/restore smoke | 待执行 |
 | M5-OPS-002 | 运维操作人 + 复核人 | 桌面演练 Worker 5xx、D1 故障、migration 失败、凭据泄露和跨 Scope 事件 | 能正确分级、停止重复写、保留脱敏证据、升级负责人；不擅自远程恢复/部署 | Runbook 静态审查 | 待执行 |
 | M5-UAT-001 | 真实员工 | 登录并完成任务创建/接收/更新/验收/通知 | 真实凭据、部署、访问入口、备份与容量门禁全部通过并获批后才能执行 | 不适用 | 授权阻塞 |
-| M5-UAT-002 | 业务负责人 + 第二复核人 | 复算匿名真实业务统计样本 | 使用获批匿名 CSV；严格校验器通过；第二人独立复算并签字 | `scripts/validate_analytics_sample.py`、9 项校验器单测 | 授权阻塞 |
+| M5-UAT-002 | 业务负责人 + 第二复核人 | 复算匿名真实业务统计样本 | 使用获批匿名 CSV；严格校验器通过；第二人独立复算并签字 | `scripts/validate_analytics_sample.py`、11 项校验器单测 | 授权阻塞 |
 | M5-UAT-003 | 运维负责人 + 复核人 | 生产事故/灾备演练 | 生产目标、维护窗口、外部备份介质、恢复点和 RPO/RTO 均审批并记录 | 本地恢复自动化仅作准备 | 授权阻塞 |
 
 ## 5. 记录与退出标准

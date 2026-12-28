@@ -177,3 +177,8 @@ Team/Project 查询会校验资源本身处于 active 状态；不能仅凭 memb
 - 日期协议限定 `YYYY-MM-DD`；验证器在 `date.fromisoformat` 前增加完整格式正则，拒绝 ISO 周日期等额外形式。
 - 新增 `test_utc_offset_without_z_suffix_is_rejected` 与 `test_iso_week_date_is_rejected`；Product Core [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` success。
 - 仅关闭输入格式校验子项；真实匿名样本授权、双人复算与数据正确性评估仍待执行。
+## 2026-12-28 当前验证器严格格式回归
+
+- 原 9 项单测为历史基线；本轮新增 `test_utc_offset_without_z_suffix_is_rejected` 与 `test_iso_week_date_is_rejected` 后，当前总数为 11 项。
+- Product Core #611 [#52217550898](https://github.com/yitao2/tasks-manager/actions/runs/52217550898) 对 SHA `42510878a81811aac8c7525dbd4ea6cf783ecb19` 完整 success（16/16）；UTC 时间戳要求大写 `Z`，日期要求严格 `YYYY-MM-DD`。
+- 仅关闭输入格式验证子项。真实匿名样本仍需公司处理授权、匿名化审查和第二复核人独立复算。

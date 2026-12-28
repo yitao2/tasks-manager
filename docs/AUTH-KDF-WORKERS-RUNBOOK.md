@@ -2,7 +2,7 @@
 
 > 版本：0.2.0
 > 日期：2026-12-28
-> 状态：Remote KDF Run #126 已因 Bash 脚本解析错误失败，未启动 Wrangler Remote Dev、没有远程 KDF 请求或 Analytics。main 5319d86e9461dee8a900e37abad05a8413bc65d6 已加入独立 Node Worker 命名工具、Bash 请求矩阵、本地 stub 模拟和 Analytics 校验器；Product Worker #802 与 Auth Benchmark POC #224 正在并行验收。只有这些本地 CI 通过后，才对新的准确 SHA 重新取得单次远程授权；生产 WorkerKdfGate 继续 fail closed。
+> 状态：Remote KDF Run #126 因 Bash parse fail 未启动 Wrangler Remote Dev；无 Cloudflare KDF 请求或 Analytics。KDF/benchmark 代码验收 SHA `5319d86e9461dee8a900e37abad05a8413bc65d6` 的 Product Worker #802 已通过新增 helper/Analytics/harness 前置检查但全量仍在运行；Auth Benchmark POC #224 正在本地 Wasm 构建。完成 CI 后仍须对准确最新 main SHA 重新取得 Remote Dev 单次授权，生产 KDF 保持 fail closed。
 > 对应 POC：poc/auth-benchmark
 
 ## 1. 安全前置条件
@@ -15,7 +15,7 @@
 - `wrangler dev --remote` 会将 Worker 代码上传到 Cloudflare 的临时远程开发环境并在 Cloudflare 基础设施执行；这仍然是远程代码执行，不是本地模拟。
 - Wrangler 文档说明 Remote Dev 下已声明的 bindings 会连接远程资源。当前 benchmark 配置没有声明任何 bindings，所以不会通过 D1/KV/R2 等绑定访问业务数据；这不代表代码本身无法向公网发出普通网络请求，POC 路由必须继续保持纯本地计算、无外部 fetch。
 
-每次授权运行会按算法分别把 Worker 名称临时改为 `teamwork-auth-benchmark-<GITHUB_RUN_ID>-<algorithm>`（例如 `...-argon2id`、`...-scrypt`、`...-pbkdf2-webcrypto`）。Cloudflare Analytics 只接受与当前 Run ID 和算法都完全匹配的 scriptName，避免 30 分钟窗口混入前一次运行或其他算法的数据。Wrangler 原始启动日志只保留在临时 Runner 目录，不输出到 workflow log，也不上传 artifact；因为日志可能包含临时远程 URL。
+每次授权运行会按当前远程候选分别把 Worker 名称临时改为 `teamwork-auth-benchmark-<GITHUB_RUN_ID>-<algorithm>`（仅 `...-argon2id` 和 `...-pbkdf2-webcrypto`；scrypt 仅保留本地参考/构建，不进入 Remote Dev）。Cloudflare Analytics 只接受与当前 Run ID 和算法都完全匹配的 scriptName，避免 30 分钟窗口混入前一次运行或其他算法的数据。Wrangler 原始启动日志只保留在临时 Runner 目录，不输出到 workflow log，也不上传 artifact；因为日志可能包含临时远程 URL。
 - `workers_dev=false` 关闭稳定 workers.dev route；`preview_urls=false` 关闭 Version URLs。Version URL 不是隔离 Preview，它会让上传版本使用其已有配置和资源；本流程不得运行 `wrangler versions upload`、`wrangler deploy` 或任何持久化发布命令。
 - `wrangler dev --remote` 自己仍会产生临时远程开发执行环境。GitHub Actions 只通过 `127.0.0.1` 本地代理发请求，不输出或分享任何临时远程 URL；命令结束后停止所有 Wrangler 进程，不把临时 URL 当作可用/受保护的生产入口。
 - **当前 benchmark Worker 没有独立的 `BENCH_TOKEN` 请求级校验。** 这是与早期计划草案不同的实现：本次调用边界依赖 Wrangler 使用专用 Cloudflare API Token 建立 Remote Dev 会话，代理仅绑定 GitHub Runner 的 `127.0.0.1`，且工作流不公开临时远程 URL、workers.dev、Version URL、route 或自定义域名。该 Token 只认证 Wrangler/Cloudflare 控制面，不会自动变成 Worker 请求头。任何未来若需外部浏览器、公共 URL、持久化 Preview/部署或共享路由访问，必须先给 Worker 增加并测试应用层请求认证；当前无请求级 Token 的实现不得复用到公开场景。
@@ -39,7 +39,7 @@
 2. Branch 选 `main`；将 `confirm_remote_test=true`；`confirm_deploy=false` 必须保持 false。
 3. 检查该次 Run 的 SHA 与已授权 SHA 一致；如 commit 已变化，先停止并重新取得对应 commit 的授权。
 4. Workflow 在 `poc/auth-benchmark` 构建/校验后，逐个算法启动 `wrangler dev --remote --ip 127.0.0.1 --port 8787`。
-5. 只通过 `http://127.0.0.1:8787` 本地代理请求 `/bench/argon2id`、`/bench/scrypt`、`/bench/pbkdf2-webcrypto`。
+5. 只通过 `http://127.0.0.1:8787` 本地代理请求 `/bench/argon2id` 和 `/bench/pbkdf2-webcrypto`；scrypt 不进入远程请求矩阵。
 6. 每个算法使用独立远程会话，每次 HTTP 请求只运行一种 KDF；记录冷请求后，再运行并发度 1/2/5/10。
 7. 每组测试结束立即停止该算法 Wrangler 进程；完成所有算法后查询 Cloudflare Analytics，保存合成测试报告。
 8. 不运行 `deploy-phase0` job，不运行 `wrangler deploy` / `wrangler versions upload`，不在 Dashboard 中打开 Version URLs / workers.dev / routes。
@@ -121,7 +121,7 @@ Analytics 必须按本次 workflow run ID 生成的精确 Worker 名称过滤，
 - 用户已于 2026-12-18 明确授权一次性认证 Benchmark POC Wrangler Remote Dev 验证。原 `feature/task-lifecycle-api` 已合入 `main`；当前执行必须选择 `main`，不得使用已收敛旧分支。
 - 已将远程验证任务并入现有手动工作流 `.github/workflows/teamwork-poc.yml`。远程任务已并入现有 `.github/workflows/teamwork-poc.yml` 的手动工作流；只有显式设置 `confirm_remote_test=true` 才会运行，且必须保持 `confirm_deploy=false`。
 - 工作流先检查 `workers_dev=false`、`preview_urls=false`，并拒绝任何 D1/KV/R2/Durable Objects 绑定；只构建 `poc/auth-benchmark`，只使用源码内合成密码与 salt。
-- 工作流启动 `wrangler dev --remote`，分别为 Argon2id、scrypt、PBKDF2-WebCrypto 启动独立临时 Remote Dev 会话，以首个 KDF 请求作为冷启动样本，再执行并发度 1/2/5/10 的请求采样，停止 Wrangler 进程后再查询 Cloudflare Analytics。
+- 当前工作流只为 Argon2id 与 PBKDF2-WebCrypto 分别启动独立临时 Remote Dev 会话；scrypt 不远程运行。每个算法以首个 KDF 请求作为 cold sample，再执行并发度 1/2/5/10 的请求采样，然后查询 Cloudflare Analytics。
 - Cloudflare Analytics 查询包含 CPU P50/P95/P99、Wall P50/P95/P99、最大 CPU、V8 isolate memory 和 Wasm memory。若未返回匹配的临时 Worker 记录，必须将对应指标标记为未测量。
 - Wrangler 所需 Secret：`CLOUDFLARE_REMOTE_TEST_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。必须单独创建 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` Secret，Token 只授予 `Workers Scripts:Edit` 与 `Account Analytics:Read`，分别供 Wrangler Remote Dev 和 GraphQL Analytics 查询使用。不要复用已有生产/Phase 0 部署 Token；不得授予 D1/KV/R2 权限。
 - 远程执行前仍需在 GitHub Actions 手动启动本工作流并勾选 `confirm_remote_test`。此步骤仅启动已获授权的一次性测试，不代表生产部署授权。
