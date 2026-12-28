@@ -17,13 +17,12 @@
 
 ## 2. 当前 main 与最近双轨结果（以本节为准）
 
-- 本轮起点 main SHA：`51f1c412b7614315aa8efcbac61596a16a9b8533`，唯一开发分支仍为 `main`。
-- Product Core #629 [Run 52261650624](https://github.com/yitao2/tasks-manager/actions/runs/52261650624) 对该 SHA 完整 success：Rustfmt、Workspace tests、Clippy、Rust audit、任务 D1 事务、统计基准、Identity/Session Schema、组织/RBAC/Audit migrations 均通过；cargo-audit 安装因缓存命中 skipped。
-- Product Worker #836 [Run 52261650451](https://github.com/yitao2/tasks-manager/actions/runs/52261650451) 前 34 个实际步骤 success，Step 35 KDF candidate Runtime 失败；Step 36–53 全部 skipped，不得计为通过。
-- 浏览器、Session Cookie Batch、Password Change Batch、Age/Wrangler 本地 D1 备份恢复和 Topcoat 构建均成功。失败请求是 feature-gated `/__test/kdf-candidate`，/health 200、29 migrations apply 成功，但候选端点返回 Worker runtime canceled/hung 500。
-- 已确定待修复的危险实现：KDF 故障注入 mock 在请求路径调用 `Function::new_no_args/new_with_args` 动态构造 JavaScript。修复将替换为 `wasm_bindgen::closure::Closure`，用强持有结构确保闭包在异步调用完成前不被释放，并加静态守卫阻止回归。该代码修复待最新 Worker/Core 实证。
-- 下一轮需在同一最终 SHA 并行重跑 Core/Worker；Worker 必须通过 KDF Runtime 后继续完成团队/项目归档、pending-account 成员、首管理员 Bootstrap、限流、账号目录/权限、Analytics、Session/Scope 与 fresh migrations/ledger。
-- M5 22 项本地/隔离人工旅程仍未执行；真实员工、匿名真实样本双人复算、生产灾备、Remote KDF、远程 D1、正式部署和入口开放继续独立授权。
+- 当前产品代码验收 SHA：`980eb730e2b312be040b08a0cf6c5ba65aacbb8a`，唯一开发分支 `main`。
+- Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 对该 SHA 完整 success：56 个实际步骤 success、1 个 cargo-audit 安装步骤因缓存命中 skipped、0 failure。
+- 重点关闭：Step 32 SSR/Chromium；Step 33 Session Cookie D1 Batch failure cleanup；Step 34 Password Change D1 Batch atomic rollback；Step 35 PBKDF2 candidate Worker Web Crypto Runtime（含 CSPRNG/importKey/deriveBits fail-closed 故障注入）；Step 36–51 组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope；Step 52 fresh D1 migrations；Step 53 migration ledger。全部实际 success。
+- Product Core #630 [Run 52264211894](https://github.com/yitao2/tasks-manager/actions/runs/52264211894) 在前一 SHA `da7eb97` 完整 success。后续 `980eb73` 只包含 Worker KDF test mock 的 rustfmt 规范化及 Worker trigger marker，没有修改 Core 业务逻辑。此次验收台账同步会同时更新两条 marker，在最终同步 SHA 并行重跑两轨。
+- 自动化 B1 本地收口完成；B2 M5 仍有 22 项隔离人工旅程待操作者记录，另 3 项依赖真实员工/业务样本/生产灾备授权。不得把 Playwright 或 SQL fixtures 计作人工 UAT。
+- Remote KDF、远程 D1、正式部署/访问入口、生产灾备和真实员工试用依然各自独立授权；WorkerKdfGate 保持 fail closed。
 
 ## 3. 并行工作包
 

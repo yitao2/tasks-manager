@@ -2,10 +2,11 @@
 
 ## 2026-12-28 当前认证验收状态（最新 main 基线）
 
-- Core #629 对 SHA `51f1c41` 完整通过：空密码 LoginService dummy verification/fail-closed 与 PasswordChangeService UTF-8 byte-boundary 应用层单测此前已在 #628 通过；#629 在新增诊断文档 SHA 上复验 Core 通过。
-- Worker #836 对 SHA `51f1c41`：管理员 reset Chromium、Session Cookie Batch failure cleanup、Password Change Batch rollback 已通过；KDF candidate Runtime Step 35 失败，正文为 Workers runtime canceled request because code hung。Step 36–53 组织/账号/统计/migration 项均 skipped。
-- KDF Runtime smoke 当前直接使用 `Function::new_no_args/new_with_args` 生成故障注入函数；已改用 Wasm 编译期 `Closure`，并通过持有结构保留三个 callback 的生命周期。此修复待最新 Worker 验收，不得预标通过。
-- 生产真实登录/成功 Session 签发/首次或主动改密/管理员重置成功仍受 `WorkerKdfGate` 保护。远程 KDF 资源测量需对准确 SHA 重新取得一次性授权。
+- Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 对 SHA `980eb73` 56 个实际步骤完整 success；cargo-audit 安装因缓存命中 skipped，依赖审计实际通过。
+- KDF candidate Worker Runtime 已通过：随机 Salt、固定哈希格式、正确/错误密码验证、未知账号 dummy verification、损坏哈希拒绝、初始凭据 round-trip，以及 CSPRNG、SubtleCrypto.importKey、SubtleCrypto.deriveBits 故障到 Unavailable 的 fail-closed 映射。隔离路由没有签发 Session Cookie，也不写真实业务 D1。
+- 管理员密码重置 503 fail-closed Chromium 路径、Session Cookie D1 Batch failure cleanup、Password Change D1 Batch rollback、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope SQL 和全新 migrations/ledger 全部由 #838 实际执行并通过。
+- Core #628 已通过空密码 LoginService dummy verification / fail-closed 和 PasswordChangeService UTF-8 byte boundaries 应用层单测；本次 Core #630 对 Worker 功能提交前一 SHA 完整通过，最终同步 SHA 还会再次跑 Core。
+- 真实登录成功、真实 Session 签发、首次/主动改密成功和管理员重置成功仍受 `WorkerKdfGate` 保护；本地候选 Runtime 成功不等于生产 KDF 获批。Remote KDF 资源测量需对准确 SHA 单独取得授权。
 
 ## 2026-12-28 最新认证验收状态（覆盖下方较早快照）
 

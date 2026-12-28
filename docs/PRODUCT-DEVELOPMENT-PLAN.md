@@ -2,13 +2,13 @@
 
 ## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
 
-- 当前唯一开发分支为 `main`；本轮起点 HEAD 为 `51f1c412b7614315aa8efcbac61596a16a9b8533`。
-- Product Core #629 [Run 52261650624](https://github.com/yitao2/tasks-manager/actions/runs/52261650624) 对 SHA `51f1c41` 完整 success：16 项实际检查通过；`cargo-audit` 安装命中缓存跳过，Rust 依赖审计主体实际执行成功。
-- Product Worker #836 [Run 52261650451](https://github.com/yitao2/tasks-manager/actions/runs/52261650451) 对同一 SHA 前 34 个实际步骤成功，Step 35 KDF Runtime 返回 HTTP 500，后续 Step 36–53 skipped。管理员重置 Chromium、Session Cookie D1 Batch failure cleanup、Password Change D1 Batch rollback 均已成功；本地 Age/Wrangler 恢复、Wasm/Clippy、Rust/npm audit 也通过。
-- #836 的增强诊断响应正文明确为 Workers runtime canceled request，因为 Worker 代码被检测为“hung and would never generate a response”；不是一般 503 业务结果。/health 返回 200，全部 29 条本地 migration 已成功应用。
-- 代码检查发现 `kdf_test_api.rs` 的故障注入 mock 使用 `js_sys::Function::new_no_args/new_with_args` 动态构造 JavaScript 函数。此实现不适合 Cloudflare Workers 请求运行环境；当前修复改为 `wasm_bindgen::closure::Closure` 编译期回调，并持有回调生命周期，且在 smoke 脚本中增加禁止 `Function::new*` 的静态守卫。修复尚待 CI，不能预记成功。
-- `WorkerKdfGate` 继续 fail closed；此本地候选 Runtime 测试不接入生产认证 API，不签发真实 Session，不写业务账号数据。
-- 22 项本地/隔离人工 M5 仍未开始；Remote KDF、远程 D1、生产备份恢复、部署/访问入口、真实员工试用仍分别需要单独授权。
+- 当前唯一开发分支为 `main`；产品代码最新验收 SHA：`980eb730e2b312be040b08a0cf6c5ba65aacbb8a`。
+- Product Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010) 对该 SHA 终态 success：**56 个实际步骤成功、0 failure**；仅 `Install cargo-audit` 因缓存命中 skipped，Rust 依赖审计实际执行并通过。
+- #838 已实际验证：正式/隔离 Wasm 构建、Clippy、native adapter tests、Rust/npm audit、KDF harness、Chromium、Age 加密与本地 D1 备份恢复、Topcoat build/restore、SSR/Chromium、Session Cookie D1 Batch failure cleanup、Password Change D1 Batch rollback、PBKDF2 KDF candidate Worker Web Crypto Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Session/Scope SQL、全新 D1 migrations 与 Migration Ledger。
+- KDF Runtime 的 CSPRNG/importKey/deriveBits 故障注入已从动态 `Function::new*` 改为编译期 `wasm_bindgen::closure::Closure`；#838 Step 35 成功，且 Step 36–53 全部继续实际执行成功。该候选只运行于隔离 Worker，不接入正式 API、不发真实 Session、不写业务账号；`WorkerKdfGate` 仍保持 fail closed。
+- Product Core #630 [Run 52264211894](https://github.com/yitao2/tasks-manager/actions/runs/52264211894) 对前一功能 SHA `da7eb97` 完整 success。随后 Worker Rustfmt-only 修正形成 `980eb73`；本次验收台账同步提交同时更新两条 trigger marker，将在同一最终文档 SHA 再并行跑 Product Worker 与 Product Core。
+- M5 矩阵共 25 项：22 项本地/隔离人工旅程尚待操作者实际执行并记录；3 项真实员工试用、匿名真实业务样本双人复算和生产灾备需要分别授权。
+- Remote KDF #126 在 Remote Dev 启动前失败，没有 Cloudflare 资源样本；旧 SHA 授权已失效。远程 KDF、远程 D1、正式部署/入口、生产 DR 与真实员工试用不得由本地 CI 成功自动推导为已授权。
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 

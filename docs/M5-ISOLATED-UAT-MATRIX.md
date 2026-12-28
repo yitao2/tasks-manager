@@ -2,10 +2,9 @@
 
 ## 2026-12-28 当前自动化与人工状态（最新 main 基线）
 
-- Worker #836 对 SHA `51f1c41` 的 Step 32 管理员重置 Chromium、Step 33 Session Cookie D1 Batch cleanup、Step 34 Password Change D1 Batch rollback 均成功。
-- Step 35 KDF candidate Worker Runtime 失败，Workers runtime 取消了 hung request；Step 36–53 团队/项目、账号/Bootstrap、限流、Analytics、权限、Scope 和 migrations/ledger 未执行。
-- 最新代码正在将故障注入动态 Function 替换成编译期 Closure；待最新 SHA 的 Worker Step 35–53 全部验证。
-- **22 项本地/隔离人工 M5 尚未开始**；自动化 CI 不代替真实操作者的手工页面/API 旅程。3 项真实员工、匿名真实业务样本双人复算、生产灾备继续单独授权。
+- **最新全量自动化证据：** Worker #838 [Run 52264403010](https://github.com/yitao2/tasks-manager/actions/runs/52264403010)，SHA `980eb73`；56 个实际步骤 success、1 个 cargo-audit 安装缓存命中 skipped、0 failure。
+- 已通过 SSR/Chromium、管理员重置 KDF fail-closed、Session/改密 Batch 故障回滚、PBKDF2 候选 Worker Web Crypto Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复、fresh D1 migrations 与 ledger。
+- **22 项本地/隔离人工 M5 仍待实际操作者执行。** 自动化 CI/Playwright/SQL fixture 不代替人工页面/API 操作记录。另 3 项真实员工、匿名真实业务样本双人复算、生产灾备仍分别授权阻塞。
 
 ## 1. 执行边界
 

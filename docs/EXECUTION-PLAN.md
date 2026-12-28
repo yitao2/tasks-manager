@@ -2,7 +2,7 @@
 
 ## 2026-12-28 最新执行基线（当前权威路线）
 
-当前起点 SHA 为 `51f1c412b7614315aa8efcbac61596a16a9b8533`。Core #629 对该 SHA 完整通过；Worker #836 在 KDF candidate Worker Runtime Step 35 失败，响应提示 Workers runtime canceled a hung request，Step 36–53 skipped。已将请求阶段的 `Function::new*` 动态 mock 替换为 compile-time `wasm_bindgen::closure::Closure`，并持有回调生命周期；smoke 增加静态守卫，修复待同 SHA Worker/Core 双轨复验。管理员 reset Chromium、Session/Password D1 Batch rollback 已在 #836 成功。不得将 KDF Runtime、组织/统计/migration skipped 项或 M5 人工 UAT 记为完成。具体依赖和并发关系见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。
+Product Worker #838 对 SHA `980eb73` 完整通过 56 个实际步骤（仅 cargo-audit 安装因缓存命中 skipped，audit 本身通过）。KDF candidate Worker Web Crypto Runtime Closure 修复和 CSPRNG/importKey/deriveBits 失败映射通过；SSR/Chromium、Session/改密 Batch、组织/账号/Bootstrap/限流/权限/Analytics/Scope、fresh migrations 与 ledger 也全部通过。Product Core #630 对前一 SHA `da7eb97` 完整 success；此次主线验收同步会更新 Core/Worker 双 trigger marker，在同一最终文档 SHA 并行复验。B1 本地自动化收口完成，下一阶段为 B2：22 项本地/隔离人工 M5，必须由操作者完成真实 UI/API 操作并记录，不得由自动化替代。Remote KDF、真实密码登录成功路径、生产 D1/DR、正式部署/入口、真实员工试用保持独立授权门禁。详见 [交付提速执行路线](EXECUTION-ROADMAP-2026-12-28.md)。
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 
