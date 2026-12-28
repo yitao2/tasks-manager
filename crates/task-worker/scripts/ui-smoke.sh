@@ -210,6 +210,14 @@ statements.push(
 );
 fs.writeFileSync(path.join(stateDir, "smoke-pending.token"), pendingSession.token);
 
+ // 导航浏览器测试使用独立 pending Session；前面的 pending 登出回归会撤销 smoke-pending.token。
+const navigationPendingSession = tokenFor(0x47);
+statements.push(
+  "INSERT INTO sessions (user_id, token_hash, auth_version, expires_at, created_at) VALUES (" +
+    pendingActor.id + ", X'" + navigationPendingSession.tokenHash + "', 0, " + (now + 3600000) + ", " + now + ")"
+);
+fs.writeFileSync(path.join(stateDir, "smoke-navigation-pending.token"), navigationPendingSession.token);
+
 for (const actor of actors) {
   const session = tokenFor(actor.tokenByte);
   statements.push(
@@ -2359,7 +2367,7 @@ browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$(cat "$state_dir/smoke-empty-scope.token")"
 kdf_gate_browser_username="smoke-kdf-gate-browser"
 node "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$kdf_gate_browser_username"
-node "$(dirname "$0")/auth-navigation-smoke.mjs" "$browser_base_url" "$(cat "$state_dir/smoke-pending.token")" "$browser_member_token"
+node "$(dirname "$0")/auth-navigation-smoke.mjs" "$browser_base_url" "$(cat "$state_dir/smoke-navigation-pending.token")" "$browser_member_token"
 kdf_gate_browser_account_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT COUNT(*) AS count FROM users WHERE username = '$kdf_gate_browser_username'" --json | \
   node -e '
