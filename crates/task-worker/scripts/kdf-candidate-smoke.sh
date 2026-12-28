@@ -80,7 +80,7 @@ const baseUrl = process.argv[2];
     "KDF candidate smoke must not issue a Session Cookie");
 
   const raw = await response.text();
-  assert.doesNotMatch(raw, /synthetic-kdf-round-trip-password-v1|\\$teamwork\\$pbkdf2/,
+  assert.doesNotMatch(raw, /synthetic-kdf-round-trip-password-v1|\$teamwork\$pbkdf2/,
     "KDF candidate smoke must not expose synthetic plaintext or stored hashes");
   const body = JSON.parse(raw);
   const expected = [
