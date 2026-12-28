@@ -106,3 +106,6 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 
 
 2026-12-28 rerun complete Worker after isolating the admin reset browser smoke from the previously logged-out admin Session; validate KDF Web Crypto fault injection, all D1 failure paths, organization lifecycle and fresh migrations on the exact main SHA
+
+
+2026-12-28 re-run full Worker after dedicated browser_admin_token fix and exact rustfmt diff corrections in KDF Web Crypto failure-injection files; cover all post-SSR D1/runtime/organization/migration checks on current main
