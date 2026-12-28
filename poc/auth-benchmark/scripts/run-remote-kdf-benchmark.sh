@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # 只对当前 GitHub Run / 算法进行合成数据远程测量；不得改成公开 URL 或生产数据。
-[[ "\${BENCHMARK_RUN_ID:-}" =~ ^[0-9]+$ ]]
-: "\${RUNNER_TEMP:?GitHub Actions runner temporary directory is required}"
+[[ "${BENCHMARK_RUN_ID:-}" =~ ^[0-9]+$ ]]
+: "${RUNNER_TEMP:?GitHub Actions runner temporary directory is required}"
 
 report="$RUNNER_TEMP/auth-benchmark-report.txt"
 : > "$report"
@@ -13,7 +13,7 @@ echo "warm_waves_per_concurrency=30" >> "$report"
 echo "scrypt_remote_test=skipped_128MiB_theoretical_memory_baseline" >> "$report"
 
 cleanup() {
-  if [[ -n "\${wrangler_pid:-}" ]]; then
+  if [[ -n "${wrangler_pid:-}" ]]; then
     kill -- "-$wrangler_pid" >/dev/null 2>&1 || true
     wait "$wrangler_pid" >/dev/null 2>&1 || true
     wrangler_pid=""
@@ -68,7 +68,7 @@ for algorithm in argon2id pbkdf2-webcrypto; do
           if [[ "$status" == "200" ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then
             echo "ok status=$status" > "$result"
           else
-            echo "fail status=\${status:-000}" > "$result"
+            echo "fail status=${status:-000}" > "$result"
             exit 1
           fi
         ) &
@@ -77,10 +77,10 @@ for algorithm in argon2id pbkdf2-webcrypto; do
       done
 
       batch_failed=0
-      for pid in "\${pids[@]}"; do
+      for pid in "${pids[@]}"; do
         if ! wait "$pid"; then batch_failed=1; fi
       done
-      for result in "\${result_files[@]}"; do
+      for result in "${result_files[@]}"; do
         if [[ -f "$result" ]]; then
           echo "algorithm=$algorithm concurrency=$concurrency wave=$repetition $(cat "$result")" >> "$report"
         else
