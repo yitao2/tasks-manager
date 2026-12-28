@@ -10,7 +10,7 @@
 - Product Worker #809 [Run 52226599245](https://github.com/yitao2/tasks-manager/actions/runs/52226599245) 对 SHA `dfa3ca79f0f1bd0619c7ee8562617d46035ce6b6` 完整通过：54 success、1 cache-hit skipped、0 failure；依赖审计实际执行成功。
 - Product Worker #809 已执行非默认 `poc-kdf-tests` feature 的本地 Wrangler PBKDF2 候选 Runtime smoke：随机 salt、固定哈希格式、正确/错误密码、未知账号 dummy KDF、损坏哈希拒绝、一次性初始凭据 round-trip 均通过。认证待测台账已经标记候选本地正确性通过；不得据此解除正式 Worker 的 `WorkerKdfGate`。
 - Product Core #613 [Run 52228923512](https://github.com/yitao2/tasks-manager/actions/runs/52228923512) 已完整成功：Workspace tests/Clippy、依赖审计、任务 D1 事务、统计容量基准、Identity/Session schema、组织/RBAC/Audit migrations 通过；1 个 cargo-audit 安装步骤因缓存跳过。
-- Product Worker #810 [Run 52228322263](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 仍在执行；截至最新检查，已完成步骤没有失败项，但 SSR/静态资源本地 Smoke 尚未终态。不得将 in_progress 计为通过。
+- Product Worker #810 [Run 52228322263](https://github.com/yitao2/tasks-manager/actions/runs/52228322263) 已终态 success：54 个实际检查步骤成功、1 个 cargo-audit 安装步骤因缓存命中 skipped、0 failure。它对 SHA `01b6e8590cb8f38e44daa537e2464f3456009ec1` 的 Worker 代码与测试通过；之后的文档校准提交仍需下一轮 Worker 复验。
 - Remote KDF #126 [Run 52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 在 Bash heredoc 解析失败，发生于 Wrangler Remote Dev 启动前；没有 Cloudflare 请求或 Analytics 样本。旧 SHA 授权不可复用。最新 main SHA 必须重新得到一次性明确授权。
 - M5 人工验收矩阵 25 项中，22 项属于本地/隔离人工演练，3 项真实员工、真实匿名样本和生产灾备用例授权阻塞。当前无人工 UAT 通过记录。
 - 远程 KDF、远程 D1、生产迁移、正式部署/访问入口、生产灾备和真实员工试用是独立授权项；任何一项授权不包含其余动作。
