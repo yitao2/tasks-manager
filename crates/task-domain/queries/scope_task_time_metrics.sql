@@ -93,7 +93,7 @@ WITH authorized_scope AS (
           )
       )
 ),
-visible_tasks AS (
+visible_tasks AS MATERIALIZED (
     SELECT task.id, task.status, task.due_date, task.original_due_date, task.updated_at
     FROM tasks task
     WHERE task.archived_at IS NULL

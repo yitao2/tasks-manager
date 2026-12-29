@@ -302,6 +302,18 @@ def benchmark_queries(test_case, repeats):
         plan = [row[3] for row in db.execute("EXPLAIN QUERY PLAN " + query_sql, params).fetchall()]
         if not plan:
             raise RuntimeError(f"{key}: EXPLAIN QUERY PLAN returned no steps")
+        if query_name == "scope_task_time_metrics.sql":
+            task_index_scans = sum(
+                "SCAN task USING INDEX idx_tasks_active_updated_id" in item
+                for item in plan
+            )
+            if not any("MATERIALIZE visible_tasks" in item for item in plan):
+                raise RuntimeError(f"{key}: production Scope metrics must materialize visible_tasks")
+            if task_index_scans != 1:
+                raise RuntimeError(
+                    f"{key}: production Scope metrics must scan the active task index once; "
+                    f"found {task_index_scans}"
+                )
 
         db.execute(query_sql, params).fetchall()  # warm cache once
         samples = []
@@ -338,53 +350,51 @@ def benchmark_queries(test_case, repeats):
             "explain": plan,
         }
 
-    # C 线诊断：对 Scope metrics 强制物化 visible_tasks，和默认查询做同数据对照。
-    # 只有结果逐列完全相同才报告延迟；这不是生产 SQL 修改。
+    # 对照实验：生产查询显式物化 visible_tasks；inline 变体模拟优化前的重复 CTE 展开。
+    # 只有结果逐列完全相同才报告延迟；该探针不参与生产请求。
     for prefix in ("team", "team_selective", "project"):
         key = f"{prefix}.metrics"
         query_name, params = specs[key]
-        query_sql = (QUERIES / query_name).read_text(encoding="utf-8")
-        cte_anchor = "visible_tasks AS ("
-        if query_sql.count(cte_anchor) != 1:
+        production_sql = (QUERIES / query_name).read_text(encoding="utf-8")
+        cte_anchor = "visible_tasks AS MATERIALIZED ("
+        if production_sql.count(cte_anchor) != 1:
             raise RuntimeError(
-                f"{key}: expected exactly one visible_tasks CTE for materialization probe"
+                f"{key}: expected exactly one production MATERIALIZED visible_tasks CTE"
             )
-        probe_sql = query_sql.replace(
-            cte_anchor, "visible_tasks AS MATERIALIZED (", 1
+        inline_sql = production_sql.replace(
+            cte_anchor, "visible_tasks AS (", 1
         )
 
-        baseline_rows = [
-            tuple(row) for row in db.execute(query_sql, params).fetchall()
+        production_rows = [
+            tuple(row) for row in db.execute(production_sql, params).fetchall()
         ]
-        probe_rows = [
-            tuple(row) for row in db.execute(probe_sql, params).fetchall()
+        inline_rows = [
+            tuple(row) for row in db.execute(inline_sql, params).fetchall()
         ]
-        if baseline_rows != probe_rows:
+        if production_rows != inline_rows:
             raise RuntimeError(
-                f"{key}: MATERIALIZED visible_tasks changed query result"
+                f"{key}: inline variant changed production query result"
             )
 
         plan = [
             row[3]
-            for row in db.execute("EXPLAIN QUERY PLAN " + probe_sql, params).fetchall()
+            for row in db.execute("EXPLAIN QUERY PLAN " + inline_sql, params).fetchall()
         ]
-        if not plan or not any("MATERIALIZE visible_tasks" in item for item in plan):
-            raise RuntimeError(
-                f"{key}: forced materialization is missing from EXPLAIN QUERY PLAN"
-            )
+        if not plan:
+            raise RuntimeError(f"{key}: inline EXPLAIN QUERY PLAN returned no steps")
 
-        db.execute(probe_sql, params).fetchall()  # warm cache once
+        db.execute(inline_sql, params).fetchall()  # warm cache once
         samples = []
         row_counts = []
         for _ in range(repeats):
             started = time.perf_counter()
-            rows = db.execute(probe_sql, params).fetchall()
+            rows = db.execute(inline_sql, params).fetchall()
             row_counts.append(len(rows))
             samples.append((time.perf_counter() - started) * 1_000)
 
-        if len(set(row_counts)) != 1 or row_counts[0] != len(baseline_rows):
+        if len(set(row_counts)) != 1 or row_counts[0] != len(production_rows):
             raise RuntimeError(
-                f"{key}.materialized_probe: result row count changed: {row_counts}"
+                f"{key}.inline_probe: result row count changed: {row_counts}"
             )
 
         p50_ms = round(statistics.median(samples), 2)
@@ -393,25 +403,29 @@ def benchmark_queries(test_case, repeats):
         max_ms = round(max(samples), 2)
         if not 0 <= p50_ms <= p95_ms <= p99_ms <= max_ms:
             raise RuntimeError(
-                f"{key}.materialized_probe: invalid latency percentile order: "
+                f"{key}.inline_probe: invalid latency percentile order: "
                 f"p50={p50_ms}, p95={p95_ms}, p99={p99_ms}, max={max_ms}"
             )
 
-        baseline_p95_ms = results[key]["p95_ms"]
-        results[f"{key}.materialized_probe"] = {
+        production_p95_ms = results[key]["p95_ms"]
+        results[f"{key}.inline_probe"] = {
             "query": query_name,
-            "variant": "visible_tasks AS MATERIALIZED",
+            "variant": "visible_tasks AS (inline planner)",
             "sample_count": len(samples),
             "rows_returned": row_counts[0],
-            "result_matches_default": True,
-            "baseline_p95_ms": baseline_p95_ms,
+            "result_matches_production": True,
+            "production_p95_ms": production_p95_ms,
             "p50_ms": p50_ms,
             "p95_ms": p95_ms,
             "p99_ms": p99_ms,
             "max_ms": max_ms,
-            "p95_change_pct_vs_default": round(
-                ((p95_ms / baseline_p95_ms) - 1) * 100, 2
-            ) if baseline_p95_ms > 0 else None,
+            "task_index_scan_count": sum(
+                "SCAN task USING INDEX idx_tasks_active_updated_id" in item
+                for item in plan
+            ),
+            "p95_change_pct_vs_production": round(
+                ((p95_ms / production_p95_ms) - 1) * 100, 2
+            ) if production_p95_ms > 0 else None,
             "explain": plan,
         }
 

@@ -5,7 +5,7 @@
 > A/B/C/D 是并行工作线；KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算是独立授权门禁。下方旧日期记录只作证据，不作为当前任务队列。
 
 ### 当前基线
-- 当前产品验证 SHA：`5c5ee40ac9f9549299d5e659e44975613ce3bc0f`；Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 16/16 success；Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091) 56 个实际步骤 success、0 failure，仅 cargo-audit 安装命中缓存 skipped、审计主体通过。两条轨道同 SHA 全量通过。
+- 最近完整产品验收 SHA：`5c5ee40ac9f9549299d5e659e44975613ce3bc0f`（Core #650 / Worker #857 同 SHA 全量通过）。最近 Core-only 基准 SHA：`bed63b3c63ccf534aa355c52d1ac61edae10e5bd`，Core #651 [Run 52432017016](https://github.com/yitao2/tasks-manager/actions/runs/52432017016) 16/16 success，artifact ID `18106349028`。当前提交增加生产 Scope metrics CTE 物化与回归测试，必须重新做 Core/Worker 同 SHA 验收。
 - Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) success，但只是本地 stub/进程清理 harness，不是 Cloudflare 远程资源测量。
 - Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 启动失败，无远程样本；`WorkerKdfGate` 继续 fail closed。
 
@@ -27,11 +27,12 @@
 2. B：第一轮 Scope/账号创建负向回归 + Worker #857 组织/代理/归档/恢复全量通过；暂未发现需要修改生产 RBAC 的新缺陷，继续按 Spec 反向核对遗漏场景。
 3. C：Core #650 四档容量报告通过；Worker #857 analytics SQL 时区/Scope 检查通过；复用 Worker #852 20/50/100 本地 mixed-load 证据，不重跑同类基线。
 
-### 第三轮 C 线对照实验（当前执行批次）
-1. 仅在 `analytics_capacity_benchmark.py` 中为 Team/Project metrics 增加 `visible_tasks AS MATERIALIZED` 探针；基准查询本身和生产 SQL 不修改。
-2. 每个 small/target/stress/history profile 都使用同一数据库、同一参数和相同重复次数，先要求默认查询与探针结果逐列完全一致，再记录 EXPLAIN、P50/P95/P99/max 和相对默认 P95 变化。
-3. 只触发 Product Core，因为本批只改变 Core 侧 SQLite 容量测试脚本，不改 Worker runtime/API/Rust/迁移；避免重复跑无关 Worker 全量 CI。若后续决定调整生产查询，再将 SQL、回归和 Core/Worker 合并成同一 SHA 双轨验收。
-4. D 不依赖 A/B/C：用户完成 WSL2/Ubuntu/WSLg 后再启动 22 项隔离 M5；用户未通知前不启动 D。KDF Remote Dev 仍需准确 SHA 单次授权，但不阻塞 C 对照实验。
+### 第三轮 C 线：物化 CTE 实验完成，生产查询优化待验收
+1. Core #651 artifact ID `18106349028`：small/target/stress/history 四档中 Team、Team-selective、Project metrics 共 12 组，生产候选 MATERIALIZED 与原 inline 结果逐列完全一致。
+2. P95 改善幅度 13.62%–60.34%；执行计划每条 Scope metrics 查询中的 active task index scan 从 8 次降为 1 次。具体数值和样本数已同步容量计划。
+3. 本轮对 `scope_task_time_metrics.sql` 加入 `visible_tasks AS MATERIALIZED`，并添加 Team/Team-selective/Project 的 EXPLAIN 回归与 production-vs-inline benchmark；生产权限过滤和计算字段未改变。
+4. 因同时修改 Worker 读取的 SQL，Core + Worker 对同一 SHA 并行验收；Worker 必须证明本地 Wrangler/D1 能解析新 SQL，统计 API/CSV/浏览器结果仍一致。
+5. D 环境：用户已报告 CI 同款基础工具链安装成功。现在安装 apt 依赖、克隆/同步仓库、npm 锁文件依赖、临时 Node Playwright 1.66.0 与 Chromium；另核验 WSLg `DISPLAY`/`WAYLAND_DISPLAY`。完成 `npm run build` 后开始 22 项隔离人工用例。
 
 ### 合并测试规则
 - A/B/C 同批改动收敛后，Core 和 Worker 各跑一次，两个 run 必须绑定同一最终 SHA。

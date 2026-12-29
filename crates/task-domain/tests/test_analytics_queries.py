@@ -870,6 +870,28 @@ class AnalyticsQueryTests(unittest.TestCase):
                     f"{query_name} must use {expected_index}; query plan:\\n{plan}",
                 )
 
+    def test_scope_time_metrics_materializes_visible_tasks_once(self):
+        start = 1_795_622_400_000
+        end = 1_798_214_400_000
+        cases = [
+            ("team", 10, 2),
+            ("team", 20, 5),
+            ("project", 100, 2),
+        ]
+
+        for scope_type, scope_id, actor_id in cases:
+            with self.subTest(scope=scope_type, scope_id=scope_id):
+                plan = self.explain_query(
+                    "scope_task_time_metrics.sql",
+                    (actor_id, scope_type, scope_id, "2026-12-25", start, end, end),
+                )
+                self.assertIn("MATERIALIZE visible_tasks", plan)
+                self.assertEqual(
+                    plan.count("SCAN task USING INDEX idx_tasks_active_updated_id"),
+                    1,
+                    "Scope metrics must scan the active task index once per request",
+                )
+
     def test_blocked_reason_queries_seek_latest_update_per_task(self):
         cases = [
             ("personal_task_blocked_reasons.sql", (3,)),

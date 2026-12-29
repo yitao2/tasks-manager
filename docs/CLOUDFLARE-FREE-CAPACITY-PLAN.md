@@ -242,3 +242,22 @@ D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_writt
 - 先逐列比较默认查询和探针结果，任何数据差异立即 fail；再采集探针 EXPLAIN、样本数、P50/P95/P99/max 及相对默认 P95 变化。
 - 只有所有 profile 结果一致且收益稳定，才考虑是否需要新的生产 SQL 变更；无收益或回退则保留现状，不新增生产索引、不承担不必要的 D1 写放大。
 - 本次只改变 Core 容量 benchmark 脚本，因此只触发 Product Core；Worker runtime/API/SQL/migrations 均未修改，不重复跑 Worker 全量。
+
+
+## 2026-12-29 C 线 Scope metrics CTE 物化对照（Core #651）
+
+- Product Core #651 [Run 52432017016](https://github.com/yitao2/tasks-manager/actions/runs/52432017016) 对 SHA `bed63b3c63ccf534aa355c52d1ac61edae10e5bd` 16/16 success；artifact `analytics-capacity-baseline` ID `18106349028`。
+- 同一数据库、相同参数和 3 次采样，对照 Scope metrics 原 inline CTE 与 `visible_tasks AS MATERIALIZED`。Team、Team-selective、Project 在 small/target/stress/history 四档共 12 组查询，返回结果逐列完全相同。
+- 12 组 P95 均改善，区间 13.62%–60.34%；每条 Scope metrics 查询计划中的 `SCAN task USING INDEX idx_tasks_active_updated_id` 从 8 次降为 1 次，物化版本计划明确包含 `MATERIALIZE visible_tasks`。
+
+| Profile | Team P95 inline → materialized (ms) | Team-selective (ms) | Project (ms) |
+|---|---:|---:|---:|
+| small | 33.44 → 21.11 (-36.87%) | 13.92 → 5.52 (-60.34%) | 25.37 → 21.71 (-14.43%) |
+| target | 159.63 → 131.40 (-17.68%) | 61.39 → 33.25 (-45.84%) | 159.54 → 128.32 (-19.57%) |
+| stress | 437.78 → 366.31 (-16.33%) | 210.29 → 95.64 (-54.52%) | 448.32 → 378.60 (-15.55%) |
+| history | 143.03 → 123.55 (-13.62%) | 51.57 → 29.65 (-42.51%) | 150.64 → 126.67 (-15.91%) |
+
+- P95/P99 每个查询仅有 3 个样本，应视为同机同数据回归指标而非严格尾延迟估计。
+- 据此将 `AS MATERIALIZED` 应用到生产 `scope_task_time_metrics.sql`，并增加 EXPLAIN 单次 active task index scan 回归。此代码改动仍需 Core/Worker 双轨验收。
+- SQLite 官方文档说明 `AS MATERIALIZED` 语法自 SQLite 3.35.0 起支持；Cloudflare 文档说明 D1 基于 SQLite。当前尚无远程 D1 执行计划或 rows_read/duration 证据；Worker 本地 Wrangler/D1 smoke 将验证项目实际运行环境接受该语法，远程 D1 仍需单独授权。
+- 参考：<https://www.sqlite.org/lang_with.html>；<https://developers.cloudflare.com/workers/databases/connecting-to-databases/>。

@@ -2,10 +2,10 @@
 
 ## 2026-12-29 当前执行状态（对齐最新产品自动化基线）
 
-- Product Core #643 [Run 52423171803](https://github.com/yitao2/tasks-manager/actions/runs/52423171803) 与 Product Worker #851 [Run 52423171858](https://github.com/yitao2/tasks-manager/actions/runs/52423171858) 对同一 SHA `3007a61be48268dca30edfcab828e99b4963bb96` 终态 success；Core 的 Workspace/Clippy/D1/migration/统计容量和 Worker 的 Wasm/HTTP/本地 Wrangler/Chromium/认证/组织/统计/备份/migration 检查通过。
+- 最近完整产品自动化基线为 Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 与 Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091)，同 SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f` 均终态 success；Core 16/16，Worker 56 实际步骤 success、0 failure（cargo-audit 安装缓存命中 skipped，审计主体通过）。
 - 上述 CI 不是人工验收记录。M5 共 25 项，22 项可本地/隔离人工执行，目前仍无实际人工完成记录；另 3 项真实员工 UAT、真实匿名样本双人复算和生产灾备分别受独立授权/复核约束。
 - 人工入口 `M5_MANUAL_UAT_MODE=1` 使用本地 Wrangler、临时 D1 和合成 Session；依赖 WSL2 + WSLg 桌面与 Node Playwright。不会使用 Windows Python Playwright 包或真实 Chrome Profile。
-- Windows 端 WSL2/Ubuntu/WSLg 尚未完成确认：`wsl --list --online` 当前显示发行版别名 `Ubuntu`；旧 WSL CLI 对 `wsl --list --verbose` 返回帮助。更新 WSL 后再安装并确认 VERSION 2。
+- 用户已在 Ubuntu WSL 终端报告工具链与 CI 对齐：Rust 1.98.1、Cargo 1.98.1、rustfmt 1.9.0、Node 24.15.0、npm 12.1.0、worker-build 0.8.7，且安装 `wasm32-unknown-unknown`。下一步安装 apt 依赖、clone/sync 仓库、npm ci、临时 Node Playwright 1.66.0 与 Chromium；`DISPLAY`/`WAYLAND_DISPLAY` 尚待验证。
 - 22 项可以按 UI/认证、组织、任务/通知、报表/管理员/运维四组旅程批量执行以减少环境切换，但每个用例 ID 必须独立记录角色、步骤、预期/实际、状态和脱敏证据。
 
 

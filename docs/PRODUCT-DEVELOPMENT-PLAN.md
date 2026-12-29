@@ -20,8 +20,9 @@
 ### 2. 核实后的当前项目状态
 
 **仓库和 CI 基线**
-- 当前 A/B/C 最新产品验证 SHA：`5c5ee40ac9f9549299d5e659e44975613ce3bc0f`。
-- Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 与 Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091) 对同一 SHA 均终态 success。Core 16/16 实际步骤成功；Worker 56 个实际步骤成功、0 failure，唯一 skipped 为缓存命中的 cargo-audit 安装步骤，Rust audit 主体通过。
+- 最近完整产品验收 SHA：`5c5ee40ac9f9549299d5e659e44975613ce3bc0f`；Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 与 Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091) 同 SHA 全量 success（Core 16/16；Worker 56 实际步骤成功、0 failure，唯一 skipped 为缓存命中的 cargo-audit 安装，审计主体通过）。
+- C 基准实验提交 SHA：`bed63b3c63ccf534aa355c52d1ac61edae10e5bd`；Product Core #651 [Run 52432017016](https://github.com/yitao2/tasks-manager/actions/runs/52432017016) 16/16 success，容量 artifact ID `18106349028`。该 SHA 只增加容量探针/文档，没有 Worker runtime 改动，因此没有重复触发 Worker。
+- Core #651 对 small/target/stress/history 四档、Team/Team-selective/Project 三种 Scope metrics 共 12 组对照，默认与 `AS MATERIALIZED` 查询结果逐列一致；显式物化将 active task index scan 从每条查询 8 次降为 1 次，P95 全部改善 13.62%–60.34%。完整数值见 `docs/CLOUDFLARE-FREE-CAPACITY-PLAN.md`。该证据仍是本地 SQLite，不是远程 D1。
 - A 新增 `UserStatus::Archived` 登录测试通过：归档账号执行 dummy verification，返回统一 `AuthenticationFailed`，不签发 Session。Core workspace tests 与 Worker 原生 adapter tests 均覆盖该用例。
 - 第一轮 B 回归仍有效：Core #648 身份域专项 178 项测试通过，含跨 Team/未授权 Team/disabled manager/archived Team 创建拒绝与原子回滚；Worker #857 再次完成组织/账号/Scope/代理/归档与恢复全量检查。
 - C 的 Core #650 容量 artifact ID `18106701819`，包括 small/target/stress/history 四档、每档 22 个查询，重复采样 3 次及 EXPLAIN 计划。Stress profile Team/Project metrics P95 分别约 412.02/418.62 ms，个人 metrics 约 357.69 ms；这些是本地 SQLite 趋势，不是 D1 的 rows_read/duration/Worker CPU 证据。
@@ -35,8 +36,8 @@
 |---|---|---|
 | A — 认证与账号非 KDF | 登录限流、Session 签发/撤销、改密/重置事务、并发改密、KDF Gate fail-closed、HTTP 错误映射及 archived 账号 dummy verification/no-Session 均有 Core #650 / Worker #857 同 SHA 通过证据 | 继续按 backlog 核对 Cookie/Session 属性、账号枚举与权限重验真实缺口；真实密码成功路径仍留在 KDF 门禁之后 |
 | B — 组织与 RBAC | Core #648 四项新增负向回归及 178 项身份域测试通过；Worker #857 组织资源归档/恢复、账号创建、管理员/经理详情 Scope、代理权限、Session revoke 与 migrations 全量通过 | 逐项核对是否还有未被测试覆盖的角色组合；不重复已通过场景、不重开 BLK-035/037 冻结决策 |
-| C — 统计与数据正确性 | Core #650 四档 22-query 容量报告通过；Worker #857 时区/Scope analytics SQL 通过；Worker #852 20/50/100 用户 5读1写本地负载已有证据 | 新增 Scope metrics CTE materialization 对照实验，要求结果完全一致并记录 EXPLAIN/P95；若确有稳定收益再决定是否改生产 SQL。真实样本复算和 Cloudflare Remote D1 实测仍独立授权 |
-| D — M5 隔离人工验收 | 本地 headed Chromium 入口、10 个隔离角色 BrowserContext、临时 D1/合成 Session 和 Windows/WSL2 操作说明已准备；自动化默认路径通过 CI | 22 项本地/隔离人工用例尚无实际完成记录。Windows 端 WSL 更新、Ubuntu 初始化和 WSLg 尚未确认；入口使用 Node Playwright，不会直接使用 Windows Python Playwright 或 Chrome Profile |
+| C — 统计与数据正确性 | Core #651 四档物化/inline 对照结果完全一致；Task index scan 从 8 次收敛到 1 次，P95 降幅 13.62%–60.34%；既有 Worker #857 时区/Scope analytics SQL 和 #852 20/50/100 本地负载均通过 | 生产 `scope_task_time_metrics.sql` 已加入 `visible_tasks AS MATERIALIZED`，本轮等待 Core/Worker 同 SHA 验收；真实 D1 远程 rows_read/duration 与真实样本双人复算仍独立授权 |
+| D — M5 隔离人工验收 | WSL Ubuntu 终端已报告与 CI 完全匹配的 Rust 1.98.1、Node 24.15.0/npm 12.1.0、worker-build 0.8.7 和 wasm target；Runbook/人工入口/10 个角色 BrowserContext 均已准备 | 尚需验证 `DISPLAY`/`WAYLAND_DISPLAY`、安装系统依赖和 Worker npm/Node Playwright/Chromium，完成 `npm run build` 后启动 22 项本地隔离人工旅程；当前没有人工用例完成记录 |
 
 **安全状态**
 - `WorkerKdfGate` 继续 fail closed。PBKDF2 候选 Runtime 和诊断 stub 通过，不代表算法已获批或真实密码认证路径可用。
@@ -49,11 +50,9 @@
 - 第一轮：Core #648 / Worker #856 对 SHA `76961599695c5d90fedb8bf689c8905537f6d6df` 双轨成功，已关闭登录 HTTP mapping、四项 Team/账号负向用例和容量 artifact 自检。
 - 第二轮 A：Core #650 / Worker #857 对 SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f` 双轨成功，归档账号 dummy verification、统一 AuthenticationFailed 和 no-Session 断言关闭。
 - 第二轮 B：未发现需要重开权限决策的缺陷；组织/代理/归档/恢复自动化覆盖已由 Worker #857 再次通过。后续只补具体验收缺口。
-- 第二轮 C：Core #650 artifact 已暴露 Scope metrics 在 stress 数据集的较高延迟和多次 task index scan；第三轮增加默认 SQL vs `visible_tasks AS MATERIALIZED` 的本地性能对照，不先更改生产 SQL。
+- 第二轮 C：Core #650 暴露 Scope metrics 重复扫描；第三轮 Core #651 对照实验已证明物化 CTE 在 12 组数据/Scope 组合中结果完全一致且 P95 全部改善 13.62%–60.34%。因此本轮将该优化应用到生产 Scope metrics SQL，并增加执行计划回归测试；Core/Worker 同 SHA 验证 SQL/D1 兼容和报表结果。
 
-**D 的边界**：用户正在独立准备 Windows Ubuntu/WSL2/WSLg；此项不阻塞 A/B/C，也不要求用户现在处理 D。
-
-**D 的边界**：用户正在独立准备 Windows Ubuntu/WSL2 开发环境；此项不阻塞 A/B/C，也不要求用户现在处理 D。
+**D 当前状态**：用户已在 WSL Ubuntu 中确认 CI 对齐的 Rust、Node/npm、worker-build 和 wasm target；D 已进入系统依赖、仓库依赖、Playwright/Chromium 安装与 WSLg 验证阶段。尚未开始 22 项人工用例。
 - A：补登录 HTTP LoginError → HTTP 状态/稳定错误码映射回归；继续按认证待测账本逐项关闭真实非 KDF 缺口。
 - B：补账号创建跨 Team Scope、禁用管理者、archived Team 拒绝，以及 manager_id 不能替代目标 Team 显式授权的负向测试。
 - C：让四档 SQLite 容量 artifact 自校验 EXPLAIN 非空、重复测量的结果行数稳定、sample_count 准确、P50/P95/P99/max 有序；真实 D1 指标仍受独立授权约束。
