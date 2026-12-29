@@ -69,7 +69,7 @@ Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/ac
 cd crates/task-worker
 npx --yes npm@12.1.0 ci --no-audit --no-fund
 npx --yes npm@12.1.0 install --no-save --package-lock=false playwright@1.66.0
-npx playwright install chromium
+npx playwright install --with-deps chromium
 npx --yes npm@12.1.0 run build
 M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh
 ```

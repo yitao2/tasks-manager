@@ -1334,3 +1334,11 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Remote KDF 真实测量、算法/参数审批、生产 KDF 接入和真实密码认证成功路径组成独立串行门禁；只有本地 CI 通过、测量方案与资源清理准备完成后，才向用户申请针对准确 main SHA 的一次性远程测量授权。
 - M5 阶段 A 的 22 项本地/隔离人工用例可与 B 的非 KDF 工作并行，不等待 KDF 远程授权。pending/KDF-gated 身份只用于验证界面和 fail-closed 拒绝；不得将其记为密码登录成功。
 - Windows 操作者使用 `docs/M5-WINDOWS-WSL2-RUNBOOK.md` 在 WSL2 Ubuntu/WSLg 中运行现有隔离入口；人工结果逐项写入 M5 矩阵，不以 CI 绿灯代替人工验收。
+
+
+## 2026-12-29 BLK-KDF-REMOTE 与 M5 阶段 A 解耦
+
+- BLK-KDF-REMOTE 只阻塞远程 KDF 资源测量、算法审批及其后的生产 KDF 接入/真实密码认证成功路径。
+- 它不阻塞 B 非 KDF 的认证源码审查、Session/授权重验和本地测试，也不阻塞 M5 阶段 A 的 22 项本地/隔离人工验收。
+- 解除远程测量授权阻塞的条件：诊断 harness 通过、最新同 SHA Product Core/Worker 成功、测量配置与临时凭据清理方案复核完成；届时再向用户申请准确 SHA 的一次性授权。
+- M5-UAT-001 真实员工登录、M5-UAT-002 真实匿名样本双人复算、M5-UAT-003 生产灾备仍是独立授权阻塞，不得因本地 M5 通过而解除。

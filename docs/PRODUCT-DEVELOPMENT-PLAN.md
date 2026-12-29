@@ -6,7 +6,7 @@
 - Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对同一 SHA 终态 success。Worker 56 个实际步骤成功、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，Rust audit 主体实际通过。Core 16 项实际检查成功、0 failure；同样只有缓存命中安装步骤 skipped，依赖审计主体实际通过。
 - Worker #848 完整通过新人工 UAT helper 的 Node 语法检查、默认 `ui-smoke.sh` 路径、Rust/Wasm/Clippy、Playwright/Chromium、Age/Wrangler 本地恢复、Topcoat SSR/Chromium、管理员重置、Session/并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope 与 fresh migrations/ledger。
 - 新增 `M5_MANUAL_UAT_MODE=1` 本地 headed Chromium 入口：仅接受 localhost，要求桌面会话与交互终端，CI 强制拒绝；使用临时 D1 和独立合成 Session BrowserContext，不打印 Token；按 Enter 后关闭浏览器、停止本地 Worker 并销毁临时状态。Worker #848 已验证脚本语法及正常自动化分支未受影响；headed 浏览器实际启动仍待操作者在桌面终端首次运行确认。
-- B1 本地/隔离自动化收口完成；B2 **22 项人工 M5 尚未开始**，需要操作者使用上述本地入口逐项执行并留证。3 项真实员工、真实匿名业务样本双人复算、生产灾备仍分别需要独立授权。
+- B1 本地/隔离自动化收口完成；B2 **22 项人工 M5 尚未开始**，需要操作者使用上述本地入口逐项执行并留证。 Windows 操作者可按 `docs/M5-WINDOWS-WSL2-RUNBOOK.md` 通过 WSL2 Ubuntu/WSLg 执行，不等待 KDF 远程授权。3 项真实员工、真实匿名业务样本双人复算、生产灾备仍分别需要独立授权。
 - 并发改密 D1 HTTP 已由 Worker #847（SHA `28727c0`）关闭：同一旧 `auth_version` 双请求竞争为一个 200、一个 409；版本仅递增一次、审计仅一条、全部旧 Session 撤销。
 - 2026-12-29 已完成 B 部分认证源码静态审查，覆盖登录限流/账号枚举、Session 签发失败清理、改密/重置 D1 原子事务、auth_version 并发守卫、PBKDF2 候选和生产 KDF Gate；未发现需立即修复的认证授权或事务缺陷。审查不代表生产 KDF 或真实登录验收。
 - `WorkerKdfGate` 继续 fail closed。真实成功登录/Session/初始凭据/改密/重置、Workers Free 真实 KDF 资源测量与算法批准、远程 D1、生产 DR、部署/访问入口及真实员工试用仍未获授权。Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 资源样本；旧 SHA 授权失效。

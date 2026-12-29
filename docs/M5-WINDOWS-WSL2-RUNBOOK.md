@@ -87,7 +87,7 @@ cargo install worker-build --version 0.8.7 --locked
 cd ~/code/tasks-manager/crates/task-worker
 npx --yes npm@12.1.0 ci --no-audit --no-fund
 npx --yes npm@12.1.0 install --no-save --package-lock=false playwright@1.66.0
-npx playwright install chromium
+npx playwright install --with-deps chromium
 npx --yes npm@12.1.0 run build
 ```
 

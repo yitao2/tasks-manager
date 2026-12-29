@@ -731,3 +731,11 @@ Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/ac
 - Remote KDF 真实测量、算法/参数审批、生产 KDF 接入和真实密码认证成功路径组成独立串行门禁；只有本地 CI 通过、测量方案与资源清理准备完成后，才向用户申请针对准确 main SHA 的一次性远程测量授权。
 - M5 阶段 A 的 22 项本地/隔离人工用例可与 B 的非 KDF 工作并行，不等待 KDF 远程授权。pending/KDF-gated 身份只用于验证界面和 fail-closed 拒绝；不得将其记为密码登录成功。
 - Windows 操作者使用 `docs/M5-WINDOWS-WSL2-RUNBOOK.md` 在 WSL2 Ubuntu/WSLg 中运行现有隔离入口；人工结果逐项写入 M5 矩阵，不以 CI 绿灯代替人工验收。
+
+
+## 2026-12-29 B 阶段授权点与 A 阶段并行
+
+- M5 阶段 A 的 22 项本地/隔离人工验收可立即开始，不需要 Remote KDF 授权。
+- B 非 KDF：Session/授权重验、认证用例补测、Workers Free 测量材料准备持续并行。
+- Remote KDF 一次性授权安排在 Auth Benchmark 失败诊断回归和最新同 SHA Core/Worker 全部通过后立即提出；不等待 22 项 M5 完成。
+- 授权对象仅为一次性 Remote Dev KDF 资源测量，workflow 输入 `confirm_remote_test=true`、`confirm_deploy=false`；远程 D1、生产部署、入口开放和真实员工试用均不包含在内。
