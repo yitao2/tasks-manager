@@ -4,8 +4,8 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件/下一步 |
 |---|---|---|---|
-| BLK-CI-CORE-WORKER | 当前基线通过；A/B/C 补测提交待验收 | Product Core #644 与 Product Worker #852 对 SHA `1f91fff238fceab52070a4c6ee4100ce986d7f03` 同时 success；四档容量 artifact 已上传。 | 本轮 A/B/C 合并补测提交更新两条 trigger marker；确认新 SHA 双轨终态 success |
-| BLK-ABC-SUPPLEMENT | 执行中；待本轮 Core/Worker 验收 | A 新增登录 HTTP 错误映射单测；B 增加跨 Team/禁用 Actor/archived Team 创建拒绝测试；C 强化容量 artifact 重复采样与 EXPLAIN 自检。均不修改正式认证/KDF行为。 | 本轮同 SHA Core/Worker 终态 success，审阅结果和容量制品后更新对应验收台账。 |
+| BLK-CI-CORE-WORKER | Core 通过；Worker 全量仍在执行 | SHA `76961599695c5d90fedb8bf689c8905537f6d6df`：Core #648 16/16 success；Worker #856 已 28 步 success、0 failure，当前 Topcoat `npm run build`。 | 等 Worker #856 后续 Chromium/D1/功能/迁移步骤终态；同 SHA 双轨均 success 后关闭本批验收 |
+| BLK-ABC-SUPPLEMENT | 核心补测已通过；Worker 全量待终态 | Core #648 的 178 项身份域测试通过，覆盖新增 B 线四项负向用例；Core 容量报告完成四档 profile 并上传 artifact `18106396196`。Worker #856 的新增登录 HTTP mapping 单测步骤通过，完整 Worker 仍运行。 | Worker #856 同 SHA 后续完整步骤终态 success；再统一关闭本批，不将单步 success 当作全量成功。 |
 | BLK-KDF-REMOTE | 授权/远程样本阻塞 | Remote KDF #127 启动阶段失败，无 Cloudflare KDF/Analytics 有效样本；Auth Benchmark #232 与 Worker #851 的本地 harness 检查通过，但不代表远程资源测量 | 本次 main SHA 本地 Core/Worker 通过后，准备准确 SHA 单次授权；测量/评审前 WorkerKdfGate fail closed |
 | BLK-KDF-PRODUCTION | 依赖远程测量和算法审批 | 生产 PasswordVerifier/HashGenerator/InitialCredentialIssuer 未获启用批准；真实密码登录、Session 签发、初始凭据、改密/重置成功路径尚未验收 | Remote 数据完整、资源有余量、算法/参数评审批准后，再实现接入并执行真实认证 E2E |
 | BLK-M5-ENV | 操作者本机环境待准备（非产品代码阻塞） | Windows 11 Pro 23H2；安装命令已启用 `VirtualMachinePlatform`，系统提示重启后生效；重启前 `wsl -l -v` 显示尚无已安装分发版。Ubuntu 目标目录为 `D:\\WSL\\Ubuntu`。 | 先重启 Windows，再更新 WSL 并重试 `wsl --install -d Ubuntu --location D:\\WSL\\Ubuntu`；初始化 Linux 用户；`wsl -l -v` 确认 VERSION 2，并验证 WSLg DISPLAY/WAYLAND_DISPLAY |

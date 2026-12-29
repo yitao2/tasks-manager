@@ -203,3 +203,19 @@ D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_writt
 - Product Core #644 [Run 52425737111](https://github.com/yitao2/tasks-manager/actions/runs/52425737111) 对 SHA `1f91fff238fceab52070a4c6ee4100ce986d7f03` 成功执行 `analytics_capacity_benchmark.py --profile all --repeats 3`，artifact：[`analytics-capacity-baseline`](https://github.com/yitao2/tasks-manager/actions/runs/52425737111/artifacts/18103539088)（Artifact ID `18103539088`）。
 - 制品包括 small/target/stress/history 四档 SQLite 数据集、个人/Team/Project 与 selective Scope 查询、EXPLAIN 和 P50/P95/P99/max。该制品仅作本地 SQLite 查询计划/退化基线，不是 Cloudflare D1 真实 rows_read、duration、CPU、远程并发或 Free 额度证据。
 - 本轮 C 线增加报告完整性守卫：每条查询必须具有 EXPLAIN 步骤，重复测量的 rows_returned 必须稳定，sample_count 真实记录，P50≤P95≤P99≤max；最终以新 SHA Core CI 与 artifact 为准。
+
+
+## 2026-12-29 A/B/C 集中补测：Core #648 容量报告完整性
+
+- Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 对 SHA `76961599695c5d90fedb8bf689c8905537f6d6df` 以 `analytics_capacity_benchmark.py --profile all --repeats 3` 完成 small/target/stress/history 四档基准。
+- Artifact：[`analytics-capacity-baseline`](https://github.com/yitao2/tasks-manager/actions/runs/52428949187/artifacts/18106396196)，ID `18106396196`。
+- 新报告完整性守卫已在真实四档运行中通过：所有查询的 `EXPLAIN QUERY PLAN` 非空；同一查询重复测量的 `rows_returned` 稳定；输出真实 `sample_count`；P50 ≤ P95 ≤ P99 ≤ max。
+- Core #648 的身份域迁移专项共运行 178 项测试，新增 disabled manager、unassigned Team、archived Team 原子回滚和 direct-report cross-Team Scope 负向用例均通过。
+- 本地 SQLite 报告只用于查询计划/容量趋势回归，不能替代 Cloudflare D1 真实 `rows_read` / `duration` / Worker CPU / 远程队列测量。Remote D1/KDF 仍由独立授权门禁控制。
+
+## 2026-12-29 Worker #852 本地 20/50/100 用户混合负载证据（复用，不重复测试）
+
+- Worker #852 [Run 52425737012](https://github.com/yitao2/tasks-manager/actions/runs/52425737012) 已在 SHA `1f91fff238fceab52070a4c6ee4100ce986d7f03` 完成 20/50/100 个合成用户，每档 3 轮；每个用户执行 5 个只读 API（Session、personal analytics、temporal analytics、task list、unread notification）和 1 次带 `expected_version` 的进度写入。
+- 100 用户档每轮 600 个请求（每用户顺序完成 5 读 1 写），全部成功；跨三轮各路 P95 约：Session 272–642 ms、personal analytics 508–764 ms、temporal analytics 568–765 ms、task list 434–694 ms、unread count 325–803 ms、progress write 508–759 ms。
+- 同轮 D1 meta 示例：`list` rows_read P95 191；`progress_update_task` rows_read P95 1 / rows_written P95 4；`progress_insert_update` rows_read P95 2 / rows_written P95 4；`progress_insert_event` rows_read P95 11 / rows_written P95 9；统计 queries 的 rows_read P95 20–380。
+- 该混合负载为本地 Wrangler Worker/D1 合成测试，100 用户是用户级流程并发（不是 600 个 API 同时并发）；不能推断 Cloudflare 生产端到端延迟、CPU 或 Free 额度余量。无需为本轮 A/B/C 重复执行，除非负载代码或数据模型发生变化。

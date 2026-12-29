@@ -20,19 +20,21 @@
 ### 2. 核实后的当前项目状态
 
 **仓库和 CI 基线**
-- 当前活动基线 main HEAD：`1f91fff238fceab52070a4c6ee4100ce986d7f03`。
-- Product Core #644 [Run 52425737111](https://github.com/yitao2/tasks-manager/actions/runs/52425737111) 与 Product Worker #852 [Run 52425737012](https://github.com/yitao2/tasks-manager/actions/runs/52425737012) 已对该 SHA 终态 success。Core 完成 Workspace tests、Clippy、Rust audit、D1 事务、四档 SQLite 容量基准制品和 migration 检查；Worker 完成 Wasm/Clippy、原生测试、Rust/npm audit、Playwright/Chromium、本地 Wrangler/D1、认证/组织/统计、备份恢复和 migration ledger。两者唯一 skipped 都是缓存命中的 cargo-audit 安装步骤，审计主体通过。
+- 当前 A/B/C 补测代码 SHA：`76961599695c5d90fedb8bf689c8905537f6d6df`。
+- Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 已终态 success，16/16 实际步骤通过；Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 对同一 SHA 仍在执行，已通过 28 步，无失败，当前 Step 30 `npm run build`（Topcoat Worker artifact）运行中，后续 SSR/Chromium、认证/组织/统计/D1/migration 步骤尚未完成。
+- Core #648 的身份域迁移/专项测试步骤执行 178 项测试，新增 `test_disabled_manager_cannot_create_a_subordinate`、`test_manager_cannot_create_a_subordinate_in_an_unassigned_team_scope`、`test_system_admin_cannot_create_a_team_manager_in_an_archived_team`、`test_direct_report_relationship_does_not_cross_team_scope` 全部通过。新增 archived-Team case 还检查 user、membership、role 和 audit 原子回滚。
+- Worker #856 的 `Run native Worker adapter unit tests` 已成功，新增登录 HTTP 错误映射契约单测在该步骤通过；整个 Worker run 仍未终态，不能据单步成功关闭全量 Worker 验收。
 - Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) 在 SHA `2e1282f1...` 终态 success，16 个实际步骤成功；验证 1,082 次本地 stub 请求、Wrangler 提前退出/退出码、超时、日志脱敏和进程组后代清理。Worker #851 另通过 KDF Worker-name helper、Analytics validator 和 request harness 检查。这些都不是 Cloudflare 真实资源测量。
 - Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 在 Wrangler Remote Dev 启动阶段失败，没有 Cloudflare KDF 请求或 CPU/内存/并发/Analytics 样本。不能记为远程测量通过。
 - Core #644 的容量 artifact 已上传（Artifact ID `18103539088`）；包含 small/target/stress/history 四种 SQLite 数据集、个人/Team/Project 查询、EXPLAIN 和 P50/P95/P99。SQLite 数据只作 SQL 退化基线，不是 Cloudflare D1 远程 rows_read/duration/CPU 证据。
-- 本轮 A/B/C 集中补测正在合并：A 新增登录 HTTP 错误码映射契约单测；B 新增直属关系跨 Team、无 Scope 授权、禁用操作者及 archived Team 创建拒绝回归；C 增强容量报告对 EXPLAIN 非空、重复测量结果行数稳定和分位数单调性的自检。上述新补测在最终 SHA 的 Core/Worker CI 终态前均标为待验收。
+- A 的登录 HTTP 错误码映射单测已由 Worker #856 原生 adapter tests 步骤通过；B 的四项 Scope/账号创建负向测试已由 Core #648 身份域检查全部通过；C 的四档容量报告完整性检查已由 Core #648 容量步骤通过并上传 artifact（ID `18106396196`）。本批仅剩 Worker #856 的完整后续步骤待终态，不能把单步通过等同整条 Worker 通过。
 
 **A/B/C/D 进度**
 | 工作线 | 已有结果 | 仍需完成 |
 |---|---|---|
-| A — 认证与账号非 KDF | 登录限流、Session 签发/撤销、Session 应用层边界、改密/重置 D1 Batch、并发改密 HTTP 200/409、KDF Gate 失败关闭已有自动化证据；源码静态审查未发现立即修复的授权/事务缺陷 | 逐项核对认证 backlog 未勾选项，优先处理账号枚举一致性、Session Token/Cookie 属性和边界、账号/Session 状态变化后的浏览器/API 行为。真实密码成功路径留在 KDF 门禁之后 |
-| B — 组织与 RBAC | Worker #851 覆盖账号创建/直属层级、账号状态、归档 Batch、权限撤销、Team/Project 生命周期、代理授权、Scope 与审计相关回归 | 对照 M5-ORG-001–008 反向盘点尚缺组合/负向用例；不重复已通过测试，不重开 BLK-035/037 冻结决策 |
-| C — 统计与数据正确性 | Core #643 合成容量基准及制品成功；Worker #851 上海日期边界/Scope SQL 检查成功；既有浏览器自动化覆盖报表 JSON/CSV 一致、空 Scope 和部分失败 | 核对容量制品是否覆盖 20/50/100 用户与 EXPLAIN/索引证据；检查事件区间、阻塞统计和 JSON/CSV 组合边界。真实匿名业务样本双人复算单独授权/复核 |
+| A — 认证与账号非 KDF | 登录限流、Session 签发/撤销、改密/重置事务、并发改密和 KDF Gate fail-closed 已有证据；静态审查无立即修复项；本轮登录 HTTP error mapping 单测通过 Worker #856 Step 11 | 继续核对未勾选项；下一项补 archived 账号应用层 dummy verification 和 no-Session 断言，再复核 Cookie/Session 安全属性。真实密码成功路径仍留在 KDF 门禁之后 |
+| B — 组织与 RBAC | Core #648 新增的 4 项负向回归通过，覆盖跨 Team Scope、disabled manager、unassigned Team、archived Team 创建及 Batch 回滚；既有 Worker #851 覆盖组织生命周期/代理/角色 | 继续只检查真实缺失组合；全量 Worker #856 后续 D1/Chromium/组织路径尚待终态；不重开 BLK-035/037 冻结决策 |
+| C — 统计与数据正确性 | Core #648 四档 small/target/stress/history 容量脚本和 artifact 自检通过；既有 Worker #852 已有 20/50/100 用户 5读1写本地负载基线 | 检查 Core #648 artifact 中各查询 EXPLAIN/样本/分位数；Worker #856 统计 SQL/API smoke 尚待完成；真实匿名业务样本双人复算与 Cloudflare Remote D1 指标另行授权 |
 | D — M5 隔离人工验收 | 本地 headed Chromium 入口、10 个隔离角色 BrowserContext、临时 D1/合成 Session 和 Windows/WSL2 操作说明已准备；自动化默认路径通过 CI | 22 项本地/隔离人工用例尚无实际完成记录。Windows 端 WSL 更新、Ubuntu 初始化和 WSLg 尚未确认；入口使用 Node Playwright，不会直接使用 Windows Python Playwright 或 Chrome Profile |
 
 **安全状态**
@@ -42,7 +44,12 @@
 
 ### 3. 下一步统一任务计划
 
-**当前批次：A/B/C 第一轮合并补测（D 由用户本机准备并行推进）**
+**当前批次结果：A/B/C 第一轮集中补测（D 由用户本机准备）**
+- Core #648 对 SHA `76961599695c5d90fedb8bf689c8905537f6d6df` 已 16/16 success；容量 artifact ID `18106396196`，包含四档 profile。
+- Worker #856 同 SHA 已有 28 步成功、0 失败，当前 `npm run build` 运行中；后续步骤完成前不能关闭本批整体验收。
+- A/B/C 单项通过状态如上表；Worker 全量通过后再统一收敛文档。下一项非 KDF A 补测为 Archived 登录 dummy verification，不改变真实 KDF 门禁。
+
+**D 的边界**：用户正在独立准备 Windows Ubuntu/WSL2 开发环境；此项不阻塞 A/B/C，也不要求用户现在处理 D。
 - A：补登录 HTTP LoginError → HTTP 状态/稳定错误码映射回归；继续按认证待测账本逐项关闭真实非 KDF 缺口。
 - B：补账号创建跨 Team Scope、禁用管理者、archived Team 拒绝，以及 manager_id 不能替代目标 Team 显式授权的负向测试。
 - C：让四档 SQLite 容量 artifact 自校验 EXPLAIN 非空、重复测量的结果行数稳定、sample_count 准确、P50/P95/P99/max 有序；真实 D1 指标仍受独立授权约束。
