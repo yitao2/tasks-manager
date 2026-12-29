@@ -1320,3 +1320,9 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 
 - #127 在 Wrangler Remote Dev 启动阶段失败，无有效 Cloudflare KDF/Analytics 样本。新诊断补充真实 Session PID、退出码、脱敏日志、状态 Artifact 和失败路径 harness；CI 通过前保持 BLK-KDF-REMOTE 阻塞。
 - 新 SHA 仍须用户重新单次授权；不重跑 #127、不复用其授权。WorkerKdfGate 继续 fail closed。
+
+
+## 2026-12-29 远程进程树收尾补强
+
+- 进程清理按 session/PGID 终止整个进程组，即使最初的 Wrangler leader 已退出也不会跳过仍存活的后代进程。
+- 本地 stub harness 在 Wrangler 模拟启动失败时额外派生后台子进程，断言退出码保留、敏感日志脱敏且遗留子进程被回收；该回归由 Auth Benchmark POC CI 自动执行。

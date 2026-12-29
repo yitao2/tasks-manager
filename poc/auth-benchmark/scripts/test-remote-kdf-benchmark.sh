@@ -9,7 +9,12 @@ printf '%s\n' 'name = "teamwork-auth-benchmark"' 'main = "build/worker/shim.mjs"
 cat > "$bin/npx" <<'NPX'
 #!/usr/bin/env bash
 echo "$BASHPID" >> "$NPX_PID_TRACE"
-if [[ "${FAKE_EXIT:-}" == yes ]]; then echo "startup Bearer test-secret https://temporary.workers.dev"; exit 37; fi
+if [[ "${FAKE_EXIT:-}" == yes ]]; then
+  sleep 300 &
+  echo "$!" >> "$DESCENDANT_PID_TRACE"
+  echo "startup Bearer test-secret https://temporary.workers.dev"
+  exit 37
+fi
 exec sleep 300
 NPX
 cat > "$bin/curl" <<'CURL'
@@ -37,7 +42,7 @@ run_failure() {
   cp "$temp/auth-benchmark-wrangler.base.toml" "$dir/auth-benchmark-wrangler.base.toml"
   set +e
   (cd "$work"; PATH="$bin:$PATH" RUNNER_TEMP="$dir" BENCHMARK_RUN_ID=4243 BENCHMARK_RUN_ATTEMPT=1 \
-    NPX_PID_TRACE="$tmp/$label-pids" TRACE="$tmp/$label-trace" env "$@" bash scripts/run-remote-kdf-benchmark.sh) > "$tmp/$label-output" 2>&1
+    NPX_PID_TRACE="$tmp/$label-pids" TRACE="$tmp/$label-trace" DESCENDANT_PID_TRACE="$tmp/$label-descendants" env "$@" bash scripts/run-remote-kdf-benchmark.sh) > "$tmp/$label-output" 2>&1
   local rc=$?; set -e
   test "$rc" -ne 0
   echo "$dir"
@@ -53,6 +58,15 @@ grep -q 'exit_code=37' "$tmp/crash-output"
 grep -q '\[REDACTED\]' "$tmp/crash-output"
 ! grep -q 'test-secret\|account-secret\|temporary.workers.dev' "$tmp/crash-output"
 grep -q 'startup_exit_code=37' "$crash_dir/wrangler-argon2id.status"
+while read -r pid; do
+  for _ in $(seq 1 20); do
+    state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    [[ -z "$state" || "$state" == Z* ]] && break
+    sleep 0.1
+  done
+  state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+  [[ -z "$state" || "$state" == Z* ]] || { echo "orphaned Wrangler descendant remains: $pid"; exit 1; }
+done < "$tmp/crash-descendants"
 
 # Startup timeout must leave an explicit status and reap the process group.
 timeout_dir="$tmp/timeout"; mkdir -p "$timeout_dir"

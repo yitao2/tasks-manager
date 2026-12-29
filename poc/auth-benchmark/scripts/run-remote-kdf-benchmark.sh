@@ -12,9 +12,10 @@ sanitize_log() {
 }
 stop_remote() {
   local rc=0
-  if [[ -n "$session_pid" ]] && kill -0 "$session_pid" 2>/dev/null; then
+  if [[ -n "$session_pid" ]]; then
+    # leader 可能已经退出，但同一进程组仍有遗留子进程；不能用 leader 的 kill -0 代替进程组检查。
     kill -TERM -- "-$session_pid" 2>/dev/null || true
-    for _ in $(seq 1 20); do kill -0 "$session_pid" 2>/dev/null || break; sleep 0.1; done
+    for _ in $(seq 1 20); do kill -0 -- "-$session_pid" 2>/dev/null || break; sleep 0.1; done
     kill -KILL -- "-$session_pid" 2>/dev/null || true
   fi
   if [[ -n "$launcher_pid" ]]; then set +e; wait "$launcher_pid"; rc=$?; set -e; fi
@@ -53,7 +54,12 @@ for algorithm in argon2id pbkdf2-webcrypto; do
     if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then ready=true; echo "algorithm=$algorithm cold_request=success" | tee -a "$report"; break; fi
     if [[ -n "$http" && "$http" != 000 ]]; then echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2; exit 1; fi
     if [[ -n "$session_pid" ]] && ! kill -0 "$session_pid" 2>/dev/null; then
-      set +e; wait "$launcher_pid"; exit_code=$?; set -e; launcher_pid=""
+      set +e; wait "$launcher_pid"; exit_code=$?; set -e
+      # session leader 退出不代表进程组内的子进程已退出；清理必须按 PGID 执行。
+      kill -TERM -- "-$session_pid" 2>/dev/null || true
+      sleep 0.2
+      kill -KILL -- "-$session_pid" 2>/dev/null || true
+      launcher_pid=""
       echo "Wrangler Remote Dev 在本地代理就绪前退出；exit_code=$exit_code" >&2
       sanitize_log; tail -n 80 "$RUNNER_TEMP/wrangler-$algorithm.sanitized.log" >&2 || true
       echo "algorithm=$algorithm startup_exit_code=$exit_code startup=failed" >> "$status_file"; exit 1
