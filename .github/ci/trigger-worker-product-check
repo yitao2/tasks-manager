@@ -166,3 +166,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-29 A/B/C supplement follow-up: rerun full Worker after correcting exact rustfmt diff in auth_login_api.rs; execute Wasm, application tests, account hierarchy denials, and full browser/D1 acceptance.
 
 2026-12-29 A/B/C follow-up: verify account-creation negative cases after committing prepared fixture state; rerun full Worker checks on the corrected SHA.
+
+2026-12-29 A/B/C follow-up: re-run full Worker after strengthening archived-Team account-creation Batch rollback assertions.

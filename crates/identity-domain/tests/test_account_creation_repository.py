@@ -505,7 +505,11 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
         )
         self.db.commit()
 
-        with self.assertRaises(BatchRejected):
+        audit_count_before = self.db.execute(
+            "SELECT COUNT(*) FROM audit_logs WHERE action = 'account.created'"
+        ).fetchone()[0]
+
+        with self.assertRaises(sqlite3.IntegrityError):
             self._create_account(
                 actor_id=1,
                 username="archived-team-manager",
@@ -523,6 +527,32 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM users WHERE username_normalized = 'archived-team-manager'"
             ).fetchone()[0],
             0,
+        )
+        self.assertEqual(
+            self.db.execute(
+                """
+                SELECT COUNT(*) FROM team_members tm
+                JOIN users u ON u.id = tm.user_id
+                WHERE u.username_normalized = 'archived-team-manager'
+                """
+            ).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            self.db.execute(
+                """
+                SELECT COUNT(*) FROM user_roles ur
+                JOIN users u ON u.id = ur.user_id
+                WHERE u.username_normalized = 'archived-team-manager'
+                """
+            ).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM audit_logs WHERE action = 'account.created'"
+            ).fetchone()[0],
+            audit_count_before,
         )
 
 if __name__ == "__main__":

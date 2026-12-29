@@ -281,3 +281,5 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-29 A/B/C supplement follow-up: rerun Core on the exact SHA after Worker rustfmt reported and we corrected the login HTTP error mapping test's extra blank line.
 
 2026-12-29 A/B/C follow-up: fix SQLite test fixture transaction boundaries before beginning account-creation rejection batches; rerun full Core and capacity suite.
+
+2026-12-29 A/B/C follow-up: assert archived-Team account creation is rejected by the active-membership trigger and that users, memberships, roles and audit writes all roll back atomically.
