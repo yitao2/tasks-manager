@@ -76,6 +76,9 @@
 
 ## 5. 当前状态
 
+- 2026-12-29 Core Run `52433770620`（SHA `39c61d4`）的 `analytics-capacity-baseline` Artifact `18107268004` 完成 small/target/stress/history × Team/Team-selective/Project 共 12 组对照：production 与 inline 结果全部一致；production 每条 Scope metrics query 的 active-task index scan 为 1 次，inline 为 8 次；SQLite P95 相对 inline 改善 9.1%–50.4%（每组 3 次样本）。
+- Product Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208)（SHA `c7933559`）Step 32 通过本地 Wrangler/D1 的 Personal/Team/Project analytics 浏览器 smoke、空 Scope 和 20/50/100-user mixed-load；日志记录 local D1 `scope.metrics` rows_read P95=131、`scope.trends`=204、`personal.metrics`=285，相关 query duration P95 为 0–1 ms（此为合成 local Wrangler D1 metadata）。Step 46 上海日期边界/Scope SQL 测试通过。
+- 上述 SQLite 与 Wrangler local D1 数据仅关闭本地 SQL/Worker 兼容性验收；不代表 Cloudflare 远程 D1 的实际 rows_read、duration、CPU、队列或 Free 配额余量。远程 D1 容量测量仍需独立授权。
 - SQL 索引和 EXPLAIN QUERY PLAN 回归已纳入 Core CI。
 - Product Worker Run [#51875602489](https://github.com/yitao2/tasks-manager/actions/runs/51875602489)，代码 SHA `cf37a8df`：本地 Wrangler D1 100 用户 × 4 只读 API 共 400 并发请求，整体 3,468 ms；各 API P95 约 3,106–3,429 ms。该单轮旧基线仅作历史参考，不与不同 runner 的后续数据直接比较。
 - Product Worker Run [#51879046862](https://github.com/yitao2/tasks-manager/actions/runs/51879046862)：20/50/100 用户三档，每档 3 轮，每用户同时请求 Session、个人统计、任务列表、未读通知 4 个只读 API；分别为 80/200/400 个并发请求。各档最慢接口 P95 上限约 427 ms / 1,102 ms / 2,389 ms，P99 上限约 429 ms / 1,106 ms / 2,391 ms。100 用户第三轮整体用时 2,397 ms。仅为本地 Wrangler D1/Worker 基线，不代表 Cloudflare 远程延迟、CPU 或 rows_read 额度。

@@ -2,14 +2,16 @@
 
 ## 2026-12-29 统一项目状态与执行计划（唯一当前基线）
 
-## 2026-12-29 A/B/C/D 最新执行增量（39c 主线验收）
+## 2026-12-29 A/B/C/D 最新执行增量（Product Worker #861 完成）
 
-- A：Session Cookie smoke 的两个 D1 失败路径均已返回 503，生产 Session helper 成功路径返回 200；Worker Step 33 仅因测试将 Cookie 中合法的 `%3D` 误判为原始 `=` 而失败。已修正 Token 解码断言，并保留原始 Cookie pair 继续 GET `/api/auth/session` 的验证；下一 SHA Worker 通过前不关闭该项。
-- B：逐级账号创建、Team/Project Scope、禁用/终态归档、代理授权和审计事件已有自动化证据；当前批次没有发现需要重新打开已冻结产品决策的证据。继续按具体覆盖缺口推进，不重复已通过组合。
-- C：生产 Scope metrics 已使用 MATERIALIZED CTE。Core Run `52433770620` 对 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 16/16 通过，Artifact `18107268004` 的 12 组结果完全一致、active-task index scan 从 8 次降为 1 次；本地 SQLite P95 降幅 9.1%–50.4%。Worker Run `52433770622` 在更早 Step 33 失败，尚未执行 Step 46 Analytics D1 运行验证。
-- D：Ubuntu 26.04.1 / WSL2 / WSLg、Rust 1.98.1、Node 24.15.0、npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.142.0 均已核验；用户报告 `npm run build` 成功，本地 main 已同步至 `39c61d4`。等待 headed Chromium 的 10 个独立身份窗口启动，22 项人工旅程均不得提前标为通过。
+- A：A-SESSION-COOKIE 已由隔离 `poc-session-tests` 直接调用生产 `start_and_persist_session()` 并完整通过。Worker #861 Step 33 验证两类 D1 Batch 失败均返回 503；成功签发返回 200；`__Host-session` Cookie 的 256-bit padded base64url Token、安全属性、30 天 Max-Age、无 Domain/JSON 明文 Token，以及原始 `%3D` Cookie 对 `/api/auth/session` 的真实 HTTP 往返均通过。D1 最终快照为一条 Session、一条 `session.created`，仅存 32-byte TokenHash，过期时间不超过 30 天。
+- A：Worker #861 Step 40 通过 active/pending 凭据查找与 disabled/archived/unknown 统一空结果 SQL 测试；Core #650 的 LoginService 测试覆盖 dummy verification、统一 `AuthenticationFailed` 和 no-Session。生产 KDF 的真实计算成本等价和真实登录成功路径仍未验收。
+- B：Worker #861 Step 36–45、49–51 全部通过，覆盖 Team/Project 归档恢复与原子回滚、账号逐级创建/Bootstrap/限流/资料审计/密码审计/生命周期 RBAC/禁用权限/账号归档、经理与管理员详情权限重验、归档 Project 目录 Scope 隔离。未发现需要重开 BLK-035/037 冻结决策的证据。
+- C：生产 Scope metrics `visible_tasks AS MATERIALIZED` 优化已取得本地双层证据。Core Run `52433770620`（SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c`）16/16 success，Artifact `18107268004` 的 12 组结果全部一致，active-task index scan 从 8 次降为 1 次，SQLite P95 相对 inline 降低 9.1%–50.4%。Worker #861 Step 32 的本地 Wrangler/D1 个人/Team/Project 统计浏览器 smoke、D1 analytics metadata 与 20/50/100 用户 mixed-load smoke 通过；Step 46 上海日期/Scope 查询回归、Step 52/53 fresh migrations 和 ledger 通过。以上不是远程 D1 容量结论。
+- D：Ubuntu 26.04.1 / WSL2 / WSLg、Rust 1.98.1、Node 24.15.0、npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验，`npm run build` 成功。用户最后报告的本地 HEAD 为 `39c61d4`；远程 main 已推进至 `c7933559`，启动人工验收前需先 `git pull --ff-only origin main`。10 个 headed Chromium 身份窗口启动尚未确认；22 项本地/隔离人工旅程仍全部待执行。
 
-> 同 SHA Core 已通过；Worker Step 33 的断言修正会触发下一轮完整 Worker 验收。KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算仍是独立授权门禁。
+> 自动化基线：Core Run `52433770620` 在 `39c61d4` 上 16/16 success；Worker Run `52435187208`（#861）在 `c7933559` 上 56 个实际步骤 success、0 failure。`c7933559` 相对 Core 验收 SHA 只增加 Worker smoke 测试与验收文档，没有更改 Core/Rust/统计 SQL 产品实现；唯一 skipped 为缓存命中的 cargo-audit 安装步骤，正式依赖审计步骤实际通过。
+> `WorkerKdfGate` 继续 fail closed。Remote KDF、远程 D1、生产 DR、正式部署/访问入口、真实员工试用和真实匿名样本复算仍是独立授权门禁。
 
 > 本节优先于下方所有较早日期的状态快照。A/B/C/D 是并行工作线；KDF、远程 D1、灾备、部署和真实员工试用是独立授权门禁。历史记录保留作证据，不再作为活动任务队列。
 
@@ -43,10 +45,10 @@
 **A/B/C/D 进度**
 | 工作线 | 已有结果 | 仍需完成 |
 |---|---|---|
-| A — 认证与账号非 KDF | 登录限流、Session 签发/撤销、改密/重置事务、并发改密、KDF Gate fail-closed、HTTP 错误映射及 archived 账号 dummy verification/no-Session 均有 Core #650 / Worker #857 同 SHA 通过证据 | 继续按 backlog 核对 Cookie/Session 属性、账号枚举与权限重验真实缺口；真实密码成功路径仍留在 KDF 门禁之后 |
-| B — 组织与 RBAC | Core #648 四项新增负向回归及 178 项身份域测试通过；Worker #857 组织资源归档/恢复、账号创建、管理员/经理详情 Scope、代理权限、Session revoke 与 migrations 全量通过 | 逐项核对是否还有未被测试覆盖的角色组合；不重复已通过场景、不重开 BLK-035/037 冻结决策 |
-| C — 统计与数据正确性 | Core #651 四档物化/inline 对照结果完全一致；Task index scan 从 8 次收敛到 1 次，P95 降幅 13.62%–60.34%；既有 Worker #857 时区/Scope analytics SQL 和 #852 20/50/100 本地负载均通过 | 生产 `scope_task_time_metrics.sql` 已加入 `visible_tasks AS MATERIALIZED`，本轮等待 Core/Worker 同 SHA 验收；真实 D1 远程 rows_read/duration 与真实样本双人复算仍独立授权 |
-| D — M5 隔离人工验收 | WSL Ubuntu 终端已报告与 CI 完全匹配的 Rust 1.98.1、Node 24.15.0/npm 12.1.0、worker-build 0.8.7 和 wasm target；Runbook/人工入口/10 个角色 BrowserContext 均已准备 | 尚需验证 `DISPLAY`/`WAYLAND_DISPLAY`、安装系统依赖和 Worker npm/Node Playwright/Chromium，完成 `npm run build` 后启动 22 项本地隔离人工旅程；当前没有人工用例完成记录 |
+| A — 认证与账号非 KDF | 登录限流、账号枚举 SQL/应用层拒绝语义、Session 成功 Cookie 签发/回读/Hash-only 持久化、撤销、改密/重置事务与 KDF fail-closed 均有可追溯自动化证据；Session Cookie 由 Worker #861 Step 33 通过 | 非 KDF 自动化缺口已收敛；真实密码登录、真实改密/重置成功路径及 KDF 真实成本评估继续受 KDF 独立门禁约束；真实登录浏览器旅程待 KDF 批准后执行 |
+| B — 组织与 RBAC | Core 身份域测试及 Worker #861 Step 36–45、49–51 覆盖逐级账号创建、Team/Project 生命周期、成员/角色/代理、禁用/归档、原子回滚、详情 Scope 重验与 Migration Ledger | 当前没有已证实的新产品权限缺陷；继续执行 M5 人工逐角色正负向旅程，不重开 BLK-035/037 决策 |
+| C — 统计与数据正确性 | Core Run `52433770620` / Artifact `18107268004`：12 组 Scope/profile 结果一致，索引扫描 8→1，SQLite P95 改善 9.1%–50.4%；Worker #861 Step 32/46 本地 Wrangler/D1 浏览器与上海时区/Scope 查询验证通过 | 本地/隔离 SQL 与 Worker 兼容验收已关闭；远程 D1 rows_read/duration/容量、真实匿名样本双人复算仍是独立授权项 |
+| D — M5 隔离人工验收 | WSL2/WSLg、Rust/Node/npm、Playwright/Chromium、Wrangler 和 Topcoat build 已完成核验；10 个身份窗口的人工入口已准备 | 本地仓库需同步远程 main 后启动 headed Chromium；22 项本地/隔离用例逐项记录人工结果，3 项真实员工/样本/生产灾备继续独立授权阻塞 |
 
 **安全状态**
 - `WorkerKdfGate` 继续 fail closed。PBKDF2 候选 Runtime 和诊断 stub 通过，不代表算法已获批或真实密码认证路径可用。

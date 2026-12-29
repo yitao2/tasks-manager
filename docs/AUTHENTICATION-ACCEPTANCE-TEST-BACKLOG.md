@@ -1,11 +1,19 @@
 # 认证与账号生命周期集中验收清单
 
-## 2026-12-29 最新执行增量：Session Cookie 序列化断言纠正
+## 2026-12-29 最新认证验收增量（Product Worker #861）
 
-- Product Core Run `52433770620` 对 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 已 16/16 success。
-- Product Worker Run `52433770622` 对同 SHA 在 Step 33 `Test isolated Worker HTTP Session Cookie cleanup after D1 Batch failures` 失败。原始日志确认两种 D1 写入失败路径均返回 503，成功签发路径返回 HTTP 200；失败点是测试把 Cookie 里的 base64 填充 `=` 当作原样字符，而 Topcoat Cookie 序列化为 `%3D`。由于断言提前退出，后续 `GET /api/auth/session`、D1 hash-only 和成功审计快照没有执行，不能关闭 A-SESSION-COOKIE。
-- 已修正测试：对 Cookie value 做 percent-decode 后验证 32-byte Token 的 base64url 格式，再把未经改写的原始 Cookie pair 发送到 `/api/auth/session`。下一轮必须在新精确 SHA 上通过 Session API 往返与 D1 快照才可关闭；生产 KDF Gate 不变。
+- Product Core Run `52433770620` 对 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 16/16 success；Product Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) 对 main SHA `c7933559a6caf9086bc0a1927bd325df629dcaed` 的 56 个实际步骤全部 success、0 failure。唯一 skipped 为缓存命中的 `Install cargo-audit`，正式 Rust dependency audit 步骤已实际成功。
+- A-SESSION-COOKIE：Worker #861 Step 33 完整通过。两个 D1 Batch 故障场景返回 503；成功调用生产 `start_and_persist_session()` 返回 200；验证 32-byte padded base64url Token、`__Host-session`、Path/Secure/HttpOnly/SameSite=Lax、无 Domain、Max-Age=2592000、JSON 不含明文 Token；原始 `%3D` Cookie 可成功 GET `/api/auth/session`；D1 仅有一条 Session、一条 `session.created` 且只存 32-byte TokenHash，Session lifetime 不超过 30 天。
+- 账号凭据枚举查询：Worker #861 Step 40 通过，active/pending 返回内部凭据快照，disabled/archived/unknown 返回一致空结果；LoginService 的 dummy verification / generic `AuthenticationFailed` / no-Session 应用层路径已有 Core 测试证据。真实 KDF 成本相等仍未测量。
+- Worker #861 Step 34 改密 D1 Batch 失败回滚、Step 38 Bootstrap 并发/回滚、Step 39 限流并发、Step 41 账号资料审计、Step 42 改密审计、Step 47 密码变更/管理员重置 SQL、Step 48 Session D1 原子性均实际通过。
+- PBKDF2 候选 Worker Runtime（Step 35）仅为隔离测试；不代表生产算法获批，不解除 `WorkerKdfGate`。真实密码登录、初始化凭据、首次/主动改密与管理员重置成功路径仍不可用。
 
+## 2026-12-29 认证验收当前基线（Core #650 + Worker #861）
+
+- Core #650 对产品 Rust/SQL 源码 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 16/16 success；Worker #861 在 `c7933559` 对 Worker smoke 与文档更新执行 56 个实际步骤并全部 success。`c7933559` 未更改 Core/Rust/SQL 产品实现，故 Core 证据继续适用。
+- 认证 HTTP error mapping、账号状态/权限重验、登录限流、Session purpose/撤销、改密/重置 D1 事务、账号归档 dummy verification、Session 成功/失败 Cookie 与审计原子性均具备自动化证据。
+- 自动化来自本地 Wrangler、隔离 D1、合成账号与 Session；PBKDF2 candidate、SQL 与错误映射测试不得当成真实 KDF 资源数据或生产认证批准。
+- 2026-12-29 源码静态复核未发现立即修复的认证授权或 D1 事务缺陷；真实认证成功路径仍受独立 KDF 门禁限制。
 
 ## 2026-12-29 认证验收当前基线（对齐 Product Worker #857 / Core #650）
 
@@ -15,22 +23,24 @@
 - PBKDF2 候选本地 Worker Runtime、Web Crypto 固定向量、故障映射和 Remote Dev 诊断 harness 已有本地/隔离 CI 证据；这些仅证明候选/脚本本地行为，不批准生产算法/参数。
 - 2026-12-29 源码静态审查未发现立即修复的认证授权或 D1 事务缺陷；这不等于真实认证成功路径已可用。
 
+### 2026-12-29 已关闭的非 KDF 验收项
+
+- [x] A-SESSION-COOKIE：隔离 `poc-session-tests` 直接调用生产 `start_and_persist_session()`；Worker #861 Step 33 验证两类 D1 Batch 故障 503、成功签发 200、Cookie 属性与 30 天上限、原始编码 Cookie 的 Session API 往返，以及唯一 Session/审计记录和 32-byte hash-only 持久化。证据：SHA `c7933559a6caf9086bc0a1927bd325df629dcaed`，Run `52435187208`。此项不执行真实密码/KDF。
+- [x] 账号枚举查询与应用层拒绝语义：Worker #861 Step 40 通过 disabled/archived/unknown 查询返回同样空结果；Core LoginService 测试覆盖 dummy verification、错误凭据统一 `AuthenticationFailed` 和不签发 Session。该项不证明生产 KDF 的真实计算成本相等。
+
 ### 当前仍未关闭的认证项
-
-- [ ] A-SESSION-COOKIE：隔离 `poc-session-tests` 已调用生产 `start_and_persist_session()`；本轮 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 的 Worker Step 33 中，两种 Batch 故障路径已返回 503、成功签发端点返回 200，但 Cookie `=` 被 Topcoat 正确序列化为 `%3D`，旧测试正则错误地拒绝该表示。已改为解码后验证 Token 格式，并保留原始 Cookie pair 做后续 `/api/auth/session` 真实往返；待新 SHA Worker 实际通过后再关闭。
-
 
 - [x] 应用层归档账号登录路径：`UserStatus::Archived` 使用 dummy verification，返回统一 `AuthenticationFailed` 且不签发 Session；Core #650 workspace tests 与 Worker #857 native Worker adapter tests 均通过，SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`。该项只关闭归档账号拒绝路径，不启用生产 KDF。
 
 ### A-LOGIN-HTTP-MAPPING：登录 HTTP 错误映射稳定性
 - [x] `LoginError` 的 InvalidConfiguration/InvalidRequest、AuthenticationFailed、RateLimited、KdfUnavailable、StorageUnavailable 分别映射到稳定 HTTP 状态与错误码；新增 `crates/task-worker/src/auth_login_api.rs` 单测已由 Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 的 `Run native Worker adapter unit tests` 步骤通过（SHA `76961599695c5d90fedb8bf689c8905537f6d6df`）。这只关闭错误映射单测，不代表完整 Worker run 完成，也不解锁真实 KDF 成功路径。
 
-1. **非 KDF 待测项：** 逐项核对下方未勾选项，优先收敛账号枚举统一错误语义、Session Token/Cookie 安全属性与边界、Session/账号状态变化后的浏览器/API 行为。已有 #851 证据的项目按对应步骤关闭，不重复跑。
+1. **非 KDF 待测项：** Session Cookie 契约和账号枚举查询/应用层拒绝语义已关闭；继续核对其余未勾选项及 M5 人工旅程。真实密码成功路径继续留在 KDF 门禁之后。
 2. **KDF 授权门禁：** Workers Free CPU、memory P999、并发、P95、错误率和 1102 的真实远程样本尚不存在；Remote KDF #127 启动失败。需要准确新 SHA 单次授权和完整平台指标。WorkerKdfGate 继续 fail closed。
 3. **真实成功路径：** 密码登录、正常 Session 签发、首位管理员/初始凭据、首次/主动改密和管理员重置成功流程，等 KDF 选型与生产适配器批准后验收。
 4. **独立发布门禁：** 远程 D1、生产 DR、部署/访问入口、真实员工试用和真实匿名样本复算，不包含在 KDF 授权内。
 
-> 以下复选框继续保留原有证据。只有能对应到实际运行和准确 SHA 的测试才可勾选；未勾选项由 A 工作线逐项与 #851/#643 证据对齐，不得因静态审查或文档整理批量关闭。
+> 以下复选框继续保留历史证据；新增关闭项必须对应准确 SHA、实际执行步骤和可复核运行记录。静态审查、候选 KDF 或 CI 前置步骤不得替代真实认证验收。
 
 
 
@@ -124,14 +134,16 @@
 - [ ] 登录成功 API 路径：有效 active 用户、pending 用户、正确/错误密码、未知用户、disabled、archived、损坏哈希及成功 Session 浏览器旅程；当前生产 KDF Gate 未解除，不能伪造成功。
 - [x] 登录 API KDF fail-closed 路径：本地 Wrangler 使用合成账号请求 `/api/auth/login`，返回 503、no-store，不签发 Cookie、不回显测试密码或 Secret；登录限流来源摘要仍按可信 `CF-Connecting-IP` 而非 `X-Forwarded-For` 分桶。Product Worker #812 [Run `52229898676`](https://github.com/yitao2/tasks-manager/actions/runs/52229898676) 完整通过。
 - [x] 请求体大小：当前 HTTP smoke 对 `/api/auth/bootstrap`、`/api/admin/users`、`/api/manager/users` 验证恰好 8192 字节的 JSON 可进入认证处理（匿名 401）；对 `/api/auth/login`、`/api/admin/users`、`/api/manager/users` 验证 8193 字节返回 413；对未配置窄范围 BodyLimit 的 `/api/notifications/read` 发送 8193 字节仍到达认证层返回 401。所有响应同时验证 no-store、安全响应头、无 Cookie 与无凭据回显。Product Worker Run `51721299824`（SHA `3507536cb592ea55fa2dee5eceb94f8b17b2abd4`）Step 23 实际通过。
-- [ ] 账号枚举：未知用户、错误密码、禁用账号和归档账号外部错误语义一致；dummy KDF 路径与真实校验成本行为符合 Spec。
+- [x] 账号枚举应用层/查询语义：D1 查询对 disabled、archived、unknown 返回统一空结果；LoginService 对未知/禁用/归档用户、错误密码与损坏哈希执行 dummy verification，统一拒绝且不签发 Session。Worker #861 Step 40 + Core #650 LoginService 测试通过。
+- [ ] 真实 KDF 启用后，进一步测量未知/禁用/归档/错误密码与正常账号的 KDF 计算成本与时序边界；该项依赖 Remote KDF 测量和算法审批。
 - [x] 登录限流 HTTP 来源隔离：两次本地合成登录请求携带不同 `X-Forwarded-For`，但 D1 只有一个可信 `CF-Connecting-IP` 来源摘要桶（attempt_count=2）；两个规范化账号产生独立 account 摘要桶（各 1 次）。KDF Gate 返回 503，未签发 Cookie、未回显密码/Secret。Product Worker Run `51716632704`（SHA `0e95467538079475f82797757a8efc065c8c2ba0`）综合 HTTP smoke 通过。
 - [x] 限流 Secret 缺失/过短的 HTTP 路由响应边界：独立 Wrangler 本地 Worker 分别省略 `AUTH_RATE_LIMIT_HMAC_KEY`、配置短值；两个场景均返回 503 `authentication_unavailable`、no-store、无 Cookie/用户名/密码回显，且请求前后 D1 全部限流 HMAC 摘要桶完全不变。Product Worker Run `51721299824` Step 23 日志分别输出 `Login HTTP with missing AUTH_RATE_LIMIT_HMAC_KEY failed closed...` 与 `Login HTTP with short AUTH_RATE_LIMIT_HMAC_KEY failed closed...`。
 - [x] 限流清理与来源额度预留的事务原子性模型：模拟清理成功但 source INSERT 失败、以及清理本身失败，两种情况下均回滚删除且不得产生来源额度桶。Product Core [#51949383244](https://github.com/yitao2/tasks-manager/actions/runs/51949383244) 对 SHA `f984f30ff9b50f82126addb89453909cc3433586` success；新增两个 `test_auth_login_rate_limit` 回归通过。
 - [x] Worker D1 Batch 运行时故障注入：本地 Wrangler 登录 HTTP 分别注入 cleanup DELETE 失败、source reservation INSERT 失败；两种情况均返回 503 `authentication_unavailable`、无 Session Cookie/凭据回显，且请求前后完整 D1 限流摘要桶快照一致。Product Worker [#51950036349](https://github.com/yitao2/tasks-manager/actions/runs/51950036349) 对 SHA `cb584a5cf577190ceee388db6c5df65b52970b14` 完整成功（46/47 success、0 failure、1 cache-hit skipped）。
 - [x] D1 登录限流仓储回归：覆盖额度边界/重置、source/account 桶独立、时间回拨、7 天过期清理、HMAC 域分离、存储摘要脱敏、参数拒绝和并发不超发。Product Core Run `51704561156` 全量 `test_*.py` 回归通过；该组测试不等同于 Worker HTTP 层对 `CF-Connecting-IP` 与伪造 `X-Forwarded-For` 的真实请求验收。
 - [x] Session D1 查询契约（SQLite migrations + 实际 Worker SQL）：active/pending 用户仅存 TokenHash；disabled/archived/stale auth_version 拒绝；固定 30 天上限、重复 TokenHash 拒绝、Session 与 `session.created` 审计回滚及 append-only 均通过 Product Worker #810（Run 52228322263）。这是隔离 SQLite SQL 回归，不是正式登录 HTTP E2E。
-- [ ] Session Token 的随机熵与 Worker HTTP Cookie HttpOnly/Secure/SameSite/Path/Expires 属性、真实登录成功后的浏览器 Session 旅程。
+- [x] 隔离 Session 成功签发 Cookie 契约：Worker #861 Step 33 验证 256-bit Token 编码形态、`__Host-session`、HttpOnly/Secure/SameSite=Lax/Path=/、无 Domain、30 天 Max-Age、无 JSON Token、真实 Session API 往返和 D1 hash-only。该测试证明尺寸/格式与 Cookie 契约，不构成统计熵证明。
+- [ ] Session Token CSPRNG 熵的正式安全评估，以及真实密码登录后浏览器完整 Session 旅程；后者须等生产 KDF 获批后执行。
 - [x] Session 生命周期决策已按 DEC-0023 冻结：固定 30 天绝对有效期；无空闲超时、无滑动续期、无静默 refresh、无原地 Token/Cookie rotation、无 last_seen_at；到期重新登录签发新 Session。
 - [x] D1 Session 签发 SQL 回归：覆盖 active/pending 用户 hash-only Session、disabled/archived/stale auth_version 拒绝、非法 Hash/无界 expiry 拒绝、重复 TokenHash、Session 与审计原子回滚及 append-only 审计。Product Core Run `51704561156` 的 146 项 migration/query 回归全部通过；真实登录 Cookie/Token 旅程仍受 KDF Gate 阻断。
 - [x] D1 签发竞态守卫：模拟读取凭据后账号被禁用或 auth_version 递增，旧凭据快照不得创建 Session，也不得写入 `session.created` 审计。Product Core Run [#51947534636](https://github.com/yitao2/tasks-manager/actions/runs/51947534636) 对 SHA `42197b6e4d14b7d57bed76a3c4f924dadfdf7587` success；测试 `test_account_status_or_auth_version_change_after_credential_read_blocks_session_issue` 通过。

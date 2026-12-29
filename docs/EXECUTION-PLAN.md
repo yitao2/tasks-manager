@@ -5,21 +5,20 @@
 > A/B/C/D 是并行工作线；KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算是独立授权门禁。下方旧日期记录只作证据，不作为当前任务队列。
 
 ### 当前基线
-- 最新 main SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c`：Core Run `52433770620` 16/16 success；Worker Run `52433770622` 在 Step 33 Session Cookie 成功路径断言失败。原因是 Cookie padding 被序列化为 `%3D`，不是 HTTP 200 签发端点错误；已修正测试并准备下一 SHA 完整 Worker 验收。
-- A：当前 Session Cookie 通过生产 helper 成功返回 200、两种 D1 故障返回 503；必须继续完成 Cookie 属性、原始 Cookie 往返 `/api/auth/session` 和 D1 hash-only/audit 快照，未达到验收条件前保持待测。
-- C：Core 的生产 MATERIALIZED Scope metrics SQL 基准通过，12 组输出一致，索引扫描 8→1；Worker Step 33 中断使 Step 46 Analytics/D1 runtime 尚未执行，待下一轮 Worker 完整复验。
-- D：WSLg、Node/Playwright/Chromium 与 `npm run build` 已就绪；用户本地 main 已同步 `39c61d4`，下一步启动 10 个隔离身份窗口并执行 22 项人工旅程。
-- 最近完整产品验收 SHA：`5c5ee40ac9f9549299d5e659e44975613ce3bc0f`（Core #650 / Worker #857 同 SHA 全量通过）。最近 Core-only 基准 SHA：`bed63b3c63ccf534aa355c52d1ac61edae10e5bd`，Core #651 [Run 52432017016](https://github.com/yitao2/tasks-manager/actions/runs/52432017016) 16/16 success，artifact ID `18106349028`。当前提交增加生产 Scope metrics CTE 物化与回归测试，必须重新做 Core/Worker 同 SHA 验收。
-- Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) success，但只是本地 stub/进程清理 harness，不是 Cloudflare 远程资源测量。
-- Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 启动失败，无远程样本；`WorkerKdfGate` 继续 fail closed。
+- 当前 main `c7933559a6caf9086bc0a1927bd325df629dcaed`：Product Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) 56 个实际步骤全 success、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，正式 Rust 依赖审计步骤成功。Core Run `52433770620` 对上一个产品源码 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 16/16 success；`c7933559` 仅改 Worker smoke 与文档，没有 Core/Rust/统计 SQL 产品实现变化。
+- A：Session Cookie 成功/失败路径已由 Worker #861 Step 33 完整通过，含 `%3D` 原始 Cookie 回读 `/api/auth/session`、32-byte TokenHash-only D1、唯一 Session 与 `session.created`。账号枚举 D1 查询 Step 40 通过；生产 KDF 成本与真实登录成功仍保持授权阻塞。
+- B：Worker #861 Step 36–45、49–51 通过组织资源、账号层级、Bootstrap、权限、禁用/归档、详情 Scope、回滚与 Migration 检查；当前没有已证实的新 RBAC 产品缺陷，转入 M5 人工逐角色验收。
+- C：Core Run `52433770620` / Artifact `18107268004` 的 12 组对照通过、索引扫描 8→1、SQLite P95 改善 9.1%–50.4%；Worker #861 Step 32 的本地 Wrangler/D1 统计浏览器与 metadata smoke、Step 46 上海时区/Scope SQL 回归通过。远程 D1 容量仍独立授权。
+- D：WSLg、Node/Playwright/Chromium、Wrangler 和 `npm run build` 已就绪；用户最后报告本地 HEAD `39c61d4`，远程 main 已到 `c7933559`。本地人工执行前需 `git pull --ff-only origin main`；10 个独立身份窗口启动和 22 项人工旅程仍待确认/执行。
+- Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 启动阶段失败，无远程样本；本轮 Step 35 的 PBKDF2 仅为隔离候选 Runtime 测试，`WorkerKdfGate` 继续 fail closed。
 
 ### A/B/C/D 当前队列
 | 工作线 | 并行任务 | 完成判据 |
 |---|---|---|
-| A — 认证非 KDF | 对认证 backlog 未勾选项逐项做证据核对；补账号枚举、Session Cookie/生命周期/权限重验和错误响应真实缺口；真实密码成功路径留在 KDF 后 | 每个非 KDF 项有准确 SHA、测试类型和运行结果 |
-| B — 组织与 RBAC | 对直属层级、Scope、成员/角色、代理、禁用/归档/恢复和审计矩阵反向盘点，只补缺失组合 | API/Domain/D1/Worker 自动化闭环；人工操作另记 |
-| C — 统计与数据 | 检查容量制品、20/50/100 用户、EXPLAIN/索引、上海日期、事件/阻塞、JSON/CSV 组合边界 | Core 容量 + Worker SQL/API/浏览器同 SHA 通过；真实样本双人复算另行授权 |
-| D — M5 人工 | 准备 Windows WSL2/WSLg，执行 22 项本地隔离旅程；按四组旅程批量执行、每项独立记录 | 22 项都有角色、SHA、步骤、预期/实际、状态和脱敏证据；另 3 项独立授权 |
+| A — 认证非 KDF | Session Cookie 契约与账号枚举 SQL/应用层语义已自动化关闭；核对剩余非 KDF 账本并保持 KDF 成功路径 fail closed | 通过项具备准确 SHA/Run/Step；生产登录/改密/重置成功路径只在 KDF 评审批准后执行 |
+| B — 组织与 RBAC | 本轮 Worker #861 的账号层级、Scope、成员/代理、禁用/归档、审计与详情权限自动化全部通过；不重复已有组合 | 新发现的 Spec 缺口才新增测试；逐角色人工流程进入 M5 |
+| C — 统计与数据 | MATERIALIZED Scope metrics 的 Core 对照、Worker 本地 Wrangler/D1 浏览器与时区/Scope 检查通过；保持性能证据边界 | 本地/隔离项关闭；远程 D1 rows_read/duration/容量和匿名真实样本双人复算单独授权 |
+| D — M5 人工 | WSL2/WSLg 与项目构建环境已准备；同步最新 main 后启动 10 个独立身份窗口，按四组旅程执行 22 项 | 每项独立留存角色、SHA、步骤、预期/实际、HTTP/错误码和脱敏证据；另 3 项独立授权 |
 
 ### 第一轮 A/B/C 合并补测（已关闭）
 - Core #648 与 Worker #856 对同一 SHA 完整终态 success；新增登录 HTTP mapping、账号创建跨 Team/disabled/archived拒绝、跨 Team详情拒绝、容量报告完整性检查全部通过。
@@ -31,12 +30,12 @@
 2. B：第一轮 Scope/账号创建负向回归 + Worker #857 组织/代理/归档/恢复全量通过；暂未发现需要修改生产 RBAC 的新缺陷，继续按 Spec 反向核对遗漏场景。
 3. C：Core #650 四档容量报告通过；Worker #857 analytics SQL 时区/Scope 检查通过；复用 Worker #852 20/50/100 本地 mixed-load 证据，不重跑同类基线。
 
-### 第三轮 C 线：物化 CTE 实验完成，生产查询优化待验收
-1. Core #651 artifact ID `18106349028`：small/target/stress/history 四档中 Team、Team-selective、Project metrics 共 12 组，生产候选 MATERIALIZED 与原 inline 结果逐列完全一致。
-2. P95 改善幅度 13.62%–60.34%；执行计划每条 Scope metrics 查询中的 active task index scan 从 8 次降为 1 次。具体数值和样本数已同步容量计划。
-3. 本轮对 `scope_task_time_metrics.sql` 加入 `visible_tasks AS MATERIALIZED`，并添加 Team/Team-selective/Project 的 EXPLAIN 回归与 production-vs-inline benchmark；生产权限过滤和计算字段未改变。
-4. 因同时修改 Worker 读取的 SQL，Core + Worker 对同一 SHA 并行验收；Worker 必须证明本地 Wrangler/D1 能解析新 SQL，统计 API/CSV/浏览器结果仍一致。
-5. D 环境：用户已报告 CI 同款基础工具链安装成功。现在安装 apt 依赖、克隆/同步仓库、npm 锁文件依赖、临时 Node Playwright 1.66.0 与 Chromium；另核验 WSLg `DISPLAY`/`WAYLAND_DISPLAY`。完成 `npm run build` 后开始 22 项隔离人工用例。
+### 第三轮 C 线：Scope metrics MATERIALIZED 优化已完成本地/隔离验收
+1. Core Run `52433770620` 对 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 16/16 success，容量 Artifact `18107268004`：small/target/stress/history × Team/Team-selective/Project 共 12 组输出逐列一致。
+2. 每条生产查询的 active-task index scan 从 8 次降为 1 次；SQLite P95 相对 inline 对照下降 9.1%–50.4%，每组采样 3 次。仅为本地查询计划/耗时证据。
+3. Product Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) Step 32 通过本地 Wrangler/D1 个人/Team/Project analytics 浏览器 smoke、空 Scope 和 D1 analytics metadata；Step 46 上海日期边界与 Scope SQL tests 通过；Step 52/53 新库 migrations 与 ledger 通过。
+4. Worker 日志记录的本地 D1 `scope.metrics` rows_read P95 为 131、`scope.trends` 为 204，`personal.metrics` 为 285；相关 query duration P95 为 0–1 ms。以上只来自 synthetic local Wrangler D1，不是 Cloudflare 远程 D1 配额/CPU/生产延迟测量。
+5. 本地/隔离验收已关闭。远程 D1 资源测量和真实匿名业务样本复算仍分别受独立授权约束；不得据 SQLite/本地 Wrangler 数值宣称生产容量通过。
 
 ### 合并测试规则
 - A/B/C 同批改动收敛后，Core 和 Worker 各跑一次，两个 run 必须绑定同一最终 SHA。
