@@ -21,7 +21,7 @@
 
 **仓库和 CI 基线**
 - 当前 A/B/C 补测代码 SHA：`76961599695c5d90fedb8bf689c8905537f6d6df`。
-- Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 已终态 success，16/16 实际步骤通过；Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 对同一 SHA 仍在执行，已通过 28 步，无失败，当前 Step 30 `npm run build`（Topcoat Worker artifact）运行中，后续 SSR/Chromium、认证/组织/统计/D1/migration 步骤尚未完成。
+- Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 已终态 success，16/16 实际步骤通过；Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 对同一 SHA 仍在执行，已通过 30 步，无失败；Step 30 Topcoat artifact build 和 Step 31 local D1 restore smoke 均已通过，当前 Step 32 `Smoke test Topcoat SSR routes and assets with local Wrangler` 运行中，后续 Session Cookie/改密 D1 故障注入、KDF candidate、组织/统计/migration 步骤尚未完成。
 - Core #648 的身份域迁移/专项测试步骤执行 178 项测试，新增 `test_disabled_manager_cannot_create_a_subordinate`、`test_manager_cannot_create_a_subordinate_in_an_unassigned_team_scope`、`test_system_admin_cannot_create_a_team_manager_in_an_archived_team`、`test_direct_report_relationship_does_not_cross_team_scope` 全部通过。新增 archived-Team case 还检查 user、membership、role 和 audit 原子回滚。
 - Worker #856 的 `Run native Worker adapter unit tests` 已成功，新增登录 HTTP 错误映射契约单测在该步骤通过；整个 Worker run 仍未终态，不能据单步成功关闭全量 Worker 验收。
 - Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) 在 SHA `2e1282f1...` 终态 success，16 个实际步骤成功；验证 1,082 次本地 stub 请求、Wrangler 提前退出/退出码、超时、日志脱敏和进程组后代清理。Worker #851 另通过 KDF Worker-name helper、Analytics validator 和 request harness 检查。这些都不是 Cloudflare 真实资源测量。

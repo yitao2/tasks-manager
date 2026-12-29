@@ -5,7 +5,7 @@
 > A/B/C/D 是并行工作线；KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算是独立授权门禁。下方旧日期记录只作证据，不作为当前任务队列。
 
 ### 当前基线
-- 当前 A/B/C 补测代码 SHA：`76961599695c5d90fedb8bf689c8905537f6d6df`；Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 16/16 success；Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 运行中，28 步 success、0 failure，当前为 Topcoat `npm run build`。
+- 当前 A/B/C 补测代码 SHA：`76961599695c5d90fedb8bf689c8905537f6d6df`；Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 16/16 success；Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 运行中，30 步 success、0 failure，当前为 Step 32 Topcoat SSR/Chromium local Wrangler smoke。
 - Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) success，但只是本地 stub/进程清理 harness，不是 Cloudflare 远程资源测量。
 - Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 启动失败，无远程样本；`WorkerKdfGate` 继续 fail closed。
 
