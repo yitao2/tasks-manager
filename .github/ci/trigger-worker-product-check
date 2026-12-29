@@ -174,3 +174,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-29 A archived-login test insertion correction: move archived verification assertions inside the existing LoginService test function; rerun formatting, native test and full Worker suite.
 
 2026-12-29 C production query optimization: rebuild Worker and run local Wrangler/D1 analytics JSON/CSV browser smoke with MATERIALIZED scope metrics SQL; verify Team/Project result semantics and fresh migration/ledger checks on the same SHA.
+
+2026-12-29 A Session Cookie success-path smoke added to next main change; preserve fail-closed errors and assert D1 success state.

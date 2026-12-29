@@ -53,7 +53,8 @@ INSERT INTO users
   (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at)
 VALUES
   (910001001, 'session-insert-failure', 'session-insert-failure', 'Session INSERT failure fixture', 'local-smoke-only-not-a-password-hash', 'active', 0, 0, $now_ms, $now_ms),
-  (910001002, 'session-audit-failure', 'session-audit-failure', 'Session audit failure fixture', 'local-smoke-only-not-a-password-hash', 'active', 0, 0, $now_ms, $now_ms);
+  (910001002, 'session-audit-failure', 'session-audit-failure', 'Session audit failure fixture', 'local-smoke-only-not-a-password-hash', 'active', 0, 0, $now_ms, $now_ms),
+  (910001003, 'session-cookie-success', 'session-cookie-success', 'Session Cookie success fixture', 'local-smoke-only-not-a-password-hash', 'active', 0, 0, $now_ms, $now_ms);
 
 CREATE TRIGGER poc_abort_session_insert
 BEFORE INSERT ON sessions
@@ -98,41 +99,62 @@ node --input-type=commonjs - "$base_url" <<'NODE'
 const assert = require("node:assert/strict");
 const baseUrl = process.argv[2];
 
-async function checkFailure(userId, label) {
-  const response = await fetch(new URL("/__test/session-issue", baseUrl), {
+async function issueSession(userId) {
+  return fetch(new URL("/__test/session-issue", baseUrl), {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Origin: baseUrl,
-    },
+    headers: { "Content-Type": "application/json", Origin: baseUrl },
     body: JSON.stringify({ user_id: userId, expected_auth_version: 0 }),
   });
-  assert.equal(response.status, 503, label + " must fail with HTTP 503");
-  const body = await response.json();
-  assert.equal(body.ok, false, label + " must return a failure response");
-  assert.equal(body.error, "session_issue_failed", label + " must use a stable error code");
+}
 
-  const setCookie = response.headers.get("set-cookie") ?? "";
-  const sessionCookies = setCookie
-    .split(/,(?=[^;,]+=)/)
-    .map((value) => value.trim())
-    .filter((value) => value.startsWith("__Host-session="));
-  for (const cookie of sessionCookies) {
+async function checkFailure(userId, label) {
+  const response = await issueSession(userId);
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.ok, false);
+  assert.equal(body.error, "session_issue_failed");
+  const cookies = response.headers.getSetCookie().filter((value) => value.startsWith("__Host-session="));
+  for (const cookie of cookies) {
     const pair = cookie.split(";", 1)[0];
-    assert.equal(
-      pair.slice("__Host-session=".length),
-      "",
-      label + " must never emit an active, unpersisted Session token",
-    );
+    assert.equal(pair.slice("__Host-session=".length), "",
+      label + " must not emit an active, unpersisted Session token");
   }
-  assert.doesNotMatch(setCookie, /__Host-session=[A-Za-z0-9_-]{20,}/,
-    label + " response must not contain a non-empty Session token");
+}
+
+async function checkSuccessfulCookie() {
+  const response = await issueSession(910001003);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body, { ok: true, error: null });
+  const cookies = response.headers.getSetCookie().filter((value) => value.startsWith("__Host-session="));
+  assert.equal(cookies.length, 1);
+  const [pair, ...rawAttributes] = cookies[0].split(";").map((value) => value.trim());
+  assert.match(pair, /^__Host-session=[A-Za-z0-9_-]{43}=$/);
+  const attrs = rawAttributes.map((value) => value.toLowerCase());
+  assert.ok(attrs.includes("path=/"));
+  assert.ok(attrs.includes("secure"));
+  assert.ok(attrs.includes("httponly"));
+  assert.ok(attrs.includes("samesite=lax"));
+  assert.equal(attrs.some((value) => value.startsWith("domain=")), false);
+  const maxAge = attrs.find((value) => value.startsWith("max-age="));
+  assert.ok(maxAge);
+  assert.equal(Number(maxAge.slice("max-age=".length)), 30 * 24 * 60 * 60);
+
+  const current = await fetch(new URL("/api/auth/session", baseUrl), { headers: { Cookie: pair } });
+  assert.equal(current.status, 200);
+  assert.equal(current.headers.get("cache-control"), "no-store");
+  const session = await current.json();
+  assert.equal(session.ok, true);
+  assert.equal(session.user?.id, 910001003);
+  assert.equal(session.user?.status, "active");
+  assert.equal(session.next_action, "continue");
 }
 
 (async () => {
   await checkFailure(910001001, "Session INSERT trigger failure");
   await checkFailure(910001002, "session.created audit trigger failure");
-  process.stdout.write("Feature-gated Worker HTTP Session Cookie cleanup failure responses passed.\n");
+  await checkSuccessfulCookie();
+  process.stdout.write("Session Cookie success and failure paths passed.\n");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;
@@ -140,16 +162,21 @@ async function checkFailure(userId, label) {
 NODE
 
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT (SELECT COUNT(*) FROM sessions WHERE user_id IN (910001001, 910001002)) AS session_rows, (SELECT COUNT(*) FROM audit_logs WHERE action = 'session.created' AND actor_id IN (910001001, 910001002)) AS session_audits" \
+  --command "SELECT (SELECT COUNT(*) FROM sessions WHERE user_id IN (910001001, 910001002)) AS failed_session_rows, (SELECT COUNT(*) FROM audit_logs WHERE action = 'session.created' AND actor_id IN (910001001, 910001002)) AS failed_session_audits, (SELECT COUNT(*) FROM sessions WHERE user_id = 910001003) AS successful_session_rows, (SELECT COUNT(*) FROM audit_logs WHERE action = 'session.created' AND actor_id = 910001003) AS successful_session_audits, (SELECT expires_at - created_at FROM sessions WHERE user_id = 910001003 LIMIT 1) AS successful_lifetime_ms, (SELECT length(token_hash) FROM sessions WHERE user_id = 910001003 LIMIT 1) AS successful_hash_len" \
   --json > "$state_dir/session-failure-snapshot.json"
 node --input-type=commonjs - "$state_dir/session-failure-snapshot.json" <<'NODE'
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const batches = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const rows = batches.flatMap((batch) => batch.results ?? []);
-assert.equal(rows[0]?.session_rows, 0, "failed D1 Batch must leave no Session rows");
-assert.equal(rows[0]?.session_audits, 0, "failed D1 Batch must leave no session.created audit rows");
-process.stdout.write("Session INSERT and audit INSERT failures left no partial D1 state.\n");
+assert.equal(rows[0]?.failed_session_rows, 0);
+assert.equal(rows[0]?.failed_session_audits, 0);
+assert.equal(rows[0]?.successful_session_rows, 1);
+assert.equal(rows[0]?.successful_session_audits, 1);
+assert.ok(rows[0]?.successful_lifetime_ms > 0);
+assert.ok(rows[0]?.successful_lifetime_ms <= 30 * 24 * 60 * 60 * 1000);
+assert.equal(rows[0]?.successful_hash_len, 32);
+process.stdout.write("Session D1 success/failure state and hash-only persistence passed.\n");
 NODE
 
 stop_wrangler

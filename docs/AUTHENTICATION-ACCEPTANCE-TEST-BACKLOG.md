@@ -10,6 +10,9 @@
 
 ### 当前仍未关闭的认证项
 
+- [ ] A-SESSION-COOKIE：扩展 `session-cookie-failure-smoke.sh`，由隔离 `poc-session-tests` 路由直接调用生产 `start_and_persist_session()`；验证成功 Set-Cookie 的 256-bit token、__Host/Path/Secure/HttpOnly/SameSite/无 Domain/30 天 Max-Age、无明文 Token JSON、D1 hash-only Session + session.created 原子持久化，以及同 Cookie 后续 GET `/api/auth/session`。不调用 PasswordVerifier，不解除生产 KDF Gate；新 SHA Worker/Core 待验收。
+
+
 - [x] 应用层归档账号登录路径：`UserStatus::Archived` 使用 dummy verification，返回统一 `AuthenticationFailed` 且不签发 Session；Core #650 workspace tests 与 Worker #857 native Worker adapter tests 均通过，SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`。该项只关闭归档账号拒绝路径，不启用生产 KDF。
 
 ### A-LOGIN-HTTP-MAPPING：登录 HTTP 错误映射稳定性

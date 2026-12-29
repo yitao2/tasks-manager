@@ -291,3 +291,5 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-29 C query-plan probe: compare default Scope metrics with forced MATERIALIZED visible_tasks on identical small/target/stress/history SQLite profiles; assert exact result equality and report EXPLAIN/P95 deltas. Benchmark-only; no production SQL change.
 
 2026-12-29 C production query optimization: apply MATERIALIZED visible_tasks in scope_task_time_metrics.sql; assert Team/Team-selective/Project EXPLAIN uses one active-task index scan; compare production vs inline results/P95 across four capacity profiles.
+
+2026-12-29 A Session Cookie success-path smoke added to next main change; keep the `poc-session-tests` route non-default and production `WorkerKdfGate` fail closed.
