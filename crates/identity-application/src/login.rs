@@ -686,8 +686,6 @@ mod tests {
             *mismatched_service.password_verifier.last_hash.borrow(),
             None
         );
-    }
-
         let archived = credential(UserStatus::Archived, false);
         let archived_service = service(true, true, Ok(Some(archived)), Ok(false), Ok(()));
         assert_eq!(

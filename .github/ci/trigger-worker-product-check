@@ -170,3 +170,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-29 A/B/C follow-up: re-run full Worker after strengthening archived-Team account-creation Batch rollback assertions.
 
 2026-12-29 A supplement: validate archived-account LoginService dummy verification, generic AuthenticationFailed mapping, and no Session issuance in full Worker/native/auth smoke on the same SHA.
+
+2026-12-29 A archived-login test insertion correction: move archived verification assertions inside the existing LoginService test function; rerun formatting, native test and full Worker suite.
