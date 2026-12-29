@@ -4,7 +4,7 @@
 
 Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8` 双轨完整成功；Worker 56 个实际步骤、Core 16 项实际检查均 0 failure，唯一 skipped 均为缓存命中的 cargo-audit 安装，审计主体通过。
 - Worker #848 已通过新增人工 UAT helper 的 Node 语法、默认 UI smoke 路径、完整 SSR/Chromium、管理员重置、Session/并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复和 fresh migrations/ledger。
-- `M5_MANUAL_UAT_MODE=1` 本地桌面浏览器入口已实现并由 CI 验证语法/默认路径。首次 headed Chromium 运行仍需要操作者在 Ubuntu 桌面执行命令并确认所有角色窗口加载。
+- `M5_MANUAL_UAT_MODE=1` 本地桌面浏览器入口已实现并由 CI 验证语法/默认路径。首次 headed Chromium 运行仍需要操作者在本机 Windows+WSL2 Ubuntu（WSLg）桌面执行命令并确认所有角色窗口加载。
 - **22 项本地/隔离人工 M5 仍待实际操作者逐项执行。** 自动化 CI/Playwright/SQL fixture 不代替页面/API 人工操作记录。另 3 项真实员工、真实匿名业务样本双人复算、生产灾备仍分别受独立授权门禁约束。
 - `WorkerKdfGate` 继续 fail closed；本地 KDF candidate Runtime 通过不代表生产 KDF 已批准或真实成功登录可用。
 
@@ -61,13 +61,16 @@ Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/ac
 
 人工模式复用 `ui-smoke.sh` 的本地迁移和合成 fixture，但不会执行后续自动化断言；只有显式设置 `M5_MANUAL_UAT_MODE=1` 且使用交互式桌面终端时才启动。默认 CI/自动化行为保持不变。
 
-在 Ubuntu 桌面终端执行：
+支持 Windows 11（或符合 Microsoft WSLg 要求的 Windows 10）通过 WSL2 Ubuntu 桌面执行。Windows 原生 PowerShell / Git Bash 不属于当前脚本的受支持入口；**不要直接在 Windows PowerShell 调用 Bash smoke，也不要把 Python Playwright 当作 Node Playwright 依赖**。详细步骤见 `docs/M5-WINDOWS-WSL2-RUNBOOK.md`。
+
+在 WSL2 Ubuntu 桌面终端执行（先确保 Node.js 24.15.0、npm 12.1.0、Rust 1.98.1、`worker-build` 0.8.7 已安装）：
 
 ```bash
 cd crates/task-worker
-npm ci
+npx --yes npm@12.1.0 ci --no-audit --no-fund
+npx --yes npm@12.1.0 install --no-save --package-lock=false playwright@1.66.0
 npx playwright install chromium
-npm run build
+npx --yes npm@12.1.0 run build
 M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh
 ```
 
@@ -206,3 +209,10 @@ M5 阶段 A 退出条件：
 - 新增独立 project_leader 合成账号和隔离 Session；由管理员将其加入 Team 并创建初始 Project Leader 关系。
 - 团队经理归档该 Project 后，方案 A 触发器应终止 Project membership 并撤销 project_leader 的 Project Scope 角色。原 Project Leader 使用自己的 Session 调用 restore API 应返回 404 `resource_not_found`；随后团队经理仍应能恢复该 Project。
 - 该用例区分“active Project 的 project:manage 归档权限”和“归档后恢复权限”，避免把二者误合并。Product Worker #52134545226 对 main SHA `ab692c1131aa38d990eb7018755a459465b8bff4` 全量 smoke 已通过；自动化待测项关闭，人工 M5 状态保持待执行。
+
+
+## 2026-12-29 Windows/WSL2 执行说明
+
+- 为 Windows 操作者增加 WSL2 Ubuntu + WSLg 路径，完整工具链与隔离边界见 `docs/M5-WINDOWS-WSL2-RUNBOOK.md`。
+- 本地 M5 人工测试依赖 Node Playwright 1.66.0；Python Playwright 包不满足 Node `import`。手册现补充了 CI 同款临时 Node Playwright 安装步骤。
+- 现有脚本默认启动 Playwright 管理的 Chromium，不自动使用 Windows 已安装的 Chrome。

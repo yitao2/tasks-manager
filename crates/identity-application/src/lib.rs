@@ -235,6 +235,75 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn revoked_expired_inactive_and_stale_sessions_are_rejected_at_application_boundary() {
+        fn assert_rejected(data: SessionSnapshot) {
+            let service = SessionAuthenticationService::new(FakeRepository {
+                snapshot: Some(data),
+                unavailable: false,
+            });
+            assert_eq!(
+                block_on(service.authenticate(
+                    &[5; 32],
+                    2_000,
+                    SessionPurpose::BusinessApi,
+                )),
+                Err(SessionAuthenticationError::Unauthenticated),
+            );
+        }
+
+        let mut revoked = snapshot();
+        revoked.session.revoked_at = Some(1_500);
+        assert_rejected(revoked);
+
+        let mut expired = snapshot();
+        expired.session.expires_at = 2_000;
+        assert_rejected(expired);
+
+        let mut disabled = snapshot();
+        disabled.user.status = UserStatus::Disabled;
+        assert_rejected(disabled);
+
+        let mut archived = snapshot();
+        archived.user.status = UserStatus::Archived;
+        assert_rejected(archived);
+
+        let mut stale_auth_version = snapshot();
+        stale_auth_version.user.auth_version += 1;
+        assert_rejected(stale_auth_version);
+    }
+
+    #[test]
+    fn forced_password_reset_session_is_only_accepted_for_password_change() {
+        let mut data = snapshot();
+        data.user.force_password_reset = true;
+        let service = SessionAuthenticationService::new(FakeRepository {
+            snapshot: Some(data),
+            unavailable: false,
+        });
+
+        assert_eq!(
+            block_on(service.authenticate(
+                &[5; 32],
+                2_000,
+                SessionPurpose::BusinessApi,
+            )),
+            Err(SessionAuthenticationError::Unauthenticated),
+        );
+        assert_eq!(
+            block_on(service.authenticate(
+                &[5; 32],
+                2_000,
+                SessionPurpose::ChangePassword,
+            )),
+            Ok(AuthenticatedSession {
+                user_id: 7,
+                session_id: 11,
+            }),
+        );
+    }
+
     #[test]
     fn repository_failure_fails_closed() {
         let service = SessionAuthenticationService::new(FakeRepository {
