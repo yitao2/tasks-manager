@@ -219,3 +219,10 @@ D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_writt
 - 100 用户档每轮 600 个请求（每用户顺序完成 5 读 1 写），全部成功；跨三轮各路 P95 约：Session 272–642 ms、personal analytics 508–764 ms、temporal analytics 568–765 ms、task list 434–694 ms、unread count 325–803 ms、progress write 508–759 ms。
 - 同轮 D1 meta 示例：`list` rows_read P95 191；`progress_update_task` rows_read P95 1 / rows_written P95 4；`progress_insert_update` rows_read P95 2 / rows_written P95 4；`progress_insert_event` rows_read P95 11 / rows_written P95 9；统计 queries 的 rows_read P95 20–380。
 - 该混合负载为本地 Wrangler Worker/D1 合成测试，100 用户是用户级流程并发（不是 600 个 API 同时并发）；不能推断 Cloudflare 生产端到端延迟、CPU 或 Free 额度余量。无需为本轮 A/B/C 重复执行，除非负载代码或数据模型发生变化。
+
+
+## 2026-12-29 Worker #856 / Core #648 同 SHA A/B/C 验收收敛
+
+- 产品代码 SHA：`76961599695c5d90fedb8bf689c8905537f6d6df`。Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 和 Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 均终态 success。
+- Core #648 上传四档容量制品 ID `18106396196`；Worker #856 通过本地 20/50/100 user mixed-load（复用此前 #852 基线）、上海时区/Scope analytics SQL 和完整 D1 analytics smoke。
+- Worker #856 全量 56 个实际步骤成功、0 failure；`Install cargo-audit` 因工具缓存命中 skipped，Rust audit 主体已成功。该状态不增加 Cloudflare 远程 D1 / Free 资源测量证据。

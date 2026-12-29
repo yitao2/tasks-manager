@@ -688,6 +688,17 @@ mod tests {
         );
     }
 
+        let archived = credential(UserStatus::Archived, false);
+        let archived_service = service(true, true, Ok(Some(archived)), Ok(false), Ok(()));
+        assert_eq!(
+            block_on(archived_service.login(request())),
+            Err(LoginError::AuthenticationFailed)
+        );
+        assert_eq!(archived_service.password_verifier.calls.get(), 1);
+        assert_eq!(*archived_service.password_verifier.last_hash.borrow(), None);
+        assert!(archived_service.session_issuer.calls.borrow().is_empty());
+    }
+
     #[test]
     fn incorrect_password_and_invalid_stored_hash_never_issue_a_session() {
         let incorrect_password = service(
