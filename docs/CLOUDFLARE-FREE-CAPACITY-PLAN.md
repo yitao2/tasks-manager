@@ -196,3 +196,10 @@ Product Worker Run [#51920376856](https://github.com/yitao2/tasks-manager/action
 D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_written P95 0；progress_update_task n=513，P95 1 ms、rows_read 1、rows_written 4；progress_insert_update n=513，P95 0 ms、rows_read 2、rows_written 4；progress_insert_event n=513，P95 1 ms、rows_read 11、rows_written 9。
 
 本轮端到端延迟高于前两轮的部分指标，体现本地共享 Runner/Worker 测试环境波动；查询执行 meta 仍为 0–1 ms。此结果只作为本地 Wrangler D1/Worker 基线，100 用户仍为用户级流程并发（每用户顺序请求），不能外推 Cloudflare 生产 CPU、远程 D1 排队或 Free 额度容量。远程容量门禁 BLK-005 保持开放。
+
+
+## 2026-12-29 当前主线容量制品基线（Core #644）
+
+- Product Core #644 [Run 52425737111](https://github.com/yitao2/tasks-manager/actions/runs/52425737111) 对 SHA `1f91fff238fceab52070a4c6ee4100ce986d7f03` 成功执行 `analytics_capacity_benchmark.py --profile all --repeats 3`，artifact：[`analytics-capacity-baseline`](https://github.com/yitao2/tasks-manager/actions/runs/52425737111/artifacts/18103539088)（Artifact ID `18103539088`）。
+- 制品包括 small/target/stress/history 四档 SQLite 数据集、个人/Team/Project 与 selective Scope 查询、EXPLAIN 和 P50/P95/P99/max。该制品仅作本地 SQLite 查询计划/退化基线，不是 Cloudflare D1 真实 rows_read、duration、CPU、远程并发或 Free 额度证据。
+- 本轮 C 线增加报告完整性守卫：每条查询必须具有 EXPLAIN 步骤，重复测量的 rows_returned 必须稳定，sample_count 真实记录，P50≤P95≤P99≤max；最终以新 SHA Core CI 与 artifact 为准。

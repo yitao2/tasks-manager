@@ -300,20 +300,41 @@ def benchmark_queries(test_case, repeats):
         query_sql = (QUERIES / query_name).read_text(encoding="utf-8")
 
         plan = [row[3] for row in db.execute("EXPLAIN QUERY PLAN " + query_sql, params).fetchall()]
+        if not plan:
+            raise RuntimeError(f"{key}: EXPLAIN QUERY PLAN returned no steps")
+
         db.execute(query_sql, params).fetchall()  # warm cache once
         samples = []
-        result_rows = 0
+        row_counts = []
         for _ in range(repeats):
             started = time.perf_counter()
-            result_rows = len(db.execute(query_sql, params).fetchall())
+            rows = db.execute(query_sql, params).fetchall()
+            row_counts.append(len(rows))
             samples.append((time.perf_counter() - started) * 1_000)
+
+        if len(set(row_counts)) != 1:
+            raise RuntimeError(
+                f"{key}: result row count changed across repeats: {row_counts}"
+            )
+
+        p50_ms = round(statistics.median(samples), 2)
+        p95_ms = round(percentile(samples, 0.95), 2)
+        p99_ms = round(percentile(samples, 0.99), 2)
+        max_ms = round(max(samples), 2)
+        if not 0 <= p50_ms <= p95_ms <= p99_ms <= max_ms:
+            raise RuntimeError(
+                f"{key}: invalid latency percentile order: "
+                f"p50={p50_ms}, p95={p95_ms}, p99={p99_ms}, max={max_ms}"
+            )
+
         results[key] = {
             "query": query_name,
-            "rows_returned": result_rows,
-            "p50_ms": round(statistics.median(samples), 2),
-            "p95_ms": round(percentile(samples, 0.95), 2),
-            "p99_ms": round(percentile(samples, 0.99), 2),
-            "max_ms": round(max(samples), 2),
+            "sample_count": len(samples),
+            "rows_returned": row_counts[0],
+            "p50_ms": p50_ms,
+            "p95_ms": p95_ms,
+            "p99_ms": p99_ms,
+            "max_ms": max_ms,
             "explain": plan,
         }
     return results

@@ -153,3 +153,51 @@ fn now_ms() -> i64 {
         .as_millis();
     i64::try_from(millis).unwrap_or(i64::MAX)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::map_login_error;
+    use teamwork_identity_application::login::LoginError;
+    use topcoat::router::StatusCode;
+
+    #[test]
+    fn login_error_mapping_preserves_the_public_http_contract() {
+        let cases = [
+            (
+                LoginError::InvalidConfiguration,
+                StatusCode::BAD_REQUEST,
+                "invalid_login_request",
+            ),
+            (
+                LoginError::InvalidRequest,
+                StatusCode::BAD_REQUEST,
+                "invalid_login_request",
+            ),
+            (
+                LoginError::AuthenticationFailed,
+                StatusCode::UNAUTHORIZED,
+                "invalid_credentials",
+            ),
+            (
+                LoginError::RateLimited,
+                StatusCode::TOO_MANY_REQUESTS,
+                "login_rate_limited",
+            ),
+            (
+                LoginError::KdfUnavailable,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "password_kdf_unavailable",
+            ),
+            (
+                LoginError::StorageUnavailable,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "authentication_unavailable",
+            ),
+        ];
+
+        for (error, expected_status, expected_code) in cases {
+            assert_eq!(map_login_error(error), (expected_status, expected_code));
+        }
+    }
+}

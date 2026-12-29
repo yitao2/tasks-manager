@@ -4,10 +4,11 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件/下一步 |
 |---|---|---|---|
-| BLK-CI-CORE-WORKER | 基线通过；本次整理提交待复验 | Product Core #643 与 Product Worker #851 对 SHA `3007a61b...` 同时 success；本轮整理前 main 文档 HEAD `151fbf7...` 没有新 workflow runs | 本次提交更新两条 trigger marker；确认两条 CI 对新 SHA 终态 success |
+| BLK-CI-CORE-WORKER | 当前基线通过；A/B/C 补测提交待验收 | Product Core #644 与 Product Worker #852 对 SHA `1f91fff238fceab52070a4c6ee4100ce986d7f03` 同时 success；四档容量 artifact 已上传。 | 本轮 A/B/C 合并补测提交更新两条 trigger marker；确认新 SHA 双轨终态 success |
+| BLK-ABC-SUPPLEMENT | 执行中；待本轮 Core/Worker 验收 | A 新增登录 HTTP 错误映射单测；B 增加跨 Team/禁用 Actor/archived Team 创建拒绝测试；C 强化容量 artifact 重复采样与 EXPLAIN 自检。均不修改正式认证/KDF行为。 | 本轮同 SHA Core/Worker 终态 success，审阅结果和容量制品后更新对应验收台账。 |
 | BLK-KDF-REMOTE | 授权/远程样本阻塞 | Remote KDF #127 启动阶段失败，无 Cloudflare KDF/Analytics 有效样本；Auth Benchmark #232 与 Worker #851 的本地 harness 检查通过，但不代表远程资源测量 | 本次 main SHA 本地 Core/Worker 通过后，准备准确 SHA 单次授权；测量/评审前 WorkerKdfGate fail closed |
 | BLK-KDF-PRODUCTION | 依赖远程测量和算法审批 | 生产 PasswordVerifier/HashGenerator/InitialCredentialIssuer 未获启用批准；真实密码登录、Session 签发、初始凭据、改密/重置成功路径尚未验收 | Remote 数据完整、资源有余量、算法/参数评审批准后，再实现接入并执行真实认证 E2E |
-| BLK-M5-ENV | 操作者本机环境待准备（非产品代码阻塞） | Windows 11 Pro 23H2；`wsl --list --online` 显示发行版名 `Ubuntu`；当前 WSL CLI 对 `wsl --list --verbose` 返回帮助，尚未证明 WSL2/Ubuntu/WSLg 就绪 | 更新 WSL；把 Ubuntu 安装到指定磁盘路径；初始化 Linux 用户；`wsl -l -v` 确认 VERSION 2，并验证 DISPLAY/WAYLAND_DISPLAY |
+| BLK-M5-ENV | 操作者本机环境待准备（非产品代码阻塞） | Windows 11 Pro 23H2；安装命令已启用 `VirtualMachinePlatform`，系统提示重启后生效；重启前 `wsl -l -v` 显示尚无已安装分发版。Ubuntu 目标目录为 `D:\\WSL\\Ubuntu`。 | 先重启 Windows，再更新 WSL 并重试 `wsl --install -d Ubuntu --location D:\\WSL\\Ubuntu`；初始化 Linux 用户；`wsl -l -v` 确认 VERSION 2，并验证 WSLg DISPLAY/WAYLAND_DISPLAY |
 | BLK-M5-22 | 待人工执行 | 22 项本地/隔离 M5 没有实际操作记录；CI/Playwright/SQL fixture 不代替人工操作 | WSL2 + WSLg 就绪后按 UI/认证、组织、任务/通知、报表/管理员/运维分组执行；22 项分别记录 |
 | BLK-M5-3 | 独立授权/复核阻塞 | 真实员工 UAT、真实匿名业务样本双人复算、生产灾备共 3 项，不属于本地隔离 M5 | 分别完成生产认证/部署授权、匿名样本授权与第二人复核、生产灾备范围/窗口授权 |
 | BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、生产数据核查和回滚未执行 | 对目标数据库、迁移、导出/恢复和回滚分别授权 |

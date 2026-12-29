@@ -20,11 +20,12 @@
 ### 2. 核实后的当前项目状态
 
 **仓库和 CI 基线**
-- 本次整理前 main HEAD：`151fbf795cec2d8f6bce6dd14a03bc08b9949e11`，为文档校准提交，未触发新的 Core/Worker workflow。
-- 最近一次同 SHA 产品完整验收：`3007a61be48268dca30edfcab828e99b4963bb96`。Product Core #643 [Run 52423171803](https://github.com/yitao2/tasks-manager/actions/runs/52423171803) 与 Product Worker #851 [Run 52423171858](https://github.com/yitao2/tasks-manager/actions/runs/52423171858) 均终态 success。Core 的格式、Workspace tests、Clippy、Rust audit、D1 事务、统计容量和 migrations 检查通过；Worker 的格式、Wasm/Clippy、原生测试、Rust/npm audit、Playwright/Chromium、本地 Wrangler/D1、认证/组织/统计、备份恢复和 migration ledger 检查通过。两者唯一 skipped 都是缓存命中的 cargo-audit 安装步骤，审计主体通过。
+- 当前活动基线 main HEAD：`1f91fff238fceab52070a4c6ee4100ce986d7f03`。
+- Product Core #644 [Run 52425737111](https://github.com/yitao2/tasks-manager/actions/runs/52425737111) 与 Product Worker #852 [Run 52425737012](https://github.com/yitao2/tasks-manager/actions/runs/52425737012) 已对该 SHA 终态 success。Core 完成 Workspace tests、Clippy、Rust audit、D1 事务、四档 SQLite 容量基准制品和 migration 检查；Worker 完成 Wasm/Clippy、原生测试、Rust/npm audit、Playwright/Chromium、本地 Wrangler/D1、认证/组织/统计、备份恢复和 migration ledger。两者唯一 skipped 都是缓存命中的 cargo-audit 安装步骤，审计主体通过。
 - Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) 在 SHA `2e1282f1...` 终态 success，16 个实际步骤成功；验证 1,082 次本地 stub 请求、Wrangler 提前退出/退出码、超时、日志脱敏和进程组后代清理。Worker #851 另通过 KDF Worker-name helper、Analytics validator 和 request harness 检查。这些都不是 Cloudflare 真实资源测量。
 - Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 在 Wrangler Remote Dev 启动阶段失败，没有 Cloudflare KDF 请求或 CPU/内存/并发/Analytics 样本。不能记为远程测量通过。
-- 本次台账提交会更新 Core/Worker trigger marker；提交后分别核对这两条 CI 是否都对新 SHA 运行并终态成功。结果未取得之前不得提前标记通过。
+- Core #644 的容量 artifact 已上传（Artifact ID `18103539088`）；包含 small/target/stress/history 四种 SQLite 数据集、个人/Team/Project 查询、EXPLAIN 和 P50/P95/P99。SQLite 数据只作 SQL 退化基线，不是 Cloudflare D1 远程 rows_read/duration/CPU 证据。
+- 本轮 A/B/C 集中补测正在合并：A 新增登录 HTTP 错误码映射契约单测；B 新增直属关系跨 Team、无 Scope 授权、禁用操作者及 archived Team 创建拒绝回归；C 增强容量报告对 EXPLAIN 非空、重复测量结果行数稳定和分位数单调性的自检。上述新补测在最终 SHA 的 Core/Worker CI 终态前均标为待验收。
 
 **A/B/C/D 进度**
 | 工作线 | 已有结果 | 仍需完成 |
@@ -41,10 +42,12 @@
 
 ### 3. 下一步统一任务计划
 
-**第 0 批：状态与验收台账统一（当前批次）**
-- 以本节为唯一当前状态入口；保留历史日志作证据，不再把旧快照当作活动队列。
-- 同步完整产品计划、持续执行队列、阻塞台账、认证验收清单、M5 矩阵和 Windows Runbook。
-- 对本次统一提交触发 Product Core + Product Worker 同 SHA 并行复验；尚未终态前标记待验收。
+**当前批次：A/B/C 第一轮合并补测（D 由用户本机准备并行推进）**
+- A：补登录 HTTP LoginError → HTTP 状态/稳定错误码映射回归；继续按认证待测账本逐项关闭真实非 KDF 缺口。
+- B：补账号创建跨 Team Scope、禁用管理者、archived Team 拒绝，以及 manager_id 不能替代目标 Team 显式授权的负向测试。
+- C：让四档 SQLite 容量 artifact 自校验 EXPLAIN 非空、重复测量的结果行数稳定、sample_count 准确、P50/P95/P99/max 有序；真实 D1 指标仍受独立授权约束。
+- 本批 A/B/C 代码、测试、计划、阻塞状态和 Core/Worker trigger marker 合并为一个 feature-sized main commit；同一 SHA 双轨并行验收。
+- D：用户在 Windows 本机完成 WSL2/Ubuntu/WSLg 环境；本机未准备好之前不将 M5 人工执行算作开始，也不阻塞 A/B/C。
 
 **第 1 批：A/B/C/D 并行，不等 KDF**
 - A：逐项盘点认证 backlog 未勾选项，分成 KDF Gate 下可测的非 KDF 项和必须等待真实 KDF 的成功路径；优先补账号枚举、Cookie/Session 安全属性、权限重验与错误响应边界。

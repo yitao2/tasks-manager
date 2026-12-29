@@ -110,6 +110,23 @@ class ManagerUserDetailScopeTests(unittest.TestCase):
         )
         self.assertFalse(self.is_authorized())
 
+    def test_direct_report_relationship_does_not_cross_team_scope(self):
+        self.db.execute(
+            """
+            INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at)
+            VALUES (20, 'team-b', '团队 B', 1, 100, 100)
+            """
+        )
+        self.db.executemany(
+            "INSERT INTO team_members (team_id, user_id, joined_at) VALUES (20, ?, 100)",
+            [(1,), (2,)],
+        )
+
+        self.assertTrue(self.is_authorized(team_id=10))
+        self.assertFalse(
+            self.is_authorized(team_id=20),
+            "manager_id and membership alone must not replace an explicit Team Scope role",
+        )
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,8 +5,7 @@
 > A/B/C/D 是并行工作线；KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算是独立授权门禁。下方旧日期记录只作证据，不作为当前任务队列。
 
 ### 当前基线
-- 本次整理前 main HEAD：`151fbf795cec2d8f6bce6dd14a03bc08b9949e11`，仅为文档校准提交，没有新 Core/Worker workflow run。
-- 最近同 SHA 产品完整验收为 `3007a61be48268dca30edfcab828e99b4963bb96`：Product Core #643 [Run 52423171803](https://github.com/yitao2/tasks-manager/actions/runs/52423171803) 与 Product Worker #851 [Run 52423171858](https://github.com/yitao2/tasks-manager/actions/runs/52423171858) 均 success。
+- 当前合并补测基线：`1f91fff238fceab52070a4c6ee4100ce986d7f03`；Product Core #644 [Run 52425737111](https://github.com/yitao2/tasks-manager/actions/runs/52425737111) 与 Product Worker #852 [Run 52425737012](https://github.com/yitao2/tasks-manager/actions/runs/52425737012) 同 SHA 均终态 success。
 - Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) success，但只是本地 stub/进程清理 harness，不是 Cloudflare 远程资源测量。
 - Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 启动失败，无远程样本；`WorkerKdfGate` 继续 fail closed。
 
@@ -18,12 +17,12 @@
 | C — 统计与数据 | 检查容量制品、20/50/100 用户、EXPLAIN/索引、上海日期、事件/阻塞、JSON/CSV 组合边界 | Core 容量 + Worker SQL/API/浏览器同 SHA 通过；真实样本双人复算另行授权 |
 | D — M5 人工 | 准备 Windows WSL2/WSLg，执行 22 项本地隔离旅程；按四组旅程批量执行、每项独立记录 | 22 项都有角色、SHA、步骤、预期/实际、状态和脱敏证据；另 3 项独立授权 |
 
-### 下一步执行顺序
-1. 完成当前统一台账提交；在同一提交更新 Core/Worker trigger marker，等待两条 CI 对同一 SHA 终态。
-2. A/B/C/D 继续并行。A/B/C 补齐自动化证据；D 准备 Windows WSL2/WSLg 并执行隔离 UAT。
-3. A/B/C 改动收敛后用一个 feature-sized main commit 合并；Product Core 与 Product Worker 对同一 SHA 并行运行全套测试。
-4. 本地 CI 通过后即可安排 KDF 一次性 Remote Dev 授权，不必等 M5 22 项全部结束；KDF 远程测量与 D 本地人工 UAT 可并行。
-5. KDF 结果和安全评审通过后再接生产 KDF 和真实认证成功 E2E；远程 D1、生产 DR、部署/入口、员工试用、真实样本复算分别单独授权。
+### 当前合并补测批次（A/B/C 并行，D 暂由用户准备环境）
+1. A/B/C 当前代码改动已合并为一个 feature-sized commit；A 登录错误映射、B 创建权限负向矩阵、C 容量 artifact 自检均绑定同一 SHA。
+2. 同 SHA 并行执行 Product Core + Product Worker；Core 验证 Rust/SQL/migration/容量报告，Worker 验证正式 Wasm/HTTP/本地 Wrangler/Chromium/认证/组织/统计与 migration ledger。
+3. 两条 CI 完成后读取全部步骤和 artifact；只有证据支持的条目才关闭验收台账。失败就按首个失败日志修复，合并后对新 SHA 重跑。
+4. D 不依赖本轮 A/B/C CI：用户本机完成 WSL2/Ubuntu/WSLg 后再启动 22 项隔离 M5；本轮不要求用户操作 D。
+5. KDF Remote Dev 需要新 SHA 单次授权，但不影响 A/B/C 或本地 D；生产 D1、DR、部署/入口、员工试用、真实样本复算仍各自单独授权。
 
 ### 合并测试规则
 - A/B/C 同批改动收敛后，Core 和 Worker 各跑一次，两个 run 必须绑定同一最终 SHA。

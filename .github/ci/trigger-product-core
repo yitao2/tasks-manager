@@ -276,3 +276,4 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-29 rerun after rustfmt normalization of SessionAuthenticationService boundary regression tests.
 
 2026-12-29: unified A/B/C/D execution baseline and consolidated acceptance ledger.
+2026-12-29 A/B/C consolidated supplement: validate login HTTP error mapping, account creation cross-Team/disabled-actor/archived-Team denials, and analytics benchmark sample/EXPLAIN/percentile invariants on one Core SHA.

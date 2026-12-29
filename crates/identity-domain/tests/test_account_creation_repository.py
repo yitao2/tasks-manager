@@ -439,6 +439,88 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
             "pending",
         )
 
+    def test_manager_cannot_create_a_subordinate_in_an_unassigned_team_scope(self):
+        self.db.execute(
+            """
+            INSERT INTO teams (id, team_key, name, created_by, created_at, updated_at)
+            VALUES (20, 'unassigned', '未授权团队', 1, 100, 100)
+            """
+        )
+
+        with self.assertRaises(BatchRejected):
+            self._create_account(
+                actor_id=2,
+                username="cross-team-supervisor",
+                role_key="team_supervisor",
+                scope_role_key="team_supervisor",
+                audit_role_key="team_supervisor",
+                team_id=20,
+                manager_id=2,
+                parent_role="team_manager",
+                assign_permission="role:assign:team_supervisor",
+            )
+
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM users WHERE username_normalized = 'cross-team-supervisor'"
+            ).fetchone()[0],
+            0,
+        )
+
+    def test_disabled_manager_cannot_create_a_subordinate(self):
+        self.db.execute(
+            "UPDATE users SET status = 'disabled', auth_version = auth_version + 1, updated_at = 200 "
+            "WHERE id = 2"
+        )
+
+        with self.assertRaises(BatchRejected):
+            self._create_account(
+                actor_id=2,
+                username="disabled-manager-child",
+                role_key="team_supervisor",
+                scope_role_key="team_supervisor",
+                audit_role_key="team_supervisor",
+                team_id=10,
+                manager_id=2,
+                parent_role="team_manager",
+                assign_permission="role:assign:team_supervisor",
+            )
+
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM users WHERE username_normalized = 'disabled-manager-child'"
+            ).fetchone()[0],
+            0,
+        )
+
+    def test_system_admin_cannot_create_a_team_manager_in_an_archived_team(self):
+        self.db.execute(
+            """
+            UPDATE teams
+            SET status = 'archived', archived_by = 1, updated_at = 200, version = version + 1
+            WHERE id = 10
+            """
+        )
+
+        with self.assertRaises(BatchRejected):
+            self._create_account(
+                actor_id=1,
+                username="archived-team-manager",
+                role_key="team_manager",
+                scope_role_key="team_manager",
+                audit_role_key="team_manager",
+                team_id=10,
+                manager_id=None,
+                parent_role="__system_admin_only__",
+                assign_permission="__system_admin_only__",
+            )
+
+        self.assertEqual(
+            self.db.execute(
+                "SELECT COUNT(*) FROM users WHERE username_normalized = 'archived-team-manager'"
+            ).fetchone()[0],
+            0,
+        )
 
 if __name__ == "__main__":
     unittest.main()

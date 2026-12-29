@@ -8,6 +8,10 @@
 - 2026-12-29 源码静态审查未发现立即修复的认证授权或 D1 事务缺陷；这不等于真实认证成功路径已可用。
 
 ### 当前仍未关闭的认证项
+
+### A-LOGIN-HTTP-MAPPING：登录 HTTP 错误映射稳定性
+- [ ] `LoginError` 的 InvalidConfiguration/InvalidRequest、AuthenticationFailed、RateLimited、KdfUnavailable、StorageUnavailable 分别映射到稳定 HTTP 状态与错误码；新增 `crates/task-worker/src/auth_login_api.rs` 单测，等待本轮最终 SHA 的 Product Worker CI。此测试只验证错误契约，不解锁真实 KDF 成功路径。
+
 1. **非 KDF 待测项：** 逐项核对下方未勾选项，优先收敛账号枚举统一错误语义、Session Token/Cookie 安全属性与边界、Session/账号状态变化后的浏览器/API 行为。已有 #851 证据的项目按对应步骤关闭，不重复跑。
 2. **KDF 授权门禁：** Workers Free CPU、memory P999、并发、P95、错误率和 1102 的真实远程样本尚不存在；Remote KDF #127 启动失败。需要准确新 SHA 单次授权和完整平台指标。WorkerKdfGate 继续 fail closed。
 3. **真实成功路径：** 密码登录、正常 Session 签发、首位管理员/初始凭据、首次/主动改密和管理员重置成功流程，等 KDF 选型与生产适配器批准后验收。

@@ -161,3 +161,4 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-29 rerun after rustfmt normalization of SessionAuthenticationService boundary regression tests.
 
 2026-12-29: unified A/B/C/D execution baseline, M5 matrix and Windows WSL2 runbook reconciliation.
+2026-12-29 A/B/C consolidated supplement: validate login HTTP error mapping contract and Team-scope account-creation negatives together with the full Worker/Chromium/D1/migration suite; D remains operator-local and no remote KDF is launched.
