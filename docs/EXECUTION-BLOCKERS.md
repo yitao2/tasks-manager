@@ -5,7 +5,7 @@
 - Product Core Run `52433770620` 对产品源码 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 16/16 success；Product Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) 对 `c7933559a6caf9086bc0a1927bd325df629dcaed` 56 个实际步骤 success、0 failure；只有缓存命中的 cargo-audit 安装步骤 skipped，审计主体已通过。
 - A-SESSION-COOKIE 已关闭：Worker #861 Step 33 通过成功签发、Cookie 属性/编码、Session API 往返和 D1 hash-only/audit 快照；39c 上的 `%3D` 正则问题已修复，不再是活动阻塞。
 - C MATERIALIZED Scope metrics 本地/隔离验收已关闭：Core Artifact `18107268004` 的 12 组输出一致、索引扫描 8→1；Worker #861 Step 32 本地 Wrangler/D1 analytics 浏览器 smoke 与 Step 46 上海时区/Scope SQL 回归通过。真实远程 D1 指标仍未测量。
-- D WSL2/WSLg、Playwright/Chromium、Wrangler 与 `npm run build` 已准备；22 项人工旅程尚未开始。用户最后报告的本地 HEAD 为 `39c61d4`，启动前先同步最新 main。
+- D WSL2/WSLg、Playwright/Chromium、Wrangler 与 `npm run build` 已准备；22 项人工旅程尚未开始。用户最后报告的本地 HEAD 为 `39c61d4`；远程 main 后续已有 Worker 验收提交及文档状态更新，启动前同步最新 `origin/main`。
 
 
 ## 2026-12-29 统一阻塞状态（当前唯一台账）
@@ -19,7 +19,7 @@
 | BLK-A-SESSION-COOKIE | 已关闭（非 KDF） | Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) Step 33：D1 Batch 两种失败均 503；成功签发 200；32-byte Token、`__Host-session` Cookie 属性与 30 天上限、原始 `%3D` Cookie 对 `/api/auth/session` 往返成功；D1 一条 Session、一条 `session.created` 且仅存 32-byte TokenHash。 | 无；真实密码登录成功路径仍受 BLK-KDF-PRODUCTION 阻塞 |
 | BLK-KDF-REMOTE | 授权/远程样本阻塞 | Remote KDF #127 启动阶段失败，无 Cloudflare KDF/Analytics 有效样本；Auth Benchmark #232 与 Worker #851 的本地 harness 检查通过，但不代表远程资源测量 | 本次 main SHA 本地 Core/Worker 通过后，准备准确 SHA 单次授权；测量/评审前 WorkerKdfGate fail closed |
 | BLK-KDF-PRODUCTION | 依赖远程测量和算法审批 | 生产 PasswordVerifier/HashGenerator/InitialCredentialIssuer 未获启用批准；真实密码登录、Session 签发、初始凭据、改密/重置成功路径尚未验收 | Remote 数据完整、资源有余量、算法/参数评审批准后，再实现接入并执行真实认证 E2E |
-| BLK-M5-ENV | 环境准备已关闭；等待启动人工窗口 | Ubuntu 26.04.1 / WSL2 + WSLg、DISPLAY/WAYLAND/X11、Rust 1.98.1、Node 24.15.0/npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验，`npm run build` 成功；用户最后报告 HEAD `39c61d4`，远程 main 已到 `c7933559`，需先同步。 | `git pull --ff-only origin main` 后运行 `M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh`，确认 10 个隔离 Chromium 身份窗口并开始逐项记录 22 项 |
+| BLK-M5-ENV | 环境准备已关闭；等待启动人工窗口 | Ubuntu 26.04.1 / WSL2 + WSLg、DISPLAY/WAYLAND/X11、Rust 1.98.1、Node 24.15.0/npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验，`npm run build` 成功；用户最后报告 HEAD `39c61d4`；远程 main 已包含 Worker 验收提交及后续文档更新，需先同步最新 `origin/main`。 | `git pull --ff-only origin main` 后运行 `M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh`，确认 10 个隔离 Chromium 身份窗口并开始逐项记录 22 项 |
 | BLK-M5-22 | 待人工执行 | 22 项本地/隔离 M5 没有实际操作记录；CI/Playwright/SQL fixture 不代替人工操作 | WSL2 + WSLg 就绪后按 UI/认证、组织、任务/通知、报表/管理员/运维分组执行；22 项分别记录 |
 | BLK-M5-3 | 独立授权/复核阻塞 | 真实员工 UAT、真实匿名业务样本双人复算、生产灾备共 3 项，不属于本地隔离 M5 | 分别完成生产认证/部署授权、匿名样本授权与第二人复核、生产灾备范围/窗口授权 |
 | BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、生产数据核查和回滚未执行 | 对目标数据库、迁移、导出/恢复和回滚分别授权 |

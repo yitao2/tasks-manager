@@ -5,11 +5,11 @@
 > A/B/C/D 是并行工作线；KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算是独立授权门禁。下方旧日期记录只作证据，不作为当前任务队列。
 
 ### 当前基线
-- 当前 main `c7933559a6caf9086bc0a1927bd325df629dcaed`：Product Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) 56 个实际步骤全 success、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，正式 Rust 依赖审计步骤成功。Core Run `52433770620` 对上一个产品源码 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 16/16 success；`c7933559` 仅改 Worker smoke 与文档，没有 Core/Rust/统计 SQL 产品实现变化。
+- 最近完成的 Worker 自动化验收基线为 `c7933559a6caf9086bc0a1927bd325df629dcaed`：Product Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) 56 个实际步骤全 success、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，正式 Rust 依赖审计步骤成功。Core Run `52433770620` 对产品源码 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 16/16 success；`c7933559` 仅改 Worker smoke 与文档，没有 Core/Rust/统计 SQL 产品实现变化。此后 main 的 `9cfdd945` 为验收台账文档更新，不改变上述代码验收结论。
 - A：Session Cookie 成功/失败路径已由 Worker #861 Step 33 完整通过，含 `%3D` 原始 Cookie 回读 `/api/auth/session`、32-byte TokenHash-only D1、唯一 Session 与 `session.created`。账号枚举 D1 查询 Step 40 通过；生产 KDF 成本与真实登录成功仍保持授权阻塞。
 - B：Worker #861 Step 36–45、49–51 通过组织资源、账号层级、Bootstrap、权限、禁用/归档、详情 Scope、回滚与 Migration 检查；当前没有已证实的新 RBAC 产品缺陷，转入 M5 人工逐角色验收。
 - C：Core Run `52433770620` / Artifact `18107268004` 的 12 组对照通过、索引扫描 8→1、SQLite P95 改善 9.1%–50.4%；Worker #861 Step 32 的本地 Wrangler/D1 统计浏览器与 metadata smoke、Step 46 上海时区/Scope SQL 回归通过。远程 D1 容量仍独立授权。
-- D：WSLg、Node/Playwright/Chromium、Wrangler 和 `npm run build` 已就绪；用户最后报告本地 HEAD `39c61d4`，远程 main 已到 `c7933559`。本地人工执行前需 `git pull --ff-only origin main`；10 个独立身份窗口启动和 22 项人工旅程仍待确认/执行。
+- D：WSLg、Node/Playwright/Chromium、Wrangler 和 `npm run build` 已就绪；用户最后报告本地 HEAD `39c61d4`，远程 main 已包含 `c7933559` 验收提交及其后的文档状态更新。本地人工执行前需 `git pull --ff-only origin main`；10 个独立身份窗口启动和 22 项人工旅程仍待确认/执行。
 - Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 启动阶段失败，无远程样本；本轮 Step 35 的 PBKDF2 仅为隔离候选 Runtime 测试，`WorkerKdfGate` 继续 fail closed。
 
 ### A/B/C/D 当前队列

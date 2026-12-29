@@ -3,7 +3,7 @@
 ## 2026-12-29 最新状态（Product Worker #861 已完成；人工 UAT 待启动）
 
 - Product Core Run `52433770620`：产品源码 SHA `39c61d4`，16/16 success。Product Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208)：SHA `c7933559`，56 个实际步骤 success、0 failure；唯一 skipped 为缓存命中的 cargo-audit 安装，审计主体通过。该轮 Step 32 的本地 SSR/Chromium 与统计浏览器 smoke、Step 33 Session Cookie 成功/失败契约均通过。
-- D 环境：Ubuntu 26.04.1、WSL2/WSLg、Rust 1.98.1、Node 24.15.0/npm 12.1.0、Node Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验；`npm run build` 成功。用户最后报告的本地 HEAD 为 `39c61d4`，运行人工入口前需同步远程 `main` 的 `c7933559`（如远程 main 继续前进，则以最新为准）。
+- D 环境：Ubuntu 26.04.1、WSL2/WSLg、Rust 1.98.1、Node 24.15.0/npm 12.1.0、Node Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验；`npm run build` 成功。用户最后报告的本地 HEAD 为 `39c61d4`；运行人工入口前需同步当时最新的 `origin/main`。Worker #861 的自动化验收代码基线是 `c7933559`，后续文档提交不改变其测试结果。
 - 自动化 smoke 不等于人工 UAT。M5 仍有 22 项本地/隔离人工用例待执行；3 项真实员工 UAT、真实匿名样本双人复算和生产灾备仍分别受独立授权/复核约束。当前尚未确认 10 个 headed Chromium 身份窗口已打开。
 
 
