@@ -235,7 +235,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn revoked_expired_inactive_and_stale_sessions_are_rejected_at_application_boundary() {
         fn assert_rejected(data: SessionSnapshot) {
@@ -244,11 +243,7 @@ mod tests {
                 unavailable: false,
             });
             assert_eq!(
-                block_on(service.authenticate(
-                    &[5; 32],
-                    2_000,
-                    SessionPurpose::BusinessApi,
-                )),
+                block_on(service.authenticate(&[5; 32], 2_000, SessionPurpose::BusinessApi,)),
                 Err(SessionAuthenticationError::Unauthenticated),
             );
         }
@@ -284,19 +279,11 @@ mod tests {
         });
 
         assert_eq!(
-            block_on(service.authenticate(
-                &[5; 32],
-                2_000,
-                SessionPurpose::BusinessApi,
-            )),
+            block_on(service.authenticate(&[5; 32], 2_000, SessionPurpose::BusinessApi,)),
             Err(SessionAuthenticationError::Unauthenticated),
         );
         assert_eq!(
-            block_on(service.authenticate(
-                &[5; 32],
-                2_000,
-                SessionPurpose::ChangePassword,
-            )),
+            block_on(service.authenticate(&[5; 32], 2_000, SessionPurpose::ChangePassword,)),
             Ok(AuthenticatedSession {
                 user_id: 7,
                 session_id: 11,

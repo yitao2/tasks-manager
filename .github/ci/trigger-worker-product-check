@@ -157,3 +157,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-29 B authentication/KDF source review docs and acceptance ledger synchronization; rerun current-main Worker checks
 
 2026-12-29 Windows WSL2/WSLg M5 人工入口文档与 Node Playwright 本地安装步骤；保持默认 Worker smoke 不变并重跑完整 Worker 验收。
+
+2026-12-29 rerun after rustfmt normalization of SessionAuthenticationService boundary regression tests.
