@@ -446,6 +446,7 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
             VALUES (20, 'unassigned', '未授权团队', 1, 100, 100)
             """
         )
+        self.db.commit()
 
         with self.assertRaises(BatchRejected):
             self._create_account(
@@ -472,6 +473,7 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
             "UPDATE users SET status = 'disabled', auth_version = auth_version + 1, updated_at = 200 "
             "WHERE id = 2"
         )
+        self.db.commit()
 
         with self.assertRaises(BatchRejected):
             self._create_account(
@@ -501,6 +503,7 @@ class AccountCreationRepositorySqlTests(unittest.TestCase):
             WHERE id = 10
             """
         )
+        self.db.commit()
 
         with self.assertRaises(BatchRejected):
             self._create_account(
