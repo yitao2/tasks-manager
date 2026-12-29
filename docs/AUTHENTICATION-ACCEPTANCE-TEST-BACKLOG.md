@@ -1,5 +1,12 @@
 # 认证与账号生命周期集中验收清单
 
+## 2026-12-29 最新执行增量：Session Cookie 序列化断言纠正
+
+- Product Core Run `52433770620` 对 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 已 16/16 success。
+- Product Worker Run `52433770622` 对同 SHA 在 Step 33 `Test isolated Worker HTTP Session Cookie cleanup after D1 Batch failures` 失败。原始日志确认两种 D1 写入失败路径均返回 503，成功签发路径返回 HTTP 200；失败点是测试把 Cookie 里的 base64 填充 `=` 当作原样字符，而 Topcoat Cookie 序列化为 `%3D`。由于断言提前退出，后续 `GET /api/auth/session`、D1 hash-only 和成功审计快照没有执行，不能关闭 A-SESSION-COOKIE。
+- 已修正测试：对 Cookie value 做 percent-decode 后验证 32-byte Token 的 base64url 格式，再把未经改写的原始 Cookie pair 发送到 `/api/auth/session`。下一轮必须在新精确 SHA 上通过 Session API 往返与 D1 快照才可关闭；生产 KDF Gate 不变。
+
+
 ## 2026-12-29 认证验收当前基线（对齐 Product Worker #857 / Core #650）
 
 - 当前同 SHA 产品自动化基线为 `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`：Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 16/16 success；Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091) 56 个实际步骤 success、0 failure，只有 cargo-audit 安装因缓存命中 skipped，审计主体通过。
@@ -10,7 +17,7 @@
 
 ### 当前仍未关闭的认证项
 
-- [ ] A-SESSION-COOKIE：扩展 `session-cookie-failure-smoke.sh`，由隔离 `poc-session-tests` 路由直接调用生产 `start_and_persist_session()`；验证成功 Set-Cookie 的 256-bit token、__Host/Path/Secure/HttpOnly/SameSite/无 Domain/30 天 Max-Age、无明文 Token JSON、D1 hash-only Session + session.created 原子持久化，以及同 Cookie 后续 GET `/api/auth/session`。不调用 PasswordVerifier，不解除生产 KDF Gate；新 SHA Worker/Core 待验收。
+- [ ] A-SESSION-COOKIE：隔离 `poc-session-tests` 已调用生产 `start_and_persist_session()`；本轮 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 的 Worker Step 33 中，两种 Batch 故障路径已返回 503、成功签发端点返回 200，但 Cookie `=` 被 Topcoat 正确序列化为 `%3D`，旧测试正则错误地拒绝该表示。已改为解码后验证 Token 格式，并保留原始 Cookie pair 做后续 `/api/auth/session` 真实往返；待新 SHA Worker 实际通过后再关闭。
 
 
 - [x] 应用层归档账号登录路径：`UserStatus::Archived` 使用 dummy verification，返回统一 `AuthenticationFailed` 且不签发 Session；Core #650 workspace tests 与 Worker #857 native Worker adapter tests 均通过，SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`。该项只关闭归档账号拒绝路径，不启用生产 KDF。

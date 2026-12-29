@@ -1,5 +1,12 @@
 # M5 隔离环境人工验收矩阵
 
+## 2026-12-29 最新状态：本地构建完成，等待人工浏览器启动
+
+- 自动化精确 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c`：Product Core Run `52433770620` 16/16 success；Product Worker Run `52433770622` Step 1–32 成功，Step 33 Session Cookie smoke 因 Cookie padding `%3D` 表示的测试断言错误失败。修正后的下一 SHA 必须重跑 Worker 全量，不以本轮已成功的前置步骤替代。
+- D 环境：Ubuntu 26.04.1、WSL2/WSLg、Rust 1.98.1、Node 24.15.0/npm 12.1.0、Node Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验；`npm run build` 成功；本地 `main` 已同步至 `39c61d4`。
+- 人工入口尚未确认启动。22 项本地/隔离用例仍为待执行；3 项真实员工 UAT、真实匿名样本双人复算、生产灾备仍分别受独立授权约束。
+
+
 ## 2026-12-29 当前执行状态（对齐最新产品自动化基线）
 
 - 最近完整产品自动化基线为 Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 与 Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091)，同 SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f` 均终态 success；Core 16/16，Worker 56 实际步骤 success、0 failure（cargo-audit 安装缓存命中 skipped，审计主体通过）。

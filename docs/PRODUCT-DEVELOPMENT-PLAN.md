@@ -2,13 +2,14 @@
 
 ## 2026-12-29 统一项目状态与执行计划（唯一当前基线）
 
-## 2026-12-29 A/B/C/D 当前执行增量
+## 2026-12-29 A/B/C/D 最新执行增量（39c 主线验收）
 
-- A-SESSION-COOKIE：当前新增隔离 Worker Session 成功签发验收，直接调用生产 Session helper，验证 `__Host-session` Cookie 安全属性、D1 hash-only Session/audit 持久化、固定 30 天上限及后续 Session API。该项不执行真实密码验证，不解除 WorkerKdfGate。
-- B：逐级账号创建、Team/Project Scope、禁用/归档、代理授权和审计事件已有 Core/Worker 自动化证据；继续核查 Spec 中尚未覆盖的精确角色组合，只补缺口。
-- C：生产 Scope metrics 已加入 MATERIALIZED CTE；Core #652 已通过，Worker #859 正在验收 Wrangler/D1 SQL 兼容和统计报表路径。SQLite P95 结果只作为诊断数据，不代替 D1 实测。
-- D：Ubuntu 26.04.1 / WSL2 / WSLg、Rust 1.98.1、Node 24.15.0、npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.142.0 已安装核验；待 `npm run build` 与 headed Chromium 启动验证后开始 22 项人工 UAT。
+- A：Session Cookie smoke 的两个 D1 失败路径均已返回 503，生产 Session helper 成功路径返回 200；Worker Step 33 仅因测试将 Cookie 中合法的 `%3D` 误判为原始 `=` 而失败。已修正 Token 解码断言，并保留原始 Cookie pair 继续 GET `/api/auth/session` 的验证；下一 SHA Worker 通过前不关闭该项。
+- B：逐级账号创建、Team/Project Scope、禁用/终态归档、代理授权和审计事件已有自动化证据；当前批次没有发现需要重新打开已冻结产品决策的证据。继续按具体覆盖缺口推进，不重复已通过组合。
+- C：生产 Scope metrics 已使用 MATERIALIZED CTE。Core Run `52433770620` 对 SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` 16/16 通过，Artifact `18107268004` 的 12 组结果完全一致、active-task index scan 从 8 次降为 1 次；本地 SQLite P95 降幅 9.1%–50.4%。Worker Run `52433770622` 在更早 Step 33 失败，尚未执行 Step 46 Analytics D1 运行验证。
+- D：Ubuntu 26.04.1 / WSL2 / WSLg、Rust 1.98.1、Node 24.15.0、npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.142.0 均已核验；用户报告 `npm run build` 成功，本地 main 已同步至 `39c61d4`。等待 headed Chromium 的 10 个独立身份窗口启动，22 项人工旅程均不得提前标为通过。
 
+> 同 SHA Core 已通过；Worker Step 33 的断言修正会触发下一轮完整 Worker 验收。KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算仍是独立授权门禁。
 
 > 本节优先于下方所有较早日期的状态快照。A/B/C/D 是并行工作线；KDF、远程 D1、灾备、部署和真实员工试用是独立授权门禁。历史记录保留作证据，不再作为活动任务队列。
 

@@ -5,9 +5,10 @@
 > A/B/C/D 是并行工作线；KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算是独立授权门禁。下方旧日期记录只作证据，不作为当前任务队列。
 
 ### 当前基线
-- A-SESSION-COOKIE：新增隔离 Worker 成功 Session Cookie 契约测试，待新 SHA Core/Worker 双轨验收。
-- 最近完整双轨 SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`：Core #650 / Worker #858 均成功。当前 main 的 C 生产 SQL 优化 SHA `102dc173457495a4f7555327919150a5dbd0de9e` 正由 Core #652 / Worker #859 验收。
-- A 下一项新增 Session 成功 Cookie 契约测试，准备在当前最新 C SQL 主线之上一起验收。
+- 最新 main SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c`：Core Run `52433770620` 16/16 success；Worker Run `52433770622` 在 Step 33 Session Cookie 成功路径断言失败。原因是 Cookie padding 被序列化为 `%3D`，不是 HTTP 200 签发端点错误；已修正测试并准备下一 SHA 完整 Worker 验收。
+- A：当前 Session Cookie 通过生产 helper 成功返回 200、两种 D1 故障返回 503；必须继续完成 Cookie 属性、原始 Cookie 往返 `/api/auth/session` 和 D1 hash-only/audit 快照，未达到验收条件前保持待测。
+- C：Core 的生产 MATERIALIZED Scope metrics SQL 基准通过，12 组输出一致，索引扫描 8→1；Worker Step 33 中断使 Step 46 Analytics/D1 runtime 尚未执行，待下一轮 Worker 完整复验。
+- D：WSLg、Node/Playwright/Chromium 与 `npm run build` 已就绪；用户本地 main 已同步 `39c61d4`，下一步启动 10 个隔离身份窗口并执行 22 项人工旅程。
 - 最近完整产品验收 SHA：`5c5ee40ac9f9549299d5e659e44975613ce3bc0f`（Core #650 / Worker #857 同 SHA 全量通过）。最近 Core-only 基准 SHA：`bed63b3c63ccf534aa355c52d1ac61edae10e5bd`，Core #651 [Run 52432017016](https://github.com/yitao2/tasks-manager/actions/runs/52432017016) 16/16 success，artifact ID `18106349028`。当前提交增加生产 Scope metrics CTE 物化与回归测试，必须重新做 Core/Worker 同 SHA 验收。
 - Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) success，但只是本地 stub/进程清理 harness，不是 Cloudflare 远程资源测量。
 - Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 启动失败，无远程样本；`WorkerKdfGate` 继续 fail closed。

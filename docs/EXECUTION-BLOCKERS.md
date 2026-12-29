@@ -1,17 +1,24 @@
 # TeamWork 执行阻塞与决策台账
 
+## 2026-12-29 最新执行增量
+
+- 同 SHA Core `52433770620` 已通过；Worker `52433770622` 在 Session Cookie smoke Step 33 因 `%3D` Cookie 表示与原正则不匹配而失败。测试已修正，要求下一 SHA 完整执行剩余步骤。
+- C 生产 `MATERIALIZED` SQL 的 Core 基准与结果一致性已通过；本轮 Worker 在 Step 33 提前终止，Analytics/D1 runtime Step 46 尚无新 SHA 证据。
+- D 本地 WSLg、Playwright/Chromium 和 `npm run build` 已准备完成；本地 22 项人工旅程尚未开始，真实员工/匿名样本/生产灾备仍受独立授权约束。
+
+
 ## 2026-12-29 统一阻塞状态（当前唯一台账）
 
 | 编号 | 状态 | 证据与影响 | 解除条件/下一步 |
 |---|---|---|---|
-| BLK-CI-CORE-WORKER | 最近同 SHA 双轨已通过 | SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`：Core #650 16/16 success；Worker #857 56 个实际步骤 success、0 failure，cargo-audit 安装命中缓存 skipped，审计主体通过。 | 无；下一批代码/测试改动按影响面触发对应 CI |
+| BLK-CI-CORE-WORKER | 最新 Worker 需修复 Step 33 后重跑 | SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c`：Core Run `52433770620` 16/16 success；Worker Run `52433770622` 在 Session Cookie smoke Step 33 失败，Step 1–32 均通过；失败为 Cookie `%3D` 表示与测试正则不匹配，未观察到产品路由失败。 | 已修正 Cookie value 编码断言；新 SHA 重跑完整 Worker，要求 Step 33–53 全部实际执行并成功 |
 | BLK-ABC-SUPPLEMENT | 已关闭 | A 登录 HTTP 错误映射、B 四项账号/Scope负向回归、C 四档容量自检均有准确 SHA 和通过运行；Worker #856 全部 56 个实际步骤也终态 success。Core #648 artifact ID `18106396196`。 | 无；后续发现新的具体缺口时另立待测项 |
 | BLK-A-ARCHIVED-LOGIN | 已关闭 | `UserStatus::Archived` 应用层登录测试在 Core #650 workspace tests 与 Worker #857 native adapter tests 通过；验证 dummy verification、统一 `AuthenticationFailed` 和不签发 Session，代码 SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`。 | 无；生产 KDF 成功路径仍由独立 BLK-KDF-PRODUCTION 阻塞 |
-| BLK-C-MATERIALIZED-PROBE | 探针完成；生产 SQL 优化待双轨验收 | Core #651 / SHA `bed63b3c63ccf534aa355c52d1ac61edae10e5bd` artifact ID `18106349028`：12 组 Scope/profile 结果逐列一致，P95 全部改善 13.62%–60.34%，active task index scan 从 8 次降为 1 次；仅属 SQLite 本地证据。 | 新 SHA Core + Worker 同时成功；确认 local Wrangler/D1 与统计浏览器 smoke 接受生产 SQL 后关闭 |
-| BLK-A-SESSION-COOKIE | A 线非 KDF 待验收 | 当前测试仅验证 Session INSERT/audit INSERT 失败时 503/无有效 Cookie；缺少成功签发的 Set-Cookie、D1 hash-only Session/audit 与后续 Session API 的 Worker 实测。 | 扩展隔离 Session smoke：调用生产 Session helper，验证 Cookie 属性、32-byte token、固定 30 天、D1 Session/audit 一行及后续认证；不使用真实密码/KDF。新 SHA 双轨通过后关闭 |
+| BLK-C-MATERIALIZED-PROBE | Core 通过；Worker 本地 D1 运行验证待重跑 | SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c` Core Run `52433770620` 通过并上传 artifact `18107268004`；四档 × Team/Team-selective/Project 共 12 组结果一致，生产计划每条查询 active-task index scan 为 1 次，inline 对照为 8 次，SQLite P95 相对 inline 降低 9.1%–50.4%。Worker Run `52433770622` 在更早的 Step 33 失败，未到 Step 46 Analytics SQL 验证。 | Session Cookie smoke 修复后的新 SHA 完整 Worker 通过，确认本地 Wrangler/D1 与统计浏览器 smoke 接受生产 SQL；真实 D1 指标仍独立授权 |
+| BLK-A-SESSION-COOKIE | A 线非 KDF；修正断言后待重跑 | Worker Run `52433770622` Step 33 已证明两个 D1 故障场景返回 503、成功签发端点返回 200；测试在 Cookie token 正则处提前失败，因为填充符按合法 Cookie 规则编码为 `%3D`，所以后续 Session API 和 hash-only D1 快照尚未执行。 | 新脚本先 percent-decode 验证 Token 结构，再原样 replay Cookie 到 `/api/auth/session`；同 SHA Worker 成功且 D1 一条 Session + 一条 session.created、仅存 32-byte hash 后关闭 |
 | BLK-KDF-REMOTE | 授权/远程样本阻塞 | Remote KDF #127 启动阶段失败，无 Cloudflare KDF/Analytics 有效样本；Auth Benchmark #232 与 Worker #851 的本地 harness 检查通过，但不代表远程资源测量 | 本次 main SHA 本地 Core/Worker 通过后，准备准确 SHA 单次授权；测量/评审前 WorkerKdfGate fail closed |
 | BLK-KDF-PRODUCTION | 依赖远程测量和算法审批 | 生产 PasswordVerifier/HashGenerator/InitialCredentialIssuer 未获启用批准；真实密码登录、Session 签发、初始凭据、改密/重置成功路径尚未验收 | Remote 数据完整、资源有余量、算法/参数评审批准后，再实现接入并执行真实认证 E2E |
-| BLK-M5-ENV | WSL Ubuntu 基础工具链已就绪；项目环境安装中 | 用户在 Ubuntu 终端报告：Rust 1.98.1、Cargo 1.98.1、rustfmt 1.9.0、Node 24.15.0、npm 12.1.0、worker-build 0.8.7；已安装 `wasm32-unknown-unknown` 与 `x86_64-unknown-linux-gnu`。尚未提供 `DISPLAY`/`WAYLAND_DISPLAY`，也未确认 apt/npm/Playwright/Chromium 项目依赖。 | 安装 `build-essential pkg-config libssl-dev curl jq git`；在 `~/code/tasks-manager/crates/task-worker` 执行锁文件 npm ci、Node Playwright 1.66.0、Chromium install 和 `npm run build`；验证 WSLg 显示变量非空 |
+| BLK-M5-ENV | 本地工具链、WSLg、Playwright/Chromium 与 Worker build 已就绪；人工窗口启动待确认 | 用户已报告 Ubuntu 26.04.1 / WSL2 + WSLg，`DISPLAY`、`WAYLAND_DISPLAY` 与 X11 socket 正常；Rust 1.98.1、Node 24.15.0、npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验，`npm run build` 成功；本地 `main` 已快进到 `39c61d4`。 | 执行 `M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh`，确认 10 个隔离 Chromium 窗口按角色启动；随后执行并逐项记录 22 项本地/隔离用例 |
 | BLK-M5-22 | 待人工执行 | 22 项本地/隔离 M5 没有实际操作记录；CI/Playwright/SQL fixture 不代替人工操作 | WSL2 + WSLg 就绪后按 UI/认证、组织、任务/通知、报表/管理员/运维分组执行；22 项分别记录 |
 | BLK-M5-3 | 独立授权/复核阻塞 | 真实员工 UAT、真实匿名业务样本双人复算、生产灾备共 3 项，不属于本地隔离 M5 | 分别完成生产认证/部署授权、匿名样本授权与第二人复核、生产灾备范围/窗口授权 |
 | BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、生产数据核查和回滚未执行 | 对目标数据库、迁移、导出/恢复和回滚分别授权 |

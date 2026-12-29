@@ -129,7 +129,10 @@ async function checkSuccessfulCookie() {
   const cookies = response.headers.getSetCookie().filter((value) => value.startsWith("__Host-session="));
   assert.equal(cookies.length, 1);
   const [pair, ...rawAttributes] = cookies[0].split(";").map((value) => value.trim());
-  assert.match(pair, /^__Host-session=[A-Za-z0-9_-]{43}=$/);
+  const cookieValue = pair.slice("__Host-session=".length);
+  const token = decodeURIComponent(cookieValue);
+  assert.match(token, /^[A-Za-z0-9_-]{43}=$/);
+  assert.equal(encodeURIComponent(token), cookieValue);
   const attrs = rawAttributes.map((value) => value.toLowerCase());
   assert.ok(attrs.includes("path=/"));
   assert.ok(attrs.includes("secure"));

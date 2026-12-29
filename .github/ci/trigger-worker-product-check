@@ -176,3 +176,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-29 C production query optimization: rebuild Worker and run local Wrangler/D1 analytics JSON/CSV browser smoke with MATERIALIZED scope metrics SQL; verify Team/Project result semantics and fresh migration/ledger checks on the same SHA.
 
 2026-12-29 A Session Cookie success-path smoke added to next main change; preserve fail-closed errors and assert D1 success state.
+
+2026-12-29 fix Session Cookie padded base64 URL-encoding assertion; replay the exact Set-Cookie pair through GET /api/auth/session and rerun the full Worker suite.
