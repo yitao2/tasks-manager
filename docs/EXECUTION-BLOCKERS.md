@@ -1,22 +1,24 @@
 # TeamWork 执行阻塞与决策台账
 
-## 2026-12-29 当前阻塞状态（最新 main 基线）
+## 2026-12-29 统一阻塞状态（当前唯一台账）
 
-| 编号 | 状态 | 证据与影响 | 解除条件 |
+| 编号 | 状态 | 证据与影响 | 解除条件/下一步 |
 |---|---|---|---|
-| BLK-CI-WORKER-848 | 已通过 | Worker #848 对 SHA `8edfcc8` 的 56 个实际步骤 success、0 failure；仅 cargo-audit 安装因缓存命中 skipped，审计主体通过。 | 无 |
-| BLK-CI-CORE-640 | 已通过 | Core #640 对 SHA `8edfcc8` 的 16 项实际检查 success、0 failure；仅 cargo-audit 安装因缓存命中 skipped，审计主体通过。 | 无 |
-| BLK-M5-HARNESS | 已关闭（CI/默认路径） | Worker #848 已验证新增脚本 Node 语法、默认 UI smoke 路径、Chromium 安装及完整 Worker 检查；headed 模式具备 localhost/CI/TTY 安全保护，尚待操作者首次桌面启动。 | 无；首次桌面运行由操作者完成并反馈启动结果。 |
-| BLK-M5-22 | 待人工执行 | 22 项本地/隔离人工旅程仍无操作者完成记录；新入口 `M5_MANUAL_UAT_MODE=1` 已提供本地 headed Chromium 与临时 D1/Session fixture。 | 操作者在 Ubuntu 桌面运行 M5 指令，逐项记录角色、环境、SHA、操作、预期/实际和脱敏证据。 |
-| BLK-AUTH-STATIC-REVIEW | 已关闭（源码审查） | 2026-12-29 对 LoginService、Session 签发/撤销、改密/重置 D1 Batch、WorkerKdfGate 与 PBKDF2 候选完成静态审查；未发现需立即修复的授权或事务缺陷。此项不代表生产 KDF/真实登录验收。 | 无；生产 KDF 仍由 BLK-KDF-REMOTE 阻塞。 |
-| BLK-KDF-REMOTE | 授权阻塞 | Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/memory/并发/Analytics 样本；旧 SHA 授权失效。 | 用户对精确 SHA 单独授权并完成资源/算法安全评审。 |
-| BLK-REAL-PILOT | 独立授权阻塞 | 真实员工试用不得以合成 Session 或未批准 KDF 替代。 | 生产认证、KDF、部署、入口和安全门禁通过后单独授权。 |
-| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、快照与回滚未执行。 | 对目标和操作分别授权。 |
-| BLK-PROD-DR | 独立授权阻塞 | 生产备份介质、Time Travel、恢复与 RPO/RTO 未演练。 | 定义目标并单独授权。 |
-| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未开放。 | 对精确 SHA 部署与入口分别授权。 |
+| BLK-CI-CORE-WORKER | 基线通过；本次整理提交待复验 | Product Core #643 与 Product Worker #851 对 SHA `3007a61b...` 同时 success；本轮整理前 main 文档 HEAD `151fbf7...` 没有新 workflow runs | 本次提交更新两条 trigger marker；确认两条 CI 对新 SHA 终态 success |
+| BLK-KDF-REMOTE | 授权/远程样本阻塞 | Remote KDF #127 启动阶段失败，无 Cloudflare KDF/Analytics 有效样本；Auth Benchmark #232 与 Worker #851 的本地 harness 检查通过，但不代表远程资源测量 | 本次 main SHA 本地 Core/Worker 通过后，准备准确 SHA 单次授权；测量/评审前 WorkerKdfGate fail closed |
+| BLK-KDF-PRODUCTION | 依赖远程测量和算法审批 | 生产 PasswordVerifier/HashGenerator/InitialCredentialIssuer 未获启用批准；真实密码登录、Session 签发、初始凭据、改密/重置成功路径尚未验收 | Remote 数据完整、资源有余量、算法/参数评审批准后，再实现接入并执行真实认证 E2E |
+| BLK-M5-ENV | 操作者本机环境待准备（非产品代码阻塞） | Windows 11 Pro 23H2；`wsl --list --online` 显示发行版名 `Ubuntu`；当前 WSL CLI 对 `wsl --list --verbose` 返回帮助，尚未证明 WSL2/Ubuntu/WSLg 就绪 | 更新 WSL；把 Ubuntu 安装到指定磁盘路径；初始化 Linux 用户；`wsl -l -v` 确认 VERSION 2，并验证 DISPLAY/WAYLAND_DISPLAY |
+| BLK-M5-22 | 待人工执行 | 22 项本地/隔离 M5 没有实际操作记录；CI/Playwright/SQL fixture 不代替人工操作 | WSL2 + WSLg 就绪后按 UI/认证、组织、任务/通知、报表/管理员/运维分组执行；22 项分别记录 |
+| BLK-M5-3 | 独立授权/复核阻塞 | 真实员工 UAT、真实匿名业务样本双人复算、生产灾备共 3 项，不属于本地隔离 M5 | 分别完成生产认证/部署授权、匿名样本授权与第二人复核、生产灾备范围/窗口授权 |
+| BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、生产数据核查和回滚未执行 | 对目标数据库、迁移、导出/恢复和回滚分别授权 |
+| BLK-PROD-DR | 独立授权阻塞 | 生产 Time Travel、外部加密备份介质、远程恢复与 RPO/RTO 演练未执行 | 定义恢复目标、维护窗口、备份介质和复核人后单独授权 |
+| BLK-PROD-DEPLOY | 独立授权阻塞 | 正式 Worker 部署和访问入口未开放 | 对准确 SHA、部署目标、入口保护和回滚分别授权 |
+| BLK-REAL-PILOT | 独立授权阻塞 | 不得以合成 Session 或未批准 KDF 启动真实员工试用 | 生产 KDF、认证 E2E、部署、入口、D1/DR 和安全检查通过后单独批准 |
 
-B1 本地/隔离自动化与本轮认证源码静态审查已完成；B2 的 22 项人工 M5 仍待操作者执行。Remote KDF 真实资源测量仍需针对准确 main SHA 单独授权；生产和远程动作继续按各自授权边界管理。失败 run 的 skipped 步骤不计通过。
+### 非阻塞并行工作
+A（认证非 KDF）、B（组织/RBAC）、C（统计/数据）和 D（本地隔离 M5）继续并行。KDF 授权仅暂停 Remote Dev 和真实认证成功路径，不暂停 A/B/C 本地补测或 D 隔离 UAT。旧状态快照和历史失败记录保留作追溯，不覆盖上表。
 
+## 历史阻塞快照（仅供追溯）
 
 ## 2026-12-28 最新已验收基线与待复验主线（优先于下方历史记录）
 

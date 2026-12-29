@@ -1,58 +1,40 @@
 # TeamWork 持续执行计划
 
-## 2026-12-28 最新执行基线（当前权威路线）
+## 2026-12-29 统一执行队列（唯一活动队列）
 
-Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 双轨完整成功：Worker 56 个实际步骤、Core 16 项实际检查均 0 failure；每条仅一个缓存命中的 cargo-audit 安装步骤 skipped，审计主体均通过。Worker 同时验证了 opt-in 本地 headed Chromium helper 的 Node 语法和默认自动化流程不受影响。人工桌面运行命令与退出清理说明见 [M5 隔离验收矩阵](M5-ISOLATED-UAT-MATRIX.md)。当前进入 B2：22 项本地/隔离人工 M5 仍待操作者逐项执行。2026-12-29 已完成 B 部分认证源码静态审查，未发现需立即修复的授权/事务缺陷；Remote KDF 资源测量、算法批准和真实认证成功路径仍需单独授权/验收，`WorkerKdfGate` 保持 fail closed。真实员工、生产 D1/DR、正式部署/入口继续分别授权。
+> A/B/C/D 是并行工作线；KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算是独立授权门禁。下方旧日期记录只作证据，不作为当前任务队列。
 
-## 2026-12-28 最新已验收基线（当前代码自动化主线已关闭）
+### 当前基线
+- 本次整理前 main HEAD：`151fbf795cec2d8f6bce6dd14a03bc08b9949e11`，仅为文档校准提交，没有新 Core/Worker workflow run。
+- 最近同 SHA 产品完整验收为 `3007a61be48268dca30edfcab828e99b4963bb96`：Product Core #643 [Run 52423171803](https://github.com/yitao2/tasks-manager/actions/runs/52423171803) 与 Product Worker #851 [Run 52423171858](https://github.com/yitao2/tasks-manager/actions/runs/52423171858) 均 success。
+- Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) success，但只是本地 stub/进程清理 harness，不是 Cloudflare 远程资源测量。
+- Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 启动失败，无远程样本；`WorkerKdfGate` 继续 fail closed。
 
-- Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 完整终态 success。Worker 56 个实际步骤成功、0 failure；Core 16 项实际检查成功、0 failure。每条仅 cargo-audit 安装因缓存命中 skipped，审计主体实际通过。
-- Worker #848 已验证本地 M5 headed Chromium helper 的语法及默认自动化路径；它不会在 CI 中开启交互式人工模式。并发改密 D1 HTTP 200/409、单次 auth_version 更新/审计和旧 Session 撤销已在 #847（SHA `28727c0`）通过。
-- B1 本地/隔离自动化已关闭。当前主线转入 B2：本地 M5 browser harness 首次桌面启动和 22 项人工旅程待操作者执行。真实员工、真实匿名业务样本双人复算、生产灾备仍单独授权。
-- Remote KDF、真实密码成功登录/Session/初始凭据、生产 D1、DR、部署/访问入口未获授权；`WorkerKdfGate` 保持 fail closed。
+### A/B/C/D 当前队列
+| 工作线 | 并行任务 | 完成判据 |
+|---|---|---|
+| A — 认证非 KDF | 对认证 backlog 未勾选项逐项做证据核对；补账号枚举、Session Cookie/生命周期/权限重验和错误响应真实缺口；真实密码成功路径留在 KDF 后 | 每个非 KDF 项有准确 SHA、测试类型和运行结果 |
+| B — 组织与 RBAC | 对直属层级、Scope、成员/角色、代理、禁用/归档/恢复和审计矩阵反向盘点，只补缺失组合 | API/Domain/D1/Worker 自动化闭环；人工操作另记 |
+| C — 统计与数据 | 检查容量制品、20/50/100 用户、EXPLAIN/索引、上海日期、事件/阻塞、JSON/CSV 组合边界 | Core 容量 + Worker SQL/API/浏览器同 SHA 通过；真实样本双人复算另行授权 |
+| D — M5 人工 | 准备 Windows WSL2/WSLg，执行 22 项本地隔离旅程；按四组旅程批量执行、每项独立记录 | 22 项都有角色、SHA、步骤、预期/实际、状态和脱敏证据；另 3 项独立授权 |
 
-## 2026-12-28 执行恢复队列（最新，按此顺序持续推进）
+### 下一步执行顺序
+1. 完成当前统一台账提交；在同一提交更新 Core/Worker trigger marker，等待两条 CI 对同一 SHA 终态。
+2. A/B/C/D 继续并行。A/B/C 补齐自动化证据；D 准备 Windows WSL2/WSLg 并执行隔离 UAT。
+3. A/B/C 改动收敛后用一个 feature-sized main commit 合并；Product Core 与 Product Worker 对同一 SHA 并行运行全套测试。
+4. 本地 CI 通过后即可安排 KDF 一次性 Remote Dev 授权，不必等 M5 22 项全部结束；KDF 远程测量与 D 本地人工 UAT 可并行。
+5. KDF 结果和安全评审通过后再接生产 KDF 和真实认证成功 E2E；远程 D1、生产 DR、部署/入口、员工试用、真实样本复算分别单独授权。
 
-### 当前基线与真实失败
+### 合并测试规则
+- A/B/C 同批改动收敛后，Core 和 Worker 各跑一次，两个 run 必须绑定同一最终 SHA。
+- Core 集中运行 Rust、SQL/migration、统计容量；Worker 集中运行 Wasm、HTTP、Wrangler、Chromium、D1 故障注入、RBAC/组织、统计 SQL、备份恢复和 migration ledger。
+- 只有 KDF POC/harness 本身变更才单独触发 Auth Benchmark POC；不对小文档/无关小改重复整套 CI。
+- 每次失败追原始日志，合并修复后对新 SHA 重跑；skipped 不算通过。
+- 真实授权只阻塞相应子任务，其他工作线继续。
 
-- 当前 `main` 基线：`566d7a373d0f252068b00303e78935c4d5d36873`；唯一分支为 `main`，开放 PR 为 0。
-- Product Worker #822 [Run 52246034824](https://github.com/yitao2/tasks-manager/actions/runs/52246034824) 已终态 failure。前置 Rustfmt、Wasm、Clippy、原生 Worker 测试、Rust/npm audit、KDF harness、Age/Wrangler 本地 D1 备份恢复均通过；第 32 步 Topcoat SSR/Chromium 的 `auth-navigation-smoke.mjs` 超时，后续步骤 skipped。
-- #822 原始日志定位到 `navigateAndSettle()` 第 67 行：pending 用户访问 `/my-tasks` 后 10 秒内未跳转至 `/change-password`。检查 `ui-smoke.sh` 后发现导航 pending Session 与 `smoke-browser-member` Session 均由 `tokenFor(0x47)` 生成，Token 和 token_hash 完全相同；这是隔离数据夹具冲突，不能作为产品路由失败结论。
-- Product Worker #823 [Run 52247463772](https://github.com/yitao2/tasks-manager/actions/runs/52247463772) 当前记录为 `in_progress`，运行 SHA `566d7a373d0f252068b00303e78935c4d5d36873`；它尚不能关闭 #822 的失败。后续修复提交需用新的准确 SHA 复验。
-- Product Core #619 [Run 52245910791](https://github.com/yitao2/tasks-manager/actions/runs/52245910791) success，但只覆盖旧 SHA `1856b8da89a01d65906b6da5dd5cd65baf9a7638`，不能替代最新主线 Core 验收。
-- Remote KDF #126 [Run 52215952173](https://github.com/yitao2/tasks-manager/actions/runs/52215952173) 在 Wrangler Remote Dev 启动前失败，没有任何 Cloudflare KDF 请求或资源样本；旧 SHA 授权失效。`WorkerKdfGate` 继续 fail closed。
-- M5 人工矩阵为 25 项，其中 22 项可在本地/隔离环境执行、3 项依赖真实员工/匿名业务样本/生产灾备授权；当前没有人工 UAT 完成记录。
+> 以下为历史执行日志，仅供追溯，不覆盖上面的活动队列。
 
-### 执行批次
-
-| 顺序 | 工作包 | 执行方式 | 完成判据 |
-|---|---|---|---|
-| 0 | 修复 Session fixture 冲突：导航 pending Token 改为唯一字节标识，并增加与 browser member Token 的唯一性断言 | 单点修复；不改产品鉴权逻辑 | 本地静态检查 + 最新 Worker 中浏览器导航 smoke 成功 |
-| 1A | 认证非 KDF 缺口：Session 生命周期、限流/枚举、账号状态/权限重验、失败关闭 UX、改密/重置 D1 Batch | 与 1B/1C/1D 并行 | 对应 backlog 中每个待测项有精确 SHA 与测试结果 |
-| 1B | 组织与 RBAC：逐级账号创建、Scope 边界、代理授权、禁用/归档恢复、审计回滚 | 与 1A/1C/1D 并行 | Spec 对应的自动化缺口关闭；M5 人工结果单独记录 |
-| 1C | 统计与数据正确性：独立复算、JSON/CSV 一致性、上海日期边界、EXPLAIN、容量基准 | 与 1A/1B/1D 并行 | 只补缺口，不重复已通过基线；Core/Worker 使用相同数据语义 |
-| 1D | 22 项本地/隔离 M5 演练与交付文档校准 | 与自动化工作线并行 | 每项有执行人、环境、步骤、预期/实际结果、证据和复测记录 |
-| 2 | Product Worker + Product Core 集成验收 | 批次 1 收敛后同一 SHA 并行 | 两轨道均 success，所有 skipped/failed 都解释清楚 |
-| 3 | Remote KDF 资源测量与算法批准 | 串行；需要当前 SHA 的单次明确授权 | 数据完整、资源限制内有余量、安全评审批准 |
-| 4 | 生产 KDF 接入与真实认证 E2E | 串行 | 登录、Session、首次/主动改密、重置与回滚全部通过 |
-| 5 | 远程 D1、生产备份恢复、部署、访问开放、员工试用 | 每类动作分别授权 | 生产发布检查清单和内部试用退出条件全部满足 |
-
-### B0 第二轮纠偏（2026-12-28）
-
-- Core #620 [Run 52248071662](https://github.com/yitao2/tasks-manager/actions/runs/52248071662)：精确 SHA `e2192edfdaa9ee63d2353d0ce686611996b1573d`，17/17 success。
-- Worker #824 [Run 52248071688](https://github.com/yitao2/tasks-manager/actions/runs/52248071688)：同 SHA，Step 32 `ui-smoke.sh` failure。原始日志明确为 `auth-navigation-smoke.mjs:169`，`body.auth_version` 实际 undefined、测试预期 null；pending 导航已越过此前超时位置。
-- 修复提交 `b772edf019a45da6ea61d0bd9b9a93e3bfd38bc3` 将断言改为 `Object.hasOwn(body, "auth_version") === false`，保持接口不泄露内部认证版本。当前待新 SHA 的完整 Worker/Core 复验。
-- Worker #823（SHA `566d7a373d0f252068b00303e78935c4d5d36873`）已被后续主线触发取消，不计为失败或成功。
-- 因 Worker #824 Step 32 失败，Session Cookie Batch、Password Change Batch、KDF candidate Runtime、组织生命周期、D1 查询回归和 migrations/ledger 均未执行；不能提前关闭相关待测项。
-
-### 并发安排与提交纪律
-
-- 1A/1B/1C/1D 互不依赖的审查、测试和文档工作必须并发；修改同一文件、同一迁移或共享 fixture 时先划分文件所有权，避免并发冲突。
-- 每轮把相关功能、测试、文档和 CI marker 合并成一个 feature-sized commit，直接提交 `main`；再并行跑 Core/Worker。避免一次一个小文档提交触发重复 CI。
-- 自动化通过不代表人工通过；本地模拟不代表 Cloudflare Remote Dev；Remote Dev 不代表生产部署；不得跨层级引用验收结论。
-- 失败项第一时间追踪原始日志和失败 job；找到根因后修复、重跑、更新此队列和专项 backlog。不得把失败 run 留在历史备注里而不关闭。
-- 真实授权阻塞只暂停依赖该授权的子任务，不暂停 1A–1D 的本地工作。
-
+## 历史执行记录（仅作证据）
 
 ## 2026-12-28 当前主线增量校准
 

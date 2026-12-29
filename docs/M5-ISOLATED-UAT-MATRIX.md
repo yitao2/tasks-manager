@@ -1,12 +1,14 @@
 # M5 隔离环境人工验收矩阵
 
-## 2026-12-28 当前自动化与人工状态（最新 main 基线）
+## 2026-12-29 当前执行状态（对齐最新产品自动化基线）
 
-Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对 SHA `8edfcc8` 双轨完整成功；Worker 56 个实际步骤、Core 16 项实际检查均 0 failure，唯一 skipped 均为缓存命中的 cargo-audit 安装，审计主体通过。
-- Worker #848 已通过新增人工 UAT helper 的 Node 语法、默认 UI smoke 路径、完整 SSR/Chromium、管理员重置、Session/并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地恢复和 fresh migrations/ledger。
-- `M5_MANUAL_UAT_MODE=1` 本地桌面浏览器入口已实现并由 CI 验证语法/默认路径。首次 headed Chromium 运行仍需要操作者在本机 Windows+WSL2 Ubuntu（WSLg）桌面执行命令并确认所有角色窗口加载。
-- **22 项本地/隔离人工 M5 仍待实际操作者逐项执行。** 自动化 CI/Playwright/SQL fixture 不代替页面/API 人工操作记录。另 3 项真实员工、真实匿名业务样本双人复算、生产灾备仍分别受独立授权门禁约束。
-- `WorkerKdfGate` 继续 fail closed；本地 KDF candidate Runtime 通过不代表生产 KDF 已批准或真实成功登录可用。
+- Product Core #643 [Run 52423171803](https://github.com/yitao2/tasks-manager/actions/runs/52423171803) 与 Product Worker #851 [Run 52423171858](https://github.com/yitao2/tasks-manager/actions/runs/52423171858) 对同一 SHA `3007a61be48268dca30edfcab828e99b4963bb96` 终态 success；Core 的 Workspace/Clippy/D1/migration/统计容量和 Worker 的 Wasm/HTTP/本地 Wrangler/Chromium/认证/组织/统计/备份/migration 检查通过。
+- 上述 CI 不是人工验收记录。M5 共 25 项，22 项可本地/隔离人工执行，目前仍无实际人工完成记录；另 3 项真实员工 UAT、真实匿名样本双人复算和生产灾备分别受独立授权/复核约束。
+- 人工入口 `M5_MANUAL_UAT_MODE=1` 使用本地 Wrangler、临时 D1 和合成 Session；依赖 WSL2 + WSLg 桌面与 Node Playwright。不会使用 Windows Python Playwright 包或真实 Chrome Profile。
+- Windows 端 WSL2/Ubuntu/WSLg 尚未完成确认：`wsl --list --online` 当前显示发行版别名 `Ubuntu`；旧 WSL CLI 对 `wsl --list --verbose` 返回帮助。更新 WSL 后再安装并确认 VERSION 2。
+- 22 项可以按 UI/认证、组织、任务/通知、报表/管理员/运维四组旅程批量执行以减少环境切换，但每个用例 ID 必须独立记录角色、步骤、预期/实际、状态和脱敏证据。
+
+
 
 ## 1. 执行边界
 

@@ -2,34 +2,40 @@
 
 ## 目的与边界
 
-本说明用于在 Windows 电脑上执行 TeamWork M5 阶段 A 的本地/隔离人工验收。它复用仓库现有的 Bash、Wrangler、临时 D1 和 Node Playwright 入口，不连接 Cloudflare 远程 Worker/D1，不使用生产数据或真实员工账号。
+本说明用于在 Windows 电脑上执行 TeamWork M5 的本地/隔离人工验收。它复用仓库现有的 Bash、Wrangler、临时 D1 和 Node Playwright 入口，不连接 Cloudflare 远程 Worker/D1，不使用生产数据或真实员工账号。
 
 当前仓库的人工入口是 `crates/task-worker/scripts/ui-smoke.sh`，依赖 POSIX shell 工具和交互式 GUI。请在 WSL2 Ubuntu 中执行，不要直接从 Windows PowerShell 或 Git Bash 启动。WSL2 的 GUI 应用通过 WSLg 显示在 Windows 桌面；Microsoft 说明 WSLg 仅支持 WSL 2，并要求受支持的 Windows 版本与更新后的 WSL。参考：[Microsoft：安装 WSL](https://learn.microsoft.com/windows/wsl/install)、[Microsoft：在 WSL 中运行 Linux GUI 应用](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps)。
 
 ## 1. Windows PowerShell 检查 WSL
 
-以管理员身份打开 PowerShell：
-
-```powershell
-wsl --status
-wsl --list --verbose
-```
-
-如果还未安装 WSL/Ubuntu：
-
-```powershell
-wsl --install -d Ubuntu-24.04
-```
-
-按提示重启 Windows，并首次启动 Ubuntu 完成 Linux 用户创建。已有 WSL 的电脑执行：
+以管理员身份打开 PowerShell。先更新 WSL，再重新打开 PowerShell：
 
 ```powershell
 wsl --update
 wsl --shutdown
-wsl --list --verbose
+wsl --version
+wsl --help
 ```
 
-确认 Ubuntu 的 VERSION 为 `2`。如果是 `1`，必须先转换为 WSL 2；WSL 1 不支持 WSLg GUI。
+如果 `wsl --version` 仍不可用，或 `wsl --help` 没有列出 `--location`，先通过 Microsoft Store 更新 **Windows Subsystem for Linux**，再重复以上检查。不要在旧版 CLI 上直接使用 `--list --verbose` 或 `--location`。
+
+当前用户电脑的 `wsl --list --online` 返回发行版名称 `Ubuntu`，不是 `Ubuntu-24.04`；因此使用在线列表实际显示的 `Ubuntu`。确认更新后的 CLI 支持 `--location` 后，在 PowerShell 执行（以下以 D 盘为例，按实际 HDD 盘符替换）：
+
+```powershell
+wsl --set-default-version 2
+New-Item -ItemType Directory -Force "D:\WSL" | Out-Null
+wsl --install -d Ubuntu --location "D:\WSL\Ubuntu"
+```
+
+按提示重启 Windows，并首次启动 Ubuntu 完成 Linux 用户创建。初始化后执行：
+
+```powershell
+wsl --update
+wsl --shutdown
+wsl -l -v
+```
+
+确认 Ubuntu 的 VERSION 为 `2`。如果是 `1`，执行 `wsl --set-version Ubuntu 2` 后再次确认；WSL 1 不支持 WSLg GUI。
 
 ## 2. 在 WSL2 Ubuntu 验证图形会话
 

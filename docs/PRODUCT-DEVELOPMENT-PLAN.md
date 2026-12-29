@@ -1,15 +1,84 @@
 # TeamWork 完整产品开发计划
 
-## 2026-12-28 当前 main 执行状态（最高优先级，覆盖历史快照）
+## 2026-12-29 统一项目状态与执行计划（唯一当前基线）
 
-- 当前唯一开发分支为 `main`；最新代码验收 SHA：`8edfcc8d12e65ba58fb720c417549e6e7cab593e`。
-- Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对同一 SHA 终态 success。Worker 56 个实际步骤成功、0 failure；仅 `Install cargo-audit` 因缓存命中 skipped，Rust audit 主体实际通过。Core 16 项实际检查成功、0 failure；同样只有缓存命中安装步骤 skipped，依赖审计主体实际通过。
-- Worker #848 完整通过新人工 UAT helper 的 Node 语法检查、默认 `ui-smoke.sh` 路径、Rust/Wasm/Clippy、Playwright/Chromium、Age/Wrangler 本地恢复、Topcoat SSR/Chromium、管理员重置、Session/并发改密 D1 Batch、PBKDF2 Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope 与 fresh migrations/ledger。
-- 新增 `M5_MANUAL_UAT_MODE=1` 本地 headed Chromium 入口：仅接受 localhost，要求桌面会话与交互终端，CI 强制拒绝；使用临时 D1 和独立合成 Session BrowserContext，不打印 Token；按 Enter 后关闭浏览器、停止本地 Worker 并销毁临时状态。Worker #848 已验证脚本语法及正常自动化分支未受影响；headed 浏览器实际启动仍待操作者在桌面终端首次运行确认。
-- B1 本地/隔离自动化收口完成；B2 **22 项人工 M5 尚未开始**，需要操作者使用上述本地入口逐项执行并留证。 Windows 操作者可按 `docs/M5-WINDOWS-WSL2-RUNBOOK.md` 通过 WSL2 Ubuntu/WSLg 执行，不等待 KDF 远程授权。3 项真实员工、真实匿名业务样本双人复算、生产灾备仍分别需要独立授权。
-- 并发改密 D1 HTTP 已由 Worker #847（SHA `28727c0`）关闭：同一旧 `auth_version` 双请求竞争为一个 200、一个 409；版本仅递增一次、审计仅一条、全部旧 Session 撤销。
-- 2026-12-29 已完成 B 部分认证源码静态审查，覆盖登录限流/账号枚举、Session 签发失败清理、改密/重置 D1 原子事务、auth_version 并发守卫、PBKDF2 候选和生产 KDF Gate；未发现需立即修复的认证授权或事务缺陷。审查不代表生产 KDF 或真实登录验收。
-- `WorkerKdfGate` 继续 fail closed。真实成功登录/Session/初始凭据/改密/重置、Workers Free 真实 KDF 资源测量与算法批准、远程 D1、生产 DR、部署/访问入口及真实员工试用仍未获授权。Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare 资源样本；旧 SHA 授权失效。
+> 本节优先于下方所有较早日期的状态快照。A/B/C/D 是并行工作线；KDF、远程 D1、灾备、部署和真实员工试用是独立授权门禁。历史记录保留作证据，不再作为活动任务队列。
+
+### 1. 编号和边界统一
+
+| 标识 | 类型 | 范围 |
+|---|---|---|
+| A | 并行工作线 | 认证与账号的非 KDF 缺口：登录限流/账号枚举、Session 生命周期与权限重验、账号状态、改密/重置授权和事务、错误响应与 Cookie 安全 |
+| B | 并行工作线 | 组织结构与 RBAC：逐级账号创建、manager → supervisor → team_leader → member、Team/Project Scope、成员角色、代理授权、禁用/归档/恢复和审计 |
+| C | 并行工作线 | 统计、查询和数据正确性：个人/Team/Project 报表、JSON/CSV 一致性、上海日期边界、任务事件/阻塞统计、独立复算、EXPLAIN/索引和容量基准 |
+| D | 并行工作线 | M5 本地/隔离人工验收及交付文档：22 项本地/隔离用例，按角色和业务旅程分组执行、逐项留证 |
+| KDF | 独立安全/授权门禁 | Workers Free Remote Dev 实测、算法/参数批准、生产 KDF 接入和真实认证成功路径；不属于 A/B/C/D 的前置总闸 |
+| 发布门禁 | 独立授权事项 | 远程 D1、生产备份/恢复与 RPO/RTO、正式部署/访问入口、真实员工试用、真实匿名业务样本复算分别授权 |
+
+旧记录里的 B0–B5 是历史交付阶段编号，不再用作当前工作线或新任务编号；新执行统一以 A/B/C/D 和下列授权门禁表述。
+
+### 2. 核实后的当前项目状态
+
+**仓库和 CI 基线**
+- 本次整理前 main HEAD：`151fbf795cec2d8f6bce6dd14a03bc08b9949e11`，为文档校准提交，未触发新的 Core/Worker workflow。
+- 最近一次同 SHA 产品完整验收：`3007a61be48268dca30edfcab828e99b4963bb96`。Product Core #643 [Run 52423171803](https://github.com/yitao2/tasks-manager/actions/runs/52423171803) 与 Product Worker #851 [Run 52423171858](https://github.com/yitao2/tasks-manager/actions/runs/52423171858) 均终态 success。Core 的格式、Workspace tests、Clippy、Rust audit、D1 事务、统计容量和 migrations 检查通过；Worker 的格式、Wasm/Clippy、原生测试、Rust/npm audit、Playwright/Chromium、本地 Wrangler/D1、认证/组织/统计、备份恢复和 migration ledger 检查通过。两者唯一 skipped 都是缓存命中的 cargo-audit 安装步骤，审计主体通过。
+- Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) 在 SHA `2e1282f1...` 终态 success，16 个实际步骤成功；验证 1,082 次本地 stub 请求、Wrangler 提前退出/退出码、超时、日志脱敏和进程组后代清理。Worker #851 另通过 KDF Worker-name helper、Analytics validator 和 request harness 检查。这些都不是 Cloudflare 真实资源测量。
+- Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 在 Wrangler Remote Dev 启动阶段失败，没有 Cloudflare KDF 请求或 CPU/内存/并发/Analytics 样本。不能记为远程测量通过。
+- 本次台账提交会更新 Core/Worker trigger marker；提交后分别核对这两条 CI 是否都对新 SHA 运行并终态成功。结果未取得之前不得提前标记通过。
+
+**A/B/C/D 进度**
+| 工作线 | 已有结果 | 仍需完成 |
+|---|---|---|
+| A — 认证与账号非 KDF | 登录限流、Session 签发/撤销、Session 应用层边界、改密/重置 D1 Batch、并发改密 HTTP 200/409、KDF Gate 失败关闭已有自动化证据；源码静态审查未发现立即修复的授权/事务缺陷 | 逐项核对认证 backlog 未勾选项，优先处理账号枚举一致性、Session Token/Cookie 属性和边界、账号/Session 状态变化后的浏览器/API 行为。真实密码成功路径留在 KDF 门禁之后 |
+| B — 组织与 RBAC | Worker #851 覆盖账号创建/直属层级、账号状态、归档 Batch、权限撤销、Team/Project 生命周期、代理授权、Scope 与审计相关回归 | 对照 M5-ORG-001–008 反向盘点尚缺组合/负向用例；不重复已通过测试，不重开 BLK-035/037 冻结决策 |
+| C — 统计与数据正确性 | Core #643 合成容量基准及制品成功；Worker #851 上海日期边界/Scope SQL 检查成功；既有浏览器自动化覆盖报表 JSON/CSV 一致、空 Scope 和部分失败 | 核对容量制品是否覆盖 20/50/100 用户与 EXPLAIN/索引证据；检查事件区间、阻塞统计和 JSON/CSV 组合边界。真实匿名业务样本双人复算单独授权/复核 |
+| D — M5 隔离人工验收 | 本地 headed Chromium 入口、10 个隔离角色 BrowserContext、临时 D1/合成 Session 和 Windows/WSL2 操作说明已准备；自动化默认路径通过 CI | 22 项本地/隔离人工用例尚无实际完成记录。Windows 端 WSL 更新、Ubuntu 初始化和 WSLg 尚未确认；入口使用 Node Playwright，不会直接使用 Windows Python Playwright 或 Chrome Profile |
+
+**安全状态**
+- `WorkerKdfGate` 继续 fail closed。PBKDF2 候选 Runtime 和诊断 stub 通过，不代表算法已获批或真实密码认证路径可用。
+- M5 共 25 项：22 项可本地/隔离执行；3 项真实员工 UAT、真实匿名样本双人复算、生产灾备分别受独立授权/复核约束。
+- Remote KDF 授权仅覆盖准确 SHA 的一次 Remote Dev 合成测量，不包含远程 D1、正式部署、访问入口、生产灾备或真实员工试用；旧 SHA 授权不能复用。
+
+### 3. 下一步统一任务计划
+
+**第 0 批：状态与验收台账统一（当前批次）**
+- 以本节为唯一当前状态入口；保留历史日志作证据，不再把旧快照当作活动队列。
+- 同步完整产品计划、持续执行队列、阻塞台账、认证验收清单、M5 矩阵和 Windows Runbook。
+- 对本次统一提交触发 Product Core + Product Worker 同 SHA 并行复验；尚未终态前标记待验收。
+
+**第 1 批：A/B/C/D 并行，不等 KDF**
+- A：逐项盘点认证 backlog 未勾选项，分成 KDF Gate 下可测的非 KDF 项和必须等待真实 KDF 的成功路径；优先补账号枚举、Cookie/Session 安全属性、权限重验与错误响应边界。
+- B：盘点逐级创建、Scope、成员/角色、代理到期/撤销/冲突、禁用/归档/恢复和审计；仅补缺失组合。
+- C：检查 Core #643 容量 artifact，核对 20/50/100 用户、EXPLAIN/索引、上海时区、事件区间/阻塞统计与 JSON/CSV 一致性；只补缺失证据。
+- D：完成 Windows WSL2/WSLg 环境准备；22 项用例按 UI/认证、组织、任务/通知、报表/管理员/运维四组旅程执行，同一批次可连续操作，但每个 ID 独立记录结果和脱敏证据。
+- 工作线可并行；共享文件、迁移、SQL fixture 和浏览器 smoke 明确文件所有权，避免并发覆盖。
+
+**第 2 批：合并验收**
+- A/B/C 的代码和自动化缺口收敛后，以一个 feature-sized commit 直接提交 main。
+- 同一最终 SHA 并行运行 Product Core 与 Product Worker。Core 集中执行 Workspace tests、Clippy、审计、D1 SQL/migration 和统计容量；Worker 集中执行 Wasm/Clippy、原生测试、HTTP/本地 Wrangler/Chromium、D1 故障注入、RBAC/组织、统计 SQL、备份恢复和 migration ledger。
+- 只有 KDF POC/harness 代码发生变化时才额外运行 Auth Benchmark POC；普通 A/B/C 改动不重复启动不相关 workflow。
+- 同批可合并测试合并执行；不为单个文档行或无关小改动反复触发完整 CI。失败时读原始日志、修复后对新的准确 SHA 重跑，skipped 不算通过。
+
+**第 3 批：KDF 远程测量（可与 D 的本地人工 UAT 并行）**
+- 本次 main SHA 的本地 Core/Worker CI 通过、测量配置复核完成后，准备准确 SHA 的一次性授权执行单。
+- 用户手动启动 Remote KDF workflow：`confirm_remote_test=true`、`confirm_deploy=false`。Run #127 授权不能复用。
+- 只测临时隔离 Worker 和平台 Analytics；指标缺失、样本无法唯一关联、CPU/内存超限或请求错误均判失败。不迁移 D1、不部署正式 Worker、不开放入口。
+- 测量和安全评审通过后，才实现/启用生产 KDF，并完成真实登录、Session、首次/主动改密、管理员重置和失败回滚 E2E；之前始终 fail closed。
+
+**第 4 批：生产发布门禁（逐项授权）**
+- 远程 D1、生产备份/恢复和 RPO/RTO、正式 Worker 部署、访问入口开放、真实员工试用、真实匿名样本复算，各自准备范围/影响/回滚说明并单独授权。
+- 任一外部授权卡点只暂停依赖它的子项，不暂停其他工作线。
+
+### 4. 执行纪律
+1. 直接在 `main` 开发，不保留长期分支；相关代码、测试、文档按 feature-sized commit 合并。
+2. A/B/C/D 并行推进；共享文件/迁移/fixture 明确所有权。
+3. 每项记录工作线、用例 ID、SHA、环境类型、运行链接、状态和待补项。
+4. 自动化 CI、桌面人工 UAT、Cloudflare Remote Dev、生产环境证据严格分开。
+5. 真实授权门禁只暂停它依赖的任务；任何非真实卡点不允许停止其他可并行工作。
+
+> 下方较早的 2026-12-28 B0–B5 计划是历史执行快照，只作追溯；当前活动队列仅使用 A/B/C/D 和独立授权门禁。
+
+## 历史快照（2026-12-28 B0–B5 旧阶段编号）
 
 ## 2026-12-28 提速执行基线（最新，优先于历史执行快照）
 
