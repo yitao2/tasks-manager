@@ -1,16 +1,16 @@
 # 认证与账号生命周期集中验收清单
 
-## 2026-12-29 认证验收当前基线（对齐 Product Worker #856 / Core #648）
+## 2026-12-29 认证验收当前基线（对齐 Product Worker #857 / Core #650）
 
-- 当前同 SHA 产品自动化基线为 `76961599695c5d90fedb8bf689c8905537f6d6df`：Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 16/16 success；Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 56 个实际步骤 success、0 failure，只有 cargo-audit 安装因缓存命中 skipped，审计主体通过。
-- 新增登录 HTTP error mapping 单测已通过；Session Cookie D1 Batch failure cleanup、改密 Batch rollback、Session issuance atomicity、登录限流/凭据查询、账号/组织/Scope和migration均在 Worker #856 通过。
-- 最新 Worker 验收覆盖 Session 应用层拒绝边界、登录限流与凭据查询、Session 签发 D1 原子性、改密/重置 D1 查询、Session Purpose 与账号状态/权限重验、账号/组织生命周期及 migrations。改密并发 HTTP 200/409 另有 Worker #847 真实本地 D1 HTTP 证据。
+- 当前同 SHA 产品自动化基线为 `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`：Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 16/16 success；Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091) 56 个实际步骤 success、0 failure，只有 cargo-audit 安装因缓存命中 skipped，审计主体通过。
+- 登录 HTTP error mapping、archived account dummy verification/no-Session、Session Cookie D1 Batch failure cleanup、改密 Batch rollback、Session issuance atomicity，以及既有登录限流/凭据查询、Session Purpose 与账号状态/权限重验均有实际 Worker/应用层测试证据。
+- Worker #857 完整覆盖正式/隔离 Wasm、Clippy、原生适配器、HTTP/Chromium、Age/Wrangler 本地备份恢复、账号/组织生命周期、Scope/代理授权、统计 SQL 和 fresh migrations/ledger。改密并发 HTTP 200/409 另有 Worker #847 本地 D1 HTTP 证据。
 - PBKDF2 候选本地 Worker Runtime、Web Crypto 固定向量、故障映射和 Remote Dev 诊断 harness 已有本地/隔离 CI 证据；这些仅证明候选/脚本本地行为，不批准生产算法/参数。
 - 2026-12-29 源码静态审查未发现立即修复的认证授权或 D1 事务缺陷；这不等于真实认证成功路径已可用。
 
 ### 当前仍未关闭的认证项
 
-- [ ] 应用层归档账号登录路径：`UserStatus::Archived` 必须使用 dummy verification，返回统一 `AuthenticationFailed` 且不签发 Session；本轮已新增 `crates/identity-application/src/login.rs` 单测，等待新 SHA Core/Worker 双轨验收。该项不要求、也不代表启用生产 KDF。
+- [x] 应用层归档账号登录路径：`UserStatus::Archived` 使用 dummy verification，返回统一 `AuthenticationFailed` 且不签发 Session；Core #650 workspace tests 与 Worker #857 native Worker adapter tests 均通过，SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`。该项只关闭归档账号拒绝路径，不启用生产 KDF。
 
 ### A-LOGIN-HTTP-MAPPING：登录 HTTP 错误映射稳定性
 - [x] `LoginError` 的 InvalidConfiguration/InvalidRequest、AuthenticationFailed、RateLimited、KdfUnavailable、StorageUnavailable 分别映射到稳定 HTTP 状态与错误码；新增 `crates/task-worker/src/auth_login_api.rs` 单测已由 Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 的 `Run native Worker adapter unit tests` 步骤通过（SHA `76961599695c5d90fedb8bf689c8905537f6d6df`）。这只关闭错误映射单测，不代表完整 Worker run 完成，也不解锁真实 KDF 成功路径。

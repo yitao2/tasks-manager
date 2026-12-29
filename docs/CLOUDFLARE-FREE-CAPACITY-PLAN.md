@@ -226,3 +226,19 @@ D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_writt
 - 产品代码 SHA：`76961599695c5d90fedb8bf689c8905537f6d6df`。Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 和 Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 均终态 success。
 - Core #648 上传四档容量制品 ID `18106396196`；Worker #856 通过本地 20/50/100 user mixed-load（复用此前 #852 基线）、上海时区/Scope analytics SQL 和完整 D1 analytics smoke。
 - Worker #856 全量 56 个实际步骤成功、0 failure；`Install cargo-audit` 因工具缓存命中 skipped，Rust audit 主体已成功。该状态不增加 Cloudflare 远程 D1 / Free 资源测量证据。
+
+
+## 2026-12-29 Core #650 四档容量复核（本地 SQLite）
+
+- Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 对 SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f` 完成 `--profile all --repeats 3`；artifact ID `18106701819`（`analytics-capacity-baseline`）。
+- 四档数据集：small 2,000 tasks / 50,000 events / 20,000 updates；target 10,000 / 500,000 / 100,000；stress 25,000 / 1,500,000 / 300,000；history 10,000 / 500,000 / 100,000（365 天历史）。
+- stress profile metrics P95：personal 357.69 ms、team 412.02 ms、project 418.62 ms；target profile 分别 120.53 / 128.27 / 126.87 ms；small profile 分别 16.19 / 17.11 / 17.77 ms。每查询 3 个样本，因此 P95/P99 在此报告主要用于同机同数据回归对比，不作为严格尾延迟估计。
+- EXPLAIN 显示 Team/Project metrics 的默认可见任务路径重复使用 `idx_tasks_active_updated_id` 扫描任务索引；这解释了本地 stress 指标随数据规模增长的信号，但还不足以认定 Cloudflare D1 的实际耗时/rows_read。
+- 此 artifact 是 SQLite 本地容量/查询计划证据，不是 Cloudflare D1 真实 `rows_read`、`duration`、Worker CPU、D1 队列等待或 Free 额度数据。
+
+## 2026-12-29 C 线对照实验（Core CI 待验收）
+
+- 在测试基准中增加 Team、Team-selective、Project 三种 Scope metrics 的 `visible_tasks AS MATERIALIZED` 对照探针；不改生产 SQL 和 API。
+- 先逐列比较默认查询和探针结果，任何数据差异立即 fail；再采集探针 EXPLAIN、样本数、P50/P95/P99/max 及相对默认 P95 变化。
+- 只有所有 profile 结果一致且收益稳定，才考虑是否需要新的生产 SQL 变更；无收益或回退则保留现状，不新增生产索引、不承担不必要的 D1 写放大。
+- 本次只改变 Core 容量 benchmark 脚本，因此只触发 Product Core；Worker runtime/API/SQL/migrations 均未修改，不重复跑 Worker 全量。

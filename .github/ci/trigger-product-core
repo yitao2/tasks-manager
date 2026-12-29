@@ -287,3 +287,5 @@ analytics-sample-validator-strict-dates-2026-12-28-8a132c74143bbdf29d9b4446c0c07
 2026-12-29 A supplement: add UserStatus::Archived LoginService dummy-verification/no-Session assertion; run workspace application tests and analytics/core checks on the same SHA.
 
 2026-12-29 A archived-login test insertion correction: keep archived verification assertions inside disabled_or_mismatched_credential_snapshots_use_dummy_verification; rerun Core and Worker for syntax and full acceptance.
+
+2026-12-29 C query-plan probe: compare default Scope metrics with forced MATERIALIZED visible_tasks on identical small/target/stress/history SQLite profiles; assert exact result equality and report EXPLAIN/P95 deltas. Benchmark-only; no production SQL change.

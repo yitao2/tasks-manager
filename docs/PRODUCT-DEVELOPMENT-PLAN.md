@@ -20,11 +20,11 @@
 ### 2. 核实后的当前项目状态
 
 **仓库和 CI 基线**
-- 当前 A/B/C 第一轮补测代码 SHA：`76961599695c5d90fedb8bf689c8905537f6d6df`。
-- Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 与 Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 对同一 SHA 均终态 success。Core 16/16 实际步骤成功；Worker 56 个实际步骤成功、0 failure，只有 `Install cargo-audit` 因缓存命中 skipped，依赖审计主体实际通过。
-- Core #648 身份域专项运行 178 项测试，新增 disabled manager、unassigned Team、archived Team 创建拒绝及 Batch 回滚、direct-report cross-Team Scope 4 项回归全部通过。
-- Worker #856 新增登录 HTTP 错误映射单测通过；同时完成正式/隔离 Wasm、Clippy、原生测试、npm/Rust 审计、Age/Wrangler 本地备份恢复、Topcoat SSR/Chromium、Session Cookie 与改密 D1 故障注入、PBKDF2 候选本地 Runtime、账号/组织/Scope/统计、fresh D1 migrations/ledger。
-- Core #648 容量 artifact ID `18106396196`，包含 small/target/stress/history 四档与新增 EXPLAIN/重复采样/分位数自检。以上均为本地/隔离 CI 证据，不是 Cloudflare 远程 D1/KDF 资源测量。
+- 当前 A/B/C 最新产品验证 SHA：`5c5ee40ac9f9549299d5e659e44975613ce3bc0f`。
+- Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 与 Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091) 对同一 SHA 均终态 success。Core 16/16 实际步骤成功；Worker 56 个实际步骤成功、0 failure，唯一 skipped 为缓存命中的 cargo-audit 安装步骤，Rust audit 主体通过。
+- A 新增 `UserStatus::Archived` 登录测试通过：归档账号执行 dummy verification，返回统一 `AuthenticationFailed`，不签发 Session。Core workspace tests 与 Worker 原生 adapter tests 均覆盖该用例。
+- 第一轮 B 回归仍有效：Core #648 身份域专项 178 项测试通过，含跨 Team/未授权 Team/disabled manager/archived Team 创建拒绝与原子回滚；Worker #857 再次完成组织/账号/Scope/代理/归档与恢复全量检查。
+- C 的 Core #650 容量 artifact ID `18106701819`，包括 small/target/stress/history 四档、每档 22 个查询，重复采样 3 次及 EXPLAIN 计划。Stress profile Team/Project metrics P95 分别约 412.02/418.62 ms，个人 metrics 约 357.69 ms；这些是本地 SQLite 趋势，不是 D1 的 rows_read/duration/Worker CPU 证据。
 - Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) 在 SHA `2e1282f1...` 终态 success，16 个实际步骤成功；验证 1,082 次本地 stub 请求、Wrangler 提前退出/退出码、超时、日志脱敏和进程组后代清理。Worker #851 另通过 KDF Worker-name helper、Analytics validator 和 request harness 检查。这些都不是 Cloudflare 真实资源测量。
 - Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 在 Wrangler Remote Dev 启动阶段失败，没有 Cloudflare KDF 请求或 CPU/内存/并发/Analytics 样本。不能记为远程测量通过。
 - Core #644 的容量 artifact 已上传（Artifact ID `18103539088`）；包含 small/target/stress/history 四种 SQLite 数据集、个人/Team/Project 查询、EXPLAIN 和 P50/P95/P99。SQLite 数据只作 SQL 退化基线，不是 Cloudflare D1 远程 rows_read/duration/CPU 证据。
@@ -33,9 +33,9 @@
 **A/B/C/D 进度**
 | 工作线 | 已有结果 | 仍需完成 |
 |---|---|---|
-| A — 认证与账号非 KDF | 登录限流、Session 签发/撤销、改密/重置事务、并发改密、KDF Gate fail-closed 和 HTTP 错误映射均有通过证据；静态审查无立即修复项 | 下一项补 archived 账号应用层 dummy verification 和 no-Session 断言，再逐项核对 Cookie/Session 属性、账号枚举及权限重验剩余项。真实密码成功路径仍留在 KDF 门禁之后 |
-| B — 组织与 RBAC | Core #648 四项新负向回归全部通过；Worker #856 组织资源归档/恢复、账号创建、管理员/经理详情 Scope、代理权限、Session revoke 与 migrations 全量通过 | 按 backlog 与 Spec 做剩余缺口核对，不重复已验收测试；不重开 BLK-035/037 冻结决策 |
-| C — 统计与数据正确性 | Core #648 四档 small/target/stress/history 容量报告及自检通过；Worker #852 20/50/100 用户 5读1写本地负载已有证据；Worker #856 时区/Scope analytics SQL 通过 | 当前自动化容量/SQL主线已覆盖；仅保留独立真实样本复算与 Cloudflare Remote D1 实测门禁，不把本地数据外推为生产容量 |
+| A — 认证与账号非 KDF | 登录限流、Session 签发/撤销、改密/重置事务、并发改密、KDF Gate fail-closed、HTTP 错误映射及 archived 账号 dummy verification/no-Session 均有 Core #650 / Worker #857 同 SHA 通过证据 | 继续按 backlog 核对 Cookie/Session 属性、账号枚举与权限重验真实缺口；真实密码成功路径仍留在 KDF 门禁之后 |
+| B — 组织与 RBAC | Core #648 四项新增负向回归及 178 项身份域测试通过；Worker #857 组织资源归档/恢复、账号创建、管理员/经理详情 Scope、代理权限、Session revoke 与 migrations 全量通过 | 逐项核对是否还有未被测试覆盖的角色组合；不重复已通过场景、不重开 BLK-035/037 冻结决策 |
+| C — 统计与数据正确性 | Core #650 四档 22-query 容量报告通过；Worker #857 时区/Scope analytics SQL 通过；Worker #852 20/50/100 用户 5读1写本地负载已有证据 | 新增 Scope metrics CTE materialization 对照实验，要求结果完全一致并记录 EXPLAIN/P95；若确有稳定收益再决定是否改生产 SQL。真实样本复算和 Cloudflare Remote D1 实测仍独立授权 |
 | D — M5 隔离人工验收 | 本地 headed Chromium 入口、10 个隔离角色 BrowserContext、临时 D1/合成 Session 和 Windows/WSL2 操作说明已准备；自动化默认路径通过 CI | 22 项本地/隔离人工用例尚无实际完成记录。Windows 端 WSL 更新、Ubuntu 初始化和 WSLg 尚未确认；入口使用 Node Playwright，不会直接使用 Windows Python Playwright 或 Chrome Profile |
 
 **安全状态**
@@ -45,10 +45,13 @@
 
 ### 3. 下一步统一任务计划
 
-**第一轮 A/B/C 集中补测已关闭**
-- Core #648 与 Worker #856 已对同一 SHA `76961599695c5d90fedb8bf689c8905537f6d6df` 全量成功；Core 16/16、Worker 56 个实际步骤成功，Worker 唯一 skipped 为缓存命中的 cargo-audit 安装步骤（审计主体通过）。
-- A 登录 HTTP error mapping、B 四项账号/Scope负向回归、C 四档容量自检均已通过；Worker 后续 SSR/Chromium、Session Cookie/改密 Batch、KDF candidate local runtime、组织/权限/统计和 fresh migration 检查也已通过。
-- 第二轮 A 非 KDF 补测：归档账号登录在应用层必须执行 dummy verification，返回统一 AuthenticationFailed 且不得签发 Session；本次增加单测，等待新 SHA Core/Worker 双轨验收。
+**第一轮与第二轮 A/B/C 补测状态**
+- 第一轮：Core #648 / Worker #856 对 SHA `76961599695c5d90fedb8bf689c8905537f6d6df` 双轨成功，已关闭登录 HTTP mapping、四项 Team/账号负向用例和容量 artifact 自检。
+- 第二轮 A：Core #650 / Worker #857 对 SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f` 双轨成功，归档账号 dummy verification、统一 AuthenticationFailed 和 no-Session 断言关闭。
+- 第二轮 B：未发现需要重开权限决策的缺陷；组织/代理/归档/恢复自动化覆盖已由 Worker #857 再次通过。后续只补具体验收缺口。
+- 第二轮 C：Core #650 artifact 已暴露 Scope metrics 在 stress 数据集的较高延迟和多次 task index scan；第三轮增加默认 SQL vs `visible_tasks AS MATERIALIZED` 的本地性能对照，不先更改生产 SQL。
+
+**D 的边界**：用户正在独立准备 Windows Ubuntu/WSL2/WSLg；此项不阻塞 A/B/C，也不要求用户现在处理 D。
 
 **D 的边界**：用户正在独立准备 Windows Ubuntu/WSL2 开发环境；此项不阻塞 A/B/C，也不要求用户现在处理 D。
 - A：补登录 HTTP LoginError → HTTP 状态/稳定错误码映射回归；继续按认证待测账本逐项关闭真实非 KDF 缺口。

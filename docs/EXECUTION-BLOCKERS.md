@@ -4,10 +4,10 @@
 
 | 编号 | 状态 | 证据与影响 | 解除条件/下一步 |
 |---|---|---|---|
-| BLK-CI-CORE-WORKER | 第一轮同 SHA 双轨已通过 | SHA `76961599695c5d90fedb8bf689c8905537f6d6df`：Core #648 16/16 success；Worker #856 56 个实际步骤 success、0 failure，cargo-audit 安装命中缓存 skipped，审计主体通过。 | 无；下一批代码变更后对新 SHA 再执行双轨验收 |
+| BLK-CI-CORE-WORKER | 最近同 SHA 双轨已通过 | SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`：Core #650 16/16 success；Worker #857 56 个实际步骤 success、0 failure，cargo-audit 安装命中缓存 skipped，审计主体通过。 | 无；下一批代码/测试改动按影响面触发对应 CI |
 | BLK-ABC-SUPPLEMENT | 已关闭 | A 登录 HTTP 错误映射、B 四项账号/Scope负向回归、C 四档容量自检均有准确 SHA 和通过运行；Worker #856 全部 56 个实际步骤也终态 success。Core #648 artifact ID `18106396196`。 | 无；后续发现新的具体缺口时另立待测项 |
-| BLK-A-ARCHIVED-LOGIN | 非 KDF A 线待测 | 现有 LoginService 测试覆盖 disabled/unknown/mismatched snapshot 的 dummy verification，但应用层对 `UserStatus::Archived` 的明确 dummy-verification/no-Session 断言缺失。 | 新增 archived account 测试由新 SHA Core/Worker 双轨通过；不解除任何生产 KDF 门禁 |
-| BLK-KDF-REMOTE | 授权/远程样本阻塞 | Remote KDF #127 启动阶段失败，无 Cloudflare KDF/Analytics 有效样本；Auth Benchmark #232 与 Worker #851 的本地 harness 检查通过，但不代表远程资源测量 | 本次 main SHA 本地 Core/Worker 通过后，准备准确 SHA 单次授权；测量/评审前 WorkerKdfGate fail closed |
+| BLK-A-ARCHIVED-LOGIN | 已关闭 | `UserStatus::Archived` 应用层登录测试在 Core #650 workspace tests 与 Worker #857 native adapter tests 通过；验证 dummy verification、统一 `AuthenticationFailed` 和不签发 Session，代码 SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f`。 | 无；生产 KDF 成功路径仍由独立 BLK-KDF-PRODUCTION 阻塞 |
+| BLK-C-MATERIALIZED-PROBE | 执行中；等待 Core CI | C 线对照 `scope_task_time_metrics.sql` 默认 `visible_tasks` 与强制 `AS MATERIALIZED` 探针，验证逐列结果一致，再比较四档 SQLite profile 的 EXPLAIN/P95；不修改生产 SQL。 | 新增 Core #651 对所有 profile 成功产出对照 artifact；若无稳定收益则只记录结论，不改生产查询 |\n| BLK-KDF-REMOTE | 授权/远程样本阻塞 | Remote KDF #127 启动阶段失败，无 Cloudflare KDF/Analytics 有效样本；Auth Benchmark #232 与 Worker #851 的本地 harness 检查通过，但不代表远程资源测量 | 本次 main SHA 本地 Core/Worker 通过后，准备准确 SHA 单次授权；测量/评审前 WorkerKdfGate fail closed |
 | BLK-KDF-PRODUCTION | 依赖远程测量和算法审批 | 生产 PasswordVerifier/HashGenerator/InitialCredentialIssuer 未获启用批准；真实密码登录、Session 签发、初始凭据、改密/重置成功路径尚未验收 | Remote 数据完整、资源有余量、算法/参数评审批准后，再实现接入并执行真实认证 E2E |
 | BLK-M5-ENV | 操作者本机环境待准备（非产品代码阻塞） | Windows 11 Pro 23H2；安装命令已启用 `VirtualMachinePlatform`，系统提示重启后生效；重启前 `wsl -l -v` 显示尚无已安装分发版。Ubuntu 目标目录为 `D:\\WSL\\Ubuntu`。 | 先重启 Windows，再更新 WSL 并重试 `wsl --install -d Ubuntu --location D:\\WSL\\Ubuntu`；初始化 Linux 用户；`wsl -l -v` 确认 VERSION 2，并验证 WSLg DISPLAY/WAYLAND_DISPLAY |
 | BLK-M5-22 | 待人工执行 | 22 项本地/隔离 M5 没有实际操作记录；CI/Playwright/SQL fixture 不代替人工操作 | WSL2 + WSLg 就绪后按 UI/认证、组织、任务/通知、报表/管理员/运维分组执行；22 项分别记录 |

@@ -337,6 +337,84 @@ def benchmark_queries(test_case, repeats):
             "max_ms": max_ms,
             "explain": plan,
         }
+
+    # C 线诊断：对 Scope metrics 强制物化 visible_tasks，和默认查询做同数据对照。
+    # 只有结果逐列完全相同才报告延迟；这不是生产 SQL 修改。
+    for prefix in ("team", "team_selective", "project"):
+        key = f"{prefix}.metrics"
+        query_name, params = specs[key]
+        query_sql = (QUERIES / query_name).read_text(encoding="utf-8")
+        cte_anchor = "visible_tasks AS ("
+        if query_sql.count(cte_anchor) != 1:
+            raise RuntimeError(
+                f"{key}: expected exactly one visible_tasks CTE for materialization probe"
+            )
+        probe_sql = query_sql.replace(
+            cte_anchor, "visible_tasks AS MATERIALIZED (", 1
+        )
+
+        baseline_rows = [
+            tuple(row) for row in db.execute(query_sql, params).fetchall()
+        ]
+        probe_rows = [
+            tuple(row) for row in db.execute(probe_sql, params).fetchall()
+        ]
+        if baseline_rows != probe_rows:
+            raise RuntimeError(
+                f"{key}: MATERIALIZED visible_tasks changed query result"
+            )
+
+        plan = [
+            row[3]
+            for row in db.execute("EXPLAIN QUERY PLAN " + probe_sql, params).fetchall()
+        ]
+        if not plan or not any("MATERIALIZE visible_tasks" in item for item in plan):
+            raise RuntimeError(
+                f"{key}: forced materialization is missing from EXPLAIN QUERY PLAN"
+            )
+
+        db.execute(probe_sql, params).fetchall()  # warm cache once
+        samples = []
+        row_counts = []
+        for _ in range(repeats):
+            started = time.perf_counter()
+            rows = db.execute(probe_sql, params).fetchall()
+            row_counts.append(len(rows))
+            samples.append((time.perf_counter() - started) * 1_000)
+
+        if len(set(row_counts)) != 1 or row_counts[0] != len(baseline_rows):
+            raise RuntimeError(
+                f"{key}.materialized_probe: result row count changed: {row_counts}"
+            )
+
+        p50_ms = round(statistics.median(samples), 2)
+        p95_ms = round(percentile(samples, 0.95), 2)
+        p99_ms = round(percentile(samples, 0.99), 2)
+        max_ms = round(max(samples), 2)
+        if not 0 <= p50_ms <= p95_ms <= p99_ms <= max_ms:
+            raise RuntimeError(
+                f"{key}.materialized_probe: invalid latency percentile order: "
+                f"p50={p50_ms}, p95={p95_ms}, p99={p99_ms}, max={max_ms}"
+            )
+
+        baseline_p95_ms = results[key]["p95_ms"]
+        results[f"{key}.materialized_probe"] = {
+            "query": query_name,
+            "variant": "visible_tasks AS MATERIALIZED",
+            "sample_count": len(samples),
+            "rows_returned": row_counts[0],
+            "result_matches_default": True,
+            "baseline_p95_ms": baseline_p95_ms,
+            "p50_ms": p50_ms,
+            "p95_ms": p95_ms,
+            "p99_ms": p99_ms,
+            "max_ms": max_ms,
+            "p95_change_pct_vs_default": round(
+                ((p95_ms / baseline_p95_ms) - 1) * 100, 2
+            ) if baseline_p95_ms > 0 else None,
+            "explain": plan,
+        }
+
     return results
 
 

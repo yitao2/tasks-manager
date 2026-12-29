@@ -5,7 +5,7 @@
 > A/B/C/D 是并行工作线；KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算是独立授权门禁。下方旧日期记录只作证据，不作为当前任务队列。
 
 ### 当前基线
-- 第一轮 A/B/C 代码验收 SHA：`76961599695c5d90fedb8bf689c8905537f6d6df`；Product Core #648 [Run 52428949187](https://github.com/yitao2/tasks-manager/actions/runs/52428949187) 16/16 success；Product Worker #856 [Run 52428949147](https://github.com/yitao2/tasks-manager/actions/runs/52428949147) 56 个实际步骤 success、0 failure，只有 cargo-audit 安装因缓存命中 skipped，审计主体通过。两条轨道同 SHA 全量通过。
+- 当前产品验证 SHA：`5c5ee40ac9f9549299d5e659e44975613ce3bc0f`；Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 16/16 success；Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091) 56 个实际步骤 success、0 failure，仅 cargo-audit 安装命中缓存 skipped、审计主体通过。两条轨道同 SHA 全量通过。
 - Auth Benchmark POC #232 [Run 52421642503](https://github.com/yitao2/tasks-manager/actions/runs/52421642503) success，但只是本地 stub/进程清理 harness，不是 Cloudflare 远程资源测量。
 - Remote KDF #127 [Run 52388455644](https://github.com/yitao2/tasks-manager/actions/runs/52388455644) 启动失败，无远程样本；`WorkerKdfGate` 继续 fail closed。
 
@@ -22,12 +22,16 @@
 - Worker 后续 SSR/Chromium、Session Cookie/改密 D1故障注入、PBKDF2候选本地Runtime、组织/权限/统计、fresh migrations/ledger全部通过。
 - Core artifact `analytics-capacity-baseline` ID `18106396196`；四档 profile 完成，仅作为 SQLite 本地查询计划/退化基线，不是远程 D1指标。
 
-### 第二轮 A/B/C 补测（不等待 D）
-1. A：新增 `UserStatus::Archived` 登录应用层测试，验证 dummy verification、统一 AuthenticationFailed 和无 Session 签发；Core + Worker 在新 SHA 同批验收。
-2. B：第一轮新增 Scope/账号创建负向测试与 Worker 组织/代理/归档全量已通过；继续按 backlog 核对尚未有自动化证据的角色组合，只补缺口。
-3. C：Core #648 容量 artifact 与 Worker #856 时区/Scope analytics SQL 已通过；复用 #852 20/50/100 本地 mixed-load 证据，不重复运行同类负载，除非代码或查询语义变化。
-4. 同一轮 A 代码、测试、验收台账和 Core/Worker markers 合并为一个 feature-sized main commit，Core/Worker 同 SHA 并行验收。
-5. D 不依赖 A/B/C：用户本机完成 WSL2/Ubuntu/WSLg 后再启动 22 项隔离 M5；用户尚未通知环境就绪前不启动 D。KDF Remote Dev 需新 SHA 单次授权，但不影响 A/B/C。
+### 第二轮 A/B/C 补测（已关闭）
+1. A：归档账号登录 dummy verification、统一 AuthenticationFailed、no-Session 由 Core #650 / Worker #857 同 SHA 通过。
+2. B：第一轮 Scope/账号创建负向回归 + Worker #857 组织/代理/归档/恢复全量通过；暂未发现需要修改生产 RBAC 的新缺陷，继续按 Spec 反向核对遗漏场景。
+3. C：Core #650 四档容量报告通过；Worker #857 analytics SQL 时区/Scope 检查通过；复用 Worker #852 20/50/100 本地 mixed-load 证据，不重跑同类基线。
+
+### 第三轮 C 线对照实验（当前执行批次）
+1. 仅在 `analytics_capacity_benchmark.py` 中为 Team/Project metrics 增加 `visible_tasks AS MATERIALIZED` 探针；基准查询本身和生产 SQL 不修改。
+2. 每个 small/target/stress/history profile 都使用同一数据库、同一参数和相同重复次数，先要求默认查询与探针结果逐列完全一致，再记录 EXPLAIN、P50/P95/P99/max 和相对默认 P95 变化。
+3. 只触发 Product Core，因为本批只改变 Core 侧 SQLite 容量测试脚本，不改 Worker runtime/API/Rust/迁移；避免重复跑无关 Worker 全量 CI。若后续决定调整生产查询，再将 SQL、回归和 Core/Worker 合并成同一 SHA 双轨验收。
+4. D 不依赖 A/B/C：用户完成 WSL2/Ubuntu/WSLg 后再启动 22 项隔离 M5；用户未通知前不启动 D。KDF Remote Dev 仍需准确 SHA 单次授权，但不阻塞 C 对照实验。
 
 ### 合并测试规则
 - A/B/C 同批改动收敛后，Core 和 Worker 各跑一次，两个 run 必须绑定同一最终 SHA。
