@@ -24,11 +24,13 @@ case "$*" in
     touch "$PREVIEW_SECRET_REVOKED"
     ;;
   *"preview delete"*)
-    if [[ "${FAKE_DELETE_FAIL:-}" == true ]]; then exit 1; fi
+    if [[ "${FAKE_PREVIEW_ALREADY_MISSING:-}" == true ]]; then echo 'This Worker does not exist on your account. [code: 10007]' >&2; exit 1; fi
+    if [[ "${FAKE_DELETE_FAIL:-}" == true ]]; then echo 'simulated API failure' >&2; exit 1; fi
     touch "$PREVIEW_DELETED"
     ;;
   *"delete --name"*)
-    if [[ "${FAKE_WORKER_DELETE_FAIL:-}" == true ]]; then exit 1; fi
+    if [[ "${FAKE_WORKER_ALREADY_MISSING:-}" == true ]]; then echo 'This Worker does not exist on your account. [code: 10007]' >&2; exit 1; fi
+    if [[ "${FAKE_WORKER_DELETE_FAIL:-}" == true ]]; then echo 'simulated API failure' >&2; exit 1; fi
     touch "$WORKER_DELETED"
     ;;
   *) echo "unexpected npx args" >&2; exit 90 ;;
@@ -46,7 +48,7 @@ while (($#)); do
     *) shift ;;
   esac
 done
-if [[ -f "$WORKER_DELETED" ]]; then printf '404'; exit 0; fi
+if [[ -f "$WORKER_DELETED" || "${FAKE_URL_GONE:-}" == true ]]; then printf '404'; exit 0; fi
 if [[ -f "$PREVIEW_SECRET_REVOKED" ]]; then printf '503'; exit 0; fi
 if [[ -f "$PREVIEW_DELETED" ]]; then printf '503'; exit 0; fi
 if [[ -z "$auth" ]]; then
@@ -121,3 +123,15 @@ test "$delete_rc" -ne 0
 test -f "$PREVIEW_SECRET_REVOKED"
 test -f "$PREVIEW_DELETED"
 echo "Worker Preview incomplete cleanup is reported as failure."
+
+
+# Already-absent Preview and Worker are idempotent cleanup success only when URL verification is 404.
+rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_SECRET_REVOKED" "$PREVIEW_DELETED" "$WORKER_DELETED"
+(
+  cd "$script_dir/.."
+  bash scripts/run-preview-kdf-benchmark.sh create
+)
+FAKE_PREVIEW_ALREADY_MISSING=true FAKE_WORKER_ALREADY_MISSING=true FAKE_URL_GONE=true PREVIEW_DELETE_VERIFY_ATTEMPTS=1 PREVIEW_DELETE_VERIFY_INTERVAL=0 \
+  bash "$script_dir/run-preview-kdf-benchmark.sh" cleanup > "$tmp/already-missing-output" 2>&1
+grep -q 'preview_cleanup=verified' "$tmp/already-missing-output"
+echo "Worker Preview already-absent resource cleanup mock passed."
