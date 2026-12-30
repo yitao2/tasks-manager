@@ -253,3 +253,25 @@ Remote KDF 授权不是当前 B 非 KDF 审查的前置条件，也不要求先�
 6. **测量结束后：** 不完整或缺少 Analytics 样本一律判失败关闭；撤销一次性 Token、删除对应 GitHub Secret、按精确 Run/Attempt 名称核查并清理临时 Worker。只有 CPU/内存/并发/错误率/1102 数据齐全且算法安全评审通过，才进入生产 KDF 适配器接入决策。
 
 **当前状态：** 尚未向用户申请本轮远程授权。#127 的授权不延伸到任何新 SHA。M5 阶段 A 与 B 非 KDF 工作可以同时推进；不得将本地 PBKDF2 候选 Runtime 测试当作生产 KDF 批准。
+
+
+## 2026-12-30 Remote KDF #129 结果与复测要求
+
+### 结果
+
+| 算法 | 运行结果 | 结论 |
+|---|---|---|
+| Argon2id 19 MiB / t=2 / p=1 | 541 请求，46 次 HTTP 503；失败全部在 concurrency=10（254/300 成功） | Wrangler 明确记录 CPU time limit exceeded，不放行 Workers Free 生产 |
+| PBKDF2-HMAC-SHA256 600,000 | cold request HTTP 500（约 522 ms）；无 warm 样本 | 根因未明；需要归档响应 body 后复测 |
+| Workers Analytics | `isPreview=1` 精确查询无结果 | 无 CPU P95 / memory P999 证据，不能声称性能门禁通过 |
+
+### 后续复测
+
+1. 下一轮在 runner 中保留 cold error response 前 240 个可打印字符；不输出 Token、认证头或用户数据。
+2. Preview Analytics 无数据时，使用唯一 `scriptName` 和同一时间窗回退查询，不扩大到其他 Worker。
+3. 所有 Analytics HTTP 请求必须有 10 秒连接超时、30 秒总超时和有限重试。
+4. 保持当前密码安全参数与 fail-closed；不得为了通过 Free 10 ms/request 而盲目降低 KDF 强度。
+5. 新一轮 Remote Dev 必须使用新 SHA 和单次授权。完成后核验临时 Preview 清理，并撤销 Token / 删除 GitHub Secret。
+
+Cloudflare 官方限制文档：[Workers Limits](https://developers.cloudflare.com/workers/platform/limits/)。
+

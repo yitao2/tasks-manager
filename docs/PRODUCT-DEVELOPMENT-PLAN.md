@@ -2063,3 +2063,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Remote KDF 真实测量、算法/参数审批、生产 KDF 接入和真实密码认证成功路径组成独立串行门禁；只有本地 CI 通过、测量方案与资源清理准备完成后，才向用户申请针对准确 main SHA 的一次性远程测量授权。
 - M5 阶段 A 的 22 项本地/隔离人工用例可与 B 的非 KDF 工作并行，不等待 KDF 远程授权。pending/KDF-gated 身份只用于验证界面和 fail-closed 拒绝；不得将其记为密码登录成功。
 - Windows 操作者使用 `docs/M5-WINDOWS-WSL2-RUNBOOK.md` 在 WSL2 Ubuntu/WSLg 中运行现有隔离入口；人工结果逐项写入 M5 矩阵，不以 CI 绿灯代替人工验收。
+
+
+## 2026-12-30 — Remote KDF #129 实测结论
+
+- Run [#52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，执行 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`，已终态 failure。前置 build、Token/权限检查、isolated Worker build、Analytics schema/read preflight 均通过；未执行 Phase 0 部署。
+- Argon2id 19 MiB / t=2 / p=1：541 次请求中 46 次失败。Concurrency 1/2/5 分别为 30/30、60/60、150/150 全部成功；Concurrency 10 为 254/300 成功，46 次 HTTP 503。Wrangler 日志明确给出 `Worker exceeded CPU time limit`。Cloudflare Workers Free 每请求 CPU 上限为 10 ms，参见官方 [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/)；当前参数未达到生产放行标准。
+- PBKDF2-WebCrypto：首个 cold request HTTP 500（约 522 ms），没有进入 warm/concurrency 矩阵；本轮 runner 未归档错误 body，因此根因未证实。Node WebCrypto 参考向量通过不能替代 Cloudflare Remote Dev 验收。
+- Workers Analytics Preview 精确查询返回空数组，未取得 CPU / memory quantiles。正式 KDF Workflow 已改为在 Preview 过滤器无结果时，回退至精确 scriptName + 时间窗查询；GraphQL curl 增加连接与总超时。Remote runner 对冷请求错误增加响应体安全摘录。
+- KDF Gate 保持 fail closed。不得通过降低 Argon2id/PBKDF2 参数掩盖 Free CPU 限制；完成错误诊断和有效远程指标后，再决定算法、参数或运行方案。若需要新一轮 Remote Dev，按新的精确 SHA 使用新的单次授权。
+
