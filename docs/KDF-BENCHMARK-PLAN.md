@@ -7,7 +7,7 @@
 - 原计划矩阵保持：1 次 cold request + 并发 1/2/5/10 各 30 波，总计 541 请求；冷请求失败立即停止 warm matrix，记录响应片段并尝试 Analytics。
 - Analytics 必须匹配唯一 Worker 名称、Run ID/Attempt 和精确时间窗；要求请求数完整、errors=0、sampleInterval=1、CPU P95/max 和 memory P999 均有数据。目标 CPU P95 ≤7,000 μs，max ≤10,000 μs，memory P999 ≤128 MiB。
 - Remote KDF #130 是 600,000 次历史测试：因为运行时上限 100,000 被拒绝，541 矩阵未启动、Analytics 为空。该结果不代表 60,000 次测试失败，也不能当作 60,000 次通过。
-- #130 的一次性 Token/授权不可复用。60k 远程测试须在 #241 本地 CI 全绿后，为准确 main SHA 重新取得一次性授权和新专用 Token；部署/生产 D1/公开 URL 不在授权内。WorkerKdfGate 继续 fail closed。
+- #130 的一次性 Token/授权不可复用。60k 远程测试须待 Auth Benchmark #247 在准确 main SHA 上通过独立 POC Worker 固定向量/本地 Runner 全部检查后，才准备新的单次授权和专用 Token；部署/生产 D1/公开 URL 不在授权内。WorkerKdfGate 继续 fail closed。
 
 ---
 
