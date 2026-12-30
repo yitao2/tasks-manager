@@ -62,3 +62,10 @@
 - 只把本文件视为“现在做到哪里”的快速事实入口；完整需求/WBS 以 `PRODUCT-DEVELOPMENT-PLAN.md` 为准，授权/技术阻塞以 `EXECUTION-BLOCKERS.md` 为准，具体测试矩阵以各专项文档为准。
 - 每完成一项、每次 Run 进入终态、每次发现失败或用户完成本地人工验收，都更新本文件及对应专项文档，并记录准确 SHA、Run URL、结论和下一动作。
 - 后续会话先读取本文件，再只读取它指向的当前 Run/专项段落。除非有代码/计划冲突、状态缺失或新失败，不全量扫描历史长文档。
+
+## 2026-12-30 远程门禁最新结果
+
+- D1 Run [#52674947238](https://github.com/yitao2/tasks-manager/actions/runs/52674947238) 已完成：生产库 `teamwork-production` 29 项 Migration 成功，Schema 已在 Cloudflare 远程 D1 建立；容量库测试报告 Artifact `18208298722`。20/50 并发样本已取得，100 并发未执行；本轮累计读取 5,147,660 rows，超过 Workers Free 日限额。临时容量数据库已删除，生产库数据保留。下一轮不早于 2026-12-31 00:00 UTC。
+- 远程 D1 新 harness 改为 800 tasks、每虚拟用户每档只执行一条查询，三类 SQL 均衡分配，每档启动前预留读取预算，保护阈值 4.2M rows。普通 push 不再触发 D1 远程工作流。
+- Auth Benchmark #234 [Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704) 已全绿；新远程 KDF 已按本轮授权通过单次专用 marker push 触发。触发 commit 的 SHA 和实际 Run ID 在触发后追加。
+- Cloudflare Workers Free D1 官方当前额度：5M rows read/day、100k rows written/day；每日 00:00 UTC 重置。官方说明超额后 D1 查询会被拒绝，直到重置；已存储数据不受影响。

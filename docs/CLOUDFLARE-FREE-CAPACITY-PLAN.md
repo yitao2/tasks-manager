@@ -1,3 +1,10 @@
+
+## 2026-12-30 首轮 Cloudflare 远程 D1 实测结果
+
+- Run [`52674947238`](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09`。正式库 `teamwork-production`（UUID `73222b38-7445-4f24-bff1-be63128ec719`）和临时容量库均成功应用正式 29 项 migrations；生产 migration ledger 已存在。临时容量库在压测失败后自动删除。
+- Artifact `18208298722`：`rows_read=5,147,660`、`rows_written=49,870`。20/50 并发各完成 task_list、personal_metrics、team_metrics 三类查询；100 并发未执行。20 并发 SQL duration P50：1.555 / 19.468 / 22.385 ms；50 并发：1.463 / 17.988 / 19.500 ms。50 并发 REST 网络 P50：383 / 1,208 / 1,145 ms。REST 网络延迟不是 Worker HTTP E2E 指标。
+- 首轮读取量超过 Workers Free D1 每日 5M rows 限额。本轮停止远程 D1 查询；Free 日限额在 00:00 UTC 重置，超限期间查询会被拒绝，但已保存数据不受影响。
+- harness 已修正为每个虚拟用户每波只执行一条 SQL（3 类查询均衡分配），数据集缩至 800 个合成任务；每档并发启动前预留读取预算，整体保护阈值 4.2M rows。普通代码 push 不再自动启动远程 D1。
 # Cloudflare Workers Free / D1 容量与性能验收\n> 当前远程 D1 执行状态见 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)。当前 Run：[#52674947238](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，已通过生产/容量库 29 项 migrations，远程合成数据压测进行中。\n
 
 > 校准日期：2026-12-26。以下限额以 Cloudflare 官方文档当前公布值为准；正式部署前再次核对。

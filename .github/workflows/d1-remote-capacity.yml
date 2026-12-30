@@ -1,11 +1,11 @@
 name: TeamWork - Remote D1 Capacity and Production Schema
 
 on:
+  # 远程 D1 只由单次授权标记或显式 workflow_dispatch 启动；普通代码 push 不消耗 Free 额度。
   push:
     branches: [main]
     paths:
-      - ".github/workflows/d1-remote-capacity.yml"
-      - "crates/task-worker/scripts/d1-remote-capacity-benchmark.mjs"
+      - "docs/D1-REMOTE-CAPACITY-ONE-TIME-AUTHORIZATION-2026-12-31.md"
   workflow_dispatch:
 
 permissions:
@@ -17,6 +17,9 @@ concurrency:
 
 jobs:
   remote-d1:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[remote-d1-once]'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

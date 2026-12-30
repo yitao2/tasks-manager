@@ -1,3 +1,9 @@
+
+## 2026-12-30 Remote KDF 本地回归和重跑
+
+- Auth Benchmark POC #234 [Run `52674549704`](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` 全部成功：Rust fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 固定向量、Remote Dev diagnostics/failure harness、Worker Wasm build、本地 Worker Web Crypto smoke。
+- 旧 Remote KDF #128 [Run `52441630275`](https://github.com/yitao2/tasks-manager/actions/runs/52441630275) 的 Argon2id 并发 5 采样出现 HTTP 503，PBKDF2/Analytics 未完成，不批准生产 KDF。
+- 用户 2026-12-30 已重新确认新 KDF 专用 Token 和 workers.dev 子域名；本轮专用 marker push 将触发一次 Remote Dev 合成测量，不部署 Worker、不绑定生产 D1、不开放产品 URL。
 # Workers Free 密码 KDF Benchmark 计划\n> 当前 KDF 运行状态见 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)。本地 harness 回归：[#234 / Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，进行中；旧远程 KDF #128 因 Argon2id 并发 5 返回 HTTP 503，未取得完整 PBKDF2/Analytics 证据，不能判通过。\n
 
 > 日期：2026-12-28

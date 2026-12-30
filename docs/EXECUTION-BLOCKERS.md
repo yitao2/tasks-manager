@@ -1,3 +1,11 @@
+
+## 2026-12-30 D1 / KDF 并行执行状态
+
+- 远程 D1 Run [`52674947238`](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09`：Cloudflare API Token 校验、生产 D1 只读识别、容量库和生产库 29 项 Migration 均通过；生产库 UUID `73222b38-7445-4f24-bff1-be63128ec719`，migration ledger 存在。临时容量库失败后已成功删除。
+- D1 报告 Artifact `18208298722` 记录 rows_read `5,147,660`、rows_written `49,870`；20/50 并发三类查询样本已完成，100 并发未执行。每虚拟用户执行三条 SQL 导致超过 Workers Free 每日 5M rows read 限额。Cloudflare 每日 `00:00 UTC` 重置；当日停止该账户后续远程 D1 查询。
+- D1 harness 已修正为 800 个合成任务、每虚拟用户每档仅执行一条 SQL，三类查询均衡分配；并发档启动前预留估算行数，run 级保护阈值 4.2M rows。远程 D1 工作流不再由普通脚本 push 自动触发；下一次专用 D1 marker 仅计划在 2026-12-31 UTC 配额重置后提交。
+- Auth Benchmark POC #234 [Run `52674549704`](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` 已全绿；Rust/Clippy/audit、PBKDF2 向量、Remote Dev 诊断与失败注入、Worker Wasm build 和本地 Web Crypto smoke 均通过。
+- 旧 Remote KDF #128 [Run `52441630275`](https://github.com/yitao2/tasks-manager/actions/runs/52441630275) 曾在 Argon2id 并发 5 出现 HTTP 503，未完成 PBKDF2/Analytics。新一轮使用用户本轮已配置的新 Token，专用 KDF marker push 仅运行 Remote Dev 合成基准，不能触发 deploy-phase0。
 \n> 当前进度、在跑 Run 和下一动作以 [`PROJECT-STATUS.md`](PROJECT-STATUS.md) 为唯一快速入口。本文件保留详细证据与阻塞历史；更新状态时先同步 PROJECT-STATUS.md，再更新对应阻塞条目。\n
 ## 2026-12-30 D1 绑定参数上限修正
 

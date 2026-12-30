@@ -40,6 +40,8 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.15.0"
+      - name: Validate remote D1 benchmark JavaScript syntax
+        run: node --check crates/task-worker/scripts/d1-remote-capacity-benchmark.mjs
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-12-10
