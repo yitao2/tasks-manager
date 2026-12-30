@@ -2059,7 +2059,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 ## 2026-12-28 KDF 验收状态校准
 
 - 生产 PBKDF2 候选适配器隔离 Worker Runtime smoke 已提交为非默认 Cargo feature；首次提交的 Product Worker 在 Rustfmt 失败，feature build 与 Runtime smoke 未执行。格式修复已提交 main，当前精确 SHA 的 Worker CI 待人工触发并核对。
-- 远程 KDF 当前只测试 PBKDF2-HMAC-SHA256 600,000 iterations；Argon2id 已由用户放弃，scrypt 不进入候选。单一 Worker 每轮 541 次请求，Analytics 缺失/采样/请求错误/超 CPU 或内存均失败关闭。
+- PBKDF2-HMAC-SHA256 600,000 iterations 仍为密码安全目标；但托管 Workers Web Crypto 已在 #130 明确拒绝该参数，因此远程 KDF 目前暂停，原计划 541 请求矩阵未执行。Argon2id 已放弃，scrypt 不进入候选；需先确定替代认证执行环境。
 - 不使用 TinyFish，不购买付费服务；只在 Cloudflare Free 下验证。Remote Dev 需用户针对通过 CI 的精确 SHA 单次授权，不包括远程 D1、生产部署或访问入口开放。
 
 ## 2026-12-29 Remote KDF #127 失败诊断修复状态
@@ -2091,7 +2091,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Argon2id 19 MiB / t=2 / p=1：541 次请求中 46 次失败。Concurrency 1/2/5 分别为 30/30、60/60、150/150 全部成功；Concurrency 10 为 254/300 成功，46 次 HTTP 503。Wrangler 日志明确给出 `Worker exceeded CPU time limit`。Cloudflare Workers Free 每请求 CPU 上限为 10 ms，参见官方 [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/)；当前参数未达到生产放行标准。
 - PBKDF2-WebCrypto：首个 cold request HTTP 500（约 522 ms），没有进入 warm/concurrency 矩阵；本轮 runner 未归档错误 body，因此根因未证实。Node WebCrypto 参考向量通过不能替代 Cloudflare Remote Dev 验收。
 - Workers Analytics Preview 精确查询返回空数组，未取得 CPU / memory quantiles。正式 KDF Workflow 已改为在 Preview 过滤器无结果时，回退至精确 scriptName + 时间窗查询；GraphQL curl 增加连接与总超时。Remote runner 对冷请求错误增加响应体安全摘录。
-- KDF Gate 保持 fail closed。Argon2id 已退出；PBKDF2 固定 600,000 iterations，不得降低参数掩盖 Free CPU 限制。先完成 PBKDF2 cold 500 根因诊断和有效远程指标，再决定是否准入。新一轮 Remote Dev 必须按新 SHA 使用新的单次授权。
+- KDF Gate 保持 fail closed。Argon2id 已退出；PBKDF2 固定 600,000 iterations，不得降低参数。#130 的 cold 500 根因已证实为托管 Workers Web Crypto 100,000 次上限，Analytics 无样本；不得重复相同 Remote Dev。先评估外部 Auth Provider/独立后端，选型和授权完成后再做 PoC。
 
 
 

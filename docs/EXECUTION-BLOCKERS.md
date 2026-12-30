@@ -13,10 +13,10 @@
 ## 2026-12-30 KDF 候选收敛：仅 PBKDF2
 
 - 用户已明确决定放弃 Argon2id。后续不再构建、执行远程测试或维护 Argon2id 测试矩阵；Run #129 的 CPU 超限结果保留为历史证据。
-- 当前唯一候选：PBKDF2-HMAC-SHA256，Workers 原生 Web Crypto，600,000 iterations；生产候选使用 CSPRNG 生成独立 16-byte Salt，派生输出 32 bytes。
-- PBKDF2 历史 Remote Run #129 冷请求 HTTP 500 根因仍未知；旧 runner 未保存响应体。新的 PBKDF2-only runner 已加入冷请求响应体安全摘录；Analytics exact-scriptName + 时间窗回退也已并入新工作流，但二者仍待新远程运行验证。
+- 密码 KDF 安全目标仍为 PBKDF2-HMAC-SHA256 / 600,000 iterations / CSPRNG 16-byte salt / 32-byte output；但 Remote Run #130 已确认托管 Workers Web Crypto 拒绝超过 100,000 次迭代，因此该实现路径不可用。
+- PBKDF2 Remote Run #130 已归档准确错误正文：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。Analytics exact-scriptName 查询为空；无 CPU/内存样本，541 请求矩阵未启动。
 - PBKDF2-only POC 已修改算法路由、Worker-name allowlist、Analytics validator、remote runner 与 stub harness；Argon2id/scrypt Rust 依赖和活动路由已移除。Auth Benchmark #237（SHA `ffa464d9`）与扩展门禁 #238（SHA `0f6cb45c`）均终态 success；#238 的 17 个实际检查步骤全部通过，包含旧算法移除检查、Worker-name/Analytics 单测、Wasm build 和本地 Wrangler smoke。
-- 本地 CI 已通过，不依赖 Cloudflare KDF Token。当前唯一 KDF 外部阻塞是新 SHA 的 Remote Dev 单次授权和新专用 Token；旧 Token 已删除，不得复用旧授权。WorkerKdfGate 继续 fail closed。
+- Auth Benchmark #237/#238 原始 PBKDF2-only 本地 CI 已通过；#239 正在执行诊断分类回归，#240 排队验证修正后的报告格式。当前唯一 KDF 技术阻塞是 Workers Web Crypto 对 600,000 参数不兼容；Firebase Auth Spark 优先、Supabase Auth Free 备选仅为评估建议，尚未选型。WorkerKdfGate 继续 fail closed。
 
 ---
 

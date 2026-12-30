@@ -55,19 +55,19 @@
 
 ## 2. 现有 POC 与候选算法
 
-仓库独立 POC poc/auth-benchmark 已收敛为单一 PBKDF2 Web Crypto 路由、固定合成向量、Analytics validator 和 Remote Dev 诊断 harness。Argon2id / scrypt 路由、Rust/Wasm 实现与依赖已从活动 POC 移除。
+仓库独立 POC poc/auth-benchmark 已收敛为单一 PBKDF2 Web Crypto 路由、固定合成向量、Analytics validator 和 Remote Dev 诊断 harness。Argon2id / scrypt 路由、Rust/Wasm 实现与依赖已从活动 POC 移除。注意：Remote KDF #130 已证明托管 Workers Web Crypto 将超过 100,000 次的 PBKDF2 请求拒绝；本地 Wrangler 不具备相同托管限制，因此本 POC 的 Web Crypto 路由只保留本地向量与诊断回归，不再作为可用的 600,000 次远程实现。
 
 ## 3. 候选算法与测试矩阵
 
 | 候选 | 参数 | 实现路径 | 目的 |
 |---|---|---|---|
-| PBKDF2-HMAC-SHA256 | 600,000 iterations；生产随机 16-byte salt；32-byte output | Workers 原生 Web Crypto crypto.subtle.deriveBits | 当前唯一候选；实测 Free CPU、内存、并发和 Analytics |
+| PBKDF2-HMAC-SHA256 | 600,000 iterations；生产随机 16-byte salt；32-byte output | Workers 原生 Web Crypto（托管运行时 100,000 次上限，600,000 不可执行） | 安全目标保留；此执行路径 blocked；转向外部 Auth Provider/其他后端 |
 
 Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮不测试其他参数工作因子，不以低于 600,000 iterations 的结果作为生产选型依据。
 
 当前活动基准固定为 600,000 iterations；不测试低迭代参数曲线，不以降低工作因子绕过 Workers Free CPU 限制。若固定参数不能满足运行限制，应评估认证运行环境，而不是降低参数。
 
-## 4. 测量方式
+## 4. 测量方式（原定方案；Run #130 后暂停）
 
 1. 使用现有 poc/auth-benchmark Wrangler Remote Dev；不创建持久化部署，不绑定 D1/KV/R2 等资源，不访问真实用户数据。Worker 仅按固定路径选择算法，参数、密码和 salt 均为源码固定值；不读取请求体或查询参数。
 2. **当前没有 Worker 层 `BENCH_TOKEN` 请求校验。** 运行边界依赖专用 Cloudflare API Token 建立 Wrangler Remote Dev 控制会话，以及 GitHub Runner 内绑定到 `127.0.0.1` 的本地代理；工作流只从同一 Runner 通过该代理发送固定 GET 请求。该 API Token 用于 Cloudflare 控制面，不是每个 Worker 请求携带的应用层凭据。不得输出/分享临时远程 URL，不得开放 workers.dev、Version URL、自定义域名或 route。若未来改成任何可公开访问的部署/Preview，必须先实现并测试独立请求级认证（包括 BENCH_TOKEN 或等效机制），不得沿用当前无请求级 Token 的实现。

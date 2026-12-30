@@ -92,13 +92,13 @@ Workers Logs 会将 CPU / wall durations 向下取整到整数毫秒；低于 1 
 - 对内存峰值，只能使用平台真实返回的 `max.memoryUsageBytes` / `max.wasmMemoryBytes` 记录；若字段缺失或无法关联到 benchmark Worker，明确记为“内存峰值未测量”，不得推断通过。
 - 所有采样必须能按 benchmark Worker 名称、commit SHA、算法、参数、时间窗口区分；若 Analytics 混入其他 Worker 行或无法关联本次 run，该组结果作废。
 
-## 4. 测试矩阵
+## 4. 测试矩阵（Run #130 前的原定方案，当前暂停）
 
 远程只运行 PBKDF2-HMAC-SHA256 一个候选：
 
 | 算法 | 参数 | 执行路径 |
 |---|---|---|
-| PBKDF2-HMAC-SHA256 | 600,000 iterations；生产随机 16-byte salt；32-byte output | Workers 原生 Web Crypto |
+| PBKDF2-HMAC-SHA256 | 600,000 iterations；生产随机 16-byte salt；32-byte output | Workers 原生 Web Crypto：托管运行时拒绝 >100,000，当前 blocked |
 
 单个 PBKDF2 Worker 使用唯一 Run ID + Attempt 名称。测试执行：
 
@@ -271,7 +271,7 @@ Remote KDF 授权不是当前 B 非 KDF 审查的前置条件，也不要求先�
 5. **向用户申请一次性授权：** 我会给出当时准确的完整 main SHA、Workflow 链接、预计远程动作、资源阈值与清理步骤。用户在仓库 Actions → `TeamWork - Rust Worker and D1 POC`（`.github/workflows/teamwork-poc.yml`）选择 `main`，设置 `confirm_remote_test=true`、`confirm_deploy=false` 后手动运行。Auth Benchmark POC 是本地 CI，不是 Remote Dev 入口；本步骤不启动部署。
 6. **测量结束后：** 不完整或缺少 Analytics 样本一律判失败关闭；撤销一次性 Token、删除对应 GitHub Secret、按精确 Run/Attempt 名称核查并清理临时 Worker。只有 CPU/内存/并发/错误率/1102 数据齐全且算法安全评审通过，才进入生产 KDF 适配器接入决策。
 
-**当前状态：** Argon2id 已正式退出活动候选；PBKDF2-only 本地 Auth Benchmark #237/#238 均已通过。下一步针对最新 main SHA 在启动前实时核验 GitHub `main` HEAD，并将完整 SHA 写入当次授权信息 申请一次性 Remote Dev 授权并配置新 Token。M5 阶段 A 与 B 非 KDF 工作可以同时推进；本地 PBKDF2 验收不等于远程资源通过或生产算法批准。
+**当前状态（2026-12-30 Run #130 后）：** Argon2id 已正式退出；PBKDF2 600,000 次为仍保留的安全目标，但 Cloudflare 托管 Workers Web Crypto 明确拒绝超过 100,000 次迭代，冷请求 HTTP 500，Analytics 无样本，541 矩阵未启动。当前不得重复 Remote Dev 或下调参数。#239/#240 只验证本地诊断分类和报告格式。工程转向外部认证服务评估（Firebase Auth Spark 优先 PoC、Supabase Auth Free 备选），具体参见 `docs/AUTH-PROVIDER-EVALUATION.md`；未选型、未实施。M5 A/B 的非 KDF 工作继续并行；WorkerKdfGate 保持 fail closed。
 
 
 ## 2026-12-30 Remote KDF #129 结果与复测要求
