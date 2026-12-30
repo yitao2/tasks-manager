@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "缺少 CLOUDFLARE_REMOTE_TEST_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "缺少 CLOUDFLARE_PREVIEW_TEST_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "缺少 CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           node scripts/validate-preview-wrangler-config.mjs wrangler.preview.toml
           node scripts/preflight-cloudflare-analytics.mjs
@@ -72,7 +72,7 @@ jobs:
         run: bash scripts/run-preview-kdf-benchmark.sh create
 
       - name: Allow Preview Analytics ingestion
-        if: always() && steps.preview_benchmark.outcome != 'skipped'
+        if: always() && steps.preview_benchmark.outcome == 'success'
         run: sleep 60
 
       - name: Query exact Preview Analytics and enforce CPU/memory gates
@@ -87,6 +87,8 @@ jobs:
         if: always()
         working-directory: poc/auth-benchmark
         shell: bash
+        env:
+          PREVIEW_METADATA_FILE: ${{ runner.temp }}/teamwork-preview-kdf-metadata.json
         run: |
           set -euo pipefail
           if [[ -f "$PREVIEW_METADATA_FILE" ]]; then
