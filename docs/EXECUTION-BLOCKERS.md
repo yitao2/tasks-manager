@@ -1,3 +1,15 @@
+## 2026-12-30 KDF 远程根因确认：Workers Web Crypto PBKDF2 上限（当前阻塞）
+
+- Run [TeamWork POC #130](https://github.com/yitao2/tasks-manager/actions/runs/52698985563)，Run ID `52698985563`，SHA `2840ed37f6b5155ccd5748cb0af8067462edaad3`，终态 failure。
+- 前置 `build-and-test` 全部成功；Remote Auth Job 的新 Token/账户验证、Analytics schema/read preflight、PBKDF2 Wasm build 均通过。真正冷请求返回 HTTP 500，报告原文：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。
+- 归档 Artifact `18220437024` 显示：冷请求失败；541 warm request matrix 未执行；Analytics 查询返回 `workersInvocationsAdaptive: []`；Wrangler 进程组已停止；部署 Job skipped。
+- Cloudflare 官方 workerd Issue #1346 仍为 Open，描述运行时 PBKDF2 上限 100,000；2026 年 9 月 Payload 官方 D1 模板亦报告 600,000 在托管 Workers 中被拒绝。Cloudflare Workers Free 每 HTTP invocation CPU 限额为 10ms（官方 Limits 文档，2026-12-22 更新）。本次直接远程响应与平台公开资料相互印证。
+- **不允许的“修复”：** 将迭代次数下调到 100,000、用本地 Wrangler smoke 替代托管运行时验证、把空 Analytics 当通过、将纯 JS/Wasm 未测实现直接接入 Free 生产。
+- **当前处置：** PBKDF2 目标保持 600,000；WorkerKdfGate 保持 fail closed；不在本次一次性授权下重跑 Remote Dev。需要重新设计认证执行环境（例如外部认证服务或独立具备足够 CPU 配额的后端），并在用户明确确认新方案后再开展相关实现。
+- 一次性远程运行已终态；须撤销本次 Cloudflare 专用 Token，并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。不影响独立 D1 Token。
+
+---
+
 ## 2026-12-30 KDF 候选收敛：仅 PBKDF2
 
 - 用户已明确决定放弃 Argon2id。后续不再构建、执行远程测试或维护 Argon2id 测试矩阵；Run #129 的 CPU 超限结果保留为历史证据。

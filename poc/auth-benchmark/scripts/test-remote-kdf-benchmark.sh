@@ -23,6 +23,11 @@ out=""; url=""
 while (($#)); do case "$1" in --output) out="$2"; shift 2 ;; http://127.0.0.1:8787/bench/*) url="$1"; shift ;; *) shift ;; esac; done
 echo "$url" >> "$TRACE"
 algorithm="${url##*/}"
+if [[ "${FAKE_PBKDF2_ITERATION_CAP:-}" == yes ]]; then
+  echo "PBKDF2 JsValue(NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)." > "$out"
+  printf '500'
+  exit 0
+fi
 if [[ "${FAKE_HTTP:-200}" != 200 ]]; then echo bad > "$out"; printf '%s' "$FAKE_HTTP"; exit 0; fi
 if [[ "${FAKE_HTTP_AFTER_COLD:-}" == 503 ]]; then
   if ! mkdir "$TRACE.$algorithm.cold" 2>/dev/null; then
@@ -58,6 +63,17 @@ grep -q '冷请求状态码或响应体不正确' "$tmp/http503-output"
 grep -q 'cold_request=failed http=503 response_excerpt=bad' "$tmp/http503-output"
 grep -q session_stopped=true "$failure_dir/wrangler-pbkdf2-webcrypto.status"
 while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "HTTP 503 leaked process"; exit 1; } || true; done < "$tmp/http503-pids"
+
+# Hosted Workers rejects PBKDF2 iteration counts greater than 100,000.
+cap_dir="$(run_failure workers-iteration-cap FAKE_PBKDF2_ITERATION_CAP=yes)"
+grep -q 'failure_class=workers_pbkdf2_iteration_cap' "$cap_dir/auth-benchmark-report.txt"
+grep -q 'maximum_supported_iterations=100000' "$cap_dir/auth-benchmark-report.txt"
+grep -q 'requested_iterations=600000' "$cap_dir/auth-benchmark-report.txt"
+grep -q 'warm_matrix=not_started' "$cap_dir/auth-benchmark-report.txt"
+test "$(wc -l < "$tmp/workers-iteration-cap-trace")" -eq 1
+grep -q 'iteration counts above 100000 are not supported' "$tmp/workers-iteration-cap-output"
+grep -q session_stopped=true "$cap_dir/wrangler-pbkdf2-webcrypto.status"
+while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "PBKDF2 iteration-cap failure leaked process"; exit 1; } || true; done < "$tmp/workers-iteration-cap-pids"
 
 # Warm-wave HTTP 503 must be recorded without truncating the other concurrency tiers or algorithm.
 warm_failure_dir="$tmp/warm-http503"; mkdir -p "$warm_failure_dir"
@@ -103,4 +119,4 @@ test "$timeout_rc" -ne 0
 grep -q 'startup=timeout' "$timeout_dir/wrangler-pbkdf2-webcrypto.status"
 grep -q session_stopped=true "$timeout_dir/wrangler-pbkdf2-webcrypto.status"
 while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "timeout leaked process"; exit 1; } || true; done < "$tmp/timeout-pids"
-echo "Remote KDF failure harness passed: HTTP 503, Wrangler exit 37, timeout, redaction and process cleanup."
+echo "Remote KDF failure harness passed: HTTP 503, PBKDF2 100k iteration cap, Wrangler exit 37, timeout, redaction and process cleanup."

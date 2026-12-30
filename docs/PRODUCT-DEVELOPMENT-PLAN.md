@@ -1,12 +1,22 @@
 # TeamWork 完整产品开发计划 — 当前 KDF 决策补充
 
-> 2026-12-30（北京时间）用户明确决定：放弃 Argon2id，活动候选收敛为 PBKDF2-HMAC-SHA256 600,000 iterations。生产实现使用随机 16-byte Salt、32-byte 派生值、Workers 原生 Web Crypto。该决策只改变候选与测试范围，不代表 PBKDF2 已通过远程验收或生产算法审批。
+> 2026-12-30（北京时间）用户明确决定：放弃 Argon2id，密码 KDF 目标保留为 PBKDF2-HMAC-SHA256 600,000 iterations、随机 16-byte Salt、32-byte 派生值。TeamWork POC #130 已证实托管 Workers 原生 Web Crypto 拒绝超过 100,000 次迭代，因此当前 Cloudflare Workers Free 技术路径不可用；不得通过降参或本地 smoke 误判通过。
 >
-> PBKDF2-only 当前状态：Auth Benchmark #237 与扩展门禁 #238 已终态 success（#238 的 17 个实际检查全部通过）；下一步针对最新 main SHA 在启动前实时核验 GitHub `main` HEAD，并将完整 SHA 写入当次授权信息 申请一次性 Remote Dev 授权并配置新专用 Token；先执行单次 cold request 和响应体诊断，再执行并发 1/2/5/10；取得 Analytics CPU P95/max、memory P999、完整样本和错误率后进行安全评审；最后才接入生产认证并完成登录/首次改密/重置闭环。任一门禁未通过，WorkerKdfGate 保持 fail closed。
+> PBKDF2-only 当前状态：Auth Benchmark #237/#238 本地验收成功（#238 的 17 项实际检查全部通过）；Remote KDF #130 对 600,000 次参数返回明确 100,000 iteration cap，冷请求失败，541 矩阵未开始，Analytics 空数组。下一步不再重复相同 Remote Dev，而是评估可满足 600,000 参数且无新增预算的认证执行环境；在执行环境确定及重新授权前，WorkerKdfGate 保持 fail closed。
 >
-> Argon2id Run #129 的 CPU 超限结果仅作为历史记录，不再安排 Argon2id 构建、调参或远程测试。旧 KDF Token 已删除，新远程测试需要新 SHA、新授权和新 Token。
+> Argon2id Run #129 的 CPU 超限结果仅作为历史记录，不再安排 Argon2id 构建、调参或远程测试。Run #130 的一次性 KDF Token 不得复用，Run 终态后撤销 Cloudflare Token 并删除 GitHub Secret；认证执行环境方案未重新批准前不再触发远程 KDF。
 
 ---
+
+## 2026-12-30 KDF 运行时阻塞补充（Run #130）
+
+- 归档 Artifact [18220437024](https://github.com/yitao2/tasks-manager/actions/runs/52698985563) 的真实冷请求正文：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。
+- 同一 Run 的本地构建链全部成功，Remote Dev 首个请求收到 HTTP 500；并发矩阵没有启动；Analytics 精确查询为空，未取得 CPU/memory 指标。
+- Cloudflare `workerd` Issue #1346 当前仍 Open（https://github.com/cloudflare/workerd/issues/1346）；Workers Free 官方 CPU 限额为 10ms/HTTP request（https://developers.cloudflare.com/workers/platform/limits/）。
+- 结论：Workers 原生 Web Crypto 无法承载 600,000 PBKDF2 参数；不得下调到 100,000。纯 JS/Wasm 替代方案没有真实 Free CPU 数据，暂不进入生产。WorkerKdfGate fail closed。
+- 产品开发继续推进 A/B/C/D 的非 KDF 工作；认证实现暂时作为外部执行环境选择阻塞，不得让该阻塞拖停组织/RBAC、统计查询、M5 人工验收与交付文档。
+
+
 
 
 ## 2026-12-30 Product Worker #862 关闭 DB binding 本地恢复回归

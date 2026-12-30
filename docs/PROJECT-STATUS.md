@@ -13,7 +13,7 @@
 
 | 工作线 | 当前判断 | 已有证据 | 未完成事项 |
 |---|---|---|---|
-| A — 认证与账号 | 非 KDF 自动化主干和 PBKDF2-only 本地验收已通过；远程测量与生产认证闭环未完成 | Product Core #654、Product Worker #863；Auth Benchmark #237/#238 本地 CI 全绿。KDF 生产算法/参数尚未批准；真实登录、Session 签发、初始凭据、改密/重置成功路径仍被 WorkerKdfGate 阻断 |
+| A — 认证与账号 | 非 KDF 自动化主干通过；KDF 被 Cloudflare Workers 原生 PBKDF2 100,000 次上限阻断，生产认证闭环未完成 | Product Core #654、Product Worker #863；Auth Benchmark #237/#238 本地 CI 全绿；TeamWork POC #130 远程冷请求精确确认 600,000 次请求被平台拒绝 | 保持 600,000 参数与 WorkerKdfGate fail closed；重新评估认证执行环境；真实登录、Session 签发、初始凭据、改密/重置成功路径未关闭 |
 | B — 组织与 RBAC | 自动化实现/验收主干已通过 | Product Worker #863 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 22 项隔离人工旅程逐项留证；冻结的 BLK-035/037 不重开 |
 | C — 统计与数据 | 本地验收通过；远程容量复测已定时安排 | Product Core #654 统计 SQL 物化优化通过；生产 D1 29 项 Migration 已成功 | 2026-12-31 08:05（北京时间）隔离 D1 20/50/100 用户复测；获批匿名样本双人复算 |
 | D — M5 人工验收 | 隔离环境已启动并做初步页面查看；人工旅程未关闭 | WSL2/WSLg、Playwright/Chromium、Wrangler 环境已准备；10 个隔离角色窗口曾启动 | 22 项逐项实际操作、截图/脱敏日志、结果和复核记录；OPS-002 桌面事故演练 |
@@ -25,8 +25,8 @@
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
 | 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:05（北京时间）** 自动启动本次已授权隔离容量复测；上限 4.2M rows |
-| PBKDF2-only 本地验收 | [Auth Benchmark #238](https://github.com/yitao2/tasks-manager/actions/runs/52695403743)，代码 SHA `0f6cb45c` | 已通过（17/17 检查 success） | 旧算法依赖/路由清除、locked Cargo metadata、Rust fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 向量、Worker-name/Analytics validator 单测、541 请求诊断 harness、Worker Wasm build、本地 Wrangler smoke 全部通过 | 本地门禁关闭；下一步针对最新 main SHA 在启动前实时核验 GitHub `main` HEAD，并将完整 SHA 写入当次授权信息 申请一次性 Remote Dev 授权并配置新 KDF Token |
-| 历史 Remote KDF #129 | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，旧 SHA `fb9f8901` | 历史失败记录，不再作为活动双算法矩阵 | Argon2id 已由用户正式放弃；PBKDF2 cold request HTTP 500 且旧 run 未保存响应体；Preview Analytics 无有效指标 | 后续仅按 PBKDF2-only 新 SHA、新专用 Token 和一次性授权远程测试；先冷请求诊断，再进行并发矩阵 |
+| PBKDF2 本地门禁 + Remote KDF #130 | [Auth Benchmark #238](https://github.com/yitao2/tasks-manager/actions/runs/52695403743) / [TeamWork POC #130](https://github.com/yitao2/tasks-manager/actions/runs/52698985563)，远程 SHA `2840ed37` | 本地 17/17 通过；远程终态 failure | 远程响应正文明确：`iteration counts above 100000 are not supported (requested 600000)`；冷请求 HTTP 500；并发矩阵未开始；Analytics 返回空行；Remote Dev 进程组已停止 | 不降低参数、不重跑 Remote Dev；调整认证执行环境/身份方案前保持 WorkerKdfGate fail closed；运行结束后撤销一次性 Token |
+| 历史 Remote KDF #129 | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，旧 SHA `fb9f8901` | 历史失败记录 | Argon2id 并发 10 出现 46/300 HTTP 503；PBKDF2 旧冷请求 500 无响应体 | 仅作为历史证据，不再重跑 Argon2id |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败；本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 不重复全量 CI；仅对受影响代码跑定向回归 |
 ## 远程 D1 当前事实
 
@@ -166,3 +166,14 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 - #237 [Run 52694982970](https://github.com/yitao2/tasks-manager/actions/runs/52694982970) 对 PBKDF2-only 首轮代码也全量 success；#238 是加入旧算法清理与 Worker-name/Analytics 单测后的扩展验收。
 - 最新 main 在启动前实时核验 GitHub `main` HEAD，并将完整 SHA 写入当次授权信息 在 #238 之后只追加文档校准，未改变 POC、远程 workflow 或 Auth Benchmark 代码。
 - 本地/隔离回归不调用 Cloudflare Remote Dev；不代表 PBKDF2 远程 HTTP 500 根因已解决或资源指标通过。旧 KDF Token 已删除，下一步需针对最新 main SHA 取得单次授权并配置新的专用 Token。WorkerKdfGate 保持 fail closed。
+
+
+## 2026-12-30 Remote PBKDF2 #130 根因确认
+
+- [TeamWork - Rust Worker and D1 POC #130](https://github.com/yitao2/tasks-manager/actions/runs/52698985563)，Run ID `52698985563`，main SHA `2840ed37f6b5155ccd5748cb0af8067462edaad3`，终态 failure。
+- `build-and-test` 全部步骤 success；远程 token/账户校验、Analytics schema/read preflight、PBKDF2 Wasm build 均通过；`deploy-phase0` skipped。
+- Remote Dev 冷请求 HTTP 500 的归档响应正文：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。确认根因为 Cloudflare Workers 运行时 PBKDF2 iteration cap，而非 Secret 缺失或 10ms CPU 超限。541 请求矩阵未启动。
+- Analytics 精确 Worker 查询返回空数组；本轮没有可用于 CPU/内存验收的样本。Runner 归档显示本地 Wrangler 进程组已停止。Artifact: `auth-benchmark-remote-dev-report`（ID `18220437024`）。
+- 当前坚持 PBKDF2-HMAC-SHA256 600,000 iterations；不得改为 100,000 或通过更换参数伪造合格。Workers Free 单请求 CPU 限额为 10ms；任何纯 JS/Wasm 替代实现须证明真实 Free CPU 指标，否则不得接入生产。
+- 本地 Wrangler smoke 只能证明本地运行时；不能代替托管 Workers 的真实兼容性检查。WorkerKdfGate 继续 fail closed。
+- 本次一次性测试已结束，不再复用 Token/授权。撤销 Cloudflare 专用 API Token，并从 GitHub Actions 删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`；保留独立的 `CLOUDFLARE_D1_API_TOKEN` 与部署 Secret。

@@ -63,7 +63,16 @@ for algorithm in pbkdf2-webcrypto; do
     if [[ -n "$http" && "$http" != 000 ]]; then
       response_excerpt="$(head -c 240 "$response" | tr '\r\n' ' ' | tr -cd '[:print:]')"
       printf 'algorithm=%s cold_request=failed http=%s response_excerpt=%s\n' "$algorithm" "$http" "$response_excerpt" | tee -a "$report" >&2
-      echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2
+      if [[ "$response_excerpt" == *"iteration counts above 100000 are not supported"* ]]; then
+        printf '%s\\n' \
+          'failure_class=workers_pbkdf2_iteration_cap' \
+          'maximum_supported_iterations=100000' \
+          'requested_iterations=600000' \
+          'warm_matrix=not_started' >> "$report"
+        echo "Cloudflare Workers 运行时拒绝超过 100,000 次 PBKDF2 迭代；本次要求 600,000，属于运行时能力限制，不是 CPU 超时。保持参数不变并停止远程测试。" >&2
+      else
+        echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2
+      fi
       exit 1
     fi
     if [[ -n "$session_pid" ]] && ! kill -0 "$session_pid" 2>/dev/null; then

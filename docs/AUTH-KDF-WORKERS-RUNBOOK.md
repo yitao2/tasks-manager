@@ -8,13 +8,24 @@
 ## 当前决策（2026-12-30，北京时间）
 
 - 用户已明确放弃 Argon2id。它不再属于活动候选，不再构建其 POC Wasm、不再启动 Argon2id 远程 Worker，也不再维护相应测试矩阵。Run #129 的 CPU 超限结果只保留为历史证据。
-- 当前唯一候选为 PBKDF2-HMAC-SHA256：Workers 原生 Web Crypto，600,000 iterations；生产候选使用 CSPRNG 生成独立 16-byte Salt 和 32-byte 派生值。
+- 密码 KDF 目标保持 PBKDF2-HMAC-SHA256 600,000 iterations、CSPRNG 独立 16-byte Salt、32-byte 派生值；但 Remote Run #130 已证明托管 Workers 原生 Web Crypto 会拒绝超过 100,000 次迭代。本 runbook 不再把 Workers Web Crypto 视为可执行的 600,000 次路径。
 - 本地 POC 只提供 /bench/pbkdf2-webcrypto 路由；远程只创建一个按 Run ID/Attempt 唯一命名的 PBKDF2 Worker。请求矩阵为 1 次冷请求 + 并发 1/2/5/10 各 30 波，共 541 次请求。
-- PBKDF2 远程 HTTP 500 根因仍未定位；新 runner 已加入冷请求响应体片段采集。Analytics 已增加精确 Worker 名称 + 时间窗回退，但尚未通过新一轮远程数据验证。
-- PBKDF2-only 本地验收已通过：Auth Benchmark #237（代码 SHA `ffa464d9`）全量成功；Auth Benchmark #238（代码 SHA `0f6cb45c`）17 个实际检查全部 success，新增 retired-candidate absence、Worker-name、Analytics validator 单测也通过。Remote Dev 尚未重跑；PBKDF2 HTTP 500 根因和 CPU/内存指标仍未验证，WorkerKdfGate 继续 fail closed。
-- 旧 KDF Token 已删除。PBKDF2-only 本地 CI 已通过；下一步针对最新 main SHA 在启动前实时核验 GitHub `main` HEAD，并将完整 SHA 写入当次授权信息 申请一次性 Remote Dev 授权并配置新的专用 Token。授权不包含部署、远程 D1、公开 URL 或真实账号数据。
+- Remote Run #130 已归档 PBKDF2 冷请求 HTTP 500 根因：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。Analytics 查询返回空数组；无 CPU/内存或并发样本。
+- PBKDF2-only 本地验收 Auth Benchmark #237/#238 通过（#238 17/17）；托管环境 TeamWork POC #130 已失败，证实 100,000 iteration cap。541 矩阵未开始，Analytics 无样本，WorkerKdfGate 继续 fail closed。
+- Run #130 的一次性 KDF Token 不得复用；本轮已结束，必须撤销 Cloudflare 专用 API Token，并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。新一轮远程测试须先选择新的认证执行环境方案并重新取得单次授权。
 
 ---
+
+## 2026-12-30 托管 Workers PBKDF2 100,000 iteration cap — 停止条件
+
+- Run [#130](https://github.com/yitao2/tasks-manager/actions/runs/52698985563) 的归档 HTTP response 明确说明 `iterations above 100000 are not supported`，请求参数为 600,000。
+- Cloudflare workerd Issue #1346 记录相同限制且目前仍为 Open：https://github.com/cloudflare/workerd/issues/1346。
+- 因此当前 `wrangler dev --remote` 的 PBKDF2 Web Crypto 路径不可用；Local Wrangler 不会执行相同的 hosted runtime restriction，不能作为替代证据。
+- 不得将 600,000 下调到 100,000；不得改用未经远程 CPU 验证的 JavaScript/Wasm 运算；不得将 Analytics 空结果当成 pass。
+- Workers Free 每个 HTTP 请求 CPU 限额为 10ms。任何替代实现必须在真实目标计划与托管运行时实测 CPU、内存及错误率。
+- 当前 KDF 门禁维持 fail closed。工程下一步转向认证执行环境评估；本次一次性 Token 需要在 Run 终态后撤销并从 GitHub Secret 删除。
+
+
 
 
 ## 1. 安全前置条件

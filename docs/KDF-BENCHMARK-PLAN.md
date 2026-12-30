@@ -3,13 +3,24 @@
 ## 当前活动决策（2026-12-30，北京时间）
 
 - 用户已明确决定：放弃 Argon2id，当前只测试 PBKDF2-HMAC-SHA256。Argon2id 不再进入构建、远程 Worker、Analytics 或验收矩阵；Run #129 的 CPU 超限数据只保留历史记录。
-- PBKDF2 固定候选：Workers 原生 Web Crypto；600,000 iterations；生产实现随机 16-byte Salt；32-byte 输出。性能测试不得擅自降低工作因子。
-- 新远程矩阵：1 次 cold request + 并发 1/2/5/10 各 30 波，总计 541 请求；冷请求失败立即归档响应体片段、停止该轮请求，并仍尝试 Analytics。
+- PBKDF2 安全目标保持 HMAC-SHA256 / 600,000 iterations / 随机 16-byte salt / 32-byte 输出；但 TeamWork POC #130 已证实托管 Workers Web Crypto 拒绝超过 100,000 次迭代。Workers 原生 Web Crypto 不再是可用实现路径；不得降低工作因子。
+- 原计划远程矩阵为 1 次 cold request + 并发 1/2/5/10 各 30 波（541 请求）；Run #130 冷请求已在首个样本确认平台能力限制，因此 warm matrix 未执行。只有更换经批准的认证执行环境后才重新设计测量矩阵。
 - Analytics 先按精确 Worker 名称 + isPreview=1 查询；无数据再按同一时间窗 + 精确 scriptName 回退。必须取得 CPU P95/max、memory P999、完整样本数、0 errors 和 sampleInterval=1。
-- PBKDF2-only 本地验收已由 Auth Benchmark #237（代码 SHA `ffa464d9`）和 #238（代码 SHA `0f6cb45c`）通过；#238 的 17 个实际检查全部 success，涵盖旧算法清除、PBKDF2 向量、Worker-name/Analytics 单测、诊断 harness、Wasm build 和本地 Wrangler smoke。Remote Dev 尚未重跑；旧 HTTP 500 根因与平台 CPU/内存指标仍未验证，生产 WorkerKdfGate 保持 fail closed。
-- 当前 KDF Token 已删除；下一轮远程测试针对最新 main SHA 在启动前实时核验 GitHub `main` HEAD，并将完整 SHA 写入当次授权信息，必须取得一次性授权并创建新的专用 Token。不包含部署、D1、公开入口或真实凭据。
+- PBKDF2-only 本地验收：Auth Benchmark #237/#238 通过（#238 17/17）。Remote KDF #130 已终态 failure，冷请求响应为 `NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`；Analytics 返回空数组。此结论为运行时能力不兼容，不是 CPU/内存测量结论；WorkerKdfGate 保持 fail closed。
+- Run #130 的一次性 Token 已完成其运行范围；必须撤销 Cloudflare 专用 API Token 并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。不在同一授权下再次 Remote Dev。新一轮远程工作只有在认证执行环境方案重定后、重新取得针对最新 main SHA 的单次授权后才可进行。
 
 ---
+
+## 当前阻塞结论：Cloudflare Workers 拒绝 600,000 次 PBKDF2（2026-12-30）
+
+- Remote Run [#130](https://github.com/yitao2/tasks-manager/actions/runs/52698985563) 已结束 failure；冷请求 HTTP 500 正文：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。
+- 本轮本地构建、依赖审计、Wasm build、Analytics schema/read 预检均通过；仅托管 Worker 运行时在 PBKDF2 调用处拒绝参数。541 请求压力矩阵没有开始。
+- 归档 Analytics 为 `workersInvocationsAdaptive: []`，故无 CPU/memory 样本。Runner 报告证明远程 Wrangler 进程组已停止。Artifact ID：`18220437024`。
+- Cloudflare `workerd` Issue #1346 当前仍为 Open：https://github.com/cloudflare/workerd/issues/1346 。Workers Free CPU 为 10 ms/HTTP request：https://developers.cloudflare.com/workers/platform/limits/ （Last updated 2026-12-22）。
+- 不把参数下调至 100,000；不声称纯 JS/Wasm 替代已满足 Free CPU。若不能在 Cloudflare Free 实现 600,000 次标准，产品必须改为托管认证服务或其他执行环境，且保留 WorkerKdfGate fail closed。
+- **下一步不是再触发相同 Remote Dev**，而是确认合规且零新增预算的认证执行环境，并据此重新设计登录、密码改密/重置和密钥存储。
+
+
 
 
 ## 历史记录：2026-12-30 Remote KDF Run #129
