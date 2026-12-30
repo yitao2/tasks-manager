@@ -1,3 +1,14 @@
+## 2026-12-30 晚间阻塞纠偏（当前有效）
+
+| 编号 | 状态 | 证据与影响 | 下一动作 |
+|---|---|---|---|
+| BLK-KDF-PREVIEW-SECRET | **用户配置 Secret 阻塞** | Preview Benchmark [Run #8](https://github.com/yitao2/tasks-manager/actions/runs/52774547485) 在凭据预检终止；日志确认缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`。Preview 未创建、请求矩阵未执行、无 Analytics 样本。 | 用户在仓库 Actions Secrets 添加新专用 Token；之后绑定当前 main SHA 执行一次已授权 Preview 测量。禁止复用旧 Remote KDF Token。 |
+| BLK-D1-CAPACITY-SCHEDULE | **等待定时窗口（非失败）** | D1 [Run #9](https://github.com/yitao2/tasks-manager/actions/runs/52769819400)、[#10](https://github.com/yitao2/tasks-manager/actions/runs/52771405970) push Job 均 skipped；workflow 的 if 条件未满足，属于保护性跳过。 | 等待 2026-12-31 08:05 北京时间 schedule；先检查是否生成 Run 和 Job，再检查原始日志/Artifact。不得提前消耗 D1 Free rows-read 额度。 |
+| BLK-M5-22 | **待人工执行；环境准备基本完成** | 用户报告 Ubuntu 26.04.1 WSL、Node/Playwright/Chromium、Wrangler、Worker build 和本地迁移/角色窗口均已启动；无 22 项逐项人工证据。 | 由本地操作者按矩阵四组批量执行；逐项记录角色、步骤、预期/实际、结果、脱敏证据。窗口启动和 CI 通过均不算人工通过。 |
+| BLK-A/B/C-AUTO | **已通过项保持关闭** | Product Worker [#870](https://github.com/yitao2/tasks-manager/actions/runs/52769819313) 56 个实际步骤 success、0 failure；Auth Benchmark [#315](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) POC success。 | 不重复全量自动化；只针对新代码/明确缺失用例做定向测试。 |
+
+以上为当前状态，后续历史快照仅用于追溯，不得覆盖本节。A/B/C/D 非阻塞工作继续并行；只有 Preview Secret、D1 定时窗口和真实生产授权事项各自阻塞其对应远程动作。
+
 ## 2026-12-30 当前 KDF 执行项：#253 本地修复通过；新一轮单次远程资源测量已授权
 
 - Cloudflare Remote KDF #133 [Run 52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，触发 SHA afaeefac757acaf396b9d7cccd08494e8a9f212e：本地 build-and-test success，Remote 请求矩阵执行后 Analytics 门禁 failure，deploy-phase0 skipped。
