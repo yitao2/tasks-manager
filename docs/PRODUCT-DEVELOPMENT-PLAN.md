@@ -2137,3 +2137,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 真实 Preview deployment 可能创建持久化 Preview 资源和临时可访问 URL，不在 #137 Remote Dev 授权范围内。实现及本地验证后，必须取得新的明确单次授权才能运行；不得复用 #137 Token/Secret。
 - #137 使用的新专用 Cloudflare Token 需用户在 Cloudflare Dashboard 撤销，GitHub Actions Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 需删除；保留独立 D1 Token 与 Account ID。连接器无法代为管理 Secrets。
 - `WorkerKdfGate` 继续 fail closed。60k 低于 OWASP 600k 基线，仍未获生产安全批准。
+
+
+## 2026-12-30 Worker Preview Harness 实现状态
+
+- #133/#137 两轮 Remote Dev 541 请求均成功，但 Preview Analytics 空数据，资源指标缺失；旧 Remote Dev 测量方案已退役。
+- 本地 Preview Harness 已加入：独立 wrangler.preview.toml、Preview auth fail-closed、随机 Bearer Secret、配置 allowlist、541 请求矩阵、Preview slug 精确 Analytics validator、自动 delete 和 URL 删除验证。
+- 新手动工作流：`.github/workflows/preview-kdf-benchmark.yml`，必须显式设置 `confirm_preview_test=true`；默认 false，不会自动触发。该流程会创建公开 workers.dev Preview URL，但 Worker 在缺少 secret 时 503，错误/缺失 Bearer 401；请求成功后必须删除 Preview 并确认 URL 404/410。
+- Auth Benchmark #281 [Run 52764672933](https://github.com/yitao2/tasks-manager/actions/runs/52764672933) 正在等待 Runner；本地 mock 绿灯之前不得创建真实 Preview。
+- 真实 Preview 测量仍需新 SHA 的单次授权。60k 低于 OWASP 600k 基线，不是生产批准；WorkerKdfGate 保持 fail closed。
