@@ -120,11 +120,12 @@ jobs:
         env:
           CLOUDFLARE_INCLUDE_PROCESS_ENV: "true"
           BENCHMARK_BEARER_TOKEN: "local-only-test-token"
+          BENCHMARK_AUTH_EXPIRES_AT: "4102444800"
         run: |
           set -euo pipefail
           log_file="$RUNNER_TEMP/auth-benchmark-wrangler.log"
           body_file="$RUNNER_TEMP/auth-benchmark-pbkdf2-response.txt"
-          npx wrangler dev --local --var BENCHMARK_REQUIRE_AUTH:true --ip 127.0.0.1 --port 8791 > "$log_file" 2>&1 &
+          npx wrangler dev --local --var BENCHMARK_REQUIRE_AUTH:true --var BENCHMARK_AUTH_EXPIRES_AT:4102444800 --ip 127.0.0.1 --port 8791 > "$log_file" 2>&1 &
           server_pid=$!
           cleanup() {
             kill "$server_pid" 2>/dev/null || true
