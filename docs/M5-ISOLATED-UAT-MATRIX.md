@@ -69,9 +69,9 @@
 
 人工模式复用 `ui-smoke.sh` 的本地迁移和合成 fixture，但不会执行后续自动化断言；只有显式设置 `M5_MANUAL_UAT_MODE=1` 且使用交互式桌面终端时才启动。默认 CI/自动化行为保持不变。
 
-支持 Windows 11（或符合 Microsoft WSLg 要求的 Windows 10）通过 WSL2 Ubuntu 桌面执行。Windows 原生 PowerShell / Git Bash 不属于当前脚本的受支持入口；**不要直接在 Windows PowerShell 调用 Bash smoke，也不要把 Python Playwright 当作 Node Playwright 依赖**。详细步骤见 `docs/M5-WINDOWS-WSL2-RUNBOOK.md`。
+支持两种 Linux 桌面入口：原生 Ubuntu 24.04 Desktop，或 Windows 11 + WSL2/WSLg Ubuntu。两者都要求真实交互式图形会话（DISPLAY 或 WAYLAND_DISPLAY 至少一个非空）；Ubuntu Server/SSH headless 不支持。Windows 原生 PowerShell / Git Bash 不属于受支持入口；**不要直接在 Windows PowerShell 调用 Bash smoke，也不要把 Python Playwright 当作 Node Playwright 依赖**。原生 Ubuntu 步骤见 `docs/M5-UBUNTU-24.04-RUNBOOK.md`；WSL2 步骤见 `docs/M5-WINDOWS-WSL2-RUNBOOK.md`。
 
-在 WSL2 Ubuntu 桌面终端执行（先确保 Node.js 24.15.0、npm 12.1.0、Rust 1.98.1、`worker-build` 0.8.7 已安装）：
+在原生 Ubuntu 24.04 或 WSL2 Ubuntu 桌面终端执行（先确保 Node.js 24.15.0、npm 12.1.0、Rust 1.98.1、`worker-build` 0.8.7 已安装；原生 Ubuntu 可按专用 Runbook 准备）：
 
 ```bash
 cd crates/task-worker
