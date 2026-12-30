@@ -1,0 +1,82 @@
+name: TeamWork - Cleanup failed KDF Preview
+
+"on":
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "失败的 KDF Preview GitHub Actions Run ID（仅允许清理该 Run 的唯一 Worker）"
+        required: true
+        type: string
+      run_attempt:
+        description: "该 Run 的 attempt，通常为 1"
+        required: true
+        type: string
+      confirm_cleanup:
+        description: "确认删除该 Run 对应的唯一 KDF Preview 和 Worker"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    if: ${{ inputs.confirm_cleanup && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TEST_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.15.0"
+
+      - name: Validate exact run-scoped target
+        id: target
+        shell: bash
+        env:
+          TARGET_RUN_ID: ${{ inputs.run_id }}
+          TARGET_ATTEMPT: ${{ inputs.run_attempt }}
+        run: |
+          set -euo pipefail
+          [[ "$TARGET_RUN_ID" =~ ^[1-9][0-9]{5,15}$ ]]
+          [[ "$TARGET_ATTEMPT" =~ ^[1-9][0-9]{0,2}$ ]]
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          echo "worker_name=teamwork-auth-benchmark-${TARGET_RUN_ID}-${TARGET_ATTEMPT}-pbkdf2-webcrypto" >> "$GITHUB_OUTPUT"
+          echo "preview_slug=kdf-${TARGET_RUN_ID}-${TARGET_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      - name: Delete exact Preview and unique Worker
+        shell: bash
+        env:
+          WORKER_NAME: ${{ steps.target.outputs.worker_name }}
+          PREVIEW_SLUG: ${{ steps.target.outputs.preview_slug }}
+        run: |
+          set -euo pipefail
+          cd poc/auth-benchmark
+          npx --yes wrangler@4.177.0 preview delete --config wrangler.preview.toml --name "$PREVIEW_SLUG" --worker-name "$WORKER_NAME" --skip-confirmation
+          npx --yes wrangler@4.177.0 delete --name "$WORKER_NAME" --config wrangler.preview.toml --force
+
+      - name: Verify unique Worker no longer exists
+        shell: bash
+        env:
+          WORKER_NAME: ${{ steps.target.outputs.worker_name }}
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --connect-timeout 5 --max-time 15 \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            --header "Content-Type: application/json" \
+            --output "$RUNNER_TEMP/worker-lookup.json" \
+            --write-out "%{http_code}" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME")"
+          if [[ "$status" != 404 ]]; then
+            echo "Worker deletion is not verified (Cloudflare API HTTP $status)" >&2
+            exit 1
+          fi
+          echo "worker_deleted=verified"
