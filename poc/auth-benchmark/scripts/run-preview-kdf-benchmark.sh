@@ -86,10 +86,12 @@ cleanup_preview() {
     rc=1
   }
   # Preview deletion can leave a parent Worker script. Delete only the unique run-scoped Worker.
-  set +e
-  yes | npx --yes wrangler@4.177.0 delete --name "$worker_name" --config "$config" > "$RUNNER_TEMP/worker-delete.log" 2>&1
-  local worker_delete_status="${PIPESTATUS[1]}"
-  set -e
+  if npx --yes wrangler@4.177.0 delete --name "$worker_name" --config "$config" --force > "$RUNNER_TEMP/worker-delete.log" 2>&1; then
+    echo "unique benchmark Worker deletion command succeeded"
+  else
+    echo "unique benchmark Worker deletion failed; see worker-delete.log" >&2
+    rc=1
+  fi
   if [[ "$worker_delete_status" -ne 0 ]]; then
     echo "unique benchmark Worker deletion failed" >&2
     rc=1
@@ -173,8 +175,17 @@ preview_url="$(parse_preview_url "$preview_json")"
 write_metadata
 
 # 首次 Preview 没有 Secret，必须拒绝请求，避免 secret put 前存在开放的计算端点。
-initial_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output "$RUNNER_TEMP/preview-initial.txt" --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
-[[ "$initial_status" == 503 ]] || { echo "initial Preview without secret did not fail closed (HTTP $initial_status)" >&2; exit 1; }
+# Preview URL can become visible before its Worker deployment is routable. Treat 404 as
+# propagation/not-ready only during a bounded wait; proceed only after the Worker itself
+# proves that the exact benchmark route is fail-closed with HTTP 503.
+initial_status=""
+for _ in $(seq 1 12); do
+  initial_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output "$RUNNER_TEMP/preview-initial.txt" --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+  [[ "$initial_status" == 503 ]] && break
+  [[ "$initial_status" == 404 ]] || { echo "initial Preview returned unexpected HTTP $initial_status" >&2; exit 1; }
+  sleep 5
+done
+[[ "$initial_status" == 503 ]] || { echo "initial Preview did not become fail-closed (last HTTP $initial_status)" >&2; exit 1; }
 
 bearer_token="$(openssl rand -hex 32)"
 # Mark the secret as possibly installed before the API call; cleanup will attempt revocation even on ambiguous CLI failure.
