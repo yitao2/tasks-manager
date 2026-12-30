@@ -14,13 +14,13 @@ const bits = await webcrypto.subtle.deriveBits(
   {
     name: "PBKDF2",
     salt,
-    iterations: 600_000,
+    iterations: 60_000,
     hash: "SHA-256",
   },
   key,
   256,
 );
 const actual = Buffer.from(bits).toString("hex");
-const expected = "eb8c693f703a6fd7d52cfd56f4a7c30dab6f6ccb33c4bd18660e5024b01be474";
+const expected = "81c342fee79f9fb0d356c57bad684f1817f1111f0e8ffe51df4a5515e6f9403e";
 assert.equal(actual, expected);
-process.stdout.write("PBKDF2-HMAC-SHA256 reference vector passed.\n");
+process.stdout.write("PBKDF2-HMAC-SHA256 60,000-iteration reference vector passed.\n");

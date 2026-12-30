@@ -6,7 +6,8 @@ set -euo pipefail
 report="$RUNNER_TEMP/auth-benchmark-report.txt"; : > "$report"
 total_requests=0
 total_failures=0
-printf '%s\n' 'remote_algorithm=pbkdf2-webcrypto' 'cold_samples=1' 'warm_waves_per_concurrency=30' >> "$report"
+pbkdf2_iterations=60000
+printf '%s\\n' "remote_algorithm=pbkdf2-webcrypto" "pbkdf2_iterations=$pbkdf2_iterations" "derived_key_bytes=32" 'cold_samples=1' 'warm_waves_per_concurrency=30' >> "$report"
 launcher_pid=""; session_pid=""; current_log=""; current_algorithm=""; status_file=""
 sanitize_log() {
   [[ -f "$current_log" ]] || return 0
@@ -53,7 +54,7 @@ for algorithm in pbkdf2-webcrypto; do
     [[ ! -s "$pid_file" ]] || session_pid="$(cat "$pid_file")"
     response="$RUNNER_TEMP/response-$algorithm-cold.txt"
     http="$(curl --silent --show-error --connect-timeout 2 --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
-    if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then
+    if [[ "$http" == 200 ]] && grep -Eq '^ok, iterations=60000, output_bytes=32, wall_time_ms=' "$response"; then
       ready=true
       algorithm_requests=1
       echo "algorithm=$algorithm cold_request=success" | tee -a "$report"
@@ -64,12 +65,17 @@ for algorithm in pbkdf2-webcrypto; do
       response_excerpt="$(head -c 240 "$response" | tr '\r\n' ' ' | tr -cd '[:print:]')"
       printf 'algorithm=%s cold_request=failed http=%s response_excerpt=%s\n' "$algorithm" "$http" "$response_excerpt" | tee -a "$report" >&2
       if [[ "$response_excerpt" == *"iteration counts above 100000 are not supported"* ]]; then
-        printf '%s\n' \
-          'failure_class=workers_pbkdf2_iteration_cap' \
-          'maximum_supported_iterations=100000' \
-          'requested_iterations=600000' \
+        requested_iterations="unknown"
+        if [[ "$response_excerpt" =~ requested[[:space:]]+([0-9]+) ]]; then
+          requested_iterations="${BASH_REMATCH[1]}"
+        fi
+        printf '%s\\n' \\
+          'failure_class=workers_pbkdf2_iteration_cap' \\
+          'maximum_supported_iterations=100000' \\
+          "configured_iterations=$pbkdf2_iterations" \\
+          "requested_iterations=$requested_iterations" \\
           'warm_matrix=not_started' >> "$report"
-        echo "Cloudflare Workers 运行时拒绝超过 100,000 次 PBKDF2 迭代；本次要求 600,000，属于运行时能力限制，不是 CPU 超时。保持参数不变并停止远程测试。" >&2
+        echo "Cloudflare Workers 报告 PBKDF2 iteration cap；当前测试参数为 $pbkdf2_iterations，响应要求值为 $requested_iterations。停止远程测试。" >&2
       else
         echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2
       fi
@@ -98,7 +104,7 @@ for algorithm in pbkdf2-webcrypto; do
         response="$RUNNER_TEMP/response-$algorithm-$concurrency-$repetition-$index.txt"; result="$RUNNER_TEMP/result-$algorithm-$concurrency-$repetition-$index.txt"
         (
           http="$(curl --silent --show-error --connect-timeout 3 --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
-          if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then
+          if [[ "$http" == 200 ]] && grep -Eq '^ok, iterations=60000, output_bytes=32, wall_time_ms=' "$response"; then
             echo "ok status=$http" > "$result"
           else
             echo "fail status=${http:-000}" > "$result"

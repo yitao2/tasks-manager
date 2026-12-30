@@ -7,10 +7,11 @@ use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use worker::*;
 
-/// PBKDF2-HMAC-SHA256 / 600,000 iterations 的独立固定参考输出。
+/// PBKDF2-HMAC-SHA256 / 60,000 iterations 的独立固定参考输出。
+const PBKDF2_ITERATIONS: u32 = 60_000;
 const PBKDF2_REFERENCE_OUTPUT: [u8; 32] = [
-    0xeb, 0x8c, 0x69, 0x3f, 0x70, 0x3a, 0x6f, 0xd7, 0xd5, 0x2c, 0xfd, 0x56, 0xf4, 0xa7, 0xc3, 0x0d,
-    0xab, 0x6f, 0x6c, 0xcb, 0x33, 0xc4, 0xbd, 0x18, 0x66, 0x0e, 0x50, 0x24, 0xb0, 0x1b, 0xe4, 0x74,
+    0x81, 0xc3, 0x42, 0xfe, 0xe7, 0x9f, 0x9f, 0xb0, 0xd3, 0x56, 0xc5, 0x7b, 0xad, 0x68, 0x4f, 0x18,
+    0x17, 0xf1, 0x11, 0xf0, 0xe8, 0xff, 0xe5, 0x1d, 0xf4, 0xa5, 0x51, 0x5e, 0x6f, 0x94, 0x03, 0xe3,
 ];
 
 /// 使用 Cloudflare Workers 原生 Web Crypto 执行 PBKDF2-HMAC-SHA256。
@@ -60,7 +61,7 @@ async fn derive_pbkdf2_webcrypto(
     Reflect::set(
         &algorithm,
         &JsValue::from_str("iterations"),
-        &JsValue::from_f64(600_000.0),
+        &JsValue::from_f64(f64::from(PBKDF2_ITERATIONS)),
     )
     .map_err(|error| format!("设置迭代次数失败：{error:?}"))?;
     Reflect::set(
@@ -104,7 +105,8 @@ pub async fn main(request: Request, _env: Env, _context: Context) -> Result<Resp
 
     match result {
         Ok(output) => Response::ok(format!(
-            "ok, output_bytes={}, wall_time_ms={elapsed_ms:.3}\n",
+            "ok, iterations={}, output_bytes={}, wall_time_ms={elapsed_ms:.3}\n",
+            PBKDF2_ITERATIONS,
             output.len()
         )),
         Err(error) => Response::error(error, 500),

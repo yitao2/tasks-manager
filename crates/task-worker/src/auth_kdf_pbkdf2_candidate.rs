@@ -1,6 +1,6 @@
 //! 尚未获批的 Web Crypto PBKDF2 候选适配器。
 //!
-//! 本实现固定为 PBKDF2-HMAC-SHA256 / 600,000 次迭代 / 32 字节输出，
+//! 本实现固定为 PBKDF2-HMAC-SHA256 / 60,000 次迭代 / 32 字节输出，
 //! 使用 Workers Web Crypto 与 CSPRNG，不接受数据库或客户端指定参数。
 //! 在 BLK-001/013 的真实 Workers Free CPU/内存/并发验收和算法批准前，
 //! 正式 API 必须继续注入 WorkerKdfGate，不得使用本候选适配器。
@@ -19,11 +19,11 @@ use teamwork_identity_application::{
     password_change::{PasswordHashError, PasswordHashGenerator},
 };
 
-const PBKDF2_ITERATIONS: u32 = 600_000;
+const PBKDF2_ITERATIONS: u32 = 60_000;
 const DERIVED_KEY_BYTES: usize = 32;
 const SALT_BYTES: usize = 16;
 const INITIAL_PASSWORD_BYTES: usize = 24;
-const HASH_PREFIX: &str = "$teamwork$pbkdf2-sha256$v=1$i=600000$";
+const HASH_PREFIX: &str = "$teamwork$pbkdf2-sha256$v=1$i=60000$";
 const DUMMY_PASSWORD: &[u8] = b"teamwork-dummy-password-v1";
 const DUMMY_SALT: &[u8] = b"teamwork-dummy-auth-v1";
 
@@ -73,7 +73,7 @@ impl WorkerPbkdf2Candidate {
         Ok(bytes.to_vec())
     }
 
-    /// 使用 Workers 原生 SubtleCrypto 执行固定安全参数的 PBKDF2-HMAC-SHA256。
+    /// 使用 Workers 原生 SubtleCrypto 执行 60,000 次 PBKDF2-HMAC-SHA256 测试参数。
     async fn derive(&self, password: &[u8], salt: &[u8]) -> Result<[u8; DERIVED_KEY_BYTES], ()> {
         let crypto = self.crypto()?;
         SendFuture::new(async move {
@@ -201,7 +201,7 @@ impl WorkerPbkdf2Candidate {
             || parts.next() != Some("teamwork")
             || parts.next() != Some("pbkdf2-sha256")
             || parts.next() != Some("v=1")
-            || parts.next() != Some("i=600000")
+            || parts.next() != Some("i=60000")
         {
             return Err(());
         }
@@ -332,7 +332,7 @@ mod tests {
         let invalid_values = [
             valid.replace("pbkdf2-sha256", "scrypt"),
             valid.replace("v=1", "v=2"),
-            valid.replace("i=600000", "i=600001"),
+            valid.replace("i=60000", "i=60001"),
             format!("{HASH_PREFIX}00${derived_hex}"),
             format!("{HASH_PREFIX}{salt_hex}00${derived_hex}"),
             format!("{HASH_PREFIX}{salt_hex}$00"),

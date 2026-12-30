@@ -35,7 +35,7 @@ if [[ "${FAKE_HTTP_AFTER_COLD:-}" == 503 ]]; then
   fi
 fi
 if [[ "${FAKE_EXIT:-}" == yes ]]; then echo bad > "$out"; printf 000; exit 0; fi
-echo 'ok, output_bytes=32, wall_time_ms=1' > "$out"; printf 200
+echo 'ok, iterations=60000, output_bytes=32, wall_time_ms=1' > "$out"; printf 200
 CURL
 chmod +x "$bin/npx" "$bin/curl"
 (
@@ -68,6 +68,7 @@ while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "HTTP 503 leaked proc
 cap_dir="$(run_failure workers-iteration-cap FAKE_PBKDF2_ITERATION_CAP=yes)"
 grep -q 'failure_class=workers_pbkdf2_iteration_cap' "$cap_dir/auth-benchmark-report.txt"
 grep -q 'maximum_supported_iterations=100000' "$cap_dir/auth-benchmark-report.txt"
+grep -q 'configured_iterations=60000' "$cap_dir/auth-benchmark-report.txt"
 grep -q 'requested_iterations=600000' "$cap_dir/auth-benchmark-report.txt"
 grep -q 'warm_matrix=not_started' "$cap_dir/auth-benchmark-report.txt"
 test "$(wc -l < "$tmp/workers-iteration-cap-trace")" -eq 1
