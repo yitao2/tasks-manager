@@ -1,6 +1,6 @@
 # TeamWork 完整产品开发计划 — 当前 KDF 决策补充
 
-> 2026-12-30（北京时间）用户决定：放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 测试参数改为 60,000 次迭代、随机 16-byte Salt、32-byte 派生值。代码本地检查 #248、Product Worker #868 全绿；Remote KDF #133 实测 541/541 HTTP 200、0 失败，但 Analytics 空数据导致 CPU/内存资源门禁失败关闭。Preview Observability 修复提交 65392723，断言修正提交 80dc2682，本地 CI #249/#250 待终态。
+> 2026-12-30（北京时间）用户决定：放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 测试参数固定为 60,000 次迭代、随机 16-byte Salt、32-byte 派生值。Product Worker #868、Auth Benchmark #248 与最新 Auth Benchmark #253 均终态 success；#253 在 SHA `b1a68c3b` 上 20/20 实际步骤通过。#133 的 541/541 HTTP 200 仍因 Analytics 空样本未关闭 CPU/内存资源门禁；Preview Observability 与配置/测试夹具修复现已由 #253 验证。用户本轮再次明确授权一次新的 60k 隔离 Remote Dev 测量，单次绑定本次 main marker push SHA。
 >
 > Remote KDF #130（600k）历史测试证明运行时拒绝高于 100,000 次的迭代。其后 #133 对用户指定的 60k 参数实际完成 541/541 HTTP 200、0 失败；但 Preview Analytics 与 fallback 均为空，CPU/内存指标无样本，整体 fail closed。不得将请求成功误判为资源验收通过。#133 授权已消耗，新远程测试需新专用 Token 和新的 SHA 级单次授权。
 >
@@ -2118,3 +2118,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 高概率原因：当时 benchmark Wrangler 没有显式开启 Preview Observability。main 已在 653927236587c0886a59da93103340f73ee3506c 只增加 [previews.observability] enabled=true，拒绝一切其它 TOML section/binding；GraphQL query 与 validator 增加 previewSlug 诊断/必需字段；断言修正提交 80dc2682c860cde13b13c666737092f0f9dd1c5a。
 - 代码本地 CI #249/#250 仍需终态。#133 单次授权已消耗，不得 rerun；若需下一轮托管资源数据，必须新 SHA、新专用 Token、新单次用户授权。
 - OWASP PBKDF2-HMAC-SHA256 600k 是现行安全基线；60k 只是测试参数。WorkerKdfGate 保持 fail closed。真实密码登录、Session 成功签发、改密/重置和首次凭据签发不得因 541 请求通过而开启。
+
+
+## 2026-12-30 PBKDF2 60k 本地门禁收敛与下一次单次授权
+
+- Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953)，SHA `b1a68c3b082685c94d7dee72af859bbc4dbd9442`，20 个实际步骤全部 success。失败 fixture 修复后，PBKDF2 固定向量、Worker-name 配置白名单、Preview Observability、Analytics validator、Remote Dev 失败 Harness、Wasm 构建和本地 Web Crypto Smoke 已通过。
+- #249/#250 因旧重复键 fixture 放错 TOML section 而失败，#251 是中间修复提交的 SyntaxError；均为历史测试夹具问题，最终 #253 已关闭。不能把这些历史 Run 当成 KDF Runtime 回归。
+- 新一轮 60k 远程测量已由用户当前答复再次明确单次授权，授权范围为当前 main marker push 对应的 Remote Dev 合成请求与 Cloudflare Analytics；不包括部署、生产 D1、公网 URL、真实数据、DR 或真实员工 UAT。新 token preflight 不通过则不得启动远程会话。
+- `WorkerKdfGate` 继续 fail closed；60k 低于 OWASP 600k 基线，资源实测通过也仍需独立安全审查/风险批准，才可考虑生产密码存储。

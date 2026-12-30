@@ -1,13 +1,13 @@
 ## 当前活动决策（2026-12-30，北京时间）
 
 - 用户已明确决定放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 参数改为 60,000 iterations / random 16-byte salt / 32-byte output，不测试 600,000 次。
-- Remote KDF #133 实测 60,000 次在托管 Worker 的 cold + 540 warm 请求矩阵全部成功（541/541 HTTP 200、0 失败），但 Preview Analytics 与 exact-scriptName fallback 返回空数组，CPU P95/max、memory P999 和 sampleInterval 均无有效样本，因此整体 fail closed；不得将请求成功等同资源门禁通过。
+- Remote KDF #133 实测 60,000 次在托管 Worker cold + 540 warm 请求矩阵全部成功（541/541 HTTP 200、0 失败），但 Preview Analytics/fallback 为空，CPU/内存门禁 fail closed。现已启用严格 Preview Observability 配置；本地修复经 Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 20/20 步骤验证通过。新一轮远程测量仅绑定当前 main marker push 的单次授权，缺少 Cloudflare Analytics 样本仍判失败关闭。
 - 安全基线提醒：OWASP 当前 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是其十分之一。本轮 60k 结果只证明兼容性/资源表现，不批准生产密码存储；生产准入需要独立安全审查和明确风险批准。
-- 60k 代码提交 `089d4984`；Product Worker #868 全绿。POC 的 Rust 参考字节数组修复提交 `c037b93d644f1e017df52e62a4e3e0656a4ba993`；Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 终态 success，包含 Node 向量、完整诊断 Harness、Wasm 构建和本地 Wrangler 60k smoke。
+- 60k 代码提交 `089d4984`；Product Worker #868、Auth Benchmark #248 和最新 Auth Benchmark #253 均终态 success。POC Rust 参考字节数组修复提交 `c037b93d644f1e017df52e62a4e3e0656a4ba993`；重复根键测试夹具提交 `b1a68c3b082685c94d7dee72af859bbc4dbd9442`；#253 20/20 实际步骤全通过。
 - 原计划矩阵保持：1 次 cold request + 并发 1/2/5/10 各 30 波，总计 541 请求；冷请求失败立即停止 warm matrix，记录响应片段并尝试 Analytics。
 - Analytics 必须匹配唯一 Worker 名称、Run ID/Attempt 和精确时间窗；要求请求数完整、errors=0、sampleInterval=1、CPU P95/max 和 memory P999 均有数据。目标 CPU P95 ≤7,000 μs，max ≤10,000 μs，memory P999 ≤128 MiB。
 - Remote KDF #130 是 600,000 次历史测试：因为运行时上限 100,000 被拒绝，541 矩阵未启动、Analytics 为空。该结果不代表 60,000 次测试失败，也不能当作 60,000 次通过。
-- #133 的一次性 Token/授权已消耗，不得 rerun 或复用；修复 Preview Observability 后，若需再次托管测量，必须为新 main SHA 配置新专用 Token 并重新取得用户单次授权。部署/生产 D1/公开 URL 不在授权内。WorkerKdfGate 继续 fail closed。
+- #133 的一次性 Token/授权已消耗，不得 rerun 或复用。当前新一轮测量已获用户单次授权，绑定本次 main marker push 的准确 SHA，并要求新专用 Token；该授权仅限隔离 Remote Dev，不包含部署、生产 D1 或公开 URL。WorkerKdfGate 继续 fail closed。
 
 ---
 
@@ -167,4 +167,12 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 - Cloudflare Analytics Preview 查询与 exact-scriptName fallback 均返回空数组。没有 CPU P95/max、memory P999 或 sampleInterval 证据；最终资源门禁 failure，不代表 CPU/内存已超限，也不代表资源达标。
 - 高概率原因是 benchmark Wrangler 未启用 Preview 专属 Observability。Cloudflare 官方文档明确 Preview Observability 在 previews 配置中独立开启，Preview Metrics 通过 workersInvocationsAdaptive + isPreview: 1 查询，并提供 scriptName、previewSlug、status 维度。
 - main 已提交修复 653927236587c0886a59da93103340f73ee3506c：仅允许 [previews.observability] enabled = true；拒绝其他 TOML section、未知键和任何资源 binding；Analytics schema/validator 增加 previewSlug 维度和必需字段校验。测试断言修正提交 80dc2682c860cde13b13c666737092f0f9dd1c5a。
-- Auth Benchmark #249/#250 本地 CI 仍需终态；任何新的远程测量必须新授权、新 Token、新 SHA。WorkerKdfGate 继续 fail closed。
+- Auth Benchmark #249/#250/#251 是历史测试夹具修复失败；最新 #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 对 SHA `b1a68c3b` 20/20 实际步骤终态 success。新远程测量绑定本次 marker push 的单次授权；不得复跑 #133。WorkerKdfGate 继续 fail closed。
+
+
+## 2026-12-30 Preview Observability 修复与 #253 本地验收终态
+
+- Preview Observability 已通过显式 `[previews.observability] enabled = true` 启用；Wrangler 配置解析器仍严格拒绝未知根键、额外 section、资源 binding 和重复配置。Analytics validator 要求精确 scriptName、非空 previewSlug、唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1、CPU P95/max 与 memory P999。
+- 测试夹具修复 `b1a68c3b082685c94d7dee72af859bbc4dbd9442` 将重复 `name` 键放回 TOML 根 section。Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 20/20 实际步骤 success，含两项依赖审计、失败清理 Harness、Wasm build 和本地 Web Crypto smoke。
+- 当前唯一有意义的下一步是新的、明确单次授权的 Cloudflare Remote Dev 测量；不得再次使用 #133 token/授权。预检若缺少新 Token、Account ID 或 Analytics 权限，应在 Remote Dev 启动前 fail closed。
+- 生产安全边界不变：60k 低于 OWASP 600k 基线；它是测试参数，不是生产批准；WorkerKdfGate 继续 fail closed。

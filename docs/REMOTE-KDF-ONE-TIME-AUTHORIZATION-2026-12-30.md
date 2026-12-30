@@ -40,3 +40,25 @@
 - Analytics Preview query 与 exact-scriptName fallback 均返回空数组。CPU P95/max、memory P999、sampleInterval 无有效样本；整体资源门禁 fail closed。不能据此认定资源超限或资源达标。
 - Remote Dev session 已停止。临时 Worker 没有持久化部署，产品部署和 D1 migration 均未运行。
 - 本次授权已消耗；旧授权和旧 Token 不可复用。新一轮远程测量必须重新取得单次授权并配置新 Token。
+
+
+## 新一轮单次授权（2026-12-30，北京时间）
+
+> **状态：已由用户明确授权；仅绑定本节触发的这一次 main push 和一个 `remote-auth-benchmark` Job。不得 rerun。**
+
+### 本轮授权确认
+
+- 用户在本轮对话中明确回复：“可以了，继续持续执行”。本确认作为对一轮新 PBKDF2 60k Cloudflare Remote Dev 合成测量的单次授权；旧 #133 授权和旧 Token 均不复用。
+- 本地代码基线：`b1a68c3b082685c94d7dee72af859bbc4dbd9442`，Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 20/20 实际步骤 success。触发本节的 marker commit 将把文档授权和这份已通过代码基线一起固定到 GitHub Actions 的 checkout SHA；实际 trigger SHA 以该 Run 的 `head_sha` 为准并在终态补录。
+- 唯一触发方式：更新本授权文件并 push 到 `main`，commit message 含 `[remote-kdf-once]`；仅触发 `.github/workflows/teamwork-poc.yml` 的 `remote-auth-benchmark` 条件。`deploy-phase0` 不满足条件，应为 skipped。
+- 参数严格固定：PBKDF2-HMAC-SHA256，60,000 iterations，随机 16-byte salt，32-byte output；1 cold + 并发 1/2/5/10 各 30 waves，共 541 次请求。
+
+### 授权范围与禁止事项
+
+- 仅固定合成输入、隔离 Wrangler Remote Dev Worker 和本次 Analytics 查询；不读取真实密码/用户数据，不绑定 D1/KV/R2，不写入生产数据。
+- 不部署正式 Worker，不运行 D1 migrations，不开放 workers.dev、Version URL、自定义域名或产品 routes，不创建账号、不改变认证生产配置。
+- 资源门槛不变：请求 541/541、0 errors、唯一精确 Worker 行、`sampleInterval=1`、CPU P95 ≤ 7,000 μs、max CPU ≤ 10,000 μs、memory P999 ≤ 134,217,728 bytes。缺样、非唯一维度、错误或超限即 fail closed。
+- 使用新的专用 GitHub Actions Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`。Workflow 必须先校验非空、isolated Wrangler 配置、Cloudflare Analytics API 权限；任一不满足则在 Remote Dev 启动前退出。不得读取/输出 Token 明文。
+- 本次授权只允许一次 Run，不允许自动重试或人工 rerun。若 preflight、构建或 Remote Dev 发生失败，保留诊断并停止；后续尝试必须再次获得明确单次授权并重新签发 Token。
+- 终态后撤销本轮新 Cloudflare Token、删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`；不得影响独立 `CLOUDFLARE_D1_API_TOKEN`。该操作需用户在 Cloudflare/GitHub UI 完成，连接器无法管理 Secret。
+- 无论本次资源指标如何，60k 低于 OWASP 600k 安全基线，不自动批准生产；`WorkerKdfGate` 始终 fail closed。部署、公网开放、真实员工 UAT、生产 DR 和生产数据写入均不在授权范围内。

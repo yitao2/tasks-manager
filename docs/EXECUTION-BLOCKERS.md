@@ -1,11 +1,11 @@
-## 2026-12-30 当前 KDF 执行项：PBKDF2 60,000 次远程请求通过、Analytics 资源验收阻塞
+## 2026-12-30 当前 KDF 执行项：#253 本地修复通过；新一轮单次远程资源测量已授权
 
 - Cloudflare Remote KDF #133 [Run 52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，触发 SHA afaeefac757acaf396b9d7cccd08494e8a9f212e：本地 build-and-test success，Remote 请求矩阵执行后 Analytics 门禁 failure，deploy-phase0 skipped。
 - 参数为 PBKDF2-HMAC-SHA256 / 60,000 iterations / random 16-byte salt / 32-byte output。Artifact 18230759538 记录 cold 1/1 成功、warm concurrency 1/2/5/10 每档 30 waves，合计 541/541 HTTP 200、0 失败；Remote Dev session 已停止。
 - Cloudflare Analytics Preview query 与精确 scriptName fallback 均返回空数组，故没有 sampleInterval、CPU P95/max 或 memory P999；整体必须 fail closed。它不能被解释为 CPU/内存超限，也不能被解释为资源门禁通过。
-- 高概率配置缺口为 POC 未显式开启 Preview Observability。Cloudflare Preview 官方文档要求在 [previews.observability] 独立配置启用，Preview Metrics 走 workersInvocationsAdaptive + isPreview: 1，并提供 scriptName、previewSlug、status 维度。须由下一轮经授权测量确认。
-- 修复提交 653927236587c0886a59da93103340f73ee3506c：只允许 [previews.observability] enabled = true，所有其他 TOML section 与未知键仍 fail closed；增加 previewSlug 诊断与必需字段校验。断言修正提交 80dc2682c860cde13b13c666737092f0f9dd1c5a；Auth Benchmark #249/#250 结果待更新。
-- #133 一次性授权已消耗，严禁 rerun 或复用旧 Token/Secret。下一次必须新建专用 Token、对准确 main SHA 取得新的单次授权；不得部署正式 Worker、D1 迁移或公开 route。
+- 原配置缺口已经修复：`poc/auth-benchmark/wrangler.toml` 显式启用 `[previews.observability] enabled = true`；解析器只允许该无资源绑定 section，Analytics validator 严格校验 previewSlug/status。#249/#250 的后续失败来自重复根键测试夹具，最终由 `b1a68c3b` 修复，并由 Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 20/20 步骤全绿验证。
+- Preview 配置修复提交 `653927236587c0886a59da93103340f73ee3506c`，断言修正提交 `80dc2682c860cde13b13c666737092f0f9dd1c5a`，重复根键 fixture 修复提交 `b1a68c3b082685c94d7dee72af859bbc4dbd9442`。Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 终态 success（20/20 实际步骤）。
+- #133 一次性授权已消耗，严禁 rerun 或复用旧 Token/Secret。本轮用户已再次明确授权一次新的 PBKDF2 60k 隔离 Remote Dev 测量，绑定当前 main marker push 的准确 SHA，且使用新专用 Token；不得部署正式 Worker、D1 迁移或公开 route。
 - 60k 仅为兼容性/资源测试参数，低于 OWASP PBKDF2-HMAC-SHA256 600k 基线，不是生产批准。WorkerKdfGate 始终 fail closed；真实密码登录、Session 成功路径仍未启用。
 - 本轮新建 Cloudflare Token 尚需终态后撤销，GitHub Actions Secret CLOUDFLARE_REMOTE_TEST_API_TOKEN 尚需删除；不得影响独立 D1 Token 或 Account ID.
 ---
@@ -1510,3 +1510,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - [Auth Benchmark #238](https://github.com/yitao2/tasks-manager/actions/runs/52695403743)，代码 SHA `0f6cb45c2719556b0a0ef07be49fa3b4f51de0c1`：终态 success，17 项实际检查全部通过、0 failure。
 - 旧算法移除断言、PBKDF2 Worker 固定向量、Worker-name allowlist、Analytics validator、远程失败 harness、Wasm build、本地 Wrangler smoke 均有本地 CI 证据。Argon2id 已从当前候选、POC 和远程矩阵正式移除。
 - 尚未完成：PBKDF2 Remote Dev cold HTTP 500 根因与 CPU/memory/Analytics 实测。当前 KDF Token 已删除，新远程测试需要最新 main SHA 在启动前实时核验 GitHub `main` HEAD，并将完整 SHA 写入当次授权信息 的一次性授权和新专用 Token；这不授权部署、D1 或公开访问。WorkerKdfGate 保持 fail closed。
+
+
+## 2026-12-30 #253 与新的单次远程授权
+
+- Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953)，SHA `b1a68c3b082685c94d7dee72af859bbc4dbd9442`，20/20 实际步骤 success；本地 Preview Observability、配置 allowlist、Worker-name、Analytics validator 和 Remote Dev 失败清理问题已关闭。
+- 本轮用户再次明确答复“可以了，继续持续执行”，仅授权一次新的 60k PBKDF2 Remote Dev 合成测量。新 token/Account ID/Analytics preflight 必须成功，否则不得启动 Remote Dev；本次仅允许 541 请求矩阵与资源指标读取，不包含其他远程变更。
+- 旧 #133 的 541/541 仅是请求兼容性结果；Analytics 空数组意味着 CPU/内存未测量。任何新结果缺少 Analytics 完整样本、超过既定阈值或出现请求失败均保持 fail closed。60k 仍未获生产安全批准。

@@ -3,8 +3,8 @@
 - [Run 52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，授权触发 SHA afaeefac757acaf396b9d7cccd08494e8a9f212e。PBKDF2 60k 请求矩阵 541/541 HTTP 200、0 失败（cold 1 次；warm 并发 1/2/5/10 各 30 waves）。
 - Analytics Preview 精确查询和 exact-scriptName fallback 均为空；CPU P95/max、memory P999、sampleInterval 均无数据，所以资源验收未关闭。不得将缺失样本视为通过。
 - 临时 Remote Dev session 已停止；build-and-test success、deploy-phase0 skipped。Artifact 18230759538 保留请求矩阵、空 Analytics 结果和脱敏 Wrangler 日志。
-- 高概率原因是 benchmark Wrangler 未启用 [previews.observability].enabled=true。已在 main 的 65392723 修复为仅允许 Preview Observability 开关，并新增必需 previewSlug 指标字段的验证；#249/#250 本地检查待终态。
-- #133 授权已消耗，后续远程测量须新 Token + 新 SHA 级一次性授权；WorkerKdfGate 持续 fail closed。60k 不等于 OWASP 600k，不构成生产安全批准。
+- 原因修复已完成：benchmark Wrangler 显式启用 `[previews.observability].enabled=true`，配置解析器仅允许该 Preview 开关，Analytics validator 要求 previewSlug。#249/#250 的失败来自重复根键测试夹具；修复提交 `b1a68c3b` 后 Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 20/20 实际步骤终态 success。
+- #133 授权和旧 Token 已消耗，不得重跑/复用。本轮用户再次明确授权一轮新的 60k 隔离 Remote Dev 测量，绑定本次 main marker push 的准确 SHA，要求新专用 Token；WorkerKdfGate 持续 fail closed。60k 不等于 OWASP 600k，不构成生产安全批准。
 
 ---
 
@@ -641,3 +641,10 @@
 
 - 进程清理按 session/PGID 终止整个进程组，即使最初的 Wrangler leader 已退出也不会跳过仍存活的后代进程。
 - 本地 stub harness 在 Wrangler 模拟启动失败时额外派生后台子进程，断言退出码保留、敏感日志脱敏且遗留子进程被回收；该回归由 Auth Benchmark POC CI 自动执行。
+
+
+## 2026-12-30 Auth Benchmark #253 本地门禁关闭
+
+- [x] 60k PBKDF2 POC 本地固定向量、严格 Wrangler 配置、Worker name、Analytics schema、Remote Dev 失败 Harness、Rust/Wasm 构建及本地 Web Crypto smoke：Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953)，SHA `b1a68c3b082685c94d7dee72af859bbc4dbd9442`，20 个实际步骤全部 success。
+- [ ] Cloudflare Remote Dev 实际请求和 CPU/内存 Analytics：本轮新单次授权已绑定当前 main marker push；必须有 541/541 请求、0 errors、sampleInterval=1、CPU P95/max 与 memory P999 真实样本，否则继续 fail closed。
+- [ ] 独立生产 KDF 安全评审：60k 低于 OWASP 600k 基线；即使本次资源指标通过，也不能自动批准生产密码存储。
