@@ -3,7 +3,12 @@ import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } f
 import { compareMigrationLedger } from "./d1-migration-ledger.mjs";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
-import { assessReadBudget, buildBalancedTierPlan, calculateTierReadReservation, D1_READ_BUDGET_ROWS, D1_QUERY_READ_RESERVATIONS } from "./d1-capacity-budget.mjs";
+import {
+  assessAccountReadBudget, assessReadBudget, buildBalancedTierPlan, calculateTierReadReservation,
+  D1_ACCOUNT_DAILY_READ_LIMIT_ROWS, D1_PREFLIGHT_MAX_OBSERVED_ROWS,
+  D1_PROVISIONING_READ_RESERVE_ROWS, D1_READ_BUDGET_ROWS,
+  D1_QUERY_READ_RESERVATIONS, D1_UNOBSERVED_READ_RESERVE_ROWS,
+} from "./d1-capacity-budget.mjs";
 
 const API = "https://api.cloudflare.com/client/v4";
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -33,6 +38,70 @@ async function cf(path, init = {}) {
     throw new Error("Cloudflare D1 API " + path + " failed: " + detail);
   }
   return body.result;
+}
+
+async function quotaPreflight() {
+  const now = new Date();
+  const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  // Cloudflare D1 Insights usage is delayed by a few minutes; exclude the latest five minutes.
+  const analyticsUntil = new Date(now.getTime() - 5 * 60 * 1000);
+  if (analyticsUntil <= reset) {
+    throw new Error("D1 配额重置后不足 5 分钟，无法取得完整的账户级用量窗口；禁止启动远程测试");
+  }
+  const query = new URLSearchParams({
+    order_by: "rows_read", since: reset.toISOString(),
+    until: analyticsUntil.toISOString(), limit: "1000",
+  });
+  const path = "/accounts/" + accountId + "/d1/insights/databases?" + query.toString();
+  const response = await fetch(API + path, {
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(30000),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body || body.success !== true || !Array.isArray(body.result)) {
+    const detail = body && Array.isArray(body.errors)
+      ? body.errors.map((x) => String(x.code || "?") + ": " + String(x.message || "unknown")).join("; ")
+      : "HTTP " + response.status;
+    throw new Error("D1 账户级日用量预检失败；fail closed：" + detail);
+  }
+  const window = body.result_info?.query_window;
+  if (!window || Date.parse(window.from) !== reset.getTime() ||
+      !Number.isFinite(Date.parse(window.to)) ||
+      Math.abs(Date.parse(window.to) - analyticsUntil.getTime()) > 60 * 1000) {
+    throw new Error("D1 Insights 返回的 UTC 用量窗口不完整或不匹配；禁止启动远程测试");
+  }
+  let observedRowsRead = 0;
+  for (const item of body.result) {
+    const rows = Number(item.rows_read ?? 0);
+    if (!Number.isSafeInteger(rows) || rows < 0) throw new Error("D1 Insights 返回无效 rows_read；禁止启动远程测试");
+    observedRowsRead += rows;
+    if (!Number.isSafeInteger(observedRowsRead)) throw new Error("账户级 rows_read 汇总溢出");
+  }
+  const assessment = assessAccountReadBudget({ observedRowsRead });
+  const report = {
+    checked_at: now.toISOString(),
+    quota_window_utc: { from: window.from, to: window.to },
+    account_database_count_with_usage: body.result.length,
+    account_rows_read_observed: observedRowsRead,
+    account_daily_read_limit_rows: D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
+    max_observed_rows_before_test: D1_PREFLIGHT_MAX_OBSERVED_ROWS,
+    test_rows_read_hard_budget: D1_READ_BUDGET_ROWS,
+    unobserved_analytics_lag_and_concurrent_activity_reserve_rows: D1_UNOBSERVED_READ_RESERVE_ROWS,
+    provisioning_and_migration_reserve_rows: D1_PROVISIONING_READ_RESERVE_ROWS,
+    projected_rows_read_upper_budget: assessment.projectedRowsRead,
+    remaining_rows_read_margin: assessment.remainingRowsRead,
+    allowed: assessment.allowed,
+    databases: body.result.map((item) => ({
+      database_name: item.database_name ?? null,
+      database_id_suffix: typeof item.database_id === "string" ? item.database_id.slice(-6) : null,
+      rows_read: Number(item.rows_read ?? 0),
+    })),
+    policy: "账户级预检失败/数据缺失/窗口不匹配/已观测读取超过阈值时 fail closed；本轮测试预算 2.5M，另预留遥测延迟及其他活动 0.5M、provision/migration 0.25M。",
+  };
+  mkdirSync(tempDir, { recursive: true });
+  writeFileSync(join(tempDir, "d1-quota-preflight-report.json"), JSON.stringify(report, null, 2) + "\n");
+  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+  if (!assessment.allowed) throw new Error("D1 账户级读取额度预检未通过；本轮不创建临时数据库、不执行容量测试");
 }
 
 async function listDbs() {
@@ -294,7 +363,9 @@ async function seedAndMeasure() {
     synthetic_rows_requested:{users:users.length,tasks:tasks.length,task_events:events.length,task_updates:updates.length},
     seed_rows_written:seedWrites,row_counts:rowCounts,tiers:[],total_rows_read:observedRowsRead,total_rows_written:observedRowsWritten,errors:[],
     reserved_rows_read: 0,budget_checks:[],skipped_tiers:[],stop_reason:null,
-    daily_free_read_budget_guard:D1_READ_BUDGET_ROWS,daily_free_write_budget_guard:80000,
+    daily_free_read_budget_guard:D1_READ_BUDGET_ROWS,
+    account_daily_read_limit_rows:D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
+    daily_free_write_budget_guard:80000,
     evidence_scope:"直接调用 Cloudflare D1 REST SQL API；不是完整 Worker HTTP 端到端延迟测试，不替代生产 Worker/API 验收。",
   };
 
@@ -417,7 +488,8 @@ async function cleanup() {
   process.stdout.write("已删除临时容量数据库 " + dbId + "。\n");
 }
 
-if (mode === "provision") await provision();
+if (mode === "quota-preflight") await quotaPreflight();
+else if (mode === "provision") await provision();
 else if (mode === "seed-and-measure") await seedAndMeasure();
 else if (mode === "cleanup") await cleanup();
 else throw new Error("未知运行模式：" + mode);
