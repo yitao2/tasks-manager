@@ -124,6 +124,10 @@ initial_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 -
 
 bearer_token="$(openssl rand -hex 32)"
 printf '%s' "$bearer_token" | npx wrangler preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-put.log" 2>&1
+auth_header_file="$RUNNER_TEMP/preview-auth-header"
+(umask 077; printf 'Authorization: Bearer %s\n' "$bearer_token" > "$auth_header_file")
+chmod 600 "$auth_header_file"
+unset bearer_token
 # secret put creates a new Preview deployment; verify unauthenticated and wrong-token calls remain blocked.
 unauth_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
 [[ "$unauth_status" == 401 ]] || { echo "unauthenticated Preview request was not rejected (HTTP $unauth_status)" >&2; exit 1; }
@@ -137,7 +141,7 @@ write_metadata
 request() {
   local response="$1"
   local status
-  status="$(curl --silent --show-error --connect-timeout 3 --max-time 30 --header "Authorization: Bearer $bearer_token" --output "$response" --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+  status="$(curl --silent --show-error --connect-timeout 3 --max-time 30 --header "@$auth_header_file" --output "$response" --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
   [[ "$status" == 200 ]] && grep -Eq '^ok, iterations=60000, output_bytes=32, wall_time_ms=' "$response"
 }
 cold="$RUNNER_TEMP/preview-cold-response.txt"
@@ -164,7 +168,7 @@ for concurrency in 1 2 5 10; do
     done
   done
 done
-unset bearer_token
+rm -f "$auth_header_file"
 benchmark_ended_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 write_metadata
 printf 'worker_name=%s\npreview_slug=%s\nrequests=%s\nfailures=%s\n' "$worker_name" "$preview_slug" "$requests" "$failures" > "$RUNNER_TEMP/preview-kdf-report.txt"
