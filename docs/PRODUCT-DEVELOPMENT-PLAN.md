@@ -2146,3 +2146,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 新手动工作流：`.github/workflows/preview-kdf-benchmark.yml`，必须显式设置 `confirm_preview_test=true`；默认 false，不会自动触发。该流程会创建公开 workers.dev Preview URL，但 Worker 在缺少 secret 时 503，错误/缺失 Bearer 401；请求成功后必须删除 Preview 并确认 URL 404/410。
 - Auth Benchmark #281 [Run 52764672933](https://github.com/yitao2/tasks-manager/actions/runs/52764672933) 正在等待 Runner；本地 mock 绿灯之前不得创建真实 Preview。
 - 真实 Preview 测量仍需新 SHA 的单次授权。60k 低于 OWASP 600k 基线，不是生产批准；WorkerKdfGate 保持 fail closed。
+
+
+## 2026-12-30 Preview URL 残留风险与安全缓解
+
+- Cloudflare Workers SDK #15945（closed as duplicate）关联到仍 Open 的 Developer Platform #73：部分 `wrangler preview delete` 成功后的 Preview alias 仍可继续执行旧 deployment；immutable Deployment URL 也可能继续服务。故 Preview delete 的成功状态不能证明公网 URL 已撤销。
+- Preview Harness 已增强：随机 256-bit Bearer 不写日志/artifact；所有 Preview deployment 带 1-hour `BENCHMARK_AUTH_EXPIRES_AT`；cleanup 顺序为 secret delete → Preview delete → 删除唯一 parent Worker → URL 404/410 验证。若 URL 仍服务或 Worker 删除失败，Job fail closed；到期后旧 deployment 也应返回 503。
+- 真实运行仍需用户针对准确 SHA 明确确认接受临时公开 URL 和 Cloudflare 当前已知删除残留风险；本轮未创建 Preview。
