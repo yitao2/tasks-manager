@@ -656,3 +656,13 @@
 - 根因不再记为 Preview Observability 未开启。Cloudflare 文档说明 Remote Dev 临时开发会话与 Worker Preview deployment 的身份/观测模型不同；Preview Metrics 需要 `wrangler preview` 创建的 Preview deployment。
 - 新 Preview Harness 尚未创建真实 Preview。需本地覆盖 fail-closed auth、随机 Bearer secret、541 请求、精确 Preview slug Analytics、异常清理和删除验证；真实运行必须另行授权。
 - KDF 生产成功路径、正常登录/Session、首次凭据、改密/重置成功仍未验收；WorkerKdfGate 继续 fail closed。60k 仍不是 OWASP 600k 基线的替代。
+
+
+## 2026-12-30 Preview KDF 本地 Harness 追踪项
+
+- [ ] Auth Benchmark #281 完成：配置白名单、Preview 生命周期 mock、541 请求、secret/auth gate、Analytics 查询与精确 slug 校验；需以实际步骤结果关闭。
+- [ ] 本地 Worker Runtime 验证 Preview auth guard：缺少 secret 503、无/错误 Bearer 401、正确 Bearer 200、非目标路由 404。
+- [ ] 新手动工作流 YAML/上下文检查通过；`confirm_preview_test` 默认 false，push 不触发远程 Preview。
+- [ ] 真实 Worker Preview 创建与资源测量：必须等本地门禁全绿、用户对准确 SHA 重新单次授权；本轮尚未创建任何 Preview。
+- [ ] 资源验收仍要求唯一 Preview slug、541+ requests、0 errors、sampleInterval=1、CPU P95/max、memory P999 全部有真实数据；缺一项即 fail closed。
+- [ ] 60k 与 OWASP 600k 安全基线差异需独立安全评审，不能由资源测试替代。
