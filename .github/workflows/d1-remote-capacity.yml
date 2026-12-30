@@ -55,7 +55,7 @@ jobs:
           DB_NAME: ${{ steps.provision.outputs.capacity_db_name }}
         run: |
           set -euo pipefail
-          npx wrangler d1 migrations apply "$DB_NAME" --remote --config wrangler.capacity-benchmark.jsonc --yes
+          npx wrangler d1 migrations apply "$DB_NAME" --remote --config wrangler.capacity-benchmark.jsonc
       - name: Apply production schema migrations
         if: steps.provision.outputs.production_migrations_allowed == 'true'
         working-directory: crates/task-worker
@@ -63,7 +63,7 @@ jobs:
           DB_NAME: ${{ steps.provision.outputs.production_db_name }}
         run: |
           set -euo pipefail
-          npx wrangler d1 migrations apply "$DB_NAME" --remote --config wrangler.production.jsonc --yes
+          npx wrangler d1 migrations apply "$DB_NAME" --remote --config wrangler.production.jsonc
       - name: Preserve unknown production D1 without modifying it
         if: steps.provision.outputs.production_migrations_allowed != 'true'
         run: |

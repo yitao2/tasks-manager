@@ -1,4 +1,10 @@
 
+## 2026-12-30 D1 远程第二轮定位
+
+- D1 Run `52674351437` 已通过 Token/API 预检并成功识别现有 `teamwork-production` 仅含 Cloudflare 内部表 `_cf_KV`，因此可安全进入正式迁移准入；容量数据库 `teamwork-capacity-52674351437-1` 已创建并在失败后成功删除。
+- 该轮在 Wrangler 迁移步骤失败，原因是 Wrangler 4.142.0 的 `d1 migrations apply` 不支持 `--yes` 参数。已移除该无效参数；CI 非交互环境会自动跳过确认。并将 `_cf_KV` 识别为 Cloudflare 内部表，允许空库进入 schema migration。
+- KDF Auth Benchmark POC #233 的正常 1,082 请求 harness 通过；warm HTTP 503 新增断言仍需修复（stub 并发计数存在竞态，改成原子 marker 后复验）。
+
 ## 2026-12-30 D1 首轮远程预检结果与隔离修正
 
 - D1 远程工作流 Run `52674026007` 在 Token 认证、数据库列表和只读查询后，发现账户已有 `teamwork-production` 数据库，存在业务表但没有 `d1_migrations` ledger。预检按 fail-closed 规则拒绝应用生产 migrations；本轮没有创建容量库、没有写入或迁移任何生产数据。

@@ -277,3 +277,8 @@ D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_writt
 
 - D1 REST API 认证与只读数据库查询已成功；首轮工作流发现已有 `teamwork-production` 非空数据库且缺少 `d1_migrations` ledger，因此没有执行生产迁移。原始错误是项目安全检查主动拒绝操作，不是 Token 权限失败。
 - 工作流已改为：未知生产 DB 只读保留并记录表名，不应用生产 migrations；独立临时容量库仍继续创建、应用 schema、写入合成数据并执行负载。删除操作仅针对本次 run 确认新建的容量库。
+
+## 2026-12-30 D1 第二轮迁移命令校准
+
+- 远程 D1 API 识别到 `teamwork-production` 只有 Cloudflare 内部 `_cf_KV` 表；这是新建数据库可见的内部表，不是用户业务 schema。工作流现在允许仅含 `_cf_KV` 的空库初始化正式 migration。
+- Wrangler 4.142.0 的 `d1 migrations apply` 没有 `--yes` 参数；CI/CD 非交互执行会自动跳过确认，因此已移除该参数。远程容量库在失败后已按精确 database UUID 成功删除，未遗留本轮测试数据。

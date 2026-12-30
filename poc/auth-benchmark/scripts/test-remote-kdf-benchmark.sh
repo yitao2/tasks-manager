@@ -23,14 +23,11 @@ out=""; url=""
 while (($#)); do case "$1" in --output) out="$2"; shift 2 ;; http://127.0.0.1:8787/bench/*) url="$1"; shift ;; *) shift ;; esac; done
 echo "$url" >> "$TRACE"
 algorithm="${url##*/}"
-count_file="$TRACE.$algorithm.count"
-count=0
-[[ ! -f "$count_file" ]] || count="$(cat "$count_file")"
-count=$((count + 1))
-printf '%s' "$count" > "$count_file"
 if [[ "${FAKE_HTTP:-200}" != 200 ]]; then echo bad > "$out"; printf '%s' "$FAKE_HTTP"; exit 0; fi
-if [[ "${FAKE_HTTP_AFTER_COLD:-}" == 503 && "$count" -gt 1 ]]; then
-  echo overloaded > "$out"; printf 503; exit 0
+if [[ "${FAKE_HTTP_AFTER_COLD:-}" == 503 ]]; then
+  if ! mkdir "$TRACE.$algorithm.cold" 2>/dev/null; then
+    echo overloaded > "$out"; printf 503; exit 0
+  fi
 fi
 if [[ "${FAKE_EXIT:-}" == yes ]]; then echo bad > "$out"; printf 000; exit 0; fi
 echo 'ok, output_bytes=32, wall_time_ms=1' > "$out"; printf 200

@@ -74,7 +74,9 @@ async function provision() {
     "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
   const tableNames = existing.rows.map((row) => String(row.name));
   const productionMigrationsAllowed =
-    tableNames.length === 0 || tableNames.includes("d1_migrations");
+    tableNames.length === 0 ||
+    tableNames.every((name) => name === "_cf_KV") ||
+    tableNames.includes("d1_migrations");
   const productionMigrationBlockReason = productionMigrationsAllowed
     ? null
     : "teamwork-production 已存在非空表，但没有 d1_migrations 台账；只读保留，禁止自动迁移";
