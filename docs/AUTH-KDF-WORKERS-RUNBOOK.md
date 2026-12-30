@@ -307,7 +307,7 @@ Cloudflare 官方文档明确，`wrangler preview` 创建/更新 Worker Preview 
 3. 首次 `wrangler preview` 创建的 Worker 在缺少 `BENCHMARK_BEARER_TOKEN` 时必须 503；随后使用 `wrangler preview secret put` 注入每次随机生成的 256-bit Bearer secret（不写日志、不上传 artifact），该命令会创建新的 Preview deployment。
 4. 测试前验证无令牌和错误令牌均为 401/503，只有正确令牌才返回固定向量结果；然后执行 cold 1 + warm concurrency 1/2/5/10 × 30 waves = 541 请求。
 5. Analytics 必须同时过滤精确 Worker name、Preview slug、`isPreview=1` 和本轮 UTC 时间窗；validator 必须校验 Preview slug 与预期完全相同、唯一 success group、requests >=541、errors=0、sampleInterval=1、CPU P95/max、memory P999。
-6. `EXIT/INT/TERM` trap 必须尝试 `wrangler preview delete --name ... --worker-name ... --skip-confirmation`；删除失败必须令 Job 失败并保留脱敏诊断。清理后轮询 URL 确认不可访问（预期 404/410），不得把“命令执行过”记作已清理。
+6. `EXIT/INT/TERM` trap 必须先尝试 `wrangler preview secret delete` 撤销 Bearer，再执行 `wrangler preview delete` 和唯一 Worker `wrangler delete`；所有失败路径都继续尽力清理。清理后轮询 URL 确认不可访问（预期 404/410），不得把“命令执行过”记作已清理。Cloudflare 已报告 Preview alias 删除后仍可能执行旧 deployment，因此每个 Preview 还必须带 1-hour 硬过期时间，到期无论旧 URL 是否残留都返回 503。
 7. 所有失败场景均本地 mock：Preview create 部分失败、secret put 失败、URL 不合法、无认证/错令牌、冷请求失败、warm 503、Analytics 空/重复/混入其他 slug/超阈值、删除失败、信号中断。Harness 不得在本地测试时调用 Cloudflare。
 
 ### 授权边界
@@ -323,3 +323,11 @@ Cloudflare 官方文档明确，`wrangler preview` 创建/更新 Worker Preview 
 - 新增 Analytics 查询脚本：精确 Worker name + isPreview=1 + UTC 时间窗；validator 检查唯一成功组、精确 previewSlug、请求数、错误数、sampleInterval、CPU P95/max、memory P999。
 - 本地 mock 测试已加入 Auth Benchmark workflow；Auth Benchmark #281 [Run 52764672933](https://github.com/yitao2/tasks-manager/actions/runs/52764672933) 等待 Runner。新 Preview workflow 只接受手动 workflow_dispatch + confirm_preview_test=true，默认 false。
 - 本地 CI 完成前不创建真实 Preview。实际 Preview URL 默认公开，虽有 Bearer guard，仍需用户对准确 SHA 新单次授权；完成后必须删除 Preview 并验证 URL 不可访问。
+
+
+### 新增风险：Cloudflare Preview URL 删除后可能仍可访问（2026-12-30）
+
+- Cloudflare Workers SDK issue [#15945](https://github.com/cloudflare/workers-sdk/issues/15945) 已关闭为重复问题；其关联的 Cloudflare Developer Platform issue [#73](https://github.com/cloudflare/developer-platform/issues/73) 仍为 Open。报告显示 `wrangler preview delete` 成功、Preview API 记录消失后，部分 workers.dev Preview alias 仍继续执行旧 deployment；另有 immutable Deployment URL 也可能继续服务。不能把 CLI delete exit code 或 Preview list 空当成 URL 已撤销。
+- 因此 Harness 增加三层保护：每个 Preview 的 Bearer secret 256-bit 随机且不写日志/artifact；Preview config 注入固定的 1-hour `BENCHMARK_AUTH_EXPIRES_AT`，所有 deployment 到期后均返回 503；cleanup 先 `wrangler preview secret delete` 撤销最新 secret，再 `wrangler preview delete`，最后删除唯一 run-scoped parent Worker。
+- cleanup 必须轮询 Preview URL 得到 404/410；若仍返回 200/401/503 或 Worker 删除失败，Job 明确失败并保留脱敏诊断。即使 Cloudflare edge alias 残留，旧 deployment 也会在一小时 deadline 后 fail closed；这不等于平台 URL 已撤销。
+- `preview_urls=true` 会开启 Version URLs 与 workers.dev Preview URLs；不可避免存在临时公开 hostname，且 Deployment URL 的撤销可能独立于 Preview alias。真实运行前必须用户明确接受这一已知平台风险。当前仍不创建真实 Preview。
