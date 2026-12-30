@@ -68,3 +68,14 @@
 
 - 2026-12-30：Preview Observability 校验器在非法配置下返回 `Preview Observability 只允许 enabled = true`；测试断言已按真实错误契约修正，提交 `aa2dcfab8d956a4b348f28cefc64483e0062143c`。
 - 该文档更新只触发本地 `build-and-test`；本次授权已消耗，禁止启动 `remote-auth-benchmark`，禁止复用任何旧 Token/Secret。
+
+
+## 第二轮单次授权（2026-12-30，北京时间）
+
+> 状态：用户在当前对话明确回复“可以了，继续持续执行”，授权在当前 main 上进行一次 PBKDF2 60,000 次合成数据 Remote Dev 资源测量。此授权仅由紧随本记录的 `[remote-kdf-once]` main push 消费；不包含部署、D1 migration、公开 URL、真实账号/员工数据或生产凭据。
+
+- 目标 SHA：由本节所在的 `[remote-kdf-once]` commit 固定；不得 rerun 或将授权转移到其它 SHA。
+- 使用新建的 GitHub Actions Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 与现有 `CLOUDFLARE_ACCOUNT_ID`；不得复用 #133 旧 Token。工作流 preflight 验证 Token、Account ID、Preview Analytics schema/read 权限与隔离 Wrangler 配置。
+- 测试参数：PBKDF2-HMAC-SHA256，60,000 iterations，16-byte CSPRNG salt，32-byte output；cold 1 次 + concurrency 1/2/5/10 各 30 waves，共 541 次。
+- Analytics 必须包含唯一 Worker `scriptName`、当前 `previewSlug`、`isPreview=1`、精确时间窗；CPU P95/max、memory P999、sampleInterval 与请求/错误数缺一则 fail closed。
+- 本次测试终态后必须撤销新建 Cloudflare Token 并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`；保留独立 D1 Token 与 Account ID。
