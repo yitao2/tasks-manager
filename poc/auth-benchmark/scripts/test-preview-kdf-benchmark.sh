@@ -2,7 +2,7 @@
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "$tmp"; rm -f "$script_dir/../wrangler.preview.generated.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.toml"' EXIT
 bin="$tmp/bin"; mkdir -p "$bin"
 cat > "$bin/npx" <<'NPX'
 #!/usr/bin/env bash
