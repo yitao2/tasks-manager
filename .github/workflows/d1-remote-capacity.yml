@@ -18,8 +18,10 @@ concurrency:
 jobs:
   remote-d1:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[remote-d1-once]'))
+      (github.event_name == 'workflow_dispatch' && github.run_started_at >= '2026-12-31T00:00:00Z') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+       github.event.head_commit.timestamp >= '2026-12-31T00:00:00Z' &&
+       contains(github.event.head_commit.message, '[remote-d1-once]'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
