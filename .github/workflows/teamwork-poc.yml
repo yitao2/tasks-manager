@@ -718,13 +718,16 @@ jobs:
         run: node scripts/preflight-cloudflare-analytics.mjs
 
       - name: Run one-time remote development benchmark
+        id: remote_benchmark
         working-directory: poc/auth-benchmark
         shell: bash
         run: bash scripts/run-remote-kdf-benchmark.sh
       - name: Allow Workers Analytics ingestion
+        if: always() && steps.remote_benchmark.outcome != 'skipped'
         run: sleep 60
 
       - name: Query and enforce Cloudflare Workers CPU and memory analytics
+        if: always() && steps.remote_benchmark.outcome != 'skipped'
         shell: bash
         env:
           GRAPHQL_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_TEST_API_TOKEN }}

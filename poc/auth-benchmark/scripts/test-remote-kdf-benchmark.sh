@@ -22,7 +22,16 @@ cat > "$bin/curl" <<'CURL'
 out=""; url=""
 while (($#)); do case "$1" in --output) out="$2"; shift 2 ;; http://127.0.0.1:8787/bench/*) url="$1"; shift ;; *) shift ;; esac; done
 echo "$url" >> "$TRACE"
+algorithm="${url##*/}"
+count_file="$TRACE.$algorithm.count"
+count=0
+[[ ! -f "$count_file" ]] || count="$(cat "$count_file")"
+count=$((count + 1))
+printf '%s' "$count" > "$count_file"
 if [[ "${FAKE_HTTP:-200}" != 200 ]]; then echo bad > "$out"; printf '%s' "$FAKE_HTTP"; exit 0; fi
+if [[ "${FAKE_HTTP_AFTER_COLD:-}" == 503 && "$count" -gt 1 ]]; then
+  echo overloaded > "$out"; printf 503; exit 0
+fi
 if [[ "${FAKE_EXIT:-}" == yes ]]; then echo bad > "$out"; printf 000; exit 0; fi
 echo 'ok, output_bytes=32, wall_time_ms=1' > "$out"; printf 200
 CURL
@@ -51,6 +60,23 @@ failure_dir="$(run_failure http503 FAKE_HTTP=503)"
 grep -q '冷请求状态码或响应体不正确' "$tmp/http503-output"
 grep -q session_stopped=true "$failure_dir/wrangler-argon2id.status"
 while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "HTTP 503 leaked process"; exit 1; } || true; done < "$tmp/http503-pids"
+
+# Warm-wave HTTP 503 must be recorded without truncating the other concurrency tiers or algorithm.
+warm_failure_dir="$tmp/warm-http503"; mkdir -p "$warm_failure_dir"
+cp "$temp/auth-benchmark-wrangler.base.toml" "$warm_failure_dir/auth-benchmark-wrangler.base.toml"
+set +e
+(cd "$work"; PATH="$bin:$PATH" RUNNER_TEMP="$warm_failure_dir" BENCHMARK_RUN_ID=4245 BENCHMARK_RUN_ATTEMPT=1 \
+ NPX_PID_TRACE="$tmp/warm-pids" TRACE="$tmp/warm-trace" FAKE_HTTP_AFTER_COLD=503 \
+ bash scripts/run-remote-kdf-benchmark.sh) > "$tmp/warm-output" 2>&1
+warm_rc=$?; set -e
+test "$warm_rc" -ne 0
+test "$(wc -l < "$tmp/warm-trace")" -eq 1082
+grep -q 'actual_total_requests=1082' "$warm_failure_dir/auth-benchmark-report.txt"
+grep -q 'failed_requests=1080' "$warm_failure_dir/auth-benchmark-report.txt"
+grep -q 'algorithm=argon2id requests=541 failures=540 remote_session_stopped=true' "$warm_failure_dir/auth-benchmark-report.txt"
+grep -q 'algorithm=pbkdf2-webcrypto requests=541 failures=540 remote_session_stopped=true' "$warm_failure_dir/auth-benchmark-report.txt"
+for f in "$warm_failure_dir"/wrangler-*.status; do grep -q session_stopped=true "$f"; done
+while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "warm HTTP 503 leaked process"; exit 1; } || true; done < "$tmp/warm-pids"
 
 # Early Wrangler exit must preserve exit code and sanitize URL/token material.
 crash_dir="$(run_failure crash FAKE_EXIT=yes CLOUDFLARE_API_TOKEN=test-secret CLOUDFLARE_ACCOUNT_ID=account-secret)"

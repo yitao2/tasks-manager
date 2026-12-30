@@ -4,6 +4,8 @@ set -euo pipefail
 [[ "${BENCHMARK_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]*$ ]]
 : "${RUNNER_TEMP:?GitHub Actions runner temporary directory is required}"
 report="$RUNNER_TEMP/auth-benchmark-report.txt"; : > "$report"
+total_requests=0
+total_failures=0
 printf '%s\n' 'remote_algorithms=argon2id,pbkdf2-webcrypto' 'cold_samples_per_algorithm=1' 'warm_waves_per_concurrency=30' 'scrypt_remote_test=skipped_128MiB_theoretical_memory_baseline' >> "$report"
 launcher_pid=""; session_pid=""; current_log=""; current_algorithm=""; status_file=""
 sanitize_log() {
@@ -51,7 +53,13 @@ for algorithm in argon2id pbkdf2-webcrypto; do
     [[ ! -s "$pid_file" ]] || session_pid="$(cat "$pid_file")"
     response="$RUNNER_TEMP/response-$algorithm-cold.txt"
     http="$(curl --silent --show-error --connect-timeout 2 --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
-    if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then ready=true; echo "algorithm=$algorithm cold_request=success" | tee -a "$report"; break; fi
+    if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then
+      ready=true
+      algorithm_requests=1
+      echo "algorithm=$algorithm cold_request=success" | tee -a "$report"
+      total_requests=$((total_requests + 1))
+      break
+    fi
     if [[ -n "$http" && "$http" != 000 ]]; then echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2; exit 1; fi
     if [[ -n "$session_pid" ]] && ! kill -0 "$session_pid" 2>/dev/null; then
       set +e; wait "$launcher_pid"; exit_code=$?; set -e
@@ -67,6 +75,7 @@ for algorithm in argon2id pbkdf2-webcrypto; do
     sleep "$interval"
   done
   if [[ "$ready" != true ]]; then echo "Remote Dev 启动超时；attempts=$attempts interval_seconds=$interval" >&2; echo "algorithm=$algorithm startup=timeout attempts=$attempts" >> "$status_file"; exit 1; fi
+  algorithm_failures=0
   for concurrency in 1 2 5 10; do
     echo "algorithm=$algorithm concurrency=$concurrency waves=30" | tee -a "$report"
     for repetition in $(seq 1 30); do
@@ -75,17 +84,43 @@ for algorithm in argon2id pbkdf2-webcrypto; do
         response="$RUNNER_TEMP/response-$algorithm-$concurrency-$repetition-$index.txt"; result="$RUNNER_TEMP/result-$algorithm-$concurrency-$repetition-$index.txt"
         (
           http="$(curl --silent --show-error --connect-timeout 3 --max-time 30 --output "$response" --write-out "%{http_code}" "http://127.0.0.1:8787/bench/$algorithm" 2>/dev/null || true)"
-          if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then echo "ok status=$http" > "$result"; else echo "fail status=${http:-000}" > "$result"; exit 1; fi
+          if [[ "$http" == 200 ]] && grep -Eq '^ok, output_bytes=32, wall_time_ms=' "$response"; then
+            echo "ok status=$http" > "$result"
+          else
+            echo "fail status=${http:-000}" > "$result"
+          fi
         ) &
         pids+=("$!"); result_files+=("$result")
       done
-      failed=0
-      for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
-      for result in "${result_files[@]}"; do [[ -f "$result" ]] && cat "$result" >> "$report" || failed=1; done
-      [[ "$failed" -eq 0 ]] || { echo "KDF 合成请求失败，benchmark fail closed。" >&2; exit 1; }
+      for pid in "${pids[@]}"; do wait "$pid" || true; done
+      for result in "${result_files[@]}"; do
+        if [[ -f "$result" ]]; then
+          cat "$result" >> "$report"
+          total_requests=$((total_requests + 1))
+          algorithm_requests=$((algorithm_requests + 1))
+          if grep -q '^fail ' "$result"; then
+            total_failures=$((total_failures + 1))
+            algorithm_failures=$((algorithm_failures + 1))
+          fi
+        else
+          echo "fail status=missing_result" | tee -a "$report"
+          total_requests=$((total_requests + 1))
+          algorithm_requests=$((algorithm_requests + 1))
+          total_failures=$((total_failures + 1))
+          algorithm_failures=$((algorithm_failures + 1))
+        fi
+      done
     done
   done
   stop_remote; sanitize_log
-  echo "algorithm=$algorithm remote_session_stopped=true" | tee -a "$report"
+  echo "algorithm=$algorithm requests=$algorithm_requests failures=$algorithm_failures remote_session_stopped=true" | tee -a "$report"
 done
-printf '%s\n' 'expected_requests_per_algorithm=541' 'expected_total_requests=1082' >> "$report"
+printf '%s\n' "expected_requests_per_algorithm=541" "expected_total_requests=1082" "actual_total_requests=$total_requests" "failed_requests=$total_failures" >> "$report"
+if [[ "$total_requests" -ne 1082 ]]; then
+  echo "KDF benchmark sample count mismatch: expected 1082, got $total_requests." >&2
+  exit 1
+fi
+if [[ "$total_failures" -ne 0 ]]; then
+  echo "KDF 合成请求出现 $total_failures 个失败；已完成两算法剩余采样并收集平台 Analytics，整体仍按 fail closed 判定。" >&2
+  exit 1
+fi
