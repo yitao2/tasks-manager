@@ -3,11 +3,11 @@
 - 用户已明确决定放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 参数改为 60,000 iterations / random 16-byte salt / 32-byte output，不测试 600,000 次。
 - 60,000 次低于 Cloudflare Workers Web Crypto 当前 100,000 次迭代上限，但不代表一定能通过 Workers Free CPU 10 ms 限额。必须用实际托管 Worker 测量 CPU P95/max、memory P999、并发错误率与完整 Analytics 样本。
 - 安全基线提醒：OWASP 当前 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是其十分之一。本轮 60k 结果只证明兼容性/资源表现，不批准生产密码存储；生产准入需要独立安全审查和明确风险批准。
-- 60k 代码提交 `089d4984abc92fc45dfb550dbb9a63c58d400710`；Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 已对 Candidate Runtime 以及应用/D1/SSR 全部检查 success。Auth Benchmark #246 的独立 POC Web Crypto reference vector 返回 mismatch；诊断输出已加入提交 `cf42051f8b2f56b81cff14a3b7ce23413b6f11fb`，#247 [Run 52714800168](https://github.com/yitao2/tasks-manager/actions/runs/52714800168) 正在执行。
+- 60k 代码提交 `089d4984abc92fc45dfb550dbb9a63c58d400710`；Product Worker #868 已全绿。Auth Benchmark #247 的诊断输出证明实际派生值 `81c342…9403e` 与 Python/Node 相同，失败原因是 Rust 常量数组字节录入错误；已在 `c037b93d644f1e017df52e62a4e3e0656a4ba993` 修复，Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 正在复验。
 - 原计划矩阵保持：1 次 cold request + 并发 1/2/5/10 各 30 波，总计 541 请求；冷请求失败立即停止 warm matrix，记录响应片段并尝试 Analytics。
 - Analytics 必须匹配唯一 Worker 名称、Run ID/Attempt 和精确时间窗；要求请求数完整、errors=0、sampleInterval=1、CPU P95/max 和 memory P999 均有数据。目标 CPU P95 ≤7,000 μs，max ≤10,000 μs，memory P999 ≤128 MiB。
 - Remote KDF #130 是 600,000 次历史测试：因为运行时上限 100,000 被拒绝，541 矩阵未启动、Analytics 为空。该结果不代表 60,000 次测试失败，也不能当作 60,000 次通过。
-- #130 的一次性 Token/授权不可复用。60k 远程测试须待 Auth Benchmark #247 在准确 main SHA 上通过独立 POC Worker 固定向量/本地 Runner 全部检查后，才准备新的单次授权和专用 Token；部署/生产 D1/公开 URL 不在授权内。WorkerKdfGate 继续 fail closed。
+- #130 的一次性 Token/授权不可复用。60k 远程测试须待 Auth Benchmark #248 在准确 main SHA 上通过独立 POC Worker 固定向量/本地 Runner 全部检查后，才准备新的单次授权和专用 Token；部署/生产 D1/公开 URL 不在授权内。WorkerKdfGate 继续 fail closed。
 
 ---
 
