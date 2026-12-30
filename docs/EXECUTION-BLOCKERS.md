@@ -1485,4 +1485,4 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - [Auth Benchmark #237](https://github.com/yitao2/tasks-manager/actions/runs/52694982970)：终态 success。
 - [Auth Benchmark #238](https://github.com/yitao2/tasks-manager/actions/runs/52695403743)，代码 SHA `0f6cb45c2719556b0a0ef07be49fa3b4f51de0c1`：终态 success，17 项实际检查全部通过、0 failure。
 - 旧算法移除断言、PBKDF2 Worker 固定向量、Worker-name allowlist、Analytics validator、远程失败 harness、Wasm build、本地 Wrangler smoke 均有本地 CI 证据。Argon2id 已从当前候选、POC 和远程矩阵正式移除。
-- 尚未完成：PBKDF2 Remote Dev cold HTTP 500 根因与 CPU/memory/Analytics 实测。当前 KDF Token 已删除，新远程测试需要最新 main SHA `518fd08f1dfc6a42122d1700e1626c8a7cd64989` 的一次性授权和新专用 Token；这不授权部署、D1 或公开访问。WorkerKdfGate 保持 fail closed。
+- 尚未完成：PBKDF2 Remote Dev cold HTTP 500 根因与 CPU/memory/Analytics 实测。当前 KDF Token 已删除，新远程测试需要最新 main SHA `授权时实时核验的完整 main SHA` 的一次性授权和新专用 Token；这不授权部署、D1 或公开访问。WorkerKdfGate 保持 fail closed。

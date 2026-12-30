@@ -12,7 +12,7 @@
 - 本地 POC 只提供 /bench/pbkdf2-webcrypto 路由；远程只创建一个按 Run ID/Attempt 唯一命名的 PBKDF2 Worker。请求矩阵为 1 次冷请求 + 并发 1/2/5/10 各 30 波，共 541 次请求。
 - PBKDF2 远程 HTTP 500 根因仍未定位；新 runner 已加入冷请求响应体片段采集。Analytics 已增加精确 Worker 名称 + 时间窗回退，但尚未通过新一轮远程数据验证。
 - PBKDF2-only 本地验收已通过：Auth Benchmark #237（代码 SHA `ffa464d9`）全量成功；Auth Benchmark #238（代码 SHA `0f6cb45c`）17 个实际检查全部 success，新增 retired-candidate absence、Worker-name、Analytics validator 单测也通过。Remote Dev 尚未重跑；PBKDF2 HTTP 500 根因和 CPU/内存指标仍未验证，WorkerKdfGate 继续 fail closed。
-- 旧 KDF Token 已删除。PBKDF2-only 本地 CI 已通过；下一步针对最新 main SHA `518fd08f1dfc6a42122d1700e1626c8a7cd64989` 申请一次性 Remote Dev 授权并配置新的专用 Token。授权不包含部署、远程 D1、公开 URL 或真实账号数据。
+- 旧 KDF Token 已删除。PBKDF2-only 本地 CI 已通过；下一步针对最新 main SHA `授权时实时核验的完整 main SHA` 申请一次性 Remote Dev 授权并配置新的专用 Token。授权不包含部署、远程 D1、公开 URL 或真实账号数据。
 
 ---
 
@@ -260,7 +260,7 @@ Remote KDF 授权不是当前 B 非 KDF 审查的前置条件，也不要求先�
 5. **向用户申请一次性授权：** 我会给出当时准确的完整 main SHA、Workflow 链接、预计远程动作、资源阈值与清理步骤。用户在仓库 Actions → `TeamWork - Rust Worker and D1 POC`（`.github/workflows/teamwork-poc.yml`）选择 `main`，设置 `confirm_remote_test=true`、`confirm_deploy=false` 后手动运行。Auth Benchmark POC 是本地 CI，不是 Remote Dev 入口；本步骤不启动部署。
 6. **测量结束后：** 不完整或缺少 Analytics 样本一律判失败关闭；撤销一次性 Token、删除对应 GitHub Secret、按精确 Run/Attempt 名称核查并清理临时 Worker。只有 CPU/内存/并发/错误率/1102 数据齐全且算法安全评审通过，才进入生产 KDF 适配器接入决策。
 
-**当前状态：** Argon2id 已正式退出活动候选；PBKDF2-only 本地 Auth Benchmark #237/#238 均已通过。下一步针对最新 main SHA `518fd08f1dfc6a42122d1700e1626c8a7cd64989` 申请一次性 Remote Dev 授权并配置新 Token。M5 阶段 A 与 B 非 KDF 工作可以同时推进；本地 PBKDF2 验收不等于远程资源通过或生产算法批准。
+**当前状态：** Argon2id 已正式退出活动候选；PBKDF2-only 本地 Auth Benchmark #237/#238 均已通过。下一步针对最新 main SHA `授权时实时核验的完整 main SHA` 申请一次性 Remote Dev 授权并配置新 Token。M5 阶段 A 与 B 非 KDF 工作可以同时推进；本地 PBKDF2 验收不等于远程资源通过或生产算法批准。
 
 
 ## 2026-12-30 Remote KDF #129 结果与复测要求
