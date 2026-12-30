@@ -16,7 +16,7 @@
 - 密码 KDF 安全目标仍为 PBKDF2-HMAC-SHA256 / 600,000 iterations / CSPRNG 16-byte salt / 32-byte output；但 Remote Run #130 已确认托管 Workers Web Crypto 拒绝超过 100,000 次迭代，因此该实现路径不可用。
 - PBKDF2 Remote Run #130 已归档准确错误正文：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。Analytics exact-scriptName 查询为空；无 CPU/内存样本，541 请求矩阵未启动。
 - PBKDF2-only POC 已修改算法路由、Worker-name allowlist、Analytics validator、remote runner 与 stub harness；Argon2id/scrypt Rust 依赖和活动路由已移除。Auth Benchmark #237（SHA `ffa464d9`）与扩展门禁 #238（SHA `0f6cb45c`）均终态 success；#238 的 17 个实际检查步骤全部通过，包含旧算法移除检查、Worker-name/Analytics 单测、Wasm build 和本地 Wrangler smoke。
-- Auth Benchmark #237/#238 原始 PBKDF2-only 本地 CI 已通过；#239 正在执行诊断分类回归，#240 排队验证修正后的报告格式。当前唯一 KDF 技术阻塞是 Workers Web Crypto 对 600,000 参数不兼容；Firebase Auth Spark 优先、Supabase Auth Free 备选仅为评估建议，尚未选型。WorkerKdfGate 继续 fail closed。
+- Auth Benchmark #237/#238 原始 PBKDF2-only 本地 CI 已通过；#239 已终态 success（17/17 实际步骤），确认 100,000 iteration cap 错误分类、停止 warm matrix 与进程清理；#240 正在验证修正后的报告换行格式。当前唯一 KDF 技术阻塞是 Workers Web Crypto 对 600,000 参数不兼容；Firebase Auth Spark 优先、Supabase Auth Free 备选仅为评估建议，尚未选型。WorkerKdfGate 继续 fail closed。
 
 ---
 

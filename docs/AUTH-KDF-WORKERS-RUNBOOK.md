@@ -11,7 +11,7 @@
 - 密码 KDF 目标保持 PBKDF2-HMAC-SHA256 600,000 iterations、CSPRNG 独立 16-byte Salt、32-byte 派生值；但 Remote Run #130 已证明托管 Workers 原生 Web Crypto 会拒绝超过 100,000 次迭代。本 runbook 不再把 Workers Web Crypto 视为可执行的 600,000 次路径。
 - 本地 POC 只提供 /bench/pbkdf2-webcrypto 路由；远程只创建一个按 Run ID/Attempt 唯一命名的 PBKDF2 Worker。请求矩阵为 1 次冷请求 + 并发 1/2/5/10 各 30 波，共 541 次请求。
 - Remote Run #130 已归档 PBKDF2 冷请求 HTTP 500 根因：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。Analytics 查询返回空数组；无 CPU/内存或并发样本。
-- PBKDF2-only 本地验收 Auth Benchmark #237/#238 通过（#238 17/17）；托管环境 TeamWork POC #130 已失败，证实 100,000 iteration cap。541 矩阵未开始，Analytics 无样本，WorkerKdfGate 继续 fail closed。
+- PBKDF2-only 本地验收 Auth Benchmark #237/#238 通过（#238 17/17）；诊断回归 #239 已通过（17/17），确认 100,000 iteration cap 的分类、停止 warm matrix 和进程组清理；格式修正 #240 正在执行。托管环境 TeamWork POC #130 失败，541 矩阵未开始，Analytics 无样本，WorkerKdfGate 继续 fail closed。
 - Run #130 的一次性 KDF Token 不得复用；本轮已结束，必须撤销 Cloudflare 专用 API Token，并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。新一轮远程测试须先选择新的认证执行环境方案并重新取得单次授权。
 
 ---

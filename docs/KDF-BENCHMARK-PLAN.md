@@ -6,7 +6,7 @@
 - PBKDF2 安全目标保持 HMAC-SHA256 / 600,000 iterations / 随机 16-byte salt / 32-byte 输出；但 TeamWork POC #130 已证实托管 Workers Web Crypto 拒绝超过 100,000 次迭代。Workers 原生 Web Crypto 不再是可用实现路径；不得降低工作因子。
 - 原计划远程矩阵为 1 次 cold request + 并发 1/2/5/10 各 30 波（541 请求）；Run #130 冷请求已在首个样本确认平台能力限制，因此 warm matrix 未执行。只有更换经批准的认证执行环境后才重新设计测量矩阵。
 - Analytics 先按精确 Worker 名称 + isPreview=1 查询；无数据再按同一时间窗 + 精确 scriptName 回退。必须取得 CPU P95/max、memory P999、完整样本数、0 errors 和 sampleInterval=1。
-- PBKDF2-only 本地验收：Auth Benchmark #237/#238 通过（#238 17/17）。Remote KDF #130 已终态 failure，冷请求响应为 `NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`；Analytics 返回空数组。此结论为运行时能力不兼容，不是 CPU/内存测量结论；WorkerKdfGate 保持 fail closed。
+- PBKDF2-only 本地验收：Auth Benchmark #237/#238 通过（#238 17/17）。诊断 harness [#239](https://github.com/yitao2/tasks-manager/actions/runs/52702705230) 终态 success（17/17），已回归验证 100,000 iteration cap 分类、cold failure 后停止 warm matrix 和进程清理；格式修正 [#240](https://github.com/yitao2/tasks-manager/actions/runs/52702787166) 运行中。Remote KDF #130 已终态 failure，Analytics 返回空数组，无 CPU/内存样本；WorkerKdfGate 保持 fail closed。
 - Run #130 的一次性 Token 已完成其运行范围；必须撤销 Cloudflare 专用 API Token 并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。不在同一授权下再次 Remote Dev。新一轮远程工作只有在认证执行环境方案重定后、重新取得针对最新 main SHA 的单次授权后才可进行。
 
 ---
@@ -71,7 +71,7 @@ Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮不�
 
 1. 使用现有 poc/auth-benchmark Wrangler Remote Dev；不创建持久化部署，不绑定 D1/KV/R2 等资源，不访问真实用户数据。Worker 仅按固定路径选择算法，参数、密码和 salt 均为源码固定值；不读取请求体或查询参数。
 2. **当前没有 Worker 层 `BENCH_TOKEN` 请求校验。** 运行边界依赖专用 Cloudflare API Token 建立 Wrangler Remote Dev 控制会话，以及 GitHub Runner 内绑定到 `127.0.0.1` 的本地代理；工作流只从同一 Runner 通过该代理发送固定 GET 请求。该 API Token 用于 Cloudflare 控制面，不是每个 Worker 请求携带的应用层凭据。不得输出/分享临时远程 URL，不得开放 workers.dev、Version URL、自定义域名或 route。若未来改成任何可公开访问的部署/Preview，必须先实现并测试独立请求级认证（包括 BENCH_TOKEN 或等效机制），不得沿用当前无请求级 Token 的实现。
-3. 当前 PBKDF2 Remote KDF workflow 的采样方式为：1 个 cold sample；之后并发度 1、2、5、10 各执行 30 波，成功请求要求 HTTP 200 和固定 32-byte 输出。单一候选预期 541 个请求；cold 请求失败时归档响应体前 240 个可打印字符并提前停止请求矩阵，Analytics 步骤仍尝试运行。
+3. 原计划 PBKDF2 Remote KDF 矩阵为：1 个 cold sample；之后并发度 1、2、5、10 各 30 波，合计 541 请求。Run #130 已在 cold request 被托管 Worker 的 100,000 iteration cap 拒绝，因此 warm matrix 未执行、Analytics 无样本；只有认证执行环境重新选定并单次授权后，才设计新的目标环境矩阵。
 4. 以 Cloudflare 实际 Worker Analytics 为准；记录请求数、错误数、sampleInterval、CPU P50/P95/P99/max、墙钟 P50/P95/P99 和 memoryUsageBytes P999。本地 Node/Wasm wall time 只作预筛选，不能替代 Workers Free CPU/内存验证。
 5. 目标是 CPU P95 不超过 7,000 μs、单次最大 CPU 不超过 10,000 μs、memoryUsageBytes P999 不超过 134,217,728 bytes；Analytics 样本不唯一、不完整或缺字段均判未通过，不用墙钟时间代替 CPU 时间。
 6. PBKDF2 完成采样后停止其 Wrangler Remote Dev 进程；只记录可由 Runner 进程退出和日志确认的停止证据。不创建需另行删除的持久化 Worker、密钥或 route。
