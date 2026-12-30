@@ -67,6 +67,7 @@ test("rejects any additional root setting, binding table or non-observability se
     baseConfig + '\n[[d1_databases]]\nbinding = "DB"\n',
     baseConfig + '\n[previews.d1_databases]\nbinding = "DB"\n',
     baseConfig + '\n[previews.observability.logs]\nenabled = true\n',
+    baseConfig + '\n[previews.observability]\nenabled = true\n',
   ];
   for (const invalid of invalidConfigs) {
     assert.throws(() => validateBenchmarkWranglerConfig(invalid));
@@ -84,11 +85,11 @@ test("requires Preview Observability to be enabled exactly once and without othe
   );
   assert.throws(
     () => validateBenchmarkWranglerConfig(baseConfig + "enabled = true\n"),
-    /未批准或重复的根配置项|必须且只能显式启用/,
+    /Preview Observability|必须且只能显式启用/,
   );
   assert.throws(
     () => validateBenchmarkWranglerConfig(baseConfig + "persist = true\n"),
-    /未批准或重复的根配置项/,
+    /Preview Observability|未批准或重复的根配置项/,
   );
 });
 
