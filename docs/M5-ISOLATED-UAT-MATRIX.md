@@ -1,12 +1,11 @@
-# M5 隔离环境人工验收矩阵\n> 当前人工验收进度见 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)。已启动过 10 个隔离角色窗口并做初步页面查看；22 项人工旅程尚无逐项通过记录，不能据浏览器启动/浏览概况关闭验收。\n
+# M5 隔离环境人工验收矩阵\n> 当前人工验收进度见 [`docs/PROJECT-STATUS.md`](PROJECT-STATUS.md)。最近产品自动化基线为 Product Core #654 / Product Worker #863；10 个隔离角色窗口曾启动并完成初步页面查看，但 **22 项人工旅程仍须逐项留证**，不能按窗口数量或 CI 结果关闭。\n
 
-## 2026-12-29 最新状态（Product Worker #861 已完成；人工 UAT 待启动）
+## 2026-12-30 当前人工验收安排（北京时间）
 
-- Product Core Run `52433770620`：产品源码 SHA `39c61d4`，16/16 success。Product Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208)：SHA `c7933559`，56 个实际步骤 success、0 failure；唯一 skipped 为缓存命中的 cargo-audit 安装，审计主体通过。该轮 Step 32 的本地 SSR/Chromium 与统计浏览器 smoke、Step 33 Session Cookie 成功/失败契约均通过。
-- D 环境：Ubuntu 26.04.1、WSL2/WSLg、Rust 1.98.1、Node 24.15.0/npm 12.1.0、Node Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验；`npm run build` 成功。用户最后报告的本地 HEAD 为 `39c61d4`；运行人工入口前需同步当时最新的 `origin/main`。Worker #861 的自动化验收代码基线是 `c7933559`，后续文档提交不改变其测试结果。
-- 自动化 smoke 不等于人工 UAT。M5 仍有 22 项本地/隔离人工用例待执行；3 项真实员工 UAT、真实匿名样本双人复算和生产灾备仍分别受独立授权/复核约束。当前尚未确认 10 个 headed Chromium 身份窗口已打开。
-
-
+- 22 项本地/隔离旅程按四组批量执行：UI/认证、组织与账号、任务/协作/通知、报表/管理员/运维。每组可连续操作减少环境切换，但每个 M5 ID 单独记录。
+- 每项记录：操作者角色、前置状态、实际操作步骤、预期、实际结果、pass/fail/blocked、脱敏截图或日志、复核人/时间。失败项登记缺陷并重测；未留证不计通过。
+- `M5-AUTH-001/002` 只验证匿名安全边界和 KDF fail-closed 提示；由于 KDF Token 已删除且生产 KDF 尚未批准，不得将 503 视为成功登录，也不得测试真实凭据。
+- `M5-OPS-001/002` 仅运行本地备份恢复与桌面事故演练；远程 D1、生产部署、生产 DR 和真实员工 UAT 均不在本轮人工验收授权内。
 ## 2026-12-29 当前执行状态（对齐最新产品自动化基线）
 
 - 最近完整产品自动化基线为 Product Core #650 [Run 52430753074](https://github.com/yitao2/tasks-manager/actions/runs/52430753074) 与 Product Worker #857 [Run 52430753091](https://github.com/yitao2/tasks-manager/actions/runs/52430753091)，同 SHA `5c5ee40ac9f9549299d5e659e44975613ce3bc0f` 均终态 success；Core 16/16，Worker 56 实际步骤 success、0 failure（cargo-audit 安装缓存命中 skipped，审计主体通过）。
