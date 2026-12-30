@@ -1,4 +1,10 @@
 
+## 2026-12-30 Product Worker #862 关闭 DB binding 本地恢复回归
+
+- Product Worker Run [#52677470912](https://github.com/yitao2/tasks-manager/actions/runs/52677470912)，SHA `6d0cba1e03024243e8e2857fae146a451cc41e08`，56 个实际步骤 success、0 failure。
+- 正式 `wrangler.jsonc` 改为生产 D1 名称后，原本地恢复测试硬编码 `teamwork-local`。已改为从 `wrangler.jsonc` 读取 binding `DB` 的 `database_name`，manifest/restore/query 同步使用，且全部命令固定 `--local`。恢复步骤、SSR、Age/Wrangler local restore、fresh migrations/ledger 与其余 Worker 检查均通过。
+- 正式 Worker 仍未部署，Workers.dev/Preview 仍关闭。
+
 ## 2026-12-30 正式 Worker Secret 预检
 
 - 正式登录限流需 Cloudflare Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY`。源码 `crates/task-worker/src/login_repository.rs` 读取该 Secret，并要求字节长度至少 32；缺失/不足时 fail closed。

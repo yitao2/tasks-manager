@@ -1,4 +1,10 @@
 
+## 2026-12-30 Product Worker #862 关闭生产 DB binding 本地恢复回归
+
+- Product Worker [#52677470912](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) 对 SHA `6d0cba1e03024243e8e2857fae146a451cc41e08` 终态 success：56 实际步骤成功、0 失败。
+- 上轮 #52676502386 失败点为 `test-restore-d1-wrangler-local.sh` 把 `teamwork-local` 硬编码；正式 `wrangler.jsonc` DB binding 已切换为 `teamwork-production`。修复后测试动态读取当前 DB binding，并且所有 Wrangler D1 命令显式 `--local`。本次 real Wrangler restore/query、SSR、真实 Age 本地恢复和 fresh migrations/ledger 全部通过。
+- 此项关闭；未执行任何远程 D1 写入、生产恢复或 Worker 部署。
+
 ## 2026-12-30 正式 Worker 部署 Secret 待准备
 
 - 已确认正式登录限流依赖 Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY`，最短 32 bytes；缺失/短值 fail closed。该 Secret 目前未配置到生产 Worker；应在正式部署授权窗口生成随机值后配置。此项不阻塞本地开发、D1 schema 和 KDF 测量，但阻塞正常登录可用性。

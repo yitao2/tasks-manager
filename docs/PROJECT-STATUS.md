@@ -104,3 +104,11 @@
 - 当前已源码确认的正式 Worker Secret：`AUTH_RATE_LIMIT_HMAC_KEY`，用于登录限流身份的 HMAC-SHA256 摘要。生产代码要求 UTF-8 bytes 长度至少 32；缺失或过短会返回不可用并 fail closed。
 - 正式部署准备阶段需为生产 Worker 单独生成至少 32 字节随机值，并通过 `wrangler secret put AUTH_RATE_LIMIT_HMAC_KEY`（在受控终端交互输入或安全 stdin）配置。不得把值写入 Git、日志、聊天，也不得复用 Cloudflare 管理 API Token。
 - 当前不创建/修改该生产 Secret；生产 Worker 尚未部署，需等准确 SHA 的部署授权与发布门禁。其他认证成功路径仍受 WorkerKdfGate 阻断。
+
+## 2026-12-30 Product Worker #862 终态
+
+- Product Worker [#52677470912](https://github.com/yitao2/tasks-manager/actions/runs/52677470912)，SHA `6d0cba1e03024243e8e2857fae146a451cc41e08`：终态 success，56 个实际步骤成功、0 失败。包括正式 Worker Wasm/Clippy/native tests、KDF diagnostics/helper、真实 Age + Wrangler local D1 备份恢复、修复后的 `test-restore-d1-wrangler-local.sh`、Topcoat SSR/assets、PBKDF2 candidate runtime、Team/Project 归档回滚、改密审计、上海日期/Scope analytics、fresh D1 migrations 和 ledger。
+- 修复的恢复用例现在从 `wrangler.jsonc` 动态读取 `DB` binding 的 `database_name`；restore/import/query 全部使用 `--local`。因此生产 binding 指向 `teamwork-production` 不再让本地恢复夹具引用过期的 `teamwork-local` 名称。
+- 生产 Worker 仍未部署；`workers_dev=false` 和 `preview_urls=false` 仍保持关闭。
+
+- KDF TeamWork POC [#129 / Run 52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`：前置 build-and-test 23 个实际步骤全部 success；remote-auth-benchmark 的 Secret/授权/隔离配置检查、Analytics Run 过滤及 Linux/Rust prerequisites、worker-build 安装均通过；当前在 Build isolated benchmark Worker。实际 Remote Dev 请求矩阵和 Workers Analytics 尚未启动。deploy-phase0 明确 skipped。

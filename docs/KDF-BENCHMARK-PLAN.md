@@ -1,4 +1,9 @@
 
+## 2026-12-30 新 Remote KDF Run #129
+
+- [Run 52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`。前置 build-and-test 23 个实际步骤完整 success；Remote Auth Job 已通过 token/授权/隔离 Wrangler 配置校验和 Analytics Run 过滤，worker-build 工具准备完成，目前隔离 benchmark Worker 构建中。
+- 仍未执行 Remote Dev KDF 请求，也未得到 CPU/Memory Analytics；不得将 Job 已启动判为测量通过。Phase0 deploy job skipped。任何 503/缺样仍保持 fail closed。
+
 ## 2026-12-30 Remote KDF 本地回归和重跑
 
 - Auth Benchmark POC #234 [Run `52674549704`](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` 全部成功：Rust fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 固定向量、Remote Dev diagnostics/failure harness、Worker Wasm build、本地 Worker Web Crypto smoke。
