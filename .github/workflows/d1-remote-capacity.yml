@@ -18,9 +18,8 @@ concurrency:
 jobs:
   remote-d1:
     if: >-
-      (github.event_name == 'workflow_dispatch' && github.run_started_at >= '2026-12-31T00:00:00Z') ||
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-       github.event.head_commit.timestamp >= '2026-12-31T00:00:00Z' &&
        contains(github.event.head_commit.message, '[remote-d1-once]'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -29,6 +28,16 @@ jobs:
       CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
     steps:
+      - name: Enforce next UTC D1 quota window
+        shell: bash
+        run: |
+          set -euo pipefail
+          reset_epoch="$(date -u -d '2026-12-31T00:00:00Z' +%s)"
+          now_epoch="$(date -u +%s)"
+          if (( now_epoch < reset_epoch )); then
+            echo "::error::D1 Workers Free daily row quota resets at 2026-12-31 00:00 UTC; remote D1 run is blocked until then."
+            exit 1
+          fi
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node.js
