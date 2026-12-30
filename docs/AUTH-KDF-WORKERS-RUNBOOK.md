@@ -254,10 +254,10 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 Remote KDF 授权不是当前 B 非 KDF 审查的前置条件，也不要求先完成 M5 的 22 项本地人工验收。它是 B 内部独立的远程测量准入门：
 
 1. **诊断脚本证据：** Auth Benchmark POC 的 Remote Dev 本地失败 harness 通过，覆盖 Wrangler 提前退出、退出码、超时、进程组后代清理、HTTP 503、脱敏日志与 no-false-success。
-2. **最新代码证据：** 同一个最新 `main` SHA 的 Product Core 和 Product Worker 终态 success；不能拿旧 SHA 的绿色结果替代。
+2. **最新代码证据：** PBKDF2-only POC 的 Auth Benchmark 在准确 `main` SHA 上终态 success；如生产 KDF 适配器或认证路由随后发生变化，再要求相关 Product Core/Worker 回归覆盖该 SHA。不能拿旧 SHA 的绿色结果替代。
 3. **测量配置复核：** 仅 PBKDF2-WebCrypto；单 Worker 541 次请求；禁止 D1/KV/R2 bindings、workers.dev、Preview URL 和部署；Analytics 按 Run ID/Attempt/算法精确关联。
-4. **凭据状态复核：** 先确认 Run #127 使用的一次性远程 Token 已按 Runbook 撤销，旧 GitHub Secret 已删除。下一轮只用新建的最小权限专用 Token，不复用旧授权。
-5. **向用户申请一次性授权：** 我会给出当时准确的完整 main SHA、Workflow 链接、预计远程动作、资源阈值与清理步骤。用户只需在 `TeamWork - Auth Benchmark POC` 手动 Run workflow，设置 `confirm_remote_test=true`、`confirm_deploy=false`。不启动部署。
+4. **凭据状态复核：** Run #129 使用的一次性 KDF Token / GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 已由用户删除；不得尝试复用。下一轮只创建 PBKDF2 Remote Dev 专用最小权限 Token。
+5. **向用户申请一次性授权：** 我会给出当时准确的完整 main SHA、Workflow 链接、预计远程动作、资源阈值与清理步骤。用户在仓库 Actions → `TeamWork - Rust Worker and D1 POC`（`.github/workflows/teamwork-poc.yml`）选择 `main`，设置 `confirm_remote_test=true`、`confirm_deploy=false` 后手动运行。Auth Benchmark POC 是本地 CI，不是 Remote Dev 入口；本步骤不启动部署。
 6. **测量结束后：** 不完整或缺少 Analytics 样本一律判失败关闭；撤销一次性 Token、删除对应 GitHub Secret、按精确 Run/Attempt 名称核查并清理临时 Worker。只有 CPU/内存/并发/错误率/1102 数据齐全且算法安全评审通过，才进入生产 KDF 适配器接入决策。
 
 **当前状态：** Argon2id 已正式退出活动候选；下一轮只准备 PBKDF2 远程诊断。旧 Token 已删除，需针对 PBKDF2-only 新 SHA 重新取得一次性授权并配置新 Token。M5 阶段 A 与 B 非 KDF 工作可以同时推进；不得将本地 PBKDF2 候选 Runtime 测试当作生产 KDF 批准。

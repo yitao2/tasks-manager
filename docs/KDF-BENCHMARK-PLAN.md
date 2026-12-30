@@ -54,7 +54,7 @@
 
 Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮不测试其他参数工作因子，不以低于 600,000 iterations 的结果作为生产选型依据。
 
-不能把 PBKDF2 低于 600k 的测试参数直接当作生产选型；它们只用于测量性能曲线。
+当前活动基准固定为 600,000 iterations；不测试低迭代参数曲线，不以降低工作因子绕过 Workers Free CPU 限制。若固定参数不能满足运行限制，应评估认证运行环境，而不是降低参数。
 
 ## 4. 测量方式
 
@@ -63,7 +63,7 @@ Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮不�
 3. 当前 PBKDF2 Remote KDF workflow 的采样方式为：1 个 cold sample；之后并发度 1、2、5、10 各执行 30 波，成功请求要求 HTTP 200 和固定 32-byte 输出。单一候选预期 541 个请求；cold 请求失败时归档响应体前 240 个可打印字符并提前停止请求矩阵，Analytics 步骤仍尝试运行。
 4. 以 Cloudflare 实际 Worker Analytics 为准；记录请求数、错误数、sampleInterval、CPU P50/P95/P99/max、墙钟 P50/P95/P99 和 memoryUsageBytes P999。本地 Node/Wasm wall time 只作预筛选，不能替代 Workers Free CPU/内存验证。
 5. 目标是 CPU P95 不超过 7,000 μs、单次最大 CPU 不超过 10,000 μs、memoryUsageBytes P999 不超过 134,217,728 bytes；Analytics 样本不唯一、不完整或缺字段均判未通过，不用墙钟时间代替 CPU 时间。
-6. 每个算法完成采样后停止其 Wrangler Remote Dev 进程；只记录可由 Runner 进程退出和日志确认的停止证据。不创建需另行删除的持久化 Worker、密钥或 route。
+6. PBKDF2 完成采样后停止其 Wrangler Remote Dev 进程；只记录可由 Runner 进程退出和日志确认的停止证据。不创建需另行删除的持久化 Worker、密钥或 route。
 
 ## 5. 生产安全约束
 
