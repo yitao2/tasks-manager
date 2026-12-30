@@ -86,10 +86,14 @@ cleanup_preview() {
     rc=1
   }
   # Preview deletion can leave a parent Worker script. Delete only the unique run-scoped Worker.
-  yes | npx --yes wrangler@4.177.0 delete --name "$worker_name" --config "$config" > "$RUNNER_TEMP/worker-delete.log" 2>&1 || {
+  set +e
+  yes | npx --yes wrangler@4.177.0 delete --name "$worker_name" --config "$config" > "$RUNNER_TEMP/worker-delete.log" 2>&1
+  local worker_delete_status="${PIPESTATUS[1]}"
+  set -e
+  if [[ "$worker_delete_status" -ne 0 ]]; then
     echo "unique benchmark Worker deletion failed" >&2
     rc=1
-  }
+  fi
   if [[ -z "$preview_url" ]]; then echo "Preview URL missing; deletion cannot be independently verified" >&2; return 1; fi
   local removed=false
   local attempts="${PREVIEW_DELETE_VERIFY_ATTEMPTS:-12}"
