@@ -57,12 +57,17 @@ jobs:
           set -euo pipefail
           npx wrangler d1 migrations apply "$DB_NAME" --remote --config wrangler.capacity-benchmark.jsonc --yes
       - name: Apply production schema migrations
+        if: steps.provision.outputs.production_migrations_allowed == 'true'
         working-directory: crates/task-worker
         env:
           DB_NAME: ${{ steps.provision.outputs.production_db_name }}
         run: |
           set -euo pipefail
           npx wrangler d1 migrations apply "$DB_NAME" --remote --config wrangler.production.jsonc --yes
+      - name: Preserve unknown production D1 without modifying it
+        if: steps.provision.outputs.production_migrations_allowed != 'true'
+        run: |
+          echo "::warning::teamwork-production exists with tables but no Wrangler migration ledger. Production schema migration was skipped; capacity benchmark continues on an isolated temporary D1."
       - name: Seed synthetic rows and measure 20/50/100 user D1 query load
         working-directory: crates/task-worker
         env:

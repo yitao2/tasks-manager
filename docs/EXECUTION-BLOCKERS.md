@@ -1,4 +1,10 @@
 
+## 2026-12-30 D1 首轮远程预检结果与隔离修正
+
+- D1 远程工作流 Run `52674026007` 在 Token 认证、数据库列表和只读查询后，发现账户已有 `teamwork-production` 数据库，存在业务表但没有 `d1_migrations` ledger。预检按 fail-closed 规则拒绝应用生产 migrations；本轮没有创建容量库、没有写入或迁移任何生产数据。
+- 已调整流程：未知生产库继续只读保留并输出实际表名；仅跳过生产 migration，不阻塞独立 Run/Attempt 唯一的临时容量库创建、合成数据写入和 20/50/100 并发测量。临时容量库只在确认由本次 run 创建后才执行删除。
+- **生产迁移仍未验收**：需先基于 provisioning artifact 的表清单确认 `teamwork-production` 的来源和用途；不得把未知表删除，也不得自动迁移未知 schema。
+
 ## 2026-12-30 KDF / 远程 D1 并行执行更新
 
 - KDF Remote Dev Run #128 Attempt 2（Run ID `52441630275`，SHA `17f9afb`）：新 Token 校验与 Analytics 预检通过；Argon2id 冷请求、并发 1/2 样本成功；并发 5 出现 HTTP 503，执行器提前停止，因此 PBKDF2 与 Analytics 指标未完成。该轮不是授权失败，不能记为 KDF 通过。必须保留 503 为失败证据。

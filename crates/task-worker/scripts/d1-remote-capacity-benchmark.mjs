@@ -73,10 +73,13 @@ async function provision() {
   const existing = await q(production.uuid,
     "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
   const tableNames = existing.rows.map((row) => String(row.name));
-  if (tableNames.length > 0 && !tableNames.includes("d1_migrations")) {
-    throw new Error("teamwork-production 存在未知表且缺少 d1_migrations，拒绝修改");
-  }
+  const productionMigrationsAllowed =
+    tableNames.length === 0 || tableNames.includes("d1_migrations");
+  const productionMigrationBlockReason = productionMigrationsAllowed
+    ? null
+    : "teamwork-production 已存在非空表，但没有 d1_migrations 台账；只读保留，禁止自动迁移";
 
+  // 未知生产库只阻止生产迁移，不阻止独立合成容量测试。
   const capacityName = "teamwork-capacity-" + runId + "-" + attempt;
   const capacity = await getOrCreate(capacityName);
   writeConfig(productionName, production.uuid, "wrangler.production.jsonc");
@@ -90,7 +93,10 @@ async function provision() {
       created_by_this_run: production.createdByThisRun,
       primary_location: production.primary_location || "APAC requested",
       existing_table_count: tableNames.length,
+      existing_tables: tableNames,
       migration_ledger_present: tableNames.includes("d1_migrations"),
+      migrations_allowed: productionMigrationsAllowed,
+      migration_block_reason: productionMigrationBlockReason,
     },
     capacity: {
       name: capacityName, database_id: capacity.uuid,
@@ -108,6 +114,8 @@ async function provision() {
       "capacity_db_name=" + capacityName,
       "capacity_created=" + (capacity.createdByThisRun ? "true" : "false"),
       "production_db_name=" + productionName,
+      "production_migrations_allowed=" + (productionMigrationsAllowed ? "true" : "false"),
+      "capacity_created=" + (capacity.createdByThisRun ? "true" : "false"),
     ].join("\n") + "\n");
   }
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");

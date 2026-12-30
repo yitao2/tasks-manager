@@ -272,3 +272,8 @@ D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_writt
 - 另建 Run/Attempt 唯一的临时 D1 容量库，注入纯合成数据，测量 20/50/100 用户的任务列表、个人统计和 Team 统计 SQL，并采集 D1 REST meta 的 `duration`、`rows_read`、`rows_written`、`size_after` 以及 API 调用耗时。读取量达到 4,000,000 rows 或写入超过 80,000 rows 时停止/失败，低于项目 Free 额度的保护阈值。
 - 仅删除本次运行创建的临时容量库；`teamwork-production` 只初始化 schema，不写合成业务数据。流程不部署 Worker、不开放公网 URL。
 - **证据状态：** 工作流代码已提交，但在出现实际远程 Actions 结果之前，不宣称生产 D1 migrations 或 Cloudflare D1 容量验收已通过。该测试测量 D1 REST query-plane，不等同 Worker HTTP 端到端延迟。
+
+## 2026-12-30 远程 D1 首轮预检安全修正
+
+- D1 REST API 认证与只读数据库查询已成功；首轮工作流发现已有 `teamwork-production` 非空数据库且缺少 `d1_migrations` ledger，因此没有执行生产迁移。原始错误是项目安全检查主动拒绝操作，不是 Token 权限失败。
+- 工作流已改为：未知生产 DB 只读保留并记录表名，不应用生产 migrations；独立临时容量库仍继续创建、应用 schema、写入合成数据并执行负载。删除操作仅针对本次 run 确认新建的容量库。
