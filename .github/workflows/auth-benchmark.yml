@@ -96,6 +96,8 @@ jobs:
           npm run test:pbkdf2
           npm run test:worker-name
           npm run test:analytics
+          npm run test:preview-config
+          npm run test:preview-benchmark
 
       - name: Validate Remote Dev diagnostics and failure harness
         working-directory: poc/auth-benchmark
