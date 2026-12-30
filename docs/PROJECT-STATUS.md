@@ -6,7 +6,7 @@
 
 - Repository：`yitao2/tasks-manager`
 - Branch：`main`
-- 记录时 HEAD：`1f1bdd3ba4be148e1a234b6fe01b9b0e92153ea9`
+- 记录时 HEAD：`5a247b5aac7e0aae9277145b933e577e55463945`
 - 当前目标：尽快完成 V1 生产门禁，部署给需求方小范围试用；不在第一版阶段继续扩大 UI/功能范围。
 
 ## A/B/C/D 进度
@@ -24,10 +24,10 @@
 
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
-| 远程 D1 Schema + 容量 | [#52674947238](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | 进行中 | D1 Token/API 预检、容量库创建、容量库 29 项 migrations、`teamwork-production` 29 项 migrations 均成功；远程合成数据注入与 20/50/100 并发查询执行中 | 获取终态和 artifact；核验各档采样、rows_read/written/duration/size_after、错误率与临时库清理 |
-| KDF 本地 harness 回归 | [Auth Benchmark #234 / Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` | 已通过 | Rust fmt/native tests、Wasm Clippy、PBKDF2 向量、Rust/npm audit、Remote Dev 失败诊断 harness 已通过；Worker Wasm 构建进行中 | 完成 Wasm build 和本地 Worker Web Crypto smoke；确认 503 失败注入夹具完整回归 |
-| 真实 Remote KDF | [旧 Remote Run #128](https://github.com/yitao2/tasks-manager/actions/runs/52441630275) | 未通过，待新一轮实测 | 新 Token / Analytics 预检通过；Remote Preview 曾启动；Argon2id 冷请求与并发 1/2 成功，并发 5 出现 HTTP 503，导致 PBKDF2 与 Analytics 汇总未完成 | 先确保本地失败采样 harness 通过；再使用已授权的新专用 Token，在准确 main SHA 上完成一次完整 1,082 请求矩阵和 Analytics，任何 503 仍判失败 |
-| 产品主干自动化基线 | [Product Core #653](https://github.com/yitao2/tasks-manager/actions/runs/52433770620) / [Product Worker #861](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) | 已通过（基线 SHA 早于当前状态脚本） | Core 16/16；Worker 56 个实际步骤成功、0 失败 | 后续产品运行时代码有改动时才按影响面触发对应回归；不因文档/压测脚本变更重复全量产品 CI |
+| 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | 已结束：Schema 成功，容量 Job 因读取预算超限失败 | 生产 `teamwork-production` 的 29 项 Migration 成功；20/50 用户采样完成；累计 `rows_read=5,147,660`，超过 5M Free 日额度；100 用户档未执行；临时容量库已清理 | 等待 2026-12-31 00:00 UTC（东京 09:00）配额重置后，使用 800-task / 每虚拟用户每档一条 SQL / 4.2M 保护阈值的新 harness 复测 |
+| KDF 本地 harness 回归 | [Auth Benchmark #234](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` | 已通过 | Rust fmt/native tests、Wasm Clippy/build、PBKDF2 固定向量、Rust/npm audit、Remote Dev 失败诊断 harness 和本地 Worker Web Crypto smoke 全部通过 | 复用该证据；不重复运行，除非 KDF harness 代码再次变化 |
+| 真实 Remote KDF | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901` | 远程测量阶段失败，Analytics 收尾中 | build-and-test、Secret/授权/隔离配置、Worker build、Analytics schema/read preflight 全部通过；`Run one-time remote development benchmark` 失败；Analytics 查询尚在运行，最终原因及样本数待报告，尚不能判定算法适用性 | 等 Job 终态和 Artifact；读取脱敏 Wrangler 日志、请求矩阵、CPU/memory/错误率；完成后按精确 Run 名称核查临时 Worker，再撤销一次性 KDF Token/删除 GitHub Secret |
+| 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败，修复后本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 仅运行变更影响面测试；不重复全量 CI |
 
 ## 远程 D1 当前事实
 
@@ -105,10 +105,20 @@
 - 正式部署准备阶段需为生产 Worker 单独生成至少 32 字节随机值，并通过 `wrangler secret put AUTH_RATE_LIMIT_HMAC_KEY`（在受控终端交互输入或安全 stdin）配置。不得把值写入 Git、日志、聊天，也不得复用 Cloudflare 管理 API Token。
 - 当前不创建/修改该生产 Secret；生产 Worker 尚未部署，需等准确 SHA 的部署授权与发布门禁。其他认证成功路径仍受 WorkerKdfGate 阻断。
 
-## 2026-12-30 Product Worker #862 终态
+## 2026-12-30 Product Worker #863 终态
 
 - Product Worker [#52677470912](https://github.com/yitao2/tasks-manager/actions/runs/52677470912)，SHA `6d0cba1e03024243e8e2857fae146a451cc41e08`：终态 success，56 个实际步骤成功、0 失败。包括正式 Worker Wasm/Clippy/native tests、KDF diagnostics/helper、真实 Age + Wrangler local D1 备份恢复、修复后的 `test-restore-d1-wrangler-local.sh`、Topcoat SSR/assets、PBKDF2 candidate runtime、Team/Project 归档回滚、改密审计、上海日期/Scope analytics、fresh D1 migrations 和 ledger。
 - 修复的恢复用例现在从 `wrangler.jsonc` 动态读取 `DB` binding 的 `database_name`；restore/import/query 全部使用 `--local`。因此生产 binding 指向 `teamwork-production` 不再让本地恢复夹具引用过期的 `teamwork-local` 名称。
 - 生产 Worker 仍未部署；`workers_dev=false` 和 `preview_urls=false` 仍保持关闭。
 
 - KDF TeamWork POC [#129 / Run 52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`：前置 build-and-test 23 个实际步骤全部 success；remote-auth-benchmark 的 Secret/授权/隔离配置检查、Analytics Run 过滤及 Linux/Rust prerequisites、worker-build 安装均通过；当前在 Build isolated benchmark Worker。实际 Remote Dev 请求矩阵和 Workers Analytics 尚未启动。deploy-phase0 明确 skipped。
+
+
+## 2026-12-30 续做状态复核（main `5a247b5a`）
+
+- Product Worker #863（Run `52677470912`，SHA `6d0cba1e03024243e8e2857fae146a451cc41e08`）已终态 success：56 个实际步骤成功、0 失败。上一轮 #862 的本地 D1 restore fixture 名称硬编码缺陷已关闭。
+- Remote KDF #129（Run `52676195741`，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`）：前置 build-and-test success；Remote Dev Worker build 和 Analytics preflight success；实际 Remote Dev benchmark 步骤已结束为 failure。当前 Analytics 查询步骤仍在执行，最终 Artifact/脱敏日志尚未可取。没有触发 `deploy-phase0`，没有正式 Worker 部署。
+- 远程 D1 #6（Run `52674947238`）：生产库 29 项 Migration 成功；容量测试因实际 rows_read 达到 `5,147,660` 超过 Free 额度而失败，100 用户档未执行；临时容量库已清理。修复后 harness 的下一运行不得早于 `2026-12-31 00:00 UTC`（东京时间 09:00）。
+- 本地 Core #654 / Worker #863 已覆盖当前产品运行时代码；main 后续差异主要为状态文档，不重复全量产品测试。
+- M5 10 角色窗口只完成启动和页面初看，22 项人工旅程仍未逐项留证；真实员工试用建议与第一版部署后的需求方试用区分记录。
+- 正式 D1 schema 已建立但 Worker 未部署；`workers_dev=false`、`preview_urls=false` 继续保持。生产登录 Secret `AUTH_RATE_LIMIT_HMAC_KEY` 仍待正式部署窗口生成/配置。

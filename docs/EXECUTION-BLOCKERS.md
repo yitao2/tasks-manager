@@ -1,3 +1,22 @@
+## 2026-12-30 Remote KDF #129 实测结果待收口
+
+- Run [#52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`。前置 build-and-test 全部成功；Remote Auth Job 的 Token/授权/隔离配置校验、Analytics GraphQL schema/read preflight、isolated Worker build 均成功。
+- `Run one-time remote development benchmark` 已以 failure 结束；Analytics 摄取等待已完成，Analytics 查询步骤当前仍在执行。尚无最终 Artifact/脱敏 Wrangler 日志，因此暂不判断失败根因，也不将本轮计作有效 KDF 算法测量。
+- `deploy-phase0` 为 skipped；未部署正式 Worker。不得在完整 Run 结束前撤销本轮 KDF Token 或删除 GitHub Secret。
+- 下一步：获取 Job 终态和 Artifact；按日志判断是 cold-start、请求 HTTP 状态、进程退出还是 Analytics 关联/资源阈值；精确核查 Run 129 / Attempt 1 临时 Worker 名称后清理，再撤销本轮一次性 Token 并删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。不重复触发同一 SHA。
+
+## 2026-12-30 远程 D1 #52674947238 配额收口
+
+- Cloudflare 生产 D1 `teamwork-production` 的 29 项正式 Migration 已成功；数据库 UUID `73222b38-7445-4f24-bff1-be63128ec719`。生产 Schema 已建立，尚未部署 Worker。
+- 隔离容量库的 20/50 用户三类 query 样本已执行；100 用户档未执行。报告 Artifact `18208298722`：累计 `rows_read=5,147,660`、`rows_written=49,870`，读取量超过 Workers Free 每日 5M rows 限额。
+- 临时容量库清理步骤 success；生产库 Schema 保留。该日不再执行远程 D1 压测或额外容量查询。
+- harness 已改为 800 个合成 task、每虚拟用户每档只发一条 SQL、三类查询均衡分配、每档预留 rows_read、总保护阈值 4.2M；工作流设有 2026-12-31 00:00 UTC 时间门禁。下一次复测必须在重置后执行，避免再超出配额。
+
+## 2026-12-30 Product Worker #863 关闭本地 D1 restore regression
+
+- Product Worker Run [#52677470912](https://github.com/yitao2/tasks-manager/actions/runs/52677470912)，实际 workflow run number `863`，SHA `6d0cba1e03024243e8e2857fae146a451cc41e08`：56 个实际步骤 success、0 failure。
+- 修复后的 restore fixture 从 `wrangler.jsonc` 动态读取 DB binding 名称；本地 restore/import/query 全部使用 `--local`。关闭此前 #862 对应的恢复测试失败项；没有访问或写入远程生产 D1。
+
 
 ## 2026-12-30 Product Worker #862 关闭生产 DB binding 本地恢复回归
 
