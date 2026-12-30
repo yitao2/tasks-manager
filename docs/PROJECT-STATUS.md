@@ -2,7 +2,7 @@
 
 | 项目 | 最新事实 | 当前结论 / 下一动作 |
 |---|---|---|
-| 主分支 | `main` = `e97095cf5e3598756d93b240cdb9e0e48298410a`（2026-12-30 22:44 北京时间附近） | 后续文档/代码修改从该 SHA 继续；每次提交后按改动范围触发 CI。 |
+| 主分支 | 产品代码基线为 `e97095cf5e3598756d93b240cdb9e0e48298410a`；其后新增提交均为文档状态同步，未更改运行时代码 | 后续文档/代码修改从该 SHA 继续；每次提交后按改动范围触发 CI。 |
 | Product Worker | [Run #870](https://github.com/yitao2/tasks-manager/actions/runs/52769819313)，SHA `afa326151327bc0e051c4a0be0e792446bb366bf`，终态 success；56 个实际步骤成功、0 failure；cargo-audit 安装步骤因缓存 skipped，审计主体实际通过 | 当前产品自动化基线成功；不因纯文档状态同步重复全量产品 CI。 |
 | Auth Benchmark POC | [Run #315](https://github.com/yitao2/tasks-manager/actions/runs/52772905807)，SHA `e97095cf5e3598756d93b240cdb9e0e48298410a`，终态 success | 本地/隔离 Harness 通过；不能替代真实 Cloudflare Preview 的 CPU/内存测量。 |
 | PBKDF2 Preview | [Run #8](https://github.com/yitao2/tasks-manager/actions/runs/52774547485)，终态 failure；Job 在 `Verify Cloudflare credentials and Preview config` 失败，缺少 Secret `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` | Preview 未创建、541 请求矩阵和 Analytics 均未执行。需用户在 GitHub Actions Secrets 配置该名称的新专用 Token 后，才可重新执行已授权的一次性 Preview 测量；不得复用旧 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。 |
