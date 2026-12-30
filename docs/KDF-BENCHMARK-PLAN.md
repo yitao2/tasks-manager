@@ -151,9 +151,9 @@ Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮只�
 
 ## Wrangler Remote Dev 生命周期与云端资源核查
 
-Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
+Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 生命周期源码核查（仓库锁定版本）：
 
-- `RemoteRuntimeController.teardown()` 在 [Wrangler 4.142.0 源码](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/RemoteRuntimeController.ts#L498-L511) 中调用父类 teardown、清除 refresh timer、abort 当前操作并终止 active tail WebSocket；该方法没有显式调用删除 Preview session 的 HTTP API。
+- `RemoteRuntimeController.teardown()` 在 [Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 源码](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/RemoteRuntimeController.ts#L498-L511) 中调用父类 teardown、清除 refresh timer、abort 当前操作并终止 active tail WebSocket；该方法没有显式调用删除 Preview session 的 HTTP API。
 - `DevEnv.teardown()` 会调用各 runtime 的 teardown，见 [DevEnv.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/DevEnv.ts#L236-L250)。
 - `createPreviewSession()` 会向 `/accounts/{accountId}/workers/scripts/{name}/subdomain/edge-preview` 发起 Preview session 初始化请求，见 [create-worker-preview.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/dev/create-worker-preview.ts#L202-L267)。当前检查到的 SDK 客户端代码没有提供足以证明服务端 Preview session 删除/保留时限的证据。
 
@@ -204,7 +204,7 @@ Cloudflare 官方文档对两种模式有明确区分：
 ## #137 后的下一阶段：Worker Preview，而非 Remote Dev 复跑
 
 - #133/#137 Remote Dev 请求矩阵均 541/541 HTTP 200、0 失败，但 Analytics 无 invocation rows，CPU/内存未测量；不可声称资源达标。
-- Cloudflare Preview Metrics 通过 `workersInvocationsAdaptive` + `isPreview: 1` 查询，要求真实 Worker Preview deployment。当前 Wrangler 4.142.0 满足 Preview 最低版本 4.135.0。
+- Cloudflare Preview Metrics 通过 `workersInvocationsAdaptive` + `isPreview: 1` 查询，要求真实 Worker Preview deployment。当前 Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 满足 Preview 最低版本 4.135.0。
 - Preview URL 默认公开。正式 Harness 必须使用 fail-closed Worker route：缺少随机 `BENCHMARK_BEARER_TOKEN` 返回 503，错误/缺失请求头返回 401；仅正确 token 可执行 KDF。先部署缺 secret 的拒绝态，再用 `wrangler preview secret put` 注入 token（该命令会创建新 deployment）。
 - 测试后必须 `wrangler preview delete` 并验证 URL 不再可访问；create、secret、request、Analytics、delete 任一失败都 fail closed。
 - 现阶段只准备 Harness 和本地 mocks；不得实际创建 Preview。真实 Preview 需要用户对准确 SHA 新的单次授权。
