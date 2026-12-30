@@ -640,34 +640,9 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "缺少 CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           node --input-type=module <<'NODE'
           import fs from "node:fs";
+          import { validateBenchmarkWranglerConfig } from "./scripts/apply-benchmark-worker-name.mjs";
           const config = fs.readFileSync("wrangler.toml", "utf8");
-          const benchmarkName = config.match(/^name\s*=\s*"([^"]+)"\s*$/m)?.[1];
-          if (benchmarkName !== "teamwork-auth-benchmark") {
-            throw new Error("benchmark Worker 基础名称必须保持固定白名单值");
-          }
-          if (!/^workers_dev\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 workers_dev");
-          if (!/^preview_urls\s*=\s*false\s*$/m.test(config)) throw new Error("必须关闭 preview_urls");
-
-          // Remote Dev 会把所有已声明 binding 连接到远端资源。
-          // 当前 benchmark 只允许五个根配置项：任何 TOML table/binding 一律 fail closed。
-          const allowedRootKeys = new Set([
-            "name",
-            "main",
-            "compatibility_date",
-            "workers_dev",
-            "preview_urls",
-          ]);
-          for (const [index, rawLine] of config.split(/\r?\n/).entries()) {
-            const line = rawLine.trim();
-            if (line === "" || line.startsWith("#")) continue;
-            if (line.startsWith("[")) {
-              throw new Error(`KDF POC 不允许 TOML table 或任何 binding section（第 ${index + 1} 行）`);
-            }
-            const match = /^([A-Za-z_][A-Za-z0-9_-]*)\s*=/.exec(line);
-            if (!match || !allowedRootKeys.has(match[1])) {
-              throw new Error(`KDF POC 出现未批准的 Wrangler 配置项（第 ${index + 1} 行）`);
-            }
-          }
+          validateBenchmarkWranglerConfig(config);
           NODE
 
       - name: Isolate Analytics to this authorized benchmark run
@@ -752,7 +727,7 @@ jobs:
 
             for attempt in $(seq 1 8); do
               payload=$(jq -n --arg account "$CLOUDFLARE_ACCOUNT_ID" --arg scriptName "$script_name" --arg start "$start" --arg end "$end" '{
-                query: "query($account: String!, $scriptName: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { workersInvocationsAdaptive(limit: 100, filter: {scriptName: $scriptName, isPreview: 1, datetime_geq: $start, datetime_leq: $end}) { dimensions { scriptName status } avg { sampleInterval } sum { requests errors } quantiles { cpuTimeP50 cpuTimeP95 cpuTimeP99 wallTimeP50 wallTimeP95 wallTimeP99 memoryUsageBytesP999 } max { cpuTime } } } } }",
+                query: "query($account: String!, $scriptName: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { workersInvocationsAdaptive(limit: 100, filter: {scriptName: $scriptName, isPreview: 1, datetime_geq: $start, datetime_leq: $end}) { dimensions { scriptName previewSlug status } avg { sampleInterval } sum { requests errors } quantiles { cpuTimeP50 cpuTimeP95 cpuTimeP99 wallTimeP50 wallTimeP95 wallTimeP99 memoryUsageBytesP999 } max { cpuTime } } } } }",
                 variables: {account: $account, scriptName: $scriptName, start: $start, end: $end}
               }')
               if ! curl --silent --show-error --fail --connect-timeout 10 --max-time 30 https://api.cloudflare.com/client/v4/graphql \

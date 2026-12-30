@@ -15,6 +15,7 @@ function validAnalytics() {
               {
                 dimensions: {
                   scriptName: expectedScriptName,
+                  previewSlug: "preview-424242-2",
                   status: "success",
                 },
                 avg: { sampleInterval: 1 },
@@ -71,6 +72,12 @@ test("rejects a missing or duplicated Analytics status group", () => {
     structuredClone(duplicated.data.viewer.accounts[0].workersInvocationsAdaptive[0]),
   );
   assert.throws(() => validateAnalytics(duplicated, options), /状态分组/);
+});
+
+test("rejects a missing Preview slug", () => {
+  const data = validAnalytics();
+  delete data.data.viewer.accounts[0].workersInvocationsAdaptive[0].dimensions.previewSlug;
+  assert.throws(() => validateAnalytics(data, options), /Preview slug/);
 });
 
 test("rejects a Worker name that does not match this exact run and algorithm", () => {

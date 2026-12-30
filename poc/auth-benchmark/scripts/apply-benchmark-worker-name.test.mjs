@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { applyBenchmarkWorkerName } from "./apply-benchmark-worker-name.mjs";
+import { applyBenchmarkWorkerName, validateBenchmarkWranglerConfig } from "./apply-benchmark-worker-name.mjs";
 
 const baseConfig = [
   'name = "teamwork-auth-benchmark"',
@@ -10,7 +10,14 @@ const baseConfig = [
   "workers_dev = false",
   "preview_urls = false",
   "",
+  "[previews.observability]",
+  "enabled = true",
+  "",
 ].join("\n");
+
+test("accepts the allowlisted Preview Observability switch without resource bindings", () => {
+  assert.equal(validateBenchmarkWranglerConfig(baseConfig), true);
+});
 
 test("replaces only the base name with the current Run ID, Attempt and PBKDF2 algorithm", () => {
   const updated = applyBenchmarkWorkerName(
@@ -22,6 +29,8 @@ test("replaces only the base name with the current Run ID, Attempt and PBKDF2 al
   assert.match(updated, /^main = "build\/worker\/shim\.mjs"$/m);
   assert.match(updated, /^workers_dev = false$/m);
   assert.match(updated, /^preview_urls = false$/m);
+  assert.match(updated, /^\[previews\.observability\]$/m);
+  assert.match(updated, /^enabled = true$/m);
 });
 
 test("rejects a worker name from another run, missing Run Attempt or retired algorithm", () => {
@@ -41,16 +50,47 @@ test("rejects a worker name from another run, missing Run Attempt or retired alg
 
 test("rejects a missing or duplicated base name instead of guessing", () => {
   assert.throws(
-    () => applyBenchmarkWorkerName('main = "worker.mjs"\n', "teamwork-auth-benchmark-123-2-pbkdf2-webcrypto"),
-    /必须且只能出现一次/,
+    () => applyBenchmarkWorkerName(baseConfig.replace(/^name = .*\n/m, ""), "teamwork-auth-benchmark-123-2-pbkdf2-webcrypto"),
+    /缺少必需根配置项|必须且只能出现一次/,
   );
   const duplicated = baseConfig + 'name = "teamwork-auth-benchmark"\n';
   assert.throws(
     () => applyBenchmarkWorkerName(duplicated, "teamwork-auth-benchmark-123-2-pbkdf2-webcrypto"),
-    /必须且只能出现一次/,
+    /未批准或重复/,
   );
 });
 
+test("rejects any additional root setting, binding table or non-observability section", () => {
+  const invalidConfigs = [
+    baseConfig + 'vars = { TOKEN = "x" }\n',
+    baseConfig + '\n[vars]\nENV = "preview"\n',
+    baseConfig + '\n[[d1_databases]]\nbinding = "DB"\n',
+    baseConfig + '\n[previews.d1_databases]\nbinding = "DB"\n',
+    baseConfig + '\n[previews.observability.logs]\nenabled = true\n',
+  ];
+  for (const invalid of invalidConfigs) {
+    assert.throws(() => validateBenchmarkWranglerConfig(invalid));
+  }
+});
+
+test("requires Preview Observability to be enabled exactly once and without other settings", () => {
+  assert.throws(
+    () => validateBenchmarkWranglerConfig(baseConfig.replace("[previews.observability]\nenabled = true\n", "")),
+    /必须且只能显式启用/,
+  );
+  assert.throws(
+    () => validateBenchmarkWranglerConfig(baseConfig.replace("enabled = true", "enabled = false")),
+    /enabled = true/,
+  );
+  assert.throws(
+    () => validateBenchmarkWranglerConfig(baseConfig + "enabled = true\n"),
+    /未批准或重复的根配置项|必须且只能显式启用/,
+  );
+  assert.throws(
+    () => validateBenchmarkWranglerConfig(baseConfig + "persist = true\n"),
+    /未批准或重复的根配置项/,
+  );
+});
 
 test("isolates workflow reruns by their distinct Run Attempt", () => {
   const attemptOne = applyBenchmarkWorkerName(baseConfig, "teamwork-auth-benchmark-52215952173-1-pbkdf2-webcrypto");

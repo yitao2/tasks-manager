@@ -5,7 +5,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 work="$tmp/work"; temp="$tmp/temp"; bin="$tmp/bin"; mkdir -p "$work/scripts" "$temp" "$bin"
 cp "$script_dir/apply-benchmark-worker-name.mjs" "$script_dir/run-remote-kdf-benchmark.sh" "$script_dir/sanitize-wrangler-log.mjs" "$work/scripts/"
-printf '%s\n' 'name = "teamwork-auth-benchmark"' 'main = "build/worker/shim.mjs"' 'compatibility_date = "2026-12-28"' 'workers_dev = false' 'preview_urls = false' > "$temp/auth-benchmark-wrangler.base.toml"
+printf '%s\n' 'name = "teamwork-auth-benchmark"' 'main = "build/worker/shim.mjs"' 'compatibility_date = "2026-12-28"' 'workers_dev = false' 'preview_urls = false' '[previews.observability]' 'enabled = true' > "$temp/auth-benchmark-wrangler.base.toml"
 cat > "$bin/npx" <<'NPX'
 #!/usr/bin/env bash
 echo "$BASHPID" >> "$NPX_PID_TRACE"

@@ -50,6 +50,9 @@ export function validateAnalytics(data, { algorithm, expectedScriptName } = {}) 
   if (dimensions.scriptName !== expectedScriptName) {
     throw new Error("Analytics Worker 名称不匹配");
   }
+  if (typeof dimensions.previewSlug !== "string" || dimensions.previewSlug.trim() === "") {
+    throw new Error("Analytics Preview slug 缺失");
+  }
   if (dimensions.status !== "success") {
     throw new Error("存在非 success invocation：" + String(dimensions.status));
   }
@@ -113,6 +116,7 @@ export function validateAnalytics(data, { algorithm, expectedScriptName } = {}) 
   return {
     algorithm,
     scriptName: dimensions.scriptName,
+    previewSlug: dimensions.previewSlug,
     status: dimensions.status,
     sampleInterval,
     requests,

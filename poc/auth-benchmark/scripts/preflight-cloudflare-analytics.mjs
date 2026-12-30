@@ -16,7 +16,7 @@ const query = [
   "  viewer {",
   "    accounts(filter: { accountTag: $account }) {",
   "      workersInvocationsAdaptive(limit: 1, filter: { scriptName: $scriptName, isPreview: 1, datetime_geq: $start, datetime_leq: $end }) {",
-  "        dimensions { scriptName status }",
+  "        dimensions { scriptName previewSlug status }",
   "        avg { sampleInterval }",
   "        sum { requests errors }",
   "        quantiles { cpuTimeP50 cpuTimeP95 cpuTimeP99 wallTimeP50 wallTimeP95 wallTimeP99 memoryUsageBytesP999 }",
