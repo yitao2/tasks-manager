@@ -1,4 +1,4 @@
-# Cloudflare Workers Free / D1 容量与性能验收
+# Cloudflare Workers Free / D1 容量与性能验收\n> 当前远程 D1 执行状态见 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)。当前 Run：[#52674947238](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，已通过生产/容量库 29 项 migrations，远程合成数据压测进行中。\n
 
 > 校准日期：2026-12-26。以下限额以 Cloudflare 官方文档当前公布值为准；正式部署前再次核对。
 

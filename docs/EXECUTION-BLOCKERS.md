@@ -1,4 +1,4 @@
-
+\n> 当前进度、在跑 Run 和下一动作以 [`PROJECT-STATUS.md`](PROJECT-STATUS.md) 为唯一快速入口。本文件保留详细证据与阻塞历史；更新状态时先同步 PROJECT-STATUS.md，再更新对应阻塞条目。\n
 ## 2026-12-30 D1 绑定参数上限修正
 
 - Run `52674687488`：生产数据库 `teamwork-production` 的 29 个正式 Migration 全部成功；临时容量库 Migration 也成功。合成数据注入因单条 SQL 绑定参数超过 Cloudflare D1 的 100 个上限而失败；本轮临时容量库已自动删除，生产 Schema 保留。

@@ -1,0 +1,64 @@
+# TeamWork 项目当前状态（唯一快速入口）
+
+> 最后更新：2026-12-30（Asia/Tokyo）。后续每次续做先读本文件和下方列出的最新 Actions，不再从头扫描长计划。发生新的提交、Run 终态或验收结果时，必须同步更新本文件与对应专项台账。
+
+## 当前主线
+
+- Repository：`yitao2/tasks-manager`
+- Branch：`main`
+- 记录时 HEAD：`5bf50c09a3b7f788346d2fd52f8ec2888a41ba09`
+- 当前目标：尽快完成 V1 生产门禁，部署给需求方小范围试用；不在第一版阶段继续扩大 UI/功能范围。
+
+## A/B/C/D 进度
+
+| 工作线 | 当前判断 | 已有证据 | 未完成事项 |
+|---|---|---|---|
+| A — 认证与账号 | 非 KDF 自动化主干已通过 | Product Core #653（16/16）与 Product Worker #861（56 个实际步骤通过、0 失败）；Session Cookie、限流、账号状态、改密/归档事务和 KDF fail-closed 有隔离证据 | 真实 KDF 性能/算法批准；真实登录、Session 成功签发、管理员首账号/初始凭据、改密/重置成功路径 |
+| B — 组织与 RBAC | 自动化实现/验收主干已通过 | Worker #861 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 角色人工正向/负向旅程；不重开已冻结的 BLK-035/037 决策 |
+| C — 统计与数据 | 本地/隔离验收通过；远程 D1 正在收口 | 本地统计 SQL、JSON/CSV、上海日期、EXPLAIN、20/50/100 混合负载已通过 | 当前远程 D1 容量报告、Free 额度评估；获批匿名样本的双人独立复算 |
+| D — M5 人工验收 | 环境已启动过；22 项人工旅程未关闭 | WSL2/WSLg、Playwright/Chromium、Wrangler 环境已准备；10 个隔离角色窗口曾成功启动并做过初步页面查看 | 22 项逐项实际操作、截图/脱敏日志、结果和复核记录；OPS-002 桌面事故演练 |
+
+**口径：** CI、自动化浏览器 smoke、一次性浏览器窗口启动，均不能替代 22 项人工 UAT 逐项留证。
+
+## 当前运行中的远程/专项工作
+
+| 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
+|---|---|---|---|---|
+| 远程 D1 Schema + 容量 | [#52674947238](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | 进行中 | D1 Token/API 预检、容量库创建、容量库 29 项 migrations、`teamwork-production` 29 项 migrations 均成功；远程合成数据注入与 20/50/100 并发查询执行中 | 获取终态和 artifact；核验各档采样、rows_read/written/duration/size_after、错误率与临时库清理 |
+| KDF 本地 harness 回归 | [Auth Benchmark #234 / Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` | 进行中 | Rust fmt/native tests、Wasm Clippy、PBKDF2 向量、Rust/npm audit、Remote Dev 失败诊断 harness 已通过；Worker Wasm 构建进行中 | 完成 Wasm build 和本地 Worker Web Crypto smoke；确认 503 失败注入夹具完整回归 |
+| 真实 Remote KDF | [旧 Remote Run #128](https://github.com/yitao2/tasks-manager/actions/runs/52441630275) | 未通过，待新一轮实测 | 新 Token / Analytics 预检通过；Remote Preview 曾启动；Argon2id 冷请求与并发 1/2 成功，并发 5 出现 HTTP 503，导致 PBKDF2 与 Analytics 汇总未完成 | 先确保本地失败采样 harness 通过；再使用已授权的新专用 Token，在准确 main SHA 上完成一次完整 1,082 请求矩阵和 Analytics，任何 503 仍判失败 |
+| 产品主干自动化基线 | [Product Core #653](https://github.com/yitao2/tasks-manager/actions/runs/52433770620) / [Product Worker #861](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) | 已通过（基线 SHA 早于当前状态脚本） | Core 16/16；Worker 56 个实际步骤成功、0 失败 | 后续产品运行时代码有改动时才按影响面触发对应回归；不因文档/压测脚本变更重复全量产品 CI |
+
+## 远程 D1 当前事实
+
+- Cloudflare D1 专用 Secret：`CLOUDFLARE_D1_API_TOKEN`；Account ID 复用既有 `CLOUDFLARE_ACCOUNT_ID`。不在文档记录 Token 值。
+- `teamwork-production` 预检发现原先只有 Cloudflare 内部表 `_cf_KV`，没有用户业务表；当前 #52674947238 已成功应用产品正式 29 项 migrations。
+- 容量数据库按 Run ID + Attempt 唯一命名，只写合成数据；本轮写入按列数动态分块，单条 SQL 绑定参数不超过 D1 100 参数限制。
+- 当前容量测试是 D1 REST SQL query-plane 基准，不等同 Worker HTTP 端到端延迟；最终必须与 Workers CPU/内存和 API 端到端指标结合分析。
+- 远程容量验证完成后只清理本轮创建的临时容量库；生产库不注入合成业务数据。
+
+## 生产部署剩余门禁
+
+1. **KDF 与认证：** Workers Free 环境实测 CPU/内存/并发/P95/错误率/Analytics；算法和参数安全评审批准；生产适配器接入；真实密码登录、Session、初始凭据、改密和重置成功路径验收。当前 `WorkerKdfGate` 必须保持 fail closed。
+2. **D1：** 远程容量和 Free 额度分析；生产 Schema ledger/数据完整性核对；生产导出与恢复路径验证。
+3. **DR：** D1 Time Travel、独立 Age 加密备份介质、远程恢复演练和 RPO/RTO 证据。当前只完成本地 Age/Wrangler 恢复，未完成生产灾备。
+4. **部署/入口：** 指定准确 SHA、Worker 环境绑定/Secrets、部署和回滚检查、HTTPS 外网入口与访问安全验证。当前正式产品 Worker 尚未部署，公网入口未开放。
+5. **试用：** 真实员工试用必须等待认证、数据、灾备、部署和入口门禁通过；真实匿名统计样本需业务负责人授权并由第二人复算。
+
+## 本轮授权边界
+
+用户已明确授权本轮 Cloudflare Remote KDF 合成测量和 D1 远程操作；KDF 与 D1 使用独立最小权限 Token。该授权不代表正式 Worker 部署、公网开放、真实员工数据写入、生产灾备或真实员工 UAT 已获授权。
+
+## 接下来按此顺序并行推进
+
+1. 收完当前 #52674947238：D1 容量报告、数据正确性、Free 额度和临时库清理。
+2. 收完当前 #52674549704：KDF 本地 benchmark harness 回归。
+3. 其后启动新 SHA 的 Remote KDF 实测；按完整矩阵拿到两个候选算法和 Cloudflare Analytics 证据。
+4. 与远程工作并行，需求方/操作者按 `docs/M5-ISOLATED-UAT-MATRIX.md` 执行 22 项本地隔离旅程；逐项登记，不虚报通过。
+5. KDF/D1 结果明确后，收口生产 DR、Worker 部署与公网入口，再部署给需求方试用。
+
+## 后续状态维护规则
+
+- 只把本文件视为“现在做到哪里”的快速事实入口；完整需求/WBS 以 `PRODUCT-DEVELOPMENT-PLAN.md` 为准，授权/技术阻塞以 `EXECUTION-BLOCKERS.md` 为准，具体测试矩阵以各专项文档为准。
+- 每完成一项、每次 Run 进入终态、每次发现失败或用户完成本地人工验收，都更新本文件及对应专项文档，并记录准确 SHA、Run URL、结论和下一动作。
+- 后续会话先读取本文件，再只读取它指向的当前 Run/专项段落。除非有代码/计划冲突、状态缺失或新失败，不全量扫描历史长文档。

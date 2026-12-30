@@ -1,4 +1,4 @@
-# Workers Free 密码 KDF Benchmark 计划
+# Workers Free 密码 KDF Benchmark 计划\n> 当前 KDF 运行状态见 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)。本地 harness 回归：[#234 / Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，进行中；旧远程 KDF #128 因 Argon2id 并发 5 返回 HTTP 503，未取得完整 PBKDF2/Analytics 证据，不能判通过。\n
 
 > 日期：2026-12-28
 > **最新本地/隔离自动化证据（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤通过、1 个缓存安装步骤 skipped、0 failure）。Worker 实测覆盖 Topcoat SSR/Chromium、认证导航、Session Cookie 和改密 D1 Batch 故障回滚、PBKDF2 候选正常 Web Crypto Runtime、账号/组织/RBAC、统计、本地 Age/Wrangler 备份恢复与完整 migrations/ledger。
