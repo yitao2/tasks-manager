@@ -13,7 +13,7 @@
 交付仍受以下独立门禁约束：
 
 - KDF 真实 Preview 资源测量未完成（缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`），且 60,000 iterations 的生产安全适用性需明确批准；Harness success 不能代替远程指标或算法安全评审。
-- D1 远程容量复测等待 2026-12-31 08:05 北京时间；之后需核对结果、schema/migration 版本和读取预算。
+- D1 远程容量复测等待 2026-12-31 08:15 北京时间（账户级额度预检先行）；之后需核对结果、schema/migration 版本和读取预算。
 - 生产备份恢复/回滚证据、正式部署与管理员初始化、访问入口配置、部署后 smoke/健康检查仍需按发布流程核验并获得相应授权。
 - 真实员工/真实数据试用由需求方验收阶段处理，不得提前宣称已经完成。
 
@@ -24,7 +24,7 @@
 | 编号 | 状态 | 证据与影响 | 下一动作 |
 |---|---|---|---|
 | BLK-KDF-PREVIEW-SECRET | **用户配置 Secret 阻塞** | Preview Benchmark [Run #8](https://github.com/yitao2/tasks-manager/actions/runs/52774547485) 在凭据预检终止；日志确认缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`。Preview 未创建、请求矩阵未执行、无 Analytics 样本。 | 用户在仓库 Actions Secrets 添加新专用 Token；之后绑定当前 main SHA 执行一次已授权 Preview 测量。禁止复用旧 Remote KDF Token。 |
-| BLK-D1-CAPACITY-SCHEDULE | **等待定时窗口（非失败）** | D1 [Run #9](https://github.com/yitao2/tasks-manager/actions/runs/52769819400)、[#10](https://github.com/yitao2/tasks-manager/actions/runs/52771405970) push Job 均 skipped；workflow 的 if 条件未满足，属于保护性跳过。 | 等待 2026-12-31 08:05 北京时间 schedule；先检查是否生成 Run 和 Job，再检查原始日志/Artifact。不得提前消耗 D1 Free rows-read 额度。 |
+| BLK-D1-CAPACITY-SCHEDULE | **等待定时窗口（非失败）** | D1 [Run #9](https://github.com/yitao2/tasks-manager/actions/runs/52769819400)、[#10](https://github.com/yitao2/tasks-manager/actions/runs/52771405970) push Job 均 skipped；workflow 的 if 条件未满足，属于保护性跳过。 | 等待 2026-12-31 08:15 北京时间 schedule，先执行账户级用量预检；先检查是否生成 Run 和 Job，再检查原始日志/Artifact。不得提前消耗 D1 Free rows-read 额度。 |
 | BLK-M5-22 | **关闭：移出交付门禁，转需求方验收** | 用户明确决定不再执行项目方 22 项隔离人工验收，由需求方交付后直接检查。 | 不再安排项目方人工执行；矩阵仅保留为需求方检查参考，未执行不记为通过。 |
 | BLK-A/B/C-AUTO | **已通过项保持关闭** | Product Worker [#870](https://github.com/yitao2/tasks-manager/actions/runs/52769819313) 56 个实际步骤 success、0 failure；Auth Benchmark [#315](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) POC success。 | 不重复全量自动化；只针对新代码/明确缺失用例做定向测试。 |
 
