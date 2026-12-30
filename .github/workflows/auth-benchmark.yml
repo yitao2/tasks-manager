@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/auth-benchmark.yml"
+      - ".github/workflows/preview-kdf-benchmark.yml"
       - "poc/auth-benchmark/**"
   workflow_dispatch:
   pull_request:
