@@ -50,7 +50,7 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 
 ## 接下来按此顺序执行
 
-1. **KDF 本地门禁：** 对本次 PBKDF2-only 改造后的准确 main SHA 运行 Auth Benchmark；确认 cargo metadata --locked、fmt/native tests、Wasm Clippy、Rust/npm audit、固定向量、541 请求 harness、Worker Wasm build 和本地 Wrangler smoke 全部通过。该步骤不需要 Cloudflare Token。
+1. **KDF 本地门禁：** 对本次 PBKDF2-only 改造后的准确 main SHA 运行 Auth Benchmark；确认 retired-candidate absence、cargo metadata --locked、fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 固定向量、Worker-name/Analytics validator 单测、541 请求 harness、Worker Wasm build 和本地 Wrangler smoke 全部通过。该步骤不需要 Cloudflare Token。
 2. **并行人工项：** 操作者按 `docs/M5-ISOLATED-UAT-MATRIX.md` 将 22 项本地隔离旅程分组执行；每项单独记录角色、步骤、预期/实际、通过/失败和脱敏证据。10 个窗口已启动不等于 22 项通过。
 3. **定时远程项：** 北京时间 2026-12-31 08:05 自动启动 D1 一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；4.2M rows 硬上限。
 4. **KDF 远程项：** 当前唯一候选为 PBKDF2-HMAC-SHA256 600,000 iterations。PBKDF2-only 本地 CI 通过后，针对准确 main SHA 申请一次性 Remote Dev 授权并配置新专用 Token；先执行单次冷请求并采集 HTTP 非 200 响应体，冷请求通过后再测并发 1/2/5/10。Analytics 按精确 Worker 名称回退查询并验证 CPU/内存指标。Argon2id 已退出，不再构建、调参或测试；不得降低 PBKDF2 参数或打开 WorkerKdfGate。

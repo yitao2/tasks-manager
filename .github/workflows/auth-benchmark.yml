@@ -44,6 +44,24 @@ jobs:
         working-directory: poc/auth-benchmark
         run: cargo metadata --locked --format-version 1 > /dev/null
 
+      - name: Verify retired KDF candidates are absent from the active POC
+        working-directory: poc/auth-benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Eq '^(argon2|scrypt)[[:space:]]*=' Cargo.toml; then
+            echo "Retired KDF dependency found in Cargo.toml." >&2
+            exit 1
+          fi
+          if grep -Eq '^name = "(argon2|scrypt)"$' Cargo.lock; then
+            echo "Retired KDF package found in Cargo.lock." >&2
+            exit 1
+          fi
+          if grep -Eq 'argon2id|/bench/argon2id|/bench/scrypt' src/lib.rs src/runtime.rs scripts/run-remote-kdf-benchmark.sh; then
+            echo "Retired KDF runtime or remote route found in active POC." >&2
+            exit 1
+          fi
+
       - name: Check formatting and native tests
         working-directory: poc/auth-benchmark
         run: |
@@ -72,9 +90,12 @@ jobs:
         working-directory: poc/auth-benchmark
         run: npm audit --audit-level=high
 
-      - name: Verify PBKDF2 Web Crypto reference vector
+      - name: Test PBKDF2 reference vector, worker naming and Analytics validation
         working-directory: poc/auth-benchmark
-        run: npm run test:pbkdf2
+        run: |
+          npm run test:pbkdf2
+          npm run test:worker-name
+          npm run test:analytics
 
       - name: Validate Remote Dev diagnostics and failure harness
         working-directory: poc/auth-benchmark
