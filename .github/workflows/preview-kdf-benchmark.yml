@@ -42,6 +42,9 @@ jobs:
           targets: wasm32-unknown-unknown
           components: rustfmt, clippy
 
+      - name: Install pinned Worker build tool
+        run: cargo install worker-build --version 0.8.7 --locked
+
       - name: Verify Cloudflare credentials and Preview config
         working-directory: poc/auth-benchmark
         shell: bash
