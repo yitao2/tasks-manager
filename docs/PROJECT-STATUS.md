@@ -6,7 +6,7 @@
 
 - Repository：`yitao2/tasks-manager`
 - Branch：`main`
-- 记录时 HEAD：`5bf50c09a3b7f788346d2fd52f8ec2888a41ba09`
+- 记录时 HEAD：`1f1bdd3ba4be148e1a234b6fe01b9b0e92153ea9`
 - 当前目标：尽快完成 V1 生产门禁，部署给需求方小范围试用；不在第一版阶段继续扩大 UI/功能范围。
 
 ## A/B/C/D 进度
@@ -25,7 +25,7 @@
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
 | 远程 D1 Schema + 容量 | [#52674947238](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | 进行中 | D1 Token/API 预检、容量库创建、容量库 29 项 migrations、`teamwork-production` 29 项 migrations 均成功；远程合成数据注入与 20/50/100 并发查询执行中 | 获取终态和 artifact；核验各档采样、rows_read/written/duration/size_after、错误率与临时库清理 |
-| KDF 本地 harness 回归 | [Auth Benchmark #234 / Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` | 进行中 | Rust fmt/native tests、Wasm Clippy、PBKDF2 向量、Rust/npm audit、Remote Dev 失败诊断 harness 已通过；Worker Wasm 构建进行中 | 完成 Wasm build 和本地 Worker Web Crypto smoke；确认 503 失败注入夹具完整回归 |
+| KDF 本地 harness 回归 | [Auth Benchmark #234 / Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` | 已通过 | Rust fmt/native tests、Wasm Clippy、PBKDF2 向量、Rust/npm audit、Remote Dev 失败诊断 harness 已通过；Worker Wasm 构建进行中 | 完成 Wasm build 和本地 Worker Web Crypto smoke；确认 503 失败注入夹具完整回归 |
 | 真实 Remote KDF | [旧 Remote Run #128](https://github.com/yitao2/tasks-manager/actions/runs/52441630275) | 未通过，待新一轮实测 | 新 Token / Analytics 预检通过；Remote Preview 曾启动；Argon2id 冷请求与并发 1/2 成功，并发 5 出现 HTTP 503，导致 PBKDF2 与 Analytics 汇总未完成 | 先确保本地失败采样 harness 通过；再使用已授权的新专用 Token，在准确 main SHA 上完成一次完整 1,082 请求矩阵和 Analytics，任何 503 仍判失败 |
 | 产品主干自动化基线 | [Product Core #653](https://github.com/yitao2/tasks-manager/actions/runs/52433770620) / [Product Worker #861](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) | 已通过（基线 SHA 早于当前状态脚本） | Core 16/16；Worker 56 个实际步骤成功、0 失败 | 后续产品运行时代码有改动时才按影响面触发对应回归；不因文档/压测脚本变更重复全量产品 CI |
 
@@ -74,3 +74,21 @@
 
 - 正式生产库 `teamwork-production` UUID `73222b38-7445-4f24-bff1-be63128ec719` 的 29 项 migrations 已通过；`crates/task-worker/wrangler.jsonc` 已将 DB binding 从本地占位 ID 对齐到该生产库。仅准备部署配置，不代表 Worker 已部署；`workers_dev=false` / `preview_urls=false` 仍关闭。
 - 首轮 D1 统计查询每次 rows_read：personal metrics 38,586，team metrics 34,593（1,000 合成任务）。已对重复引用的统计 CTE 加 `AS MATERIALIZED`；下一轮 Core/Worker CI 验证结果一致性，本地容量结果与下一 UTC 窗口远程 D1 复测共同判断是否保留优化。
+
+## 2026-12-30 统计 SQL 物化优化实测（Product Core #52676502311）
+
+- 当前优化代码 SHA：`f72272cb74228b79ffcb335da5fc382245231fc6`；Product Core Run [#52676502311](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) 终态 success。Analytics Artifact `18209873399`。
+- 相对上一份 Core baseline Artifact `18107268004`（优化前），新 Artifact `18209873399` 的统计 P95：
+  - Small：personal -45.6%，Team -46.9%，Project -43.7%。
+  - Target：personal -51.1%，Team -52.4%，Project -52.8%。
+  - Stress：personal -58.1%，Team -61.2%，Project -64.4%。
+  - History：personal -60.5%，Team -66.0%，Project -66.9%。
+- 新 EXPLAIN 显示 personal/Team/Project metrics 的 `visible_tasks`、`period_events`、`latest_block_events`、`current_blocked` 进入 MATERIALIZE 路径；查询输出与 Core 容量/Workspace 检查通过。
+- 该结果是本地合成 SQLite，不能替代 Cloudflare D1 `rows_read`/Worker CPU 证据。下一次远程 D1 复测需在 2026-12-31 00:00 UTC 额度重置后完成，使用已修复的一请求/虚拟用户预算模型。
+
+## 2026-12-30 最新同 SHA 产品回归
+
+- Product Core [#52676502311](https://github.com/yitao2/tasks-manager/actions/runs/52676502311)，SHA `f72272cb`：终态 success；Rust fmt、workspace tests、Clippy、SQL transaction tests 和 analytics benchmark 均通过，上传 Artifact `18209873399`。
+- Product Worker [#52676502386](https://github.com/yitao2/tasks-manager/actions/runs/52676502386)，SHA `f72272cb`：仍在执行；Worker Wasm/feature builds、Clippy、原生单测通过，当前在真实 Age + Wrangler local D1 backup/restore 往返步骤。
+- Remote KDF TeamWork POC #129 [Run 52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，SHA `fb9f8901`：build-and-test 仍在执行，尚未进入 remote-auth-benchmark Job。
+- 正式 Worker Wrangler binding 已指向 `teamwork-production` 的 UUID `73222b38-7445-4f24-bff1-be63128ec719`；`workers_dev=false`、`preview_urls=false` 保持不变，未部署。

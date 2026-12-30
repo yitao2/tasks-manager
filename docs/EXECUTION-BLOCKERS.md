@@ -1,4 +1,15 @@
 
+## 2026-12-30 统计 SQL 物化优化实测（Product Core #52676502311）
+
+- 当前优化代码 SHA：`f72272cb74228b79ffcb335da5fc382245231fc6`；Product Core Run [#52676502311](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) 终态 success。Analytics Artifact `18209873399`。
+- 相对上一份 Core baseline Artifact `18107268004`（优化前），新 Artifact `18209873399` 的统计 P95：
+  - Small：personal -45.6%，Team -46.9%，Project -43.7%。
+  - Target：personal -51.1%，Team -52.4%，Project -52.8%。
+  - Stress：personal -58.1%，Team -61.2%，Project -64.4%。
+  - History：personal -60.5%，Team -66.0%，Project -66.9%。
+- 新 EXPLAIN 显示 personal/Team/Project metrics 的 `visible_tasks`、`period_events`、`latest_block_events`、`current_blocked` 进入 MATERIALIZE 路径；查询输出与 Core 容量/Workspace 检查通过。
+- 该结果是本地合成 SQLite，不能替代 Cloudflare D1 `rows_read`/Worker CPU 证据。下一次远程 D1 复测需在 2026-12-31 00:00 UTC 额度重置后完成，使用已修复的一请求/虚拟用户预算模型。
+
 ## 2026-12-30 生产 D1 binding 与统计查询 CTE
 
 - 生产库 `teamwork-production`（UUID `73222b38-7445-4f24-bff1-be63128ec719`）29 项 migrations 已远程通过；正式 Worker `wrangler.jsonc` 的 DB binding 已指向该库，公网开关仍关闭，没有执行部署。

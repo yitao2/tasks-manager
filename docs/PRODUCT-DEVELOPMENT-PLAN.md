@@ -1,4 +1,9 @@
 
+## 2026-12-30 统计 SQL 性能优化实测
+
+- Product Core Run [#52676502311](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) 对 SHA `f72272cb74228b79ffcb335da5fc382245231fc6` 通过；Artifact `18209873399` 相对优化前 Artifact `18107268004`，Small/Target/Stress/History 的 Personal/Team/Project P95 改善 43.7%–66.9%。
+- 此项仅关闭 SQLite 查询输出和本地容量基准验收；远程 D1 rows_read 降幅仍待配额重置后的受控复测。
+
 ## 2026-12-30 生产 D1 绑定与统计读取优化候选
 
 - 正式 Cloudflare D1 `teamwork-production` 已在 Remote D1 Run #52674947238 成功应用 29 项 migrations，正式数据库 UUID 为 `73222b38-7445-4f24-bff1-be63128ec719`。

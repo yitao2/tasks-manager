@@ -1,4 +1,10 @@
 
+## 2026-12-30 统计 SQL 物化优化本地证据
+
+- Product Core [#52676502311](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) SHA `f72272cb` 通过，Artifact `18209873399`。与优化前 Artifact `18107268004` 对比：Small/Target/Stress/History 的 personal/Team/Project 指标 P95 分别改善 43.7%–66.9%；最大改善为 History Project 66.9%。
+- 新 EXPLAIN 中重复引用的 `period_events`、`current_blocked` 明确 MATERIALIZE，减少重复计算；输出检查通过。
+- 以上是本地 SQLite 合成数据，不代表远程 D1 rows_read 已降低。需在 D1 Free 配额重置后使用新的一查询/用户预算模型确认。
+
 ## 2026-12-30 远程统计 rows_read 观察与 SQL 优化候选
 
 - 首轮 D1 远程容量 Artifact `18208298722`：1,000 tasks / 5,000 task_events 合成数据下，personal metrics 每次 `rows_read=38,586`，team metrics 每次 `rows_read=34,593`；50 并发时 D1 SQL duration P95 分别 23.787ms / 23.376ms。
