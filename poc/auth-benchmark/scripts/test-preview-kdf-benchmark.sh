@@ -34,7 +34,7 @@ while (($#)); do
   case "$1" in
     --output) output="$2"; shift 2 ;;
     --write-out) shift 2 ;;
-    --header) auth="$2"; shift 2 ;;
+    --header) auth="$2"; shift 2; if [[ "$auth" == @* ]]; then auth="$(cat "${auth#@}")"; fi ;;
     https://*.workers.dev/*) url="$1"; shift ;;
     *) shift ;;
   esac
@@ -64,6 +64,7 @@ export TEAMWORK_PREVIEW_TEST_AUTHORIZED=true
 grep -q 'requests=541' "$tmp/preview-kdf-report.txt"
 grep -q 'failures=0' "$tmp/preview-kdf-report.txt"
 test -s "$tmp/secret"
+test ! -e "$tmp/preview-auth-header"
 ! grep -q 'synthetic' "$tmp/preview-kdf-report.txt"
 bash "$script_dir/run-preview-kdf-benchmark.sh" cleanup
 test -f "$PREVIEW_DELETED"
