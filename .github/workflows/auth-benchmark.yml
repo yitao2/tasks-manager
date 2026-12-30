@@ -98,6 +98,9 @@ jobs:
           npm run test:analytics
           npm run test:preview-config
           npm run test:preview-benchmark
+          npm run test:preview-analytics
+          npm run test:preview-config
+          npm run test:preview-benchmark
 
       - name: Validate Remote Dev diagnostics and failure harness
         working-directory: poc/auth-benchmark
