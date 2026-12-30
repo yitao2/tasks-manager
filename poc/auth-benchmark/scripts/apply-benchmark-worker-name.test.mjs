@@ -53,10 +53,12 @@ test("rejects a missing or duplicated base name instead of guessing", () => {
     () => applyBenchmarkWorkerName(baseConfig.replace(/^name = .*\n/m, ""), "teamwork-auth-benchmark-123-2-pbkdf2-webcrypto"),
     /缺少必需根配置项|必须且只能出现一次/,
   );
-  const duplicated = baseConfig.replace(
-    "\n[previews.observability]",
-    '\nname = "teamwork-auth-benchmark"\n[previews.observability]',
-  );
+  const originalLines = baseConfig.split("\n");
+  const duplicated = [
+    originalLines[0],
+    originalLines[0],
+    ...originalLines.slice(1),
+  ].join("\n");
   assert.throws(
     () => applyBenchmarkWorkerName(duplicated, "teamwork-auth-benchmark-123-2-pbkdf2-webcrypto"),
     /未批准或重复/,
