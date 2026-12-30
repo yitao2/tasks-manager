@@ -6,14 +6,14 @@
 
 - Repository：`yitao2/tasks-manager`
 - Branch：`main`
-- PBKDF2-only 原始实现验收 SHA：`0f6cb45c2719556b0a0ef07be49fa3b4f51de0c1`；诊断回归 #239（SHA `8e7e2a80`）已成功；报告换行格式修正 #240（代码 SHA `bb6d5555`）仍在执行，当前已通过诊断 Harness，进入 Worker Wasm 构建。其后 main 仅有文档评估/M5 Runbook 更新；任何新授权或部署必须实时重新读取 main HEAD。Remote Dev #130 已证实托管 Web Crypto 上限，当前不再触发相同远程测试。
+- PBKDF2 60,000 次参数提交：089d4984abc92fc45dfb550dbb9a63c58d400710；Auth Benchmark #241 [Run 52706355864](https://github.com/yitao2/tasks-manager/actions/runs/52706355864) 正在执行。本次同步更新候选适配器、哈希前缀、独立 60k 参考向量及远程 runner；旧 600k Remote KDF #130 仅作为历史失败证据。任何远程调用仍须用最新 SHA、新专用 Token 和单次授权。
 - 当前目标：尽快完成 V1 生产门禁，部署给需求方小范围试用；不在第一版阶段继续扩大 UI/功能范围。
 
 ## A/B/C/D 进度
 
 | 工作线 | 当前判断 | 已有证据 | 未完成事项 |
 |---|---|---|---|
-| A — 认证与账号 | 非 KDF 自动化主干通过；Workers 原生 Web Crypto 不支持当前 600,000 次 PBKDF2 目标，认证执行环境重新选型中 | Product Core #654、Product Worker #863；Auth Benchmark #237/#238 原始实现 CI 通过；#239 诊断回归全绿；#240 正在验证格式修正；TeamWork POC #130 直接确认 100,000 次上限 | 评估 Firebase Auth Spark / Supabase Auth Free；未作最终选型；WorkerKdfGate fail closed；真实登录、Session、建号/禁用/改密/重置闭环未关闭 |
+| A — 认证与账号 | 非 KDF 自动化主干通过；当前 PBKDF2-HMAC-SHA256 60,000 次仅为本轮兼容性/性能测试参数，尚无远程结果 | Product Core #654、Product Worker #863；Auth Benchmark #239/#240 均 success；#241 正在验证 60k 新向量、解析器和 runner；Remote KDF #130 只证明 600k 超过 100k 运行时上限 | 完成 #241；随后用新专用 Token/单次授权远程测试 60k 的 CPU/内存/并发；OWASP 推荐 600k，60k 未获生产安全批准；WorkerKdfGate fail closed |
 | B — 组织与 RBAC | 自动化实现/验收主干已通过 | Product Worker #863 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 22 项隔离人工旅程逐项留证；冻结的 BLK-035/037 不重开 |
 | C — 统计与数据 | 本地验收通过；远程容量复测已定时安排 | Product Core #654 统计 SQL 物化优化通过；生产 D1 29 项 Migration 已成功 | 2026-12-31 08:05（北京时间）隔离 D1 20/50/100 用户复测；获批匿名样本双人复算 |
 | D — M5 人工验收 | 隔离环境已启动并做初步页面查看；人工旅程未关闭 | WSL2/WSLg、Playwright/Chromium、Wrangler 环境已准备；10 个隔离角色窗口曾启动 | 22 项逐项实际操作、截图/脱敏日志、结果和复核记录；OPS-002 桌面事故演练 |
@@ -25,7 +25,7 @@
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
 | 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:05（北京时间）** 自动启动本次已授权隔离容量复测；上限 4.2M rows |
-| PBKDF2 / 外部认证执行环境评估 | [Remote KDF #130](https://github.com/yitao2/tasks-manager/actions/runs/52698985563)，诊断本地 CI [#239](https://github.com/yitao2/tasks-manager/actions/runs/52702705230) / [#240](https://github.com/yitao2/tasks-manager/actions/runs/52702787166) | #130 远程终态 failure；#239 success；#240 运行中 | 托管 Workers Web Crypto 返回 `iteration counts above 100000 are not supported (requested 600000)`；541 请求矩阵未开始；Analytics 空数组；#239 新增上限分类、单次 cold fail 与无 warm matrix 回归通过 | 不重跑同一 Remote Dev；等待 #240；Firebase Auth Spark 为首选 PoC 候选、Supabase Auth Free 为备选，均未选定/未实施；WorkerKdfGate fail closed；运行结束后清理一次性 Token |
+| PBKDF2 60k Cloudflare 兼容性与性能测试 | [Auth Benchmark #241](https://github.com/yitao2/tasks-manager/actions/runs/52706355864)，代码 SHA 089d4984 | 运行中 | 本地 60k 参数/参考向量/哈希前缀/失败诊断回归待 CI 终态；旧 #130 600k 请求因 >100k cap 失败，不能用于判断 60k | #241 通过后再准备 60k 专用远程验证；#130 一次性 Token 不复用；远程仍需新 Token/单次授权；WorkerKdfGate fail closed |
 | 历史 Remote KDF #129 | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，旧 SHA `fb9f8901` | 历史失败记录 | Argon2id 并发 10 出现 46/300 HTTP 503；PBKDF2 旧冷请求 500 无响应体 | 仅作为历史证据，不再重跑 Argon2id |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败；本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 不重复全量 CI；仅对受影响代码跑定向回归 |
 ## 远程 D1 当前事实
@@ -38,7 +38,7 @@
 
 ## 生产部署剩余门禁
 
-1. **KDF 与认证：** 先选定并验证满足 600,000 次 PBKDF2 安全目标的认证执行环境（当前首选评估 Firebase Auth Spark）；再完成服务端适配、用户/账号映射、Session 与撤销、管理员建号/禁用/重置、失败补偿和真实端到端验收。未完成前 `WorkerKdfGate` 必须 fail closed。
+1. **KDF 与认证：** 先完成 PBKDF2 60,000 次候选的本地 CI，再取得新的一次性授权/Token 做托管 Workers CPU、内存、并发和错误率实测；60k 仅是测试参数，OWASP 当前推荐 HMAC-SHA256 600,000，生产安全准入必须另行风险审查和明确批准。所有真实登录、Session、建号/禁用/改密/重置链路通过前，WorkerKdfGate 保持 fail closed。
 2. **D1：** 远程容量和 Free 额度分析；生产 Schema ledger/数据完整性核对；生产导出与恢复路径验证。
 3. **DR：** D1 Time Travel、独立 Age 加密备份介质、远程恢复演练和 RPO/RTO 证据。当前只完成本地 Age/Wrangler 恢复，未完成生产灾备。
 4. **部署/入口：** 指定准确 SHA、Worker 环境绑定/Secrets、部署和回滚检查、HTTPS 外网入口与访问安全验证。当前正式产品 Worker 尚未部署，公网入口未开放。
@@ -50,10 +50,10 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 
 ## 接下来按此顺序执行
 
-1. **KDF 本地门禁与诊断：** 原始 PBKDF2-only 代码由 #238（17/17）通过；#239 已完整通过，新增 Worker 100,000 iteration cap 诊断、541 请求 Stub、HTTP 503、启动失败/超时、日志脱敏和进程组清理回归均通过；#240 正在验证换行格式修正。
+1. **KDF 本地门禁与诊断：** #239/#240 各 17/17 success；#241 正在验证 PBKDF2 60k 参考向量、哈希格式、固定参数、541 请求 Stub、100k 上限错误分类、Wasm 构建和本地 Workers smoke。
 2. **并行人工项：** 操作者按 `docs/M5-ISOLATED-UAT-MATRIX.md` 将 22 项本地隔离旅程分组执行；每项单独记录角色、步骤、预期/实际、通过/失败和脱敏证据。10 个窗口已启动不等于 22 项通过。
 3. **定时远程项：** 北京时间 2026-12-31 08:05 自动启动 D1 一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；4.2M rows 硬上限。
-4. **KDF 认证环境选型：** Remote KDF #130 已明确证实 Cloudflare 托管 Web Crypto 不支持 600,000 iterations；本阶段不再启动相同 Remote Dev、不降低参数。先完成 `docs/AUTH-PROVIDER-EVALUATION.md` 的评估，再决定是否采用 Firebase Auth Spark 或 Supabase Auth Free；如选定，先做独立 PoC 和管理账号/禁用/密码恢复/Session/故障补偿验收。Argon2id 不再恢复，WorkerKdfGate 保持 fail closed。
+4. **KDF 60k 实测：** #130 的 600k 参数因超过 Workers 100k cap 被拒绝；新目标改为 60k 后须重新测量，不能以 #130 的错误推断 60k 失败或成功。重新取得精确 main SHA 的单次授权和专用 Token，先冷请求，再执行 541 请求矩阵和 Analytics；旧 Token/授权不得复用。Argon2id 不恢复，WorkerKdfGate 继续 fail closed。
 5. **之后的发布门禁：** 完成生产备份/恢复和 RPO/RTO 准备、部署 Secret 预检、准确 SHA 发布评审；全部必要门禁通过后再部署给需求方试用。
 ## 后续状态维护规则
 

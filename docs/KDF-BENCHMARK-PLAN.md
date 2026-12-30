@@ -1,27 +1,15 @@
-# Workers Free 密码 KDF Benchmark 计划
-
 ## 当前活动决策（2026-12-30，北京时间）
 
-- 用户已明确决定：放弃 Argon2id，当前只测试 PBKDF2-HMAC-SHA256。Argon2id 不再进入构建、远程 Worker、Analytics 或验收矩阵；Run #129 的 CPU 超限数据只保留历史记录。
-- PBKDF2 安全目标保持 HMAC-SHA256 / 600,000 iterations / 随机 16-byte salt / 32-byte 输出；但 TeamWork POC #130 已证实托管 Workers Web Crypto 拒绝超过 100,000 次迭代。Workers 原生 Web Crypto 不再是可用实现路径；不得降低工作因子。
-- 原计划远程矩阵为 1 次 cold request + 并发 1/2/5/10 各 30 波（541 请求）；Run #130 冷请求已在首个样本确认平台能力限制，因此 warm matrix 未执行。只有更换经批准的认证执行环境后才重新设计测量矩阵。
-- Analytics 先按精确 Worker 名称 + isPreview=1 查询；无数据再按同一时间窗 + 精确 scriptName 回退。必须取得 CPU P95/max、memory P999、完整样本数、0 errors 和 sampleInterval=1。
-- PBKDF2-only 本地验收：Auth Benchmark #237/#238 通过（#238 17/17）。诊断 harness [#239](https://github.com/yitao2/tasks-manager/actions/runs/52702705230) 终态 success（17/17），已回归验证 100,000 iteration cap 分类、cold failure 后停止 warm matrix 和进程清理；格式修正 [#240](https://github.com/yitao2/tasks-manager/actions/runs/52702787166) 运行中。Remote KDF #130 已终态 failure，Analytics 返回空数组，无 CPU/内存样本；WorkerKdfGate 保持 fail closed。
-- Run #130 的一次性 Token 已完成其运行范围；必须撤销 Cloudflare 专用 API Token 并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。不在同一授权下再次 Remote Dev。新一轮远程工作只有在认证执行环境方案重定后、重新取得针对最新 main SHA 的单次授权后才可进行。
+- 用户已明确决定放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 参数改为 60,000 iterations / random 16-byte salt / 32-byte output，不测试 600,000 次。
+- 60,000 次低于 Cloudflare Workers Web Crypto 当前 100,000 次迭代上限，但不代表一定能通过 Workers Free CPU 10 ms 限额。必须用实际托管 Worker 测量 CPU P95/max、memory P999、并发错误率与完整 Analytics 样本。
+- 安全基线提醒：OWASP 当前 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是其十分之一。本轮 60k 结果只证明兼容性/资源表现，不批准生产密码存储；生产准入需要独立安全审查和明确风险批准。
+- 新 60k 代码提交 089d4984abc92fc45dfb550dbb9a63c58d400710；Auth Benchmark #241 [Run 52706355864](https://github.com/yitao2/tasks-manager/actions/runs/52706355864) 正在执行。本地完成后才准备托管远程测量。
+- 原计划矩阵保持：1 次 cold request + 并发 1/2/5/10 各 30 波，总计 541 请求；冷请求失败立即停止 warm matrix，记录响应片段并尝试 Analytics。
+- Analytics 必须匹配唯一 Worker 名称、Run ID/Attempt 和精确时间窗；要求请求数完整、errors=0、sampleInterval=1、CPU P95/max 和 memory P999 均有数据。目标 CPU P95 ≤7,000 μs，max ≤10,000 μs，memory P999 ≤128 MiB。
+- Remote KDF #130 是 600,000 次历史测试：因为运行时上限 100,000 被拒绝，541 矩阵未启动、Analytics 为空。该结果不代表 60,000 次测试失败，也不能当作 60,000 次通过。
+- #130 的一次性 Token/授权不可复用。60k 远程测试须在 #241 本地 CI 全绿后，为准确 main SHA 重新取得一次性授权和新专用 Token；部署/生产 D1/公开 URL 不在授权内。WorkerKdfGate 继续 fail closed。
 
 ---
-
-## 当前阻塞结论：Cloudflare Workers 拒绝 600,000 次 PBKDF2（2026-12-30）
-
-- Remote Run [#130](https://github.com/yitao2/tasks-manager/actions/runs/52698985563) 已结束 failure；冷请求 HTTP 500 正文：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。
-- 本轮本地构建、依赖审计、Wasm build、Analytics schema/read 预检均通过；仅托管 Worker 运行时在 PBKDF2 调用处拒绝参数。541 请求压力矩阵没有开始。
-- 归档 Analytics 为 `workersInvocationsAdaptive: []`，故无 CPU/memory 样本。Runner 报告证明远程 Wrangler 进程组已停止。Artifact ID：`18220437024`。
-- Cloudflare `workerd` Issue #1346 当前仍为 Open：https://github.com/cloudflare/workerd/issues/1346 。Workers Free CPU 为 10 ms/HTTP request：https://developers.cloudflare.com/workers/platform/limits/ （Last updated 2026-12-22）。
-- 不把参数下调至 100,000；不声称纯 JS/Wasm 替代已满足 Free CPU。若不能在 Cloudflare Free 实现 600,000 次标准，产品必须改为托管认证服务或其他执行环境，且保留 WorkerKdfGate fail closed。
-- **下一步不是再触发相同 Remote Dev**，而是确认合规且零新增预算的认证执行环境，并据此重新设计登录、密码改密/重置和密钥存储。
-
-
-
 
 ## 历史记录：2026-12-30 Remote KDF Run #129
 

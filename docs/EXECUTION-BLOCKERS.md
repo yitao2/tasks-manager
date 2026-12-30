@@ -1,4 +1,15 @@
-## 2026-12-30 KDF 远程根因确认：Workers Web Crypto PBKDF2 上限（当前阻塞）
+## 2026-12-30 当前 KDF 执行项：PBKDF2 60,000 次兼容性/性能测试
+
+- 用户已明确将本轮测试参数从 600,000 改为 PBKDF2-HMAC-SHA256 / 60,000 iterations / 随机 16-byte salt / 32-byte output；代码提交 089d4984abc92fc45dfb550dbb9a63c58d400710 已进入 Auth Benchmark #241。
+- 60,000 次低于 Remote KDF #130 确认的托管 Web Crypto 100,000 次 iteration cap，因此 #130 的 NotSupportedError 不等于 60k 也会被拒绝；但 Workers Free 每请求 CPU 仍限 10 ms，仍需真实测量。
+- 安全边界：OWASP 当前 PBKDF2-HMAC-SHA256 推荐 600,000 次；60k 为其十分之一，不得仅凭性能通过就批准生产密码存储。生产准入须独立安全评估/风险批准，或重新选择符合安全基线的执行路径。
+- Auth Benchmark #239/#240 均 17/17 success；#241 正在验证 60k Rust 候选常量/哈希前缀/解析、Node 与 Worker 独立参考向量、远程 runner 541-request stub 和失败清理。
+- 远程 60k 测试仍未执行。Run #130 的一次性 Token/授权已消耗，不得复用；本地 CI 通过后，需要为准确 main SHA 新建专用 Cloudflare Token 并取得本轮单次 Remote Dev 授权。禁止部署、D1 binding、workers.dev/公开路由。
+- WorkerKdfGate 保持 fail closed。不得用本地 Node/Wasm 计时替代 Cloudflare CPU/Analytics，不得把缺失 Analytics 样本判为通过。
+
+---
+
+## 历史阻塞：PBKDF2 600,000 次超过 Workers 100,000 次上限（Remote KDF #130）
 
 - Run [TeamWork POC #130](https://github.com/yitao2/tasks-manager/actions/runs/52698985563)，Run ID `52698985563`，SHA `2840ed37f6b5155ccd5748cb0af8067462edaad3`，终态 failure。
 - 前置 `build-and-test` 全部成功；Remote Auth Job 的新 Token/账户验证、Analytics schema/read preflight、PBKDF2 Wasm build 均通过。真正冷请求返回 HTTP 500，报告原文：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。

@@ -1,11 +1,10 @@
 # TeamWork 完整产品开发计划 — 当前 KDF 决策补充
 
-> 2026-12-30（北京时间）用户明确决定：放弃 Argon2id，密码 KDF 目标保留为 PBKDF2-HMAC-SHA256 600,000 iterations、随机 16-byte Salt、32-byte 派生值。TeamWork POC #130 已证实托管 Workers 原生 Web Crypto 拒绝超过 100,000 次迭代，因此当前 Cloudflare Workers Free 技术路径不可用；不得通过降参或本地 smoke 误判通过。
+> 2026-12-30（北京时间）用户决定：放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 测试参数改为 60,000 次迭代、随机 16-byte Salt、32-byte 派生值。代码已提交 089d4984abc92fc45dfb550dbb9a63c58d400710，Auth Benchmark #241 正在执行。
 >
-> PBKDF2-only 当前状态：Auth Benchmark #237/#238 原始实现通过；#239（17/17）已通过诊断分类与失败清理回归，#240 正在验证换行格式修正。Remote KDF #130 对 600,000 次参数返回明确 100,000 iteration cap，冷请求失败，541 矩阵未开始，Analytics 空数组。下一步不再重复相同 Remote Dev，而是评估可满足 600,000 参数且无新增预算的认证执行环境；在执行环境确定前，WorkerKdfGate 保持 fail closed。
+> Remote KDF #130 证明 600,000 次请求超过 Cloudflare Web Crypto 的 100,000 次上限；60,000 次低于该上限，但必须重新做真实 Workers CPU/内存/并发测试。#130 不代表 60k 的结果。此前一次性 Token/授权已消耗，新远程测试需新专用 Token 和本轮单次授权。
 >
-> Argon2id Run #129 的 CPU 超限结果仅作为历史记录，不再安排 Argon2id 构建、调参或远程测试。Run #130 的一次性 KDF Token 不得复用，Run 终态后撤销 Cloudflare Token 并删除 GitHub Secret；认证执行环境方案未重新批准前不再触发远程 KDF。
-
+> 安全边界：OWASP 当前对 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 次只是用户明确要求的兼容性/性能测试参数，低一个数量级，不因托管运行成功而自动批准生产。生产前须独立安全评估/风险批准或重新选择执行路径。WorkerKdfGate 保持 fail closed。
 ---
 
 ## 2026-12-30 KDF 运行时阻塞补充（Run #130）
