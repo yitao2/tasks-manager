@@ -648,3 +648,11 @@
 - [x] 60k PBKDF2 POC 本地固定向量、严格 Wrangler 配置、Worker name、Analytics schema、Remote Dev 失败 Harness、Rust/Wasm 构建及本地 Web Crypto smoke：Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953)，SHA `b1a68c3b082685c94d7dee72af859bbc4dbd9442`，20 个实际步骤全部 success。
 - [ ] Cloudflare Remote Dev 实际请求和 CPU/内存 Analytics：本轮新单次授权已绑定当前 main marker push；必须有 541/541 请求、0 errors、sampleInterval=1、CPU P95/max 与 memory P999 真实样本，否则继续 fail closed。
 - [ ] 独立生产 KDF 安全评审：60k 低于 OWASP 600k 基线；即使本次资源指标通过，也不能自动批准生产密码存储。
+
+
+## 2026-12-30 KDF 远程资源验收状态更正
+
+- Remote KDF #133/#137 均为 60k PBKDF2 cold + warm 541/541 HTTP 200、0 请求失败；两轮均未取得 Analytics invocation rows，因此 CPU P95/max、memory P999、sampleInterval 均未测量，资源门禁失败关闭。
+- 根因不再记为 Preview Observability 未开启。Cloudflare 文档说明 Remote Dev 临时开发会话与 Worker Preview deployment 的身份/观测模型不同；Preview Metrics 需要 `wrangler preview` 创建的 Preview deployment。
+- 新 Preview Harness 尚未创建真实 Preview。需本地覆盖 fail-closed auth、随机 Bearer secret、541 请求、精确 Preview slug Analytics、异常清理和删除验证；真实运行必须另行授权。
+- KDF 生产成功路径、正常登录/Session、首次凭据、改密/重置成功仍未验收；WorkerKdfGate 继续 fail closed。60k 仍不是 OWASP 600k 基线的替代。
