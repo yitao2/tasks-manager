@@ -32,7 +32,7 @@ test("rejects a missing fail-closed auth setting", () => {
   );
   assert.throws(
     () => validatePreviewWranglerConfig(valid.replace("[previews.vars]\nBENCHMARK_REQUIRE_AUTH = \"true\"\n", "")),
-    /强制 BENCHMARK_REQUIRE_AUTH/,
+    /强制 Bearer 认证/,
   );
 });
 
