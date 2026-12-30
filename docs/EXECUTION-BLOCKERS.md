@@ -1,4 +1,8 @@
 
+## 2026-12-30 正式 Worker 部署 Secret 待准备
+
+- 已确认正式登录限流依赖 Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY`，最短 32 bytes；缺失/短值 fail closed。该 Secret 目前未配置到生产 Worker；应在正式部署授权窗口生成随机值后配置。此项不阻塞本地开发、D1 schema 和 KDF 测量，但阻塞正常登录可用性。
+
 ## 2026-12-30 Worker CI 恢复测试兼容性修复
 
 - Product Worker Run [#52676502386](https://github.com/yitao2/tasks-manager/actions/runs/52676502386)，SHA `f72272cb`，最终失败在 `Test local D1 restore using real Wrangler and mocked Age`。

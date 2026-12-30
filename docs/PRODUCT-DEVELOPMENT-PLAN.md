@@ -1,4 +1,9 @@
 
+## 2026-12-30 正式 Worker Secret 预检
+
+- 正式登录限流需 Cloudflare Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY`。源码 `crates/task-worker/src/login_repository.rs` 读取该 Secret，并要求字节长度至少 32；缺失/不足时 fail closed。
+- 仅在正式部署授权和部署窗口中，为生产 Worker 生成独立随机值并配置 Secret；不得写入仓库/CI 日志/聊天，也不得复用 Cloudflare API Token。当前未配置，未部署 Worker。
+
 ## 2026-12-30 Worker CI 恢复测试兼容性修复
 
 - Product Worker Run [#52676502386](https://github.com/yitao2/tasks-manager/actions/runs/52676502386)，SHA `f72272cb`，最终失败在 `Test local D1 restore using real Wrangler and mocked Age`。

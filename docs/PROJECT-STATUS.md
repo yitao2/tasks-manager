@@ -98,3 +98,9 @@
 - Product Worker [#52676502386](https://github.com/yitao2/tasks-manager/actions/runs/52676502386)，SHA `f72272cb`：正式 Wasm/隔离 feature build、Clippy、native tests 和真实 Age 主备份恢复已通过；在第二条 local restore fixture 失败。
 - 根因：`test-restore-d1-wrangler-local.sh` 将 `teamwork-local` 写死，但正式 `wrangler.jsonc` 的 DB binding 现为 `teamwork-production`。不是生产 D1 故障，也没有远程写入。
 - 已改为从 `wrangler.jsonc` 动态读取 DB binding 名称，用在本地 manifest / restore / query；Wrangler D1 命令仍全部带 `--local`。触发 Worker-only 回归；不重复 Core，也不执行远程 D1。
+
+## 2026-12-30 部署 Secret 预检
+
+- 当前已源码确认的正式 Worker Secret：`AUTH_RATE_LIMIT_HMAC_KEY`，用于登录限流身份的 HMAC-SHA256 摘要。生产代码要求 UTF-8 bytes 长度至少 32；缺失或过短会返回不可用并 fail closed。
+- 正式部署准备阶段需为生产 Worker 单独生成至少 32 字节随机值，并通过 `wrangler secret put AUTH_RATE_LIMIT_HMAC_KEY`（在受控终端交互输入或安全 stdin）配置。不得把值写入 Git、日志、聊天，也不得复用 Cloudflare 管理 API Token。
+- 当前不创建/修改该生产 Secret；生产 Worker 尚未部署，需等准确 SHA 的部署授权与发布门禁。其他认证成功路径仍受 WorkerKdfGate 阻断。
