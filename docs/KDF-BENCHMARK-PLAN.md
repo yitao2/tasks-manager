@@ -176,3 +176,13 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 - 测试夹具修复 `b1a68c3b082685c94d7dee72af859bbc4dbd9442` 将重复 `name` 键放回 TOML 根 section。Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 20/20 实际步骤 success，含两项依赖审计、失败清理 Harness、Wasm build 和本地 Web Crypto smoke。
 - 当前唯一有意义的下一步是新的、明确单次授权的 Cloudflare Remote Dev 测量；不得再次使用 #133 token/授权。预检若缺少新 Token、Account ID 或 Analytics 权限，应在 Remote Dev 启动前 fail closed。
 - 生产安全边界不变：60k 低于 OWASP 600k 基线；它是测试参数，不是生产批准；WorkerKdfGate 继续 fail closed。
+
+
+## 第二轮 Remote KDF #137 终态（2026-12-30）
+
+- Run [52745699870](https://github.com/yitao2/tasks-manager/actions/runs/52745699870)，SHA `489f70bfe2d35a816880807cfc0cf88893216251`，Artifact 18241150470。
+- PBKDF2 60k cold + warm 541/541 HTTP 200、0 失败；Remote Dev session stopped=true。
+- Preview Metrics 与 exact-scriptName fallback 均返回空数组，CPU P95/max、memory P999、sampleInterval 缺失，资源门禁 fail closed。Preview Observability 已启用仍无行。
+- Remote Dev 与 Worker Preview deployment 的 Analytics identity/ingestion 关系需要先查明。切换 `wrangler preview` 可能创建持久化 Preview deployment，不能在无新授权时执行。
+- 不再重复 541 请求；先完成官方数据模型/CLI identity 研究与本地 mock。后续如需新托管模式，先明确资源生命周期和授权范围。
+- 本轮专用 Cloudflare Token / GitHub Secret 尚需用户手动撤销/删除；WorkerKdfGate 继续 fail closed。

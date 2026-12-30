@@ -1517,3 +1517,13 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Auth Benchmark #253 [Run 52734215953](https://github.com/yitao2/tasks-manager/actions/runs/52734215953)，SHA `b1a68c3b082685c94d7dee72af859bbc4dbd9442`，20/20 实际步骤 success；本地 Preview Observability、配置 allowlist、Worker-name、Analytics validator 和 Remote Dev 失败清理问题已关闭。
 - 本轮用户再次明确答复“可以了，继续持续执行”，仅授权一次新的 60k PBKDF2 Remote Dev 合成测量。新 token/Account ID/Analytics preflight 必须成功，否则不得启动 Remote Dev；本次仅允许 541 请求矩阵与资源指标读取，不包含其他远程变更。
 - 旧 #133 的 541/541 仅是请求兼容性结果；Analytics 空数组意味着 CPU/内存未测量。任何新结果缺少 Analytics 完整样本、超过既定阈值或出现请求失败均保持 fail closed。60k 仍未获生产安全批准。
+
+
+## 2026-12-30 KDF Analytics 第二轮终态与真实卡点
+
+- #137 [Run 52745699870](https://github.com/yitao2/tasks-manager/actions/runs/52745699870)，SHA `489f70bfe2d35a816880807cfc0cf88893216251`，541/541 HTTP 200、0 失败，Remote Dev session stopped=true；deploy-phase0 skipped。
+- Artifact 18241150470 的 Analytics JSON 为 `{"data":{"viewer":{"accounts":[{"workersInvocationsAdaptive":[]}]}},"errors":null}`。Preview query 和不带 isPreview 的精确 scriptName fallback 均无 invocation rows。
+- Preview Observability 开关已经启用，故 #137 排除“忘记配置 Preview Observability”这一单一原因；仍需确定 Wrangler Remote Dev 临时 session 的 scriptName/preview identity 是否进入 workersInvocationsAdaptive，以及它是否能由该 Analytics dataset 观测。
+- Cloudflare 文档描述 `wrangler dev --remote` 上传到临时 preview environment；而 `wrangler preview` 明确创建/更新一个 Preview deployment。两者不可混为一谈。改用 `wrangler preview` 可能创建持久化 Preview 资源，不属于本次已消耗授权，不得自动执行。
+- 下一步只做代码/文档/API schema 研究和本地 mock：核对 Wrangler Remote Dev 实际 Worker/Preview identity、Cloudflare Analytics dataset 的维度与 ingest 延迟；给查询加入保留原始 GraphQL 响应/时间窗/预期名称/实际 dimensions 的诊断。不得再跑远程 541 请求，除非用户为明确新方案重新授权。
+- 新建 Cloudflare 专用 Token 和 GitHub Secret 尚需用户手动撤销/删除；GitHub connector 不支持 secrets API。保留独立 D1 Token 和 Account ID。WorkerKdfGate 保持 fail closed。

@@ -72,10 +72,19 @@
 
 ## 第二轮单次授权（2026-12-30，北京时间）
 
-> 状态：用户在当前对话明确回复“可以了，继续持续执行”，授权在当前 main 上进行一次 PBKDF2 60,000 次合成数据 Remote Dev 资源测量。此授权仅由紧随本记录的 `[remote-kdf-once]` main push 消费；不包含部署、D1 migration、公开 URL、真实账号/员工数据或生产凭据。
+> 状态：已消耗，绑定 SHA `489f70bfe2d35a816880807cfc0cf88893216251` 和 POC #137。不得 rerun 或复用本次 Token/Secret。
 
 - 目标 SHA：由本节所在的 `[remote-kdf-once]` commit 固定；不得 rerun 或将授权转移到其它 SHA。
 - 使用新建的 GitHub Actions Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 与现有 `CLOUDFLARE_ACCOUNT_ID`；不得复用 #133 旧 Token。工作流 preflight 验证 Token、Account ID、Preview Analytics schema/read 权限与隔离 Wrangler 配置。
 - 测试参数：PBKDF2-HMAC-SHA256，60,000 iterations，16-byte CSPRNG salt，32-byte output；cold 1 次 + concurrency 1/2/5/10 各 30 waves，共 541 次。
 - Analytics 必须包含唯一 Worker `scriptName`、当前 `previewSlug`、`isPreview=1`、精确时间窗；CPU P95/max、memory P999、sampleInterval 与请求/错误数缺一则 fail closed。
 - 本次测试终态后必须撤销新建 Cloudflare Token 并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`；保留独立 D1 Token 与 Account ID。
+
+## 第二轮授权终态回填（POC #137）
+
+- Run [52745699870](https://github.com/yitao2/tasks-manager/actions/runs/52745699870)，触发 SHA `489f70bfe2d35a816880807cfc0cf88893216251`，Artifact 18241150470。
+- 541/541 HTTP 200、0 失败；Remote Dev session stopped=true；deploy-phase0 skipped。
+- Analytics `workersInvocationsAdaptive` 为空，Preview 与 fallback 均无行；CPU P95/max、memory P999、sampleInterval 无有效数据，资源验收 fail closed。
+- Auth Benchmark #254 success；POC #136 本地构建 success，remote/deploy skipped。
+- 本轮一次性授权已消耗，不得 rerun。切换到 `wrangler preview` 可能创建持久化 Preview deployment，必须另行授权，不包含在本轮 Remote Dev 授权内。
+- 本轮新 Cloudflare Token 需在 Cloudflare Dashboard 撤销，GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 需删除；保留独立 D1 Token 与 Account ID。用户尚需完成 UI 清理。

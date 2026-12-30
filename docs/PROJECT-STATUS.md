@@ -50,10 +50,10 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 
 ## 接下来按此顺序执行
 
-1. **KDF 本地门禁与诊断：** Auth Benchmark #253 在 SHA `b1a68c3b` 终态 success（20/20 实际步骤），#249/#250/#251 为已关闭的历史测试夹具失败。当前 main marker push 使用新的单次授权触发 60k 远程测量；不重跑 #133。
+1. **KDF 本地门禁与诊断：** Auth Benchmark #253、#254 均 success；POC #136 build-and-test success，remote/deploy skipped。新授权 POC #137（Run 52745699870，SHA `489f70bfe2d35a816880807cfc0cf88893216251`）已终态：541/541 HTTP 200、0 失败，Remote Dev session stopped；Preview 与 fallback Analytics 仍为空，资源验收 fail closed；deploy skipped。
 2. **并行人工项：** 操作者按 `docs/M5-ISOLATED-UAT-MATRIX.md` 将 22 项本地隔离旅程分组执行；每项单独记录角色、步骤、预期/实际、通过/失败和脱敏证据。10 个窗口已启动不等于 22 项通过。
 3. **定时远程项：** 北京时间 2026-12-31 08:05 自动启动 D1 一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；4.2M rows 硬上限。
-4. **KDF 60k 资源指标：** #133 Analytics 空数据；Preview Observability 与严格 validator 的本地门禁已由 #253 通过。当前授权只覆盖此次 main SHA 的一次 Remote Dev；必须以实际 Analytics 样本判定 CPU P95/max、memory P999 和 sampleInterval，缺样或失败即 fail closed。
+4. **KDF 60k 资源指标：** #133、#137 两轮 541/541 HTTP 200 均无 Analytics invocation rows。#137 已启用 Preview Observability 仍为空；不能继续推断是开关遗漏。Remote Dev 临时会话与 Workers Preview Metrics 的关联机制待查；改用 `wrangler preview` 可能创建持久化 Preview deployment，不在已消耗授权范围内，须另行批准。CPU/内存资源门禁仍未通过。
 5. **之后的发布门禁：** 完成生产备份/恢复和 RPO/RTO 准备、部署 Secret 预检、准确 SHA 发布评审；全部必要门禁通过后再部署给需求方试用。
 ## 后续状态维护规则
 
@@ -206,3 +206,13 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 - 最新 main 当前已包含后续 M5 文档提交；#253 的本地 KDF 代码基线保持一致。本轮用户最新明确答复“可以了，继续持续执行”授权一轮新的 60k Remote Dev 合成测量。授权绑定本次 `REMOTE-KDF-ONE-TIME-AUTHORIZATION` marker push 的精确 commit SHA；只允许一个 `remote-auth-benchmark` Job，不允许 rerun。
 - 运行前检查新专用 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`；权限/API preflight 不通过则必须在 Remote Dev 启动前退出。该次不部署 Worker、不运行生产 D1 migration、不开放公网 URL/Route、不写真实数据。`deploy-phase0` 应 skipped。
 - #133 的旧 541/541 请求与空 Analytics 保留为历史证据，禁止重跑/复用旧 Token。当前生产 KDF 未批准，`WorkerKdfGate` 保持 fail closed。
+
+
+## 2026-12-30 Remote KDF #137 终态
+
+- [POC #137 / Run 52745699870](https://github.com/yitao2/tasks-manager/actions/runs/52745699870)，触发 SHA `489f70bfe2d35a816880807cfc0cf88893216251`；build-and-test success，remote-auth-benchmark failure，deploy-phase0 skipped。
+- Artifact 18241150470：PBKDF2-HMAC-SHA256 60,000 iterations，cold 1 + warm concurrency 1/2/5/10 各 30 waves；总计 541/541 HTTP 200、0 失败；Remote Dev session stopped=true。
+- Preview Analytics 查询（isPreview=1）与 exact-scriptName/time-window fallback 均返回 `workersInvocationsAdaptive: []`。CPU P95/max、memory P999、sampleInterval 均无样本；整体 fail closed。请求成功不能替代资源门禁。
+- Preview Observability 已在 Wrangler config 显式开启，但仍无 Preview Metrics 行；不再将“未开启开关”作为已证实根因。
+- Cloudflare 文档区分 `wrangler dev --remote` 临时 Remote Dev 与 `wrangler preview` 创建/更新 Worker Preview deployment。后者可能创建持久化 Preview 资源；本轮授权只覆盖 Remote Dev，禁止未经新授权切换模式。
+- Auth Benchmark #254 success；POC #136 build-and-test success，remote/deploy skipped。WorkerKdfGate 继续 fail closed。
