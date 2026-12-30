@@ -7,7 +7,7 @@ report="$RUNNER_TEMP/auth-benchmark-report.txt"; : > "$report"
 total_requests=0
 total_failures=0
 pbkdf2_iterations=60000
-printf '%s\\n' "remote_algorithm=pbkdf2-webcrypto" "pbkdf2_iterations=$pbkdf2_iterations" "derived_key_bytes=32" 'cold_samples=1' 'warm_waves_per_concurrency=30' >> "$report"
+printf '%s\n' "remote_algorithm=pbkdf2-webcrypto" "pbkdf2_iterations=$pbkdf2_iterations" "derived_key_bytes=32" 'cold_samples=1' 'warm_waves_per_concurrency=30' >> "$report"
 launcher_pid=""; session_pid=""; current_log=""; current_algorithm=""; status_file=""
 sanitize_log() {
   [[ -f "$current_log" ]] || return 0
