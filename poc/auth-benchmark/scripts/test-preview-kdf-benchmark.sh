@@ -17,18 +17,18 @@ case "$*" in
     ;;
   *"preview secret put"*)
     cat > "$PREVIEW_SECRET_CAPTURE"
-    [[ "${FAKE_SECRET_FAIL:-}" != true ]]
+    if [[ "${FAKE_SECRET_FAIL:-}" == true ]]; then exit 1; fi
     touch "$PREVIEW_SECRET_SET"
     ;;
   *"preview secret delete"*)
     touch "$PREVIEW_SECRET_REVOKED"
     ;;
   *"preview delete"*)
-    [[ "${FAKE_DELETE_FAIL:-}" != true ]]
+    if [[ "${FAKE_DELETE_FAIL:-}" == true ]]; then exit 1; fi
     touch "$PREVIEW_DELETED"
     ;;
   *"delete --name"*)
-    [[ "${FAKE_WORKER_DELETE_FAIL:-}" != true ]]
+    if [[ "${FAKE_WORKER_DELETE_FAIL:-}" == true ]]; then exit 1; fi
     touch "$WORKER_DELETED"
     ;;
   *) echo "unexpected npx args" >&2; exit 90 ;;
@@ -100,6 +100,7 @@ FAKE_SECRET_FAIL=true bash "$script_dir/run-preview-kdf-benchmark.sh" create > "
 rc=$?
 set -e
 test "$rc" -ne 0
+test -f "$PREVIEW_SECRET_REVOKED"
 test -f "$PREVIEW_DELETED"
 test -f "$WORKER_DELETED"
 echo "Worker Preview secret failure cleanup mock passed."
