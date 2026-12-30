@@ -9,3 +9,5 @@
 - 不创建、更新或删除 Worker；不访问 D1/KV/R2；不执行部署；不重放 KDF 请求。
 - 使用现有 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 中的 Account Analytics:Read 权限。若 Secret 已不存在，Job 在本地参数检查处失败，不会执行 Cloudflare API 请求。
 - 此次只读复核结束后，再执行本轮 KDF Token 撤销和 GitHub Secret 清理。
+
+本次工作流只由上述唯一 marker 文件的路径过滤器触发，不使用 commit-message 条件，也不扩大远程操作范围。
