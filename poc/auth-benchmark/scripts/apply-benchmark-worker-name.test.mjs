@@ -90,11 +90,11 @@ test("requires Preview Observability to be enabled exactly once and without othe
   );
   assert.throws(
     () => validateBenchmarkWranglerConfig(baseConfig + "enabled = true\n"),
-    /Preview Observability|必须且只能显式启用/,
+    /Preview Observability|enabled = true/,
   );
   assert.throws(
     () => validateBenchmarkWranglerConfig(baseConfig + "persist = true\n"),
-    /Preview Observability|未批准或重复的根配置项/,
+    /Preview Observability|enabled = true/,
   );
 });
 
