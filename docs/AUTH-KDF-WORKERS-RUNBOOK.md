@@ -313,3 +313,13 @@ Cloudflare 官方文档明确，`wrangler preview` 创建/更新 Worker Preview 
 ### 授权边界
 
 `wrangler preview` 会创建持久化 Preview 资源，且 workers.dev Preview URL 默认公开。即使 Worker 路由带有随机 Bearer 校验，这仍然是创建一个临时公开 URL 的外部资源操作。当前只允许准备代码和本地模拟；真实 Preview 创建、541 请求、Analytics 查询、删除都需要用户针对准确 main SHA 重新明确单次授权。不得复用 #133/#137 Token 或授权。
+
+
+## 2026-12-30 Preview Harness 当前实现与安全边界
+
+- 新增独立 `wrangler.preview.toml`，只允许 Preview URL、强制 Bearer 认证变量和 Preview Observability；严格拒绝业务 bindings。
+- Worker Preview 请求认证已加入：`BENCHMARK_REQUIRE_AUTH=true` 时，缺失 Secret 返回 503，无/错误 Authorization 返回 401；只有正确的随机 Bearer 才执行 PBKDF2。旧 Remote Dev 配置不强制该 Preview secret。
+- 新增 Preview lifecycle shell Harness：唯一 Worker/Preview name、256-bit random token、secret put、401/503 probes、541 请求矩阵、自动 `wrangler preview delete`、删除后 URL 404/410 验证。令牌通过临时 0600 header 文件传递给 curl，运行结束即删除，不输出到日志/artifact。
+- 新增 Analytics 查询脚本：精确 Worker name + isPreview=1 + UTC 时间窗；validator 检查唯一成功组、精确 previewSlug、请求数、错误数、sampleInterval、CPU P95/max、memory P999。
+- 本地 mock 测试已加入 Auth Benchmark workflow；Auth Benchmark #281 [Run 52764672933](https://github.com/yitao2/tasks-manager/actions/runs/52764672933) 等待 Runner。新 Preview workflow 只接受手动 workflow_dispatch + confirm_preview_test=true，默认 false。
+- 本地 CI 完成前不创建真实 Preview。实际 Preview URL 默认公开，虽有 Bearer guard，仍需用户对准确 SHA 新单次授权；完成后必须删除 Preview 并验证 URL 不可访问。
