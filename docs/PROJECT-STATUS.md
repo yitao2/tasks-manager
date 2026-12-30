@@ -221,3 +221,15 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 ### Remote KDF Analytics 根因校准（2026-12-30）
 
 Cloudflare 官方 Local Development 文档将 `wrangler dev --remote` 描述为临时远程开发会话；Workers Previews 官方文档则明确 Metrics 属于 Preview deployment。官方 Local Development 当前文档还说明 Remote development 不提供 deployed Worker identity。因此 #133/#137 的空 `workersInvocationsAdaptive` 与 Remote Dev 无已部署 Worker identity 相符，不能只靠 `[previews.observability]` 修复。若要取得 Preview Metrics，需转为 `wrangler preview` 创建正式的 Preview deployment；这会创建持久化 Preview 资源并可能暴露 URL，必须先取得新的明确授权及确定 URL/清理边界。参考：https://developers.cloudflare.com/workers/local-development/、https://developers.cloudflare.com/workers/previews/test-and-debug/、https://developers.cloudflare.com/workers/previews/。
+
+
+## 2026-12-30 Worker Preview Harness 本地实现进展
+
+- Remote KDF #133/#137 两轮 Remote Dev 请求矩阵均 541/541 HTTP 200、0 请求失败，但 Preview Analytics 没有 invocation rows；CPU P95/max、memory P999、sampleInterval 均无样本，资源门禁仍 fail closed。
+- 已进一步明确测量模式：Remote Dev 临时开发会话无法提供本轮所需 deployed Worker identity；Preview Metrics 需要 Worker Preview deployment。
+- 已在 main 加入 Preview 专用配置 `poc/auth-benchmark/wrangler.preview.toml`，启用 Preview Observability，Worker 路由支持 `BENCHMARK_REQUIRE_AUTH=true` + Secret `BENCHMARK_BEARER_TOKEN`；缺 secret 返回 503，无/错误 Bearer 返回 401。
+- 已加入 Preview 配置严格白名单校验、生命周期 Harness（唯一 Worker/Preview name、随机 256-bit Bearer、541 请求、Preview delete + URL 不可访问验证）、精确 Preview Analytics 查询/slug 校验，以及手动 workflow `.github/workflows/preview-kdf-benchmark.yml`。该 workflow 的 `confirm_preview_test` 默认 false；不会因 push 自动创建 Preview。
+- 旧 Remote Dev KDF Job 和 marker push trigger 已从 `.github/workflows/teamwork-poc.yml` 退役，避免重复运行错误测量模式。
+- Auth Benchmark #281 [Run 52764672933](https://github.com/yitao2/tasks-manager/actions/runs/52764672933) 正在等待 Runner；本地测试覆盖配置、创建/secret 失败清理、Bearer、541 请求、Analytics 空数据/精确 slug。
+- 尚未创建真实 Preview，也没有新的 Cloudflare 远程动作。真实 Preview 会产生临时公开 workers.dev Preview URL（Worker 端由随机 Bearer 保护），需用户对准确 SHA 另行明确单次授权。
+- 第二轮 Remote KDF 专用 Token/Secret 仍需用户手动撤销/删除；保留 D1 Token 和 Account ID。WorkerKdfGate 继续 fail closed。
