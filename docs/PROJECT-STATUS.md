@@ -233,3 +233,8 @@ Cloudflare 官方 Local Development 文档将 `wrangler dev --remote` 描述为�
 - Auth Benchmark #281 [Run 52764672933](https://github.com/yitao2/tasks-manager/actions/runs/52764672933) 正在等待 Runner；本地测试覆盖配置、创建/secret 失败清理、Bearer、541 请求、Analytics 空数据/精确 slug。
 - 尚未创建真实 Preview，也没有新的 Cloudflare 远程动作。真实 Preview 会产生临时公开 workers.dev Preview URL（Worker 端由随机 Bearer 保护），需用户对准确 SHA 另行明确单次授权。
 - 第二轮 Remote KDF 专用 Token/Secret 仍需用户手动撤销/删除；保留 D1 Token 和 Account ID。WorkerKdfGate 继续 fail closed。
+
+
+## 2026-12-30 Preview URL 删除残留风险补充
+
+Cloudflare issue #15945（closed as duplicate）及关联 open issue #73 报告 Preview delete 成功后部分 workers.dev alias 仍服务旧 deployment。Preview Harness 因此增加 1-hour Bearer hard expiry、secret delete、Preview delete、唯一 Worker delete 和 URL 404/410 验证。若仍有 URL 残留，Job 失败；旧 deployment 到期返回 503。真实 Preview 尚未获本轮授权，不会自动创建。
