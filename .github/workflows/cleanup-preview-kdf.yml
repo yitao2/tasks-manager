@@ -73,7 +73,19 @@ jobs:
           if [[ "$preview_rc" -ne 0 ]]; then
             echo "Preview object is already absent; continue to delete the unique Worker script."
           fi
-          npx --yes wrangler@4.177.0 delete --name "$WORKER_NAME" --config wrangler.preview.toml --force
+          worker_log="$RUNNER_TEMP/worker-delete.log"
+          set +e
+          npx --yes wrangler@4.177.0 delete --name "$WORKER_NAME" --config wrangler.preview.toml --force >"$worker_log" 2>&1
+          worker_rc=$?
+          set -e
+          cat "$worker_log"
+          if [[ "$worker_rc" -ne 0 ]] && ! grep -q 'code: 10007' "$worker_log"; then
+            echo "Worker deletion failed for a reason other than an already-missing Worker; refusing to continue silently." >&2
+            exit "$worker_rc"
+          fi
+          if [[ "$worker_rc" -ne 0 ]]; then
+            echo "Worker script is already absent; continue to API verification."
+          fi
 
       - name: Verify unique Worker no longer exists
         shell: bash
