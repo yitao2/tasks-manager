@@ -1,8 +1,7 @@
-//! Cloudflare Workers 基准测试入口。
+//! Cloudflare Workers PBKDF2-HMAC-SHA256 基准入口。
 //!
-//! 此入口仅使用硬编码的合成测试向量，不接受用户提交的密码。
+//! 此入口只使用硬编码的合成测试向量，不接受用户提交的密码。
 
-use crate::{KdfAlgorithm, derive};
 use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -89,29 +88,23 @@ async fn derive_pbkdf2_webcrypto(
     Ok(output)
 }
 
-/// 根据路径分别执行单个算法，避免将多个 KDF 的 CPU/内存成本混在同一请求中。
+/// 只允许执行 PBKDF2 固定合成向量；其他路径一律返回 404。
 #[event(fetch)]
 pub async fn main(request: Request, _env: Env, _context: Context) -> Result<Response> {
     let path = request.url()?.path().to_owned();
+    if path != "/bench/pbkdf2-webcrypto" {
+        return Response::error("not found", 404);
+    }
+
     let password = b"synthetic-password-for-benchmark-only";
     let salt = b"teamwork-benchmark-salt";
     let started = web_time::Instant::now();
-
-    let result = match path.as_str() {
-        "/bench/argon2id" => derive(KdfAlgorithm::Argon2id, password, salt),
-        "/bench/scrypt" => derive(KdfAlgorithm::Scrypt, password, salt),
-        "/bench/pbkdf2-webcrypto" => derive_pbkdf2_webcrypto(password, salt).await,
-        _ => {
-            return Response::ok(
-                "Auth benchmark POC\\nUse /bench/argon2id, /bench/scrypt, or /bench/pbkdf2-webcrypto.\\nOnly synthetic inputs are used. Wall time is not Cloudflare CPU time.\\n",
-            );
-        }
-    };
-
+    let result = derive_pbkdf2_webcrypto(password, salt).await;
     let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+
     match result {
         Ok(output) => Response::ok(format!(
-            "ok, output_bytes={}, wall_time_ms={elapsed_ms:.3}\\n",
+            "ok, output_bytes={}, wall_time_ms={elapsed_ms:.3}\n",
             output.len()
         )),
         Err(error) => Response::error(error, 500),

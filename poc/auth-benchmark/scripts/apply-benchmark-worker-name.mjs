@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
  * @returns {string} 只替换 name 行后的 Wrangler TOML。
  */
 export function applyBenchmarkWorkerName(configText, workerName) {
-  if (!/^teamwork-auth-benchmark-\d+-[1-9]\d*-(argon2id|pbkdf2-webcrypto)$/.test(workerName ?? "")) {
+  if (!/^teamwork-auth-benchmark-\d+-[1-9]\d*-(pbkdf2-webcrypto)$/.test(workerName ?? "")) {
     throw new Error("临时 Worker 名称不在当前 run/算法白名单内");
   }
 

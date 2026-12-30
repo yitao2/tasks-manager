@@ -10,8 +10,6 @@ license-file = "../../LICENSE"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-argon2 = "0.5"
-scrypt = "0.12"
 web-time = "1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

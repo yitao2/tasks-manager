@@ -6,14 +6,14 @@
 
 - Repository：`yitao2/tasks-manager`
 - Branch：`main`
-- 状态核对基准 HEAD：`b56f4ba8d783a3674f0d3985164db3a23fb872b4`（本次状态校准提交的父提交）
+- 当前代码状态以本次 PBKDF2-only 提交及其 Auth Benchmark CI 结果为准。
 - 当前目标：尽快完成 V1 生产门禁，部署给需求方小范围试用；不在第一版阶段继续扩大 UI/功能范围。
 
 ## A/B/C/D 进度
 
 | 工作线 | 当前判断 | 已有证据 | 未完成事项 |
 |---|---|---|---|
-| A — 认证与账号 | 非 KDF 自动化主干及当前 KDF 本地回归已通过 | Product Core #654、Product Worker #863、Auth Benchmark #236 均通过； KDF 生产算法/参数尚未批准；真实登录、Session 签发、账号初始凭据、改密/重置成功路径仍被 WorkerKdfGate 阻断 |
+| A — 认证与账号 | 非 KDF 自动化主干已通过；PBKDF2-only 改造等待新 SHA 本地 CI | Product Core #654、Product Worker #863、Auth Benchmark #236 均通过； KDF 生产算法/参数尚未批准；真实登录、Session 签发、账号初始凭据、改密/重置成功路径仍被 WorkerKdfGate 阻断 |
 | B — 组织与 RBAC | 自动化实现/验收主干已通过 | Product Worker #863 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 22 项隔离人工旅程逐项留证；冻结的 BLK-035/037 不重开 |
 | C — 统计与数据 | 本地验收通过；远程容量复测已定时安排 | Product Core #654 统计 SQL 物化优化通过；生产 D1 29 项 Migration 已成功 | 2026-12-31 08:05（北京时间）隔离 D1 20/50/100 用户复测；获批匿名样本双人复算 |
 | D — M5 人工验收 | 隔离环境已启动并做初步页面查看；人工旅程未关闭 | WSL2/WSLg、Playwright/Chromium、Wrangler 环境已准备；10 个隔离角色窗口曾启动 | 22 项逐项实际操作、截图/脱敏日志、结果和复核记录；OPS-002 桌面事故演练 |
@@ -25,8 +25,8 @@
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
 | 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:05（北京时间）** 自动启动本次已授权隔离容量复测；上限 4.2M rows |
-| KDF 本地诊断回归 | [Auth Benchmark #236](https://github.com/yitao2/tasks-manager/actions/runs/52680782543)，SHA `46b935d4` | 已通过 | 16 个实际检查步骤全部 success、0 failure；包括 Rust fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 固定向量、Remote Dev 失败 harness、Worker Wasm build、本地 Wrangler PBKDF2 smoke | 已关闭本地回归；Remote KDF 仍需新的单次授权才能测量，不重复运行本地基线 |
-| 真实 Remote KDF | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901` | 远程实测未通过；KDF Token 已删除 | Argon2id 19 MiB/t=2/p=1：concurrency=10 时 46/300 返回 503，日志确认 CPU time limit；PBKDF2 cold request HTTP 500，但当次未保留响应体；Preview Analytics 无有效指标 | 本地诊断/harness 已由 Auth Benchmark #236 通过；远程 500 根因与平台指标只能在重新授权的 Remote Dev 中确认。不得降 KDF 参数，不得打开 WorkerKdfGate |
+| PBKDF2-only 本地改造 | 新 Auth Benchmark CI（本次提交后触发） | 等待新 SHA 本地验收 | 已移除 Argon2id/scrypt Rust 依赖与算法实现；Worker 路由、命名白名单、Analytics validator、remote runner 和 stub harness 收敛为 PBKDF2-only、541 请求 | 先完成本 SHA 的 fmt/tests/Clippy/audit/Wasm build/本地 Wrangler smoke；CI 绿后再申请 PBKDF2 Remote Dev 一次性授权 |
+| 历史 Remote KDF #129 | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，旧 SHA `fb9f8901` | 历史失败记录，不再作为活动双算法矩阵 | Argon2id 已由用户正式放弃；PBKDF2 cold request HTTP 500 且旧 run 未保存响应体；Preview Analytics 无有效指标 | 后续仅按 PBKDF2-only 新 SHA、新专用 Token 和一次性授权远程测试；先冷请求诊断，再进行并发矩阵 |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败；本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 不重复全量 CI；仅对受影响代码跑定向回归 |
 ## 远程 D1 当前事实
 
@@ -50,10 +50,10 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 
 ## 接下来按此顺序执行
 
-1. **KDF 本地门禁：** Auth Benchmark #236 已终态 success（16 个实际检查全部通过），本地固定向量、Wrangler Worker PBKDF2 smoke、Remote Dev 失败诊断 harness 均关闭；不重复等待或重跑该基线。
+1. **KDF 本地门禁：** 对本次 PBKDF2-only 改造后的准确 main SHA 运行 Auth Benchmark；确认 cargo metadata --locked、fmt/native tests、Wasm Clippy、Rust/npm audit、固定向量、541 请求 harness、Worker Wasm build 和本地 Wrangler smoke 全部通过。该步骤不需要 Cloudflare Token。
 2. **并行人工项：** 操作者按 `docs/M5-ISOLATED-UAT-MATRIX.md` 将 22 项本地隔离旅程分组执行；每项单独记录角色、步骤、预期/实际、通过/失败和脱敏证据。10 个窗口已启动不等于 22 项通过。
 3. **定时远程项：** 北京时间 2026-12-31 08:05 自动启动 D1 一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；4.2M rows 硬上限。
-4. **KDF 后续项：** PBKDF2 本地 Runtime 已通过，但 #129 的 Remote Dev cold HTTP 500 未保留响应体，当前证据无法证明根因；新 runner 已增加响应体片段采集，Analytics 精确 Worker 名称回退也已进入代码。下一次远程验证需先对准确 main SHA 重新取得单次授权并配置新 KDF Token；在此之前只允许继续源码/本地测试审查，不得把远程故障标记为已解决、降低 KDF 参数或打开 WorkerKdfGate。Argon2id 当前参数在 concurrency=10 超过 Workers CPU 限制，若不能在既定安全参数下满足 Free 限制，应淘汰该运行环境候选而不是降参。
+4. **KDF 远程项：** 当前唯一候选为 PBKDF2-HMAC-SHA256 600,000 iterations。PBKDF2-only 本地 CI 通过后，针对准确 main SHA 申请一次性 Remote Dev 授权并配置新专用 Token；先执行单次冷请求并采集 HTTP 非 200 响应体，冷请求通过后再测并发 1/2/5/10。Analytics 按精确 Worker 名称回退查询并验证 CPU/内存指标。Argon2id 已退出，不再构建、调参或测试；不得降低 PBKDF2 参数或打开 WorkerKdfGate。
 5. **之后的发布门禁：** 完成生产备份/恢复和 RPO/RTO 准备、部署 Secret 预检、准确 SHA 发布评审；全部必要门禁通过后再部署给需求方试用。
 ## 后续状态维护规则
 
@@ -147,3 +147,13 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 - [Run #52680782543](https://github.com/yitao2/tasks-manager/actions/runs/52680782543)，执行 SHA `46b935d4c268d44d341801164149a3c20ccca9d9`：16 个实际检查步骤全部 success、0 failure。
 - Rust fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 Node 参考向量、Remote Dev 失败/进程清理 harness、Worker Wasm build、本地 Wrangler Workers Web Crypto PBKDF2 smoke 均通过。
 - 本轮只验证本地构建与本地 Worker Runtime，不读取 Cloudflare Remote Dev，不需要 KDF Token；生产 KDF 仍未批准，WorkerKdfGate 继续 fail closed。
+
+
+## 2026-12-30 KDF 候选决策更新（当前有效）
+
+- 用户明确决定放弃 Argon2id；当前唯一活动候选为 PBKDF2-HMAC-SHA256 600,000 iterations。生产实现使用 CSPRNG 生成独立 16-byte Salt，派生长度 32 bytes。
+- PBKDF2-only 代码改造已提交准备范围：Rust POC 依赖/算法入口、Worker route、临时 Worker 名称 allowlist、Analytics validator、Remote runner 与失败 harness 均只保留 PBKDF2；远程请求量从 1,082 收敛为 541。
+- 本次改造后的 Auth Benchmark CI 尚待运行。它仅为本地/隔离验证，不需要 KDF Token；CI 通过前不启动 Remote Dev。
+- 旧 Remote Run #129 的 PBKDF2 cold HTTP 500 根因仍未证实；新 runner 将采集响应体片段。Analytics exact-scriptName fallback 已有实现，但必须在新远程运行验证。
+- 旧 KDF Token 已删除。远程 PBKDF2 测试需要新的准确 main SHA、单次明确授权和新专用 Token；不包含部署、D1、公开 URL、真实账号或生产凭据。
+- WorkerKdfGate 继续 fail closed；Argon2id 历史 CPU 超限只保留审计，不再作为当前工作队列任务。

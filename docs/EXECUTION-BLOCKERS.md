@@ -1,9 +1,19 @@
+## 2026-12-30 KDF 候选收敛：仅 PBKDF2
+
+- 用户已明确决定放弃 Argon2id。后续不再构建、执行远程测试或维护 Argon2id 测试矩阵；Run #129 的 CPU 超限结果保留为历史证据。
+- 当前唯一候选：PBKDF2-HMAC-SHA256，Workers 原生 Web Crypto，600,000 iterations；生产候选使用 CSPRNG 生成独立 16-byte Salt，派生输出 32 bytes。
+- PBKDF2 历史 Remote Run #129 冷请求 HTTP 500 根因仍未知；旧 runner 未保存响应体。新的 PBKDF2-only runner 已加入冷请求响应体安全摘录；Analytics exact-scriptName + 时间窗回退也已并入新工作流，但二者仍待新远程运行验证。
+- PBKDF2-only POC 已修改算法路由、Worker-name allowlist、Analytics validator、remote runner 与 stub harness；移除 Argon2id/scrypt Rust 依赖并同步 Cargo.lock。当前待本次新 SHA 的 Auth Benchmark 本地 CI。
+- 本地 CI 不依赖 Cloudflare KDF Token；只有 CI 通过后才申请新 SHA 的一次性 Remote Dev 授权并配置新专用 Token。旧 Token 已删除，不得复用旧授权。WorkerKdfGate 继续 fail closed。
+
+---
+
 ## 2026-12-30 续做动作校准（北京时间）
 
 - 项目所有排期统一使用北京时间（UTC+8）。D1 Free 日额度 2026-12-31 08:00 北京时间重置；本次经授权的隔离容量复测安排为 08:05。Workflow 内部 cron 仍用 00:05 UTC，不改调度时刻。
 - KDF Remote Run #129 已终态失败；用户已删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。不再调用旧 Token；当前 Auth Benchmark #236 是本地 CI，和 Remote Dev 无关。
 - 临时 KDF Preview 资源没有使用 Cloudflare API 做独立核查；runner 的远程会话已退出。由于 Token 已删除，目前不再尝试管理账户资源；下次获得新授权时先核查旧 Preview 名称，再开展新测试。
-- Auth Benchmark #236 已终态 success（16 个实际检查步骤成功、0 失败）；本地 KDF 诊断/构建项关闭。下一步并行执行 22 项 M5 隔离人工旅程，并在 08:05 等待 D1 定时复测；之后再决定是否需要申请新的 KDF 远程测量。
+- Auth Benchmark #236 是上一版双候选代码的本地成功记录；当前 PBKDF2-only 改造必须由新 SHA 的 Auth Benchmark CI 重新验收。并行继续执行 22 项 M5 隔离人工旅程和 D1 定时复测；Remote KDF 仅在新本地 CI 通过后申请 PBKDF2-only 新授权。
 
 
 ## 2026-12-30 D1 容量复测单次 schedule

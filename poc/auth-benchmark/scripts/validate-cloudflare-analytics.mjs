@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const ALLOWED_ALGORITHMS = new Set(["argon2id", "pbkdf2-webcrypto"]);
-const WORKER_NAME_PATTERN = /^teamwork-auth-benchmark-\d+-[1-9]\d*-(argon2id|pbkdf2-webcrypto)$/;
+const ALLOWED_ALGORITHMS = new Set(["pbkdf2-webcrypto"]);
+const WORKER_NAME_PATTERN = /^teamwork-auth-benchmark-\d+-[1-9]\d*-(pbkdf2-webcrypto)$/;
 
 /**
  * 校验当前一次性 KDF Remote Dev 的 Cloudflare Analytics 汇总。

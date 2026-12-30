@@ -1,9 +1,21 @@
-# TeamWork 认证 KDF Workers 远程验证 Runbook
+# TeamWork PBKDF2 Workers 远程验证 Runbook
 
-> **2026-12-29 当前 KDF 主线状态：** Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对代码基线 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 双轨完整通过。B 部分已完成源码级静态审查，未发现需要立即修复的认证授权或 D1 事务缺陷；PBKDF2 候选 Runtime 与异常路径已由 Worker #848 验收，但生产 Worker 仍使用 WorkerKdfGate。
-> **最新本地/隔离自动化证据：** Worker #848 的 56 个实际步骤与 Core #640 的 16 项实际检查均成功；各自只有缓存命中的 cargo-audit 安装步骤 skipped，依赖审计主体均实际通过。
-> **外部与人工门禁：** Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/内存/并发/Analytics 样本；旧 SHA 授权失效。真实资源测量、算法批准和真实认证成功路径仍未完成。WorkerKdfGate 继续 fail closed。M5 22 项人工 UAT、真实员工、生产 D1/DR、部署/访问入口仍分别管理。
+> **历史快照（2026-12-29）：** Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对代码基线 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 双轨完整通过。B 部分已完成源码级静态审查，未发现需要立即修复的认证授权或 D1 事务缺陷；PBKDF2 候选 Runtime 与异常路径已由 Worker #848 验收，但生产 Worker 仍使用 WorkerKdfGate。
+> **历史本地/隔离自动化证据：** Worker #848 的 56 个实际步骤与 Core #640 的 16 项实际检查均成功；各自只有缓存命中的 cargo-audit 安装步骤 skipped，依赖审计主体均实际通过。
+> **历史外部与人工门禁快照：** Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/内存/并发/Analytics 样本；旧 SHA 授权失效。真实资源测量、算法批准和真实认证成功路径仍未完成。WorkerKdfGate 继续 fail closed。M5 22 项人工 UAT、真实员工、生产 D1/DR、部署/访问入口仍分别管理。
 > 对应 POC：poc/auth-benchmark
+
+## 当前决策（2026-12-30，北京时间）
+
+- 用户已明确放弃 Argon2id。它不再属于活动候选，不再构建其 POC Wasm、不再启动 Argon2id 远程 Worker，也不再维护相应测试矩阵。Run #129 的 CPU 超限结果只保留为历史证据。
+- 当前唯一候选为 PBKDF2-HMAC-SHA256：Workers 原生 Web Crypto，600,000 iterations；生产候选使用 CSPRNG 生成独立 16-byte Salt 和 32-byte 派生值。
+- 本地 POC 只提供 /bench/pbkdf2-webcrypto 路由；远程只创建一个按 Run ID/Attempt 唯一命名的 PBKDF2 Worker。请求矩阵为 1 次冷请求 + 并发 1/2/5/10 各 30 波，共 541 次请求。
+- PBKDF2 远程 HTTP 500 根因仍未定位；新 runner 已加入冷请求响应体片段采集。Analytics 已增加精确 Worker 名称 + 时间窗回退，但尚未通过新一轮远程数据验证。
+- Auth Benchmark #236 只证明上一版本地构建、固定向量、诊断 harness 和本地 Wrangler smoke 通过，不代表 Remote Dev 已通过。WorkerKdfGate 继续 fail closed。
+- 旧 KDF Token 已删除。PBKDF2-only 新 SHA 的本地 CI 通过后，才申请新的一次性 Remote Dev 授权并配置专用 Token。授权不包含部署、远程 D1、公开 URL 或真实账号数据。
+
+---
+
 
 ## 1. 安全前置条件
 
@@ -15,7 +27,7 @@
 - `wrangler dev --remote` 会将 Worker 代码上传到 Cloudflare 的临时远程开发环境并在 Cloudflare 基础设施执行；这仍然是远程代码执行，不是本地模拟。
 - Wrangler 文档说明 Remote Dev 下已声明的 bindings 会连接远程资源。当前 benchmark 配置没有声明任何 bindings，所以不会通过 D1/KV/R2 等绑定访问业务数据；这不代表代码本身无法向公网发出普通网络请求，POC 路由必须继续保持纯本地计算、无外部 fetch。
 
-每次授权运行会按当前远程候选分别把 Worker 名称临时改为 `teamwork-auth-benchmark-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>-<algorithm>`（仅 `...-argon2id` 和 `...-pbkdf2-webcrypto`；scrypt 仅保留本地参考/构建，不进入 Remote Dev）。Cloudflare Analytics 只接受与当前 Run ID、Run Attempt 和算法都完全匹配的 scriptName，避免同一 Workflow rerun 混入前一次 Attempt 或其他算法的数据。Wrangler 原始启动日志只保留在临时 Runner 目录，不输出到 workflow log，也不上传 artifact；因为日志可能包含临时远程 URL。
+每次授权运行只为 PBKDF2 创建唯一临时 Worker：teamwork-auth-benchmark-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>-pbkdf2-webcrypto。Cloudflare Analytics 只接受与当前 Run ID、Run Attempt 和 PBKDF2 算法完全匹配的 scriptName，避免同一 Workflow rerun 混入前一次 Attempt 的数据。Wrangler 原始启动日志只保留在临时 Runner 目录，不输出到 workflow log，也不上传原始日志；因为日志可能包含临时远程 URL。
 - `workers_dev=false` 关闭稳定 workers.dev route；`preview_urls=false` 关闭 Version URLs。Version URL 不是隔离 Preview，它会让上传版本使用其已有配置和资源；本流程不得运行 `wrangler versions upload`、`wrangler deploy` 或任何持久化发布命令。
 - `wrangler dev --remote` 自己仍会产生临时远程开发执行环境。GitHub Actions 只通过 `127.0.0.1` 本地代理发请求，不输出或分享任何临时远程 URL；命令结束后停止所有 Wrangler 进程，不把临时 URL 当作可用/受保护的生产入口。
 - **当前 benchmark Worker 没有独立的 `BENCH_TOKEN` 请求级校验。** 这是与早期计划草案不同的实现：本次调用边界依赖 Wrangler 使用专用 Cloudflare API Token 建立 Remote Dev 会话，代理仅绑定 GitHub Runner 的 `127.0.0.1`，且工作流不公开临时远程 URL、workers.dev、Version URL、route 或自定义域名。该 Token 只认证 Wrangler/Cloudflare 控制面，不会自动变成 Worker 请求头。任何未来若需外部浏览器、公共 URL、持久化 Preview/部署或共享路由访问，必须先给 Worker 增加并测试应用层请求认证；当前无请求级 Token 的实现不得复用到公开场景。
@@ -38,10 +50,10 @@
 1. 打开 **Actions → TeamWork - Rust Worker and D1 POC → Run workflow**。
 2. Branch 选 `main`；将 `confirm_remote_test=true`；`confirm_deploy=false` 必须保持 false。
 3. 检查该次 Run 的 SHA 与已授权 SHA 一致；如 commit 已变化，先停止并重新取得对应 commit 的授权。
-4. Workflow 在 `poc/auth-benchmark` 构建/校验后，逐个算法启动 `wrangler dev --remote --ip 127.0.0.1 --port 8787`。
-5. 只通过 `http://127.0.0.1:8787` 本地代理请求 `/bench/argon2id` 和 `/bench/pbkdf2-webcrypto`；scrypt 不进入远程请求矩阵。
-6. 每个算法使用独立远程会话，每次 HTTP 请求只运行一种 KDF；记录冷请求后，再运行并发度 1/2/5/10。
-7. 每组测试结束立即停止该算法 Wrangler 进程；完成所有算法后查询 Cloudflare Analytics，保存合成测试报告。
+4. Workflow 在 `poc/auth-benchmark` 构建/校验后，只为 PBKDF2 启动一个 `wrangler dev --remote --ip 127.0.0.1 --port 8787` 会话。
+5. 只通过 `http://127.0.0.1:8787` 本地代理请求 `/bench/pbkdf2-webcrypto`；其他路径返回 404。
+6. 仅 PBKDF2 使用一个远程会话；先记录冷请求，再运行并发度 1/2/5/10。
+7. PBKDF2 采样结束或冷请求失败后立即停止 Wrangler 进程；随后查询 Cloudflare Analytics，保存合成测试报告。
 8. 不运行 `deploy-phase0` job，不运行 `wrangler deploy` / `wrangler versions upload`，不在 Dashboard 中打开 Version URLs / workers.dev / routes。
 9. 若启动日志输出临时远程 URL，不复制到报告、Issue 或聊天；只使用本地代理。失败诊断如必须附日志，应先检查并删除 URL/Account identifiers/凭据等敏感信息。
 
@@ -52,8 +64,8 @@
 Cloudflare 官方平台限制（文档最后更新 2026-12-22）：
 - Workers Free 每个 HTTP 请求 CPU hard limit 为 10 ms；等待网络请求的时间不计入 CPU。
 - Workers Free 每个 isolate 内存为 128 MB，含 JavaScript heap 与 Wasm allocations。
-- Cloudflare 说明较重的认证、SSR 或大型 payload 解析工作通常需要 10–20 ms CPU；这不代表我们的 KDF 一定超限，但表明不能假定 600,000 次 PBKDF2 或 Argon2id 一定可在 Free 限额内完成。
-- scrypt N=2^17/r=8/p=1 的理论工作内存约为 128 MiB，已接近/达到 isolate 上限，不能仅以 Wasm 构建成功作为可用证据。
+- Cloudflare 说明较重的认证、SSR 或大型 payload 解析工作通常需要 10–20 ms CPU；这不代表我们的 KDF 一定超限，但表明不能假定 600,000 次 PBKDF2 一定可在 Free 限额内完成。
+- Argon2id 与 scrypt 已从活动候选和 POC 中移除，不再安排构建或远程测试。
 
 优先用 Workers Logs invocation fields 与 Cloudflare Analytics 平台指标：
 - `$workers.cpuTimeMs`：实际 Worker CPU time。
@@ -71,30 +83,26 @@ Workers Logs 会将 CPU / wall durations 向下取整到整数毫秒；低于 1 
 
 ## 4. 测试矩阵
 
-远程只运行以下两项固定安全基线候选：
+远程只运行 PBKDF2-HMAC-SHA256 一个候选：
 
-| 候选 | 参数 | 远程执行 |
+| 算法 | 参数 | 执行路径 |
 |---|---|---|
-| Argon2id | m=19 MiB、t=2、p=1 | 是，Rust/Wasm |
-| PBKDF2-HMAC-SHA256 | 600,000 iterations，32-byte 输出 | 是，Workers Web Crypto |
-| scrypt | N=2^17、r=8、p=1 | 否；理论工作内存约 128 MiB，已等于 Free isolate 内存预算，不再远程验证已知 OOM 风险 |
+| PBKDF2-HMAC-SHA256 | 600,000 iterations；生产随机 16-byte salt；32-byte output | Workers 原生 Web Crypto |
 
-每个远程算法独立创建临时 Remote Dev 会话，并执行：
+单个 PBKDF2 Worker 使用唯一 Run ID + Attempt 名称。测试执行：
 
 - 冷请求 1 次。
 - 热请求并发档位 1、2、5、10；每档 30 轮，合计 540 次热请求。
-- 每算法合计 541 次请求；两算法合计 1,082 次请求。
-- 每次请求都必须返回 HTTP 200，且响应以 ok, output_bytes=32, wall_time_ms= 开头；任何超时、非 200、错误正文或缺失结果立即失败。
-- 每个算法完成后立即停止 Wrangler 进程；原始日志只保留在 GitHub Runner 临时目录，不上传、不输出临时 Preview URL。
+- 单次 Remote Dev 合计 541 次请求。冷请求如果不是 HTTP 200 或响应体不正确，立即保留响应体前 240 个可打印字符并停止请求矩阵；Analytics 步骤仍尝试执行。
+- 每次成功请求都必须返回 HTTP 200，且响应以 ok, output_bytes=32, wall_time_ms= 开头。
+- 结束后停止 PBKDF2 Wrangler 进程；原始日志只保留在 GitHub Runner 临时目录，不上传、不输出临时 Preview URL。
 
-Analytics 必须按本次 workflow run ID 生成的精确 Worker 名称过滤，并使用 isPreview=1 只读取 Preview 流量。每算法必须得到唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1。必须实际返回 CPU P95、最大 CPU 和 isolate memory；Argon2id 还必须返回非零 Wasm memory P999。CPU P95 目标不超过 7,000 μs，最大 CPU 不超过 10,000 μs，isolate/Wasm memory 不超过 128 MiB。任何指标缺失、采样间隔不为 1、状态分组不唯一或超阈值都失败关闭；无数据不等于通过。
+Analytics 必须按本次 workflow run ID 生成的精确 PBKDF2 Worker 名称过滤。先尝试 isPreview=1；无匹配行时只允许使用同一时间窗 + 精确 scriptName 回退，不能扩大到其他 Worker。必须取得唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1、CPU P95、最大 CPU 和 isolate memory P999。CPU P95 目标不超过 7,000 μs，最大 CPU 不超过 10,000 μs，isolate memory 不超过 128 MiB。任何指标缺失、采样不完整、状态分组不唯一或超阈值都失败关闭；无数据不等于通过。
 ## 5. 算法验收门槛
 
-- Argon2id：19 MiB / t=2 / p=1，不能降参。
-- scrypt：N=2^17 / r=8 / p=1，不能降参。
-- PBKDF2-HMAC-SHA256：600,000 iterations，按适用的安全/合规要求评估，不得只因 Free CPU 限制而降低参数。
-- 只有正确性、参数基线、CPU、内存、并发和错误率均满足要求，才可进入生产算法选型。
-- 若候选均不满足，转为运行环境 / OIDC / Auth Provider 方案比较，不降低密码安全参数。
+- PBKDF2-HMAC-SHA256：600,000 iterations、32-byte 输出；生产实现使用独立随机 16-byte Salt。不得只因 Free CPU 限制而降低参数。
+- 只有 PBKDF2 正确性、参数基线、CPU、内存、并发和错误率均满足要求，且通过安全评审，才可进入生产接入。
+- 若 PBKDF2 在 Free 环境不满足要求，评估更换认证运行环境 / OIDC / Auth Provider；不退回 MD5 或快速哈希，也不降低参数。
 
 ## 6. 验证结果记录表
 
@@ -121,7 +129,7 @@ Analytics 必须按本次 workflow run ID 生成的精确 Worker 名称过滤，
 - 用户已于 2026-12-18 明确授权一次性认证 Benchmark POC Wrangler Remote Dev 验证。原 `feature/task-lifecycle-api` 已合入 `main`；当前执行必须选择 `main`，不得使用已收敛旧分支。
 - 已将远程验证任务并入现有手动工作流 `.github/workflows/teamwork-poc.yml`。远程任务已并入现有 `.github/workflows/teamwork-poc.yml` 的手动工作流；只有显式设置 `confirm_remote_test=true` 才会运行，且必须保持 `confirm_deploy=false`。
 - 工作流先检查 `workers_dev=false`、`preview_urls=false`，并拒绝任何 D1/KV/R2/Durable Objects 绑定；只构建 `poc/auth-benchmark`，只使用源码内合成密码与 salt。
-- 当前工作流只为 Argon2id 与 PBKDF2-WebCrypto 分别启动独立临时 Remote Dev 会话；scrypt 不远程运行。每个算法以首个 KDF 请求作为 cold sample，再执行并发度 1/2/5/10 的请求采样，然后查询 Cloudflare Analytics。
+- 当前工作流只为 PBKDF2-WebCrypto 启动一个临时 Remote Dev 会话。每个算法以首个 KDF 请求作为 cold sample，再执行并发度 1/2/5/10 的请求采样，然后查询 Cloudflare Analytics。
 - Cloudflare Analytics 查询包含 CPU P50/P95/P99、Wall P50/P95/P99、最大 CPU、V8 isolate memory 和 Wasm memory。若未返回匹配的临时 Worker 记录，必须将对应指标标记为未测量。
 - Wrangler 所需 Secret：`CLOUDFLARE_REMOTE_TEST_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。必须单独创建 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` Secret，Token 只授予 `Workers Scripts:Edit` 与 `Account Analytics:Read`，分别供 Wrangler Remote Dev 和 GraphQL Analytics 查询使用。不要复用已有生产/Phase 0 部署 Token；不得授予 D1/KV/R2 权限。
 - 远程执行前仍需在 GitHub Actions 手动启动本工作流并勾选 `confirm_remote_test`。此步骤仅启动已获授权的一次性测试，不代表生产部署授权。
@@ -143,7 +151,7 @@ Auth Benchmark POC 的 Worker 端参考向量检查已由 Auth Benchmark #519787
 
 ## 2026-12-28 当前远程验证边界
 
-- 远程只测 Argon2id 与 PBKDF2；scrypt 的 128 MiB 理论内存边界只保留本地参考向量，不通过实际 OOM 来验证。
+- 当前活动远程测试只测 PBKDF2；Argon2id 与 scrypt 已退出候选范围。
 - 保持 wrangler.toml 只有五个根配置项，无任何 binding；workers_dev=false、preview_urls=false。工作流不运行 wrangler deploy、versions upload、D1 migration 或 routes/custom domains 操作。
 - Remote Dev 会将代码上传并在 Cloudflare 临时 Preview 环境中执行，因此属于真实远程代码执行，不是本地模拟。它不代表生产部署，但仍需对当前准确 main SHA 作单次明确授权。
 - 用户已明确不使用 TinyFish、不购买 Cloudflare 付费计划。测试限于当前 Free 计划；如果最小 Token 权限不够，停止，不自动扩大为 Workers Admin。
@@ -187,7 +195,7 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 - `DevEnv.teardown()` 会调用各 runtime 的 teardown，见 [DevEnv.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/DevEnv.ts#L236-L250)。
 - `createPreviewSession()` 会向 `/accounts/{accountId}/workers/scripts/{name}/subdomain/edge-preview` 发起 Preview session 初始化请求，见 [create-worker-preview.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/dev/create-worker-preview.ts#L202-L267)。当前检查到的 SDK 客户端代码没有提供足以证明服务端 Preview session 删除/保留时限的证据。
 
-**结论边界：** 工作流杀掉 Wrangler 进程并验证本地进程退出，只能证明 Runner 端会话/代理停止；不能单凭此项声称 Cloudflare 端 Preview session 已删除，也不能反过来断言它会永久残留。每次真实 Remote Dev 运行终态后，必须在 Cloudflare Dashboard → Workers & Pages 对照本次唯一名称 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-argon2id` 与 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-pbkdf2-webcrypto` 做一次存在性核查。若列表中确实出现这两个精确命名的临时 Worker，只删除本次 Run 的对应项并记录结果；不得用模糊匹配删除其他 Worker。若列表中未显示，记录“Dashboard 未发现对应命名资源”，不要将其包装为平台删除 API 的直接证据。
+**结论边界：** 工作流杀掉 Wrangler 进程并验证本地进程退出，只能证明 Runner 端会话/代理停止；不能单凭此项声称 Cloudflare 端 Preview session 已删除，也不能反过来断言它会永久残留。每次真实 Remote Dev 运行终态后，必须在 Cloudflare Dashboard → Workers & Pages 只对照本次唯一名称 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-pbkdf2-webcrypto` 做一次存在性核查。若列表中确实出现该精确命名的临时 Worker，只删除本次 Run 的对应项并记录结果；不得用模糊匹配删除其他 Worker。若列表中未显示，记录“Dashboard 未发现对应命名资源”，不要将其包装为平台删除 API 的直接证据。
 
 
 
@@ -210,7 +218,7 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 本轮静态审查未发现需要立即修改的认证授权或 D1 事务缺陷；这不是对 Cloudflare 生产运行时的证明，也不代表真实密码登录成功路径已验收。
 
 仍未关闭：
-1. Remote Dev 对 Argon2id 与 PBKDF2 的真实 Workers Free CPU、memoryUsageBytesP999、并发 1/2/5/10、P95、失败率及 Error 1102 实测。
+1. Remote Dev 对 PBKDF2 的真实 Workers Free CPU、memoryUsageBytesP999、并发 1/2/5/10、P95、失败率及 Error 1102 实测。
 2. 算法与参数安全评审；指标缺失、样本不可关联、CPU P95 超过 7 ms、最大 CPU 超过 10 ms、内存超过 128 MiB 或出现 exceededCpu/exceededMemory/1102 均判不通过。
 3. 获批后生产 KDF 接入，以及真实 Worker Runtime 的管理员 Bootstrap、登录、Session 签发、首次/主动改密、管理员重置成功路径与故障回滚 E2E。
 4. WorkerKdfGate 在上述条件全部通过前保持 fail closed。
@@ -247,12 +255,12 @@ Remote KDF 授权不是当前 B 非 KDF 审查的前置条件，也不要求先�
 
 1. **诊断脚本证据：** Auth Benchmark POC 的 Remote Dev 本地失败 harness 通过，覆盖 Wrangler 提前退出、退出码、超时、进程组后代清理、HTTP 503、脱敏日志与 no-false-success。
 2. **最新代码证据：** 同一个最新 `main` SHA 的 Product Core 和 Product Worker 终态 success；不能拿旧 SHA 的绿色结果替代。
-3. **测量配置复核：** 仅 Argon2id 与 PBKDF2-WebCrypto；每算法 541 请求、独立临时 Worker；禁止 D1/KV/R2 bindings、workers.dev、Preview URL 和部署；Analytics 按 Run ID/Attempt/算法精确关联。
+3. **测量配置复核：** 仅 PBKDF2-WebCrypto；单 Worker 541 次请求；禁止 D1/KV/R2 bindings、workers.dev、Preview URL 和部署；Analytics 按 Run ID/Attempt/算法精确关联。
 4. **凭据状态复核：** 先确认 Run #127 使用的一次性远程 Token 已按 Runbook 撤销，旧 GitHub Secret 已删除。下一轮只用新建的最小权限专用 Token，不复用旧授权。
 5. **向用户申请一次性授权：** 我会给出当时准确的完整 main SHA、Workflow 链接、预计远程动作、资源阈值与清理步骤。用户只需在 `TeamWork - Auth Benchmark POC` 手动 Run workflow，设置 `confirm_remote_test=true`、`confirm_deploy=false`。不启动部署。
 6. **测量结束后：** 不完整或缺少 Analytics 样本一律判失败关闭；撤销一次性 Token、删除对应 GitHub Secret、按精确 Run/Attempt 名称核查并清理临时 Worker。只有 CPU/内存/并发/错误率/1102 数据齐全且算法安全评审通过，才进入生产 KDF 适配器接入决策。
 
-**当前状态：** 尚未向用户申请本轮远程授权。#127 的授权不延伸到任何新 SHA。M5 阶段 A 与 B 非 KDF 工作可以同时推进；不得将本地 PBKDF2 候选 Runtime 测试当作生产 KDF 批准。
+**当前状态：** Argon2id 已正式退出活动候选；下一轮只准备 PBKDF2 远程诊断。旧 Token 已删除，需针对 PBKDF2-only 新 SHA 重新取得一次性授权并配置新 Token。M5 阶段 A 与 B 非 KDF 工作可以同时推进；不得将本地 PBKDF2 候选 Runtime 测试当作生产 KDF 批准。
 
 
 ## 2026-12-30 Remote KDF #129 结果与复测要求

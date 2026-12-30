@@ -1,29 +1,20 @@
-# TeamWork Auth Benchmark POC
+# TeamWork PBKDF2 Benchmark POC
 
-独立验证 Cloudflare Workers Free 环境中的密码派生算法可行性。此目录与 `poc/topcoat-worker` 隔离，避免触发现有 Worker 的路径构建规则。
+本目录只验证 Workers 原生 Web Crypto 的 PBKDF2-HMAC-SHA256，不再构建或测试 Argon2id / scrypt。输入仅使用源码内固定合成向量，严禁接入真实用户凭据。
 
-## 安全边界
+## 固定参数
 
-- 仅使用源码内的合成密码和固定测试 salt。
-- 不接受真实用户密码，不连接 D1，不绑定任何业务数据。
-- 不配置 workers.dev、Preview URLs 或自定义域名。
-- 默认工作模式仅为本地构建与 GitHub Actions CI。只有在仓库所有者对准确 commit 的合成 KDF Remote Dev 运行作出单次明确授权后，才允许执行专用手动 workflow；这不是生产部署授权。
-- 固定 salt 仅为重复性 benchmark 测试输入，绝不可用于生产密码存储。
-- `web_time::Instant` 测量的是墙钟时间，不是 Cloudflare CPU time；CPU 验收必须使用平台侧可验证指标。
+| 项目 | 参数 |
+|---|---|
+| 算法 | PBKDF2-HMAC-SHA256 |
+| 迭代次数 | 600,000 |
+| Salt | 基准路由使用固定合成向量；生产候选使用 CSPRNG 生成独立 16-byte salt |
+| 派生长度 | 32 bytes |
+| Runtime | Cloudflare Workers 原生 Web Crypto `crypto.subtle.deriveBits` |
 
-## 候选算法与参数
-
-| 算法 | 参数基线 | 说明 |
-|---|---|---|
-| Argon2id | m=19 MiB, t=2, p=1 | OWASP 推荐基线之一 |
-| scrypt | N=2^17, r=8, p=1 | OWASP 推荐基线之一，内存可能接近 Workers isolate 限额 |
-| PBKDF2-HMAC-SHA256 | 600,000 iterations | 通过 Workers 原生 Web Crypto `deriveBits` 验证；最终适用性需结合安全合规要求确认 |
-
-参数不得为了适应免费 CPU/内存限制而擅自降低。
+生产候选实现仍位于 `crates/task-worker/src/auth_kdf_pbkdf2_candidate.rs`，本 POC 不是生产接口，也不处理真实用户密码。参数不得为了适应免费 CPU 限制而擅自降低。
 
 ## 本地验证
-
-需要 Rust 1.98.1、wasm32-unknown-unknown、Node.js 24.15.0、npm 12.1.0。
 
 ```bash
 cargo fmt --all -- --check
@@ -31,29 +22,16 @@ cargo test --locked
 cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
 npm ci
 npm run test:pbkdf2
+npm run test:worker-name
+npm run test:analytics
+npm run test:remote-benchmark
 npm run build
 ```
 
-本地测试验证候选算法的正确执行、输出长度、确定性、不同密码/salt 区分性，并使用独立参考实现固定 Argon2id/scrypt/PBKDF2 输出向量。Worker 路由分别为 `/bench/argon2id`、`/bench/scrypt`、`/bench/pbkdf2-webcrypto`，每个请求只执行一种算法，避免多种 KDF 的资源成本相互污染。PBKDF2 使用 Workers 原生 Web Crypto。所有路由只执行合成向量并报告墙钟时间，不代表平台 CPU 指标。
+本地检查覆盖 PBKDF2 固定参考向量、Worker 名称隔离、Analytics 严格校验、Remote Dev 失败路径/进程清理 harness，以及本地 Wrangler Worker Web Crypto smoke。Worker 只提供 `/bench/pbkdf2-webcrypto` 路由，其余路径返回 404。
 
-## 依赖安全审计
+## 远程测量
 
-GitHub Actions 除格式、Rust 单测、Wasm Clippy 和 Wasm 构建外，还执行：
+远程只测一个 PBKDF2 Worker，每轮固定执行 1 次冷请求，再执行并发度 1、2、5、10，各 30 波，共 541 次请求。冷请求失败时立即保留 HTTP 响应体片段并停止算法采样；工作流随后仍尝试查询 Analytics。只有取得本次精确 Worker 的完整 Analytics 数据，才检查 CPU P95、最大 CPU、内存 P999、请求数和错误率。
 
-- `cargo audit --file Cargo.lock`：检查 Rust 依赖公告。
-- `npm audit --audit-level=high`：阻止高危/严重级别 npm 漏洞进入 CI。
-- npm overrides 固定 Wrangler 工具链中的 `sharp`、`undici`、`ws` 安全补丁版本；修改 overrides 后必须同步更新 `package-lock.json`，并以 `npm ci` 验证锁文件一致性。
-
-## 后续验收
-
-真实 Cloudflare CPU、内存、冷/热 isolate、并发和 Error 1102 验证，使用 docs/AUTH-KDF-WORKERS-RUNBOOK.md 中的 Wrangler remote development 流程；不创建持久化部署，不开放 workers.dev / Preview URL，不绑定 D1。远程代码执行仍须先取得用户对指定 commit 的单次明确授权。
-
-## Remote Dev 安全边界（2026-12-25）
-
-当前 `wrangler.toml` 只允许 `name`、`main`、`compatibility_date`、`workers_dev=false`、`preview_urls=false` 五个根配置项；不允许 TOML table 或任何 binding。专用 workflow 会校验这一点，出现未知 key/section 立即 fail closed。
-
-Cloudflare `wrangler dev --remote` 会把代码上传到临时远程环境并在 Cloudflare 基础设施执行；Remote Dev 下所有已声明 binding 都会连接远端。因此当前零 binding 配置是必要隔离条件，不代表执行不经过远端。只通过本地 `127.0.0.1` 代理发请求，不分享任何临时远程 URL。
-
-`preview_urls=false` 关闭 Version URLs；Version URL 会使用上传 Worker 版本的现有资源配置，不是隔离 Preview。该 POC 不使用 `wrangler deploy`、`wrangler versions upload`、workers.dev route 或自定义域名。
-
-Workers Free 当前 HTTP CPU limit 10 ms、isolate memory 128 MB。Cloudflare 指出较重的 authentication/SSR 工作通常可能达到 10–20 ms；候选算法是否适用必须以本次平台 CPU/内存/并发实测为准，不能以本地运行时间替代。详见 `docs/AUTH-KDF-WORKERS-RUNBOOK.md`。
+远程测试必须针对准确 main SHA 取得单次授权并创建专用 Cloudflare API Token；不绑定 D1/KV/R2，不部署持久 Worker，不开放 workers.dev、Version URL、自定义域名或 route。当前 WorkerKdfGate 保持 fail closed，直到远程资源实测、安全评审和真实认证闭环均完成。

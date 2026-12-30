@@ -1,15 +1,29 @@
+# Workers Free 密码 KDF Benchmark 计划
 
-## 2026-12-30 新 Remote KDF Run #129
+## 当前活动决策（2026-12-30，北京时间）
+
+- 用户已明确决定：放弃 Argon2id，当前只测试 PBKDF2-HMAC-SHA256。Argon2id 不再进入构建、远程 Worker、Analytics 或验收矩阵；Run #129 的 CPU 超限数据只保留历史记录。
+- PBKDF2 固定候选：Workers 原生 Web Crypto；600,000 iterations；生产实现随机 16-byte Salt；32-byte 输出。性能测试不得擅自降低工作因子。
+- 新远程矩阵：1 次 cold request + 并发 1/2/5/10 各 30 波，总计 541 请求；冷请求失败立即归档响应体片段、停止该轮请求，并仍尝试 Analytics。
+- Analytics 先按精确 Worker 名称 + isPreview=1 查询；无数据再按同一时间窗 + 精确 scriptName 回退。必须取得 CPU P95/max、memory P999、完整样本数、0 errors 和 sampleInterval=1。
+- 已有 PBKDF2 本地参考向量 / Wrangler Runtime 通过；远程 HTTP 500 根因与平台指标仍未验证。Auth Benchmark #236 是本地回归，不是远程测量。生产 WorkerKdfGate 保持 fail closed。
+- 当前 KDF Token 已删除；新一轮远程测试必须使用 PBKDF2-only 新 SHA、新专用 Token 和一次性授权。不包含部署、D1、公开入口或真实凭据。
+
+---
+
+
+## 历史记录：2026-12-30 Remote KDF Run #129
 
 - [Run 52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`。前置 build-and-test 23 个实际步骤完整 success；Remote Auth Job 已通过 token/授权/隔离 Wrangler 配置校验和 Analytics Run 过滤，worker-build 工具准备完成，目前隔离 benchmark Worker 构建中。
 - 仍未执行 Remote Dev KDF 请求，也未得到 CPU/Memory Analytics；不得将 Job 已启动判为测量通过。Phase0 deploy job skipped。任何 503/缺样仍保持 fail closed。
 
-## 2026-12-30 Remote KDF 本地回归和重跑
+## 历史记录：2026-12-30 Remote KDF 本地回归和重跑
 
 - Auth Benchmark POC #234 [Run `52674549704`](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` 全部成功：Rust fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 固定向量、Remote Dev diagnostics/failure harness、Worker Wasm build、本地 Worker Web Crypto smoke。
 - 旧 Remote KDF #128 [Run `52441630275`](https://github.com/yitao2/tasks-manager/actions/runs/52441630275) 的 Argon2id 并发 5 采样出现 HTTP 503，PBKDF2/Analytics 未完成，不批准生产 KDF。
 - 用户 2026-12-30 已重新确认新 KDF 专用 Token 和 workers.dev 子域名；本轮专用 marker push 将触发一次 Remote Dev 合成测量，不部署 Worker、不绑定生产 D1、不开放产品 URL。
-# Workers Free 密码 KDF Benchmark 计划\n> 当前 KDF 运行状态见 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)。本地 harness 回归：[#234 / Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，进行中；旧远程 KDF #128 因 Argon2id 并发 5 返回 HTTP 503，未取得完整 PBKDF2/Analytics 证据，不能判通过。\n
+> 历史快照：以下保留旧候选和旧授权的执行记录，仅供追溯；当前活动测试范围以本文顶部 PBKDF2-only 决策为准。
+
 
 > 日期：2026-12-28
 > **最新本地/隔离自动化证据（2026-12-28）：** Product Core #621 [Run 52249575799](https://github.com/yitao2/tasks-manager/actions/runs/52249575799) 与 Product Worker #826 [Run 52249575794](https://github.com/yitao2/tasks-manager/actions/runs/52249575794) 对 SHA `d21daac2159562fef3adf7f0a5ef9c075530c542` 双轨完整通过（Core 17/17；Worker 56 个实际步骤通过、1 个缓存安装步骤 skipped、0 failure）。Worker 实测覆盖 Topcoat SSR/Chromium、认证导航、Session Cookie 和改密 D1 Batch 故障回滚、PBKDF2 候选正常 Web Crypto Runtime、账号/组织/RBAC、统计、本地 Age/Wrangler 备份恢复与完整 migrations/ledger。
@@ -21,7 +35,7 @@
 
 - Workers Free：每次 HTTP 请求 CPU 10 ms、内存 128 MB；网络等待不计入 CPU 时间。官方依据：[Workers Limits](https://developers.cloudflare.com/workers/platform/limits/)（2026-12-22 更新）。
 - Cloudflare Workers Web Crypto 支持 PBKDF2 的 deriveBits；官方依据：[Workers Web Crypto API](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/)（2026-11-21 更新）。
-- Workers 的 Node.js crypto 不支持 argon2 / argon2Sync；Argon2id 若验证，需采用兼容 Workers 的 Rust/Wasm 实现或其他可验证实现。
+- 历史实现背景：Argon2id 需要兼容 Workers 的 Rust/Wasm 实现；本项目已正式放弃该候选，当前不再编译或测试 Argon2id。
 - OWASP Password Storage Cheat Sheet 基线：
   - Argon2id：m=19 MiB、t=2、p=1。
   - scrypt：N=2^17、r=8、p=1。
@@ -30,15 +44,15 @@
 
 ## 2. 现有 POC 与候选算法
 
-仓库已有独立的 poc/auth-benchmark：Rust/Wasm Argon2id 与 scrypt、Workers 原生 Web Crypto PBKDF2、独立路由、合成测试向量和 GitHub Actions 本地构建/测试。远程执行步骤见 docs/AUTH-KDF-WORKERS-RUNBOOK.md。本计划不重复创建 benchmark harness。
+仓库独立 POC poc/auth-benchmark 已收敛为单一 PBKDF2 Web Crypto 路由、固定合成向量、Analytics validator 和 Remote Dev 诊断 harness。Argon2id / scrypt 路由、Rust/Wasm 实现与依赖已从活动 POC 移除。
 
 ## 3. 候选算法与测试矩阵
 
 | 候选 | 参数 | 实现路径 | 目的 |
 |---|---|---|---|
-| PBKDF2-HMAC-SHA256 | 100k / 200k / 400k / 600k；16-byte salt；32-byte output | Workers Web Crypto crypto.subtle.deriveBits | 测试原生 Web Crypto 性能与 10 ms CPU 门槛 |
-| Argon2id | m=19 MiB、t=2、p=1 | Rust argon2 编译为 Wasm | 测试 OWASP 首选方案能否在 Free 限制内运行 |
-| scrypt | N=2^17、r=8、p=1 | 仅作资源边界验证 | 预计 128 MiB 基线无可用余量，不作为默认候选 |
+| PBKDF2-HMAC-SHA256 | 600,000 iterations；生产随机 16-byte salt；32-byte output | Workers 原生 Web Crypto crypto.subtle.deriveBits | 当前唯一候选；实测 Free CPU、内存、并发和 Analytics |
+
+Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮不测试其他参数工作因子，不以低于 600,000 iterations 的结果作为生产选型依据。
 
 不能把 PBKDF2 低于 600k 的测试参数直接当作生产选型；它们只用于测量性能曲线。
 
@@ -46,7 +60,7 @@
 
 1. 使用现有 poc/auth-benchmark Wrangler Remote Dev；不创建持久化部署，不绑定 D1/KV/R2 等资源，不访问真实用户数据。Worker 仅按固定路径选择算法，参数、密码和 salt 均为源码固定值；不读取请求体或查询参数。
 2. **当前没有 Worker 层 `BENCH_TOKEN` 请求校验。** 运行边界依赖专用 Cloudflare API Token 建立 Wrangler Remote Dev 控制会话，以及 GitHub Runner 内绑定到 `127.0.0.1` 的本地代理；工作流只从同一 Runner 通过该代理发送固定 GET 请求。该 API Token 用于 Cloudflare 控制面，不是每个 Worker 请求携带的应用层凭据。不得输出/分享临时远程 URL，不得开放 workers.dev、Version URL、自定义域名或 route。若未来改成任何可公开访问的部署/Preview，必须先实现并测试独立请求级认证（包括 BENCH_TOKEN 或等效机制），不得沿用当前无请求级 Token 的实现。
-3. 当前 Remote KDF workflow 的采样方式为：每个算法 1 个 cold sample；之后并发度 1、2、5、10 各执行 30 波，全部请求均要求 HTTP 200 和固定 32-byte 输出。每个算法预期 541 个请求，两个算法合计 1,082 个请求；scrypt 远程运行跳过，因为理论工作内存接近 128 MiB isolate 上限。
+3. 当前 PBKDF2 Remote KDF workflow 的采样方式为：1 个 cold sample；之后并发度 1、2、5、10 各执行 30 波，成功请求要求 HTTP 200 和固定 32-byte 输出。单一候选预期 541 个请求；cold 请求失败时归档响应体前 240 个可打印字符并提前停止请求矩阵，Analytics 步骤仍尝试运行。
 4. 以 Cloudflare 实际 Worker Analytics 为准；记录请求数、错误数、sampleInterval、CPU P50/P95/P99/max、墙钟 P50/P95/P99 和 memoryUsageBytes P999。本地 Node/Wasm wall time 只作预筛选，不能替代 Workers Free CPU/内存验证。
 5. 目标是 CPU P95 不超过 7,000 μs、单次最大 CPU 不超过 10,000 μs、memoryUsageBytes P999 不超过 134,217,728 bytes；Analytics 样本不唯一、不完整或缺字段均判未通过，不用墙钟时间代替 CPU 时间。
 6. 每个算法完成采样后停止其 Wrangler Remote Dev 进程；只记录可由 Runner 进程退出和日志确认的停止证据。不创建需另行删除的持久化 Worker、密钥或 route。
@@ -58,13 +72,12 @@
 - 不使用 SHA-256 单次/少量迭代直接存储密码。
 - 密码比较必须常量时间；登录接口需限速/防暴力破解；不在日志中记录明文密码或完整哈希。
 - 如使用 pepper，必须放在 Worker Secret，不得存入 D1 或公开仓库。
-- 不允许为了适配 10 ms 将 Argon2id/scrypt/PBKDF2 参数降低到未通过安全评审的水平。
+- PBKDF2 维持 600,000 iterations；不为了适配 10 ms 降低到未经安全评审的参数。
 
 ## 6. 决策门槛
 
-- Argon2id 达到基线且 p95 CPU 低于 7 ms：优先选 Argon2id。
-- Argon2id 不可行，但 PBKDF2-HMAC-SHA256 600k 稳定达到门槛：提交安全评审后再决定是否采用。
-- 两者都不满足：停止自建密码登录，比较 OIDC/Auth Provider 与 Workers 付费资源；不以弱哈希作为免费方案的折中。
+- PBKDF2-HMAC-SHA256 600k 稳定达到 CPU P95 ≤ 7 ms、max CPU ≤ 10 ms、内存 P999 ≤ 128 MiB、并发无失败，且安全评审通过：允许进入生产接入评估。
+- 若 PBKDF2 在 Workers Free 不满足门槛：保持 WorkerKdfGate fail closed，比较免费 OIDC/Auth Provider 或其他运行环境；不退回 MD5/SHA 快速哈希，也不降低工作因子。
 - 实际远程 benchmark Worker 部署前必须取得用户单独授权；GitHub/TinyFish 授权不等于 Cloudflare 部署授权。
 
 ## 7. 官方参考
@@ -103,7 +116,7 @@
 
 ## 2026-12-28 远程测量矩阵校准
 
-- 远程候选：Argon2id 19 MiB/t=2/p=1 与 PBKDF2-HMAC-SHA256 600,000 iterations。
+- 远程唯一候选：PBKDF2-HMAC-SHA256 600,000 iterations。
 - scrypt N=2^17/r=8/p=1 理论工作内存约 128 MiB，等于 Workers Free isolate 上限，不再安排远程 OOM 测试；本地算法参考向量和编译检查保留。
 - 每算法 1 次冷请求 + 并发 1/2/5/10 各 30 轮，541 次请求；每个响应都必须经过 HTTP 状态和正文断言。
 - Analytics 精确匹配 Preview Worker 名称，要求唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1、CPU P95/max CPU/isolate memory P999。isolate memory 统计包括 Wasm allocations。
@@ -145,5 +158,5 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 - `DevEnv.teardown()` 会调用各 runtime 的 teardown，见 [DevEnv.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/DevEnv.ts#L236-L250)。
 - `createPreviewSession()` 会向 `/accounts/{accountId}/workers/scripts/{name}/subdomain/edge-preview` 发起 Preview session 初始化请求，见 [create-worker-preview.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/dev/create-worker-preview.ts#L202-L267)。当前检查到的 SDK 客户端代码没有提供足以证明服务端 Preview session 删除/保留时限的证据。
 
-**结论边界：** 工作流杀掉 Wrangler 进程并验证本地进程退出，只能证明 Runner 端会话/代理停止；不能单凭此项声称 Cloudflare 端 Preview session 已删除，也不能反过来断言它会永久残留。每次真实 Remote Dev 运行终态后，必须在 Cloudflare Dashboard → Workers & Pages 对照本次唯一名称 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-argon2id` 与 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-pbkdf2-webcrypto` 做一次存在性核查。若列表中确实出现这两个精确命名的临时 Worker，只删除本次 Run 的对应项并记录结果；不得用模糊匹配删除其他 Worker。若列表中未显示，记录“Dashboard 未发现对应命名资源”，不要将其包装为平台删除 API 的直接证据。
+**结论边界：** 工作流杀掉 Wrangler 进程并验证本地进程退出，只能证明 Runner 端会话/代理停止；不能单凭此项声称 Cloudflare 端 Preview session 已删除，也不能反过来断言它会永久残留。每次真实 Remote Dev 运行终态后，必须在 Cloudflare Dashboard → Workers & Pages 对照本次唯一名称 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-pbkdf2-webcrypto` 做一次存在性核查。若列表中确实出现该精确命名的临时 Worker，只删除本次 Run 的对应项并记录结果；不得用模糊匹配删除其他 Worker。若列表中未显示，记录“Dashboard 未发现对应命名资源”，不要将其包装为平台删除 API 的直接证据。
 

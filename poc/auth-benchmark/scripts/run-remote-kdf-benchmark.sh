@@ -6,7 +6,7 @@ set -euo pipefail
 report="$RUNNER_TEMP/auth-benchmark-report.txt"; : > "$report"
 total_requests=0
 total_failures=0
-printf '%s\n' 'remote_algorithms=argon2id,pbkdf2-webcrypto' 'cold_samples_per_algorithm=1' 'warm_waves_per_concurrency=30' 'scrypt_remote_test=skipped_128MiB_theoretical_memory_baseline' >> "$report"
+printf '%s\n' 'remote_algorithm=pbkdf2-webcrypto' 'cold_samples=1' 'warm_waves_per_concurrency=30' >> "$report"
 launcher_pid=""; session_pid=""; current_log=""; current_algorithm=""; status_file=""
 sanitize_log() {
   [[ -f "$current_log" ]] || return 0
@@ -34,7 +34,7 @@ finish() {
   exit "$rc"
 }
 trap finish EXIT
-for algorithm in argon2id pbkdf2-webcrypto; do
+for algorithm in pbkdf2-webcrypto; do
   current_algorithm="$algorithm"
   name="teamwork-auth-benchmark-$BENCHMARK_RUN_ID-$BENCHMARK_RUN_ATTEMPT-$algorithm"
   cp "$RUNNER_TEMP/auth-benchmark-wrangler.base.toml" wrangler.toml
@@ -61,8 +61,8 @@ for algorithm in argon2id pbkdf2-webcrypto; do
       break
     fi
     if [[ -n "$http" && "$http" != 000 ]]; then
-      response_excerpt="$(head -c 240 "$response" | tr '\\r\\n' ' ' | tr -cd '[:print:]')"
-      printf 'algorithm=%s cold_request=failed http=%s response_excerpt=%s\\n' "$algorithm" "$http" "$response_excerpt" | tee -a "$report" >&2
+      response_excerpt="$(head -c 240 "$response" | tr '\r\n' ' ' | tr -cd '[:print:]')"
+      printf 'algorithm=%s cold_request=failed http=%s response_excerpt=%s\n' "$algorithm" "$http" "$response_excerpt" | tee -a "$report" >&2
       echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2
       exit 1
     fi
@@ -120,12 +120,12 @@ for algorithm in argon2id pbkdf2-webcrypto; do
   stop_remote; sanitize_log
   echo "algorithm=$algorithm requests=$algorithm_requests failures=$algorithm_failures remote_session_stopped=true" | tee -a "$report"
 done
-printf '%s\n' "expected_requests_per_algorithm=541" "expected_total_requests=1082" "actual_total_requests=$total_requests" "failed_requests=$total_failures" >> "$report"
-if [[ "$total_requests" -ne 1082 ]]; then
-  echo "KDF benchmark sample count mismatch: expected 1082, got $total_requests." >&2
+printf '%s\n' "expected_requests_per_algorithm=541" "expected_total_requests=541" "actual_total_requests=$total_requests" "failed_requests=$total_failures" >> "$report"
+if [[ "$total_requests" -ne 541 ]]; then
+  echo "KDF benchmark sample count mismatch: expected 541, got $total_requests." >&2
   exit 1
 fi
 if [[ "$total_failures" -ne 0 ]]; then
-  echo "KDF 合成请求出现 $total_failures 个失败；已完成两算法剩余采样并收集平台 Analytics，整体仍按 fail closed 判定。" >&2
+  echo "PBKDF2 合成请求出现 $total_failures 个失败；已完成本轮采样并收集平台 Analytics，整体仍按 fail closed 判定。" >&2
   exit 1
 fi

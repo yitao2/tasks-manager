@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# 独立本地 stub harness：不连接 Cloudflare，验证 1,082 请求矩阵和失败进程清理。
+# 独立本地 stub harness：不连接 Cloudflare，验证 541 请求矩阵和失败进程清理。
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 work="$tmp/work"; temp="$tmp/temp"; bin="$tmp/bin"; mkdir -p "$work/scripts" "$temp" "$bin"
@@ -36,10 +36,10 @@ chmod +x "$bin/npx" "$bin/curl"
 (
  cd "$work"; PATH="$bin:$PATH" RUNNER_TEMP="$temp" BENCHMARK_RUN_ID=4242 BENCHMARK_RUN_ATTEMPT=1 NPX_PID_TRACE="$tmp/pids" TRACE="$tmp/trace" bash scripts/run-remote-kdf-benchmark.sh
 )
-test "$(wc -l < "$tmp/trace")" -eq 1082
+test "$(wc -l < "$tmp/trace")" -eq 541
 for f in "$temp"/wrangler-*.status; do grep -q session_stopped=true "$f"; done
 while read -r pid; do kill -0 "$pid" 2>/dev/null && exit 1 || true; done < "$tmp/pids"
-echo "Remote KDF 1,082-request success harness passed."
+echo "Remote KDF 541-request success harness passed."
 
 # Failure injection: HTTP 503 must fail closed and clean the session.
 run_failure() {
@@ -55,7 +55,8 @@ run_failure() {
 }
 failure_dir="$(run_failure http503 FAKE_HTTP=503)"
 grep -q '冷请求状态码或响应体不正确' "$tmp/http503-output"
-grep -q session_stopped=true "$failure_dir/wrangler-argon2id.status"
+grep -q 'cold_request=failed http=503 response_excerpt=bad' "$tmp/http503-output"
+grep -q session_stopped=true "$failure_dir/wrangler-pbkdf2-webcrypto.status"
 while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "HTTP 503 leaked process"; exit 1; } || true; done < "$tmp/http503-pids"
 
 # Warm-wave HTTP 503 must be recorded without truncating the other concurrency tiers or algorithm.
@@ -67,10 +68,9 @@ set +e
  bash scripts/run-remote-kdf-benchmark.sh) > "$tmp/warm-output" 2>&1
 warm_rc=$?; set -e
 test "$warm_rc" -ne 0
-test "$(wc -l < "$tmp/warm-trace")" -eq 1082
-grep -q 'actual_total_requests=1082' "$warm_failure_dir/auth-benchmark-report.txt"
-grep -q 'failed_requests=1080' "$warm_failure_dir/auth-benchmark-report.txt"
-grep -q 'algorithm=argon2id requests=541 failures=540 remote_session_stopped=true' "$warm_failure_dir/auth-benchmark-report.txt"
+test "$(wc -l < "$tmp/warm-trace")" -eq 541
+grep -q 'actual_total_requests=541' "$warm_failure_dir/auth-benchmark-report.txt"
+grep -q 'failed_requests=540' "$warm_failure_dir/auth-benchmark-report.txt"
 grep -q 'algorithm=pbkdf2-webcrypto requests=541 failures=540 remote_session_stopped=true' "$warm_failure_dir/auth-benchmark-report.txt"
 for f in "$warm_failure_dir"/wrangler-*.status; do grep -q session_stopped=true "$f"; done
 while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "warm HTTP 503 leaked process"; exit 1; } || true; done < "$tmp/warm-pids"
@@ -80,7 +80,7 @@ crash_dir="$(run_failure crash FAKE_EXIT=yes CLOUDFLARE_API_TOKEN=test-secret CL
 grep -q 'exit_code=37' "$tmp/crash-output"
 grep -q '\[REDACTED\]' "$tmp/crash-output"
 ! grep -q 'test-secret\|account-secret\|temporary.workers.dev' "$tmp/crash-output"
-grep -q 'startup_exit_code=37' "$crash_dir/wrangler-argon2id.status"
+grep -q 'startup_exit_code=37' "$crash_dir/wrangler-pbkdf2-webcrypto.status"
 while read -r pid; do
   for _ in $(seq 1 20); do
     state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
@@ -100,7 +100,7 @@ set +e
  REMOTE_READY_ATTEMPTS=2 REMOTE_READY_INTERVAL_SECONDS=0.1 bash scripts/run-remote-kdf-benchmark.sh) > "$tmp/timeout-output" 2>&1
 timeout_rc=$?; set -e
 test "$timeout_rc" -ne 0
-grep -q 'startup=timeout' "$timeout_dir/wrangler-argon2id.status"
-grep -q session_stopped=true "$timeout_dir/wrangler-argon2id.status"
+grep -q 'startup=timeout' "$timeout_dir/wrangler-pbkdf2-webcrypto.status"
+grep -q session_stopped=true "$timeout_dir/wrangler-pbkdf2-webcrypto.status"
 while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "timeout leaked process"; exit 1; } || true; done < "$tmp/timeout-pids"
 echo "Remote KDF failure harness passed: HTTP 503, Wrangler exit 37, timeout, redaction and process cleanup."

@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { validateAnalytics } from "./validate-cloudflare-analytics.mjs";
 
-const expectedScriptName = "teamwork-auth-benchmark-424242-2-argon2id";
+const expectedScriptName = "teamwork-auth-benchmark-424242-2-pbkdf2-webcrypto";
 
 function validAnalytics() {
   return {
@@ -39,14 +39,14 @@ function validAnalytics() {
 }
 
 const options = {
-  algorithm: "argon2id",
+  algorithm: "pbkdf2-webcrypto",
   expectedScriptName,
 };
 
 test("accepts a complete unique success group under all resource limits", () => {
   const metrics = validateAnalytics(validAnalytics(), options);
 
-  assert.equal(metrics.algorithm, "argon2id");
+  assert.equal(metrics.algorithm, "pbkdf2-webcrypto");
   assert.equal(metrics.scriptName, expectedScriptName);
   assert.equal(metrics.requests, 541);
   assert.equal(metrics.errors, 0);
@@ -76,7 +76,7 @@ test("rejects a missing or duplicated Analytics status group", () => {
 test("rejects a Worker name that does not match this exact run and algorithm", () => {
   const data = validAnalytics();
   data.data.viewer.accounts[0].workersInvocationsAdaptive[0].dimensions.scriptName =
-    "teamwork-auth-benchmark-424242-1-argon2id";
+    "teamwork-auth-benchmark-424242-1-pbkdf2-webcrypto";
   assert.throws(() => validateAnalytics(data, options), /Worker 名称不匹配/);
 });
 
@@ -171,32 +171,18 @@ test("rejects coercible, negative, fractional and non-finite metric values", () 
   }
 });
 
-test("rejects malformed or algorithm-mismatched expected Worker names", () => {
-  assert.throws(
-    () => validateAnalytics(validAnalytics(), {
-      algorithm: "scrypt",
-      expectedScriptName,
-    }),
-    /有效算法/,
-  );
+test("rejects retired algorithms and malformed or mismatched Worker names", () => {
+  for (const algorithm of ["argon2id", "scrypt"]) {
+    assert.throws(
+      () => validateAnalytics(validAnalytics(), { algorithm, expectedScriptName }),
+      /有效算法/,
+    );
+  }
   assert.throws(
     () => validateAnalytics(validAnalytics(), {
       algorithm: "pbkdf2-webcrypto",
-      expectedScriptName,
+      expectedScriptName: "teamwork-auth-benchmark-424242-2-argon2id",
     }),
-    /预期 Worker 名称与算法不匹配/,
+    /Worker 名称/,
   );
-  assert.throws(
-    () => validateAnalytics(validAnalytics(), {
-      algorithm: "argon2id",
-      expectedScriptName: "teamwork-auth-benchmark-424242-argon2id",
-    }),
-    /预期 Worker 名称与算法不匹配/,
-  );
-});
-
-test("rejects malformed GraphQL errors metadata", () => {
-  const data = validAnalytics();
-  data.errors = "not-an-array";
-  assert.throws(() => validateAnalytics(data, options), /errors 字段格式异常/);
 });

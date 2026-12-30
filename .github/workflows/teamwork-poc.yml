@@ -21,7 +21,7 @@ on:
         type: boolean
         default: false
       confirm_remote_test:
-        description: "明确确认：运行一次认证 KDF Cloudflare Remote Dev 合成数据测试"
+        description: "明确确认：运行一次 PBKDF2 Cloudflare Remote Dev 合成数据测试"
         required: true
         type: boolean
         default: false
@@ -726,7 +726,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/preflight-cloudflare-analytics.mjs
 
-      - name: Run one-time remote development benchmark
+      - name: Run one-time PBKDF2 remote development benchmark
         id: remote_benchmark
         working-directory: poc/auth-benchmark
         shell: bash
@@ -745,7 +745,7 @@ jobs:
           start=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)
           end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-          for algorithm in argon2id pbkdf2-webcrypto; do
+          for algorithm in pbkdf2-webcrypto; do
             script_name="teamwork-auth-benchmark-${BENCHMARK_RUN_ID}-${BENCHMARK_RUN_ATTEMPT}-${algorithm}"
             analytics="$RUNNER_TEMP/cloudflare-analytics-${algorithm}.json"
             found=false
