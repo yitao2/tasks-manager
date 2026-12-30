@@ -103,8 +103,20 @@ npx --yes npm@12.1.0 run build
 - Worker 的 `package.json` 不把 Playwright 作为正式运行时依赖；CI 在执行浏览器 smoke 前临时安装 Playwright 1.66.0。因此本地人工入口也要执行上面的 `npm install --no-save --package-lock=false`。
 - 脚本默认使用 Playwright 管理的 Chromium。Windows 已安装的 Chrome 不会被自动调用；不需要额外配置 Windows Chrome，也不要把真实浏览器 Profile 或 Cookie 复制给测试环境。
 
-## 6. 启动 M5 阶段 A
+## 6. 启动 / 继续 M5 阶段 A
 
+**已启动过的 10 个角色窗口不要重复启动。** 如果先前执行 `M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh` 后，10 个 Chromium 角色窗口和 Wrangler 本地服务仍然打开，直接在现有窗口中继续人工用例，不要再次运行启动命令；重复启动会创建另一套临时 D1/Session，导致测试上下文混淆。只有浏览器窗口和对应 Wrangler 进程均已关闭、原临时环境已经清理后，才重新启动。
+
+现有环境继续使用时，先在另一个 WSL2 终端同步仓库文档/计划并确认本机代码版本，不要关闭原来的浏览器窗口：
+```bash
+cd ~/code/tasks-manager
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git rev-parse HEAD
+```
+
+如 10 个窗口已经关闭且原运行已清理，再从 Worker crate 启动新的一轮：
 ```bash
 cd ~/code/tasks-manager/crates/task-worker
 M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh
