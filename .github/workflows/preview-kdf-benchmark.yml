@@ -4,7 +4,7 @@ name: TeamWork - PBKDF2 Worker Preview Benchmark
   workflow_dispatch:
     inputs:
       confirm_preview_test:
-        description: "明确授权：创建一个受 Bearer 保护的临时 Worker Preview，运行 541 次合成 PBKDF2 请求并在结束后删除"
+        description: "明确授权：创建临时公开 workers.dev Preview，运行 541 次合成 PBKDF2 请求；已知 Cloudflare 删除后部分 Preview URL 可能残留，本流程使用 1 小时硬过期、撤销 Secret、删除 Preview/Worker 并验证 URL"
         required: true
         type: boolean
         default: false
