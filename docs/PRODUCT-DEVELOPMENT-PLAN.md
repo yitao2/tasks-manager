@@ -62,7 +62,7 @@
 - A：Worker #861 Step 40 通过 active/pending 凭据查找与 disabled/archived/unknown 统一空结果 SQL 测试；Core #650 的 LoginService 测试覆盖 dummy verification、统一 `AuthenticationFailed` 和 no-Session。生产 KDF 的真实计算成本等价和真实登录成功路径仍未验收。
 - B：Worker #861 Step 36–45、49–51 全部通过，覆盖 Team/Project 归档恢复与原子回滚、账号逐级创建/Bootstrap/限流/资料审计/密码审计/生命周期 RBAC/禁用权限/账号归档、经理与管理员详情权限重验、归档 Project 目录 Scope 隔离。未发现需要重开 BLK-035/037 冻结决策的证据。
 - C：生产 Scope metrics `visible_tasks AS MATERIALIZED` 优化已取得本地双层证据。Core Run `52433770620`（SHA `39c61d4ecf7ddcbaa88f108ecefbcf4d38ea737c`）16/16 success，Artifact `18107268004` 的 12 组结果全部一致，active-task index scan 从 8 次降为 1 次，SQLite P95 相对 inline 降低 9.1%–50.4%。Worker #861 Step 32 的本地 Wrangler/D1 个人/Team/Project 统计浏览器 smoke、D1 analytics metadata 与 20/50/100 用户 mixed-load smoke 通过；Step 46 上海日期/Scope 查询回归、Step 52/53 fresh migrations 和 ledger 通过。以上不是远程 D1 容量结论。
-- D：Ubuntu 26.04.1 / WSL2 / WSLg、Rust 1.98.1、Node 24.15.0、npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验，`npm run build` 成功。用户最后报告的本地 HEAD 为 `39c61d4`；Worker 自动化验收基线为 `c7933559`；之后 main 另有验收台账文档提交。启动人工验收前须 `git pull --ff-only origin main`，以当时最新 `origin/main` 为准。10 个 headed Chromium 身份窗口启动尚未确认；22 项本地/隔离人工旅程仍全部待执行。
+- D：Ubuntu 26.04.1 / WSL2 / WSLg、Rust 1.98.1、Node 24.15.0、npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 已核验，`npm run build` 成功。用户最后报告的本地 HEAD 为 `39c61d4`；Worker 自动化验收基线为 `c7933559`；之后 main 另有验收台账文档提交。启动人工验收前须 `git pull --ff-only origin main`，以当时最新 `origin/main` 为准。10 个 headed Chromium 身份窗口启动尚未确认；22 项本地/隔离人工旅程仍全部待执行。
 
 > 自动化基线：Core Run `52433770620` 在 `39c61d4` 上 16/16 success；Worker Run `52435187208`（#861）在 `c7933559` 上 56 个实际步骤 success、0 failure。`c7933559` 相对 Core 验收 SHA 只增加 Worker smoke 测试与验收文档，没有更改 Core/Rust/统计 SQL 产品实现；唯一 skipped 为缓存命中的 cargo-audit 安装步骤，正式依赖审计步骤实际通过。
 > `WorkerKdfGate` 继续 fail closed。Remote KDF、远程 D1、生产 DR、正式部署/访问入口、真实员工试用和真实匿名样本复算仍是独立授权门禁。
@@ -302,7 +302,7 @@
 - **下一步验收：** 本次文档同步同时更新 Product Worker trigger marker，令 Product Worker 在新 main SHA 上重跑完整文档、Rust/Wasm、Analytics validator、Bash stub、D1/Chromium 等检查。新旧 run 只按各自 `head_sha` 归档。
 - **远程门禁：** Run #126 之前后都未完成任何 Cloudflare KDF 远程性能测量；本次提交没有触发 Remote Dev。最终主线本地 CI 全绿后，仍须对准确最新 SHA 取得新的单次授权。`WorkerKdfGate` 保持 fail closed。
 
-- **KDF Remote Dev 资源收尾边界：** Wrangler 4.142.0 源码可确认本地 teardown 会关闭 runtime / tail / proxy，但没有在对应 teardown 方法中显式调用 Preview 删除 API；远程 Run 结束后需按精确 Run ID 在 Workers & Pages 核查临时命名资源。详见 KDF Runbook。不能仅凭本地 PID 退出宣称云端资源已删除。
+- **KDF Remote Dev 资源收尾边界：** Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 源码可确认本地 teardown 会关闭 runtime / tail / proxy，但没有在对应 teardown 方法中显式调用 Preview 删除 API；远程 Run 结束后需按精确 Run ID 在 Workers & Pages 核查临时命名资源。详见 KDF Runbook。不能仅凭本地 PID 退出宣称云端资源已删除。
 
 ## 2026-12-28 KDF 远程基准与并行 CI 最新状态（KDF 代码验收 SHA 5319d86e9461）
 
@@ -1681,7 +1681,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 ## 2026-12-24 M4 正式 Worker npm 供应链门禁
 
 - 正式 Worker npm 依赖从无 lockfile + `npm install --no-audit` 改为 Node 24.15.0 / npm 12.1.0、首次生成 lockfile artifact、`npm ci` 和 `npm audit --audit-level=high`。
-- 将认证 POC 已验证的 Wrangler 4.142.0 传递依赖 overrides（sharp 0.35.5、undici 7.30.4、ws 8.23.0）同步到正式 Worker package.json。
+- 将认证 POC 已验证的 Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 传递依赖 overrides（sharp 0.35.5、undici 7.30.4、ws 8.23.0）同步到正式 Worker package.json。
 - 首次 CI 生成的 `worker-package-lockfile` artifact 需在审计通过后进入仓库；在锁文件提交前，不宣称安装已完全可复现。
 
 
