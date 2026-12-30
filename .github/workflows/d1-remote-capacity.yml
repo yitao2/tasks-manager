@@ -116,7 +116,7 @@ jobs:
           name: remote-d1-capacity-report
           path: |
             ${{ runner.temp }}/d1-capacity-report.json
-${{ runner.temp }}/d1-provisioning-report.json
+            ${{ runner.temp }}/d1-provisioning-report.json
             ${{ runner.temp }}/d1-quota-preflight-report.json
             crates/task-worker/wrangler.capacity-benchmark.jsonc
           if-no-files-found: ignore
