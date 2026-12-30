@@ -23,7 +23,7 @@ query PreviewKdfMetrics(
           datetime_leq: $end
         }
       ) {
-        dimensions { datetime scriptName previewSlug status }
+        dimensions { scriptName previewSlug status }
         avg { sampleInterval }
         sum { requests errors }
         quantiles {
