@@ -6,6 +6,8 @@
 - 单次容量 SQL 测试预算降为 2,500,000 rows；额外预留 500,000 rows 覆盖最近 5 分钟 Analytics 延迟及其他并发活动、250,000 rows 覆盖临时库 provision/migration，预估总占用上限 3.5M，至少留 1.5M 账户余量。
 - Workflow 同组并发串行；20/50/100 档仍按实际 rows_read + 下一档保守预留准入，无法容纳的档位安全跳过。若账户有其他远程 D1 活动，不得与本轮测试并发。
 - 该设计显著降低风险，但 Cloudflare 额度是账户级共享资源，外部并发用量和 Analytics 延迟无法由本仓库完全锁定；不作“绝对零风险”承诺。若预检异常，宁可不测，也不冒险消耗额度。
+- 实现已提交 main：预算模块 `fdb879d`、远程预检脚本 `a17fe97`、预算单测 `bb08c42`、Workflow 调整 `0796e67`；Workflow artifact 路径缩进修复 `1f710b1`。Product Worker #873（SHA `bb08c42`）仍在运行，Rust build/Clippy 已通过，D1 budget test 尚待执行，未提前宣称测试通过。
+- 中间提交曾触发 D1 Workflow #11–#14；均未创建 Job（jobs 列表为空），没有执行 Cloudflare D1 API 操作。原因是当时 workflow artifact 路径缩进错误，已在 `1f710b1` 修复；当前 D1 workflow 状态为 active。
 
 ## 2026-12-30 交付策略变更：取消 M5 人工前置门禁
 
