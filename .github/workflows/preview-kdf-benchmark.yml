@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   preview-kdf-benchmark:
-    if: ${{ inputs.confirm_preview_test }}
+    if: ${{ inputs.confirm_preview_test && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
