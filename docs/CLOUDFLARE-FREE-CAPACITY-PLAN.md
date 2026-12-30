@@ -1,4 +1,9 @@
 
+## 2026-12-31 00:05 UTC 单次 D1 容量复测安排
+
+- D1 Free 日读取额度于 00:00 UTC 重置。GitHub Actions 在 2026-12-31 00:05 UTC（东京 09:05）配置单次日期限定 schedule；仅当天 run_started_at 放行，其他日期 schedule 自动跳过。
+- 首步再次检查 quota reset；使用修复后的 800 tasks / 每用户每档一条 SQL / 20、50、100 混合查询 / 4.2M rows 总读取保护。临时容量库 Run/Attempt 隔离并自动清理；生产库只检查 migrations ledger。
+
 ## 2026-12-30 统计 SQL 物化优化本地证据
 
 - Product Core [#52676502311](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) SHA `f72272cb` 通过，Artifact `18209873399`。与优化前 Artifact `18107268004` 对比：Small/Target/Stress/History 的 personal/Team/Project 指标 P95 分别改善 43.7%–66.9%；最大改善为 History Project 66.9%。

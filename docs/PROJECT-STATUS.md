@@ -122,3 +122,9 @@
 - 本地 Core #654 / Worker #863 已覆盖当前产品运行时代码；main 后续差异主要为状态文档，不重复全量产品测试。
 - M5 10 角色窗口只完成启动和页面初看，22 项人工旅程仍未逐项留证；真实员工试用建议与第一版部署后的需求方试用区分记录。
 - 正式 D1 schema 已建立但 Worker 未部署；`workers_dev=false`、`preview_urls=false` 继续保持。生产登录 Secret `AUTH_RATE_LIMIT_HMAC_KEY` 仍待正式部署窗口生成/配置。
+
+## D1 容量复测已安排
+
+- 当前 D1 日读取额度已超 5M，2026-12-30 00:00 UTC 前停止远程查询。
+- 已配置日期限定 GitHub Actions schedule：2026-12-31 00:05 UTC（东京时间 09:05）启动本轮已授权的容量复测；只在 2026-12-31 事件放行。工作流第一步仍检查 quota reset 已发生，D1 harness 保护阈值 4.2M rows。
+- 此 commit 本身不会触发远程 D1；常规 push 也不会触发。容量库仍为一次性隔离合成数据，生产库仅核查 Migration Ledger。

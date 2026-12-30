@@ -7,6 +7,9 @@ on:
     paths:
       - "docs/D1-REMOTE-CAPACITY-ONE-TIME-AUTHORIZATION-2026-12-31.md"
   workflow_dispatch:
+  schedule:
+    # 额度重置后 5 分钟执行，仅 2026-12-31 由 Job 日期条件放行。
+    - cron: "5 0 31 12 *"
 
 permissions:
   contents: read
@@ -20,7 +23,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-       contains(github.event.head_commit.message, '[remote-d1-once]'))
+       contains(github.event.head_commit.message, '[remote-d1-once]')) ||
+      (github.event_name == 'schedule' && startsWith(github.run_started_at, '2026-12-31'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

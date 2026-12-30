@@ -1,3 +1,8 @@
+
+## 2026-12-30 D1 容量复测单次 schedule
+
+- 用户已授权当前一次远程 D1 容量复测。GitHub Actions 仅在 2026-12-31 00:05 UTC 的 schedule、且 `github.run_started_at` 日期精确为 2026-12-31 时允许 Job 启动；其首步再次强制检查 00:00 UTC 配额重置。
+- 本次 commit 不会执行远程 D1，普通 push 也不会触发；20/50/100 并发每虚拟用户只发一条 query，总读取上限 4.2M rows。此授权不包括生产 Worker 部署、公网入口或 DR。
 ## 2026-12-30 Remote KDF #129 实测结果待收口
 
 - Run [#52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`。前置 build-and-test 全部成功；Remote Auth Job 的 Token/授权/隔离配置校验、Analytics GraphQL schema/read preflight、isolated Worker build 均成功。
