@@ -1,6 +1,6 @@
 ## 2026-12-30 晚间执行纠偏（当前有效增量）
 
-- 当前 main 基线：`e97095cf5e3598756d93b240cdb9e0e48298410a`。Product Worker #870 [Run 52769819313](https://github.com/yitao2/tasks-manager/actions/runs/52769819313) 56 个实际步骤 success、0 failure；Auth Benchmark #315 [Run 52772905807](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) POC success。已通过自动化不重复全量执行。
+- 当前产品代码基线：`e97095cf5e3598756d93b240cdb9e0e48298410a`；后续提交为验收状态与交付文档同步，不改变运行时代码。Product Worker #870 [Run 52769819313](https://github.com/yitao2/tasks-manager/actions/runs/52769819313) 56 个实际步骤 success、0 failure；Auth Benchmark #315 [Run 52772905807](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) POC success。已通过自动化不重复全量执行。
 - 真实 PBKDF2 Preview Benchmark #8 [Run 52774547485](https://github.com/yitao2/tasks-manager/actions/runs/52774547485) 因缺少 GitHub Secret `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` 在 Preview 创建前失败；无真实请求、无 Analytics CPU/内存样本。等待用户配置 Secret；不得将 Harness 成功当成远程验收，也不得复用旧 Remote KDF Token。
 - D1 远程容量 Run #9/#10 的 push Job 按 workflow guard skipped，属于安全触发规则，不是容量脚本失败。按已批准的日期限定 schedule，于 2026-12-31 08:05（北京时间）运行；远程读取保护上限 4.2M rows。
 - D 线环境已由用户在 WSL Ubuntu 26.04.1 准备；Node/Playwright/Chromium/Wrangler 与 Worker build 成功，本地 M5 smoke 已运行并启动角色窗口。22 项本地隔离人工旅程仍逐项待执行；窗口数不能代替人工证据。
