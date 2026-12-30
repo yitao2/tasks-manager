@@ -94,11 +94,22 @@ test -f "$PREVIEW_DELETED"
 echo "Worker Preview partial-create failure cleanup mock passed."
 
 # A secret injection failure must trigger automatic Preview deletion.
-rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_DELETED"
+rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_SECRET_REVOKED" "$PREVIEW_DELETED" "$WORKER_DELETED"
 set +e
 FAKE_SECRET_FAIL=true bash "$script_dir/run-preview-kdf-benchmark.sh" create > "$tmp/fail-output" 2>&1
 rc=$?
 set -e
 test "$rc" -ne 0
 test -f "$PREVIEW_DELETED"
-echo "Worker Preview failure cleanup mock passed."
+test -f "$WORKER_DELETED"
+echo "Worker Preview secret failure cleanup mock passed."
+
+# A failed parent Worker deletion must not be reported as successful cleanup.
+rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_SECRET_REVOKED" "$PREVIEW_DELETED" "$WORKER_DELETED"
+set +e
+FAKE_WORKER_DELETE_FAIL=true PREVIEW_DELETE_VERIFY_ATTEMPTS=1 PREVIEW_DELETE_VERIFY_INTERVAL=0 bash "$script_dir/run-preview-kdf-benchmark.sh" create > "$tmp/delete-fail-output" 2>&1
+delete_rc=$?
+set -e
+test "$delete_rc" -ne 0
+! test -f "$WORKER_DELETED"
+echo "Worker Preview incomplete cleanup is reported as failure."
