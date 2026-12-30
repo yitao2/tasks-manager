@@ -71,6 +71,16 @@ test -f "$PREVIEW_DELETED"
 grep -q 'preview delete' "$PREVIEW_TRACE"
 echo "Worker Preview lifecycle mock passed: fail-closed bootstrap, secret auth, 541 requests and verified cleanup."
 
+# A create command that exits after returning its deployment URL must still be deleted.
+rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_DELETED"
+set +e
+FAKE_CREATE_FAIL=true bash "$script_dir/run-preview-kdf-benchmark.sh" create > "$tmp/create-fail-output" 2>&1
+create_rc=$?
+set -e
+test "$create_rc" -ne 0
+test -f "$PREVIEW_DELETED"
+echo "Worker Preview partial-create failure cleanup mock passed."
+
 # A secret injection failure must trigger automatic Preview deletion.
 rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_DELETED"
 set +e
