@@ -106,6 +106,7 @@ async function provision() {
     appendFileSync(process.env.GITHUB_OUTPUT, [
       "capacity_db_id=" + capacity.uuid,
       "capacity_db_name=" + capacityName,
+      "capacity_created=" + (capacity.createdByThisRun ? "true" : "false"),
       "production_db_name=" + productionName,
     ].join("\n") + "\n");
   }

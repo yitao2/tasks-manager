@@ -1,3 +1,10 @@
+
+## 2026-12-30 KDF / 远程 D1 并行执行更新
+
+- KDF Remote Dev Run #128 Attempt 2（Run ID `52441630275`，SHA `17f9afb`）：新 Token 校验与 Analytics 预检通过；Argon2id 冷请求、并发 1/2 样本成功；并发 5 出现 HTTP 503，执行器提前停止，因此 PBKDF2 与 Analytics 指标未完成。该轮不是授权失败，不能记为 KDF 通过。必须保留 503 为失败证据。
+- KDF 执行器已在 main 提交 `42b603c95fa14bfa151bdff76002f7469243a20a` 修正：warm-wave 503 不再截断剩余矩阵；继续执行两个候选算法的完整 1,082 请求并收集 Analytics，最终仍对任何请求错误 fail closed。Auth Benchmark POC #233（Run `52673592359`）正在验证该修正。
+- 远程 D1 专用工作流与脚本已提交到 main：`a48d74b7033dc5794f240ea9d6ee5e33e8918d37`。目标为新建 `teamwork-production` 并只应用正式 schema migrations；另建 Run/Attempt 唯一的临时容量库，仅注入合成数据、测量 20/50/100 用户并发、rows_read/rows_written/duration/size_after，完成后删除临时容量库。该工作流不部署 Worker、不开放 URL、不导入真实员工数据。
+- 本记录不代表 D1 远程工作流已实际运行；只有出现对应 Actions Run、生产库 migration ledger 和容量报告制品后才关闭远程 D1 门禁。D1 Token Secret 名称为 `CLOUDFLARE_D1_API_TOKEN`，不记录 Token 值。
 # TeamWork 执行阻塞与决策台账
 
 ## 2026-12-29 最新执行增量（Worker #861 完成）

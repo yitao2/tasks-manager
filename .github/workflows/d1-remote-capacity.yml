@@ -32,6 +32,14 @@ jobs:
       - name: Install locked Worker tooling
         working-directory: crates/task-worker
         run: npm ci --no-audit --no-fund
+      - name: Validate D1 benchmark harness and migrations
+        working-directory: crates/task-worker
+        run: |
+          set -euo pipefail
+          node --check scripts/d1-remote-capacity-benchmark.mjs
+          test -s wrangler.jsonc
+          migration_count=$(find migrations -maxdepth 1 -type f -name "*.sql" | wc -l)
+          test "$migration_count" -ge 29
       - name: Validate D1 token and provision databases
         id: provision
         working-directory: crates/task-worker
@@ -63,7 +71,7 @@ jobs:
           set -euo pipefail
           node scripts/d1-remote-capacity-benchmark.mjs seed-and-measure
       - name: Cleanup ephemeral capacity database
-        if: always() && steps.provision.outputs.capacity_db_id != ''
+        if: always() && steps.provision.outputs.capacity_created == 'true' && steps.provision.outputs.capacity_db_id != ''
         working-directory: crates/task-worker
         env:
           CAPACITY_DB_ID: ${{ steps.provision.outputs.capacity_db_id }}

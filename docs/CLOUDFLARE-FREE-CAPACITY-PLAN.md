@@ -264,3 +264,11 @@ D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_writt
 - 据此将 `AS MATERIALIZED` 应用到生产 `scope_task_time_metrics.sql`，并增加 EXPLAIN 单次 active task index scan 回归。此代码改动仍需 Core/Worker 双轨验收。
 - SQLite 官方文档说明 `AS MATERIALIZED` 语法自 SQLite 3.35.0 起支持；Cloudflare 文档说明 D1 基于 SQLite。当前尚无远程 D1 执行计划或 rows_read/duration 证据；Worker 本地 Wrangler/D1 smoke 将验证项目实际运行环境接受该语法，远程 D1 仍需单独授权。
 - 参考：<https://www.sqlite.org/lang_with.html>；<https://developers.cloudflare.com/workers/databases/connecting-to-databases/>。
+
+## 2026-12-30 远程 D1 容量与生产 Schema 工作流
+
+- 已新增独立 GitHub Actions 工作流 `.github/workflows/d1-remote-capacity.yml` 和 `crates/task-worker/scripts/d1-remote-capacity-benchmark.mjs`。
+- 工作流使用独立 GitHub Secret `CLOUDFLARE_D1_API_TOKEN` 与现有 `CLOUDFLARE_ACCOUNT_ID`。它先检查生产数据库是否为空或有 Wrangler migration ledger，再创建/复用 `teamwork-production` 并应用正式 migrations；未知非空 schema 且无 ledger 时 fail closed。
+- 另建 Run/Attempt 唯一的临时 D1 容量库，注入纯合成数据，测量 20/50/100 用户的任务列表、个人统计和 Team 统计 SQL，并采集 D1 REST meta 的 `duration`、`rows_read`、`rows_written`、`size_after` 以及 API 调用耗时。读取量达到 4,000,000 rows 或写入超过 80,000 rows 时停止/失败，低于项目 Free 额度的保护阈值。
+- 仅删除本次运行创建的临时容量库；`teamwork-production` 只初始化 schema，不写合成业务数据。流程不部署 Worker、不开放公网 URL。
+- **证据状态：** 工作流代码已提交，但在出现实际远程 Actions 结果之前，不宣称生产 D1 migrations 或 Cloudflare D1 容量验收已通过。该测试测量 D1 REST query-plane，不等同 Worker HTTP 端到端延迟。
