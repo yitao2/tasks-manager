@@ -1,4 +1,10 @@
 
+## 2026-12-30 生产 D1 绑定与统计读取优化候选
+
+- 正式 Cloudflare D1 `teamwork-production` 已在 Remote D1 Run #52674947238 成功应用 29 项 migrations，正式数据库 UUID 为 `73222b38-7445-4f24-bff1-be63128ec719`。
+- 正式 Worker `wrangler.jsonc` 的 DB binding 已由本地占位 `teamwork-local/00000000...` 对齐到上述生产 D1。该改动只更新部署目标配置，不执行 `wrangler deploy`；`workers_dev=false`、`preview_urls=false` 保持关闭。
+- 首轮远程 D1 容量报告显示 personal/team metrics 每条 SQL 分别读取约 38,586 / 34,593 行（1,000 合成任务数据集）。源码审查发现 `visible_tasks`、`period_events`、`latest_block_events`、`current_blocked` 被多次引用。已对个人/Scope 统计 SQL 的这些重复使用 CTE 增加 `AS MATERIALIZED`，作为降低重复扫描的候选优化；必须通过 Product Core / Worker 输出一致性与容量基准后才能认定有效。
+
 ## 2026-12-30 当前状态文档维护
 
 - 当前进度唯一快速入口：`docs/PROJECT-STATUS.md`。续做先读状态页和最新 Actions，不全量重扫历史计划。

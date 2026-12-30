@@ -1,4 +1,9 @@
 
+## 2026-12-30 生产 D1 binding 与统计查询 CTE
+
+- 生产库 `teamwork-production`（UUID `73222b38-7445-4f24-bff1-be63128ec719`）29 项 migrations 已远程通过；正式 Worker `wrangler.jsonc` 的 DB binding 已指向该库，公网开关仍关闭，没有执行部署。
+- 远程压测显示 personal/team metrics 单次查询分别 rows_read 38,586 / 34,593。已对重复引用的 `visible_tasks`、`period_events`、`latest_block_events`、`current_blocked` CTE 增加 `AS MATERIALIZED`；等待 Core/Worker 一致性和基准 CI，不提前关闭容量优化问题。
+
 ## 2026-12-30 D1 / KDF 并行执行状态
 
 - 远程 D1 Run [`52674947238`](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09`：Cloudflare API Token 校验、生产 D1 只读识别、容量库和生产库 29 项 Migration 均通过；生产库 UUID `73222b38-7445-4f24-bff1-be63128ec719`，migration ledger 存在。临时容量库失败后已成功删除。

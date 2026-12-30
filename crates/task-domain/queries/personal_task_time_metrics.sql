@@ -1,7 +1,7 @@
 -- Personal time-sensitive analytics for the authenticated user's currently visible tasks.
 -- Bind: ?1 actor_id, ?2 Shanghai business date (YYYY-MM-DD),
 -- ?3 window_start_utc_ms, ?4 window_end_exclusive_utc_ms, ?5 now_utc_ms.
-WITH visible_tasks AS (
+WITH visible_tasks AS MATERIALIZED (
     SELECT DISTINCT t.id, t.status, t.due_date, t.original_due_date, t.updated_at
     FROM tasks t
     WHERE t.archived_at IS NULL
@@ -59,7 +59,7 @@ WITH visible_tasks AS (
           )
       )
 ),
-period_events AS (
+period_events AS MATERIALIZED (
     SELECT event.task_id, event.event_type, event.created_at
     FROM task_events event INDEXED BY idx_task_events_analytics_event_range
     JOIN visible_tasks visible ON visible.id = event.task_id
@@ -67,7 +67,7 @@ period_events AS (
       AND event.created_at < ?4
       AND event.event_type IN ('task.created', 'task.completed_first', 'task.completed_again')
 ),
-latest_block_events AS (
+latest_block_events AS MATERIALIZED (
     SELECT event.task_id, event.event_type, event.created_at
     FROM visible_tasks visible
     JOIN task_events event ON event.id = (
@@ -80,7 +80,7 @@ latest_block_events AS (
         LIMIT 1
     )
 ),
-current_blocked AS (
+current_blocked AS MATERIALIZED (
     SELECT
         latest.task_id,
         CAST(?5 AS INTEGER) - latest.created_at AS blocked_age_ms

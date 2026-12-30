@@ -39,8 +39,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "teamwork-local",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_name": "teamwork-production",
+      "database_id": "73222b38-7445-4f24-bff1-be63128ec719",
       "migrations_dir": "migrations"
     }
   ],

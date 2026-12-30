@@ -1,4 +1,10 @@
 
+## 2026-12-30 远程统计 rows_read 观察与 SQL 优化候选
+
+- 首轮 D1 远程容量 Artifact `18208298722`：1,000 tasks / 5,000 task_events 合成数据下，personal metrics 每次 `rows_read=38,586`，team metrics 每次 `rows_read=34,593`；50 并发时 D1 SQL duration P95 分别 23.787ms / 23.376ms。
+- 查询源码中 `period_events` 被多个聚合子查询重复引用，`latest_block_events` / `current_blocked` 也被多个统计列复用。已尝试将这些重复使用 CTE 显式 `AS MATERIALIZED`（个人与 Team/Project Scope SQL），以减少重复扫描；变更待 Core/Worker SQL 输出一致性和本地容量基准验收。
+- 本次远程读超 Workers Free 5M rows/day，下一次远程验证必须等 00:00 UTC 重置后用修正后的单请求/用户模型，限制到 4.2M rows。
+
 ## 2026-12-30 首轮 Cloudflare 远程 D1 实测结果
 
 - Run [`52674947238`](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09`。正式库 `teamwork-production`（UUID `73222b38-7445-4f24-bff1-be63128ec719`）和临时容量库均成功应用正式 29 项 migrations；生产 migration ledger 已存在。临时容量库在压测失败后自动删除。

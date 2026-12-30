@@ -69,3 +69,8 @@
 - 远程 D1 新 harness 改为 800 tasks、每虚拟用户每档只执行一条查询，三类 SQL 均衡分配，每档启动前预留读取预算，保护阈值 4.2M rows。普通 push 不再触发 D1 远程工作流。
 - Auth Benchmark #234 [Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704) 已全绿；新远程 KDF 已按本轮授权通过单次专用 marker push 触发。触发 commit 的 SHA 和实际 Run ID 在触发后追加。
 - Cloudflare Workers Free D1 官方当前额度：5M rows read/day、100k rows written/day；每日 00:00 UTC 重置。官方说明超额后 D1 查询会被拒绝，直到重置；已存储数据不受影响。
+
+## 2026-12-30 生产 D1 binding 与 C 线优化
+
+- 正式生产库 `teamwork-production` UUID `73222b38-7445-4f24-bff1-be63128ec719` 的 29 项 migrations 已通过；`crates/task-worker/wrangler.jsonc` 已将 DB binding 从本地占位 ID 对齐到该生产库。仅准备部署配置，不代表 Worker 已部署；`workers_dev=false` / `preview_urls=false` 仍关闭。
+- 首轮 D1 统计查询每次 rows_read：personal metrics 38,586，team metrics 34,593（1,000 合成任务）。已对重复引用的统计 CTE 加 `AS MATERIALIZED`；下一轮 Core/Worker CI 验证结果一致性，本地容量结果与下一 UTC 窗口远程 D1 复测共同判断是否保留优化。
