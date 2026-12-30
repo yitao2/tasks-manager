@@ -1552,3 +1552,9 @@ Cloudflare 官方文档现已明确：`wrangler dev --remote` 是临时远程开
 - Cloudflare #15945/#73 报告 Preview 删除后部分 alias 仍执行旧 deployment，且不可通过重复 delete 立即撤销。该问题不能通过本地 mock 证明平台已修复。
 - Preview Harness 已加 256-bit Bearer、1-hour hard expiry、secret revoke、Preview delete、parent Worker delete、URL 404/410 验证。若 URL 仍可访问，Job fail；旧代码在 expiry 后 503。
 - 真实 Preview workflow 必须由用户明确手动触发并接受临时公开 URL 与已知删除残留风险；当前不触发。
+
+
+### Preview Token 新旧隔离
+
+- 新 Preview workflow 使用独立 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`，旧 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 不得复用。
+- 用户需撤销 #137 的旧 Token 并删除旧 GitHub Secret；新 Preview Token 仅在明确授权运行前创建。
