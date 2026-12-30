@@ -193,3 +193,19 @@ test("rejects retired algorithms and malformed or mismatched Worker names", () =
     /Worker 名称/,
   );
 });
+
+test("rejects an Analytics row from another Preview slug", () => {
+  assert.throws(
+    () => validateAnalytics(validAnalytics(), {
+      ...options,
+      expectedPreviewSlug: "another-run-preview",
+    }),
+    /Preview slug 与本次运行不匹配/,
+  );
+  assert.doesNotThrow(
+    () => validateAnalytics(validAnalytics(), {
+      ...options,
+      expectedPreviewSlug: "preview-424242-2",
+    }),
+  );
+});
