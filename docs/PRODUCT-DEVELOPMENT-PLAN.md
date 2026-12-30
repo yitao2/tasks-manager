@@ -2126,3 +2126,14 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - #249/#250 因旧重复键 fixture 放错 TOML section 而失败，#251 是中间修复提交的 SyntaxError；均为历史测试夹具问题，最终 #253 已关闭。不能把这些历史 Run 当成 KDF Runtime 回归。
 - 新一轮 60k 远程测量已由用户当前答复再次明确单次授权，授权范围为当前 main marker push 对应的 Remote Dev 合成请求与 Cloudflare Analytics；不包括部署、生产 D1、公网 URL、真实数据、DR 或真实员工 UAT。新 token preflight 不通过则不得启动远程会话。
 - `WorkerKdfGate` 继续 fail closed；60k 低于 OWASP 600k 基线，资源实测通过也仍需独立安全审查/风险批准，才可考虑生产密码存储。
+
+
+## 2026-12-30 Remote KDF #137 终态与下一步授权边界
+
+- Auth Benchmark #254 success；POC #136 build-and-test success，remote-auth-benchmark/deploy-phase0 skipped。
+- POC #137 [Run 52745699870](https://github.com/yitao2/tasks-manager/actions/runs/52745699870)，SHA `489f70bfe2d35a816880807cfc0cf88893216251`：PBKDF2 60k cold + warm 541/541 HTTP 200、0 失败，Remote Dev session stopped=true；Analytics `workersInvocationsAdaptive` 仍为空，CPU P95/max、memory P999、sampleInterval 无样本，整体 fail closed；deploy-phase0 skipped。Artifact 18241150470。
+- Preview Observability 已显式启用仍无指标行。Cloudflare 官方文档当前说明 `wrangler dev --remote` 是临时 Remote Dev 会话，且不提供 deployed Worker identity；Workers Preview Metrics 属于 `wrangler preview` 创建的 Preview deployment。故 Remote Dev 请求成功不能提供这次所需的 Preview Metrics。
+- 后续应准备单独的 `wrangler preview` benchmark harness：本地 mock 覆盖 Preview 创建、唯一 slug/URL、541 请求、Analytics validator、异常退出与 `wrangler preview delete` 清理；不实际创建 Preview。
+- 真实 Preview deployment 可能创建持久化 Preview 资源和临时可访问 URL，不在 #137 Remote Dev 授权范围内。实现及本地验证后，必须取得新的明确单次授权才能运行；不得复用 #137 Token/Secret。
+- #137 使用的新专用 Cloudflare Token 需用户在 Cloudflare Dashboard 撤销，GitHub Actions Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 需删除；保留独立 D1 Token 与 Account ID。连接器无法代为管理 Secrets。
+- `WorkerKdfGate` 继续 fail closed。60k 低于 OWASP 600k 基线，仍未获生产安全批准。
