@@ -12,7 +12,8 @@
     "test:analytics": "node --test scripts/test-validate-cloudflare-analytics.mjs",
     "test:remote-benchmark": "bash scripts/test-remote-kdf-benchmark.sh",
     "test:preview-config": "node --test scripts/test-preview-wrangler-config.mjs",
-    "test:preview-benchmark": "bash scripts/test-preview-kdf-benchmark.sh"
+    "test:preview-benchmark": "bash scripts/test-preview-kdf-benchmark.sh",
+    "test:preview-analytics": "node --test scripts/test-query-preview-analytics.mjs"
   },
   "devDependencies": {
     "wrangler": "4.142.0"
