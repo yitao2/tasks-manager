@@ -106,10 +106,16 @@ echo "Worker Preview secret failure cleanup mock passed."
 
 # A failed parent Worker deletion must not be reported as successful cleanup.
 rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_SECRET_REVOKED" "$PREVIEW_DELETED" "$WORKER_DELETED"
+(
+  cd "$script_dir/.."
+  bash scripts/run-preview-kdf-benchmark.sh create
+)
 set +e
-FAKE_WORKER_DELETE_FAIL=true PREVIEW_DELETE_VERIFY_ATTEMPTS=1 PREVIEW_DELETE_VERIFY_INTERVAL=0 bash "$script_dir/run-preview-kdf-benchmark.sh" create > "$tmp/delete-fail-output" 2>&1
+FAKE_WORKER_DELETE_FAIL=true PREVIEW_DELETE_VERIFY_ATTEMPTS=1 PREVIEW_DELETE_VERIFY_INTERVAL=0 bash "$script_dir/run-preview-kdf-benchmark.sh" cleanup > "$tmp/delete-fail-output" 2>&1
 delete_rc=$?
 set -e
 test "$delete_rc" -ne 0
 ! test -f "$WORKER_DELETED"
+test -f "$PREVIEW_SECRET_REVOKED"
+test -f "$PREVIEW_DELETED"
 echo "Worker Preview incomplete cleanup is reported as failure."
