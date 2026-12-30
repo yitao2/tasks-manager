@@ -1,3 +1,10 @@
+## 2026-12-30 晚间 M5 环境状态更新
+
+- 用户已在 WSL Ubuntu 26.04.1 报告完成 Rust/Cargo 1.98.1、Node 24.15.0/npm 12.1.0、Playwright 1.66.0、Chromium 1259、Wrangler 4.142.0 等环境准备；`npm run build` 成功。
+- 用户已运行 `M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh`；本地 D1 migrations 已执行至 0007，角色浏览器窗口已启动。此状态仅表示人工验收环境已启动，不代表任何 M5 用例通过。
+- 22 项本地/隔离人工用例仍保持逐项待执行；按下表四组连续执行，每项独立留证。3 项真实员工、真实匿名样本双人复算和生产灾备仍是独立授权阻塞。
+- 当前产品 CI [Worker #870](https://github.com/yitao2/tasks-manager/actions/runs/52769819313) 终态 success；本地产品自动化通过不得覆盖人工状态。
+
 # M5 隔离环境人工验收矩阵\n> 当前人工验收进度见 [`docs/PROJECT-STATUS.md`](PROJECT-STATUS.md)。**22 项本地/隔离人工旅程仍须逐项留证**，不能按窗口数量或 CI 结果关闭。当前 Preview Harness 尚未创建真实 Preview；KDF Gate 仍 fail closed。\n
 
 ## 2026-12-30 当前人工验收安排（北京时间）
