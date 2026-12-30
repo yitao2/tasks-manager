@@ -1,4 +1,10 @@
-export const D1_READ_BUDGET_ROWS = 4_200_000;
+// Cloudflare Workers Free: 5,000,000 rows read per account per UTC day.
+export const D1_ACCOUNT_DAILY_READ_LIMIT_ROWS = 5_000_000;
+// Test-only ceiling leaves a large reserve for production and unobserved account activity.
+export const D1_READ_BUDGET_ROWS = 2_500_000;
+export const D1_PREFLIGHT_MAX_OBSERVED_ROWS = 250_000;
+export const D1_UNOBSERVED_READ_RESERVE_ROWS = 500_000;
+export const D1_PROVISIONING_READ_RESERVE_ROWS = 250_000;
 
 /**
  * 按上一轮 Cloudflare D1 真实 rows_read 加约 30% 余量，为每类查询保守预留。
@@ -48,6 +54,32 @@ export function calculateTierReadReservation(tierPlan, reservations = D1_QUERY_R
   }
   if (!Number.isSafeInteger(totalRowsRead)) throw new RangeError("rows_read 预留总量溢出");
   return { totalRowsRead, countsByQuery };
+}
+
+/**
+ * 对账户级日读取额度进行 fail-closed 预检。
+ * @param {{observedRowsRead:number, testBudgetRows?:number, accountLimitRows?:number,
+ * maxObservedRows?:number, unobservedReserveRows?:number, provisioningReserveRows?:number}} input
+ */
+export function assessAccountReadBudget({
+  observedRowsRead,
+  testBudgetRows = D1_READ_BUDGET_ROWS,
+  accountLimitRows = D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
+  maxObservedRows = D1_PREFLIGHT_MAX_OBSERVED_ROWS,
+  unobservedReserveRows = D1_UNOBSERVED_READ_RESERVE_ROWS,
+  provisioningReserveRows = D1_PROVISIONING_READ_RESERVE_ROWS,
+}) {
+  const values = { observedRowsRead, testBudgetRows, accountLimitRows, maxObservedRows, unobservedReserveRows, provisioningReserveRows };
+  for (const [key, value] of Object.entries(values)) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(key + " 必须是非负安全整数");
+  }
+  const projectedRowsRead = observedRowsRead + unobservedReserveRows + provisioningReserveRows + testBudgetRows;
+  return {
+    observedRowsRead, testBudgetRows, accountLimitRows, maxObservedRows,
+    unobservedReserveRows, provisioningReserveRows, projectedRowsRead,
+    remainingRowsRead: Math.max(0, accountLimitRows - projectedRowsRead),
+    allowed: observedRowsRead <= maxObservedRows && projectedRowsRead <= accountLimitRows,
+  };
 }
 
 /**
