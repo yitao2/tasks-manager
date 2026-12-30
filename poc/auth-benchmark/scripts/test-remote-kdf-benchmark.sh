@@ -59,10 +59,10 @@ run_failure() {
   echo "$dir"
 }
 failure_dir="$(run_failure http503 FAKE_HTTP=503)"
-grep -q '冷请求状态码或响应体不正确' "$tmp/http503-output"
-grep -q 'cold_request=failed http=503 response_excerpt=bad' "$tmp/http503-output"
-grep -q session_stopped=true "$failure_dir/wrangler-pbkdf2-webcrypto.status"
-while read -r pid; do kill -0 "$pid" 2>/dev/null && { echo "HTTP 503 leaked process"; exit 1; } || true; done < "$tmp/http503-pids"
+grep -q '冷请求状态码或响应体不正确' "$tmp/http503-output" || { echo "HTTP 503 harness: missing cold-failure message"; cat "$tmp/http503-output"; exit 1; }
+grep -q 'cold_request=failed http=503 response_excerpt=bad' "$tmp/http503-output" || { echo "HTTP 503 harness: missing HTTP/body report"; cat "$tmp/http503-output"; exit 1; }
+grep -q session_stopped=true "$failure_dir/wrangler-pbkdf2-webcrypto.status" || { echo "HTTP 503 harness: session stop status missing"; cat "$failure_dir/wrangler-pbkdf2-webcrypto.status"; exit 1; }
+while read -r pid; do if kill -0 "$pid" 2>/dev/null; then echo "HTTP 503 harness: process remains pid=$pid"; ps -o pid,ppid,pgid,stat,cmd -p "$pid" || true; cat "$failure_dir/wrangler-pbkdf2-webcrypto.status"; exit 1; fi; done < "$tmp/http503-pids"
 echo "Remote KDF harness: HTTP 503 failure cleanup passed."
 
 # Hosted Workers rejects PBKDF2 iteration counts greater than 100,000.

@@ -186,3 +186,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-30 PBKDF2 60k test-parameter change: run full Product Worker validation for the candidate adapter (poc-kdf-tests feature), including format/parser checks, Wasm build, candidate runtime smoke, and full browser/D1/migration regression; keep formal auth gate fail-closed.
 
 2026-12-30 follow-up after repairing PBKDF2 100k-cap diagnostic shell continuations; rerun exact-main Product Worker including poc-kdf-tests runtime smoke and all browser/D1/migration checks.
+
+2026-12-30 rerun Product Worker after adding assertion-specific diagnostics to the 60k PBKDF2 failure harness; preserve candidate-adapter feature checks and full end-to-end local suite.
