@@ -14,8 +14,8 @@ on:
         type: boolean
         default: false
   schedule:
-    # 额度重置后 5 分钟执行，仅 2026-12-31 由 Job 日期条件放行。
-    - cron: "5 0 31 12 *"
+    # 额度重置后 15 分钟执行；预留 5 分钟 Analytics ingestion lag，仅 2026-12-31 放行。
+    - cron: "15 0 31 12 *"
 
 permissions:
   contents: read
@@ -69,6 +69,11 @@ jobs:
           test -s wrangler.jsonc
           migration_count=$(find migrations -maxdepth 1 -type f -name "*.sql" | wc -l)
           test "$migration_count" -ge 29
+      - name: Preflight account-wide D1 daily read quota
+        working-directory: crates/task-worker
+        run: |
+          set -euo pipefail
+          node scripts/d1-remote-capacity-benchmark.mjs quota-preflight
       - name: Validate D1 token and provision databases
         id: provision
         working-directory: crates/task-worker
@@ -111,7 +116,8 @@ jobs:
           name: remote-d1-capacity-report
           path: |
             ${{ runner.temp }}/d1-capacity-report.json
-            ${{ runner.temp }}/d1-provisioning-report.json
+${{ runner.temp }}/d1-provisioning-report.json
+            ${{ runner.temp }}/d1-quota-preflight-report.json
             crates/task-worker/wrangler.capacity-benchmark.jsonc
           if-no-files-found: ignore
           retention-days: 14
