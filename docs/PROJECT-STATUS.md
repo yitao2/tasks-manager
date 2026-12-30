@@ -1,3 +1,12 @@
+## 2026-12-30 D1 Free 额度保护加固（当前有效，覆盖下方旧 4.2M/08:05 快照）
+
+- Cloudflare Workers Free D1 读取额度为账户级 5,000,000 rows/day，超额后该账户 D1 查询会失败直至次日 UTC 00:00 重置。
+- 原 4.2M 单次测试阈值距离 5M 过近，且未纳入账户其他数据库当日用量与 Analytics 延迟；不再沿用。
+- 新流程改为北京时间 08:15（00:15 UTC）执行，先调用 D1 Insights account-wide databases usage API，检查当天 00:00 UTC 至执行前 5 分钟的全账户 rows_read；窗口缺失、API 失败或已观测 rows_read >250,000 时 fail closed。
+- 单次容量 SQL 测试预算降为 2,500,000 rows；额外预留 500,000 rows 覆盖最近 5 分钟 Analytics 延迟及其他并发活动、250,000 rows 覆盖临时库 provision/migration，预估总占用上限 3.5M，至少留 1.5M 账户余量。
+- Workflow 同组并发串行；20/50/100 档仍按实际 rows_read + 下一档保守预留准入，无法容纳的档位安全跳过。若账户有其他远程 D1 活动，不得与本轮测试并发。
+- 该设计显著降低风险，但 Cloudflare 额度是账户级共享资源，外部并发用量和 Analytics 延迟无法由本仓库完全锁定；不作“绝对零风险”承诺。若预检异常，宁可不测，也不冒险消耗额度。
+
 ## 2026-12-30 交付策略变更：取消 M5 人工前置门禁
 
 - **用户明确决定：M5 的 22 项隔离人工验收不再作为交付前置条件，不要求项目方逐项执行；由需求方在交付/试用时直接检查并反馈。** 10 个本地角色窗口不再需要为交付验收保持开启。
@@ -13,7 +22,7 @@
 | Product Worker | [Run #870](https://github.com/yitao2/tasks-manager/actions/runs/52769819313)，SHA `afa326151327bc0e051c4a0be0e792446bb366bf`，终态 success；56 个实际步骤成功、0 failure；cargo-audit 安装步骤因缓存 skipped，审计主体实际通过 | 当前产品自动化基线成功；不因纯文档状态同步重复全量产品 CI。 |
 | Auth Benchmark POC | [Run #315](https://github.com/yitao2/tasks-manager/actions/runs/52772905807)，SHA `e97095cf5e3598756d93b240cdb9e0e48298410a`，终态 success | 本地/隔离 Harness 通过；不能替代真实 Cloudflare Preview 的 CPU/内存测量。 |
 | PBKDF2 Preview | [Run #8](https://github.com/yitao2/tasks-manager/actions/runs/52774547485)，终态 failure；Job 在 `Verify Cloudflare credentials and Preview config` 失败，缺少 Secret `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` | Preview 未创建、541 请求矩阵和 Analytics 均未执行。需用户在 GitHub Actions Secrets 配置该名称的新专用 Token 后，才可重新执行已授权的一次性 Preview 测量；不得复用旧 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。 |
-| D1 远程容量 | [Run #9](https://github.com/yitao2/tasks-manager/actions/runs/52769819400) 与 [Run #10](https://github.com/yitao2/tasks-manager/actions/runs/52771405970) 均由 push 触发且 Job skipped；工作流条件要求专用 marker、显式 workflow_dispatch 确认或 2026-12-31 指定 schedule | 这是安全触发条件正常拦截，不是 D1 harness 失败。保持 2026-12-31 08:05（北京时间）定时复测；读取保护上限 4.2M rows。 |
+| D1 远程容量 | [Run #9](https://github.com/yitao2/tasks-manager/actions/runs/52769819400) 与 [Run #10](https://github.com/yitao2/tasks-manager/actions/runs/52771405970) 均由 push 触发且 Job skipped；工作流条件要求专用 marker、显式 workflow_dispatch 确认或 2026-12-31 指定 schedule | 这是安全触发条件正常拦截，不是 D1 harness 失败。改为 2026-12-31 08:15（北京时间）先做账户级 D1 Insights 预检；单次测试硬预算 2.5M rows，失败即不创建临时库。 |
 | M5 环境 | 用户已报告 WSL Ubuntu 26.04.1、Rust/Cargo 1.98.1、Node 24.15.0/npm 12.1.0、Playwright 1.66.0、Chromium 1259、Wrangler 4.142.0；Worker build 成功，M5 smoke 已应用本地迁移并启动角色浏览器窗口 | 环境准备基本关闭；22 项人工旅程仍需逐项操作和留证。先确认本地仓库同步最新 main，再从已启动的本地会话按矩阵批量执行。 |
 
 ### 当前并行执行队列
@@ -46,7 +55,7 @@
 |---|---|---|---|
 | A — 认证与账号 | 非 KDF 自动化主干通过；PBKDF2 60k 本地验证通过，托管 HTTP 请求成功但资源指标尚未测得 | Product Worker #868、Auth Benchmark #248/#253、Remote KDF #133 请求矩阵 541/541 HTTP 200 | 新一轮单次 Remote Dev 测量已获得授权并由本次 main push 触发；OWASP 600k 安全基线差异仍需独立评审；WorkerKdfGate fail closed |
 | B — 组织与 RBAC | 自动化实现/验收主干已通过 | Product Worker #863 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 22 项隔离人工旅程逐项留证；冻结的 BLK-035/037 不重开 |
-| C — 统计与数据 | 本地验收通过；远程容量复测已定时安排 | Product Core #654 统计 SQL 物化优化通过；生产 D1 29 项 Migration 已成功 | 2026-12-31 08:05（北京时间）隔离 D1 20/50/100 用户复测；获批匿名样本双人复算 |
+| C — 统计与数据 | 本地验收通过；远程容量复测已定时安排 | Product Core #654 统计 SQL 物化优化通过；生产 D1 29 项 Migration 已成功 | 2026-12-31 08:15（北京时间）隔离 D1 容量复测；获批匿名样本双人复算 |
 | D — 需求方验收 | 用户决定 M5 22 项人工验收移出项目方交付门禁 | M5 矩阵保留为需求方试用检查参考；未执行项保持未执行 | 项目方不再逐项执行 M5；交付后收集需求方反馈并分类处理 |
 
 **口径：** CI、自动化浏览器 smoke、一次性浏览器窗口启动，均不能替代 22 项人工 UAT 逐项留证。
@@ -55,7 +64,7 @@
 
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
-| 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:05（北京时间）** 自动启动本次已授权隔离容量复测；上限 4.2M rows |
+| 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:05（北京时间）** 自动启动本次已授权隔离容量复测；上限 2.5M rows 测试硬上限 |
 | PBKDF2 60k Cloudflare 兼容性与性能测试 | #133 请求矩阵通过但资源门禁 fail closed；新一轮授权已提交 | [Run #133](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)：541/541 HTTP 200、Analytics 空数组；本地修复由 [Auth Benchmark #253](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 全绿验证 | 当前 main marker push 触发新一轮 541 请求与 Analytics；如 Token/权限不满足，工作流必须在 Remote Dev 前 fail closed |
 | 历史 Remote KDF #129 | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，旧 SHA `fb9f8901` | 历史失败记录 | Argon2id 并发 10 出现 46/300 HTTP 503；PBKDF2 旧冷请求 500 无响应体 | 仅作为历史证据，不再重跑 Argon2id |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败；本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 不重复全量 CI；仅对受影响代码跑定向回归 |
@@ -83,7 +92,7 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 
 1. **KDF 本地门禁与诊断：** Auth Benchmark #253、#254 均 success；POC #136 build-and-test success，remote/deploy skipped。新授权 POC #137（Run 52745699870，SHA `489f70bfe2d35a816880807cfc0cf88893216251`）已终态：541/541 HTTP 200、0 失败，Remote Dev session stopped；Preview 与 fallback Analytics 仍为空，资源验收 fail closed；deploy skipped。
 2. **并行人工项：** 操作者按 `docs/M5-ISOLATED-UAT-MATRIX.md` 将 22 项本地隔离旅程分组执行；每项单独记录角色、步骤、预期/实际、通过/失败和脱敏证据。10 个窗口已启动不等于 22 项通过。
-3. **定时远程项：** 北京时间 2026-12-31 08:05 自动启动 D1 一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；4.2M rows 硬上限。
+3. **定时远程项：** 北京时间 2026-12-31 08:05 自动启动 D1 一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；2.5M rows 测试硬上限 + 账户级预检。
 4. **KDF 60k 资源指标：** #133、#137 两轮 541/541 HTTP 200 均无 Analytics invocation rows。#137 已启用 Preview Observability 仍为空；不能继续推断是开关遗漏。Remote Dev 临时会话与 Workers Preview Metrics 的关联机制待查；改用 `wrangler preview` 可能创建持久化 Preview deployment，不在已消耗授权范围内，须另行批准。CPU/内存资源门禁仍未通过。
 5. **之后的发布门禁：** 完成生产备份/恢复和 RPO/RTO 准备、部署 Secret 预检、准确 SHA 发布评审；全部必要门禁通过后再部署给需求方试用。
 ## 后续状态维护规则
