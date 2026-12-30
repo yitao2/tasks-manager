@@ -1,3 +1,9 @@
+## 2026-12-30 状态校准
+
+当前版本仍是员工快速开始的验收草稿，尚无可供真实员工使用的生产访问地址或可发放账号。生产 KDF/真实登录尚未通过，WorkerKdfGate 保持 fail closed；请勿将本地隔离浏览器窗口、合成 Session 或测试账号当作正式员工入口。22 项本地隔离 M5 用例仍在人工验收中；真实员工试用必须等待独立发布授权。
+
+---
+
 # TeamWork 员工快速上手手册（验收草稿）
 
 > **当前验收基线：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功。Worker 56 个实际步骤、Core 16 项实际检查均无失败；各只有一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体均执行成功。
