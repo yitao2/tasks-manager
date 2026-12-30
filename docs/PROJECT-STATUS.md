@@ -29,14 +29,14 @@
 
 - **A（认证非 KDF）**：保持已通过的 Session Cookie、账号枚举、禁用/归档、改密事务和 fail-closed 自动化基线；只补 backlog 中尚未有证据的非 KDF 用例，不重跑已关闭项。真实密码成功路径继续受 KDF 门禁阻塞。
 - **B（组织/RBAC）**：自动化主干已通过；将经理/主管/组长/成员、跨 Team/Project 正负向操作并入 M5 的 22 项人工矩阵，不重复跑已通过的 RBAC 自动化。
-- **C（统计/数据）**：本地 SQL/时区/Scope 与输出一致性已通过；整理远程容量预算和结果复核材料，等待 12 月 31 日 08:05 定时运行。真实匿名样本双人复算继续列为授权阻塞。
+- **C（统计/数据）**：本地 SQL/时区/Scope 与输出一致性已通过；整理远程容量预算和结果复核材料，等待 12 月 31 日 08:15 定时运行。真实匿名样本双人复算继续列为授权阻塞。
 - **D（M5）**：将 22 项本地隔离用例按 UI/认证、组织/账号、任务/协作/通知、报表/管理员/运维四组批量执行；每个 ID 单独记状态和证据。3 项真实员工/样本/生产灾备不混入本地验收。
 - **交付文档**：并行检查管理员指南、员工快速开始、部署/回滚、FAQ/事故手册与当前实际能力的一致性；不得把未部署、KDF fail-closed 或未演练的生产 DR 写成已可用。
 
 ### 真实阻塞（需要用户动作）
 
 1. KDF Preview：在 [GitHub Actions Secrets](https://github.com/yitao2/tasks-manager/settings/secrets/actions) 新增 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`。只需配置 Secret，不要在聊天中发送 Token 明文。该 Token 需具备 workflow 所需的 Preview 创建/清理及 Analytics 读取权限。
-2. D1：当前无立即操作要求；等待 12 月 31 日 08:05 北京时间的单次授权 schedule，禁止提前重复运行。
+2. D1：当前无立即操作要求；等待 12 月 31 日 08:15 北京时间的单次授权 schedule，禁止提前重复运行。
 
 # TeamWork 项目当前状态（唯一快速入口）
 
@@ -64,7 +64,7 @@
 
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
-| 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:05（北京时间）** 自动启动本次已授权隔离容量复测；上限 2.5M rows 测试硬上限 |
+| 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:15（北京时间）** 先执行账户级用量预检，通过后才启动隔离容量复测；上限 2.5M rows 测试硬上限 |
 | PBKDF2 60k Cloudflare 兼容性与性能测试 | #133 请求矩阵通过但资源门禁 fail closed；新一轮授权已提交 | [Run #133](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)：541/541 HTTP 200、Analytics 空数组；本地修复由 [Auth Benchmark #253](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 全绿验证 | 当前 main marker push 触发新一轮 541 请求与 Analytics；如 Token/权限不满足，工作流必须在 Remote Dev 前 fail closed |
 | 历史 Remote KDF #129 | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，旧 SHA `fb9f8901` | 历史失败记录 | Argon2id 并发 10 出现 46/300 HTTP 503；PBKDF2 旧冷请求 500 无响应体 | 仅作为历史证据，不再重跑 Argon2id |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败；本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 不重复全量 CI；仅对受影响代码跑定向回归 |
@@ -86,13 +86,13 @@
 
 ## 本轮授权边界
 
-D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFLARE_D1_API_TOKEN`，计划时间为北京时间 2026-12-31 08:05；该授权不包含部署或生产写入。KDF：#133 一次性授权和旧 Token 已消耗，不得重跑/复用；用户在本轮对话中再次明确回复“可以了，继续持续执行”，已授权当前 main marker push 对应的一次 PBKDF2 60k 隔离 Remote Dev 测量。该次仅使用新 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` Secret，workflow preflight 必须验证 Secret、Account ID 和 Analytics 权限；本次远程授权不包含部署、公网开放、真实数据写入、灾备或 UAT。
+D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFLARE_D1_API_TOKEN`，计划时间为北京时间 2026-12-31 08:15；该授权不包含部署或生产写入。KDF：#133 一次性授权和旧 Token 已消耗，不得重跑/复用；用户在本轮对话中再次明确回复“可以了，继续持续执行”，已授权当前 main marker push 对应的一次 PBKDF2 60k 隔离 Remote Dev 测量。该次仅使用新 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` Secret，workflow preflight 必须验证 Secret、Account ID 和 Analytics 权限；本次远程授权不包含部署、公网开放、真实数据写入、灾备或 UAT。
 
 ## 接下来按此顺序执行
 
 1. **KDF 本地门禁与诊断：** Auth Benchmark #253、#254 均 success；POC #136 build-and-test success，remote/deploy skipped。新授权 POC #137（Run 52745699870，SHA `489f70bfe2d35a816880807cfc0cf88893216251`）已终态：541/541 HTTP 200、0 失败，Remote Dev session stopped；Preview 与 fallback Analytics 仍为空，资源验收 fail closed；deploy skipped。
 2. **并行人工项：** 操作者按 `docs/M5-ISOLATED-UAT-MATRIX.md` 将 22 项本地隔离旅程分组执行；每项单独记录角色、步骤、预期/实际、通过/失败和脱敏证据。10 个窗口已启动不等于 22 项通过。
-3. **定时远程项：** 北京时间 2026-12-31 08:05 自动启动 D1 一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；2.5M rows 测试硬上限 + 账户级预检。
+3. **定时远程项：** 北京时间 2026-12-31 08:15 先执行 D1 账户级额度预检，通过后才启动一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；2.5M rows 测试硬上限 + 账户级预检。
 4. **KDF 60k 资源指标：** #133、#137 两轮 541/541 HTTP 200 均无 Analytics invocation rows。#137 已启用 Preview Observability 仍为空；不能继续推断是开关遗漏。Remote Dev 临时会话与 Workers Preview Metrics 的关联机制待查；改用 `wrangler preview` 可能创建持久化 Preview deployment，不在已消耗授权范围内，须另行批准。CPU/内存资源门禁仍未通过。
 5. **之后的发布门禁：** 完成生产备份/恢复和 RPO/RTO 准备、部署 Secret 预检、准确 SHA 发布评审；全部必要门禁通过后再部署给需求方试用。
 ## 后续状态维护规则
