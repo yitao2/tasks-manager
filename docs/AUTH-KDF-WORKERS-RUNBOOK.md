@@ -2,17 +2,17 @@
 
 > **历史快照（2026-12-29）：** Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对代码基线 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 双轨完整通过。B 部分已完成源码级静态审查，未发现需要立即修复的认证授权或 D1 事务缺陷；PBKDF2 候选 Runtime 与异常路径已由 Worker #848 验收，但生产 Worker 仍使用 WorkerKdfGate。
 > **历史本地/隔离自动化证据：** Worker #848 的 56 个实际步骤与 Core #640 的 16 项实际检查均成功；各自只有缓存命中的 cargo-audit 安装步骤 skipped，依赖审计主体均实际通过。
-> **历史外部与人工门禁快照：** Remote KDF #126 在 Remote Dev 启动前失败，无 Cloudflare CPU/内存/并发/Analytics 样本；旧 SHA 授权失效。真实资源测量、算法批准和真实认证成功路径仍未完成。WorkerKdfGate 继续 fail closed。M5 22 项人工 UAT、真实员工、生产 D1/DR、部署/访问入口仍分别管理。
+> **当前外部与人工门禁：** Remote KDF #133 的 60k 请求矩阵 541/541 HTTP 200、0 失败，但 Preview Analytics 精确查询与 fallback 均为空，CPU/内存无有效样本，整体 fail closed；Remote Dev session 已停止，deploy-phase0 skipped。Preview Observability 配置修复已提交 65392723，断言修正 80dc2682；Auth Benchmark #249/#250 本地 CI 待终态。新一轮远程测量须独立新授权和新 Token。WorkerKdfGate 继续 fail closed。M5 22 项人工 UAT、真实员工、生产 D1/DR、部署/访问入口仍分别管理。
 > 对应 POC：poc/auth-benchmark
 
 ## 当前决策（2026-12-30，北京时间）
 
 - 用户已明确放弃 Argon2id；本轮 KDF 测试参数设为 PBKDF2-HMAC-SHA256 / 60,000 iterations / 16-byte random salt / 32-byte output。
-- 60,000 低于 Remote KDF #130 证实的 100,000 次 Web Crypto 上限；但必须重新验证真实 Workers Free 10 ms CPU 限额、内存、并发、失败率和 Analytics。不能从 600k 历史失败推断 60k 结果。
+- Remote KDF #133 实测 PBKDF2 60,000 次：cold 1 次 + warm concurrency 1/2/5/10 各 30 waves，541/541 HTTP 200、0 失败；但 Analytics 没有 Preview 行，CPU P95/max、memory P999 未测量，资源门禁整体失败关闭。
 - OWASP 当前对 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是本轮测试参数，不构成生产密码安全批准。生产准入须有独立安全审查和明确风险接受；WorkerKdfGate 保持 fail closed。
 - Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 与 Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 均终态 success：候选 PBKDF2 Runtime smoke、哈希格式/验证路径、故障 fail-closed、Node/Rust 向量、Wrangler local Web Crypto、完整诊断 Harness 和应用/D1/SSR 全回归均通过。
 - 远程矩阵：冷请求 1 次 + 并发 1/2/5/10 各 30 波，共 541 次请求。每个成功响应必须回显 iterations=60000、output_bytes=32；不匹配即失败。
-- 远程 60k 尚未启动。#130 的一次性 Token/授权已消耗；本地门禁 #248/#868 已全绿，下一步必须为最新 main SHA 配置新的 Cloudflare 专用 Token，并取得本轮单次 Remote Dev 授权。不得复用旧 Token，亦不包含部署、D1、公开入口或生产凭据。
+- #133 远程 60k 请求矩阵已执行且 Remote Dev session 已停止；Analytics 资源门禁失败关闭。#133 的一次性 Token/授权已消耗；不得复用旧 Token。新的托管测量必须为最新 main SHA 配置新的 Cloudflare 专用 Token 并取得新单次授权；亦不包含部署、D1、公开入口或生产凭据。
 
 ---
 
@@ -20,7 +20,7 @@
 
 2026-12-18 的一次性授权范围仅为合成 KDF Remote Dev benchmark，不扩展到 Phase 0 D1 migration、生产 Worker 部署、workers.dev / 自定义域名 / routes 或付费资源。实际运行仍须在 GitHub Actions 选择当前明确提交的 `main` SHA，并保持 `confirm_deploy=false`。
 
-当前 `poc/auth-benchmark/wrangler.toml` 仅允许以下五个根配置项：`name`、`main`、`compatibility_date`、`workers_dev=false`、`preview_urls=false`；没有任何 TOML table 或 D1/KV/R2/DO/Service 等 binding。Workflow 在远程运行前校验配置只含这五项，任何新增配置节或未知项均 fail closed。该检查防止后续有人无意添加远程资源绑定。
+当前 `poc/auth-benchmark/wrangler.toml` 仅允许五个根配置项（name、main、compatibility_date、workers_dev、preview_urls），并额外允许唯一一个非资源 section `[previews.observability]` 且只含 `enabled = true`；不配置 D1/KV/R2/DO/Service 等 binding。Workflow 在远程运行前校验上述白名单；除该 Preview Observability 开关外，任何其他 TOML section、资源 binding、未知根键或额外 observability 子项均 fail closed。该检查防止后续有人无意添加远程资源绑定。
 
 必须理解远程开发的实际边界：
 - `wrangler dev --remote` 会将 Worker 代码上传到 Cloudflare 的临时远程开发环境并在 Cloudflare 基础设施执行；这仍然是远程代码执行，不是本地模拟。
@@ -43,7 +43,7 @@
 
 ## 2. 推荐执行方式
 
-首选 Wrangler Remote Dev，而不是先创建持久化 Worker 部署。Cloudflare 官方文档明确：Remote Dev 会把代码上传到临时 Cloudflare 环境并在 Cloudflare 网络执行；远程模式下所有声明的 bindings 都连接到远程资源。当前配置通过“无 TOML table、仅五个允许根键”的检查，确保没有资源 binding。
+首选 Wrangler Remote Dev，而不是先创建持久化 Worker 部署。Cloudflare 官方文档明确：Remote Dev 会把代码上传到临时 Cloudflare 环境并在 Cloudflare 网络执行；远程模式下所有声明的 bindings 都连接到远程资源。当前配置只开启 Preview Metrics 所需的 observability 总开关，不启用日志持久化、Trace、Tail Worker、Logpush 或外部导出；除该 section 外仍禁止所有 TOML table 与资源 binding。
 
 在明确授权的当前 `main` commit 上，手动运行仓库 Actions：
 1. 打开 **Actions → TeamWork - Rust Worker and D1 POC → Run workflow**。
@@ -282,3 +282,13 @@ Remote KDF 授权不是当前 B 非 KDF 审查的前置条件，也不要求先�
 
 Cloudflare 官方限制文档：[Workers Limits](https://developers.cloudflare.com/workers/platform/limits/)。
 
+
+
+## 2026-12-30 Remote KDF #133 终态与下一轮准备
+
+- 远程请求矩阵：cold 1/1 + warm 540/540，合计 541/541 HTTP 200，0 失败。Artifact 18230759538；Remote Dev session stopped=true。
+- Analytics Preview exact query 和精确 scriptName fallback 都返回空数组。资源门禁必须 fail closed；没有 CPU P95/max、memory P999、sampleInterval 数据，不可写为通过。
+- Cloudflare Preview 官方配置用法为 [previews.observability] enabled = true；GraphQL Preview Metrics 使用 isPreview: 1，维度包含 scriptName、previewSlug、status。官方文档：https://developers.cloudflare.com/workers/previews/configuration/ 与 https://developers.cloudflare.com/workers/previews/test-and-debug/。
+- main 修复提交 653927236587c0886a59da93103340f73ee3506c 仅开放 Preview Observability enabled=true，不开放任何业务 binding 或其他 observability 子项；shared validator 和 CI 前置检查保持严格白名单；Analytics validator 要求 previewSlug 非空。
+- 本次授权已消耗，禁止复用旧 SHA / Token / Secret，也不允许 rerun #133。下一轮须先确认当前 SHA 的本地 CI 全绿，取得全新专用 Cloudflare Token 和新单次授权，再执行 Remote Dev。此次远程 KDF 授权不包含 deploy、D1 生产迁移、公开 URL、真实密码或员工数据。
+- 60k 仍低于 OWASP PBKDF2-HMAC-SHA256 600k 基线，不是生产批准。WorkerKdfGate 始终 fail closed。

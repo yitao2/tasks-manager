@@ -1,13 +1,13 @@
 ## 当前活动决策（2026-12-30，北京时间）
 
 - 用户已明确决定放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 参数改为 60,000 iterations / random 16-byte salt / 32-byte output，不测试 600,000 次。
-- 60,000 次低于 Cloudflare Workers Web Crypto 当前 100,000 次迭代上限，但不代表一定能通过 Workers Free CPU 10 ms 限额。必须用实际托管 Worker 测量 CPU P95/max、memory P999、并发错误率与完整 Analytics 样本。
+- Remote KDF #133 实测 60,000 次在托管 Worker 的 cold + 540 warm 请求矩阵全部成功（541/541 HTTP 200、0 失败），但 Preview Analytics 与 exact-scriptName fallback 返回空数组，CPU P95/max、memory P999 和 sampleInterval 均无有效样本，因此整体 fail closed；不得将请求成功等同资源门禁通过。
 - 安全基线提醒：OWASP 当前 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是其十分之一。本轮 60k 结果只证明兼容性/资源表现，不批准生产密码存储；生产准入需要独立安全审查和明确风险批准。
 - 60k 代码提交 `089d4984`；Product Worker #868 全绿。POC 的 Rust 参考字节数组修复提交 `c037b93d644f1e017df52e62a4e3e0656a4ba993`；Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 终态 success，包含 Node 向量、完整诊断 Harness、Wasm 构建和本地 Wrangler 60k smoke。
 - 原计划矩阵保持：1 次 cold request + 并发 1/2/5/10 各 30 波，总计 541 请求；冷请求失败立即停止 warm matrix，记录响应片段并尝试 Analytics。
 - Analytics 必须匹配唯一 Worker 名称、Run ID/Attempt 和精确时间窗；要求请求数完整、errors=0、sampleInterval=1、CPU P95/max 和 memory P999 均有数据。目标 CPU P95 ≤7,000 μs，max ≤10,000 μs，memory P999 ≤128 MiB。
 - Remote KDF #130 是 600,000 次历史测试：因为运行时上限 100,000 被拒绝，541 矩阵未启动、Analytics 为空。该结果不代表 60,000 次测试失败，也不能当作 60,000 次通过。
-- #130 的一次性 Token/授权不可复用。Auth Benchmark #248 与 Product Worker #868 本地门禁已全绿；下一步如需托管 60k 实测，必须先为最新 main SHA 配置新的专用 Token 并取得本轮单次授权；部署/生产 D1/公开 URL 不在授权内。WorkerKdfGate 继续 fail closed。
+- #133 的一次性 Token/授权已消耗，不得 rerun 或复用；修复 Preview Observability 后，若需再次托管测量，必须为新 main SHA 配置新专用 Token 并重新取得用户单次授权。部署/生产 D1/公开 URL 不在授权内。WorkerKdfGate 继续 fail closed。
 
 ---
 
@@ -159,3 +159,12 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 
 **结论边界：** 工作流杀掉 Wrangler 进程并验证本地进程退出，只能证明 Runner 端会话/代理停止；不能单凭此项声称 Cloudflare 端 Preview session 已删除，也不能反过来断言它会永久残留。每次真实 Remote Dev 运行终态后，必须在 Cloudflare Dashboard → Workers & Pages 对照本次唯一名称 `teamwork-auth-benchmark-<Run ID>-<Run Attempt>-pbkdf2-webcrypto` 做一次存在性核查。若列表中确实出现该精确命名的临时 Worker，只删除本次 Run 的对应项并记录结果；不得用模糊匹配删除其他 Worker。若列表中未显示，记录“Dashboard 未发现对应命名资源”，不要将其包装为平台删除 API 的直接证据。
 
+
+
+## 2026-12-30 Remote KDF #133 终态与诊断修复
+
+- Run [52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，触发 SHA afaeefac757acaf396b9d7cccd08494e8a9f212e。Remote Dev cold request 1/1 与 warm concurrency 1/2/5/10 各 30 waves 合计 541/541 HTTP 200，0 失败；Remote Dev session 已停止。
+- Cloudflare Analytics Preview 查询与 exact-scriptName fallback 均返回空数组。没有 CPU P95/max、memory P999 或 sampleInterval 证据；最终资源门禁 failure，不代表 CPU/内存已超限，也不代表资源达标。
+- 高概率原因是 benchmark Wrangler 未启用 Preview 专属 Observability。Cloudflare 官方文档明确 Preview Observability 在 previews 配置中独立开启，Preview Metrics 通过 workersInvocationsAdaptive + isPreview: 1 查询，并提供 scriptName、previewSlug、status 维度。
+- main 已提交修复 653927236587c0886a59da93103340f73ee3506c：仅允许 [previews.observability] enabled = true；拒绝其他 TOML section、未知键和任何资源 binding；Analytics schema/validator 增加 previewSlug 维度和必需字段校验。测试断言修正提交 80dc2682c860cde13b13c666737092f0f9dd1c5a。
+- Auth Benchmark #249/#250 本地 CI 仍需终态；任何新的远程测量必须新授权、新 Token、新 SHA。WorkerKdfGate 继续 fail closed。

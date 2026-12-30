@@ -1,8 +1,8 @@
 # TeamWork 完整产品开发计划 — 当前 KDF 决策补充
 
-> 2026-12-30（北京时间）用户决定：放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 测试参数改为 60,000 次迭代、随机 16-byte Salt、32-byte 派生值。代码已提交 089d4984abc92fc45dfb550dbb9a63c58d400710，Auth Benchmark #241 正在执行。
+> 2026-12-30（北京时间）用户决定：放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 测试参数改为 60,000 次迭代、随机 16-byte Salt、32-byte 派生值。代码本地检查 #248、Product Worker #868 全绿；Remote KDF #133 实测 541/541 HTTP 200、0 失败，但 Analytics 空数据导致 CPU/内存资源门禁失败关闭。Preview Observability 修复提交 65392723，断言修正提交 80dc2682，本地 CI #249/#250 待终态。
 >
-> Remote KDF #130 证明 600,000 次请求超过 Cloudflare Web Crypto 的 100,000 次上限；60,000 次低于该上限，但必须重新做真实 Workers CPU/内存/并发测试。#130 不代表 60k 的结果。此前一次性 Token/授权已消耗，新远程测试需新专用 Token 和本轮单次授权。
+> Remote KDF #130（600k）历史测试证明运行时拒绝高于 100,000 次的迭代。其后 #133 对用户指定的 60k 参数实际完成 541/541 HTTP 200、0 失败；但 Preview Analytics 与 fallback 均为空，CPU/内存指标无样本，整体 fail closed。不得将请求成功误判为资源验收通过。#133 授权已消耗，新远程测试需新专用 Token 和新的 SHA 级单次授权。
 >
 > 安全边界：OWASP 当前对 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 次只是用户明确要求的兼容性/性能测试参数，低一个数量级，不因托管运行成功而自动批准生产。生产前须独立安全评估/风险批准或重新选择执行路径。WorkerKdfGate 保持 fail closed。
 ---
@@ -2109,3 +2109,12 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Auth Benchmark POC [#236](https://github.com/yitao2/tasks-manager/actions/runs/52680782543)，代码 SHA `46b935d4c268d44d341801164149a3c20ccca9d9`，16 个实际检查步骤全部成功、0 失败。
 - Worker Wasm build、本地 Wrangler PBKDF2 Web Crypto runtime smoke、Rust fmt/native tests/Wasm Clippy、Rust/npm audit、Remote Dev 失败诊断与进程清理 harness 全部通过。
 - 证据范围仅为本地 POC/Worker Runtime，不代表 Cloudflare Remote KDF 性能、CPU/内存/Analytics 验收通过；KDF Token 已删除，生产认证门禁继续关闭。
+
+
+## 2026-12-30 PBKDF2 60k Remote KDF #133 与后续门禁
+
+- Run [52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，授权 SHA afaeefac757acaf396b9d7cccd08494e8a9f212e。PBKDF2 60k 远程 cold + warm 共 541/541 HTTP 200、0 失败；Analytics Preview 与 exact-scriptName fallback 均返回空数据，CPU P95/max 和 memory P999 无测量值，整体 failure/closed。Remote Dev session 已停止，deploy-phase0 skipped。
+- 不能把 Cloudflare 请求兼容性视为 CPU/内存达标；该次没有有效资源数据。
+- 高概率原因：当时 benchmark Wrangler 没有显式开启 Preview Observability。main 已在 653927236587c0886a59da93103340f73ee3506c 只增加 [previews.observability] enabled=true，拒绝一切其它 TOML section/binding；GraphQL query 与 validator 增加 previewSlug 诊断/必需字段；断言修正提交 80dc2682c860cde13b13c666737092f0f9dd1c5a。
+- 代码本地 CI #249/#250 仍需终态。#133 单次授权已消耗，不得 rerun；若需下一轮托管资源数据，必须新 SHA、新专用 Token、新单次用户授权。
+- OWASP PBKDF2-HMAC-SHA256 600k 是现行安全基线；60k 只是测试参数。WorkerKdfGate 保持 fail closed。真实密码登录、Session 成功签发、改密/重置和首次凭据签发不得因 541 请求通过而开启。
