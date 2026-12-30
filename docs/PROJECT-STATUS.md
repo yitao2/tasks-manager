@@ -6,7 +6,7 @@
 
 - Repository：`yitao2/tasks-manager`
 - Branch：`main`
-- PBKDF2-only 原始实现验收 SHA：`0f6cb45c2719556b0a0ef07be49fa3b4f51de0c1`；诊断回归 #239（SHA `8e7e2a80`）已成功，修正报告换行格式后的 #240（SHA `bb6d5555`）运行中。当前 main HEAD：`37ed793af7354a815b4ff3a106676af6c5b083a0`（文档评估提交，不改变 PBKDF2 Runner 代码）。Remote Dev #130 已证实托管 Web Crypto 上限，当前不再触发相同远程测试。
+- PBKDF2-only 原始实现验收 SHA：`0f6cb45c2719556b0a0ef07be49fa3b4f51de0c1`；诊断回归 #239（SHA `8e7e2a80`）已成功；报告换行格式修正 #240（代码 SHA `bb6d5555`）仍在执行，当前已通过诊断 Harness，进入 Worker Wasm 构建。其后 main 仅有文档评估/M5 Runbook 更新；任何新授权或部署必须实时重新读取 main HEAD。Remote Dev #130 已证实托管 Web Crypto 上限，当前不再触发相同远程测试。
 - 当前目标：尽快完成 V1 生产门禁，部署给需求方小范围试用；不在第一版阶段继续扩大 UI/功能范围。
 
 ## A/B/C/D 进度
