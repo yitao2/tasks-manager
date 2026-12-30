@@ -24,7 +24,11 @@ test("rejects workers.dev and disabled Preview URLs", () => {
 test("rejects a missing fail-closed auth setting", () => {
   assert.throws(
     () => validatePreviewWranglerConfig(valid.replace('BENCHMARK_REQUIRE_AUTH = "true"', 'BENCHMARK_REQUIRE_AUTH = "false"')),
-    /强制 BENCHMARK_REQUIRE_AUTH/,
+    /强制 Bearer 认证/,
+  );
+  assert.throws(
+    () => validatePreviewWranglerConfig(valid.replace('BENCHMARK_AUTH_EXPIRES_AT = "0"', 'BENCHMARK_AUTH_EXPIRES_AT = "not-a-time"')),
+    /Unix 过期时间/,
   );
   assert.throws(
     () => validatePreviewWranglerConfig(valid.replace("[previews.vars]\nBENCHMARK_REQUIRE_AUTH = \"true\"\n", "")),
