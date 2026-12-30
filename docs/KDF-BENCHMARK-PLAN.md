@@ -7,7 +7,7 @@
 - 新远程矩阵：1 次 cold request + 并发 1/2/5/10 各 30 波，总计 541 请求；冷请求失败立即归档响应体片段、停止该轮请求，并仍尝试 Analytics。
 - Analytics 先按精确 Worker 名称 + isPreview=1 查询；无数据再按同一时间窗 + 精确 scriptName 回退。必须取得 CPU P95/max、memory P999、完整样本数、0 errors 和 sampleInterval=1。
 - PBKDF2-only 本地验收已由 Auth Benchmark #237（代码 SHA `ffa464d9`）和 #238（代码 SHA `0f6cb45c`）通过；#238 的 17 个实际检查全部 success，涵盖旧算法清除、PBKDF2 向量、Worker-name/Analytics 单测、诊断 harness、Wasm build 和本地 Wrangler smoke。Remote Dev 尚未重跑；旧 HTTP 500 根因与平台 CPU/内存指标仍未验证，生产 WorkerKdfGate 保持 fail closed。
-- 当前 KDF Token 已删除；下一轮远程测试针对最新 main SHA `授权时实时核验的完整 main SHA`，必须取得一次性授权并创建新的专用 Token。不包含部署、D1、公开入口或真实凭据。
+- 当前 KDF Token 已删除；下一轮远程测试针对最新 main SHA 在启动前实时核验 GitHub `main` HEAD，并将完整 SHA 写入当次授权信息，必须取得一次性授权并创建新的专用 Token。不包含部署、D1、公开入口或真实凭据。
 
 ---
 

@@ -2,7 +2,7 @@
 
 > 2026-12-30（北京时间）用户明确决定：放弃 Argon2id，活动候选收敛为 PBKDF2-HMAC-SHA256 600,000 iterations。生产实现使用随机 16-byte Salt、32-byte 派生值、Workers 原生 Web Crypto。该决策只改变候选与测试范围，不代表 PBKDF2 已通过远程验收或生产算法审批。
 >
-> PBKDF2-only 当前状态：Auth Benchmark #237 与扩展门禁 #238 已终态 success（#238 的 17 个实际检查全部通过）；下一步针对最新 main SHA `授权时实时核验的完整 main SHA` 申请一次性 Remote Dev 授权并配置新专用 Token；先执行单次 cold request 和响应体诊断，再执行并发 1/2/5/10；取得 Analytics CPU P95/max、memory P999、完整样本和错误率后进行安全评审；最后才接入生产认证并完成登录/首次改密/重置闭环。任一门禁未通过，WorkerKdfGate 保持 fail closed。
+> PBKDF2-only 当前状态：Auth Benchmark #237 与扩展门禁 #238 已终态 success（#238 的 17 个实际检查全部通过）；下一步针对最新 main SHA 在启动前实时核验 GitHub `main` HEAD，并将完整 SHA 写入当次授权信息 申请一次性 Remote Dev 授权并配置新专用 Token；先执行单次 cold request 和响应体诊断，再执行并发 1/2/5/10；取得 Analytics CPU P95/max、memory P999、完整样本和错误率后进行安全评审；最后才接入生产认证并完成登录/首次改密/重置闭环。任一门禁未通过，WorkerKdfGate 保持 fail closed。
 >
 > Argon2id Run #129 的 CPU 超限结果仅作为历史记录，不再安排 Argon2id 构建、调参或远程测试。旧 KDF Token 已删除，新远程测试需要新 SHA、新授权和新 Token。
 
