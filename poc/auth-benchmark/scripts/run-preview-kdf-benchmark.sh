@@ -10,7 +10,7 @@ action="${1:-}"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 base_config="$script_dir/../wrangler.preview.toml"
-config="$RUNNER_TEMP/wrangler.preview.toml"
+config="$script_dir/../wrangler.preview.generated.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.toml"
 metadata="$RUNNER_TEMP/teamwork-preview-kdf-metadata.json"
 worker_name="teamwork-auth-benchmark-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-pbkdf2-webcrypto"
 preview_slug="kdf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
