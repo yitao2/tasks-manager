@@ -8,7 +8,7 @@ if (!accountId || !/^[a-f0-9]{32}$/i.test(accountId)) {
   throw new Error("CLOUDFLARE_ACCOUNT_ID is missing or malformed");
 }
 if (!token) {
-  throw new Error("CLOUDFLARE_REMOTE_TEST_API_TOKEN is missing");
+  throw new Error("CLOUDFLARE_PREVIEW_TEST_API_TOKEN is missing");
 }
 
 const query = [

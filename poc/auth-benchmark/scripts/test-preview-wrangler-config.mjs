@@ -31,7 +31,7 @@ test("rejects a missing fail-closed auth setting", () => {
     /Unix 过期时间/,
   );
   assert.throws(
-    () => validatePreviewWranglerConfig(valid.replace("[previews.vars]\nBENCHMARK_REQUIRE_AUTH = \"true\"\n", "")),
+    () => validatePreviewWranglerConfig(valid.replace('BENCHMARK_REQUIRE_AUTH = "true"\n', "")),
     /强制 Bearer 认证/,
   );
 });
