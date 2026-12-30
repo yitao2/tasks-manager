@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+action="${1:-}"
+[[ "$action" == create || "$action" == cleanup ]] || { echo "usage: $0 create|cleanup" >&2; exit 64; }
+: "${RUNNER_TEMP:?RUNNER_TEMP is required}"
+[[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]*$ ]] || { echo "invalid GITHUB_RUN_ID" >&2; exit 64; }
+[[ "${GITHUB_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]*$ ]] || { echo "invalid GITHUB_RUN_ATTEMPT" >&2; exit 64; }
+[[ -n "${CLOUDFLARE_API_TOKEN:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || { echo "Cloudflare credentials missing" >&2; exit 64; }
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+config="$script_dir/../wrangler.preview.toml"
+metadata="$RUNNER_TEMP/teamwork-preview-kdf-metadata.json"
+worker_name="teamwork-auth-benchmark-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-pbkdf2-webcrypto"
+preview_slug="kdf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+preview_url=""
+create_attempted=false
+cleanup_done=false
+
+write_metadata() {
+  node --input-type=module - "$metadata" "$worker_name" "$preview_slug" "$preview_url" <<'NODE'
+import fs from "node:fs";
+const [path, workerName, previewSlug, previewUrl] = process.argv.slice(2);
+const tmp = path + ".tmp";
+fs.writeFileSync(tmp, JSON.stringify({ workerName, previewSlug, previewUrl }) + "\n", { mode: 0o600 });
+fs.renameSync(tmp, path);
+NODE
+  chmod 600 "$metadata"
+}
+
+load_metadata() {
+  [[ -f "$metadata" ]] || { echo "Preview metadata missing; cannot prove cleanup target" >&2; return 1; }
+  readarray -t values < <(node --input-type=module - "$metadata" <<'NODE'
+import fs from "node:fs";
+const value = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+for (const key of ["workerName", "previewSlug", "previewUrl"]) {
+  if (typeof value[key] !== "string") throw new Error("invalid Preview metadata");
+  console.log(value[key]);
+}
+NODE
+)
+  worker_name="${values[0]}"
+  preview_slug="${values[1]}"
+  preview_url="${values[2]}"
+  [[ "$worker_name" == "teamwork-auth-benchmark-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-pbkdf2-webcrypto" ]]
+  [[ "$preview_slug" == "kdf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ]]
+}
+
+cleanup_preview() {
+  local rc=0
+  [[ "$create_attempted" == true ]] || return 0
+  npx wrangler preview delete --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-delete.log" 2>&1 || rc=$?
+  if [[ "$rc" -ne 0 ]]; then
+    echo "wrangler preview delete failed; see sanitized status only" >&2
+    return 1
+  fi
+  if [[ -n "$preview_url" ]]; then
+    local removed=false
+    for _ in $(seq 1 12); do
+      local status
+      status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+      if [[ "$status" == 404 || "$status" == 410 ]]; then removed=true; break; fi
+      sleep 5
+    done
+    [[ "$removed" == true ]] || { echo "Preview URL remained reachable after delete; cleanup unverified" >&2; return 1; }
+  fi
+  cleanup_done=true
+  printf 'preview_cleanup=verified\n'
+}
+
+on_exit() {
+  local rc=$?
+  trap - EXIT INT TERM
+  if [[ "$action" == create && "$create_attempted" == true && "$cleanup_done" != true ]]; then
+    cleanup_preview || rc=1
+  fi
+  exit "$rc"
+}
+trap on_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [[ "$action" == cleanup ]]; then
+  load_metadata
+  create_attempted=true
+  cleanup_preview
+  rm -f "$metadata"
+  exit 0
+fi
+
+[[ "${TEAMWORK_PREVIEW_TEST_AUTHORIZED:-}" == "true" ]] || { echo "TEAMWORK_PREVIEW_TEST_AUTHORIZED=true is required" >&2; exit 64; }
+node "$script_dir/validate-preview-wrangler-config.mjs" "$config"
+
+write_metadata
+create_attempted=true
+preview_json="$RUNNER_TEMP/preview-create.json"
+preview_log="$RUNNER_TEMP/preview-create.log"
+if ! npx wrangler preview --config "$config" --worker-name "$worker_name" --name "$preview_slug" --json > "$preview_json" 2> "$preview_log"; then
+  echo "wrangler preview create failed; cleanup will be attempted" >&2
+  exit 1
+fi
+preview_url="$(node --input-type=module - "$preview_json" <<'NODE'
+import fs from "node:fs";
+const value = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const url = value.preview?.urls?.[0];
+if (typeof url !== "string") throw new Error("Wrangler Preview JSON did not contain preview.urls[0]");
+const parsed = new URL(url);
+if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".workers.dev") || parsed.pathname !== "/") {
+  throw new Error("Preview URL is outside the approved HTTPS workers.dev origin");
+}
+process.stdout.write(parsed.origin);
+NODE
+)"
+write_metadata
+
+# 首次 Preview 没有 Secret，必须拒绝请求，避免 secret put 前存在开放的计算端点。
+initial_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output "$RUNNER_TEMP/preview-initial.txt" --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+[[ "$initial_status" == 503 ]] || { echo "initial Preview without secret did not fail closed (HTTP $initial_status)" >&2; exit 1; }
+
+bearer_token="$(openssl rand -hex 32)"
+printf '%s' "$bearer_token" | npx wrangler preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-put.log" 2>&1
+unset bearer_token
+
+# secret put creates a new Preview deployment; verify unauthenticated and wrong-token calls remain blocked.
+unauth_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+[[ "$unauth_status" == 401 ]] || { echo "unauthenticated Preview request was not rejected (HTTP $unauth_status)" >&2; exit 1; }
+wrong_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --header "Authorization: Bearer invalid-preview-token" --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+[[ "$wrong_status" == 401 ]] || { echo "wrong Preview token was not rejected (HTTP $wrong_status)" >&2; exit 1; }
+
+# The token is generated only in this process and is never written to disk or logs.
+bearer_token="$(cat "$RUNNER_TEMP/preview-token-not-used" 2>/dev/null || true)"
+# Re-issue a one-time secret for the exact Preview; Wrangler creates a new deployment.
+bearer_token="$(openssl rand -hex 32)"
+printf '%s' "$bearer_token" | npx wrangler preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-refresh.log" 2>&1
+
+request() {
+  local response="$1"
+  local status
+  status="$(curl --silent --show-error --connect-timeout 3 --max-time 30 --header "Authorization: Bearer $bearer_token" --output "$response" --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+  [[ "$status" == 200 ]] && grep -Eq '^ok, iterations=60000, output_bytes=32, wall_time_ms=' "$response"
+}
+cold="$RUNNER_TEMP/preview-cold-response.txt"
+request "$cold" || { echo "Preview cold request failed" >&2; exit 1; }
+requests=1
+failures=0
+for concurrency in 1 2 5 10; do
+  for wave in $(seq 1 30); do
+    pids=()
+    results=()
+    for index in $(seq 1 "$concurrency"); do
+      response="$RUNNER_TEMP/preview-$concurrency-$wave-$index.txt"
+      result="$RUNNER_TEMP/preview-$concurrency-$wave-$index.status"
+      (
+        if request "$response"; then echo ok > "$result"; else echo fail > "$result"; fi
+      ) &
+      pids+=("$!")
+      results+=("$result")
+    done
+    for pid in "${pids[@]}"; do wait "$pid" || true; done
+    for result in "${results[@]}"; do
+      requests=$((requests + 1))
+      if [[ ! -f "$result" ]] || ! grep -q '^ok$' "$result"; then failures=$((failures + 1)); fi
+    done
+  done
+done
+unset bearer_token
+printf 'worker_name=%s\npreview_slug=%s\nrequests=%s\nfailures=%s\n' "$worker_name" "$preview_slug" "$requests" "$failures" > "$RUNNER_TEMP/preview-kdf-report.txt"
+[[ "$requests" -eq 541 && "$failures" -eq 0 ]] || { echo "Preview KDF matrix failed: requests=$requests failures=$failures" >&2; exit 1; }
+printf 'Preview KDF matrix passed: requests=%s failures=%s\n' "$requests" "$failures"
