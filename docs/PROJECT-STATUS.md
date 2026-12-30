@@ -6,14 +6,14 @@
 
 - Repository：`yitao2/tasks-manager`
 - Branch：`main`
-- PBKDF2 60,000 次参数提交：候选代码 `089d4984`、POC 向量修复 `c037b93d`；Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 终态 success，所有本地门禁通过（含 Wrangler 60k Web Crypto smoke）。Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 终态 success，候选适配器及完整应用/D1/SSR 回归全绿。远程 Cloudflare KDF 尚未执行；旧 Token/授权不得复用。
+- PBKDF2 60,000 次候选参数：本地 Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 与 Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 通过；Cloudflare Remote KDF #133 [Run 52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370) 的 541/541 托管请求成功、0 失败，但 Preview Analytics 与 exact-scriptName fallback 均为空，CPU/内存指标缺失，整体 fail closed。Preview 配置修复已提交 65392723，断言修正 80dc2682；本地 CI #249/#250 验证中。WorkerKdfGate 保持 fail closed。
 - 当前目标：尽快完成 V1 生产门禁，部署给需求方小范围试用；不在第一版阶段继续扩大 UI/功能范围。
 
 ## A/B/C/D 进度
 
 | 工作线 | 当前判断 | 已有证据 | 未完成事项 |
 |---|---|---|---|
-| A — 认证与账号 | 非 KDF 自动化主干通过；PBKDF2-HMAC-SHA256 60,000 次本地兼容性/性能预验收通过，但不是生产批准参数 | Product Worker #868 全绿；Auth Benchmark #248 全绿；#247 已确认 Rust 固定向量字节录入错误并由 #248 修复复验；Remote KDF #130 只证明 600k 超过 100k 运行时上限 | 仍需新的专用 Token/单次授权，测量托管 Workers 60k CPU/内存/并发；OWASP 推荐 600k，60k 未获生产安全批准；WorkerKdfGate fail closed |
+| A — 认证与账号 | 非 KDF 自动化主干通过；PBKDF2 60k 托管请求兼容性通过，但 CPU/内存验收因 Analytics 空数据未关闭 | Product Worker #868、Auth Benchmark #248、Remote KDF #133 请求矩阵 541/541 HTTP 200 | 修复 Preview Observability 配置并重新取得新一轮授权/专用 Token 后，补齐 CPU/内存 Analytics；OWASP 600k 安全基线差异仍需独立评审；WorkerKdfGate fail closed |
 | B — 组织与 RBAC | 自动化实现/验收主干已通过 | Product Worker #863 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 22 项隔离人工旅程逐项留证；冻结的 BLK-035/037 不重开 |
 | C — 统计与数据 | 本地验收通过；远程容量复测已定时安排 | Product Core #654 统计 SQL 物化优化通过；生产 D1 29 项 Migration 已成功 | 2026-12-31 08:05（北京时间）隔离 D1 20/50/100 用户复测；获批匿名样本双人复算 |
 | D — M5 人工验收 | 隔离环境已启动并做初步页面查看；人工旅程未关闭 | WSL2/WSLg、Playwright/Chromium、Wrangler 环境已准备；10 个隔离角色窗口曾启动 | 22 项逐项实际操作、截图/脱敏日志、结果和复核记录；OPS-002 桌面事故演练 |
@@ -25,7 +25,7 @@
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
 | 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:05（北京时间）** 自动启动本次已授权隔离容量复测；上限 4.2M rows |
-| PBKDF2 60k Cloudflare 兼容性与性能测试 | Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) success；Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) success | Node/Python/Rust Wasm 固定向量、Wrangler local Web Crypto smoke、541 请求 Stub 和失败 Harness、Candidate Runtime smoke 均通过 | 申请本轮新 Cloudflare Token/单次授权后才执行 541 次托管测试与 Analytics；不得复用旧凭据；WorkerKdfGate fail closed |
+| PBKDF2 60k Cloudflare 兼容性与性能测试 | #133 托管请求通过，资源门禁未通过（Analytics 空数据） | [Run #133](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)：cold 1 + warm 540，全 200；Remote Dev session stopped；deploy skipped | 修复 Preview Observability 与 previewSlug 指标诊断；本地 CI 完成后，重新授权一次远程测量；不得重跑 #133 |
 | 历史 Remote KDF #129 | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，旧 SHA `fb9f8901` | 历史失败记录 | Argon2id 并发 10 出现 46/300 HTTP 503；PBKDF2 旧冷请求 500 无响应体 | 仅作为历史证据，不再重跑 Argon2id |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败；本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 不重复全量 CI；仅对受影响代码跑定向回归 |
 ## 远程 D1 当前事实
@@ -38,7 +38,7 @@
 
 ## 生产部署剩余门禁
 
-1. **KDF 与认证：** 先完成 PBKDF2 60,000 次候选的本地 CI，再取得新的一次性授权/Token 做托管 Workers CPU、内存、并发和错误率实测；60k 仅是测试参数，OWASP 当前推荐 HMAC-SHA256 600,000，生产安全准入必须另行风险审查和明确批准。所有真实登录、Session、建号/禁用/改密/重置链路通过前，WorkerKdfGate 保持 fail closed。
+1. **KDF 与认证：** #133 已证明 60k 在托管 Worker 可完成 541/541 请求且无 HTTP 失败，但 Analytics 无匹配 Preview 行，CPU P95/max 和 memory P999 未测量。先关闭 Preview Observability 配置与指标维度诊断缺口，再取得新的 SHA 级一次性授权/专用 Token 才能复测；WorkerKdfGate 保持 fail closed。60k 仍低于 OWASP 600k 基线，未获生产批准。
 2. **D1：** 远程容量和 Free 额度分析；生产 Schema ledger/数据完整性核对；生产导出与恢复路径验证。
 3. **DR：** D1 Time Travel、独立 Age 加密备份介质、远程恢复演练和 RPO/RTO 证据。当前只完成本地 Age/Wrangler 恢复，未完成生产灾备。
 4. **部署/入口：** 指定准确 SHA、Worker 环境绑定/Secrets、部署和回滚检查、HTTPS 外网入口与访问安全验证。当前正式产品 Worker 尚未部署，公网入口未开放。
@@ -53,7 +53,7 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 1. **KDF 本地门禁与诊断：** Auth Benchmark #248 和 Product Worker #868 均终态 success；本地 60k 向量、Wasm/Clippy、Wrangler Runtime、候选适配器十项检查、541 请求 Stub/失败清理和完整应用/D1/SSR 回归均通过。
 2. **并行人工项：** 操作者按 `docs/M5-ISOLATED-UAT-MATRIX.md` 将 22 项本地隔离旅程分组执行；每项单独记录角色、步骤、预期/实际、通过/失败和脱敏证据。10 个窗口已启动不等于 22 项通过。
 3. **定时远程项：** 北京时间 2026-12-31 08:05 自动启动 D1 一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；4.2M rows 硬上限。
-4. **KDF 60k 实测：** #130 的 600k 参数因超过 Workers 100k cap 被拒绝；新目标改为 60k 后须重新测量，不能以 #130 的错误推断 60k 失败或成功。重新取得精确 main SHA 的单次授权和专用 Token，先冷请求，再执行 541 请求矩阵和 Analytics；旧 Token/授权不得复用。Argon2id 不恢复，WorkerKdfGate 继续 fail closed。
+4. **KDF 60k 资源指标：** 已完成 541 次托管 HTTP 请求但 Analytics 空数据；修复仅限 Preview Observability 和精确 Preview 指标维度，完成本地 CI 后，必须重新取得新 SHA 单次授权和新 Token；不允许复跑 #133。
 5. **之后的发布门禁：** 完成生产备份/恢复和 RPO/RTO 准备、部署 Secret 预检、准确 SHA 发布评审；全部必要门禁通过后再部署给需求方试用。
 ## 后续状态维护规则
 
@@ -187,3 +187,13 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 - 历史决策（已被用户 2026-12-30 明确覆盖）：当时坚持 PBKDF2-HMAC-SHA256 600,000 iterations、不降工作因子。当前本轮测试参数已调整为 60,000；该值低于 OWASP 600,000 次安全基线，仍须独立生产安全评估/风险批准。
 - 本地 Wrangler smoke 只能证明本地运行时；不能代替托管 Workers 的真实兼容性检查。WorkerKdfGate 继续 fail closed。
 - 本次一次性测试已结束，不再复用 Token/授权。撤销 Cloudflare 专用 API Token，并从 GitHub Actions 删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`；保留独立的 `CLOUDFLARE_D1_API_TOKEN` 与部署 Secret。
+
+
+## 2026-12-30 Remote KDF #133 终态
+
+- [TeamWork POC #133](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，触发 SHA afaeefac757acaf396b9d7cccd08494e8a9f212e，终态 failure；build-and-test success、remote-auth-benchmark failure、deploy-phase0 skipped。
+- PBKDF2-HMAC-SHA256 / 60,000 iterations / output 32 bytes：cold request 1/1 成功；warm concurrency 1/2/5/10 各 30 waves，540/540 成功；累计 541/541 HTTP 200，失败 0。Artifact 18230759538。
+- Preview Analytics 精确 Worker 查询与 fallback 查询均返回 workersInvocationsAdaptive: []，无 CPU P95/max、memory P999 和 sampleInterval 证据；因此资源验收失败关闭，不代表已证实 CPU/内存超限。Remote Dev session 已停止，产品部署未执行。
+- 高概率配置原因：当时 POC Wrangler 文件未显式启用 Preview Observability。Cloudflare 文档说明 Preview Observability 在 previews 配置中独立启用；Preview Metrics 通过 workersInvocationsAdaptive 与 isPreview: 1 查询，并提供 scriptName、previewSlug、status 维度。该原因仍待下一次授权运行验证。
+- 修复已提交 653927236587c0886a59da93103340f73ee3506c：只增加 [previews.observability] enabled=true，严格限制其它 section/bindings；GraphQL 和 validator 增加必需 previewSlug 字段。测试断言修正提交 80dc2682c860cde13b13c666737092f0f9dd1c5a。Auth Benchmark #249/#250 本地验证中。
+- 本轮一次性授权已消耗；不可 rerun，也不可复用当前 Cloudflare Token 或 GitHub Secret。复测需新的单次授权、新 Token、最新 SHA。WorkerKdfGate 继续 fail closed。

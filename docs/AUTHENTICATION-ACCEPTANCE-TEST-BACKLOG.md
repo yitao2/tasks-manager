@@ -1,3 +1,13 @@
+## 2026-12-30 Remote KDF #133 托管测试终态补充
+
+- [Run 52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，授权触发 SHA afaeefac757acaf396b9d7cccd08494e8a9f212e。PBKDF2 60k 请求矩阵 541/541 HTTP 200、0 失败（cold 1 次；warm 并发 1/2/5/10 各 30 waves）。
+- Analytics Preview 精确查询和 exact-scriptName fallback 均为空；CPU P95/max、memory P999、sampleInterval 均无数据，所以资源验收未关闭。不得将缺失样本视为通过。
+- 临时 Remote Dev session 已停止；build-and-test success、deploy-phase0 skipped。Artifact 18230759538 保留请求矩阵、空 Analytics 结果和脱敏 Wrangler 日志。
+- 高概率原因是 benchmark Wrangler 未启用 [previews.observability].enabled=true。已在 main 的 65392723 修复为仅允许 Preview Observability 开关，并新增必需 previewSlug 指标字段的验证；#249/#250 本地检查待终态。
+- #133 授权已消耗，后续远程测量须新 Token + 新 SHA 级一次性授权；WorkerKdfGate 持续 fail closed。60k 不等于 OWASP 600k，不构成生产安全批准。
+
+---
+
 ## 2026-12-30 PBKDF2 参数调整：60,000 次测试基线
 
 - 用户明确要求本轮不再测试 600,000 次，改测 PBKDF2-HMAC-SHA256 / 60,000 iterations / 16-byte random salt / 32-byte derived key。

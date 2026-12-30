@@ -1,12 +1,13 @@
-## 2026-12-30 当前 KDF 执行项：PBKDF2 60,000 次兼容性/性能测试
+## 2026-12-30 当前 KDF 执行项：PBKDF2 60,000 次远程请求通过、Analytics 资源验收阻塞
 
-- 用户已明确将本轮测试参数从 600,000 改为 PBKDF2-HMAC-SHA256 / 60,000 iterations / 随机 16-byte salt / 32-byte output。Auth Benchmark #248 与 Product Worker #868 已全绿，涵盖本地 POC 和业务候选 Runtime；托管 60k 资源测量尚未执行。
-- 60,000 次低于 Remote KDF #130 确认的托管 Web Crypto 100,000 次 iteration cap，因此 #130 的 NotSupportedError 不等于 60k 也会被拒绝；但 Workers Free 每请求 CPU 仍限 10 ms，仍需真实测量。
-- 安全边界：OWASP 当前 PBKDF2-HMAC-SHA256 推荐 600,000 次；60k 为其十分之一，不得仅凭性能通过就批准生产密码存储。生产准入须独立安全评估/风险批准，或重新选择符合安全基线的执行路径。
-- Product Worker #868 已通过 60k candidate Runtime；Auth Benchmark #248 已通过 Node/Rust 固定向量、Wrangler local Web Crypto smoke、541 请求 Stub、100k cap 分类和进程清理；本地代码/测试门禁已关闭。
-- 远程 60k 测试仍未执行。Run #130 的一次性 Token/授权已消耗，不得复用；下一步必须为准确 main SHA 新建专用 Cloudflare Token 并取得本轮单次 Remote Dev 授权，再执行 541 请求矩阵和 Analytics。
-- WorkerKdfGate 保持 fail closed。不得用本地 Node/Wasm 计时替代 Cloudflare CPU/Analytics，不得把缺失 Analytics 样本判为通过。
-
+- Cloudflare Remote KDF #133 [Run 52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，触发 SHA afaeefac757acaf396b9d7cccd08494e8a9f212e：本地 build-and-test success，Remote 请求矩阵执行后 Analytics 门禁 failure，deploy-phase0 skipped。
+- 参数为 PBKDF2-HMAC-SHA256 / 60,000 iterations / random 16-byte salt / 32-byte output。Artifact 18230759538 记录 cold 1/1 成功、warm concurrency 1/2/5/10 每档 30 waves，合计 541/541 HTTP 200、0 失败；Remote Dev session 已停止。
+- Cloudflare Analytics Preview query 与精确 scriptName fallback 均返回空数组，故没有 sampleInterval、CPU P95/max 或 memory P999；整体必须 fail closed。它不能被解释为 CPU/内存超限，也不能被解释为资源门禁通过。
+- 高概率配置缺口为 POC 未显式开启 Preview Observability。Cloudflare Preview 官方文档要求在 [previews.observability] 独立配置启用，Preview Metrics 走 workersInvocationsAdaptive + isPreview: 1，并提供 scriptName、previewSlug、status 维度。须由下一轮经授权测量确认。
+- 修复提交 653927236587c0886a59da93103340f73ee3506c：只允许 [previews.observability] enabled = true，所有其他 TOML section 与未知键仍 fail closed；增加 previewSlug 诊断与必需字段校验。断言修正提交 80dc2682c860cde13b13c666737092f0f9dd1c5a；Auth Benchmark #249/#250 结果待更新。
+- #133 一次性授权已消耗，严禁 rerun 或复用旧 Token/Secret。下一次必须新建专用 Token、对准确 main SHA 取得新的单次授权；不得部署正式 Worker、D1 迁移或公开 route。
+- 60k 仅为兼容性/资源测试参数，低于 OWASP PBKDF2-HMAC-SHA256 600k 基线，不是生产批准。WorkerKdfGate 始终 fail closed；真实密码登录、Session 成功路径仍未启用。
+- 本轮新建 Cloudflare Token 尚需终态后撤销，GitHub Actions Secret CLOUDFLARE_REMOTE_TEST_API_TOKEN 尚需删除；不得影响独立 D1 Token 或 Account ID.
 ---
 
 ## 历史阻塞：PBKDF2 600,000 次超过 Workers 100,000 次上限（Remote KDF #130）

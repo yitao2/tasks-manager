@@ -1,6 +1,6 @@
 # 2026-12-30 Cloudflare Remote KDF 单次授权记录（本轮）
 
-> **状态：已由用户确认；本次提交只授权一次 PBKDF2 60,000 次 Remote Dev 合成数据验收。执行结果以对应 GitHub Actions Run 为准。**
+> **状态：已消耗；本轮远程请求已完成，但 Analytics 资源门禁失败关闭。不得 rerun 或复用本次授权/凭据。**
 
 ## 授权与绑定
 
@@ -34,5 +34,9 @@
 ## 本轮执行记录
 
 - 授权时间：2026-12-30 17:57（北京时间）。
-- 触发提交 SHA、GitHub Actions Run ID / URL、请求报告、Analytics 指标、临时 Worker 清理与凭据撤销结果：待本轮工作流执行后回填。
-- 旧授权与旧 Token 已失效；不得复用。
+- 触发提交 SHA：afaeefac757acaf396b9d7cccd08494e8a9f212e。
+- GitHub Actions：[TeamWork POC #133 / Run 52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，终态 failure；build-and-test success，remote-auth-benchmark failure，deploy-phase0 skipped。
+- Artifact：18230759538。冷请求 1/1 成功；warm concurrency 1/2/5/10 各 30 waves，541/541 HTTP 200、0 失败。
+- Analytics Preview query 与 exact-scriptName fallback 均返回空数组。CPU P95/max、memory P999、sampleInterval 无有效样本；整体资源门禁 fail closed。不能据此认定资源超限或资源达标。
+- Remote Dev session 已停止。临时 Worker 没有持久化部署，产品部署和 D1 migration 均未运行。
+- 本次授权已消耗；旧授权和旧 Token 不可复用。新一轮远程测量必须重新取得单次授权并配置新 Token。
