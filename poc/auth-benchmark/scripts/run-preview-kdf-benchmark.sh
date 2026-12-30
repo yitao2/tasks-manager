@@ -54,6 +54,7 @@ cleanup_preview() {
     echo "wrangler preview delete failed; see sanitized status only" >&2
     return 1
   fi
+  if [[ -z "$preview_url" ]]; then echo "Preview URL missing; deletion cannot be independently verified" >&2; return 1; fi
   if [[ -n "$preview_url" ]]; then
     local removed=false
     for _ in $(seq 1 12); do
@@ -71,7 +72,7 @@ cleanup_preview() {
 on_exit() {
   local rc=$?
   trap - EXIT INT TERM
-  if [[ "$action" == create && "$create_attempted" == true && "$cleanup_done" != true ]]; then
+  if [[ "$action" == create && "$create_attempted" == true && "$cleanup_done" != true && "${PREVIEW_HARNESS_KEEP:-false}" != true ]]; then
     cleanup_preview || rc=1
   fi
   exit "$rc"
@@ -119,19 +120,11 @@ initial_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 -
 
 bearer_token="$(openssl rand -hex 32)"
 printf '%s' "$bearer_token" | npx wrangler preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-put.log" 2>&1
-unset bearer_token
-
 # secret put creates a new Preview deployment; verify unauthenticated and wrong-token calls remain blocked.
 unauth_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
 [[ "$unauth_status" == 401 ]] || { echo "unauthenticated Preview request was not rejected (HTTP $unauth_status)" >&2; exit 1; }
 wrong_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --header "Authorization: Bearer invalid-preview-token" --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
 [[ "$wrong_status" == 401 ]] || { echo "wrong Preview token was not rejected (HTTP $wrong_status)" >&2; exit 1; }
-
-# The token is generated only in this process and is never written to disk or logs.
-bearer_token="$(cat "$RUNNER_TEMP/preview-token-not-used" 2>/dev/null || true)"
-# Re-issue a one-time secret for the exact Preview; Wrangler creates a new deployment.
-bearer_token="$(openssl rand -hex 32)"
-printf '%s' "$bearer_token" | npx wrangler preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-refresh.log" 2>&1
 
 request() {
   local response="$1"
@@ -166,4 +159,5 @@ done
 unset bearer_token
 printf 'worker_name=%s\npreview_slug=%s\nrequests=%s\nfailures=%s\n' "$worker_name" "$preview_slug" "$requests" "$failures" > "$RUNNER_TEMP/preview-kdf-report.txt"
 [[ "$requests" -eq 541 && "$failures" -eq 0 ]] || { echo "Preview KDF matrix failed: requests=$requests failures=$failures" >&2; exit 1; }
+PREVIEW_HARNESS_KEEP=true
 printf 'Preview KDF matrix passed: requests=%s failures=%s\n' "$requests" "$failures"
