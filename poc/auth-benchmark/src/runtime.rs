@@ -14,6 +14,45 @@ const PBKDF2_REFERENCE_OUTPUT: [u8; 32] = [
     0x17, 0xf1, 0x11, 0x1f, 0x0e, 0x8f, 0xfe, 0x51, 0xdf, 0x4a, 0x55, 0x15, 0xe6, 0xf9, 0x40, 0x3e,
 ];
 
+/// 比较本次 Preview 请求令牌，避免普通字符串比较提前暴露首个不匹配位置。
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    let mut difference = (left.len() ^ right.len()) as u8;
+    let max_len = left.len().max(right.len());
+    for index in 0..max_len {
+        let left_byte = left.get(index).copied().unwrap_or_default();
+        let right_byte = right.get(index).copied().unwrap_or_default();
+        difference |= left_byte ^ right_byte;
+    }
+    difference == 0
+}
+
+/// Preview 配置要求请求认证时，缺失 Secret 必须 fail closed。
+fn authorize_preview_request(request: &Request, env: &Env) -> Result<Option<Response>> {
+    let require_auth = env
+        .var("BENCHMARK_REQUIRE_AUTH")
+        .map(|value| value.to_string() == "true")
+        .unwrap_or(false);
+    if !require_auth {
+        return Ok(None);
+    }
+
+    let expected = match env.secret("BENCHMARK_BEARER_TOKEN") {
+        Ok(secret) => secret.to_string(),
+        Err(_) => {
+            return Ok(Some(Response::error(
+                "benchmark authentication is not configured",
+                503,
+            )?));
+        }
+    };
+    let supplied = request.headers().get("Authorization")?.unwrap_or_default();
+    let expected_header = format!("Bearer {expected}");
+    if !constant_time_eq(supplied.as_bytes(), expected_header.as_bytes()) {
+        return Ok(Some(Response::error("unauthorized", 401)?));
+    }
+    Ok(None)
+}
+
 /// 使用 Cloudflare Workers 原生 Web Crypto 执行 PBKDF2-HMAC-SHA256。
 async fn derive_pbkdf2_webcrypto(
     password: &[u8],
@@ -102,10 +141,14 @@ async fn derive_pbkdf2_webcrypto(
 
 /// 只允许执行 PBKDF2 固定合成向量；其他路径一律返回 404。
 #[event(fetch)]
-pub async fn main(request: Request, _env: Env, _context: Context) -> Result<Response> {
+pub async fn main(request: Request, env: Env, _context: Context) -> Result<Response> {
     let path = request.url()?.path().to_owned();
     if path != "/bench/pbkdf2-webcrypto" {
         return Response::error("not found", 404);
+    }
+
+    if let Some(response) = authorize_preview_request(&request, &env)? {
+        return Ok(response);
     }
 
     let password = b"synthetic-password-for-benchmark-only";
