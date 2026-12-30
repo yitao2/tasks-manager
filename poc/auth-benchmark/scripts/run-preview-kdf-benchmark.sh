@@ -63,9 +63,14 @@ cleanup_preview() {
     if npx wrangler preview secret delete BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-secret-delete.log" 2>&1; then
       secret_installed=false
       write_metadata
-      local revoked_status
-      revoked_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
-      [[ "$revoked_status" == 503 ]] || { echo "Preview secret revocation did not leave the route fail-closed (HTTP $revoked_status)" >&2; rc=1; }
+      local revoked=false
+      for _ in $(seq 1 12); do
+        local revoked_status
+        revoked_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+        if [[ "$revoked_status" == 503 ]]; then revoked=true; break; fi
+        sleep 5
+      done
+      [[ "$revoked" == true ]] || { echo "Preview secret revocation did not leave the route fail-closed" >&2; rc=1; }
     else
       echo "Preview secret deletion failed; continuing with Preview/Worker deletion" >&2
       rc=1
