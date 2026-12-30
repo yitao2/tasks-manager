@@ -156,7 +156,7 @@ NODE
 
 preview_json="$RUNNER_TEMP/preview-create.json"
 preview_log="$RUNNER_TEMP/preview-create.log"
-if ! npx --yes wrangler@4.177.0 preview --config "$config" --worker-name "$worker_name" --name "$preview_slug" --json > "$preview_json" 2> "$preview_log"; then
+if ! npx --yes wrangler@4.177.0 preview --config "$config" --worker-name "$worker_name" --name "$preview_slug" --ignore-base-config --json > "$preview_json" 2> "$preview_log"; then
   if [[ -s "$preview_json" ]]; then
     preview_url="$(parse_preview_url "$preview_json" 2>/dev/null || true)"
     write_metadata
