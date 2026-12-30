@@ -19,12 +19,15 @@ cleanup_done=false
 
 benchmark_started_at=""
 benchmark_ended_at=""
+secret_installed=false
 write_metadata() {
-  node --input-type=module - "$metadata" "$worker_name" "$preview_slug" "$preview_url" "$benchmark_started_at" "$benchmark_ended_at" <<'NODE'
+  node --input-type=module - "$metadata" "$worker_name" "$preview_slug" "$preview_url" "$benchmark_started_at" "$benchmark_ended_at" "$secret_installed" <<'NODE'
 import fs from "node:fs";
-const [path, workerName, previewSlug, previewUrl, startedAt, endedAt] = process.argv.slice(2);
+const [path, workerName, previewSlug, previewUrl, startedAt, endedAt, secretInstalled] = process.argv.slice(2);
 const tmp = path + ".tmp";
-fs.writeFileSync(tmp, JSON.stringify({ workerName, previewSlug, previewUrl, startedAt, endedAt }) + "\n", { mode: 0o600 });
+fs.writeFileSync(tmp, JSON.stringify({
+  workerName, previewSlug, previewUrl, startedAt, endedAt, secretInstalled: secretInstalled === "true"
+}) + "\n", { mode: 0o600 });
 fs.renameSync(tmp, path);
 NODE
   chmod 600 "$metadata"
@@ -39,6 +42,7 @@ for (const key of ["workerName", "previewSlug", "previewUrl", "startedAt", "ende
   if (typeof value[key] !== "string") throw new Error("invalid Preview metadata");
   console.log(value[key]);
 }
+console.log(value.secretInstalled === true ? "true" : "false");
 NODE
 )
   worker_name="${values[0]}"
@@ -46,6 +50,8 @@ NODE
   preview_url="${values[2]}"
   benchmark_started_at="${values[3]}"
   benchmark_ended_at="${values[4]}"
+  secret_installed="${values[5]}"
+  [[ "$secret_installed" == true || "$secret_installed" == false ]]
   [[ "$worker_name" == "teamwork-auth-benchmark-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-pbkdf2-webcrypto" ]]
   [[ "$preview_slug" == "kdf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ]]
 }
@@ -53,22 +59,39 @@ NODE
 cleanup_preview() {
   local rc=0
   [[ "$create_attempted" == true ]] || return 0
-  npx wrangler preview delete --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-delete.log" 2>&1 || rc=$?
-  if [[ "$rc" -ne 0 ]]; then
-    echo "wrangler preview delete failed; see sanitized status only" >&2
-    return 1
+  if [[ "$secret_installed" == true ]]; then
+    if npx wrangler preview secret delete BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-secret-delete.log" 2>&1; then
+      secret_installed=false
+      write_metadata
+      local revoked_status
+      revoked_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+      [[ "$revoked_status" == 503 ]] || { echo "Preview secret revocation did not leave the route fail-closed (HTTP $revoked_status)" >&2; rc=1; }
+    else
+      echo "Preview secret deletion failed; continuing with Preview/Worker deletion" >&2
+      rc=1
+    fi
   fi
+  npx wrangler preview delete --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-delete.log" 2>&1 || {
+    echo "wrangler preview delete failed; continuing with Worker deletion" >&2
+    rc=1
+  }
+  # Preview deletion can leave a parent Worker script. Delete only the unique run-scoped Worker.
+  yes | npx wrangler delete --name "$worker_name" --config "$config" > "$RUNNER_TEMP/worker-delete.log" 2>&1 || {
+    echo "unique benchmark Worker deletion failed" >&2
+    rc=1
+  }
   if [[ -z "$preview_url" ]]; then echo "Preview URL missing; deletion cannot be independently verified" >&2; return 1; fi
-  if [[ -n "$preview_url" ]]; then
-    local removed=false
-    for _ in $(seq 1 12); do
-      local status
-      status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
-      if [[ "$status" == 404 || "$status" == 410 ]]; then removed=true; break; fi
-      sleep 5
-    done
-    [[ "$removed" == true ]] || { echo "Preview URL remained reachable after delete; cleanup unverified" >&2; return 1; }
-  fi
+  local removed=false
+  local attempts="${PREVIEW_DELETE_VERIFY_ATTEMPTS:-12}"
+  local interval="${PREVIEW_DELETE_VERIFY_INTERVAL:-5}"
+  for _ in $(seq 1 "$attempts"); do
+    local status
+    status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+    if [[ "$status" == 404 || "$status" == 410 ]]; then removed=true; break; fi
+    sleep "$interval"
+  done
+  [[ "$removed" == true ]] || { echo "Preview URL remained reachable after Preview and Worker deletion; cleanup unverified" >&2; rc=1; }
+  [[ "$rc" -eq 0 ]] || return 1
   cleanup_done=true
   printf 'preview_cleanup=verified\n'
 }
@@ -135,6 +158,8 @@ initial_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 -
 
 bearer_token="$(openssl rand -hex 32)"
 printf '%s' "$bearer_token" | npx wrangler preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-put.log" 2>&1
+secret_installed=true
+write_metadata
 auth_header_file="$RUNNER_TEMP/preview-auth-header"
 (umask 077; printf 'Authorization: Bearer %s\n' "$bearer_token" > "$auth_header_file")
 chmod 600 "$auth_header_file"
