@@ -17,12 +17,14 @@ preview_url=""
 create_attempted=false
 cleanup_done=false
 
+benchmark_started_at=""
+benchmark_ended_at=""
 write_metadata() {
-  node --input-type=module - "$metadata" "$worker_name" "$preview_slug" "$preview_url" <<'NODE'
+  node --input-type=module - "$metadata" "$worker_name" "$preview_slug" "$preview_url" "$benchmark_started_at" "$benchmark_ended_at" <<'NODE'
 import fs from "node:fs";
-const [path, workerName, previewSlug, previewUrl] = process.argv.slice(2);
+const [path, workerName, previewSlug, previewUrl, startedAt, endedAt] = process.argv.slice(2);
 const tmp = path + ".tmp";
-fs.writeFileSync(tmp, JSON.stringify({ workerName, previewSlug, previewUrl }) + "\n", { mode: 0o600 });
+fs.writeFileSync(tmp, JSON.stringify({ workerName, previewSlug, previewUrl, startedAt, endedAt }) + "\n", { mode: 0o600 });
 fs.renameSync(tmp, path);
 NODE
   chmod 600 "$metadata"
@@ -33,7 +35,7 @@ load_metadata() {
   readarray -t values < <(node --input-type=module - "$metadata" <<'NODE'
 import fs from "node:fs";
 const value = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-for (const key of ["workerName", "previewSlug", "previewUrl"]) {
+for (const key of ["workerName", "previewSlug", "previewUrl", "startedAt", "endedAt"]) {
   if (typeof value[key] !== "string") throw new Error("invalid Preview metadata");
   console.log(value[key]);
 }
@@ -42,6 +44,8 @@ NODE
   worker_name="${values[0]}"
   preview_slug="${values[1]}"
   preview_url="${values[2]}"
+  benchmark_started_at="${values[3]}"
+  benchmark_ended_at="${values[4]}"
   [[ "$worker_name" == "teamwork-auth-benchmark-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-pbkdf2-webcrypto" ]]
   [[ "$preview_slug" == "kdf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ]]
 }
@@ -54,7 +58,6 @@ cleanup_preview() {
     echo "wrangler preview delete failed; see sanitized status only" >&2
     return 1
   fi
-  if [[ -z "$preview_url" ]]; then echo "Preview URL missing; deletion cannot be independently verified" >&2; return 1; fi
   if [[ -z "$preview_url" ]]; then echo "Preview URL missing; deletion cannot be independently verified" >&2; return 1; fi
   if [[ -n "$preview_url" ]]; then
     local removed=false
@@ -127,6 +130,10 @@ unauth_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --
 wrong_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --header "Authorization: Bearer invalid-preview-token" --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
 [[ "$wrong_status" == 401 ]] || { echo "wrong Preview token was not rejected (HTTP $wrong_status)" >&2; exit 1; }
 
+# Analytics 时间窗从 541 个 KDF 请求之前开始，排除上面的 fail-closed/auth probes。
+benchmark_started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+write_metadata
+
 request() {
   local response="$1"
   local status
@@ -158,6 +165,8 @@ for concurrency in 1 2 5 10; do
   done
 done
 unset bearer_token
+benchmark_ended_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+write_metadata
 printf 'worker_name=%s\npreview_slug=%s\nrequests=%s\nfailures=%s\n' "$worker_name" "$preview_slug" "$requests" "$failures" > "$RUNNER_TEMP/preview-kdf-report.txt"
 [[ "$requests" -eq 541 && "$failures" -eq 0 ]] || { echo "Preview KDF matrix failed: requests=$requests failures=$failures" >&2; exit 1; }
 PREVIEW_HARNESS_KEEP=true
