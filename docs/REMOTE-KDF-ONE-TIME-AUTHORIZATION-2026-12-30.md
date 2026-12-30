@@ -15,3 +15,6 @@
 - 普通 push、D1 workflow 变更和产品代码提交不会触发远程 KDF。
 - 原有 `workflow_dispatch` 入口保留。
 - `deploy-phase0` 仍要求 `workflow_dispatch` + `confirm_deploy=true`；本次 push 不可能触发部署。
+
+
+本轮执行标记已在 2026-12-30 写入 main；仅对应下一次带 `[remote-kdf-once]` 的 main push，运行结束后立即关闭临时权限并清理 Secret。

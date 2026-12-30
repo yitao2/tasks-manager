@@ -1,6 +1,11 @@
 name: TeamWork - Rust Worker and D1 POC
 
 on:
+  # 本轮单次授权：仅授权标记文件的 main push 可触发 Remote KDF。
+  push:
+    branches: [main]
+    paths:
+      - "docs/REMOTE-KDF-ONE-TIME-AUTHORIZATION-2026-12-30.md"
   # 仅在 PR 首次创建、重新打开或从 Draft 转为 Ready 时运行；
   # 普通提交不自动构建，必要时通过 workflow_dispatch 手动触发。
   pull_request:
@@ -613,7 +618,9 @@ jobs:
         run: npm run deploy:phase0
 
   remote-auth-benchmark:
-    if: inputs.confirm_remote_test == true && inputs.confirm_deploy != true
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.confirm_remote_test == true && inputs.confirm_deploy != true) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[remote-kdf-once]'))
     needs: build-and-test
     runs-on: ubuntu-latest
     timeout-minutes: 25
