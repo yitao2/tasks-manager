@@ -10,7 +10,9 @@
     "test:pbkdf2": "node scripts/test-pbkdf2.mjs",
     "test:worker-name": "node --test scripts/apply-benchmark-worker-name.test.mjs",
     "test:analytics": "node --test scripts/test-validate-cloudflare-analytics.mjs",
-    "test:remote-benchmark": "bash scripts/test-remote-kdf-benchmark.sh"
+    "test:remote-benchmark": "bash scripts/test-remote-kdf-benchmark.sh",
+    "test:preview-config": "node --test scripts/test-preview-wrangler-config.mjs",
+    "test:preview-benchmark": "bash scripts/test-preview-kdf-benchmark.sh"
   },
   "devDependencies": {
     "wrangler": "4.142.0"
