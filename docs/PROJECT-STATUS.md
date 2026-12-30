@@ -6,14 +6,14 @@
 
 - Repository：`yitao2/tasks-manager`
 - Branch：`main`
-- PBKDF2 60,000 次参数提交：代码 SHA `089d4984abc92fc45dfb550dbb9a63c58d400710`；Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 全绿（含候选 Runtime smoke）；Auth Benchmark #247 [Run 52714800168](https://github.com/yitao2/tasks-manager/actions/runs/52714800168) 定位到 Rust POC 固定向量字节录入错误，实际 Web Crypto 输出与 Python/Node 独立结果一致；修复提交 `c037b93d` 已触发 Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393)，当前排队。远程 Cloudflare KDF 未运行，旧 Token/授权不得复用。
+- PBKDF2 60,000 次参数提交：候选代码 `089d4984`、POC 向量修复 `c037b93d`；Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 终态 success，所有本地门禁通过（含 Wrangler 60k Web Crypto smoke）。Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 终态 success，候选适配器及完整应用/D1/SSR 回归全绿。远程 Cloudflare KDF 尚未执行；旧 Token/授权不得复用。
 - 当前目标：尽快完成 V1 生产门禁，部署给需求方小范围试用；不在第一版阶段继续扩大 UI/功能范围。
 
 ## A/B/C/D 进度
 
 | 工作线 | 当前判断 | 已有证据 | 未完成事项 |
 |---|---|---|---|
-| A — 认证与账号 | 非 KDF 自动化主干通过；PBKDF2-HMAC-SHA256 60,000 次仅为兼容性/性能测试参数，不是生产批准参数 | Product Worker #868 全绿；Auth Benchmark #247 证明 POC 实际派生值正确，失败原因为 Rust 参考数组录入错误；#248 正在复验修复后的 Wasm smoke | 完成 #248 全部本地门禁；随后新 Token/单次授权远程验证 60k CPU/内存/并发；OWASP 推荐 600k，60k 未获生产安全批准；WorkerKdfGate fail closed |
+| A — 认证与账号 | 非 KDF 自动化主干通过；PBKDF2-HMAC-SHA256 60,000 次本地兼容性/性能预验收通过，但不是生产批准参数 | Product Worker #868 全绿；Auth Benchmark #248 全绿；#247 已确认 Rust 固定向量字节录入错误并由 #248 修复复验；Remote KDF #130 只证明 600k 超过 100k 运行时上限 | 仍需新的专用 Token/单次授权，测量托管 Workers 60k CPU/内存/并发；OWASP 推荐 600k，60k 未获生产安全批准；WorkerKdfGate fail closed |
 | B — 组织与 RBAC | 自动化实现/验收主干已通过 | Product Worker #863 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 22 项隔离人工旅程逐项留证；冻结的 BLK-035/037 不重开 |
 | C — 统计与数据 | 本地验收通过；远程容量复测已定时安排 | Product Core #654 统计 SQL 物化优化通过；生产 D1 29 项 Migration 已成功 | 2026-12-31 08:05（北京时间）隔离 D1 20/50/100 用户复测；获批匿名样本双人复算 |
 | D — M5 人工验收 | 隔离环境已启动并做初步页面查看；人工旅程未关闭 | WSL2/WSLg、Playwright/Chromium、Wrangler 环境已准备；10 个隔离角色窗口曾启动 | 22 项逐项实际操作、截图/脱敏日志、结果和复核记录；OPS-002 桌面事故演练 |
@@ -25,7 +25,7 @@
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
 | 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:05（北京时间）** 自动启动本次已授权隔离容量复测；上限 4.2M rows |
-| PBKDF2 60k Cloudflare 兼容性与性能测试 | Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) success；Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 排队 | Product Worker Candidate Runtime smoke 已通过；独立 POC 实际派生值与 Node/Python 一致，Rust 固定数组已修复 | #248 全绿后才准备 60k 专用远程验证；旧一次性 Token 不复用；WorkerKdfGate fail closed |
+| PBKDF2 60k Cloudflare 兼容性与性能测试 | Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) success；Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) success | Node/Python/Rust Wasm 固定向量、Wrangler local Web Crypto smoke、541 请求 Stub 和失败 Harness、Candidate Runtime smoke 均通过 | 申请本轮新 Cloudflare Token/单次授权后才执行 541 次托管测试与 Analytics；不得复用旧凭据；WorkerKdfGate fail closed |
 | 历史 Remote KDF #129 | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，旧 SHA `fb9f8901` | 历史失败记录 | Argon2id 并发 10 出现 46/300 HTTP 503；PBKDF2 旧冷请求 500 无响应体 | 仅作为历史证据，不再重跑 Argon2id |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败；本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 不重复全量 CI；仅对受影响代码跑定向回归 |
 ## 远程 D1 当前事实
@@ -50,7 +50,7 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 
 ## 接下来按此顺序执行
 
-1. **KDF 本地门禁与诊断：** Product Worker #868 全绿；Auth Benchmark #247 已将问题定位为固定参考数组录入错误，Rust POC 输出与 Python/Node 参考完全一致；#248 正在验证修复后的 Worker Wasm 构建与 Wrangler smoke。
+1. **KDF 本地门禁与诊断：** Auth Benchmark #248 和 Product Worker #868 均终态 success；本地 60k 向量、Wasm/Clippy、Wrangler Runtime、候选适配器十项检查、541 请求 Stub/失败清理和完整应用/D1/SSR 回归均通过。
 2. **并行人工项：** 操作者按 `docs/M5-ISOLATED-UAT-MATRIX.md` 将 22 项本地隔离旅程分组执行；每项单独记录角色、步骤、预期/实际、通过/失败和脱敏证据。10 个窗口已启动不等于 22 项通过。
 3. **定时远程项：** 北京时间 2026-12-31 08:05 自动启动 D1 一次性容量复测；只对 Run/Attempt 临时数据库写入合成数据，生产库只核对 migration ledger；4.2M rows 硬上限。
 4. **KDF 60k 实测：** #130 的 600k 参数因超过 Workers 100k cap 被拒绝；新目标改为 60k 后须重新测量，不能以 #130 的错误推断 60k 失败或成功。重新取得精确 main SHA 的单次授权和专用 Token，先冷请求，再执行 541 请求矩阵和 Analytics；旧 Token/授权不得复用。Argon2id 不恢复，WorkerKdfGate 继续 fail closed。

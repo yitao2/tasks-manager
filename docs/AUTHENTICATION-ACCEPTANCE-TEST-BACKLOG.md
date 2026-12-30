@@ -2,8 +2,8 @@
 
 - 用户明确要求本轮不再测试 600,000 次，改测 PBKDF2-HMAC-SHA256 / 60,000 iterations / 16-byte random salt / 32-byte derived key。
 - 应用候选适配器参数、哈希编码前缀 `i=60000`、Node Web Crypto 固定向量、独立 POC Worker 固定向量和远程 runner 响应断言均已更新。Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 已全绿；候选适配器 Runtime 的十项检查均通过。
-- 新参考向量（synthetic-password-for-benchmark-only / teamwork-benchmark-salt）为 `81c342fee79f9fb0d356c57bad684f1817f1111f0e8ffe51df4a5515e6f9403e`。Auth Benchmark #247 的实际派生值与此向量完全一致；Rust 常量数组录入错误已在 `c037b93d` 修复，#248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 正在验证。
-- 60,000 次低于 Cloudflare Workers Web Crypto 100,000 次迭代上限；Product Worker Candidate Runtime 已通过，独立 POC Worker 的参考数组错误已修复，Auth Benchmark #248 正在验证本地 Worker smoke；远程 CPU 10 ms / 内存 / 并发仍未测量。
+- 新参考向量（synthetic-password-for-benchmark-only / teamwork-benchmark-salt）为 `81c342fee79f9fb0d356c57bad684f1817f1111f0e8ffe51df4a5515e6f9403e`。Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 终态 success，Rust 参考字节数组修复后，Node、Python 与 Workers Web Crypto 输出一致。
+- 60,000 次低于 Cloudflare Workers Web Crypto 100,000 次迭代上限；Product Worker Candidate Runtime 与 Auth Benchmark POC 本地 Wrangler smoke 均通过；远程 CPU 10 ms / 内存 / 并发仍未测量。
 - OWASP 当前 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是本轮兼容性/性能测试参数，不构成生产密码安全批准。WorkerKdfGate 继续 fail closed。
 
 ---

@@ -10,9 +10,9 @@
 - 用户已明确放弃 Argon2id；本轮 KDF 测试参数设为 PBKDF2-HMAC-SHA256 / 60,000 iterations / 16-byte random salt / 32-byte output。
 - 60,000 低于 Remote KDF #130 证实的 100,000 次 Web Crypto 上限；但必须重新验证真实 Workers Free 10 ms CPU 限额、内存、并发、失败率和 Analytics。不能从 600k 历史失败推断 60k 结果。
 - OWASP 当前对 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是本轮测试参数，不构成生产密码安全批准。生产准入须有独立安全审查和明确风险接受；WorkerKdfGate 保持 fail closed。
-- Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 全绿：60k 候选 Runtime smoke、哈希格式、正确/错误密码、随机 Salt、dummy verification、故障 fail-closed 与完整应用/D1/SSR 回归均通过。Auth Benchmark #247 已确认 POC 实际派生值正确、Rust 参考字节数组录入错误，修复提交 `c037b93d` 正由 #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 复验。
+- Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 与 Auth Benchmark #248 [Run 52716309393](https://github.com/yitao2/tasks-manager/actions/runs/52716309393) 均终态 success：候选 PBKDF2 Runtime smoke、哈希格式/验证路径、故障 fail-closed、Node/Rust 向量、Wrangler local Web Crypto、完整诊断 Harness 和应用/D1/SSR 全回归均通过。
 - 远程矩阵：冷请求 1 次 + 并发 1/2/5/10 各 30 波，共 541 次请求。每个成功响应必须回显 iterations=60000、output_bytes=32；不匹配即失败。
-- 远程 60k 尚未启动。#130 的一次性 Token/授权已消耗；待 #248 的独立 POC 本地向量/Runner 全部全绿后，必须为最新 main SHA 配置新的 Cloudflare 专用 Token，并取得本轮单次 Remote Dev 授权。不得复用旧 Token，亦不包含部署、D1、公开入口或生产凭据。
+- 远程 60k 尚未启动。#130 的一次性 Token/授权已消耗；本地门禁 #248/#868 已全绿，下一步必须为最新 main SHA 配置新的 Cloudflare 专用 Token，并取得本轮单次 Remote Dev 授权。不得复用旧 Token，亦不包含部署、D1、公开入口或生产凭据。
 
 ---
 
@@ -259,7 +259,7 @@ Remote KDF 授权不是当前 B 非 KDF 审查的前置条件，也不要求先�
 5. **向用户申请一次性授权：** 我会给出当时准确的完整 main SHA、Workflow 链接、预计远程动作、资源阈值与清理步骤。用户在仓库 Actions → `TeamWork - Rust Worker and D1 POC`（`.github/workflows/teamwork-poc.yml`）选择 `main`，设置 `confirm_remote_test=true`、`confirm_deploy=false` 后手动运行。Auth Benchmark POC 是本地 CI，不是 Remote Dev 入口；本步骤不启动部署。
 6. **测量结束后：** 不完整或缺少 Analytics 样本一律判失败关闭；撤销一次性 Token、删除对应 GitHub Secret、按精确 Run/Attempt 名称核查并清理临时 Worker。只有 CPU/内存/并发/错误率/1102 数据齐全且算法安全评审通过，才进入生产 KDF 适配器接入决策。
 
-**当前状态（2026-12-30 60k 参数变更后）：** Argon2id 已正式退出；Product Worker #868 已验证 60k 候选适配器 Runtime smoke 与应用/D1/SSR 全量回归。Auth Benchmark #247 证明独立 POC 实际派生值与 Python/Node 一致，失败原因为 Rust 参考数组录入错误；`c037b93d` 已修复，#248 正在复验。远程测试尚未开始，#130 Token/授权已消耗，需新 Token/本轮单次授权。OWASP 建议 600k，60k 仅为本轮测试参数，不构成生产批准；WorkerKdfGate 保持 fail closed。
+**当前状态（2026-12-30 60k 参数变更后）：** Argon2id 已正式退出；Auth Benchmark #248 与 Product Worker #868 均终态 success，60k POC 向量、Wrangler local smoke、候选适配器 Runtime 和完整应用/D1/SSR 回归全绿。托管 Cloudflare 60k CPU/内存/并发/Analytics 尚未测量；#130 Token/授权已消耗，需新 Token/本轮单次授权。OWASP 建议 600k，60k 仅为本轮测试参数，不构成生产批准；WorkerKdfGate 保持 fail closed。
 
 
 ## 2026-12-30 Remote KDF #129 结果与复测要求
