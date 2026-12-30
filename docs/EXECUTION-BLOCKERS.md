@@ -1537,3 +1537,11 @@ Cloudflare 官方文档现已明确：`wrangler dev --remote` 是临时远程开
 1. 先实现独立的 Preview deployment benchmark harness：唯一 Preview name、仅合成请求、限定 Workers Scripts Edit + Account Analytics Read、等待 Preview 可用、541 请求、Preview Analytics 验收、无论成功/失败均执行 `wrangler preview delete` 并验证清理。
 2. 本地以 stub/mock 测试创建、等待、请求、Analytics 校验、超时、失败与清理，不实际创建 Preview。
 3. 真实运行前必须重新取得单次授权；该模式会创建持久化 Preview deployment，且若启用 workers.dev Preview URL 会产生临时可访问地址。本次 Remote Dev 授权不包含它。
+
+
+## 2026-12-30 KDF Preview Harness 当前卡点
+
+- Remote Dev #133/#137 已终态；541/541 请求成功但 Preview Analytics 无 invocation rows，CPU/内存资源门禁失败关闭。旧 Remote Dev workflow 已退役。
+- 新 Preview Harness 代码已落 main：Bearer fail-closed、随机 token、541 请求、精确 Analytics、自动删除及 URL 404/410 验证。Auth Benchmark #281 等待 CI Runner；完成前不创建真实 Preview。
+- 新 Preview workflow 为手动触发且默认不运行；实际创建公开 workers.dev Preview URL 需要用户对准确 SHA 新的明确单次授权。
+- 用户尚需撤销 #137 新 Cloudflare Token、删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。连接器不支持 Secrets 管理 API；保留 D1 Token/Account ID。
