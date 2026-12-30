@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/ci/trigger-worker-product-check"
       - ".github/workflows/worker-product-check.yml"
+      - "crates/task-worker/scripts/d1-capacity-budget.mjs"
+      - "crates/task-worker/scripts/test-d1-capacity-budget.mjs"
+      - "crates/task-worker/scripts/d1-remote-capacity-benchmark.mjs"
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
     paths:
@@ -76,6 +79,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24.15.0"
+      - name: Test remote D1 rows_read budget reservation guard
+        run: npm run test:d1-capacity-budget
       - name: Test isolated KDF benchmark Worker name helper
         working-directory: poc/auth-benchmark
         run: node --test scripts/apply-benchmark-worker-name.test.mjs
