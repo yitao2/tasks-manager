@@ -24,3 +24,9 @@
 - 本轮容量复测不创建、不迁移、不写入、不删除 production D1。Provision 只从数据库列表读取既有 teamwork-production，再只读查询 sqlite_schema 和 d1_migrations.name，并与仓库 migrations 文件名逐项比较。
 - 如果 production DB 不存在、ledger 缺失、存在 pending/unknown migrations 或只读查询失败，均只写入诊断报告并继续隔离容量测试；不得自动创建 production DB 或应用任何 production migration。
 - 仅本次 Run ID + Attempt 唯一容量库允许创建、迁移、写入合成数据和自动删除。
+
+## 2026-12-30 最终安全边界
+
+- production D1 仅只读核对 sqlite_schema 与 d1_migrations.name；即使发现 pending/unknown migration 也只报告，不自动创建或迁移生产库。
+- 只有 Run ID + Attempt 唯一的临时容量库允许应用 30 个本地 migration 文件、写入合成数据并在完成后删除。
+- 手动 workflow_dispatch 需要 main 分支并将 confirm_capacity_test 显式设为 true（默认 false）；定时触发仍仅 2026-12-31 00:05 UTC 放行。

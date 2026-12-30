@@ -2158,3 +2158,11 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 ## 2026-12-30 Preview Token 隔离
 
 新 Preview 工作流使用独立 Secret `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`，不得复用已消耗的 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。旧 Remote KDF Token 应撤销并删除对应 GitHub Secret；Preview 真实运行前需新建 Workers Scripts Edit + Account Analytics Read 专用 Token，并仅配置到 Preview Secret。
+
+
+## 2026-12-30（北京时间，UTC+8） 持续执行状态更新
+
+- Auth Benchmark #313（Run 52770045382，SHA 2a79fb7）运行中；覆盖 Preview Analytics 聚合、配置 fixture、清理 Harness、Preview auth fail-closed。#311/#312 仅是旧测试夹具/断言失败，已在当前测试提交修复，待 #313 终态。
+- Product Worker #870（Run 52769819313，SHA afa32615）运行中；D1 migration ledger 比较器与其 5 项单测已通过，后续仍需完成 Playwright UI、备份恢复与完整 Worker 回归。
+- D1 2026-12-31 08:05 北京时间容量复测已收紧为生产 D1 只读核对，临时容量库单独迁移/注入/清理。手动 dispatch 必须显式 confirm_capacity_test=true 且 ref=main；普通 push 不触发远程执行。
+- Preview 真实部署未授权、未创建；WorkerKdfGate 继续 fail closed。M5 22 项人工旅程未关闭。

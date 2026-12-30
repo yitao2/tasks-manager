@@ -232,3 +232,10 @@ M5 阶段 A 退出条件：
 - Worker Preview Harness 尚处于本地 mock/CI 验证阶段，尚未创建真实 Preview。workers.dev Preview URL 默认公开；真实运行需要新专用 Token、准确 SHA 单次授权和公开 URL 风险接受。
 - 旧 CLOUDFLARE_REMOTE_TEST_API_TOKEN 撤销与 GitHub Secret 删除仍待用户留证；CLOUDFLARE_PREVIEW_TEST_API_TOKEN 尚未创建。
 - 22 项隔离人工旅程仍需逐项执行和留证；10 个角色窗口启动记录不等于用例通过。
+
+
+## 2026-12-30（北京时间，UTC+8） 当前自动化门禁
+
+- Remote Dev #133/#137 请求矩阵成功但无 Analytics 样本，资源门禁 fail closed；不视为生产 KDF 验收。
+- Preview 本地 Harness 的 Analytics 分组、cleanup mock、fail-closed auth 正在由 Auth Benchmark #313 验证（Run 52770045382）。未通过前不创建真实 Preview。
+- 22 项 M5 人工旅程仍需用户在隔离浏览器逐项执行并留证；自动化 CI 不替代真实业务角色 UAT。

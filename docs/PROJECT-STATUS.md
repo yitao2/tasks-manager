@@ -260,3 +260,14 @@ Cloudflare issue #15945（closed as duplicate）及关联 open issue #73 报告 
 - 明早北京时间 08:05 的 D1 容量工作流已进一步收紧：production D1 仅只读检查 sqlite_schema 与 d1_migrations 完整文件名集合；不再创建 production 数据库、不运行 production migrations、不写入生产数据。
 - 只有 Run ID + Attempt 唯一的临时容量库执行 migrations、合成数据注入和 20/50/100 用户查询；预算仍为 4.2M rows_read，失败后只删除本轮创建的容量库。
 - 新增 migration ledger 比较器和单测，覆盖完全一致、缺失、未知及重复 migration 名称；CI 需通过后才允许定时容量工作流执行。
+
+
+## 2026-12-30（北京时间，UTC+8） 最新 CI 与权限边界回写
+
+- 当前 main SHA：04bd828cdea6fa170629f0a9c9da267a330bc7df。
+- Auth Benchmark #311/#312 为历史失败：#311 是旧 Preview config fixture no-op；#312 是旧 Preview cleanup 测试的命令断言未匹配 Wrangler 版本字符串。#313（Run 52770045382，SHA 2a79fb7de9512213cafa557713bd6e48b57739a6）正在执行，包含 fixture、Analytics 聚合、Preview cleanup 断言修复，以及 Preview auth config 缺失/false 时 fail-closed 的 Rust 代码和单测。尚未终态，不得写为通过。
+- Product Worker #870（Run 52769819313，SHA afa326151327bc0e051c4a0be0e792446bb366bf）正在执行；已通过 Rust fmt、Wasm check、Clippy、native tests、D1 rows_read budget test、production migration ledger 比较器 5 项单测、KDF harness 前置项，当前在 Playwright Chromium 安装步骤。
+- D1 容量复测代码已改为：production DB 只读查询 schema 和 d1_migrations 文件名集合，不创建 production DB、不运行 production migrations、不写生产数据；只有本轮唯一临时容量库执行 migrations、合成数据和清理。提交 afa32615；移除 production migrations 工作流步骤提交 6003026b；手动 workflow_dispatch 需 main + confirm_capacity_test=true 提交 04bd828c。
+- D1 workflow push 事件 #9 因无 [remote-d1-once] 标记而 skipped，没有远程 D1 操作。定时任务仍为 2026-12-31 00:05 UTC / 北京时间 08:05；4.2M rows_read 预算不变。
+- Preview 真实 deployment 尚未创建，未创建新 Preview Token，未产生公开临时 URL。真实运行必须另行明确授权；Remote Dev 两轮旧授权不得复用。
+- WorkerKdfGate 继续 fail closed；PBKDF2 60k 仍为测试参数，不是生产安全批准。旧 CLOUDFLARE_REMOTE_TEST_API_TOKEN 撤销与 GitHub Secret 删除仍待用户留证；新 CLOUDFLARE_PREVIEW_TEST_API_TOKEN 尚未创建。
