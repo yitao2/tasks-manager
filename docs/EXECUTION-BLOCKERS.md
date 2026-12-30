@@ -1432,7 +1432,7 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 
 - 已完成正式认证代码的静态审查，范围与结论见 `docs/AUTH-KDF-WORKERS-RUNBOOK.md` 和 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
 - 没有发现可在不改变安全策略的前提下需要立即修复的代码缺陷；不为制造代码变更而修改已通过实现。
-- 真正的外部阻塞仍是 BLK-KDF-REMOTE：Remote Dev 尚无任何有效 Cloudflare CPU/内存/并发样本，必须对最新准确 SHA 单独授权。未取得授权前不执行远程操作，WorkerKdfGate 保持 fail closed。
+- 真正的外部阻塞仍是 BLK-KDF-REMOTE：Run #129 已取得有效的部分样本——Argon2id 541 次请求有 46 次在 concurrency=10 触发 CPU time limit 相关失败；PBKDF2 cold request HTTP 500；Analytics CPU/memory 指标缺失。当前不能批准生产 KDF。用户已删除一次性 KDF Token；若要继续远程测量，必须先修复/补齐本地诊断，再针对新 SHA 重新单次授权并配置新 Token。未取得新授权前不执行远程操作，WorkerKdfGate 保持 fail closed。
 
 
 ## 2026-12-29 Remote KDF #127 启动诊断

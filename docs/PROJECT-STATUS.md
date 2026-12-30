@@ -65,8 +65,8 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 
 - D1 Run [#52674947238](https://github.com/yitao2/tasks-manager/actions/runs/52674947238) 已完成：生产库 `teamwork-production` 29 项 Migration 成功，Schema 已在 Cloudflare 远程 D1 建立；容量库测试报告 Artifact `18208298722`。20/50 并发样本已取得，100 并发未执行；本轮累计读取 5,147,660 rows，超过 Workers Free 日限额。临时容量数据库已删除，生产库数据保留。下一轮不早于 2026-12-31 00:00 UTC。
 - 远程 D1 新 harness 改为 800 tasks、每虚拟用户每档只执行一条查询，三类 SQL 均衡分配，每档启动前预留读取预算，保护阈值 4.2M rows。普通 push 不再触发 D1 远程工作流。
-- Auth Benchmark #234 [Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704) 已全绿；新远程 KDF 已按本轮授权通过单次专用 marker push 触发。触发 commit 的 SHA 和实际 Run ID 在触发后追加。
-- Cloudflare Workers Free D1 官方当前额度：5M rows read/day、100k rows written/day；每日 00:00 UTC 重置。官方说明超额后 D1 查询会被拒绝，直到重置；已存储数据不受影响。
+- Auth Benchmark #234 [Run 52674549704](https://github.com/yitao2/tasks-manager/actions/runs/52674549704) 和后续本地诊断回归 #236 均已通过；真实 Remote KDF #129 已终态失败，具体 CPU / HTTP / Analytics 证据见下方终态记录。用户已删除 KDF Token，不得复用旧授权。
+- Cloudflare Workers Free D1 本次核验额度：5M rows read/day、100k rows written/day；每日 00:00 UTC（北京时间 08:00）重置。官方说明超额后 D1 查询会被拒绝，直到重置；已存储数据不受影响。
 
 ## 2026-12-30 生产 D1 binding 与 C 线优化
 
@@ -87,8 +87,9 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 ## 2026-12-30 最新同 SHA 产品回归
 
 - Product Core [#52676502311](https://github.com/yitao2/tasks-manager/actions/runs/52676502311)，SHA `f72272cb`：终态 success；Rust fmt、workspace tests、Clippy、SQL transaction tests 和 analytics benchmark 均通过，上传 Artifact `18209873399`。
-- Product Worker [#52676502386](https://github.com/yitao2/tasks-manager/actions/runs/52676502386)，SHA `f72272cb`：仍在执行；Worker Wasm/feature builds、Clippy、原生单测通过，当前在真实 Age + Wrangler local D1 backup/restore 往返步骤。
-- Remote KDF TeamWork POC #129 [Run 52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，SHA `fb9f8901`：build-and-test 仍在执行，尚未进入 remote-auth-benchmark Job。
+- Product Worker #863 [Run 52677470912](https://github.com/yitao2/tasks-manager/actions/runs/52677470912)，SHA `6d0cba1e`：终态 success，56 个实际步骤成功、0 失败。
+- Auth Benchmark #236 [Run 52680782543](https://github.com/yitao2/tasks-manager/actions/runs/52680782543)，SHA `46b935d4`：16 个实际检查步骤全部成功、0 失败，包括 Worker Wasm build 和本地 Wrangler PBKDF2 smoke。
+- Remote KDF #129 [Run 52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，SHA `fb9f8901`：终态 failure；Argon2id concurrency=10 有 46 次 CPU time limit 相关 HTTP 503，PBKDF2 cold request HTTP 500，Analytics Preview 未取得指标。用户已删除 KDF Token，未部署。
 - 正式 Worker Wrangler binding 已指向 `teamwork-production` 的 UUID `73222b38-7445-4f24-bff1-be63128ec719`；`workers_dev=false`、`preview_urls=false` 保持不变，未部署。
 
 ## 2026-12-30 Worker CI 恢复测试兼容性修复
@@ -112,14 +113,9 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 - KDF TeamWork POC [#129 / Run 52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`：前置 build-and-test 23 个实际步骤全部 success；remote-auth-benchmark 的 Secret/授权/隔离配置检查、Analytics Run 过滤及 Linux/Rust prerequisites、worker-build 安装均通过；当前在 Build isolated benchmark Worker。实际 Remote Dev 请求矩阵和 Workers Analytics 尚未启动。deploy-phase0 明确 skipped。
 
 
-## 2026-12-30 续做状态复核（main `5a247b5a`）
+## 2026-12-30 续做状态复核（旧快照说明）
 
-- Product Worker #863（Run `52677470912`，SHA `6d0cba1e03024243e8e2857fae146a451cc41e08`）已终态 success：56 个实际步骤成功、0 失败。上一轮 #862 的本地 D1 restore fixture 名称硬编码缺陷已关闭。
-- Remote KDF #129（Run `52676195741`，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`）：前置 build-and-test success；Remote Dev Worker build 和 Analytics preflight success；实际 Remote Dev benchmark 步骤已结束为 failure。当前 Analytics 查询步骤仍在执行，最终 Artifact/脱敏日志尚未可取。没有触发 `deploy-phase0`，没有正式 Worker 部署。
-- 远程 D1 #6（Run `52674947238`）：生产库 29 项 Migration 成功；容量测试因实际 rows_read 达到 `5,147,660` 超过 Free 额度而失败，100 用户档未执行；临时容量库已清理。修复后 harness 的下一运行不得早于 `2026-12-31 00:00 UTC`（东京时间 09:00）。
-- 本地 Core #654 / Worker #863 已覆盖当前产品运行时代码；main 后续差异主要为状态文档，不重复全量产品测试。
-- M5 10 角色窗口只完成启动和页面初看，22 项人工旅程仍未逐项留证；真实员工试用建议与第一版部署后的需求方试用区分记录。
-- 正式 D1 schema 已建立但 Worker 未部署；`workers_dev=false`、`preview_urls=false` 继续保持。生产登录 Secret `AUTH_RATE_LIMIT_HMAC_KEY` 仍待正式部署窗口生成/配置。
+- 本节此前记录的 main `5a247b5a` 状态已被当前文件顶部的 A/B/C/D 快照、Auth Benchmark #236 终态、D1 北京时间排期和 KDF #129 终态诊断取代。后续续做以顶部当前状态为准；本节不再保留旧的“Analytics 收尾中”或“Worker CI 运行中”状态。
 
 ## D1 容量复测已安排
 
