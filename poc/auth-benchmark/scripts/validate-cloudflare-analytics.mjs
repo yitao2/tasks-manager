@@ -13,7 +13,7 @@ const WORKER_NAME_PATTERN = /^teamwork-auth-benchmark-\d+-[1-9]\d*-(pbkdf2-webcr
  * @param {{algorithm: string, expectedScriptName: string}} options 本次授权算法和精确 Worker 名称。
  * @returns {Record<string, unknown>} 可归档的最小指标摘要。
  */
-export function validateAnalytics(data, { algorithm, expectedScriptName } = {}) {
+export function validateAnalytics(data, { algorithm, expectedScriptName, expectedPreviewSlug } = {}) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("Cloudflare Analytics 响应不是对象");
   }
@@ -52,6 +52,9 @@ export function validateAnalytics(data, { algorithm, expectedScriptName } = {}) 
   }
   if (typeof dimensions.previewSlug !== "string" || dimensions.previewSlug.trim() === "") {
     throw new Error("Analytics Preview slug 缺失");
+  }
+  if (expectedPreviewSlug !== undefined && dimensions.previewSlug !== expectedPreviewSlug) {
+    throw new Error("Analytics Preview slug 与本次运行不匹配");
   }
   if (dimensions.status !== "success") {
     throw new Error("存在非 success invocation：" + String(dimensions.status));
