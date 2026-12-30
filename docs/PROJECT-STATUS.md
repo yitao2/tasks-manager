@@ -238,3 +238,8 @@ Cloudflare 官方 Local Development 文档将 `wrangler dev --remote` 描述为�
 ## 2026-12-30 Preview URL 删除残留风险补充
 
 Cloudflare issue #15945（closed as duplicate）及关联 open issue #73 报告 Preview delete 成功后部分 workers.dev alias 仍服务旧 deployment。Preview Harness 因此增加 1-hour Bearer hard expiry、secret delete、Preview delete、唯一 Worker delete 和 URL 404/410 验证。若仍有 URL 残留，Job 失败；旧 deployment 到期返回 503。真实 Preview 尚未获本轮授权，不会自动创建。
+
+
+### Preview 凭据隔离
+
+新手动 Preview 工作流只读取 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`，不读取旧 Remote Dev Secret。#137 Token/Secret 不得复用；真实 Preview 运行前需新建专用 Token。
