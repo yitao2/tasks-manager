@@ -65,7 +65,7 @@ cleanup_preview() {
   local rc=0
   [[ "$create_attempted" == true ]] || return 0
   if [[ "$secret_installed" == true ]]; then
-    if npx wrangler preview secret delete BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-secret-delete.log" 2>&1; then
+    if npx --yes wrangler@4.177.0 preview secret delete BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-secret-delete.log" 2>&1; then
       secret_installed=false
       write_metadata
       local revoked=false
@@ -81,12 +81,12 @@ cleanup_preview() {
       rc=1
     fi
   fi
-  npx wrangler preview delete --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-delete.log" 2>&1 || {
+  npx --yes wrangler@4.177.0 preview delete --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-delete.log" 2>&1 || {
     echo "wrangler preview delete failed; continuing with Worker deletion" >&2
     rc=1
   }
   # Preview deletion can leave a parent Worker script. Delete only the unique run-scoped Worker.
-  yes | npx wrangler delete --name "$worker_name" --config "$config" > "$RUNNER_TEMP/worker-delete.log" 2>&1 || {
+  yes | npx --yes wrangler@4.177.0 delete --name "$worker_name" --config "$config" > "$RUNNER_TEMP/worker-delete.log" 2>&1 || {
     echo "unique benchmark Worker deletion failed" >&2
     rc=1
   }
@@ -156,7 +156,7 @@ NODE
 
 preview_json="$RUNNER_TEMP/preview-create.json"
 preview_log="$RUNNER_TEMP/preview-create.log"
-if ! npx wrangler preview --config "$config" --worker-name "$worker_name" --name "$preview_slug" --json > "$preview_json" 2> "$preview_log"; then
+if ! npx --yes wrangler@4.177.0 preview --config "$config" --worker-name "$worker_name" --name "$preview_slug" --json > "$preview_json" 2> "$preview_log"; then
   if [[ -s "$preview_json" ]]; then
     preview_url="$(parse_preview_url "$preview_json" 2>/dev/null || true)"
     write_metadata
@@ -175,7 +175,7 @@ bearer_token="$(openssl rand -hex 32)"
 # Mark the secret as possibly installed before the API call; cleanup will attempt revocation even on ambiguous CLI failure.
 secret_installed=true
 write_metadata
-printf '%s' "$bearer_token" | npx wrangler preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-put.log" 2>&1
+printf '%s' "$bearer_token" | npx --yes wrangler@4.177.0 preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-put.log" 2>&1
 auth_header_file="$RUNNER_TEMP/preview-auth-header"
 (umask 077; printf 'Authorization: Bearer %s\n' "$bearer_token" > "$auth_header_file")
 chmod 600 "$auth_header_file"
