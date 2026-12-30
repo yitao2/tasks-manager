@@ -208,3 +208,13 @@ Cloudflare 官方文档对两种模式有明确区分：
 - Preview URL 默认公开。正式 Harness 必须使用 fail-closed Worker route：缺少随机 `BENCHMARK_BEARER_TOKEN` 返回 503，错误/缺失请求头返回 401；仅正确 token 可执行 KDF。先部署缺 secret 的拒绝态，再用 `wrangler preview secret put` 注入 token（该命令会创建新 deployment）。
 - 测试后必须 `wrangler preview delete` 并验证 URL 不再可访问；create、secret、request、Analytics、delete 任一失败都 fail closed。
 - 现阶段只准备 Harness 和本地 mocks；不得实际创建 Preview。真实 Preview 需要用户对准确 SHA 新的单次授权。
+
+
+## 2026-12-30 21:43（北京时间）Preview Harness 当前状态
+
+- #133/#137 Remote Dev 541/541 HTTP 200，但 Analytics 空样本；资源门禁未通过，旧授权失效。
+- Preview Harness 使用 wrangler preview 创建独立 Preview deployment。代码/本地 mock 已覆盖 fail-closed auth、短时 Bearer、541 请求、Analytics Preview slug、清理和 URL 验证。
+- Query 改为 dimensions { scriptName previewSlug status }，避免时间桶拆分造成 validator 无法聚合。修复提交 9e8ee0007e24be34c99e46c2aaef2defa79b0796。
+- #305 旧 SHA 因 Preview config 测试夹具 no-op 失败；修复提交 d9270c2847e698bcc121c0b4d2a7076b5c3f8d0a。当前 #311 Run 52768084039 在 SHA bc344661 验证全部修复。
+- 尚未创建真实 Preview，也未执行 Preview 请求矩阵；workers.dev URL 默认公开。真实运行需要新专用 Token/Secret 和用户针对准确 SHA 的单次授权。
+- WorkerKdfGate 继续 fail closed；60k 仍低于 OWASP 600k 基线。

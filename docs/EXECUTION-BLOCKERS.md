@@ -1558,3 +1558,13 @@ Cloudflare 官方文档现已明确：`wrangler dev --remote` 是临时远程开
 
 - 新 Preview workflow 使用独立 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`，旧 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 不得复用。
 - 用户需撤销 #137 的旧 Token 并删除旧 GitHub Secret；新 Preview Token 仅在明确授权运行前创建。
+
+
+## 2026-12-30 21:43（北京时间）KDF Preview 下一阶段真实卡点
+
+- #133/#137 Remote Dev 541 请求均通过，但没有 Preview invocation metrics；资源验收未通过，旧授权和 Token 不可复用。
+- #9e8ee000 已修正 Analytics 聚合维度；#d9270c28 修正 Preview config missing-auth 测试夹具和 Token 缺失提示。#305 旧 SHA Run 52767008494 终态失败，原因是旧 fixture 未实际删除认证设置；#311 当前 SHA Run 52768084039 正在执行验证。
+- 真实 wrangler preview 会创建独立 Preview deployment 和默认公开的 workers.dev URL；preview secret put/delete 也会创建新 deployment。删除后还必须验证 URL 404/410，且可能存在已知 Preview alias 残留风险。不能在未明确授权真实公开 URL 的情况下自动创建。
+- 可继续的非授权工作：本地 harness/Analytics 聚合测试、CI 失败修复、配置/清理安全审查、M5 本地隔离准备和文档台账。
+- 真实 Preview 测量前的用户门禁：新建独立 Cloudflare Token（Workers Scripts Edit + Account Analytics Read），配置 GitHub Secret CLOUDFLARE_PREVIEW_TEST_API_TOKEN，并针对准确 main SHA 明确授权一次公开 workers.dev Preview 创建与清理。不得复用 Remote KDF Token。
+- 旧 CLOUDFLARE_REMOTE_TEST_API_TOKEN 需用户手动撤销/删除；D1 Token 不受影响。

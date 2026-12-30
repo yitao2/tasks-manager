@@ -1,10 +1,10 @@
-# M5 隔离环境人工验收矩阵\n> 当前人工验收进度见 [`docs/PROJECT-STATUS.md`](PROJECT-STATUS.md)。最近产品自动化基线为 Product Core #654 / Product Worker #863；10 个隔离角色窗口曾启动并完成初步页面查看，但 **22 项人工旅程仍须逐项留证**，不能按窗口数量或 CI 结果关闭。\n
+# M5 隔离环境人工验收矩阵\n> 当前人工验收进度见 [`docs/PROJECT-STATUS.md`](PROJECT-STATUS.md)。**22 项本地/隔离人工旅程仍须逐项留证**，不能按窗口数量或 CI 结果关闭。当前 Preview Harness 尚未创建真实 Preview；KDF Gate 仍 fail closed。\n
 
 ## 2026-12-30 当前人工验收安排（北京时间）
 
 - 22 项本地/隔离旅程按四组批量执行：UI/认证、组织与账号、任务/协作/通知、报表/管理员/运维。每组可连续操作减少环境切换，但每个 M5 ID 单独记录。
 - 每项记录：操作者角色、前置状态、实际操作步骤、预期、实际结果、pass/fail/blocked、脱敏截图或日志、复核人/时间。失败项登记缺陷并重测；未留证不计通过。
-- `M5-AUTH-001/002` 只验证匿名安全边界和 KDF fail-closed 提示；Remote KDF #133 已完成 541/541 合成请求，但 Analytics 缺少 Preview 样本，CPU/内存资源门禁失败关闭，生产 KDF 尚未批准。#133 一次性授权已消耗；Cloudflare 专用 Token 撤销与 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 删除仍待留证。不得将 503 视为成功登录，也不得测试真实凭据。
+- `M5-AUTH-001/002` 只验证匿名安全边界和 KDF fail-closed 提示；Remote KDF #133/#137 均 541/541 合成请求成功，但 Analytics 无 Preview 样本，CPU/内存资源门禁失败关闭，生产 KDF 尚未批准。两轮授权已消耗；旧 Cloudflare 专用 Token 撤销与 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 删除仍待留证。新 Preview Token 尚未创建。不得将 503 视为成功登录，也不得测试真实凭据。
 - `M5-OPS-001/002` 仅运行本地备份恢复与桌面事故演练；远程 D1、生产部署、生产 DR 和真实员工 UAT 均不在本轮人工验收授权内。
 ## 2026-12-29 当前执行状态（对齐最新产品自动化基线）
 
@@ -224,3 +224,11 @@ M5 阶段 A 退出条件：
 - 为 Windows 操作者增加 WSL2 Ubuntu + WSLg 路径，完整工具链与隔离边界见 `docs/M5-WINDOWS-WSL2-RUNBOOK.md`。
 - 本地 M5 人工测试依赖 Node Playwright 1.66.0；Python Playwright 包不满足 Node `import`。手册现补充了 CI 同款临时 Node Playwright 安装步骤。
 - 现有脚本默认启动 Playwright 管理的 Chromium，不自动使用 Windows 已安装的 Chrome。
+
+
+## 2026-12-30 21:43（北京时间）KDF/Preview 安全边界更新
+
+- #133/#137 Remote Dev 请求矩阵已完成，但 Analytics 无 invocation rows，资源门禁均未通过；不得把请求成功记为 KDF 生产验收。
+- Worker Preview Harness 尚处于本地 mock/CI 验证阶段，尚未创建真实 Preview。workers.dev Preview URL 默认公开；真实运行需要新专用 Token、准确 SHA 单次授权和公开 URL 风险接受。
+- 旧 CLOUDFLARE_REMOTE_TEST_API_TOKEN 撤销与 GitHub Secret 删除仍待用户留证；CLOUDFLARE_PREVIEW_TEST_API_TOKEN 尚未创建。
+- 22 项隔离人工旅程仍需逐项执行和留证；10 个角色窗口启动记录不等于用例通过。

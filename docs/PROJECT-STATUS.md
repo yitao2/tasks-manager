@@ -1,6 +1,6 @@
 # TeamWork 项目当前状态（唯一快速入口）
 
-> 最后更新：2026-12-30（北京时间，UTC+8）。后续每次续做先读本文件和下方列出的最新 Actions，不再从头扫描长计划。发生新的提交、Run 终态或验收结果时，必须同步更新本文件与对应专项台账。
+> 最后更新：2026-12-30 21:43（北京时间，UTC+8）。后续每次续做先读本文件和下方列出的最新 Actions，不再从头扫描长计划。发生新的提交、Run 终态或验收结果时，必须同步更新本文件与对应专项台账。
 
 ## 当前主线
 
@@ -243,3 +243,13 @@ Cloudflare issue #15945（closed as duplicate）及关联 open issue #73 报告 
 ### Preview 凭据隔离
 
 新手动 Preview 工作流只读取 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`，不读取旧 Remote Dev Secret。#137 Token/Secret 不得复用；真实 Preview 运行前需新建专用 Token。
+
+## 2026-12-30 21:43（北京时间）Preview Harness 与 KDF 当前终态校准
+
+- Remote KDF #133/#137：各自 541/541 HTTP 200、0 请求失败；Preview Analytics 均为空，CPU P95/max、memory P999、sampleInterval 没有有效数据，资源门禁 fail closed。两轮授权已消耗，禁止 rerun/复用 Token。
+- Preview Harness 已实现：独立 wrangler.preview.toml、严格配置白名单、无 Secret 503、错误 Bearer 401、随机 256-bit Secret、1 小时硬过期、541 请求矩阵、Preview slug Analytics、Secret revoke、Preview/唯一 Worker 删除和 URL 验证。真实 Preview 尚未创建。
+- Analytics query 已从 dimensions { datetime scriptName previewSlug status } 改为 dimensions { scriptName previewSlug status }，避免时间桶拆分导致 validator 无法聚合；修复提交 9e8ee0007e24be34c99e46c2aaef2defa79b0796。
+- Auth Benchmark #295 Run 52766091160 在旧 SHA 失败：Preview config test 对含注释配置做了 no-op 字符串替换。fixture 修复提交 d9270c2847e698bcc121c0b4d2a7076b5c3f8d0a。#305 Run 52767008494（SHA 3fc1fdb7）确认仍在该旧 fixture 失败；当前 SHA bc344661bc09b197836d16c65db0b468c56ee64e 的 #311 Run 52768084039 正在执行，包含修复后的 fixture、Analytics 聚合和 Preview cleanup 修复。
+- 旧 Remote KDF 专用 Token 与 GitHub Secret CLOUDFLARE_REMOTE_TEST_API_TOKEN 仍需用户手动撤销/删除；新 Preview Token CLOUDFLARE_PREVIEW_TEST_API_TOKEN 尚未创建。保留独立 D1 Token 和 Account ID。
+- 没有创建真实 Preview、没有公开临时 URL、没有执行 Preview 远程请求。真实 Preview 需要单独明确授权，授权必须覆盖公开 workers.dev URL、1 小时有效期、Secret/Preview/Worker 清理和残留风险。
+- WorkerKdfGate 继续 fail closed。PBKDF2 60k 是测试参数，低于 OWASP 600k 基线，不是生产批准。
