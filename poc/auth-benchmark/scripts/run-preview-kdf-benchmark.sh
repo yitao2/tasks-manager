@@ -9,7 +9,8 @@ action="${1:-}"
 [[ -n "${CLOUDFLARE_API_TOKEN:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || { echo "Cloudflare credentials missing" >&2; exit 64; }
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-config="$script_dir/../wrangler.preview.toml"
+base_config="$script_dir/../wrangler.preview.toml"
+config="$RUNNER_TEMP/wrangler.preview.toml"
 metadata="$RUNNER_TEMP/teamwork-preview-kdf-metadata.json"
 worker_name="teamwork-auth-benchmark-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-pbkdf2-webcrypto"
 preview_slug="kdf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -20,13 +21,14 @@ cleanup_done=false
 benchmark_started_at=""
 benchmark_ended_at=""
 secret_installed=false
+auth_expires_at=0
 write_metadata() {
-  node --input-type=module - "$metadata" "$worker_name" "$preview_slug" "$preview_url" "$benchmark_started_at" "$benchmark_ended_at" "$secret_installed" <<'NODE'
+  node --input-type=module - "$metadata" "$worker_name" "$preview_slug" "$preview_url" "$benchmark_started_at" "$benchmark_ended_at" "$secret_installed" "$auth_expires_at" <<'NODE'
 import fs from "node:fs";
-const [path, workerName, previewSlug, previewUrl, startedAt, endedAt, secretInstalled] = process.argv.slice(2);
+const [path, workerName, previewSlug, previewUrl, startedAt, endedAt, secretInstalled, authExpiresAt] = process.argv.slice(2);
 const tmp = path + ".tmp";
 fs.writeFileSync(tmp, JSON.stringify({
-  workerName, previewSlug, previewUrl, startedAt, endedAt, secretInstalled: secretInstalled === "true"
+  workerName, previewSlug, previewUrl, startedAt, endedAt, secretInstalled: secretInstalled === "true", authExpiresAt: Number(authExpiresAt)
 }) + "\n", { mode: 0o600 });
 fs.renameSync(tmp, path);
 NODE
@@ -43,6 +45,7 @@ for (const key of ["workerName", "previewSlug", "previewUrl", "startedAt", "ende
   console.log(value[key]);
 }
 console.log(value.secretInstalled === true ? "true" : "false");
+console.log(String(value.authExpiresAt ?? 0));
 NODE
 )
   worker_name="${values[0]}"
@@ -51,7 +54,9 @@ NODE
   benchmark_started_at="${values[3]}"
   benchmark_ended_at="${values[4]}"
   secret_installed="${values[5]}"
+  auth_expires_at="${values[6]}"
   [[ "$secret_installed" == true || "$secret_installed" == false ]]
+  [[ "$auth_expires_at" =~ ^[1-9][0-9]{8,9}$ ]]
   [[ "$worker_name" == "teamwork-auth-benchmark-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-pbkdf2-webcrypto" ]]
   [[ "$preview_slug" == "kdf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ]]
 }
@@ -106,7 +111,7 @@ on_exit() {
   trap - EXIT INT TERM
   if [[ "$action" == create && "$create_attempted" == true && "$cleanup_done" != true && "${PREVIEW_HARNESS_KEEP:-false}" != true ]]; then
     if cleanup_preview; then
-      rm -f "$metadata"
+      rm -f "$metadata" "$config"
     else
       rc=1
     fi
@@ -119,13 +124,18 @@ trap 'exit 143' TERM
 
 if [[ "$action" == cleanup ]]; then
   load_metadata
+  [[ -f "$config" ]] || { echo "generated Preview config missing; cannot safely target cleanup" >&2; exit 1; }
+  node "$script_dir/validate-preview-wrangler-config.mjs" "$config"
   create_attempted=true
   cleanup_preview
-  rm -f "$metadata"
+  rm -f "$metadata" "$config"
   exit 0
 fi
 
 [[ "${TEAMWORK_PREVIEW_TEST_AUTHORIZED:-}" == "true" ]] || { echo "TEAMWORK_PREVIEW_TEST_AUTHORIZED=true is required" >&2; exit 64; }
+auth_expires_at="$(( $(date -u +%s) + 3600 ))"
+sed "s/BENCHMARK_AUTH_EXPIRES_AT = \"0\"/BENCHMARK_AUTH_EXPIRES_AT = \"$auth_expires_at\"/" "$base_config" > "$config"
+chmod 600 "$config"
 node "$script_dir/validate-preview-wrangler-config.mjs" "$config"
 
 write_metadata
