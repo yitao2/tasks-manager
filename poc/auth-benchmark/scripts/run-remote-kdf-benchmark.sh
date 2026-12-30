@@ -68,17 +68,12 @@ for algorithm in pbkdf2-webcrypto; do
         requested_iterations="unknown"
         if [[ "$response_excerpt" =~ requested[[:space:]]+([0-9]+) ]]; then
           requested_iterations="${BASH_REMATCH[1]}"
-        fi
-        printf '%s\\n' \\
-          'failure_class=workers_pbkdf2_iteration_cap' \\
-          'maximum_supported_iterations=100000' \\
-          "configured_iterations=$pbkdf2_iterations" \\
-          "requested_iterations=$requested_iterations" \\
+        printf '%s\n' \
+          'failure_class=workers_pbkdf2_iteration_cap' \
+          'maximum_supported_iterations=100000' \
+          "configured_iterations=$pbkdf2_iterations" \
+          "requested_iterations=$requested_iterations" \
           'warm_matrix=not_started' >> "$report"
-        echo "Cloudflare Workers 报告 PBKDF2 iteration cap；当前测试参数为 $pbkdf2_iterations，响应要求值为 $requested_iterations。停止远程测试。" >&2
-      else
-        echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2
-      fi
       exit 1
     fi
     if [[ -n "$session_pid" ]] && ! kill -0 "$session_pid" 2>/dev/null; then
