@@ -7,26 +7,14 @@
 
 ## 当前决策（2026-12-30，北京时间）
 
-- 用户已明确放弃 Argon2id。它不再属于活动候选，不再构建其 POC Wasm、不再启动 Argon2id 远程 Worker，也不再维护相应测试矩阵。Run #129 的 CPU 超限结果只保留为历史证据。
-- 密码 KDF 目标保持 PBKDF2-HMAC-SHA256 600,000 iterations、CSPRNG 独立 16-byte Salt、32-byte 派生值；但 Remote Run #130 已证明托管 Workers 原生 Web Crypto 会拒绝超过 100,000 次迭代。本 runbook 不再把 Workers Web Crypto 视为可执行的 600,000 次路径。
-- 本地 POC 只提供 /bench/pbkdf2-webcrypto 路由；远程只创建一个按 Run ID/Attempt 唯一命名的 PBKDF2 Worker。请求矩阵为 1 次冷请求 + 并发 1/2/5/10 各 30 波，共 541 次请求。
-- Remote Run #130 已归档 PBKDF2 冷请求 HTTP 500 根因：`NotSupportedError: Pbkdf2 failed: iteration counts above 100000 are not supported (requested 600000)`。Analytics 查询返回空数组；无 CPU/内存或并发样本。
-- PBKDF2-only 本地验收 Auth Benchmark #237/#238 通过（#238 17/17）；诊断回归 #239 已通过（17/17），确认 100,000 iteration cap 的分类、停止 warm matrix 和进程组清理；格式修正 #240 正在执行。托管环境 TeamWork POC #130 失败，541 矩阵未开始，Analytics 无样本，WorkerKdfGate 继续 fail closed。
-- Run #130 的一次性 KDF Token 不得复用；本轮已结束，必须撤销 Cloudflare 专用 API Token，并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。新一轮远程测试须先选择新的认证执行环境方案并重新取得单次授权。
+- 用户已明确放弃 Argon2id；本轮 KDF 测试参数设为 PBKDF2-HMAC-SHA256 / 60,000 iterations / 16-byte random salt / 32-byte output。
+- 60,000 低于 Remote KDF #130 证实的 100,000 次 Web Crypto 上限；但必须重新验证真实 Workers Free 10 ms CPU 限额、内存、并发、失败率和 Analytics。不能从 600k 历史失败推断 60k 结果。
+- OWASP 当前对 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是本轮测试参数，不构成生产密码安全批准。生产准入须有独立安全审查和明确风险接受；WorkerKdfGate 保持 fail closed。
+- Auth Benchmark #239/#240 均 17/17 success；60k 参数/参考向量/哈希格式/诊断回归由 #241（提交 089d4984）执行中。
+- 远程矩阵：冷请求 1 次 + 并发 1/2/5/10 各 30 波，共 541 次请求。每个成功响应必须回显 iterations=60000、output_bytes=32；不匹配即失败。
+- 远程 60k 尚未启动。#130 的一次性 Token/授权已消耗；#241 本地通过后，必须为最新 main SHA 配置新的 Cloudflare 专用 Token，并取得本轮单次 Remote Dev 授权。不得复用旧 Token，亦不包含部署、D1、公开入口或生产凭据。
 
 ---
-
-## 2026-12-30 托管 Workers PBKDF2 100,000 iteration cap — 停止条件
-
-- Run [#130](https://github.com/yitao2/tasks-manager/actions/runs/52698985563) 的归档 HTTP response 明确说明 `iterations above 100000 are not supported`，请求参数为 600,000。
-- Cloudflare workerd Issue #1346 记录相同限制且目前仍为 Open：https://github.com/cloudflare/workerd/issues/1346。
-- 因此当前 `wrangler dev --remote` 的 PBKDF2 Web Crypto 路径不可用；Local Wrangler 不会执行相同的 hosted runtime restriction，不能作为替代证据。
-- 不得将 600,000 下调到 100,000；不得改用未经远程 CPU 验证的 JavaScript/Wasm 运算；不得将 Analytics 空结果当成 pass。
-- Workers Free 每个 HTTP 请求 CPU 限额为 10ms。任何替代实现必须在真实目标计划与托管运行时实测 CPU、内存及错误率。
-- 当前 KDF 门禁维持 fail closed。工程下一步转向认证执行环境评估；本次一次性 Token 需要在 Run 终态后撤销并从 GitHub Secret 删除。
-
-
-
 
 ## 1. 安全前置条件
 
@@ -75,7 +63,7 @@
 Cloudflare 官方平台限制（文档最后更新 2026-12-22）：
 - Workers Free 每个 HTTP 请求 CPU hard limit 为 10 ms；等待网络请求的时间不计入 CPU。
 - Workers Free 每个 isolate 内存为 128 MB，含 JavaScript heap 与 Wasm allocations。
-- Cloudflare 说明较重的认证、SSR 或大型 payload 解析工作通常需要 10–20 ms CPU；这不代表我们的 KDF 一定超限，但表明不能假定 600,000 次 PBKDF2 一定可在 Free 限额内完成。
+- Cloudflare 说明较重的认证、SSR 或大型 payload 解析工作通常需要 10–20 ms CPU；这不代表我们的 KDF 一定超限，但表明不能假定 60,000 次 PBKDF2 一定可在 Free 10ms 限额内完成，必须实测。
 - Argon2id 与 scrypt 已从活动候选和 POC 中移除，不再安排构建或远程测试。
 
 优先用 Workers Logs invocation fields 与 Cloudflare Analytics 平台指标：
@@ -98,7 +86,7 @@ Workers Logs 会将 CPU / wall durations 向下取整到整数毫秒；低于 1 
 
 | 算法 | 参数 | 执行路径 |
 |---|---|---|
-| PBKDF2-HMAC-SHA256 | 600,000 iterations；生产随机 16-byte salt；32-byte output | Workers 原生 Web Crypto：托管运行时拒绝 >100,000，当前 blocked |
+| PBKDF2-HMAC-SHA256 | 60,000 iterations；16-byte random salt；32-byte output | Workers 原生 Web Crypto；低于 100,000 cap，待远程 CPU/内存/并发实测；仅测试参数 |
 
 单个 PBKDF2 Worker 使用唯一 Run ID + Attempt 名称。测试执行：
 
@@ -111,7 +99,7 @@ Workers Logs 会将 CPU / wall durations 向下取整到整数毫秒；低于 1 
 Analytics 必须按本次 workflow run ID 生成的精确 PBKDF2 Worker 名称过滤。先尝试 isPreview=1；无匹配行时只允许使用同一时间窗 + 精确 scriptName 回退，不能扩大到其他 Worker。必须取得唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1、CPU P95、最大 CPU 和 isolate memory P999。CPU P95 目标不超过 7,000 μs，最大 CPU 不超过 10,000 μs，isolate memory 不超过 128 MiB。任何指标缺失、采样不完整、状态分组不唯一或超阈值都失败关闭；无数据不等于通过。
 ## 5. 算法验收门槛
 
-- PBKDF2-HMAC-SHA256：600,000 iterations、32-byte 输出；生产实现使用独立随机 16-byte Salt。不得只因 Free CPU 限制而降低参数。
+- 本轮 PBKDF2-HMAC-SHA256 测试参数为 60,000 iterations、32-byte 输出、独立随机 16-byte Salt。OWASP 推荐 600,000 次；60k 不构成生产安全批准。
 - 只有 PBKDF2 正确性、参数基线、CPU、内存、并发和错误率均满足要求，且通过安全评审，才可进入生产接入。
 - 若 PBKDF2 在 Free 环境不满足要求，评估更换认证运行环境 / OIDC / Auth Provider；不退回 MD5 或快速哈希，也不降低参数。
 
@@ -221,7 +209,7 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 - Session 使用高熵 Token，D1 持久化和 session.created 审计成功后才保留 Cookie；持久化失败清理新 Cookie。签发 SQL 校验账号仍 active/pending 且 auth_version 未变化。
 - 改密要求已认证 ChangePassword Session；D1 guarded update 再次验证该 Session、账号状态和 auth_version。密码更新、审计和全部旧 Session 撤销位于同一 Batch；并发旧版本竞争已由 Worker #847 的 1×200 / 1×409 HTTP 测试验收。
 - 管理员重置在读取阶段校验 system_admin 权限，写入 SQL 再校验操作者权限、目标状态及 auth_version；密码更新、审计和旧 Session 撤销原子执行。一次性明文只在本次成功响应返回。
-- PBKDF2 候选固定为 HMAC-SHA256 / 600,000 iterations / 16-byte random salt / 32-byte output；哈希格式严格解析，比较使用 constant-time，未知账号使用固定 dummy 派生。Web Crypto/CSPRNG 故障映射为 Unavailable。
+- PBKDF2 测试候选固定为 HMAC-SHA256 / 60,000 iterations / 16-byte random salt / 32-byte output；哈希格式严格解析，比较使用 constant-time，未知账号使用固定 dummy 派生。Web Crypto/CSPRNG 故障映射为 Unavailable。
 - 正式 Worker 仍注入 WorkerKdfGate；候选适配器不接入正式路由。不得把本地候选 Runtime 通过解释为生产算法批准。
 
 ### 审查结论与未关闭项
@@ -271,7 +259,7 @@ Remote KDF 授权不是当前 B 非 KDF 审查的前置条件，也不要求先�
 5. **向用户申请一次性授权：** 我会给出当时准确的完整 main SHA、Workflow 链接、预计远程动作、资源阈值与清理步骤。用户在仓库 Actions → `TeamWork - Rust Worker and D1 POC`（`.github/workflows/teamwork-poc.yml`）选择 `main`，设置 `confirm_remote_test=true`、`confirm_deploy=false` 后手动运行。Auth Benchmark POC 是本地 CI，不是 Remote Dev 入口；本步骤不启动部署。
 6. **测量结束后：** 不完整或缺少 Analytics 样本一律判失败关闭；撤销一次性 Token、删除对应 GitHub Secret、按精确 Run/Attempt 名称核查并清理临时 Worker。只有 CPU/内存/并发/错误率/1102 数据齐全且算法安全评审通过，才进入生产 KDF 适配器接入决策。
 
-**当前状态（2026-12-30 Run #130 后）：** Argon2id 已正式退出；PBKDF2 600,000 次为仍保留的安全目标，但 Cloudflare 托管 Workers Web Crypto 明确拒绝超过 100,000 次迭代，冷请求 HTTP 500，Analytics 无样本，541 矩阵未启动。当前不得重复 Remote Dev 或下调参数。#239/#240 只验证本地诊断分类和报告格式。工程转向外部认证服务评估（Firebase Auth Spark 优先 PoC、Supabase Auth Free 备选），具体参见 `docs/AUTH-PROVIDER-EVALUATION.md`；未选型、未实施。M5 A/B 的非 KDF 工作继续并行；WorkerKdfGate 保持 fail closed。
+**当前状态（2026-12-30 60k 参数变更后）：** Argon2id 已正式退出；本轮 PBKDF2-HMAC-SHA256 改测 60,000 iterations。#130 的 600,000 请求因超过 Workers Web Crypto 100,000 cap 被拒绝；这不代表 60k 失败或通过。#241 正在本地验证 60k 固定向量/哈希格式/runner；通过后需新专用 Token 和本轮单次授权做真实 CPU/内存/并发测量。OWASP 建议 600,000 次，60k 仅是测试参数，不构成生产密码安全批准。WorkerKdfGate 保持 fail closed。
 
 
 ## 2026-12-30 Remote KDF #129 结果与复测要求

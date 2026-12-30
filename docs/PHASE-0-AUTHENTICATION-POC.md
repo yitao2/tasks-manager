@@ -1,5 +1,16 @@
 # Phase 0：应用内认证密码派生算法技术验证
 
+## 2026-12-30 最新参数决定（覆盖本轮 POC 测试参数）
+
+用户已明确将本轮 PBKDF2-HMAC-SHA256 测试参数调整为 **60,000 次迭代**、独立随机 16-byte salt、32-byte 输出。该参数已用于 60k 候选代码和固定向量；Auth Benchmark #241 正在验证。
+
+**生产安全边界：** OWASP 当前对 PBKDF2-HMAC-SHA256 推荐 600,000 次。60,000 次是该建议值的十分之一，只用于本轮 Cloudflare 兼容性/CPU/内存/并发测试，不构成生产密码存储批准。生产使用前必须另行进行风险评估、记录明确批准，或改用符合既定安全基线的执行环境/算法。WorkerKdfGate 继续 fail closed。
+
+Cloudflare Remote KDF #130 证实托管 Web Crypto 拒绝 600,000 次（超过 100,000 cap），并未测试 60,000 次。不得把 #130 视为 60k 测试结果。新远程测量须在本地 CI 通过后，针对最新 main SHA 取得新的专用 Token 和单次授权。
+
+---
+
+
 > 文档类型：技术验证计划与验收规范（POC / ADR Input）
 > 版本：0.1.0
 > 日期：2026-12-17
@@ -46,7 +57,7 @@ OWASP 还列出较低内存、较高 CPU 的等效配置组合；POC 只有在�
 
 OWASP 当前资料将 PBKDF2 作为需要 FIPS-140 合规时的推荐选择之一，参考工作因子为至少 600,000 次迭代、HMAC-SHA256。
 
-Workers Web Crypto 原生支持 SubtleCrypto，适合验证原生密码学 API 的 CPU 行为。但 PBKDF2 不是因为“免费计划算不动 Argon2id”就可以自动降级使用的通用回退。只有在明确的合规需求或经过风险评估、批准后，才可选择 PBKDF2，并保留 600,000 次迭代的基线。
+Workers Web Crypto 原生支持 SubtleCrypto，适合验证原生密码学 API 的 CPU 行为。但 PBKDF2 不是因为“免费计划算不动 Argon2id”就可以自动降级使用的通用回退。本轮为了确认 Workers 兼容性按用户明确决定测试 60,000 次，但这低于 OWASP 600,000 次建议，仅作测试用；生产方案必须满足 OWASP/合规安全基线，或有单独书面风险接受批准。
 
 禁止使用 SHA-256/SHA-512 直接哈希密码。
 
@@ -72,7 +83,7 @@ Workers Web Crypto 原生支持 SubtleCrypto，适合验证原生密码学 API �
 |---|---|---|---|
 | Argon2id | RustCrypto Argon2 crate 编译为 Wasm | m=19456 KiB, t=2, p=1 | 首选安全候选 |
 | scrypt | Rust scrypt crate 编译为 Wasm | 首先验证 OWASP 推荐配置 | Argon2id 不可用时的候选；内存风险高 |
-| PBKDF2-HMAC-SHA256 | Workers Web Crypto SubtleCrypto | 600,000 iterations | 仅用于有明确 FIPS/风险接受依据的方案比较 |
+| PBKDF2-HMAC-SHA256 | Workers Web Crypto SubtleCrypto | 60,000 iterations（本轮测试值；非生产批准） | 验证 Cloudflare 兼容性/资源；生产仍需 600,000 基线或正式风险接受 |
 
 实现时必须检查：
 - 随机 salt 来自 Workers CSPRNG / Web Crypto，不使用时间戳、普通随机数或固定 salt。
@@ -162,7 +173,7 @@ Workers Web Crypto 原生支持 SubtleCrypto，适合验证原生密码学 API �
 
 ## 2026-12-24 Worker PBKDF2 候选代码状态
 
-- 正式 Worker crate 新增隔离模块 `auth_kdf_pbkdf2_candidate.rs`，以 Web Crypto `SubtleCrypto` 实现 PBKDF2-HMAC-SHA256，固定 600,000 iterations、16-byte 随机 salt、32-byte derived key，并以版本化小写十六进制编码存储。
+- 正式 Worker crate 新增隔离模块 `auth_kdf_pbkdf2_candidate.rs`，以 Web Crypto `SubtleCrypto` 实现 PBKDF2-HMAC-SHA256，固定 60,000 次测试迭代、16-byte 随机 salt、32-byte derived key，并以版本化小写十六进制编码存储。
 - 哈希解析拒绝客户端/数据库指定的其他算法和工作因子；比较使用 `subtle::ConstantTimeEq`；未知账号执行固定 dummy salt 的相同派生；初始密码由 Workers CSPRNG 产生 24 随机字节后编码。
 - 该适配器只作为候选代码保留，未注入正式 LoginService / PasswordChangeService / AccountCreationService / PasswordResetService。所有正式认证 API 仍注入 fail-closed `WorkerKdfGate`。
 - 当前不把 PBKDF2 视为已选定生产算法。它在现有 Spec 中仍属于需要 FIPS/风险评估依据的候选；Workers Free 真实 CPU/内存/并发测试和正式决策未完成，禁止启用或降低参数。

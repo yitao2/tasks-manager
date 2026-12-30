@@ -1,3 +1,13 @@
+## 2026-12-30 PBKDF2 参数调整：60,000 次测试基线
+
+- 用户明确要求本轮不再测试 600,000 次，改测 PBKDF2-HMAC-SHA256 / 60,000 iterations / 16-byte random salt / 32-byte derived key。
+- 应用候选适配器参数、哈希编码前缀 i=60000、Node Web Crypto 固定向量、Workers Wasm 固定向量和远程 runner 响应断言均已更新，代码提交 089d4984abc92fc45dfb550dbb9a63c58d400710。
+- 新参考向量（synthetic-password-for-benchmark-only / teamwork-benchmark-salt）为 81c342fee79f9fb0d356c57bad684f1817f1111f0e8ffe51df4a5515e6f9403e。Auth Benchmark #241 [Run 52706355864](https://github.com/yitao2/tasks-manager/actions/runs/52706355864) 正在执行。
+- 60,000 次低于 Cloudflare Workers Web Crypto 100,000 次上限，但 CPU 10 ms / 内存 / 并发仍需真实托管实测；#130 只验证 600,000 次失败。
+- OWASP 当前 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是本轮兼容性/性能测试参数，不构成生产密码安全批准。WorkerKdfGate 继续 fail closed。
+
+---
+
 # 认证与账号生命周期集中验收清单
 
 ## 2026-12-29 最新认证验收增量（Product Worker #861）
