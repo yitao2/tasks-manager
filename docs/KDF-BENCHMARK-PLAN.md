@@ -199,3 +199,12 @@ Cloudflare 官方文档对两种模式有明确区分：
 - https://developers.cloudflare.com/workers/local-development/
 - https://developers.cloudflare.com/workers/previews/
 - https://developers.cloudflare.com/workers/previews/test-and-debug/
+
+
+## #137 后的下一阶段：Worker Preview，而非 Remote Dev 复跑
+
+- #133/#137 Remote Dev 请求矩阵均 541/541 HTTP 200、0 失败，但 Analytics 无 invocation rows，CPU/内存未测量；不可声称资源达标。
+- Cloudflare Preview Metrics 通过 `workersInvocationsAdaptive` + `isPreview: 1` 查询，要求真实 Worker Preview deployment。当前 Wrangler 4.142.0 满足 Preview 最低版本 4.135.0。
+- Preview URL 默认公开。正式 Harness 必须使用 fail-closed Worker route：缺少随机 `BENCHMARK_BEARER_TOKEN` 返回 503，错误/缺失请求头返回 401；仅正确 token 可执行 KDF。先部署缺 secret 的拒绝态，再用 `wrangler preview secret put` 注入 token（该命令会创建新 deployment）。
+- 测试后必须 `wrangler preview delete` 并验证 URL 不再可访问；create、secret、request、Analytics、delete 任一失败都 fail closed。
+- 现阶段只准备 Harness 和本地 mocks；不得实际创建 Preview。真实 Preview 需要用户对准确 SHA 新的单次授权。
