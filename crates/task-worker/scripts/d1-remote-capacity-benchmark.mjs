@@ -1,0 +1,302 @@
+#!/usr/bin/env node
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { performance } from "node:perf_hooks";
+
+const API = "https://api.cloudflare.com/client/v4";
+const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+const token = process.env.CLOUDFLARE_D1_API_TOKEN;
+const runId = process.env.GITHUB_RUN_ID || "local";
+const attempt = process.env.GITHUB_RUN_ATTEMPT || "1";
+const mode = process.argv[2] || "provision";
+const tempDir = process.env.RUNNER_TEMP || "/tmp";
+const DAY = 86400000;
+
+if (!accountId || !/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("CLOUDFLARE_ACCOUNT_ID 缺失或格式错误");
+if (!token) throw new Error("缺少 CLOUDFLARE_D1_API_TOKEN");
+
+async function cf(path, init = {}) {
+  const response = await fetch(API + path, {
+    ...init,
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(init.headers || {}) },
+    signal: AbortSignal.timeout(30000),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body || body.success !== true) {
+    const detail = body && Array.isArray(body.errors)
+      ? body.errors.map((x) => String(x.code || "?") + ": " + String(x.message || "unknown")).join("; ")
+      : "HTTP " + response.status;
+    throw new Error("Cloudflare D1 API " + path + " failed: " + detail);
+  }
+  return body.result;
+}
+
+async function listDbs() {
+  return cf("/accounts/" + accountId + "/d1/database?per_page=100&page=1");
+}
+
+async function getOrCreate(name) {
+  const all = await listDbs();
+  const found = all.find((db) => db.name === name);
+  if (found) return { ...found, createdByThisRun: false };
+  const created = await cf("/accounts/" + accountId + "/d1/database", {
+    method: "POST",
+    body: JSON.stringify({ name, primary_location_hint: "apac" }),
+  });
+  return { ...created, createdByThisRun: true };
+}
+
+async function q(dbId, sql, params = []) {
+  const started = performance.now();
+  const result = await cf("/accounts/" + accountId + "/d1/database/" + dbId + "/query", {
+    method: "POST",
+    body: JSON.stringify({ sql, params }),
+  });
+  const elapsed = performance.now() - started;
+  if (!Array.isArray(result) || result.length !== 1 || result[0].success !== true || !result[0].meta) {
+    throw new Error("D1 query 未返回唯一成功结果及 meta");
+  }
+  return { rows: result[0].results || [], meta: result[0].meta, elapsed };
+}
+
+function writeConfig(name, id, path) {
+  writeFileSync(path, JSON.stringify({
+    name,
+    compatibility_date: "2026-10-03",
+    d1_databases: [{ binding: "DB", database_name: name, database_id: id, migrations_dir: "migrations" }],
+  }, null, 2) + "\n", { mode: 0o600 });
+}
+
+async function provision() {
+  const productionName = "teamwork-production";
+  const production = await getOrCreate(productionName);
+  const existing = await q(production.uuid,
+    "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+  const tableNames = existing.rows.map((row) => String(row.name));
+  if (tableNames.length > 0 && !tableNames.includes("d1_migrations")) {
+    throw new Error("teamwork-production 存在未知表且缺少 d1_migrations，拒绝修改");
+  }
+
+  const capacityName = "teamwork-capacity-" + runId + "-" + attempt;
+  const capacity = await getOrCreate(capacityName);
+  writeConfig(productionName, production.uuid, "wrangler.production.jsonc");
+  writeConfig(capacityName, capacity.uuid, "wrangler.capacity-benchmark.jsonc");
+
+  const report = {
+    created_at: new Date().toISOString(),
+    account_id_suffix: accountId.slice(-6),
+    production: {
+      name: productionName, database_id: production.uuid,
+      created_by_this_run: production.createdByThisRun,
+      primary_location: production.primary_location || "APAC requested",
+      existing_table_count: tableNames.length,
+      migration_ledger_present: tableNames.includes("d1_migrations"),
+    },
+    capacity: {
+      name: capacityName, database_id: capacity.uuid,
+      created_by_this_run: capacity.createdByThisRun,
+      primary_location: capacity.primary_location || "APAC requested",
+      ephemeral: true,
+    },
+    boundary: "只应用正式 migrations；容量库只写合成数据；不部署 Worker、不开放 URL、不导入真实业务数据。",
+  };
+  mkdirSync(tempDir, { recursive: true });
+  writeFileSync(join(tempDir, "d1-provisioning-report.json"), JSON.stringify(report, null, 2) + "\n");
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, [
+      "capacity_db_id=" + capacity.uuid,
+      "capacity_db_name=" + capacityName,
+      "production_db_name=" + productionName,
+    ].join("\n") + "\n");
+  }
+  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+}
+
+async function insertRows(dbId, table, columns, rows, chunkSize) {
+  let written = 0;
+  const tuple = "(" + Array(columns.length).fill("?").join(",") + ")";
+  for (let offset = 0; offset < rows.length; offset += chunkSize) {
+    const chunk = rows.slice(offset, offset + chunkSize);
+    const sql = "INSERT INTO " + table + " (" + columns.join(",") + ") VALUES " + chunk.map(() => tuple).join(",");
+    const response = await q(dbId, sql, chunk.flat());
+    written += Number(response.meta.rows_written || 0);
+  }
+  return written;
+}
+
+function businessDate(timestamp) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(timestamp));
+  const part = (type) => parts.find((x) => x.type === type)?.value;
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
+function pct(values, ratio) {
+  const sorted = values.slice().sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * ratio) - 1));
+  return Number(sorted[index].toFixed(3));
+}
+
+function summarize(samples) {
+  const result = { samples: samples.length };
+  for (const key of ["network_ms", "duration_ms", "rows_read", "rows_written"]) {
+    const values = samples.map((x) => Number(x[key] || 0));
+    result[key] = {
+      p50: pct(values, 0.50), p95: pct(values, 0.95), p99: pct(values, 0.99),
+      max: values.length ? Number(Math.max(...values).toFixed(3)) : null,
+    };
+  }
+  return result;
+}
+
+async function seedAndMeasure() {
+  const dbId = process.env.CAPACITY_DB_ID;
+  if (!dbId) throw new Error("缺少 CAPACITY_DB_ID");
+  const now = Date.now();
+  const start = now - 30 * DAY;
+  const day = businessDate(now);
+  let seedWrites = 0;
+
+  const users = [
+    [1,"capacity-admin","capacity-admin",null,"容量测试管理员","synthetic-only","active",0,null,null,0,now,now],
+    [2,"capacity-manager","capacity-manager",null,"容量测试经理","synthetic-only","active",0,1,1,0,now,now],
+    [3,"capacity-member","capacity-member",null,"容量测试成员","synthetic-only","active",0,2,2,0,now,now],
+  ];
+  seedWrites += await insertRows(dbId,"users",
+    ["id","username","username_normalized","email","display_name","password_hash","status","force_password_reset","manager_id","created_by","auth_version","created_at","updated_at"],users,3);
+  seedWrites += await insertRows(dbId,"teams",
+    ["id","team_key","name","description","status","created_by","created_at","updated_at"],
+    [[10,"capacity-team","容量测试团队","synthetic","active",1,now,now]],1);
+  seedWrites += await insertRows(dbId,"team_members",
+    ["team_id","user_id","status","joined_at","left_at"],
+    [[10,1,"active",now,null],[10,2,"active",now,null],[10,3,"active",now,null]],3);
+  seedWrites += await insertRows(dbId,"projects",
+    ["id","team_id","project_key","name","description","status","created_by","created_at","updated_at"],
+    [[100,10,"capacity-project","容量测试项目","synthetic","active",1,now,now]],1);
+  seedWrites += await insertRows(dbId,"project_members",
+    ["project_id","user_id","status","joined_at","left_at"],
+    [[100,1,"active",now,null],[100,2,"active",now,null],[100,3,"active",now,null]],3);
+  seedWrites += await insertRows(dbId,"user_roles",
+    ["user_id","role_id","scope_type","scope_id","granted_by","created_at"],
+    [[1,1,"global",null,1,now],[2,3,"team",10,1,now],[3,4,"team",10,2,now],[2,5,"project",100,1,now],[3,6,"project",100,2,now]],5);
+
+  const tasks = [];
+  const events = [];
+  const updates = [];
+  for (let i = 0; i < 1000; i++) {
+    const id = 10000 + i;
+    const blocked = i % 10 === 0;
+    const done = i % 10 === 1;
+    const status = blocked ? "blocked" : done ? "done" : "in_progress";
+    const progress = done ? 100 : 40;
+    const created = now - (i % 30) * DAY - i * 1000;
+    const updated = created + 20000;
+    tasks.push([id,"CAP-" + id,"合成容量任务 " + id,10,i % 2 === 0 ? 100 : null,2,3,
+      "manager_assigned",status,"normal",progress,30,0,1,created,updated,day,day,done ? updated : null]);
+    for (let e = 0; e < 5; e++) {
+      let type = "task.progress_updated";
+      if (e === 0) type = "task.created";
+      else if (blocked && e === 1) type = "task.blocked";
+      else if (done && e === 4) type = "task.completed_first";
+      events.push([id,e % 2 === 0 ? 2 : 3,type,type === "task.progress_updated" ? "progress" : null,
+        null,type === "task.progress_updated" ? String(20 + e * 5) : null,null,created + e * 1000]);
+    }
+    for (let u = 0; u < 2; u++) {
+      const before = 20 + u * 10;
+      updates.push([id,3,before,before+10,"合成进展 " + (u+1),
+        blocked ? "等待合成依赖" : null,blocked ? "继续跟进" : null,created + u * 2000]);
+    }
+  }
+
+  seedWrites += await insertRows(dbId,"tasks",
+    ["id","task_no","title","team_id","project_id","creator_id","assignee_id","source","status","priority","progress","estimate_minutes","requires_review","version","created_at","updated_at","due_date","original_due_date","completed_at"],tasks,40);
+  seedWrites += await insertRows(dbId,"task_events",
+    ["task_id","actor_id","event_type","field_name","old_value","new_value","reason","created_at"],events,80);
+  seedWrites += await insertRows(dbId,"task_updates",
+    ["task_id","author_id","progress_before","progress_after","content","blocker","next_step","created_at"],updates,80);
+
+  const rowCounts = {};
+  for (const table of ["users","teams","team_members","projects","project_members","user_roles","tasks","task_events","task_updates","task_blocked_intervals"]) {
+    const result = await q(dbId,"SELECT COUNT(*) AS count FROM " + table);
+    rowCounts[table] = Number(result.rows[0]?.count || 0);
+  }
+
+  const queryRoot = resolve(process.cwd(),"../task-domain/queries");
+  const loadSql = (name) => readFileSync(join(queryRoot,name),"utf8");
+  const querySpecs = [
+    { key:"task_list", sql:loadSql("task_list.sql"), params:[2,null,null,null,0,null,null,null,null,51,null,null] },
+    { key:"personal_metrics", sql:loadSql("personal_task_time_metrics.sql"), params:[3,day,String(start),String(now),String(now)] },
+    { key:"team_metrics", sql:loadSql("scope_task_time_metrics.sql"), params:[2,"team",10,day,String(start),String(now),String(now)] },
+  ];
+  const report = {
+    benchmark:"Cloudflare D1 REST query-plane synthetic capacity test",
+    started_at:new Date().toISOString(),
+    database_id:dbId,
+    users:[20,50,100],
+    workload_per_user:["task_list","personal_metrics","team_metrics"],
+    synthetic_rows_requested:{users:users.length,tasks:tasks.length,task_events:events.length,task_updates:updates.length},
+    seed_rows_written:seedWrites,row_counts:rowCounts,tiers:[],total_rows_read:0,total_rows_written:seedWrites,errors:[],
+    daily_free_read_budget_guard:4000000,daily_free_write_budget_guard:80000,
+    evidence_scope:"直接调用 Cloudflare D1 REST SQL API；不是完整 Worker HTTP 端到端延迟测试，不替代生产 Worker/API 验收。",
+  };
+
+  for (const concurrency of [20,50,100]) {
+    const samples = Object.fromEntries(querySpecs.map((item) => [item.key,[]]));
+    const tierStart = performance.now();
+    await Promise.all(Array.from({length:concurrency},async (_,userIndex) => {
+      for (const spec of querySpecs) {
+        if (report.total_rows_read >= report.daily_free_read_budget_guard) break;
+        try {
+          const result = await q(dbId,spec.sql,spec.params);
+          const sample = {
+            user_index:userIndex,network_ms:Number(result.elapsed.toFixed(3)),
+            duration_ms:Number(result.meta.duration || 0),rows_read:Number(result.meta.rows_read || 0),
+            rows_written:Number(result.meta.rows_written || 0),size_after:Number(result.meta.size_after || 0),
+            rows_returned:result.rows.length,
+          };
+          samples[spec.key].push(sample);
+          report.total_rows_read += sample.rows_read;
+          report.total_rows_written += sample.rows_written;
+        } catch (error) {
+          report.errors.push({concurrency,user_index:userIndex,query:spec.key,message:String(error?.message || error)});
+        }
+      }
+    }));
+    const summaries = {};
+    for (const spec of querySpecs) summaries[spec.key] = summarize(samples[spec.key]);
+    report.tiers.push({
+      concurrency,elapsed_ms:Number((performance.now()-tierStart).toFixed(3)),summaries,samples,
+    });
+    writeFileSync(join(tempDir,"d1-capacity-report.json"),JSON.stringify(report,null,2) + "\n");
+    process.stdout.write(JSON.stringify({
+      concurrency,summaries,rows_read_total:report.total_rows_read,
+      rows_written_total:report.total_rows_written,errors:report.errors.length,
+    }) + "\n");
+    if (report.total_rows_read >= report.daily_free_read_budget_guard) break;
+  }
+
+  report.completed_at = new Date().toISOString();
+  if (report.total_rows_read >= report.daily_free_read_budget_guard) report.errors.push({message:"达到远程 D1 读取保护阈值 4,000,000 rows，停止后续负载档位"});
+  if (report.total_rows_written > report.daily_free_write_budget_guard) report.errors.push({message:"远程 D1 写入量超过本轮保护阈值 80,000 rows"});
+  writeFileSync(join(tempDir,"d1-capacity-report.json"),JSON.stringify(report,null,2) + "\n");
+  process.stdout.write(JSON.stringify({
+    completed_at:report.completed_at,total_rows_read:report.total_rows_read,
+    total_rows_written:report.total_rows_written,errors:report.errors,
+    report_path:join(tempDir,"d1-capacity-report.json"),
+  },null,2) + "\n");
+  if (report.errors.length > 0 || report.tiers.length !== 3) process.exitCode = 1;
+}
+
+async function cleanup() {
+  const dbId = process.env.CAPACITY_DB_ID;
+  if (!dbId) return;
+  await cf("/accounts/" + accountId + "/d1/database/" + dbId,{method:"DELETE"});
+  process.stdout.write("已删除临时容量数据库 " + dbId + "。\n");
+}
+
+if (mode === "provision") await provision();
+else if (mode === "seed-and-measure") await seedAndMeasure();
+else if (mode === "cleanup") await cleanup();
+else throw new Error("未知运行模式：" + mode);
