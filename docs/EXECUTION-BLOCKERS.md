@@ -3,7 +3,7 @@
 - 项目所有排期统一使用北京时间（UTC+8）。D1 Free 日额度 2026-12-31 08:00 北京时间重置；本次经授权的隔离容量复测安排为 08:05。Workflow 内部 cron 仍用 00:05 UTC，不改调度时刻。
 - KDF Remote Run #129 已终态失败；用户已删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。不再调用旧 Token；当前 Auth Benchmark #236 是本地 CI，和 Remote Dev 无关。
 - 临时 KDF Preview 资源没有使用 Cloudflare API 做独立核查；runner 的远程会话已退出。由于 Token 已删除，目前不再尝试管理账户资源；下次获得新授权时先核查旧 Preview 名称，再开展新测试。
-- 立即工作：关闭 Auth Benchmark #236 本地诊断 CI；并行执行 22 项 M5 隔离人工旅程；等待 08:05 D1 定时复测；之后再决定是否需要申请新的 KDF 远程测量。
+- Auth Benchmark #236 已终态 success（16 个实际检查步骤成功、0 失败）；本地 KDF 诊断/构建项关闭。下一步并行执行 22 项 M5 隔离人工旅程，并在 08:05 等待 D1 定时复测；之后再决定是否需要申请新的 KDF 远程测量。
 
 
 ## 2026-12-30 D1 容量复测单次 schedule
@@ -1461,3 +1461,10 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - 它不阻塞 B 非 KDF 的认证源码审查、Session/授权重验和本地测试，也不阻塞 M5 阶段 A 的 22 项本地/隔离人工验收。
 - 解除远程测量授权阻塞的条件：诊断 harness 通过、最新同 SHA Product Core/Worker 成功、测量配置与临时凭据清理方案复核完成；届时再向用户申请准确 SHA 的一次性授权。
 - M5-UAT-001 真实员工登录、M5-UAT-002 真实匿名样本双人复算、M5-UAT-003 生产灾备仍是独立授权阻塞，不得因本地 M5 通过而解除。
+
+
+## 2026-12-30 Auth Benchmark #236 本地回归关闭
+
+- Run [#52680782543](https://github.com/yitao2/tasks-manager/actions/runs/52680782543)，SHA `46b935d4c268d44d341801164149a3c20ccca9d9`：16 个实际检查步骤全部 success、0 failure。
+- Worker Wasm build、本地 Wrangler PBKDF2 Web Crypto smoke、Rust/npm audit、native tests、Wasm Clippy 和远程失败诊断 harness 均通过。本轮没有调用 Cloudflare Remote Dev，不依赖 KDF Token。
+- 关闭本地 KDF harness/诊断代码回归；不关闭生产算法准入、Remote CPU/memory/Analytics 实测和真实密码认证门禁。`WorkerKdfGate` 保持 fail closed。

@@ -2083,3 +2083,10 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - KDF #129 Token/Secret 已由用户删除。先在本地查清 PBKDF2 Remote 500 的可诊断路径并验证 Analytics fallback；只有当确实需要新一轮 Remote Dev 时，才针对新 SHA 重新申请单次授权和新 Token。
 - M5 22 项隔离人工旅程与本地 CI / D1 定时准备并行；每项用例独立记录证据，不将 10 个角色窗口启动记录当作人工验收通过。
 - 在 KDF、D1、生产 DR、发布与访问入口门禁未通过前，不部署 Worker、不开放公网、不启动真实员工试用。
+
+
+## 2026-12-30 Auth Benchmark #236 本地回归结果
+
+- Auth Benchmark POC [#236](https://github.com/yitao2/tasks-manager/actions/runs/52680782543)，代码 SHA `46b935d4c268d44d341801164149a3c20ccca9d9`，16 个实际检查步骤全部成功、0 失败。
+- Worker Wasm build、本地 Wrangler PBKDF2 Web Crypto runtime smoke、Rust fmt/native tests/Wasm Clippy、Rust/npm audit、Remote Dev 失败诊断与进程清理 harness 全部通过。
+- 证据范围仅为本地 POC/Worker Runtime，不代表 Cloudflare Remote KDF 性能、CPU/内存/Analytics 验收通过；KDF Token 已删除，生产认证门禁继续关闭。

@@ -6,14 +6,14 @@
 
 - Repository：`yitao2/tasks-manager`
 - Branch：`main`
-- 记录时 HEAD：`fd0b33cd8e88516a782df4d6ec868af77109bf09`
+- 记录时 HEAD：`f3cd87378a114a7f5bd43dfcfaebd9832113cd8a`
 - 当前目标：尽快完成 V1 生产门禁，部署给需求方小范围试用；不在第一版阶段继续扩大 UI/功能范围。
 
 ## A/B/C/D 进度
 
 | 工作线 | 当前判断 | 已有证据 | 未完成事项 |
 |---|---|---|---|
-| A — 认证与账号 | 非 KDF 自动化主干已通过；当前 KDF 本地回归在执行 | Product Core #654、Product Worker #863 全部通过；Auth Benchmark #236 正在对新诊断逻辑执行本地 CI | KDF 生产算法/参数尚未批准；真实登录、Session 签发、账号初始凭据、改密/重置成功路径仍被 WorkerKdfGate 阻断 |
+| A — 认证与账号 | 非 KDF 自动化主干及当前 KDF 本地回归已通过 | Product Core #654、Product Worker #863、Auth Benchmark #236 均通过； KDF 生产算法/参数尚未批准；真实登录、Session 签发、账号初始凭据、改密/重置成功路径仍被 WorkerKdfGate 阻断 |
 | B — 组织与 RBAC | 自动化实现/验收主干已通过 | Product Worker #863 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 22 项隔离人工旅程逐项留证；冻结的 BLK-035/037 不重开 |
 | C — 统计与数据 | 本地验收通过；远程容量复测已定时安排 | Product Core #654 统计 SQL 物化优化通过；生产 D1 29 项 Migration 已成功 | 2026-12-31 08:05（北京时间）隔离 D1 20/50/100 用户复测；获批匿名样本双人复算 |
 | D — M5 人工验收 | 隔离环境已启动并做初步页面查看；人工旅程未关闭 | WSL2/WSLg、Playwright/Chromium、Wrangler 环境已准备；10 个隔离角色窗口曾启动 | 22 项逐项实际操作、截图/脱敏日志、结果和复核记录；OPS-002 桌面事故演练 |
@@ -25,7 +25,7 @@
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
 | 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:05（北京时间）** 自动启动本次已授权隔离容量复测；上限 4.2M rows |
-| KDF 本地诊断回归 | [Auth Benchmark #236](https://github.com/yitao2/tasks-manager/actions/runs/52680782543)，SHA `46b935d4` | 运行中 | 已通过 Rust fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 固定向量、Remote Dev 失败 harness；正在 Worker Wasm build | 等本地 Wasm build 与 Wrangler local PBKDF2 smoke 终态；该 Run 不访问 Cloudflare Remote Dev |
+| KDF 本地诊断回归 | [Auth Benchmark #236](https://github.com/yitao2/tasks-manager/actions/runs/52680782543)，SHA `46b935d4` | 已通过 | 16 个实际检查步骤全部 success、0 failure；包括 Rust fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 固定向量、Remote Dev 失败 harness、Worker Wasm build、本地 Wrangler PBKDF2 smoke | 已关闭本地回归；Remote KDF 仍需新的单次授权才能测量，不重复运行本地基线 |
 | 真实 Remote KDF | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901` | 失败；Token 已删除 | Argon2id 541 次请求失败 46 次，均在 concurrency=10；Wrangler 报 CPU time limit。PBKDF2 cold request HTTP 500。Preview Analytics 无有效指标 | 暂停 Remote KDF；先本地定位 PBKDF2 500。后续如需远程验证，必须新 SHA + 新单次授权 + 新 Token |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败；本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 不重复全量 CI；仅对受影响代码跑定向回归 |
 ## 远程 D1 当前事实
@@ -144,3 +144,10 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 - 本项目之后所有排期、用户可见时间、验收窗口统一使用**北京时间（UTC+8）**。Cloudflare D1 quota reset 的 UTC 原始时刻为 00:00，对应北京时间 08:00。
 - 远程 D1 一次性容量复测的 Cron 是 2026-12-31 00:05 UTC，对应 **2026-12-31 08:05 北京时间**。
 - 用户已确认删除 KDF 一次性 Token / GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。Auth Benchmark #236 只运行本地 CI，不会调用 Cloudflare Remote Dev。
+
+
+## 2026-12-30 Auth Benchmark #236 终态
+
+- [Run #52680782543](https://github.com/yitao2/tasks-manager/actions/runs/52680782543)，执行 SHA `46b935d4c268d44d341801164149a3c20ccca9d9`：16 个实际检查步骤全部 success、0 failure。
+- Rust fmt/native tests、Wasm Clippy、Rust/npm audit、PBKDF2 Node 参考向量、Remote Dev 失败/进程清理 harness、Worker Wasm build、本地 Wrangler Workers Web Crypto PBKDF2 smoke 均通过。
+- 本轮只验证本地构建与本地 Worker Runtime，不读取 Cloudflare Remote Dev，不需要 KDF Token；生产 KDF 仍未批准，WorkerKdfGate 继续 fail closed。
