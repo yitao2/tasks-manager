@@ -27,7 +27,7 @@ case "$*" in
     [[ "${FAKE_DELETE_FAIL:-}" != true ]]
     touch "$PREVIEW_DELETED"
     ;;
-  *"wrangler delete"*)
+  *"delete --name"*)
     [[ "${FAKE_WORKER_DELETE_FAIL:-}" != true ]]
     touch "$WORKER_DELETED"
     ;;
