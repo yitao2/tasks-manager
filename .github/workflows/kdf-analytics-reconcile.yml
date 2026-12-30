@@ -1,0 +1,44 @@
+name: TeamWork - KDF Analytics Reconciliation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/KDF-ANALYTICS-RECONCILE-ONE-TIME-2026-12-30.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kdf-analytics-reconcile-52676195741
+  cancel-in-progress: false
+
+jobs:
+  read-existing-run-analytics:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[kdf-analytics-reconcile-once]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_TEST_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TARGET_BENCHMARK_RUN_ID: "52676195741"
+      TARGET_BENCHMARK_ATTEMPT: "1"
+      REPORT_PATH: ${{ runner.temp }}/kdf-analytics-reconcile.json
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.15.0"
+      - name: Validate read-only reconciliation script
+        run: node --check poc/auth-benchmark/scripts/reconcile-cloudflare-analytics.mjs
+      - name: Query exact Run 129 Analytics (read only)
+        run: node poc/auth-benchmark/scripts/reconcile-cloudflare-analytics.mjs
+      - name: Upload reconciliation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kdf-analytics-reconcile-52676195741
+          path: ${{ runner.temp }}/kdf-analytics-reconcile.json
+          if-no-files-found: ignore
