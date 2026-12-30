@@ -9,6 +9,8 @@ preview_urls = true
 [previews.vars]
 # 首次 Preview deployment 在尚未注入 Secret 时必须返回 503。
 BENCHMARK_REQUIRE_AUTH = "true"
+# Harness replaces this placeholder with a one-hour deadline for every Preview deployment.
+BENCHMARK_AUTH_EXPIRES_AT = "0"
 
 [previews.observability]
 enabled = true
