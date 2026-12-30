@@ -102,13 +102,8 @@ node "$script_dir/validate-preview-wrangler-config.mjs" "$config"
 
 write_metadata
 create_attempted=true
-preview_json="$RUNNER_TEMP/preview-create.json"
-preview_log="$RUNNER_TEMP/preview-create.log"
-if ! npx wrangler preview --config "$config" --worker-name "$worker_name" --name "$preview_slug" --json > "$preview_json" 2> "$preview_log"; then
-  echo "wrangler preview create failed; cleanup will be attempted" >&2
-  exit 1
-fi
-preview_url="$(node --input-type=module - "$preview_json" <<'NODE'
+parse_preview_url() {
+  node --input-type=module - "$1" <<'NODE'
 import fs from "node:fs";
 const value = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const url = value.preview?.urls?.[0];
@@ -119,7 +114,19 @@ if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".workers.dev") ||
 }
 process.stdout.write(parsed.origin);
 NODE
-)"
+}
+
+preview_json="$RUNNER_TEMP/preview-create.json"
+preview_log="$RUNNER_TEMP/preview-create.log"
+if ! npx wrangler preview --config "$config" --worker-name "$worker_name" --name "$preview_slug" --json > "$preview_json" 2> "$preview_log"; then
+  if [[ -s "$preview_json" ]]; then
+    preview_url="$(parse_preview_url "$preview_json" 2>/dev/null || true)"
+    write_metadata
+  fi
+  echo "wrangler preview create failed; cleanup will be attempted" >&2
+  exit 1
+fi
+preview_url="$(parse_preview_url "$preview_json")"
 write_metadata
 
 # 首次 Preview 没有 Secret，必须拒绝请求，避免 secret put 前存在开放的计算端点。
