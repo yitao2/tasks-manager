@@ -120,7 +120,7 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 ## D1 容量复测已安排
 
 - 当前 D1 日读取额度已超 5M，2026-12-30 00:00 UTC 前停止远程查询。
-- 已配置日期限定 GitHub Actions schedule：2026-12-31 00:05 UTC（东京时间 09:05）启动本轮已授权的容量复测；只在 2026-12-31 事件放行。工作流第一步仍检查 quota reset 已发生，D1 harness 保护阈值 4.2M rows。
+- 已配置日期限定 GitHub Actions schedule：2026-12-31 08:05（北京时间，UTC+8；对应 00:05 UTC）启动本轮已授权的容量复测；只在 2026-12-31 事件放行。工作流第一步仍检查 quota reset 已发生，D1 harness 保护阈值 4.2M rows。
 - 此 commit 本身不会触发远程 D1；常规 push 也不会触发。容量库仍为一次性隔离合成数据，生产库仅核查 Migration Ledger。
 
 
