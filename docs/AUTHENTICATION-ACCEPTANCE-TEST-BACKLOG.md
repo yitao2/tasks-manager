@@ -1,3 +1,12 @@
+## 2026-12-30 晚间 KDF 远程门禁校准（覆盖下方旧授权快照）
+
+- Auth Benchmark POC #315 [Run 52772905807](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) 成功，只证明本地/隔离 Harness。
+- 真实 Preview Benchmark #8 [Run 52774547485](https://github.com/yitao2/tasks-manager/actions/runs/52774547485) 在 `Verify Cloudflare credentials and Preview config` 步骤失败；缺少 GitHub Actions Secret `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`。Preview 尚未创建，请求矩阵未执行，CPU P95/max、memory P999 和 sampleInterval 均无真实样本。
+- 此次 Preview Token 与此前 Remote Dev Token 是不同 Secret；不得把旧 `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 当成已配置，也不得复用已消耗的旧 Token。用户在 GitHub Actions Secrets 配置新的专用 Token 后，才可继续已授权的单次 Preview 测量。
+- 60,000 次参数仅是兼容性/性能测试候选，低于 OWASP 600,000 次参考基线；即使远程资源测量通过，也仍需独立安全评审。WorkerKdfGate 保持 fail closed。
+
+---
+
 ## 2026-12-30 Remote KDF #133 托管测试终态补充
 
 - [Run 52726361370](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)，授权触发 SHA afaeefac757acaf396b9d7cccd08494e8a9f212e。PBKDF2 60k 请求矩阵 541/541 HTTP 200、0 失败（cold 1 次；warm 并发 1/2/5/10 各 30 waves）。
