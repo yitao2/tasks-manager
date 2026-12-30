@@ -36,6 +36,18 @@ fn authorize_preview_request(request: &Request, env: &Env) -> Result<Option<Resp
         return Ok(None);
     }
 
+    let expires_at = env
+        .var("BENCHMARK_AUTH_EXPIRES_AT")
+        .ok()
+        .and_then(|value| value.to_string().parse::<u64>().ok());
+    let now_seconds = (js_sys::Date::now() / 1_000.0) as u64;
+    if expires_at.is_none_or(|deadline| now_seconds >= deadline) {
+        return Ok(Some(Response::error(
+            "benchmark authentication has expired or is not configured",
+            503,
+        )?));
+    }
+
     let expected = match env.secret("BENCHMARK_BEARER_TOKEN") {
         Ok(secret) => secret.to_string(),
         Err(_) => {
