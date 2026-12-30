@@ -10,9 +10,9 @@
 - 用户已明确放弃 Argon2id；本轮 KDF 测试参数设为 PBKDF2-HMAC-SHA256 / 60,000 iterations / 16-byte random salt / 32-byte output。
 - 60,000 低于 Remote KDF #130 证实的 100,000 次 Web Crypto 上限；但必须重新验证真实 Workers Free 10 ms CPU 限额、内存、并发、失败率和 Analytics。不能从 600k 历史失败推断 60k 结果。
 - OWASP 当前对 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是本轮测试参数，不构成生产密码安全批准。生产准入须有独立安全审查和明确风险接受；WorkerKdfGate 保持 fail closed。
-- Auth Benchmark #239/#240 均 17/17 success；60k 参数/参考向量/哈希格式/诊断回归由 #241（提交 089d4984）执行中。
+- Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 全绿：60k 候选 Runtime smoke、哈希格式、正确/错误密码、随机 Salt、dummy verification、故障 fail-closed 与完整应用/D1/SSR 回归均通过。Auth Benchmark #247 [Run 52714800168](https://github.com/yitao2/tasks-manager/actions/runs/52714800168) 正在验证独立 POC Worker reference vector mismatch，诊断构建 SHA `cf42051f`。
 - 远程矩阵：冷请求 1 次 + 并发 1/2/5/10 各 30 波，共 541 次请求。每个成功响应必须回显 iterations=60000、output_bytes=32；不匹配即失败。
-- 远程 60k 尚未启动。#130 的一次性 Token/授权已消耗；#241 本地通过后，必须为最新 main SHA 配置新的 Cloudflare 专用 Token，并取得本轮单次 Remote Dev 授权。不得复用旧 Token，亦不包含部署、D1、公开入口或生产凭据。
+- 远程 60k 尚未启动。#130 的一次性 Token/授权已消耗；待 #247 的独立 POC 本地向量全绿后，必须为最新 main SHA 配置新的 Cloudflare 专用 Token，并取得本轮单次 Remote Dev 授权。不得复用旧 Token，亦不包含部署、D1、公开入口或生产凭据。
 
 ---
 
@@ -259,7 +259,7 @@ Remote KDF 授权不是当前 B 非 KDF 审查的前置条件，也不要求先�
 5. **向用户申请一次性授权：** 我会给出当时准确的完整 main SHA、Workflow 链接、预计远程动作、资源阈值与清理步骤。用户在仓库 Actions → `TeamWork - Rust Worker and D1 POC`（`.github/workflows/teamwork-poc.yml`）选择 `main`，设置 `confirm_remote_test=true`、`confirm_deploy=false` 后手动运行。Auth Benchmark POC 是本地 CI，不是 Remote Dev 入口；本步骤不启动部署。
 6. **测量结束后：** 不完整或缺少 Analytics 样本一律判失败关闭；撤销一次性 Token、删除对应 GitHub Secret、按精确 Run/Attempt 名称核查并清理临时 Worker。只有 CPU/内存/并发/错误率/1102 数据齐全且算法安全评审通过，才进入生产 KDF 适配器接入决策。
 
-**当前状态（2026-12-30 60k 参数变更后）：** Argon2id 已正式退出；本轮 PBKDF2-HMAC-SHA256 改测 60,000 iterations。#130 的 600,000 请求因超过 Workers Web Crypto 100,000 cap 被拒绝；这不代表 60k 失败或通过。#241 正在本地验证 60k 固定向量/哈希格式/runner；通过后需新专用 Token 和本轮单次授权做真实 CPU/内存/并发测量。OWASP 建议 600,000 次，60k 仅是测试参数，不构成生产密码安全批准。WorkerKdfGate 保持 fail closed。
+**当前状态（2026-12-30 60k 参数变更后）：** Argon2id 已正式退出；Product Worker #868 已验证 60k 候选适配器 Runtime smoke 与应用/D1/SSR 全量回归。独立 Auth Benchmark #246 仍发现 POC Worker fixed vector mismatch；#247 正在通过实际输出诊断定位。Remote KDF #130 的 600k cap 失败不代表 60k 已通过。远程测试尚未开始，#130 Token/授权已消耗，需新 Token/本轮单次授权。OWASP 建议 600k，60k 仅为本轮测试参数，不构成生产批准；WorkerKdfGate 保持 fail closed。
 
 
 ## 2026-12-30 Remote KDF #129 结果与复测要求

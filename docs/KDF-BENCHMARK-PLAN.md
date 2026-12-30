@@ -3,7 +3,7 @@
 - 用户已明确决定放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 参数改为 60,000 iterations / random 16-byte salt / 32-byte output，不测试 600,000 次。
 - 60,000 次低于 Cloudflare Workers Web Crypto 当前 100,000 次迭代上限，但不代表一定能通过 Workers Free CPU 10 ms 限额。必须用实际托管 Worker 测量 CPU P95/max、memory P999、并发错误率与完整 Analytics 样本。
 - 安全基线提醒：OWASP 当前 PBKDF2-HMAC-SHA256 推荐 600,000 次；60,000 是其十分之一。本轮 60k 结果只证明兼容性/资源表现，不批准生产密码存储；生产准入需要独立安全审查和明确风险批准。
-- 新 60k 代码提交 089d4984abc92fc45dfb550dbb9a63c58d400710；Auth Benchmark #241 [Run 52706355864](https://github.com/yitao2/tasks-manager/actions/runs/52706355864) 正在执行。本地完成后才准备托管远程测量。
+- 60k 代码提交 `089d4984abc92fc45dfb550dbb9a63c58d400710`；Product Worker #868 [Run 52710350640](https://github.com/yitao2/tasks-manager/actions/runs/52710350640) 已对 Candidate Runtime 以及应用/D1/SSR 全部检查 success。Auth Benchmark #246 的独立 POC Web Crypto reference vector 返回 mismatch；诊断输出已加入提交 `cf42051f8b2f56b81cff14a3b7ce23413b6f11fb`，#247 [Run 52714800168](https://github.com/yitao2/tasks-manager/actions/runs/52714800168) 正在执行。
 - 原计划矩阵保持：1 次 cold request + 并发 1/2/5/10 各 30 波，总计 541 请求；冷请求失败立即停止 warm matrix，记录响应片段并尝试 Analytics。
 - Analytics 必须匹配唯一 Worker 名称、Run ID/Attempt 和精确时间窗；要求请求数完整、errors=0、sampleInterval=1、CPU P95/max 和 memory P999 均有数据。目标 CPU P95 ≤7,000 μs，max ≤10,000 μs，memory P999 ≤128 MiB。
 - Remote KDF #130 是 600,000 次历史测试：因为运行时上限 100,000 被拒绝，541 矩阵未启动、Analytics 为空。该结果不代表 60,000 次测试失败，也不能当作 60,000 次通过。
@@ -43,17 +43,17 @@
 
 ## 2. 现有 POC 与候选算法
 
-仓库独立 POC poc/auth-benchmark 已收敛为单一 PBKDF2 Web Crypto 路由、固定合成向量、Analytics validator 和 Remote Dev 诊断 harness。Argon2id / scrypt 路由、Rust/Wasm 实现与依赖已从活动 POC 移除。注意：Remote KDF #130 已证明托管 Workers Web Crypto 将超过 100,000 次的 PBKDF2 请求拒绝；本地 Wrangler 不具备相同托管限制，因此本 POC 的 Web Crypto 路由只保留本地向量与诊断回归，不再作为可用的 600,000 次远程实现。
+仓库独立 POC poc/auth-benchmark 已收敛为单一 PBKDF2 Web Crypto 路由、固定合成向量、Analytics validator 和 Remote Dev 诊断 harness。Argon2id / scrypt 路由、Rust/Wasm 实现与依赖已从活动 POC 移除。Remote KDF #130 已证明托管 Workers Web Crypto 拒绝 600,000 次（超过 100,000 cap）；本轮 60,000 次低于该上限，但本地 Wrangler 向量目前仍在 #247 诊断实际输出，不得将 Candidate Adapter smoke 通过等同于独立 POC vector 通过。
 
 ## 3. 候选算法与测试矩阵
 
 | 候选 | 参数 | 实现路径 | 目的 |
 |---|---|---|---|
-| PBKDF2-HMAC-SHA256 | 600,000 iterations；生产随机 16-byte salt；32-byte output | Workers 原生 Web Crypto（托管运行时 100,000 次上限，600,000 不可执行） | 安全目标保留；此执行路径 blocked；转向外部 Auth Provider/其他后端 |
+| PBKDF2-HMAC-SHA256 | 60,000 iterations；随机 16-byte salt；32-byte output | Workers 原生 Web Crypto；已由 Product Worker Candidate Runtime smoke 验证候选应用适配器；独立 POC vector 仍待 #247 查清 | 本轮兼容性/性能测试；不是生产安全批准 |
 
-Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮不测试其他参数工作因子，不以低于 600,000 iterations 的结果作为生产选型依据。
+Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮只测试用户指定的 60,000 次参数。该测试参数低于 OWASP 600,000 次 PBKDF2-HMAC-SHA256 基线，不作为生产参数批准。
 
-当前活动基准固定为 600,000 iterations；不测试低迭代参数曲线，不以降低工作因子绕过 Workers Free CPU 限制。若固定参数不能满足运行限制，应评估认证运行环境，而不是降低参数。
+当前活动兼容性/性能基准固定为 60,000 iterations；不测试其他参数曲线。该值用于用户指定的测试，不改变生产安全基线；生产接入需单独审批。
 
 ## 4. 测量方式（原定方案；Run #130 后暂停）
 
@@ -71,11 +71,11 @@ Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮不�
 - 不使用 SHA-256 单次/少量迭代直接存储密码。
 - 密码比较必须常量时间；登录接口需限速/防暴力破解；不在日志中记录明文密码或完整哈希。
 - 如使用 pepper，必须放在 Worker Secret，不得存入 D1 或公开仓库。
-- PBKDF2 维持 600,000 iterations；不为了适配 10 ms 降低到未经安全评审的参数。
+- 本轮测试使用 60,000 iterations；OWASP 600,000 次安全基线仍保留，未经独立风险评估不得将测试值作为生产参数。
 
 ## 6. 决策门槛
 
-- PBKDF2-HMAC-SHA256 600k 稳定达到 CPU P95 ≤ 7 ms、max CPU ≤ 10 ms、内存 P999 ≤ 128 MiB、并发无失败，且安全评审通过：允许进入生产接入评估。
+- PBKDF2-HMAC-SHA256 60k 在托管 Workers 稳定达到 CPU P95 ≤ 7 ms、max CPU ≤ 10 ms、内存 P999 ≤ 128 MiB、并发无失败：仅表示本轮资源/兼容性测试通过；生产使用仍需满足 OWASP 安全基线或有独立书面风险接受。
 - 若 PBKDF2 在 Workers Free 不满足门槛：保持 WorkerKdfGate fail closed，比较免费 OIDC/Auth Provider 或其他运行环境；不退回 MD5/SHA 快速哈希，也不降低工作因子。
 - 实际远程 benchmark Worker 部署前必须取得用户单独授权；GitHub/TinyFish 授权不等于 Cloudflare 部署授权。
 
@@ -115,7 +115,7 @@ Argon2id 已由用户明确放弃，scrypt 不再作为测试候选；本轮不�
 
 ## 2026-12-28 远程测量矩阵校准
 
-- 远程唯一候选：PBKDF2-HMAC-SHA256 600,000 iterations。
+- 远程唯一测试候选：PBKDF2-HMAC-SHA256 60,000 iterations（仅限本轮兼容性/性能验证；远程授权尚未取得）。
 - scrypt N=2^17/r=8/p=1 理论工作内存约 128 MiB，等于 Workers Free isolate 上限，不再安排远程 OOM 测试；本地算法参考向量和编译检查保留。
 - 每算法 1 次冷请求 + 并发 1/2/5/10 各 30 轮，541 次请求；每个响应都必须经过 HTTP 状态和正文断言。
 - Analytics 精确匹配 Preview Worker 名称，要求唯一 success 状态组、至少 541 requests、0 errors、sampleInterval=1、CPU P95/max CPU/isolate memory P999。isolate memory 统计包括 Wasm allocations。
