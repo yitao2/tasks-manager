@@ -62,3 +62,9 @@
 - 本次授权只允许一次 Run，不允许自动重试或人工 rerun。若 preflight、构建或 Remote Dev 发生失败，保留诊断并停止；后续尝试必须再次获得明确单次授权并重新签发 Token。
 - 终态后撤销本轮新 Cloudflare Token、删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`；不得影响独立 `CLOUDFLARE_D1_API_TOKEN`。该操作需用户在 Cloudflare/GitHub UI 完成，连接器无法管理 Secret。
 - 无论本次资源指标如何，60k 低于 OWASP 600k 安全基线，不自动批准生产；`WorkerKdfGate` 始终 fail closed。部署、公网开放、真实员工 UAT、生产 DR 和生产数据写入均不在授权范围内。
+
+
+## 本地断言修正记录（不构成新远程授权）
+
+- 2026-12-30：Preview Observability 校验器在非法配置下返回 `Preview Observability 只允许 enabled = true`；测试断言已按真实错误契约修正，提交 `aa2dcfab8d956a4b348f28cefc64483e0062143c`。
+- 该文档更新只触发本地 `build-and-test`；本次授权已消耗，禁止启动 `remote-auth-benchmark`，禁止复用任何旧 Token/Secret。
