@@ -1,3 +1,27 @@
+> 本节由 2026-12-30 晚间续做复核写入；旧快照中的 KDF Run、M5 环境状态和“运行中”描述均以本节及后续终态记录为准。
+
+| 项目 | 最新事实 | 当前结论 / 下一动作 |
+|---|---|---|
+| 主分支 | `main` = `e97095cf5e3598756d93b240cdb9e0e48298410a`（2026-12-30 22:44 北京时间附近） | 后续文档/代码修改从该 SHA 继续；每次提交后按改动范围触发 CI。 |
+| Product Worker | [Run #870](https://github.com/yitao2/tasks-manager/actions/runs/52769819313)，SHA `afa326151327bc0e051c4a0be0e792446bb366bf`，终态 success；56 个实际步骤成功、0 failure；cargo-audit 安装步骤因缓存 skipped，审计主体实际通过 | 当前产品自动化基线成功；不因纯文档状态同步重复全量产品 CI。 |
+| Auth Benchmark POC | [Run #315](https://github.com/yitao2/tasks-manager/actions/runs/52772905807)，SHA `e97095cf5e3598756d93b240cdb9e0e48298410a`，终态 success | 本地/隔离 Harness 通过；不能替代真实 Cloudflare Preview 的 CPU/内存测量。 |
+| PBKDF2 Preview | [Run #8](https://github.com/yitao2/tasks-manager/actions/runs/52774547485)，终态 failure；Job 在 `Verify Cloudflare credentials and Preview config` 失败，缺少 Secret `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` | Preview 未创建、541 请求矩阵和 Analytics 均未执行。需用户在 GitHub Actions Secrets 配置该名称的新专用 Token 后，才可重新执行已授权的一次性 Preview 测量；不得复用旧 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。 |
+| D1 远程容量 | [Run #9](https://github.com/yitao2/tasks-manager/actions/runs/52769819400) 与 [Run #10](https://github.com/yitao2/tasks-manager/actions/runs/52771405970) 均由 push 触发且 Job skipped；工作流条件要求专用 marker、显式 workflow_dispatch 确认或 2026-12-31 指定 schedule | 这是安全触发条件正常拦截，不是 D1 harness 失败。保持 2026-12-31 08:05（北京时间）定时复测；读取保护上限 4.2M rows。 |
+| M5 环境 | 用户已报告 WSL Ubuntu 26.04.1、Rust/Cargo 1.98.1、Node 24.15.0/npm 12.1.0、Playwright 1.66.0、Chromium 1259、Wrangler 4.142.0；Worker build 成功，M5 smoke 已应用本地迁移并启动角色浏览器窗口 | 环境准备基本关闭；22 项人工旅程仍需逐项操作和留证。先确认本地仓库同步最新 main，再从已启动的本地会话按矩阵批量执行。 |
+
+### 当前并行执行队列
+
+- **A（认证非 KDF）**：保持已通过的 Session Cookie、账号枚举、禁用/归档、改密事务和 fail-closed 自动化基线；只补 backlog 中尚未有证据的非 KDF 用例，不重跑已关闭项。真实密码成功路径继续受 KDF 门禁阻塞。
+- **B（组织/RBAC）**：自动化主干已通过；将经理/主管/组长/成员、跨 Team/Project 正负向操作并入 M5 的 22 项人工矩阵，不重复跑已通过的 RBAC 自动化。
+- **C（统计/数据）**：本地 SQL/时区/Scope 与输出一致性已通过；整理远程容量预算和结果复核材料，等待 12 月 31 日 08:05 定时运行。真实匿名样本双人复算继续列为授权阻塞。
+- **D（M5）**：将 22 项本地隔离用例按 UI/认证、组织/账号、任务/协作/通知、报表/管理员/运维四组批量执行；每个 ID 单独记状态和证据。3 项真实员工/样本/生产灾备不混入本地验收。
+- **交付文档**：并行检查管理员指南、员工快速开始、部署/回滚、FAQ/事故手册与当前实际能力的一致性；不得把未部署、KDF fail-closed 或未演练的生产 DR 写成已可用。
+
+### 真实阻塞（需要用户动作）
+
+1. KDF Preview：在 [GitHub Actions Secrets](https://github.com/yitao2/tasks-manager/settings/secrets/actions) 新增 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`。只需配置 Secret，不要在聊天中发送 Token 明文。该 Token 需具备 workflow 所需的 Preview 创建/清理及 Analytics 读取权限。
+2. D1：当前无立即操作要求；等待 12 月 31 日 08:05 北京时间的单次授权 schedule，禁止提前重复运行。
+
 # TeamWork 项目当前状态（唯一快速入口）
 
 > 最后更新：2026-12-30 21:43（北京时间，UTC+8）。后续每次续做先读本文件和下方列出的最新 Actions，不再从头扫描长计划。发生新的提交、Run 终态或验收结果时，必须同步更新本文件与对应专项台账。
