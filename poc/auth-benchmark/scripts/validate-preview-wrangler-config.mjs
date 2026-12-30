@@ -50,8 +50,8 @@ export function validatePreviewWranglerConfig(text) {
     if (section === null && !ROOT_KEYS.has(key)) {
       throw new Error("Preview Wrangler 出现未批准的根配置项（第 " + (index + 1) + " 行）");
     }
-    if (section === "previews.vars" && key !== "BENCHMARK_REQUIRE_AUTH") {
-      throw new Error("Preview vars 只允许 BENCHMARK_REQUIRE_AUTH");
+    if (section === "previews.vars" && !["BENCHMARK_REQUIRE_AUTH", "BENCHMARK_AUTH_EXPIRES_AT"].includes(key)) {
+      throw new Error("Preview vars 只允许认证开关与过期时间");
     }
     if (section === "previews.observability" && key !== "enabled") {
       throw new Error("Preview observability 只允许 enabled");
@@ -69,8 +69,12 @@ export function validatePreviewWranglerConfig(text) {
   if (root.get("workers_dev") !== "false") throw new Error("Preview 必须关闭 workers_dev");
   if (root.get("preview_urls") !== "true") throw new Error("Preview 必须显式启用 Preview URL");
   const vars = sections.get("previews.vars");
-  if (vars?.size !== 1 || vars.get("BENCHMARK_REQUIRE_AUTH") !== '"true"') {
-    throw new Error("Preview 必须强制 BENCHMARK_REQUIRE_AUTH = true");
+  if (
+    vars?.size !== 2 ||
+    vars.get("BENCHMARK_REQUIRE_AUTH") !== '"true"' ||
+    !/^"\d{1,10}"$/.test(vars.get("BENCHMARK_AUTH_EXPIRES_AT") ?? "")
+  ) {
+    throw new Error("Preview 必须强制 Bearer 认证并配置 Unix 过期时间");
   }
   const observability = sections.get("previews.observability");
   if (observability?.size !== 1 || observability.get("enabled") !== "true") {
