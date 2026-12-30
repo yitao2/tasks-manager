@@ -188,9 +188,9 @@ Auth Benchmark POC 的 Worker 端参考向量检查已由 Auth Benchmark #519787
 
 ## Wrangler Remote Dev 生命周期与云端资源核查
 
-Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
+Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 生命周期源码核查（仓库锁定版本）：
 
-- `RemoteRuntimeController.teardown()` 在 [Wrangler 4.142.0 源码](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/RemoteRuntimeController.ts#L498-L511) 中调用父类 teardown、清除 refresh timer、abort 当前操作并终止 active tail WebSocket；该方法没有显式调用删除 Preview session 的 HTTP API。
+- `RemoteRuntimeController.teardown()` 在 [Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 源码](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/RemoteRuntimeController.ts#L498-L511) 中调用父类 teardown、清除 refresh timer、abort 当前操作并终止 active tail WebSocket；该方法没有显式调用删除 Preview session 的 HTTP API。
 - `DevEnv.teardown()` 会调用各 runtime 的 teardown，见 [DevEnv.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/api/startDevWorker/DevEnv.ts#L236-L250)。
 - `createPreviewSession()` 会向 `/accounts/{accountId}/workers/scripts/{name}/subdomain/edge-preview` 发起 Preview session 初始化请求，见 [create-worker-preview.ts](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.142.0/packages/wrangler/src/dev/create-worker-preview.ts#L202-L267)。当前检查到的 SDK 客户端代码没有提供足以证明服务端 Preview session 删除/保留时限的证据。
 
@@ -302,7 +302,7 @@ Cloudflare 官方文档明确，`wrangler preview` 创建/更新 Worker Preview 
 
 ### 本地 Harness 的强制设计
 
-1. 使用 Wrangler 4.142.0（满足 Preview 功能最低 4.135.0），专用 `wrangler.preview.toml`；唯一 Worker name、唯一 Preview name 均绑定 GITHUB_RUN_ID + RUN_ATTEMPT。
+1. 使用 Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0）（满足 Preview 功能最低 4.135.0），专用 `wrangler.preview.toml`；唯一 Worker name、唯一 Preview name 均绑定 GITHUB_RUN_ID + RUN_ATTEMPT。
 2. Preview config 显式只允许 `workers_dev=false`、`preview_urls=true`、`[previews.vars] BENCHMARK_REQUIRE_AUTH=true` 与 `[previews.observability] enabled=true`，禁止任何业务 binding 和额外配置。
 3. 首次 `wrangler preview` 创建的 Worker 在缺少 `BENCHMARK_BEARER_TOKEN` 时必须 503；随后使用 `wrangler preview secret put` 注入每次随机生成的 256-bit Bearer secret（不写日志、不上传 artifact），该命令会创建新的 Preview deployment。
 4. 测试前验证无令牌和错误令牌均为 401/503，只有正确令牌才返回固定向量结果；然后执行 cold 1 + warm concurrency 1/2/5/10 × 30 waves = 541 请求。
