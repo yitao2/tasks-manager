@@ -55,6 +55,7 @@ cleanup_preview() {
     return 1
   fi
   if [[ -z "$preview_url" ]]; then echo "Preview URL missing; deletion cannot be independently verified" >&2; return 1; fi
+  if [[ -z "$preview_url" ]]; then echo "Preview URL missing; deletion cannot be independently verified" >&2; return 1; fi
   if [[ -n "$preview_url" ]]; then
     local removed=false
     for _ in $(seq 1 12); do
