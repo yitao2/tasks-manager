@@ -60,7 +60,19 @@ jobs:
         run: |
           set -euo pipefail
           cd poc/auth-benchmark
-          npx --yes wrangler@4.177.0 preview delete --config wrangler.preview.toml --name "$PREVIEW_SLUG" --worker-name "$WORKER_NAME" --skip-confirmation
+          preview_log="$RUNNER_TEMP/preview-delete.log"
+          set +e
+          npx --yes wrangler@4.177.0 preview delete --config wrangler.preview.toml --name "$PREVIEW_SLUG" --worker-name "$WORKER_NAME" --skip-confirmation >"$preview_log" 2>&1
+          preview_rc=$?
+          set -e
+          cat "$preview_log"
+          if [[ "$preview_rc" -ne 0 ]] && ! grep -q 'code: 10007' "$preview_log"; then
+            echo "Preview deletion failed for a reason other than missing Worker; refusing to continue silently." >&2
+            exit "$preview_rc"
+          fi
+          if [[ "$preview_rc" -ne 0 ]]; then
+            echo "Preview object is already absent; continue to delete the unique Worker script."
+          fi
           npx --yes wrangler@4.177.0 delete --name "$WORKER_NAME" --config wrangler.preview.toml --force
 
       - name: Verify unique Worker no longer exists
