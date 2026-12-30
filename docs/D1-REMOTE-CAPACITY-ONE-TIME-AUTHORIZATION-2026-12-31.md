@@ -5,7 +5,7 @@
 ## 单次执行范围
 
 - 目标 workflow：`.github/workflows/d1-remote-capacity.yml`。
-- 唯一定时窗口：2026-12-31 00:05 UTC（Asia/Tokyo 2026-12-31 09:05），在 D1 每日额度 00:00 UTC 重置后留出 5 分钟。
+- 唯一定时窗口：2026-12-31 00:05 UTC（北京时间 2026-12-31 08:05，UTC+8），在 D1 每日额度 00:00 UTC 重置后留出 5 分钟。
 - 只检查已迁移的 `teamwork-production` migration ledger；容量测试仅使用本次 Run ID + Attempt 独立临时数据库。
 - 注入合成数据；每虚拟用户每档只执行一条查询；混合 task_list / personal_metrics / team_metrics，负载档 20、50、100；总读取预算硬限制 4,200,000 rows。
 - 临时容量库只在确认由本次 Run 创建后才删除；生产 D1 不注入合成业务数据、不删除/覆盖现有数据。

@@ -2,7 +2,7 @@
 ## 2026-12-31 00:05 UTC 单次 D1 容量复测安排
 
 - D1 Free 日读取额度于北京时间 08:00 重置（对应 00:00 UTC）。GitHub Actions 在 2026-12-31 08:05（北京时间，UTC+8；对应 00:05 UTC）配置单次日期限定 schedule；仅当天 run_started_at 放行，其他日期 schedule 自动跳过。
-- 首步再次检查 quota reset；使用修复后的 800 tasks / 每用户每档一条 SQL / 20、50、100 混合查询 / 4.2M rows 总读取保护。临时容量库 Run/Attempt 隔离并自动清理；生产库只检查 migrations ledger。
+- 首步再次检查 quota reset；800 tasks / 每用户每档一条 SQL / 20、50、100 混合查询；每档启动前按历史实测 rows_read 加约 30% 余量预留预算，并与累计实际 rows_read 校验。预计 20/50 两档可以通过保守预留；100 档若剩余额度不足，会在发出该档任何请求前跳过。总读取保护 4.2M rows。临时容量库 Run/Attempt 隔离并自动清理；生产库只检查 migrations ledger。
 
 ## 2026-12-30 统计 SQL 物化优化本地证据
 

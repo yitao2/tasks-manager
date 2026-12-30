@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  assessReadBudget,
+  buildBalancedTierPlan,
+  calculateTierReadReservation,
+  D1_QUERY_READ_RESERVATIONS,
+  D1_READ_BUDGET_ROWS,
+} from "./d1-capacity-budget.mjs";
+
+const specs = [
+  { key: "task_list" },
+  { key: "personal_metrics" },
+  { key: "team_metrics" },
+];
+
+test("20/50/100 virtual users each receive exactly one balanced query", () => {
+  for (const users of [20, 50, 100]) {
+    const plan = buildBalancedTierPlan(specs, users);
+    assert.equal(plan.length, users);
+    const counts = calculateTierReadReservation(plan).countsByQuery;
+    assert.equal(Object.values(counts).reduce((sum, count) => sum + count, 0), users);
+    assert.ok(Math.max(...Object.values(counts)) - Math.min(...Object.values(counts)) <= 1);
+  }
+});
+
+test("conservative reservation includes headroom over the previous observed query reads", () => {
+  assert.ok(D1_QUERY_READ_RESERVATIONS.task_list > 359);
+  assert.ok(D1_QUERY_READ_RESERVATIONS.personal_metrics > 38586);
+  assert.ok(D1_QUERY_READ_RESERVATIONS.team_metrics > 34593);
+});
+
+test("20 and 50 user tiers fit the budget, while 100 users is rejected before requests launch", () => {
+  const tier20 = calculateTierReadReservation(buildBalancedTierPlan(specs, 20));
+  const tier50 = calculateTierReadReservation(buildBalancedTierPlan(specs, 50));
+  const tier100 = calculateTierReadReservation(buildBalancedTierPlan(specs, 100));
+
+  assert.equal(tier20.totalRowsRead, 623500);
+  assert.equal(tier50.totalRowsRead, 1578500);
+  assert.equal(tier100.totalRowsRead, 3152000);
+
+  const seedAndCountReads = 7000;
+  const actualAfter20 = seedAndCountReads + (7 * 359) + (7 * 38586) + (6 * 34593);
+  const allow50 = assessReadBudget({
+    actualRowsRead: actualAfter20,
+    reservedRowsRead: tier50.totalRowsRead,
+  });
+  assert.equal(allow50.allowed, true);
+
+  const actualAfter20And50 = actualAfter20
+    + (17 * 359) + (17 * 38586) + (16 * 34593);
+  const allow100 = assessReadBudget({
+    actualRowsRead: actualAfter20And50,
+    reservedRowsRead: tier100.totalRowsRead,
+  });
+  assert.equal(allow100.allowed, false);
+  assert.ok(allow100.projectedRowsRead > D1_READ_BUDGET_ROWS);
+});
+
+test("denies a tier if actual reads already consume the budget", () => {
+  const result = assessReadBudget({
+    actualRowsRead: D1_READ_BUDGET_ROWS,
+    reservedRowsRead: 1,
+  });
+  assert.equal(result.allowed, false);
+  assert.equal(result.remainingRowsRead, 0);
+});
+
+test("rejects malformed plans and unsafe budget values", () => {
+  assert.throws(() => buildBalancedTierPlan([], 20), /非空数组/);
+  assert.throws(() => buildBalancedTierPlan(specs, 0), /正整数/);
+  assert.throws(() => calculateTierReadReservation([{ key: "unknown" }]), /缺少有效/);
+  assert.throws(() => assessReadBudget({ actualRowsRead: -1, reservedRowsRead: 0 }), /非负安全整数/);
+});

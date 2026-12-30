@@ -2,6 +2,7 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
+import { assessReadBudget, buildBalancedTierPlan, calculateTierReadReservation, D1_READ_BUDGET_ROWS, D1_QUERY_READ_RESERVATIONS } from "./d1-capacity-budget.mjs";
 
 const API = "https://api.cloudflare.com/client/v4";
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -258,29 +259,59 @@ async function seedAndMeasure() {
     users:[20,50,100],
     workload_per_user: "one query per virtual user; balanced task_list/personal_metrics/team_metrics mix",
     queries_per_user: 1,
-    estimated_rows_read_per_query: { task_list: 500, personal_metrics: 33000, team_metrics: 30000 },
+    conservative_rows_read_reservation_per_query: D1_QUERY_READ_RESERVATIONS,
+    reservation_basis: "Previous remote report max rows_read by query was task_list=359, personal_metrics=38586, team_metrics=34593; reservations add approximately 30% headroom and are checked against actual accumulated rows_read before each tier.",
     synthetic_rows_requested:{users:users.length,tasks:tasks.length,task_events:events.length,task_updates:updates.length},
     seed_rows_written:seedWrites,row_counts:rowCounts,tiers:[],total_rows_read:observedRowsRead,total_rows_written:observedRowsWritten,errors:[],
-    reserved_rows_read: 0,
-    daily_free_read_budget_guard:4200000,daily_free_write_budget_guard:80000,
+    reserved_rows_read: 0,budget_checks:[],skipped_tiers:[],stop_reason:null,
+    daily_free_read_budget_guard:D1_READ_BUDGET_ROWS,daily_free_write_budget_guard:80000,
     evidence_scope:"直接调用 Cloudflare D1 REST SQL API；不是完整 Worker HTTP 端到端延迟测试，不替代生产 Worker/API 验收。",
   };
 
   for (const concurrency of [20,50,100]) {
     const samples = Object.fromEntries(querySpecs.map((item) => [item.key,[]]));
-    // 每位虚拟用户只发一条代表性 SQL；三类查询按用户索引轮换，避免每人执行三条查询导致读取量乘三。
-    const tierPlan = Array.from({length:concurrency},(_,userIndex) => querySpecs[userIndex % querySpecs.length]);
-    const tierReserved = tierPlan.reduce((total,spec) => total + report.estimated_rows_read_per_query[spec.key],0);
-    if (report.reserved_rows_read + tierReserved > report.daily_free_read_budget_guard) {
-      report.errors.push({
-        message:"读取预算预留不足，跳过整个并发档位，避免触碰 Cloudflare Free 日额度",
+    // 每位虚拟用户只发一条代表性 SQL；三类查询按用户索引轮换。
+    // 每个档位启动前，用历史实测值加约 30% 余量预留，并与本进程累计实际 rows_read 比较。
+    const tierPlan = buildBalancedTierPlan(querySpecs, concurrency);
+    const tierReservation = calculateTierReadReservation(tierPlan, D1_QUERY_READ_RESERVATIONS);
+    const admission = assessReadBudget({
+      actualRowsRead: observedRowsRead,
+      reservedRowsRead: tierReservation.totalRowsRead,
+      budgetRows: report.daily_free_read_budget_guard,
+    });
+    report.budget_checks.push({
+      concurrency,
+      actual_rows_read_before_tier: admission.actualRowsRead,
+      tier_reserved_rows_read: tierReservation.totalRowsRead,
+      projected_rows_read: admission.projectedRowsRead,
+      budget_rows: admission.budgetRows,
+      allowed: admission.allowed,
+      counts_by_query: tierReservation.countsByQuery,
+    });
+    if (!admission.allowed) {
+      report.skipped_tiers.push({
         concurrency,
-        reserved_rows_read:report.reserved_rows_read,
-        tier_reserved_rows_read:tierReserved,
-        guard:report.daily_free_read_budget_guard,
+        reason: "conservative_read_budget_reservation",
+        actual_rows_read: admission.actualRowsRead,
+        tier_reserved_rows_read: admission.reservedRowsRead,
+        projected_rows_read: admission.projectedRowsRead,
+        remaining_rows_read: admission.remainingRowsRead,
+        budget_rows: admission.budgetRows,
       });
+      report.stop_reason = "conservative_read_budget_reservation";
+      process.stdout.write(JSON.stringify({
+        concurrency,
+        skipped: true,
+        reason: report.stop_reason,
+        actual_rows_read: admission.actualRowsRead,
+        tier_reserved_rows_read: admission.reservedRowsRead,
+        projected_rows_read: admission.projectedRowsRead,
+        remaining_rows_read: admission.remainingRowsRead,
+        budget_rows: admission.budgetRows,
+      }) + "\n");
       break;
     }
+    const tierReserved = tierReservation.totalRowsRead;
     report.reserved_rows_read += tierReserved;
     const tierStart = performance.now();
     await Promise.all(tierPlan.map(async (spec,userIndex) => {
@@ -311,8 +342,13 @@ async function seedAndMeasure() {
       summaries,rows_read_total:report.total_rows_read,
       rows_written_total:report.total_rows_written,errors:report.errors.length,
     }) + "\n");
+    if (report.total_rows_read > report.daily_free_read_budget_guard) {
+      report.errors.push({message:"实测 rows_read 超过 4,200,000 行保护阈值；本档请求完成后才返回 meta，已停止后续并发档位"});
+      report.stop_reason = "actual_rows_read_exceeded_guard";
+      break;
+    }
     if (report.total_rows_read >= report.daily_free_read_budget_guard) {
-      report.errors.push({message:"实测 rows_read 达到 4,200,000 行保护阈值，停止后续并发档位"});
+      report.stop_reason = "actual_rows_read_reached_guard";
       break;
     }
   }
@@ -320,15 +356,28 @@ async function seedAndMeasure() {
   report.total_rows_read = observedRowsRead;
   report.total_rows_written = observedRowsWritten;
   report.completed_at = new Date().toISOString();
-  if (report.total_rows_read >= report.daily_free_read_budget_guard) report.errors.push({message:"达到远程 D1 读取保护阈值 4,200,000 rows，停止后续负载档位"});
+  if (report.total_rows_read > report.daily_free_read_budget_guard) report.errors.push({message:"远程 D1 rows_read 已超过本轮 4,200,000 行预算"});
   if (report.total_rows_written > report.daily_free_write_budget_guard) report.errors.push({message:"远程 D1 写入量超过本轮保护阈值 80,000 rows"});
+  report.status = report.errors.length > 0
+    ? "failed"
+    : report.skipped_tiers.length > 0
+      ? "partial_budget_guard"
+      : report.tiers.length === 3
+        ? "complete"
+        : "partial";
+  report.remaining_rows_read_budget = Math.max(0, report.daily_free_read_budget_guard - report.total_rows_read);
   writeFileSync(join(tempDir,"d1-capacity-report.json"),JSON.stringify(report,null,2) + "\n");
   process.stdout.write(JSON.stringify({
-    completed_at:report.completed_at,total_rows_read:report.total_rows_read,
+    completed_at:report.completed_at,status:report.status,
+    completed_concurrency_tiers:report.tiers.map((tier) => tier.concurrency),
+    skipped_tiers:report.skipped_tiers,
+    total_rows_read:report.total_rows_read,
+    remaining_rows_read_budget:report.remaining_rows_read_budget,
     total_rows_written:report.total_rows_written,errors:report.errors,
     report_path:join(tempDir,"d1-capacity-report.json"),
   },null,2) + "\n");
-  if (report.errors.length > 0 || report.tiers.length !== 3) process.exitCode = 1;
+  // 因预算预留而安全跳过 100 用户档属于受保护的部分完成，不算运行错误。
+  if (report.errors.length > 0) process.exitCode = 1;
 }
 
 async function cleanup() {

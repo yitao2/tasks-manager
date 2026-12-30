@@ -56,6 +56,8 @@ jobs:
         run: |
           set -euo pipefail
           node --check scripts/d1-remote-capacity-benchmark.mjs
+          node --check scripts/d1-capacity-budget.mjs
+          npm run test:d1-capacity-budget
           test -s wrangler.jsonc
           migration_count=$(find migrations -maxdepth 1 -type f -name "*.sql" | wc -l)
           test "$migration_count" -ge 29
