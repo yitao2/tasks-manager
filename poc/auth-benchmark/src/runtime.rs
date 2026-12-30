@@ -84,7 +84,18 @@ async fn derive_pbkdf2_webcrypto(
 
     let output = Uint8Array::new(&bits).to_vec();
     if output.as_slice() != PBKDF2_REFERENCE_OUTPUT.as_slice() {
-        return Err("Workers Web Crypto PBKDF2 reference vector mismatch".to_owned());
+        // 此路由仅处理固定合成输入；输出派生值便于区分输入/运行时/参考向量问题。
+        let actual_hex = output
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        let expected_hex = PBKDF2_REFERENCE_OUTPUT
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        return Err(format!(
+            "Workers Web Crypto PBKDF2 reference vector mismatch; actual={actual_hex}; expected={expected_hex}"
+        ));
     }
     Ok(output)
 }
