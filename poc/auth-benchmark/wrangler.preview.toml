@@ -1,0 +1,14 @@
+# Worker Preview 专用配置；与 Remote Dev 的 wrangler.toml 完全隔离。
+name = "teamwork-auth-benchmark"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-10-03"
+workers_dev = false
+# Worker Previews 需要 workers.dev Preview URL；这是本次临时 Preview 的唯一网络入口。
+preview_urls = true
+
+[previews.vars]
+# 首次 Preview deployment 在尚未注入 Secret 时必须返回 503。
+BENCHMARK_REQUIRE_AUTH = "true"
+
+[previews.observability]
+enabled = true
