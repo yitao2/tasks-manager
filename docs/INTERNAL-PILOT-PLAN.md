@@ -1,3 +1,12 @@
+## 2026-12-30 晚间试用门禁状态（覆盖下方旧 CI 快照）
+
+- Product Worker #870 与 Auth Benchmark POC #315 已成功，但均为本地/隔离自动化证据。
+- PBKDF2 Preview Benchmark #8 在缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` 时于 Preview 创建前终止；没有真实 CPU/内存样本，WorkerKdfGate 继续 fail closed。
+- 22 项本地/隔离人工旅程尚未逐项留证；真实员工、真实业务样本双人复算、生产灾备分别受独立授权限制。
+- **当前不得启动真实员工试用。** 只有认证安全门禁、生产数据/容量、灾备、部署与访问入口均完成并获得单独批准后，才进入员工试用阶段。
+
+---
+
 # TeamWork 内部试用计划与验收记录模板
 
 > **当前验收基线：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功。Worker 56 个实际步骤、Core 16 项实际检查均无失败；各只有一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体均执行成功。
