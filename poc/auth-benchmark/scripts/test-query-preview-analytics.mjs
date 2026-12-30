@@ -65,8 +65,8 @@ test("queries exact Preview Worker and validates the returned slug", async () =>
   });
   assert.equal(calls, 2);
   assert.match(requestBody.query, /isPreview: 1/);
-  assert.match(requestBody.query, /dimensions \\{ scriptName previewSlug status \\}/);
-  assert.doesNotMatch(requestBody.query, /dimensions \\{[^}]*datetime/);
+  assert.match(requestBody.query, /dimensions \{ scriptName previewSlug status \}/);
+  assert.doesNotMatch(requestBody.query, /dimensions \{[^}]*datetime/);
   assert.equal(requestBody.variables.scriptName, metadata.workerName);
   assert.equal(requestBody.variables.start, metadata.startedAt);
   assert.equal(requestBody.variables.end, metadata.endedAt);
