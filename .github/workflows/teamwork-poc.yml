@@ -755,10 +755,14 @@ jobs:
                 query: "query($account: String!, $scriptName: String!, $start: Time!, $end: Time!) { viewer { accounts(filter: {accountTag: $account}) { workersInvocationsAdaptive(limit: 100, filter: {scriptName: $scriptName, isPreview: 1, datetime_geq: $start, datetime_leq: $end}) { dimensions { scriptName status } avg { sampleInterval } sum { requests errors } quantiles { cpuTimeP50 cpuTimeP95 cpuTimeP99 wallTimeP50 wallTimeP95 wallTimeP99 memoryUsageBytesP999 } max { cpuTime } } } } }",
                 variables: {account: $account, scriptName: $scriptName, start: $start, end: $end}
               }')
-              curl --silent --show-error --fail https://api.cloudflare.com/client/v4/graphql \
+              if ! curl --silent --show-error --fail --connect-timeout 10 --max-time 30 https://api.cloudflare.com/client/v4/graphql \
                 --header "Authorization: Bearer $GRAPHQL_TOKEN" \
                 --header "Content-Type: application/json" \
-                --data "$payload" > "$analytics"
+                --data "$payload" > "$analytics"; then
+                echo "Cloudflare Analytics GraphQL 请求失败或超时；attempt=$attempt，将重试。" >&2
+                sleep 10
+                continue
+              fi
 
               if node --input-type=module -e 'import fs from "node:fs"; const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(d.errors?.length) process.exit(2); const r=d.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive??[]; process.exit(r.length?0:1);' "$analytics"; then
                 found=true
@@ -767,8 +771,29 @@ jobs:
               sleep 30
             done
 
+            if [[ "$found" != true ]]; then
+              echo "Preview Analytics 没有匹配行；改用精确 scriptName + 时间窗查询，不再强制 isPreview=1。" >&2
+              fallback_payload="$(printf '%s' "$payload" | jq '.query |= gsub(", isPreview: 1"; "")')"
+              for attempt in $(seq 1 8); do
+                if ! curl --silent --show-error --fail --connect-timeout 10 --max-time 30 https://api.cloudflare.com/client/v4/graphql \
+                  --header "Authorization: Bearer $GRAPHQL_TOKEN" \
+                  --header "Content-Type: application/json" \
+                  --data "$fallback_payload" > "$analytics"; then
+                  echo "Cloudflare Analytics fallback 请求失败或超时；attempt=$attempt，将重试。" >&2
+                  sleep 10
+                  continue
+                fi
+                if node --input-type=module -e 'import fs from "node:fs"; const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(d.errors?.length) process.exit(2); const r=d.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive??[]; process.exit(r.length?0:1);' "$analytics"; then
+                  found=true
+                  echo "Analytics fallback 已找到精确 Worker 行；原始 JSON 将归档，后续 validator 仍执行全部安全门禁。" >&2
+                  break
+                fi
+                sleep 15
+              done
+            fi
+
             test "$found" = true || {
-              echo "没有检索到本次 run / algorithm 精确匹配的 Preview Analytics；失败关闭。"
+              echo "Preview 与 exact-scriptName Analytics 查询都没有找到本次 Worker 行；失败关闭。"
               exit 1
             }
 

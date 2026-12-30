@@ -26,7 +26,7 @@
 |---|---|---|---|---|
 | 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | 已结束：Schema 成功，容量 Job 因读取预算超限失败 | 生产 `teamwork-production` 的 29 项 Migration 成功；20/50 用户采样完成；累计 `rows_read=5,147,660`，超过 5M Free 日额度；100 用户档未执行；临时容量库已清理 | 等待 2026-12-31 00:00 UTC（东京 09:00）配额重置后，使用 800-task / 每虚拟用户每档一条 SQL / 4.2M 保护阈值的新 harness 复测 |
 | KDF 本地 harness 回归 | [Auth Benchmark #234](https://github.com/yitao2/tasks-manager/actions/runs/52674549704)，SHA `3d986113` | 已通过 | Rust fmt/native tests、Wasm Clippy/build、PBKDF2 固定向量、Rust/npm audit、Remote Dev 失败诊断 harness 和本地 Worker Web Crypto smoke 全部通过 | 复用该证据；不重复运行，除非 KDF harness 代码再次变化 |
-| 真实 Remote KDF | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901` | 远程测量阶段失败，Analytics 收尾中 | build-and-test、Secret/授权/隔离配置、Worker build、Analytics schema/read preflight 全部通过；`Run one-time remote development benchmark` 失败；Analytics 查询尚在运行，最终原因及样本数待报告，尚不能判定算法适用性 | 等 Job 终态和 Artifact；读取脱敏 Wrangler 日志、请求矩阵、CPU/memory/错误率；完成后按精确 Run 名称核查临时 Worker，再撤销一次性 KDF Token/删除 GitHub Secret |
+| 真实 Remote KDF | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901` | <badge>失败：Free CPU 限制 + PBKDF2 500 + Analytics 无指标</badge> | Argon2id 541 次请求失败 46 次，全部在 concurrency=10（254/300 成功）；Wrangler 明确报告 Worker exceeded CPU time limit。PBKDF2 cold 请求 HTTP 500，未进入 warm waves。Preview Analytics 精确查询无数据。未部署 Worker | 已修复下一轮 Analytics 无 Preview 回退、请求超时和冷请求错误摘录；重新测量前必须重新完成 KDF 参数/代码诊断和一次性授权 |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败，修复后本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 仅运行变更影响面测试；不重复全量 CI |
 
 ## 远程 D1 当前事实
@@ -128,3 +128,14 @@
 - 当前 D1 日读取额度已超 5M，2026-12-30 00:00 UTC 前停止远程查询。
 - 已配置日期限定 GitHub Actions schedule：2026-12-31 00:05 UTC（东京时间 09:05）启动本轮已授权的容量复测；只在 2026-12-31 事件放行。工作流第一步仍检查 quota reset 已发生，D1 harness 保护阈值 4.2M rows。
 - 此 commit 本身不会触发远程 D1；常规 push 也不会触发。容量库仍为一次性隔离合成数据，生产库仅核查 Migration Ledger。
+
+
+## 2026-12-30 KDF #129 终态诊断与后续处理
+
+- [Run #52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741) 已终态 failure。Token、权限、isolated Worker build、Analytics schema/read preflight 均通过，问题发生在真实 Remote Dev 请求。
+- Argon2id：19 MiB / t=2 / p=1，共 541 次请求；concurrency=1 为 30/30 成功，2 为 60/60 成功，5 为 150/150 成功，10 为 254/300 成功（46 次 HTTP 503）。Wrangler 日志明确记录 `Worker exceeded CPU time limit`。此参数不能直接放行到 Workers Free 生产环境。
+- PBKDF2-WebCrypto：cold request HTTP 500（约 522 ms），没有进入并发矩阵。该次 runner 没有归档 response body，根因未证实。独立 Node WebCrypto 参考向量正确，不等于 Remote Worker 路径通过。
+- Analytics：`isPreview=1` 精确查询连续未找到本次 Worker 行，因此没有 CPU P95 / memory P999 证据。后续同一 KDF Workflow 已增加精确 `scriptName` + 时间窗的无 Preview 过滤回退，并给 GraphQL curl 添加连接/总超时和有限重试。
+- 后续 runner 将在 cold HTTP 非 200 时，把响应体前 240 个可打印字符写入合成报告。不会降低 KDF 参数或关闭 fail-closed。
+- 单独创建的只读 Analytics reconciliation workflow 两次均未生成任何 Job（Run #52680317124 / #52680427593），未执行 Cloudflare API 请求；该实验 workflow、marker 和脚本已从 main 清除，后续复核统一纳入正式 KDF workflow。
+- 本次 Run 已结束；完成临时 Preview 资源核查后，撤销本轮 KDF Token 并删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。下一次真正 Remote Dev 需要新的、绑定新 SHA 的单次授权。

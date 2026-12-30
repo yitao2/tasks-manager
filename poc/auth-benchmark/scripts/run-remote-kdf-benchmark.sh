@@ -60,7 +60,12 @@ for algorithm in argon2id pbkdf2-webcrypto; do
       total_requests=$((total_requests + 1))
       break
     fi
-    if [[ -n "$http" && "$http" != 000 ]]; then echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2; exit 1; fi
+    if [[ -n "$http" && "$http" != 000 ]]; then
+      response_excerpt="$(head -c 240 "$response" | tr '\\r\\n' ' ' | tr -cd '[:print:]')"
+      printf 'algorithm=%s cold_request=failed http=%s response_excerpt=%s\\n' "$algorithm" "$http" "$response_excerpt" | tee -a "$report" >&2
+      echo "Remote Dev 已响应，但冷请求状态码或响应体不正确（HTTP $http）。" >&2
+      exit 1
+    fi
     if [[ -n "$session_pid" ]] && ! kill -0 "$session_pid" 2>/dev/null; then
       set +e; wait "$launcher_pid"; exit_code=$?; set -e
       # session leader 退出不代表进程组内的子进程已退出；清理必须按 PGID 执行。

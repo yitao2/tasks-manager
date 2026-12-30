@@ -3,12 +3,15 @@
 
 - 用户已授权当前一次远程 D1 容量复测。GitHub Actions 仅在 2026-12-31 00:05 UTC 的 schedule、且 `github.run_started_at` 日期精确为 2026-12-31 时允许 Job 启动；其首步再次强制检查 00:00 UTC 配额重置。
 - 本次 commit 不会执行远程 D1，普通 push 也不会触发；20/50/100 并发每虚拟用户只发一条 query，总读取上限 4.2M rows。此授权不包括生产 Worker 部署、公网入口或 DR。
-## 2026-12-30 Remote KDF #129 实测结果待收口
+## 2026-12-30 Remote KDF #129 终态失败
 
-- Run [#52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a`。前置 build-and-test 全部成功；Remote Auth Job 的 Token/授权/隔离配置校验、Analytics GraphQL schema/read preflight、isolated Worker build 均成功。
-- `Run one-time remote development benchmark` 已以 failure 结束；Analytics 摄取等待已完成，Analytics 查询步骤当前仍在执行。尚无最终 Artifact/脱敏 Wrangler 日志，因此暂不判断失败根因，也不将本轮计作有效 KDF 算法测量。
-- `deploy-phase0` 为 skipped；未部署正式 Worker。不得在完整 Run 结束前撤销本轮 KDF Token 或删除 GitHub Secret。
-- 下一步：获取 Job 终态和 Artifact；按日志判断是 cold-start、请求 HTTP 状态、进程退出还是 Analytics 关联/资源阈值；精确核查 Run 129 / Attempt 1 临时 Worker 名称后清理，再撤销本轮一次性 Token 并删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。不重复触发同一 SHA。
+- Run [#52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，授权 SHA `fb9f8901ca1d113a6919757a0859b373c2ab0e2a` 已结束 failure；Token/权限校验、Analytics schema/read preflight、isolated Worker build 均通过。
+- Argon2id 19 MiB / t=2 / p=1：541 次请求失败 46 次；concurrency 1/2/5 全部成功；concurrency 10 为 254/300 成功、46/300 HTTP 503。Wrangler 日志含 `Worker exceeded CPU time limit`，当前参数不可直接用于 Workers Free 生产。
+- PBKDF2-WebCrypto cold request HTTP 500（约 522 ms），未进入 warm waves；本轮 runner 未归档错误 response body，根因待下一轮诊断，不得仅凭 Node WebCrypto 测试判为通过。
+- Preview Analytics 精确查询返回空数组，未取得 CPU/memory quantiles。后续正式 KDF Workflow 增加精确 scriptName 无 Preview 过滤回退和 curl 超时；runner 将归档 cold error body 摘录。
+- 临时创建的只读 Analytics reconciliation workflow 两次均未生成 Job（#52680317124 / #52680427593），未调用 Cloudflare API；已从 main 清理，不作为有效验收结果。
+- 本轮 KDF 测量已终态；核查并清理 Run 129 临时 Preview 后，撤销本轮 Token、删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。下一轮 Remote Dev 必须在代码诊断修复后重新单次授权；不降低参数、不绕过 fail-closed。
+
 
 ## 2026-12-30 远程 D1 #52674947238 配额收口
 
@@ -57,7 +60,7 @@
 - 生产库 `teamwork-production`（UUID `73222b38-7445-4f24-bff1-be63128ec719`）29 项 migrations 已远程通过；正式 Worker `wrangler.jsonc` 的 DB binding 已指向该库，公网开关仍关闭，没有执行部署。
 - 远程压测显示 personal/team metrics 单次查询分别 rows_read 38,586 / 34,593。已对重复引用的 `visible_tasks`、`period_events`、`latest_block_events`、`current_blocked` CTE 增加 `AS MATERIALIZED`；等待 Core/Worker 一致性和基准 CI，不提前关闭容量优化问题。
 
-## 2026-12-30 D1 / KDF 并行执行状态
+## 2026-12-30 D1 / KDF 并行执行状态（历史快照；KDF #129 已有终态记录）
 
 - 远程 D1 Run [`52674947238`](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09`：Cloudflare API Token 校验、生产 D1 只读识别、容量库和生产库 29 项 Migration 均通过；生产库 UUID `73222b38-7445-4f24-bff1-be63128ec719`，migration ledger 存在。临时容量库失败后已成功删除。
 - D1 报告 Artifact `18208298722` 记录 rows_read `5,147,660`、rows_written `49,870`；20/50 并发三类查询样本已完成，100 并发未执行。每虚拟用户执行三条 SQL 导致超过 Workers Free 每日 5M rows read 限额。Cloudflare 每日 `00:00 UTC` 重置；当日停止该账户后续远程 D1 查询。
