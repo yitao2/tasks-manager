@@ -1,4 +1,9 @@
 
+## 2026-12-30 D1 Wrangler 凭据映射修正
+
+- D1 Run `52674549747` 已成功通过 REST API Token 校验、识别 `teamwork-production` 仅含 `_cf_KV` 且可迁移，并创建唯一临时容量库；在 Wrangler Migration 步骤失败，原因是 Wrangler CLI 只读取 `CLOUDFLARE_API_TOKEN`，本工作流此前仅提供了 REST 客户端变量 `CLOUDFLARE_D1_API_TOKEN`。
+- 已将同一枚最小权限 D1 Token 映射到 Wrangler 所需的标准环境变量 `CLOUDFLARE_API_TOKEN`；权限范围不变，不增加 Workers/DNS/KV/R2 权限。本轮临时容量库已确认删除。下一次运行继续验证远程 migrations。
+
 ## 2026-12-30 D1 远程第二轮定位
 
 - D1 Run `52674351437` 已通过 Token/API 预检并成功识别现有 `teamwork-production` 仅含 Cloudflare 内部表 `_cf_KV`，因此可安全进入正式迁移准入；容量数据库 `teamwork-capacity-52674351437-1` 已创建并在失败后成功删除。
