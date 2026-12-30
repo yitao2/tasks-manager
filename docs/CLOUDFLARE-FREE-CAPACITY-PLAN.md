@@ -282,3 +282,9 @@ D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_writt
 
 - 远程 D1 API 识别到 `teamwork-production` 只有 Cloudflare 内部 `_cf_KV` 表；这是新建数据库可见的内部表，不是用户业务 schema。工作流现在允许仅含 `_cf_KV` 的空库初始化正式 migration。
 - Wrangler 4.142.0 的 `d1 migrations apply` 没有 `--yes` 参数；CI/CD 非交互执行会自动跳过确认，因此已移除该参数。远程容量库在失败后已按精确 database UUID 成功删除，未遗留本轮测试数据。
+
+## 2026-12-30 D1 绑定参数上限修正
+
+- Cloudflare D1 每条 SQL 最多 100 个绑定参数。初次容量数据注入时，任务 INSERT 19 列 × 40 行、事件/进展 INSERT 8 列 × 80 行超过限制。
+- `insertRows()` 已改为按列数动态分块，单条 SQL 绑定数严格不超过 100；REST query 包装器同步增加 100 参数守卫。生产库 29 个 schema migration 已成功；临时容量库在数据注入失败后已自动删除。
+- 官方依据：[D1 Limits](https://developers.cloudflare.com/d1/platform/limits/)。

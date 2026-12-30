@@ -1,4 +1,9 @@
 
+## 2026-12-30 D1 绑定参数上限修正
+
+- Run `52674687488`：生产数据库 `teamwork-production` 的 29 个正式 Migration 全部成功；临时容量库 Migration 也成功。合成数据注入因单条 SQL 绑定参数超过 Cloudflare D1 的 100 个上限而失败；本轮临时容量库已自动删除，生产 Schema 保留。
+- 容量脚本现按列数动态计算每条 INSERT 的最大行数 `floor(100 / column_count)`，并在 REST 查询前增加参数数量守卫，避免再次发送超限 SQL。下一轮继续 20/50/100 用户远程压测。
+
 ## 2026-12-30 D1 Wrangler 凭据映射修正
 
 - D1 Run `52674549747` 已成功通过 REST API Token 校验、识别 `teamwork-production` 仅含 `_cf_KV` 且可迁移，并创建唯一临时容量库；在 Wrangler Migration 步骤失败，原因是 Wrangler CLI 只读取 `CLOUDFLARE_API_TOKEN`，本工作流此前仅提供了 REST 客户端变量 `CLOUDFLARE_D1_API_TOKEN`。

@@ -47,6 +47,9 @@ async function getOrCreate(name) {
 }
 
 async function q(dbId, sql, params = []) {
+  if (params.length > 100) {
+    throw new Error("D1 单条 SQL 绑定参数超过 100：实际 " + params.length);
+  }
   const started = performance.now();
   const result = await cf("/accounts/" + accountId + "/d1/database/" + dbId + "/query", {
     method: "POST",
@@ -125,9 +128,12 @@ async function provision() {
 
 async function insertRows(dbId, table, columns, rows, chunkSize) {
   let written = 0;
+  const maxRowsPerStatement = Math.floor(100 / columns.length);
+  if (maxRowsPerStatement < 1) throw new Error("表 " + table + " 列数超过 D1 单条 100 个绑定参数上限");
+  const effectiveChunkSize = Math.min(chunkSize, maxRowsPerStatement);
   const tuple = "(" + Array(columns.length).fill("?").join(",") + ")";
-  for (let offset = 0; offset < rows.length; offset += chunkSize) {
-    const chunk = rows.slice(offset, offset + chunkSize);
+  for (let offset = 0; offset < rows.length; offset += effectiveChunkSize) {
+    const chunk = rows.slice(offset, offset + effectiveChunkSize);
     const sql = "INSERT INTO " + table + " (" + columns.join(",") + ") VALUES " + chunk.map(() => tuple).join(",");
     const response = await q(dbId, sql, chunk.flat());
     written += Number(response.meta.rows_written || 0);
