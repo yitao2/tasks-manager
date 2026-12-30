@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  assessAccountReadBudget,
   assessReadBudget,
   buildBalancedTierPlan,
   calculateTierReadReservation,
+  D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
+  D1_PREFLIGHT_MAX_OBSERVED_ROWS,
   D1_QUERY_READ_RESERVATIONS,
   D1_READ_BUDGET_ROWS,
 } from "./d1-capacity-budget.mjs";
@@ -72,4 +75,18 @@ test("rejects malformed plans and unsafe budget values", () => {
   assert.throws(() => buildBalancedTierPlan(specs, 0), /正整数/);
   assert.throws(() => calculateTierReadReservation([{ key: "unknown" }]), /缺少有效/);
   assert.throws(() => assessReadBudget({ actualRowsRead: -1, reservedRowsRead: 0 }), /非负安全整数/);
+});
+
+test("account-wide preflight preserves production and analytics-lag reserves", () => {
+  const allowed = assessAccountReadBudget({ observedRowsRead: 250_000 });
+  assert.equal(allowed.allowed, true);
+  assert.equal(allowed.projectedRowsRead, 3_500_000);
+  assert.equal(allowed.remainingRowsRead, 1_500_000);
+  assert.equal(allowed.testBudgetRows, 2_500_000);
+  assert.equal(D1_ACCOUNT_DAILY_READ_LIMIT_ROWS, 5_000_000);
+  assert.equal(D1_PREFLIGHT_MAX_OBSERVED_ROWS, 250_000);
+
+  const denied = assessAccountReadBudget({ observedRowsRead: 250_001 });
+  assert.equal(denied.allowed, false);
+  assert.throws(() => assessAccountReadBudget({ observedRowsRead: Number.NaN }), /非负安全整数/);
 });
