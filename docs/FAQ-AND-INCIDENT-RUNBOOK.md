@@ -1,3 +1,12 @@
+## 2026-12-30 晚间状态校准（覆盖下方旧 CI 快照）
+
+- 最新 Product Worker #870 [Run 52769819313](https://github.com/yitao2/tasks-manager/actions/runs/52769819313) 56 个实际步骤成功、0 失败；Auth Benchmark POC #315 [Run 52772905807](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) 成功。它们只代表本地/隔离自动化证据。
+- 真实 Preview Benchmark #8 [Run 52774547485](https://github.com/yitao2/tasks-manager/actions/runs/52774547485) 因缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` 在 Preview 创建前失败，未产生真实 KDF 请求或 Analytics 样本。
+- D1 Run #9/#10 的 Job 按 workflow 安全条件 skipped，不是容量脚本失败；下一次定时复测为 2026-12-31 08:05（北京时间），读取保护阈值 4.2M rows。
+- M5 的 22 项本地/隔离人工旅程尚未逐项关闭；生产部署、访问入口、灾备和真实员工试用均未获授权。本文仍是验收草稿，不是生产 Runbook。
+
+---
+
 # TeamWork 常见问题与故障处理 Runbook（验收草稿）
 
 > **当前验收基线：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功。Worker 56 个实际步骤、Core 16 项实际检查均无失败；各只有一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体均执行成功。
