@@ -81,20 +81,27 @@ cleanup_preview() {
       rc=1
     fi
   fi
-  npx --yes wrangler@4.177.0 preview delete --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-delete.log" 2>&1 || {
-    echo "wrangler preview delete failed; continuing with Worker deletion" >&2
-    rc=1
-  }
-  # Preview deletion can leave a parent Worker script. Delete only the unique run-scoped Worker.
-  if npx --yes wrangler@4.177.0 delete --name "$worker_name" --config "$config" --force > "$RUNNER_TEMP/worker-delete.log" 2>&1; then
-    echo "unique benchmark Worker deletion command succeeded"
-  else
-    echo "unique benchmark Worker deletion failed; see worker-delete.log" >&2
-    rc=1
+  # Wrangler reports API error 10007 when the exact Preview object is already absent.
+  local preview_delete_status=0
+  if ! npx --yes wrangler@4.177.0 preview delete --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-delete.log" 2>&1; then
+    preview_delete_status=$?
+    if grep -q 'code: 10007' "$RUNNER_TEMP/preview-delete.log"; then
+      echo "Preview object is already absent; continue with unique Worker verification."
+    else
+      echo "Preview deletion failed for a reason other than missing resource" >&2
+      rc=1
+    fi
   fi
-  if [[ "$worker_delete_status" -ne 0 ]]; then
-    echo "unique benchmark Worker deletion failed" >&2
-    rc=1
+  # Preview deletion can leave a parent Worker script. Delete only the unique run-scoped Worker.
+  local worker_delete_status=0
+  if ! npx --yes wrangler@4.177.0 delete --name "$worker_name" --config "$config" --force > "$RUNNER_TEMP/worker-delete.log" 2>&1; then
+    worker_delete_status=$?
+    if grep -q 'code: 10007' "$RUNNER_TEMP/worker-delete.log"; then
+      echo "Worker script is already absent; continue with URL verification."
+    else
+      echo "Worker deletion failed for a reason other than missing resource" >&2
+      rc=1
+    fi
   fi
   if [[ -z "$preview_url" ]]; then echo "Preview URL missing; deletion cannot be independently verified" >&2; return 1; fi
   local removed=false
