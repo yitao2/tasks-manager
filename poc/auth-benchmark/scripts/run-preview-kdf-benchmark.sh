@@ -172,9 +172,10 @@ initial_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 -
 [[ "$initial_status" == 503 ]] || { echo "initial Preview without secret did not fail closed (HTTP $initial_status)" >&2; exit 1; }
 
 bearer_token="$(openssl rand -hex 32)"
-printf '%s' "$bearer_token" | npx wrangler preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-put.log" 2>&1
+# Mark the secret as possibly installed before the API call; cleanup will attempt revocation even on ambiguous CLI failure.
 secret_installed=true
 write_metadata
+printf '%s' "$bearer_token" | npx wrangler preview secret put BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" > "$RUNNER_TEMP/preview-secret-put.log" 2>&1
 auth_header_file="$RUNNER_TEMP/preview-auth-header"
 (umask 077; printf 'Authorization: Bearer %s\n' "$bearer_token" > "$auth_header_file")
 chmod 600 "$auth_header_file"
