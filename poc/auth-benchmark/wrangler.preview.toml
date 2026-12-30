@@ -3,7 +3,7 @@ name = "teamwork-auth-benchmark"
 main = "build/worker/shim.mjs"
 compatibility_date = "2026-10-03"
 workers_dev = false
-# Worker Previews 需要 workers.dev Preview URL；这是本次临时 Preview 的唯一网络入口。
+# Preview URL 与 Version URL 均由此开关启用；Worker 名称按本次 run 唯一化，且路由使用短时 Bearer。
 preview_urls = true
 
 [previews.vars]
