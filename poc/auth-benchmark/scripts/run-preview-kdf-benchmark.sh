@@ -77,7 +77,11 @@ on_exit() {
   local rc=$?
   trap - EXIT INT TERM
   if [[ "$action" == create && "$create_attempted" == true && "$cleanup_done" != true && "${PREVIEW_HARNESS_KEEP:-false}" != true ]]; then
-    cleanup_preview || rc=1
+    if cleanup_preview; then
+      rm -f "$metadata"
+    else
+      rc=1
+    fi
   fi
   exit "$rc"
 }
