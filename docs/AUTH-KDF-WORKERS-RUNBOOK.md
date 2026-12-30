@@ -2,7 +2,7 @@
 
 > **历史快照（2026-12-29）：** Product Worker #848 [Run 52283534331](https://github.com/yitao2/tasks-manager/actions/runs/52283534331) 与 Product Core #640 [Run 52283534326](https://github.com/yitao2/tasks-manager/actions/runs/52283534326) 对代码基线 SHA `8edfcc8d12e65ba58fb720c417549e6e7cab593e` 双轨完整通过。B 部分已完成源码级静态审查，未发现需要立即修复的认证授权或 D1 事务缺陷；PBKDF2 候选 Runtime 与异常路径已由 Worker #848 验收，但生产 Worker 仍使用 WorkerKdfGate。
 > **历史本地/隔离自动化证据：** Worker #848 的 56 个实际步骤与 Core #640 的 16 项实际检查均成功；各自只有缓存命中的 cargo-audit 安装步骤 skipped，依赖审计主体均实际通过。
-> **当前外部与人工门禁：** Remote KDF #133 的 60k 请求矩阵 541/541 HTTP 200、0 失败，但 Preview Analytics 精确查询与 fallback 均为空，CPU/内存无有效样本，整体 fail closed；Remote Dev session 已停止，deploy-phase0 skipped。Preview Observability 配置修复已提交 65392723，断言修正 80dc2682；Auth Benchmark #249/#250 本地 CI 待终态。新一轮远程测量须独立新授权和新 Token。WorkerKdfGate 继续 fail closed。M5 22 项人工 UAT、真实员工、生产 D1/DR、部署/访问入口仍分别管理。
+> **当前外部与人工门禁（2026-12-30）：** Remote KDF #133/#137 两轮 60k 均为 541/541 HTTP 200、0 请求失败；但 Remote Dev 不提供 deployed Worker identity，Preview Analytics 没有对应 invocation rows，CPU/内存无有效样本，整体 fail closed。Auth Benchmark #254、POC #136/#138/#139 本地 CI 均通过；#137 remote Analytics job 失败关闭，deploy jobs skipped。后续改用独立 `wrangler preview` 测量方案，尚处于本地 Harness 准备阶段，未创建 Preview；真实 Preview 需要新单次授权。WorkerKdfGate 继续 fail closed。M5 22 项人工 UAT、真实员工、生产 D1/DR、部署/访问入口仍分别管理。
 > 对应 POC：poc/auth-benchmark
 
 ## 当前决策（2026-12-30，北京时间）
@@ -20,16 +20,16 @@
 
 2026-12-18 的一次性授权范围仅为合成 KDF Remote Dev benchmark，不扩展到 Phase 0 D1 migration、生产 Worker 部署、workers.dev / 自定义域名 / routes 或付费资源。实际运行仍须在 GitHub Actions 选择当前明确提交的 `main` SHA，并保持 `confirm_deploy=false`。
 
-当前 `poc/auth-benchmark/wrangler.toml` 仅允许五个根配置项（name、main、compatibility_date、workers_dev、preview_urls），并额外允许唯一一个非资源 section `[previews.observability]` 且只含 `enabled = true`；不配置 D1/KV/R2/DO/Service 等 binding。Workflow 在远程运行前校验上述白名单；除该 Preview Observability 开关外，任何其他 TOML section、资源 binding、未知根键或额外 observability 子项均 fail closed。该检查防止后续有人无意添加远程资源绑定。
+旧 Remote Dev 配置 `poc/auth-benchmark/wrangler.toml` 仍保持 `workers_dev=false`、`preview_urls=false` 和严格资源绑定白名单；Preview 测试必须使用单独的 `wrangler.preview.toml`，不得为了 Preview 测量修改 Remote Dev 或产品 Worker 配置。Preview 专用配置仅允许必要的 `preview_urls=true`、`[previews.vars] BENCHMARK_REQUIRE_AUTH=true` 与 `[previews.observability] enabled=true`，其余 section、D1/KV/R2/DO/Service binding 和未知键一律拒绝。Preview URL 是公开可访问入口，必须先部署 fail-closed 代码，再设置每次随机 Bearer secret；禁止先开放无认证测试路由。
 
 必须理解远程开发的实际边界：
-- `wrangler dev --remote` 会将 Worker 代码上传到 Cloudflare 的临时远程开发环境并在 Cloudflare 基础设施执行；这仍然是远程代码执行，不是本地模拟。
-- Wrangler 文档说明 Remote Dev 下已声明的 bindings 会连接远程资源。当前 benchmark 配置没有声明任何 bindings，所以不会通过 D1/KV/R2 等绑定访问业务数据；这不代表代码本身无法向公网发出普通网络请求，POC 路由必须继续保持纯本地计算、无外部 fetch。
+- `wrangler dev --remote` 会将 Worker 代码上传到 Cloudflare 的临时远程开发环境；它与 `wrangler preview` 创建的 Preview deployment 不是同一身份/观测模型。
+- Preview URL 默认公开。正式 Preview Harness 必须在缺少 `BENCHMARK_BEARER_TOKEN` 时 503；设置 secret 后，无认证/错误令牌返回 401，只有匹配本次随机令牌才执行 KDF。Cloudflare API Token 仅认证控制面，不得作为 Worker 请求令牌。
 
 每次授权运行只为 PBKDF2 创建唯一临时 Worker：teamwork-auth-benchmark-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>-pbkdf2-webcrypto。Cloudflare Analytics 只接受与当前 Run ID、Run Attempt 和 PBKDF2 算法完全匹配的 scriptName，避免同一 Workflow rerun 混入前一次 Attempt 的数据。Wrangler 原始启动日志只保留在临时 Runner 目录，不输出到 workflow log，也不上传原始日志；因为日志可能包含临时远程 URL。
 - `workers_dev=false` 关闭稳定 workers.dev route；`preview_urls=false` 关闭 Version URLs。Version URL 不是隔离 Preview，它会让上传版本使用其已有配置和资源；本流程不得运行 `wrangler versions upload`、`wrangler deploy` 或任何持久化发布命令。
 - `wrangler dev --remote` 自己仍会产生临时远程开发执行环境。GitHub Actions 只通过 `127.0.0.1` 本地代理发请求，不输出或分享任何临时远程 URL；命令结束后停止所有 Wrangler 进程，不把临时 URL 当作可用/受保护的生产入口。
-- **当前 benchmark Worker 没有独立的 `BENCH_TOKEN` 请求级校验。** 这是与早期计划草案不同的实现：本次调用边界依赖 Wrangler 使用专用 Cloudflare API Token 建立 Remote Dev 会话，代理仅绑定 GitHub Runner 的 `127.0.0.1`，且工作流不公开临时远程 URL、workers.dev、Version URL、route 或自定义域名。该 Token 只认证 Wrangler/Cloudflare 控制面，不会自动变成 Worker 请求头。任何未来若需外部浏览器、公共 URL、持久化 Preview/部署或共享路由访问，必须先给 Worker 增加并测试应用层请求认证；当前无请求级 Token 的实现不得复用到公开场景。
+- **旧 Remote Dev Worker 没有独立的 `BENCH_TOKEN` 请求级校验。** 该实现只允许 loopback 代理访问；不得复用到 Preview/public URL。新 Preview Harness 必须加入应用层随机 Bearer secret，并通过无 secret 时 fail closed 的首次部署保护窗口。
 - 不读取、不打印、不复制任何 Secret 值；只通过环境变量存在性检查确认专用 benchmark API token 与 account ID 已配置。该 Token 不得拥有 D1/KV/R2 权限。
 
 验证范围严格限定：
@@ -43,20 +43,20 @@
 
 ## 2. 推荐执行方式
 
-首选 Wrangler Remote Dev，而不是先创建持久化 Worker 部署。Cloudflare 官方文档明确：Remote Dev 会把代码上传到临时 Cloudflare 环境并在 Cloudflare 网络执行；远程模式下所有声明的 bindings 都连接到远程资源。当前配置只开启 Preview Metrics 所需的 observability 总开关，不启用日志持久化、Trace、Tail Worker、Logpush 或外部导出；除该 section 外仍禁止所有 TOML table 与资源 binding。
+后续资源验收采用 Worker Previews，而不是 `wrangler dev --remote`。Cloudflare 官方文档区分两种身份：Remote Dev 是临时开发会话，不能提供 deployed Worker identity；`wrangler preview` 创建有独立 Preview slug、URL 和 Observability 的 Preview deployment，Preview Metrics 使用 `workersInvocationsAdaptive` + `isPreview: 1`。Preview URL 默认公开，因此正式运行前必须先让 Worker 在缺少 `BENCHMARK_BEARER_TOKEN` 时 fail closed，再通过 `wrangler preview secret put` 注入本次随机请求令牌；未通过令牌认证的请求不得执行 PBKDF2。Harness 必须只用独立合成 Worker、无业务 bindings、唯一 Preview name，并在任何成功/失败/超时路径都执行 `wrangler preview delete`。当前仅准备代码和本地 mocks，不创建真实 Preview；真实运行需对准确 SHA 重新单次授权。
 
 在明确授权的当前 `main` commit 上，手动运行仓库 Actions：
 1. 打开 **Actions → TeamWork - Rust Worker and D1 POC → Run workflow**。
 2. Branch 选 `main`；将 `confirm_remote_test=true`；`confirm_deploy=false` 必须保持 false。
 3. 检查该次 Run 的 SHA 与已授权 SHA 一致；如 commit 已变化，先停止并重新取得对应 commit 的授权。
-4. Workflow 在 `poc/auth-benchmark` 构建/校验后，只为 PBKDF2 启动一个 `wrangler dev --remote --ip 127.0.0.1 --port 8787` 会话。
-5. 只通过 `http://127.0.0.1:8787` 本地代理请求 `/bench/pbkdf2-webcrypto`；其他路径返回 404。
+4. 未来 Preview Harness 在唯一 Worker name + Preview slug 下执行 `wrangler preview --json`；创建后立即写入本轮随机 `BENCHMARK_BEARER_TOKEN` secret，未写入前路由必须 fail closed。
+5. 只对返回的 HTTPS Preview URL 发请求；无 Authorization 或错误 Bearer 必须 401/503，不得执行 KDF。
 6. 仅 PBKDF2 使用一个远程会话；先记录冷请求，再运行并发度 1/2/5/10。
-7. PBKDF2 采样结束或冷请求失败后立即停止 Wrangler 进程；随后查询 Cloudflare Analytics，保存合成测试报告。
+7. PBKDF2 采样结束或任一失败后，立即 `wrangler preview delete` 并验证 URL 不再可访问；Analytics 查询精确过滤 Worker name + Preview slug + isPreview=1 + 本轮时间窗。
 8. 不运行 `deploy-phase0` job，不运行 `wrangler deploy` / `wrangler versions upload`，不在 Dashboard 中打开 Version URLs / workers.dev / routes。
 9. 若启动日志输出临时远程 URL，不复制到报告、Issue 或聊天；只使用本地代理。失败诊断如必须附日志，应先检查并删除 URL/Account identifiers/凭据等敏感信息。
 
-当前 Wrangler 配置显式关闭 `workers_dev` 和 `preview_urls`。Cloudflare 文档指出 Version URL 会使用已上传版本的现有配置与资源，不是隔离 Preview，因此绝不能以 Version URL 替代当前 Remote Dev 方案。若 Remote Dev 未能按上述本地代理工作，或需要添加任何 binding，立即停止该次运行，提交 BLK-013 再评估；不得擅自改成公开 URL 或部署。
+旧 Remote Dev 配置继续显式关闭 `workers_dev` 和 `preview_urls`。新 Preview 使用独立 Worker 名称和单独配置，不得指向产品 Worker、生产资源或自定义域名。Preview URL 默认公开，必须有随机 Bearer 校验；不允许通过 Cloudflare Access 替代应用层校验。若创建、secret 注入、请求认证或删除验证任何一步失败，Harness 必须失败关闭。
 
 ## 3. 观测指标
 
@@ -292,3 +292,24 @@ Cloudflare 官方限制文档：[Workers Limits](https://developers.cloudflare.c
 - main 修复提交 653927236587c0886a59da93103340f73ee3506c 仅开放 Preview Observability enabled=true，不开放任何业务 binding 或其他 observability 子项；shared validator 和 CI 前置检查保持严格白名单；Analytics validator 要求 previewSlug 非空。
 - 本次授权已消耗，禁止复用旧 SHA / Token / Secret，也不允许 rerun #133。下一轮须先确认当前 SHA 的本地 CI 全绿，取得全新专用 Cloudflare Token 和新单次授权，再执行 Remote Dev。此次远程 KDF 授权不包含 deploy、D1 生产迁移、公开 URL、真实密码或员工数据。
 - 60k 仍低于 OWASP PBKDF2-HMAC-SHA256 600k 基线，不是生产批准。WorkerKdfGate 始终 fail closed。
+
+
+## 9. Worker Preview 测量 Harness（本地准备阶段，2026-12-30）
+
+### 为什么更换测量模式
+
+Cloudflare 官方文档明确，`wrangler preview` 创建/更新 Worker Preview deployment；Preview Metrics 使用 GraphQL `workersInvocationsAdaptive`，过滤 `isPreview: 1`，维度含 `scriptName`、`previewSlug`、`status`。Remote Dev #133/#137 两轮无 invocation rows，与其临时开发会话身份模型相符。不得再以 Remote Dev 重跑相同矩阵来期待 Preview Analytics 出现。
+
+### 本地 Harness 的强制设计
+
+1. 使用 Wrangler 4.142.0（满足 Preview 功能最低 4.135.0），专用 `wrangler.preview.toml`；唯一 Worker name、唯一 Preview name 均绑定 GITHUB_RUN_ID + RUN_ATTEMPT。
+2. Preview config 显式只允许 `workers_dev=false`、`preview_urls=true`、`[previews.vars] BENCHMARK_REQUIRE_AUTH=true` 与 `[previews.observability] enabled=true`，禁止任何业务 binding 和额外配置。
+3. 首次 `wrangler preview` 创建的 Worker 在缺少 `BENCHMARK_BEARER_TOKEN` 时必须 503；随后使用 `wrangler preview secret put` 注入每次随机生成的 256-bit Bearer secret（不写日志、不上传 artifact），该命令会创建新的 Preview deployment。
+4. 测试前验证无令牌和错误令牌均为 401/503，只有正确令牌才返回固定向量结果；然后执行 cold 1 + warm concurrency 1/2/5/10 × 30 waves = 541 请求。
+5. Analytics 必须同时过滤精确 Worker name、Preview slug、`isPreview=1` 和本轮 UTC 时间窗；validator 必须校验 Preview slug 与预期完全相同、唯一 success group、requests >=541、errors=0、sampleInterval=1、CPU P95/max、memory P999。
+6. `EXIT/INT/TERM` trap 必须尝试 `wrangler preview delete --name ... --worker-name ... --skip-confirmation`；删除失败必须令 Job 失败并保留脱敏诊断。清理后轮询 URL 确认不可访问（预期 404/410），不得把“命令执行过”记作已清理。
+7. 所有失败场景均本地 mock：Preview create 部分失败、secret put 失败、URL 不合法、无认证/错令牌、冷请求失败、warm 503、Analytics 空/重复/混入其他 slug/超阈值、删除失败、信号中断。Harness 不得在本地测试时调用 Cloudflare。
+
+### 授权边界
+
+`wrangler preview` 会创建持久化 Preview 资源，且 workers.dev Preview URL 默认公开。即使 Worker 路由带有随机 Bearer 校验，这仍然是创建一个临时公开 URL 的外部资源操作。当前只允许准备代码和本地模拟；真实 Preview 创建、541 请求、Analytics 查询、删除都需要用户针对准确 main SHA 重新明确单次授权。不得复用 #133/#137 Token 或授权。
