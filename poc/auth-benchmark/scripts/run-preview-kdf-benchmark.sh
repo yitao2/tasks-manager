@@ -113,7 +113,8 @@ cleanup_preview() {
 on_exit() {
   local rc=$?
   trap - EXIT INT TERM
-  if [[ "$action" == create && "$create_attempted" == true && "$cleanup_done" != true && "${PREVIEW_HARNESS_KEEP:-false}" != true ]]; then
+  rm -f "$RUNNER_TEMP/preview-auth-header"
+  if [[ "$create_attempted" == true && "$cleanup_done" != true && "${PREVIEW_HARNESS_KEEP:-false}" != true ]]; then
     if cleanup_preview; then
       rm -f "$metadata" "$config"
     else
