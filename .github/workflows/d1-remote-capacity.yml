@@ -7,6 +7,12 @@ on:
     paths:
       - "docs/D1-REMOTE-CAPACITY-ONE-TIME-AUTHORIZATION-2026-12-31.md"
   workflow_dispatch:
+    inputs:
+      confirm_capacity_test:
+        description: Confirm one isolated remote D1 capacity run on main
+        required: true
+        type: boolean
+        default: false
   schedule:
     # 额度重置后 5 分钟执行，仅 2026-12-31 由 Job 日期条件放行。
     - cron: "5 0 31 12 *"
@@ -21,7 +27,7 @@ concurrency:
 jobs:
   remote-d1:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && inputs.confirm_capacity_test == true && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
        contains(github.event.head_commit.message, '[remote-d1-once]')) ||
       (github.event_name == 'schedule' && startsWith(github.run_started_at, '2026-12-31'))
