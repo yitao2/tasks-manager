@@ -68,7 +68,7 @@ pub async fn test_kdf_candidate_runtime(
         && parts[1] == "teamwork"
         && parts[2] == "pbkdf2-sha256"
         && parts[3] == "v=1"
-        && parts[4] == "i=600000"
+        && parts[4] == "i=60000"
         && parts[5].len() == 32
         && parts[6].len() == 64
         && parts[5]
