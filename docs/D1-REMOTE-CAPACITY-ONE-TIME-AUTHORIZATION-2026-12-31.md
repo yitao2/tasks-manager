@@ -17,3 +17,10 @@
 - 本文件只代表当前会话已授权的这一次 D1 容量复测；不扩展到 Worker 部署、公网访问或生产灾备。
 - 普通 push 不触发 D1；手动 workflow_dispatch 仍受 quota guard 约束。
 - schedule 仅配置为每年 12 月 31 日 00:05 UTC，但 Job 条件只允许 2026-12-31，其他年份自动跳过，不进行远程 D1 操作。
+
+
+## 2026-12-30 安全边界收紧：生产 D1 只读
+
+- 本轮容量复测不创建、不迁移、不写入、不删除 production D1。Provision 只从数据库列表读取既有 teamwork-production，再只读查询 sqlite_schema 和 d1_migrations.name，并与仓库 migrations 文件名逐项比较。
+- 如果 production DB 不存在、ledger 缺失、存在 pending/unknown migrations 或只读查询失败，均只写入诊断报告并继续隔离容量测试；不得自动创建 production DB 或应用任何 production migration。
+- 仅本次 Run ID + Attempt 唯一容量库允许创建、迁移、写入合成数据和自动删除。

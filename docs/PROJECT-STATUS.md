@@ -253,3 +253,10 @@ Cloudflare issue #15945（closed as duplicate）及关联 open issue #73 报告 
 - 旧 Remote KDF 专用 Token 与 GitHub Secret CLOUDFLARE_REMOTE_TEST_API_TOKEN 仍需用户手动撤销/删除；新 Preview Token CLOUDFLARE_PREVIEW_TEST_API_TOKEN 尚未创建。保留独立 D1 Token 和 Account ID。
 - 没有创建真实 Preview、没有公开临时 URL、没有执行 Preview 远程请求。真实 Preview 需要单独明确授权，授权必须覆盖公开 workers.dev URL、1 小时有效期、Secret/Preview/Worker 清理和残留风险。
 - WorkerKdfGate 继续 fail closed。PBKDF2 60k 是测试参数，低于 OWASP 600k 基线，不是生产批准。
+
+
+## 2026-12-30 D1 容量复测生产库权限收紧
+
+- 明早北京时间 08:05 的 D1 容量工作流已进一步收紧：production D1 仅只读检查 sqlite_schema 与 d1_migrations 完整文件名集合；不再创建 production 数据库、不运行 production migrations、不写入生产数据。
+- 只有 Run ID + Attempt 唯一的临时容量库执行 migrations、合成数据注入和 20/50/100 用户查询；预算仍为 4.2M rows_read，失败后只删除本轮创建的容量库。
+- 新增 migration ledger 比较器和单测，覆盖完全一致、缺失、未知及重复 migration 名称；CI 需通过后才允许定时容量工作流执行。

@@ -8,6 +8,8 @@ on:
       - ".github/workflows/worker-product-check.yml"
       - "crates/task-worker/scripts/d1-capacity-budget.mjs"
       - "crates/task-worker/scripts/test-d1-capacity-budget.mjs"
+      - "crates/task-worker/scripts/d1-migration-ledger.mjs"
+      - "crates/task-worker/scripts/test-d1-migration-ledger.mjs"
       - "crates/task-worker/scripts/d1-remote-capacity-benchmark.mjs"
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
@@ -81,6 +83,8 @@ jobs:
           node-version: "24.15.0"
       - name: Test remote D1 rows_read budget reservation guard
         run: npm run test:d1-capacity-budget
+      - name: Test production D1 migration ledger read-only comparison
+        run: npm run test:d1-migration-ledger
       - name: Test isolated KDF benchmark Worker name helper
         working-directory: poc/auth-benchmark
         run: node --test scripts/apply-benchmark-worker-name.test.mjs

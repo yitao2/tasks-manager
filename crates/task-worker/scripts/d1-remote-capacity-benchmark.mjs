@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { compareMigrationLedger } from "./d1-migration-ledger.mjs";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { assessReadBudget, buildBalancedTierPlan, calculateTierReadReservation, D1_READ_BUDGET_ROWS, D1_QUERY_READ_RESERVATIONS } from "./d1-capacity-budget.mjs";
@@ -77,35 +78,66 @@ function writeConfig(name, id, path) {
 
 async function provision() {
   const productionName = "teamwork-production";
-  const production = await getOrCreate(productionName);
-  const existing = await q(production.uuid,
-    "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
-  const tableNames = existing.rows.map((row) => String(row.name));
-  const productionMigrationsAllowed =
-    tableNames.length === 0 ||
-    tableNames.every((name) => name === "_cf_KV") ||
-    tableNames.includes("d1_migrations");
-  const productionMigrationBlockReason = productionMigrationsAllowed
-    ? null
-    : "teamwork-production 已存在非空表，但没有 d1_migrations 台账；只读保留，禁止自动迁移";
+  // Capacity-only retests must never create or mutate the production database.
+  const databases = await listDbs();
+  const production = databases.find((database) => database.name === productionName) ?? null;
+  let tableNames = [];
+  let appliedMigrationNames = [];
+  let migrationLedgerError = null;
+  if (production) {
+    try {
+      const existing = await q(production.uuid,
+        "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+      tableNames = existing.rows.map((row) => String(row.name));
+      if (tableNames.includes("d1_migrations")) {
+        const ledger = await q(production.uuid, "SELECT name FROM d1_migrations ORDER BY name");
+        appliedMigrationNames = ledger.rows.map((row) => String(row.name));
+      }
+    } catch (error) {
+      migrationLedgerError = String(error?.message || error);
+    }
+  }
+  const localMigrationNames = readdirSync(resolve("migrations"))
+    .filter((name) => /^\d+_.+\.sql$/.test(name))
+    .sort();
+  const ledgerComparison = compareMigrationLedger(localMigrationNames, appliedMigrationNames);
+  const productionLedgerVerified =
+    Boolean(production) &&
+    tableNames.includes("d1_migrations") &&
+    migrationLedgerError === null &&
+    ledgerComparison.verified;
+  const productionMigrationBlockReason = !production
+    ? "teamwork-production 不存在；本轮容量复测不会创建生产库"
+    : migrationLedgerError
+      ? "生产 migration ledger 只读查询失败：" + migrationLedgerError
+      : !tableNames.includes("d1_migrations")
+        ? "teamwork-production 缺少 d1_migrations 台账；只读保留，不执行生产迁移"
+        : !ledgerComparison.verified
+          ? "生产 migration ledger 与当前仓库不一致；pending=" +
+            ledgerComparison.pending.join(",") + "; unknown=" + ledgerComparison.unknown.join(",")
+          : null;
 
-  // 未知生产库只阻止生产迁移，不阻止独立合成容量测试。
+  // 只创建本轮唯一的临时容量库；生产库仅查询 schema 与 migration ledger。
   const capacityName = "teamwork-capacity-" + runId + "-" + attempt;
   const capacity = await getOrCreate(capacityName);
-  writeConfig(productionName, production.uuid, "wrangler.production.jsonc");
   writeConfig(capacityName, capacity.uuid, "wrangler.capacity-benchmark.jsonc");
 
   const report = {
     created_at: new Date().toISOString(),
     account_id_suffix: accountId.slice(-6),
     production: {
-      name: productionName, database_id: production.uuid,
-      created_by_this_run: production.createdByThisRun,
-      primary_location: production.primary_location || "APAC requested",
+      name: productionName,
+      exists: Boolean(production),
+      database_id_suffix: production ? production.uuid.slice(-6) : null,
+      primary_location: production?.primary_location || null,
       existing_table_count: tableNames.length,
       existing_tables: tableNames,
       migration_ledger_present: tableNames.includes("d1_migrations"),
-      migrations_allowed: productionMigrationsAllowed,
+      migration_ledger_verified: productionLedgerVerified,
+      local_migration_count: localMigrationNames.length,
+      applied_migration_count: appliedMigrationNames.length,
+      pending_migrations: ledgerComparison.pending,
+      unknown_migrations: ledgerComparison.unknown,
       migration_block_reason: productionMigrationBlockReason,
     },
     capacity: {
@@ -114,7 +146,7 @@ async function provision() {
       primary_location: capacity.primary_location || "APAC requested",
       ephemeral: true,
     },
-    boundary: "只应用正式 migrations；容量库只写合成数据；不部署 Worker、不开放 URL、不导入真实业务数据。",
+    boundary: "生产 D1 只读核对 schema/migration ledger；仅临时容量库应用 migrations 和写入合成数据；不部署 Worker、不开放 URL、不导入真实业务数据。",
   };
   mkdirSync(tempDir, { recursive: true });
   writeFileSync(join(tempDir, "d1-provisioning-report.json"), JSON.stringify(report, null, 2) + "\n");
@@ -123,9 +155,7 @@ async function provision() {
       "capacity_db_id=" + capacity.uuid,
       "capacity_db_name=" + capacityName,
       "capacity_created=" + (capacity.createdByThisRun ? "true" : "false"),
-      "production_db_name=" + productionName,
-      "production_migrations_allowed=" + (productionMigrationsAllowed ? "true" : "false"),
-      "capacity_created=" + (capacity.createdByThisRun ? "true" : "false"),
+      "production_ledger_verified=" + (productionLedgerVerified ? "true" : "false"),
     ].join("\n") + "\n");
   }
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
