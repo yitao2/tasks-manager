@@ -30,10 +30,13 @@ fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
 fn authorize_preview_request(request: &Request, env: &Env) -> Result<Option<Response>> {
     let require_auth = env
         .var("BENCHMARK_REQUIRE_AUTH")
-        .map(|value| value.to_string() == "true")
-        .unwrap_or(false);
-    if !require_auth {
-        return Ok(None);
+        .ok()
+        .map(|value| value.to_string());
+    if !crate::preview_auth_configured(require_auth.as_deref()) {
+        return Ok(Some(Response::error(
+            "benchmark authentication must be explicitly enabled",
+            503,
+        )?));
     }
 
     let expires_at = env
