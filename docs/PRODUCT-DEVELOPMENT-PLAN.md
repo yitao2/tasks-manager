@@ -2073,3 +2073,13 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Workers Analytics Preview 精确查询返回空数组，未取得 CPU / memory quantiles。正式 KDF Workflow 已改为在 Preview 过滤器无结果时，回退至精确 scriptName + 时间窗查询；GraphQL curl 增加连接与总超时。Remote runner 对冷请求错误增加响应体安全摘录。
 - KDF Gate 保持 fail closed。不得通过降低 Argon2id/PBKDF2 参数掩盖 Free CPU 限制；完成错误诊断和有效远程指标后，再决定算法、参数或运行方案。若需要新一轮 Remote Dev，按新的精确 SHA 使用新的单次授权。
 
+
+
+## 2026-12-30 执行顺序校准（统一北京时间）
+
+- 今后所有用户可见排期使用北京时间（UTC+8）；GitHub Actions / Cloudflare 内部配置保留 UTC，并在文档中同时标注北京时刻。
+- Auth Benchmark #236（SHA `46b935d4`）仅执行本地诊断回归：完成 Worker Wasm build 和本地 Wrangler PBKDF2 smoke 后，以 CI 终态更新本计划；不得将该 Run 误记为远程 KDF 测量。
+- D1 一次性远程容量复测安排于 2026-12-31 08:05（北京时间；GitHub Cron 00:05 UTC）。本轮仅使用临时容量 D1 和合成数据，4.2M rows 保护阈值；生产库只核查 migration ledger。
+- KDF #129 Token/Secret 已由用户删除。先在本地查清 PBKDF2 Remote 500 的可诊断路径并验证 Analytics fallback；只有当确实需要新一轮 Remote Dev 时，才针对新 SHA 重新申请单次授权和新 Token。
+- M5 22 项隔离人工旅程与本地 CI / D1 定时准备并行；每项用例独立记录证据，不将 10 个角色窗口启动记录当作人工验收通过。
+- 在 KDF、D1、生产 DR、发布与访问入口门禁未通过前，不部署 Worker、不开放公网、不启动真实员工试用。

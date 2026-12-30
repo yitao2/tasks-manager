@@ -1,7 +1,14 @@
+## 2026-12-30 续做动作校准（北京时间）
+
+- 项目所有排期统一使用北京时间（UTC+8）。D1 Free 日额度 2026-12-31 08:00 北京时间重置；本次经授权的隔离容量复测安排为 08:05。Workflow 内部 cron 仍用 00:05 UTC，不改调度时刻。
+- KDF Remote Run #129 已终态失败；用户已删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。不再调用旧 Token；当前 Auth Benchmark #236 是本地 CI，和 Remote Dev 无关。
+- 临时 KDF Preview 资源没有使用 Cloudflare API 做独立核查；runner 的远程会话已退出。由于 Token 已删除，目前不再尝试管理账户资源；下次获得新授权时先核查旧 Preview 名称，再开展新测试。
+- 立即工作：关闭 Auth Benchmark #236 本地诊断 CI；并行执行 22 项 M5 隔离人工旅程；等待 08:05 D1 定时复测；之后再决定是否需要申请新的 KDF 远程测量。
+
 
 ## 2026-12-30 D1 容量复测单次 schedule
 
-- 用户已授权当前一次远程 D1 容量复测。GitHub Actions 仅在 2026-12-31 00:05 UTC 的 schedule、且 `github.run_started_at` 日期精确为 2026-12-31 时允许 Job 启动；其首步再次强制检查 00:00 UTC 配额重置。
+- 用户已授权当前一次远程 D1 容量复测。GitHub Actions 仅在 2026-12-31 00:05 UTC（**北京时间 08:05**）的 schedule、且 `github.run_started_at` 日期精确为 2026-12-31 时允许 Job 启动；首步再次强制检查 00:00 UTC（北京时间 08:00）配额重置。
 - 本次 commit 不会执行远程 D1，普通 push 也不会触发；20/50/100 并发每虚拟用户只发一条 query，总读取上限 4.2M rows。此授权不包括生产 Worker 部署、公网入口或 DR。
 ## 2026-12-30 Remote KDF #129 终态失败
 
@@ -10,7 +17,7 @@
 - PBKDF2-WebCrypto cold request HTTP 500（约 522 ms），未进入 warm waves；本轮 runner 未归档错误 response body，根因待下一轮诊断，不得仅凭 Node WebCrypto 测试判为通过。
 - Preview Analytics 精确查询返回空数组，未取得 CPU/memory quantiles。后续正式 KDF Workflow 增加精确 scriptName 无 Preview 过滤回退和 curl 超时；runner 将归档 cold error body 摘录。
 - 临时创建的只读 Analytics reconciliation workflow 两次均未生成 Job（#52680317124 / #52680427593），未调用 Cloudflare API；已从 main 清理，不作为有效验收结果。
-- 本轮 KDF 测量已终态；核查并清理 Run 129 临时 Preview 后，撤销本轮 Token、删除 `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。下一轮 Remote Dev 必须在代码诊断修复后重新单次授权；不降低参数、不绕过 fail-closed。
+- 用户已确认删除本轮 KDF Token / GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。Run #129 的 Wrangler Remote Dev 进程已由 runner 退出路径收尾；临时 Preview 资源未通过 Cloudflare API 单独核查（凭据已删除），不得声称已验证其后台资源清理。下一轮 Remote Dev 必须先完成本地诊断、获得新 SHA 的单次授权并配置新 Token；不降低参数、不绕过 fail-closed。
 
 
 ## 2026-12-30 远程 D1 #52674947238 配额收口

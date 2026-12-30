@@ -1,7 +1,7 @@
 
 ## 2026-12-31 00:05 UTC 单次 D1 容量复测安排
 
-- D1 Free 日读取额度于 00:00 UTC 重置。GitHub Actions 在 2026-12-31 00:05 UTC（东京 09:05）配置单次日期限定 schedule；仅当天 run_started_at 放行，其他日期 schedule 自动跳过。
+- D1 Free 日读取额度于北京时间 08:00 重置（对应 00:00 UTC）。GitHub Actions 在 2026-12-31 08:05（北京时间，UTC+8；对应 00:05 UTC）配置单次日期限定 schedule；仅当天 run_started_at 放行，其他日期 schedule 自动跳过。
 - 首步再次检查 quota reset；使用修复后的 800 tasks / 每用户每档一条 SQL / 20、50、100 混合查询 / 4.2M rows 总读取保护。临时容量库 Run/Attempt 隔离并自动清理；生产库只检查 migrations ledger。
 
 ## 2026-12-30 统计 SQL 物化优化本地证据
@@ -14,7 +14,7 @@
 
 - 首轮 D1 远程容量 Artifact `18208298722`：1,000 tasks / 5,000 task_events 合成数据下，personal metrics 每次 `rows_read=38,586`，team metrics 每次 `rows_read=34,593`；50 并发时 D1 SQL duration P95 分别 23.787ms / 23.376ms。
 - 查询源码中 `period_events` 被多个聚合子查询重复引用，`latest_block_events` / `current_blocked` 也被多个统计列复用。已尝试将这些重复使用 CTE 显式 `AS MATERIALIZED`（个人与 Team/Project Scope SQL），以减少重复扫描；变更待 Core/Worker SQL 输出一致性和本地容量基准验收。
-- 本次远程读超 Workers Free 5M rows/day，下一次远程验证必须等 00:00 UTC 重置后用修正后的单请求/用户模型，限制到 4.2M rows。
+- 本次远程读超 Workers Free 5M rows/day，下一次远程验证必须等北京时间 08:00 重置后用修正后的单请求/用户模型，限制到 4.2M rows。
 
 ## 2026-12-30 首轮 Cloudflare 远程 D1 实测结果
 
