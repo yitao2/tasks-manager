@@ -1545,3 +1545,10 @@ Cloudflare 官方文档现已明确：`wrangler dev --remote` 是临时远程开
 - 新 Preview Harness 代码已落 main：Bearer fail-closed、随机 token、541 请求、精确 Analytics、自动删除及 URL 404/410 验证。Auth Benchmark #281 等待 CI Runner；完成前不创建真实 Preview。
 - 新 Preview workflow 为手动触发且默认不运行；实际创建公开 workers.dev Preview URL 需要用户对准确 SHA 新的明确单次授权。
 - 用户尚需撤销 #137 新 Cloudflare Token、删除 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。连接器不支持 Secrets 管理 API；保留 D1 Token/Account ID。
+
+
+## Preview 公开 URL 生命周期风险（2026-12-30）
+
+- Cloudflare #15945/#73 报告 Preview 删除后部分 alias 仍执行旧 deployment，且不可通过重复 delete 立即撤销。该问题不能通过本地 mock 证明平台已修复。
+- Preview Harness 已加 256-bit Bearer、1-hour hard expiry、secret revoke、Preview delete、parent Worker delete、URL 404/410 验证。若 URL 仍可访问，Job fail；旧代码在 expiry 后 503。
+- 真实 Preview workflow 必须由用户明确手动触发并接受临时公开 URL 与已知删除残留风险；当前不触发。
