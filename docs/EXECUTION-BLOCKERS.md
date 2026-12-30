@@ -1527,3 +1527,13 @@ POC Run #123（`50468268318`，SHA `ab23db48fb4863664d1df3fd3a67732dfe61722f`）
 - Cloudflare 文档描述 `wrangler dev --remote` 上传到临时 preview environment；而 `wrangler preview` 明确创建/更新一个 Preview deployment。两者不可混为一谈。改用 `wrangler preview` 可能创建持久化 Preview 资源，不属于本次已消耗授权，不得自动执行。
 - 下一步只做代码/文档/API schema 研究和本地 mock：核对 Wrangler Remote Dev 实际 Worker/Preview identity、Cloudflare Analytics dataset 的维度与 ingest 延迟；给查询加入保留原始 GraphQL 响应/时间窗/预期名称/实际 dimensions 的诊断。不得再跑远程 541 请求，除非用户为明确新方案重新授权。
 - 新建 Cloudflare 专用 Token 和 GitHub Secret 尚需用户手动撤销/删除；GitHub connector 不支持 secrets API。保留独立 D1 Token 和 Account ID。WorkerKdfGate 保持 fail closed。
+
+
+### 根因已进一步收敛：Remote Dev 与 Preview deployment 的身份不同（2026-12-30）
+
+Cloudflare 官方文档现已明确：`wrangler dev --remote` 是临时远程开发会话，当前 Local Development 文档说明该模式不提供 deployed Worker identity；Workers Preview Metrics 是为 `wrangler preview` 创建的 Preview deployment 提供的指标。由此，#137 在 Preview Observability 开启后仍然没有 `workersInvocationsAdaptive` 行，最符合的解释是当前测试运行模式与 Analytics 数据模型不匹配，而不是再缺一个配置开关。
+
+后续方案：
+1. 先实现独立的 Preview deployment benchmark harness：唯一 Preview name、仅合成请求、限定 Workers Scripts Edit + Account Analytics Read、等待 Preview 可用、541 请求、Preview Analytics 验收、无论成功/失败均执行 `wrangler preview delete` 并验证清理。
+2. 本地以 stub/mock 测试创建、等待、请求、Analytics 校验、超时、失败与清理，不实际创建 Preview。
+3. 真实运行前必须重新取得单次授权；该模式会创建持久化 Preview deployment，且若启用 workers.dev Preview URL 会产生临时可访问地址。本次 Remote Dev 授权不包含它。

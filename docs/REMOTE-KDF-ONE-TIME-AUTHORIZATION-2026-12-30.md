@@ -88,3 +88,10 @@
 - Auth Benchmark #254 success；POC #136 本地构建 success，remote/deploy skipped。
 - 本轮一次性授权已消耗，不得 rerun。切换到 `wrangler preview` 可能创建持久化 Preview deployment，必须另行授权，不包含在本轮 Remote Dev 授权内。
 - 本轮新 Cloudflare Token 需在 Cloudflare Dashboard 撤销，GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 需删除；保留独立 D1 Token 与 Account ID。用户尚需完成 UI 清理。
+
+
+## #137 后的官方根因证据与授权边界
+
+Cloudflare 官方文档区分 Remote Dev 临时会话与 Worker Preview deployment：当前 Local Development 文档说明 `wrangler dev --remote` 不提供 deployed Worker identity；Preview Metrics 则由 `wrangler preview` 创建的 Preview deployment 暴露。因此 #137 Analytics 空行与 Remote Dev 的身份模型不匹配相符，不能据此认定 Preview Observability 配置无效。
+
+任何 `wrangler preview` 方案都会创建/更新持久化 Preview deployment，可能生成 workers.dev Preview URL。它不在本次 Remote Dev 单次授权范围内。后续必须另行明确授权，且需先实现并本地验证自动清理脚本；不得复用本轮 Token 或授权。

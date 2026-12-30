@@ -186,3 +186,16 @@ Wrangler 4.142.0 生命周期源码核查（仓库锁定版本）：
 - Remote Dev 与 Worker Preview deployment 的 Analytics identity/ingestion 关系需要先查明。切换 `wrangler preview` 可能创建持久化 Preview deployment，不能在无新授权时执行。
 - 不再重复 541 请求；先完成官方数据模型/CLI identity 研究与本地 mock。后续如需新托管模式，先明确资源生命周期和授权范围。
 - 本轮专用 Cloudflare Token / GitHub Secret 尚需用户手动撤销/删除；WorkerKdfGate 继续 fail closed。
+
+
+## Remote Dev Analytics 数据模型根因（2026-12-30）
+
+Cloudflare 官方文档对两种模式有明确区分：
+
+- `wrangler dev --remote`：上传代码到临时远程开发环境；当前官方 Local Development 文档说明该模式没有 deployed Worker identity。
+- `wrangler preview`：创建或更新 Worker Preview deployment；Preview Metrics 通过 GraphQL `workersInvocationsAdaptive` + `isPreview: 1` 查询，Preview 有自己的 Metrics/Observability。
+
+因此 #133/#137 的 541/541 HTTP 200 只能证明远程开发运行时兼容；Analytics 空行在当前模式下很可能是身份/数据集模型不匹配。Preview Observability 已启用仍为空，不能继续将问题归因于配置缺失。下一阶段应准备一个独立的 `wrangler preview` benchmark harness 并先做本地 mock 验收；真实 Preview deployment、临时 URL 和删除操作均需新的明确单次授权。不得复用已消耗授权/Token。官方资料：
+- https://developers.cloudflare.com/workers/local-development/
+- https://developers.cloudflare.com/workers/previews/
+- https://developers.cloudflare.com/workers/previews/test-and-debug/

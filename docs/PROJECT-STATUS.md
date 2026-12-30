@@ -216,3 +216,8 @@ D1：用户已明确授权本轮隔离合成容量复测，使用独立 `CLOUDFL
 - Preview Observability 已在 Wrangler config 显式开启，但仍无 Preview Metrics 行；不再将“未开启开关”作为已证实根因。
 - Cloudflare 文档区分 `wrangler dev --remote` 临时 Remote Dev 与 `wrangler preview` 创建/更新 Worker Preview deployment。后者可能创建持久化 Preview 资源；本轮授权只覆盖 Remote Dev，禁止未经新授权切换模式。
 - Auth Benchmark #254 success；POC #136 build-and-test success，remote/deploy skipped。WorkerKdfGate 继续 fail closed。
+
+
+### Remote KDF Analytics 根因校准（2026-12-30）
+
+Cloudflare 官方 Local Development 文档将 `wrangler dev --remote` 描述为临时远程开发会话；Workers Previews 官方文档则明确 Metrics 属于 Preview deployment。官方 Local Development 当前文档还说明 Remote development 不提供 deployed Worker identity。因此 #133/#137 的空 `workersInvocationsAdaptive` 与 Remote Dev 无已部署 Worker identity 相符，不能只靠 `[previews.observability]` 修复。若要取得 Preview Metrics，需转为 `wrangler preview` 创建正式的 Preview deployment；这会创建持久化 Preview 资源并可能暴露 URL，必须先取得新的明确授权及确定 URL/清理边界。参考：https://developers.cloudflare.com/workers/local-development/、https://developers.cloudflare.com/workers/previews/test-and-debug/、https://developers.cloudflare.com/workers/previews/。
