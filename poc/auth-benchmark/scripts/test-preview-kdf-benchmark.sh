@@ -81,6 +81,7 @@ test -f "$PREVIEW_DELETED"
 test -f "$WORKER_DELETED"
 grep -q 'preview delete' "$PREVIEW_TRACE"
 grep -q 'wrangler@4.177.0 delete' "$PREVIEW_TRACE"
+grep -q -- '--force' "$PREVIEW_TRACE"
 echo "Worker Preview lifecycle mock passed: fail-closed bootstrap, secret auth, 541 requests and verified cleanup."
 
 # A create command that exits after returning its deployment URL must still be deleted.
