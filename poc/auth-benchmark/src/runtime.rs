@@ -16,7 +16,7 @@ const PBKDF2_REFERENCE_OUTPUT: [u8; 32] = [
 
 /// 比较本次 Preview 请求令牌，避免普通字符串比较提前暴露首个不匹配位置。
 fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
-    let mut difference = (left.len() ^ right.len()) as u8;
+    let mut difference = u8::from(left.len() != right.len());
     let max_len = left.len().max(right.len());
     for index in 0..max_len {
         let left_byte = left.get(index).copied().unwrap_or_default();
