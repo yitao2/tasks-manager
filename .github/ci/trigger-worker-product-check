@@ -180,3 +180,5 @@ kdf-worker-name-helper-ci-corrected-working-directory-deb6d75fcdf23e8e4eabf3bd66
 2026-12-29 fix Session Cookie padded base64 URL-encoding assertion; replay the exact Set-Cookie pair through GET /api/auth/session and rerun the full Worker suite.
 
 2026-12-30: verify production D1 binding config with local Wrangler Worker smoke and analytics SQL.
+
+2026-12-30: Re-run after production wrangler DB binding and local restore test now derive DB name from config; all D1 operations in this test remain --local.

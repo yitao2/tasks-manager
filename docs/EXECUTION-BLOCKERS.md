@@ -1,4 +1,12 @@
 
+## 2026-12-30 Worker CI 恢复测试兼容性修复
+
+- Product Worker Run [#52676502386](https://github.com/yitao2/tasks-manager/actions/runs/52676502386)，SHA `f72272cb`，最终失败在 `Test local D1 restore using real Wrangler and mocked Age`。
+- 原因不是生产 D1 或远程权限：该测试把 `teamwork-local` 硬编码在 synthetic manifest、`restore-d1-local.sh` 调用和 Wrangler 查询中；正式 `wrangler.jsonc` 已将 binding `DB` 的 database_name 改为 `teamwork-production`，因此 Wrangler 正确拒绝旧名称。
+- 已修复 `test-restore-d1-wrangler-local.sh`：从当前 `wrangler.jsonc` 读取 `binding=DB` 的 database_name，并将该名称用于 manifest、恢复参数和查询；D1 操作明确仍使用 `--local`，不访问远程生产库。退出清理和隔离 store 规则保持不变。
+- 此前同一 Run 的真实 Age 加密/解密、真实 Wrangler 主备份恢复 round-trip 和独立本地恢复通过；本次失败的只是第二条本地恢复测试夹具的 DB 名称兼容性。
+- 下一步针对修复后的 main SHA 重跑 Product Worker；不重跑 Core（本次只更改 Worker 脚本/fixture），也不触碰生产 D1。
+
 ## 2026-12-30 统计 SQL 物化优化实测（Product Core #52676502311）
 
 - 当前优化代码 SHA：`f72272cb74228b79ffcb335da5fc382245231fc6`；Product Core Run [#52676502311](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) 终态 success。Analytics Artifact `18209873399`。

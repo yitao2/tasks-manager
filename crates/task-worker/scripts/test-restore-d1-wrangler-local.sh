@@ -12,6 +12,23 @@ for command_name in npx node realpath mktemp sha256sum stat; do
     exit 1
   }
 done
+# 从当前 Worker 配置读取 DB binding 名称；D1 操作仍严格使用 --local。
+database_name="$(
+  node --input-type=module - "$worker_dir/wrangler.jsonc" <<'NODE'
+import fs from "node:fs";
+
+const config = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const binding = config.d1_databases?.find((item) => item.binding === "DB");
+if (!binding || typeof binding.database_name !== "string" || binding.database_name.length === 0) {
+  throw new Error("wrangler.jsonc 缺少有效的 DB database_name");
+}
+process.stdout.write(binding.database_name);
+NODE
+)"
+[[ -n "$database_name" ]] || {
+  printf '无法从 wrangler.jsonc 读取 DB binding 数据库名。\n' >&2
+  exit 1
+}
 
 test_root="$(mktemp -d "${TMPDIR:-/tmp}/teamwork-wrangler-restore.XXXXXXXX")"
 trap 'rm -rf -- "$test_root"' EXIT
@@ -53,7 +70,7 @@ plain_hash="$(sha256sum "$plain_sql" | awk '{print $1}')"
 plain_bytes="$(stat -c '%s' "$plain_sql")"
 cat >"$backup_dir/backup.manifest.txt" <<MANIFEST
 format=teamwork-d1-encrypted-sql-v1
-database_name=teamwork-local
+database_name=$database_name
 created_at_utc=20261219T160000Z
 d1_backend=production
 time_travel_bookmark=00000085-0000024c-00004c6d-8e61117bf38d7adb71b934ebbf891683
@@ -73,7 +90,7 @@ PATH="$mock_bin:$PATH" \
   AGE_IDENTITY_FILE="$identity" \
   RESTORE_TMPDIR="$restore_base" \
   KEEP_LOCAL_RESTORE=yes \
-  bash "$restore_script" teamwork-local "$encrypted_file" "$backup_dir/backup.manifest.txt"
+  bash "$restore_script" "$database_name" "$encrypted_file" "$backup_dir/backup.manifest.txt"
 
 restore_dir="$(find "$restore_base" -mindepth 1 -maxdepth 1 -type d -name 'teamwork-local-restore.*' -print -quit)"
 [[ -n "$restore_dir" && -d "$restore_dir/d1-persist" ]] || {
@@ -88,7 +105,7 @@ restore_dir="$(find "$restore_base" -mindepth 1 -maxdepth 1 -type d -name 'teamw
 printf '通过真实 Wrangler 查询刚恢复的本地 D1 数据……\n'
 query_output="$(
   cd "$worker_dir"
-  npx --no-install wrangler d1 execute teamwork-local \
+  npx --no-install wrangler d1 execute "$database_name" \
     --local \
     --persist-to "$restore_dir/d1-persist" \
     --command "SELECT marker FROM restore_probe WHERE id = 7;"

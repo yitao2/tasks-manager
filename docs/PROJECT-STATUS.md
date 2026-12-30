@@ -92,3 +92,9 @@
 - Product Worker [#52676502386](https://github.com/yitao2/tasks-manager/actions/runs/52676502386)，SHA `f72272cb`：仍在执行；Worker Wasm/feature builds、Clippy、原生单测通过，当前在真实 Age + Wrangler local D1 backup/restore 往返步骤。
 - Remote KDF TeamWork POC #129 [Run 52676195741](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，SHA `fb9f8901`：build-and-test 仍在执行，尚未进入 remote-auth-benchmark Job。
 - 正式 Worker Wrangler binding 已指向 `teamwork-production` 的 UUID `73222b38-7445-4f24-bff1-be63128ec719`；`workers_dev=false`、`preview_urls=false` 保持不变，未部署。
+
+## 2026-12-30 Worker CI 恢复测试兼容性修复
+
+- Product Worker [#52676502386](https://github.com/yitao2/tasks-manager/actions/runs/52676502386)，SHA `f72272cb`：正式 Wasm/隔离 feature build、Clippy、native tests 和真实 Age 主备份恢复已通过；在第二条 local restore fixture 失败。
+- 根因：`test-restore-d1-wrangler-local.sh` 将 `teamwork-local` 写死，但正式 `wrangler.jsonc` 的 DB binding 现为 `teamwork-production`。不是生产 D1 故障，也没有远程写入。
+- 已改为从 `wrangler.jsonc` 动态读取 DB binding 名称，用在本地 manifest / restore / query；Wrangler D1 命令仍全部带 `--local`。触发 Worker-only 回归；不重复 Core，也不执行远程 D1。
