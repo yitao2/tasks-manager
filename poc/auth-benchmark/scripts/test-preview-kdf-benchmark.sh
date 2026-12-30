@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+bin="$tmp/bin"; mkdir -p "$bin"
+cat > "$bin/npx" <<'NPX'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$PREVIEW_TRACE"
+case "$*" in
+  *"preview --config"*"--json"*)
+    if [[ "${FAKE_CREATE_FAIL:-}" == true ]]; then
+      echo '{"preview":{"urls":["https://kdf-4242-teamwork-auth-benchmark-4242-1-pbkdf2-webcrypto.example.workers.dev"]}}'
+      exit 17
+    fi
+    echo '{"preview":{"urls":["https://kdf-4242-teamwork-auth-benchmark-4242-1-pbkdf2-webcrypto.example.workers.dev"]}}'
+    ;;
+  *"preview secret put"*)
+    cat > "$PREVIEW_SECRET_CAPTURE"
+    [[ "${FAKE_SECRET_FAIL:-}" != true ]]
+    touch "$PREVIEW_SECRET_SET"
+    ;;
+  *"preview delete"*)
+    [[ "${FAKE_DELETE_FAIL:-}" != true ]]
+    touch "$PREVIEW_DELETED"
+    ;;
+  *) echo "unexpected npx args" >&2; exit 90 ;;
+esac
+NPX
+cat > "$bin/curl" <<'CURL'
+#!/usr/bin/env bash
+output=""; url=""; auth=""
+while (($#)); do
+  case "$1" in
+    --output) output="$2"; shift 2 ;;
+    --write-out) shift 2 ;;
+    --header) auth="$2"; shift 2 ;;
+    https://*.workers.dev/*) url="$1"; shift ;;
+    *) shift ;;
+  esac
+done
+if [[ -f "$PREVIEW_DELETED" ]]; then printf '404'; exit 0; fi
+if [[ -z "$auth" ]]; then
+  if [[ -f "$PREVIEW_SECRET_SET" ]]; then printf '401'; else printf '503'; fi
+  exit 0
+fi
+if [[ "$auth" != "Authorization: Bearer "* ]]; then printf '401'; exit 0; fi
+token="${auth#Authorization: Bearer }"
+if [[ "$token" == invalid-preview-token ]]; then printf '401'; exit 0; fi
+if [[ -n "$output" && "$output" != /dev/null ]]; then
+  echo 'ok, iterations=60000, output_bytes=32, wall_time_ms=1' > "$output"
+fi
+printf '200'
+CURL
+chmod +x "$bin/npx" "$bin/curl"
+export PATH="$bin:$PATH" RUNNER_TEMP="$tmp" GITHUB_RUN_ID=4242 GITHUB_RUN_ATTEMPT=1
+export CLOUDFLARE_API_TOKEN=synthetic CLOUDFLARE_ACCOUNT_ID=0123456789abcdef0123456789abcdef
+export PREVIEW_TRACE="$tmp/trace" PREVIEW_SECRET_CAPTURE="$tmp/secret" PREVIEW_SECRET_SET="$tmp/secret-set" PREVIEW_DELETED="$tmp/deleted"
+export TEAMWORK_PREVIEW_TEST_AUTHORIZED=true
+(
+  cd "$script_dir/.."
+  bash scripts/run-preview-kdf-benchmark.sh create
+)
+grep -q 'requests=541' "$tmp/preview-kdf-report.txt"
+grep -q 'failures=0' "$tmp/preview-kdf-report.txt"
+test -s "$tmp/secret"
+! grep -q 'synthetic' "$tmp/preview-kdf-report.txt"
+bash "$script_dir/run-preview-kdf-benchmark.sh" cleanup
+test -f "$PREVIEW_DELETED"
+grep -q 'preview delete' "$PREVIEW_TRACE"
+echo "Worker Preview lifecycle mock passed: fail-closed bootstrap, secret auth, 541 requests and verified cleanup."
+
+# A secret injection failure must trigger automatic Preview deletion.
+rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_DELETED"
+set +e
+FAKE_SECRET_FAIL=true bash "$script_dir/run-preview-kdf-benchmark.sh" create > "$tmp/fail-output" 2>&1
+rc=$?
+set -e
+test "$rc" -ne 0
+test -f "$PREVIEW_DELETED"
+echo "Worker Preview failure cleanup mock passed."
