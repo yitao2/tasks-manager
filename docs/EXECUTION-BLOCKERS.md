@@ -122,7 +122,7 @@
 ## 2026-12-30 D1 远程第二轮定位
 
 - D1 Run `52674351437` 已通过 Token/API 预检并成功识别现有 `teamwork-production` 仅含 Cloudflare 内部表 `_cf_KV`，因此可安全进入正式迁移准入；容量数据库 `teamwork-capacity-52674351437-1` 已创建并在失败后成功删除。
-- 该轮在 Wrangler 迁移步骤失败，原因是 Wrangler 4.142.0 的 `d1 migrations apply` 不支持 `--yes` 参数。已移除该无效参数；CI 非交互环境会自动跳过确认。并将 `_cf_KV` 识别为 Cloudflare 内部表，允许空库进入 schema migration。
+- 该轮在 Wrangler 迁移步骤失败，原因是 Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 的 `d1 migrations apply` 不支持 `--yes` 参数。已移除该无效参数；CI 非交互环境会自动跳过确认。并将 `_cf_KV` 识别为 Cloudflare 内部表，允许空库进入 schema migration。
 - KDF Auth Benchmark POC #233 的正常 1,082 请求 harness 通过；warm HTTP 503 新增断言仍需修复（stub 并发计数存在竞态，改成原子 marker 后复验）。
 
 ## 2026-12-30 D1 首轮远程预检结果与隔离修正
@@ -158,7 +158,7 @@
 | BLK-A-SESSION-COOKIE | 已关闭（非 KDF） | Worker #861 [Run `52435187208`](https://github.com/yitao2/tasks-manager/actions/runs/52435187208) Step 33：D1 Batch 两种失败均 503；成功签发 200；32-byte Token、`__Host-session` Cookie 属性与 30 天上限、原始 `%3D` Cookie 对 `/api/auth/session` 往返成功；D1 一条 Session、一条 `session.created` 且仅存 32-byte TokenHash。 | 无；真实密码登录成功路径仍受 BLK-KDF-PRODUCTION 阻塞 |
 | BLK-KDF-REMOTE | 授权/远程样本阻塞 | Remote KDF #127 启动阶段失败，无 Cloudflare KDF/Analytics 有效样本；Auth Benchmark #232 与 Worker #851 的本地 harness 检查通过，但不代表远程资源测量 | 本次 main SHA 本地 Core/Worker 通过后，准备准确 SHA 单次授权；测量/评审前 WorkerKdfGate fail closed |
 | BLK-KDF-PRODUCTION | 依赖远程测量和算法审批 | 生产 PasswordVerifier/HashGenerator/InitialCredentialIssuer 未获启用批准；真实密码登录、Session 签发、初始凭据、改密/重置成功路径尚未验收 | Remote 数据完整、资源有余量、算法/参数评审批准后，再实现接入并执行真实认证 E2E |
-| BLK-M5-ENV | 环境准备已关闭；等待启动人工窗口 | Ubuntu 26.04.1 / WSL2 + WSLg、DISPLAY/WAYLAND/X11、Rust 1.98.1、Node 24.15.0/npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.142.0 已核验，`npm run build` 成功；用户最后报告 HEAD `39c61d4`；远程 main 已包含 Worker 验收提交及后续文档更新，需先同步最新 `origin/main`。 | `git pull --ff-only origin main` 后运行 `M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh`，确认 10 个隔离 Chromium 身份窗口并开始逐项记录 22 项 |
+| BLK-M5-ENV | 环境准备已关闭；等待启动人工窗口 | Ubuntu 26.04.1 / WSL2 + WSLg、DISPLAY/WAYLAND/X11、Rust 1.98.1、Node 24.15.0/npm 12.1.0、Playwright 1.66.0、Chromium、Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 已核验，`npm run build` 成功；用户最后报告 HEAD `39c61d4`；远程 main 已包含 Worker 验收提交及后续文档更新，需先同步最新 `origin/main`。 | `git pull --ff-only origin main` 后运行 `M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh`，确认 10 个隔离 Chromium 身份窗口并开始逐项记录 22 项 |
 | BLK-M5-22 | 待人工执行 | 22 项本地/隔离 M5 没有实际操作记录；CI/Playwright/SQL fixture 不代替人工操作 | WSL2 + WSLg 就绪后按 UI/认证、组织、任务/通知、报表/管理员/运维分组执行；22 项分别记录 |
 | BLK-M5-3 | 独立授权/复核阻塞 | 真实员工 UAT、真实匿名业务样本双人复算、生产灾备共 3 项，不属于本地隔离 M5 | 分别完成生产认证/部署授权、匿名样本授权与第二人复核、生产灾备范围/窗口授权 |
 | BLK-PROD-D1 | 独立授权阻塞 | 远程 D1 migration/export/restore、生产数据核查和回滚未执行 | 对目标数据库、迁移、导出/恢复和回滚分别授权 |
@@ -275,7 +275,7 @@ A（认证非 KDF）、B（组织/RBAC）、C（统计/数据）和 D（本地�
 
 ## 2026-12-28 Remote Dev 云端生命周期边界
 
-- Wrangler 4.142.0 teardown 的源码证据只证明本地 runtime / tail / proxy 的关闭，不足以证明 Cloudflare 端 Preview session 删除或具体保留时限。
+- Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） teardown 的源码证据只证明本地 runtime / tail / proxy 的关闭，不足以证明 Cloudflare 端 Preview session 删除或具体保留时限。
 - 每次经单次授权的 Remote Dev Run 终态后，按 Run ID 精确核对两个临时 Worker 名称；只处理实际可见的本次资源。不得扩大删除范围，也不得声称无残留而没有 Dashboard 证据。
 
 ## 2026-12-28 CI 追踪补充（#802 启动前快照）
