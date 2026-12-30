@@ -1,20 +1,30 @@
-# 2026-12-30 Cloudflare Remote KDF 一次性授权标记
+# 2026-12-30 Cloudflare Remote KDF 一次性授权记录（已消耗）
 
-用户于 2026-12-30 明确确认新 Cloudflare Remote KDF Token 已配置、workers.dev 账户子域名已确认，并要求本轮持续执行 KDF 与 D1 并行验收。本文件只为本轮 Remote Dev 合成 KDF 测量提供一次性 CI 触发标记。
+> **状态：已消耗、已失效；不可用于新的 Remote Dev 测试。**
 
-## 执行范围
-- 仅运行 `teamwork-poc.yml` 的 `remote-auth-benchmark` Job。
-- 只测量合成固定输入下的 Argon2id 与 PBKDF2-HMAC-SHA256；临时 Worker 名称按 GitHub Run ID + Attempt 隔离。
-- 只建立临时 Wrangler Remote Dev Preview；不绑定生产 D1/KV/R2，不上传 Worker 版本、不执行部署、不配置自定义域名或 Route。
-- 不读取或写入真实员工凭据、账号、任务或业务数据；不修改 `WorkerKdfGate`，不启用真实密码登录。
-- 任何 HTTP 503、样本缺失或 CPU/Memory 超限均保持 fail closed；脚本完成剩余采样并尝试收集 Analytics。
-- 运行结束后依 Runbook 清理临时资源，撤销一次性 Token 并删除 GitHub Secret。
+2026-12-30 的一次性 Cloudflare Remote KDF 授权用于当时的 PBKDF2 600,000 次托管兼容性检查（Remote KDF #130）。该次冷请求因 Workers Web Crypto 100,000 次迭代上限返回 NotSupportedError，541 请求矩阵未启动，Analytics 无 CPU/内存样本。该轮完成后，用户删除了 GitHub Actions Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。后续不得假设该 Secret 或原 Cloudflare Token 仍然存在，也不得复用原授权。
 
-## 触发限制
-- 仅本文件 push 到 main 且 commit message 包含 `[remote-kdf-once]` 时触发本轮 Remote KDF。
-- 普通 push、D1 workflow 变更和产品代码提交不会触发远程 KDF。
-- 原有 `workflow_dispatch` 入口保留。
-- `deploy-phase0` 仍要求 `workflow_dispatch` + `confirm_deploy=true`；本次 push 不可能触发部署。
+## 原授权范围（仅作历史记录）
 
+- Workflow：`.github/workflows/teamwork-poc.yml`。
+- Job：`remote-auth-benchmark`。
+- 原候选：当时的 PBKDF2-HMAC-SHA256 600,000 次托管兼容性检查；Argon2id 后续已由用户正式放弃。
+- 仅使用固定合成输入；不读取真实员工凭据、账号、任务或业务数据。
+- 不绑定生产 D1/KV/R2，不上传 Worker 版本，不执行产品部署，不配置自定义域名或产品 Route。
+- 旧授权结束后应撤销一次性 Token 并删除对应 GitHub Secret；当前不得依赖旧授权。
 
-本轮执行标记已在 2026-12-30 写入 main；仅对应下一次带 `[remote-kdf-once]` 的 main push，运行结束后立即关闭临时权限并清理 Secret。
+## 当前状态与重新授权条件
+
+- 用户已将本轮 PBKDF2 测试参数改为 60,000 iterations / 16-byte random salt / 32-byte output。
+- Auth Benchmark #248 与 Product Worker #868 本地门禁已通过；尚无 Cloudflare 托管 60k CPU、内存、并发或 Analytics 结果。
+- **新一轮远程测试尚未获得授权，也尚未配置新 Token。** 必须针对最新 main SHA 单独创建新的最小权限 Cloudflare Token，并由用户明确批准本轮一次性 Remote Dev 测量后，才可触发。
+- 新测试只允许 `remote-auth-benchmark` Job：`confirm_remote_test=true`、`confirm_deploy=false`。不得触发 `deploy-phase0`，不得绑定生产 D1、开放 workers.dev/Version URL/自定义域名或执行产品部署。
+- 任何 HTTP 失败、请求数不足、Analytics 缺失/抽样、CPU/内存超限均 fail closed。完成后按精确 Run ID/Attempt 清理临时 Worker，撤销新 Token 并删除新 GitHub Secret。
+- `WorkerKdfGate` 持续 fail closed；本地测试成功不构成生产密码存储安全批准。OWASP 当前 PBKDF2-HMAC-SHA256 600,000 次仍是安全基线，60,000 次只用于本轮兼容性/性能测试。
+
+## 工作流入口
+
+- 手动入口：GitHub Actions → **TeamWork - Rust Worker and D1 POC**。
+- Branch：`main`。
+- Inputs：`confirm_remote_test=true`、`confirm_deploy=false`。
+- 不要选择仅执行本地 CI 的 **TeamWork - Auth Benchmark POC** 作为远程入口。
