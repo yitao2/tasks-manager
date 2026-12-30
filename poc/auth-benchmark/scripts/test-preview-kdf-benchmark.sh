@@ -20,9 +20,16 @@ case "$*" in
     [[ "${FAKE_SECRET_FAIL:-}" != true ]]
     touch "$PREVIEW_SECRET_SET"
     ;;
+  *"preview secret delete"*)
+    touch "$PREVIEW_SECRET_REVOKED"
+    ;;
   *"preview delete"*)
     [[ "${FAKE_DELETE_FAIL:-}" != true ]]
     touch "$PREVIEW_DELETED"
+    ;;
+  *"wrangler delete"*)
+    [[ "${FAKE_WORKER_DELETE_FAIL:-}" != true ]]
+    touch "$WORKER_DELETED"
     ;;
   *) echo "unexpected npx args" >&2; exit 90 ;;
 esac
@@ -39,7 +46,9 @@ while (($#)); do
     *) shift ;;
   esac
 done
-if [[ -f "$PREVIEW_DELETED" ]]; then printf '404'; exit 0; fi
+if [[ -f "$WORKER_DELETED" ]]; then printf '404'; exit 0; fi
+if [[ -f "$PREVIEW_SECRET_REVOKED" ]]; then printf '503'; exit 0; fi
+if [[ -f "$PREVIEW_DELETED" ]]; then printf '503'; exit 0; fi
 if [[ -z "$auth" ]]; then
   if [[ -f "$PREVIEW_SECRET_SET" ]]; then printf '401'; else printf '503'; fi
   exit 0
@@ -55,7 +64,7 @@ CURL
 chmod +x "$bin/npx" "$bin/curl"
 export PATH="$bin:$PATH" RUNNER_TEMP="$tmp" GITHUB_RUN_ID=4242 GITHUB_RUN_ATTEMPT=1
 export CLOUDFLARE_API_TOKEN=synthetic CLOUDFLARE_ACCOUNT_ID=0123456789abcdef0123456789abcdef
-export PREVIEW_TRACE="$tmp/trace" PREVIEW_SECRET_CAPTURE="$tmp/secret" PREVIEW_SECRET_SET="$tmp/secret-set" PREVIEW_DELETED="$tmp/deleted"
+export PREVIEW_TRACE="$tmp/trace" PREVIEW_SECRET_CAPTURE="$tmp/secret" PREVIEW_SECRET_SET="$tmp/secret-set" PREVIEW_SECRET_REVOKED="$tmp/secret-revoked" PREVIEW_DELETED="$tmp/deleted" WORKER_DELETED="$tmp/worker-deleted"
 export TEAMWORK_PREVIEW_TEST_AUTHORIZED=true
 (
   cd "$script_dir/.."
@@ -67,12 +76,15 @@ test -s "$tmp/secret"
 test ! -e "$tmp/preview-auth-header"
 ! grep -q 'synthetic' "$tmp/preview-kdf-report.txt"
 bash "$script_dir/run-preview-kdf-benchmark.sh" cleanup
+test -f "$PREVIEW_SECRET_REVOKED"
 test -f "$PREVIEW_DELETED"
+test -f "$WORKER_DELETED"
 grep -q 'preview delete' "$PREVIEW_TRACE"
+grep -q 'wrangler delete' "$PREVIEW_TRACE"
 echo "Worker Preview lifecycle mock passed: fail-closed bootstrap, secret auth, 541 requests and verified cleanup."
 
 # A create command that exits after returning its deployment URL must still be deleted.
-rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_DELETED"
+rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_SECRET_REVOKED" "$PREVIEW_DELETED" "$WORKER_DELETED"
 set +e
 FAKE_CREATE_FAIL=true bash "$script_dir/run-preview-kdf-benchmark.sh" create > "$tmp/create-fail-output" 2>&1
 create_rc=$?
