@@ -1,30 +1,38 @@
-# 2026-12-30 Cloudflare Remote KDF 一次性授权记录（已消耗）
+# 2026-12-30 Cloudflare Remote KDF 单次授权记录（本轮）
 
-> **状态：已消耗、已失效；不可用于新的 Remote Dev 测试。**
+> **状态：已由用户确认；本次提交只授权一次 PBKDF2 60,000 次 Remote Dev 合成数据验收。执行结果以对应 GitHub Actions Run 为准。**
 
-2026-12-30 的一次性 Cloudflare Remote KDF 授权用于当时的 PBKDF2 600,000 次托管兼容性检查（Remote KDF #130）。该次冷请求因 Workers Web Crypto 100,000 次迭代上限返回 NotSupportedError，541 请求矩阵未启动，Analytics 无 CPU/内存样本。该轮完成后，用户删除了 GitHub Actions Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN`。后续不得假设该 Secret 或原 Cloudflare Token 仍然存在，也不得复用原授权。
+## 授权与绑定
 
-## 原授权范围（仅作历史记录）
+- 用户于 2026-12-30 17:57（北京时间，UTC+8）回复“可以了，继续持续执行”，作为对本轮新 Token / 单次远程测试准备要求的确认。
+- 本授权通过当前文件的唯一一次 main push 与提交标记 [remote-kdf-once] 触发；GitHub Actions 使用该 push event 的准确 commit SHA 执行。授权只覆盖该次 push 对应的 remote-auth-benchmark Job，不覆盖后续重跑、其他 SHA、其他算法或生产使用。
+- Workflow：.github/workflows/teamwork-poc.yml；Job：remote-auth-benchmark。
+- 参数：PBKDF2-HMAC-SHA256，60,000 iterations；每次独立随机 16-byte salt；32-byte derived key。
+- 只使用固定合成输入和临时隔离的 Remote Dev Worker；不读取员工真实密码、真实用户数据或生产业务数据。
 
-- Workflow：`.github/workflows/teamwork-poc.yml`。
-- Job：`remote-auth-benchmark`。
-- 原候选：当时的 PBKDF2-HMAC-SHA256 600,000 次托管兼容性检查；Argon2id 后续已由用户正式放弃。
-- 仅使用固定合成输入；不读取真实员工凭据、账号、任务或业务数据。
-- 不绑定生产 D1/KV/R2，不上传 Worker 版本，不执行产品部署，不配置自定义域名或产品 Route。
-- 旧授权结束后应撤销一次性 Token 并删除对应 GitHub Secret；当前不得依赖旧授权。
+## 明确排除范围
 
-## 当前状态与重新授权条件
+- 不运行 deploy-phase0；不执行产品 Worker 部署、D1 生产迁移或生产 D1 写入。
+- 不绑定生产 D1、KV、R2；不开放 workers.dev、Version Preview URL、自定义域名或产品 Route。
+- 不创建真实账号，不修改认证生产配置；WorkerKdfGate 始终 fail closed。
+- 仅本次主线 push 标记触发一次。失败后不得自动重跑远程 Job；需要重新测试时必须重新取得用户授权、创建新 Token 并更新授权记录。
 
-- 用户已将本轮 PBKDF2 测试参数改为 60,000 iterations / 16-byte random salt / 32-byte output。
-- Auth Benchmark #248 与 Product Worker #868 本地门禁已通过；尚无 Cloudflare 托管 60k CPU、内存、并发或 Analytics 结果。
-- **新一轮远程测试尚未获得授权，也尚未配置新 Token。** 必须针对最新 main SHA 单独创建新的最小权限 Cloudflare Token，并由用户明确批准本轮一次性 Remote Dev 测量后，才可触发。
-- 新测试只允许 `remote-auth-benchmark` Job：`confirm_remote_test=true`、`confirm_deploy=false`。不得触发 `deploy-phase0`，不得绑定生产 D1、开放 workers.dev/Version URL/自定义域名或执行产品部署。
-- 任何 HTTP 失败、请求数不足、Analytics 缺失/抽样、CPU/内存超限均 fail closed。完成后按精确 Run ID/Attempt 清理临时 Worker，撤销新 Token 并删除新 GitHub Secret。
-- `WorkerKdfGate` 持续 fail closed；本地测试成功不构成生产密码存储安全批准。OWASP 当前 PBKDF2-HMAC-SHA256 600,000 次仍是安全基线，60,000 次只用于本轮兼容性/性能测试。
+## 请求矩阵与通过门槛
 
-## 工作流入口
+- 1 次 cold request；warm requests 为 concurrency 1 / 2 / 5 / 10，每档 30 waves，合计 540 次；总请求数至少 541。
+- 所有请求必须成功，HTTP errors = 0；Analytics 必须精确匹配本次临时 Worker、时间窗，sampleInterval = 1。
+- CPU P95 ≤ 7,000 μs；CPU max ≤ 10,000 μs；memory P999 ≤ 134,217,728 bytes。
+- 任一请求失败、请求数不足、缺失/抽样 Analytics、CPU 或内存超限，均判定失败关闭；不得降低参数或放宽阈值来追求通过。
+- 本轮远程测试只评估 Workers 托管环境兼容性、并发行为和资源指标，不构成生产密码存储安全批准。OWASP 的 PBKDF2-HMAC-SHA256 基线为 600,000 iterations；60,000 仅为本轮测试参数，生产仍需独立安全评审和风险接受。
 
-- 手动入口：GitHub Actions → **TeamWork - Rust Worker and D1 POC**。
-- Branch：`main`。
-- Inputs：`confirm_remote_test=true`、`confirm_deploy=false`。
-- 不要选择仅执行本地 CI 的 **TeamWork - Auth Benchmark POC** 作为远程入口。
+## 凭据处置
+
+- 仅使用新建的专用 Cloudflare Remote Test API Token，通过 GitHub Actions Secret CLOUDFLARE_REMOTE_TEST_API_TOKEN 注入；绝不输出或记录 Token 值。
+- Workflow 前置步骤必须确认 Token、Account ID、isolated Wrangler 配置均符合约束；缺失或不合规即 fail closed，不发起 Remote Dev 请求。
+- 终态后撤销本轮专用 Cloudflare Token，并删除 GitHub Secret CLOUDFLARE_REMOTE_TEST_API_TOKEN；不得保留供后续复用。
+
+## 本轮执行记录
+
+- 授权时间：2026-12-30 17:57（北京时间）。
+- 触发提交 SHA、GitHub Actions Run ID / URL、请求报告、Analytics 指标、临时 Worker 清理与凭据撤销结果：待本轮工作流执行后回填。
+- 旧授权与旧 Token 已失效；不得复用。
