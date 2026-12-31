@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  assessAccountReadOnlyBackupBudget,
   assessAccountReadBudget,
   assessAccountWriteBudget,
   assessReadBudget,
@@ -110,6 +111,33 @@ test("account-wide write preflight preserves a daily free quota reserve", () => 
   const denied = assessAccountWriteBudget({ observedRowsWritten: 5_001 });
   assert.equal(denied.allowed, false);
   assert.throws(() => assessAccountWriteBudget({ observedRowsWritten: Number.NaN }), /非负安全整数/);
+});
+
+test("read-only backup preflight reserves export reads without reserving test writes", () => {
+  const allowed = assessAccountReadOnlyBackupBudget({
+    observedRowsRead: 899_437,
+    observedRowsWritten: 40_904,
+  });
+  assert.equal(allowed.allowed, true);
+  assert.equal(allowed.projectedRowsRead, 3_899_437);
+  assert.equal(allowed.remainingRowsRead, 1_100_563);
+  assert.equal(allowed.projectedRowsWritten, 50_904);
+  assert.equal(allowed.remainingRowsWritten, 49_096);
+
+  const exhaustedReadReserve = assessAccountReadOnlyBackupBudget({
+    observedRowsRead: 2_500_001,
+    observedRowsWritten: 40_904,
+  });
+  assert.equal(exhaustedReadReserve.allowed, false);
+  const exhaustedWriteReserve = assessAccountReadOnlyBackupBudget({
+    observedRowsRead: 899_437,
+    observedRowsWritten: 90_001,
+  });
+  assert.equal(exhaustedWriteReserve.allowed, false);
+  assert.throws(() => assessAccountReadOnlyBackupBudget({
+    observedRowsRead: Number.NaN,
+    observedRowsWritten: 0,
+  }), /非负安全整数/);
 });
 
 test("complete empty D1 Insights window represents zero account usage", () => {

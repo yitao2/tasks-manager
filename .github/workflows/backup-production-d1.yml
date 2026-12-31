@@ -100,7 +100,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/d1-remote-capacity-benchmark.mjs quota-preflight
+          node scripts/d1-remote-capacity-benchmark.mjs quota-preflight-readonly
 
       - name: Export, encrypt, and verify production D1 backup
         if: inputs.confirm_production_d1_export == true

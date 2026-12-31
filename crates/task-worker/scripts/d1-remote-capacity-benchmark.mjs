@@ -4,6 +4,7 @@ import { compareMigrationLedger } from "./d1-migration-ledger.mjs";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
+  assessAccountReadOnlyBackupBudget,
   assessAccountReadBudget, assessReadBudget, buildBalancedTierPlan, calculateTierReadReservation,
   D1_ACCOUNT_DAILY_READ_LIMIT_ROWS, D1_PREFLIGHT_MAX_OBSERVED_ROWS,
   D1_PROVISIONING_READ_RESERVE_ROWS, D1_READ_BUDGET_ROWS,
@@ -44,7 +45,7 @@ async function cf(path, init = {}) {
   return body.result;
 }
 
-async function quotaPreflight() {
+async function quotaPreflight(readOnlyBackup = false) {
   const now = new Date();
   const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   // Cloudflare D1 Insights usage is delayed by a few minutes; exclude the latest five minutes.
@@ -79,9 +80,25 @@ async function quotaPreflight() {
   // observed account usage, not a missing sample. Recent five-minute activity remains reserved.
   const { databaseCount: accountDatabaseCount, rowsRead: observedRowsRead,
     rowsWritten: observedRowsWritten } = summarizeAccountUsage(body.result);
-  const assessment = assessAccountReadBudget({ observedRowsRead });
-  const writeAssessment = assessAccountWriteBudget({ observedRowsWritten });
+  const backupAssessment = readOnlyBackup
+    ? assessAccountReadOnlyBackupBudget({ observedRowsRead, observedRowsWritten })
+    : null;
+  const assessment = readOnlyBackup
+    ? {
+        projectedRowsRead: backupAssessment.projectedRowsRead,
+        remainingRowsRead: backupAssessment.remainingRowsRead,
+        allowed: backupAssessment.allowed,
+      }
+    : assessAccountReadBudget({ observedRowsRead });
+  const writeAssessment = readOnlyBackup
+    ? {
+        projectedRowsWritten: backupAssessment.projectedRowsWritten,
+        remainingRowsWritten: backupAssessment.remainingRowsWritten,
+        allowed: backupAssessment.allowed,
+      }
+    : assessAccountWriteBudget({ observedRowsWritten });
   const report = {
+    preflight_mode: readOnlyBackup ? "read_only_production_backup" : "capacity_test",
     checked_at: now.toISOString(),
     quota_window_utc: { from: window.from, to: window.to },
     account_database_count_with_usage: accountDatabaseCount,
@@ -89,14 +106,16 @@ async function quotaPreflight() {
     account_rows_written_observed: observedRowsWritten,
     account_daily_read_limit_rows: D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
     account_daily_write_limit_rows: D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS,
-    max_observed_rows_before_test: D1_PREFLIGHT_MAX_OBSERVED_ROWS,
-    max_observed_rows_written_before_test: D1_PREFLIGHT_MAX_OBSERVED_WRITE_ROWS,
-    test_rows_read_hard_budget: D1_READ_BUDGET_ROWS,
-    test_rows_written_hard_budget: D1_WRITE_BUDGET_ROWS,
+    max_observed_rows_before_test: readOnlyBackup ? null : D1_PREFLIGHT_MAX_OBSERVED_ROWS,
+    max_observed_rows_written_before_test: readOnlyBackup ? null : D1_PREFLIGHT_MAX_OBSERVED_WRITE_ROWS,
+    test_rows_read_hard_budget: readOnlyBackup ? null : D1_READ_BUDGET_ROWS,
+    test_rows_written_hard_budget: readOnlyBackup ? 0 : D1_WRITE_BUDGET_ROWS,
+    export_rows_read_budget: backupAssessment?.exportRowsReadBudget ?? null,
+    read_only_backup_budget: backupAssessment,
     unobserved_analytics_lag_and_concurrent_activity_reserve_rows: D1_UNOBSERVED_READ_RESERVE_ROWS,
-    provisioning_and_migration_reserve_rows: D1_PROVISIONING_READ_RESERVE_ROWS,
+    provisioning_and_migration_reserve_rows: readOnlyBackup ? 0 : D1_PROVISIONING_READ_RESERVE_ROWS,
     unobserved_write_activity_reserve_rows: D1_UNOBSERVED_WRITE_RESERVE_ROWS,
-    provisioning_and_migration_write_reserve_rows: D1_PROVISIONING_WRITE_RESERVE_ROWS,
+    provisioning_and_migration_write_reserve_rows: readOnlyBackup ? 0 : D1_PROVISIONING_WRITE_RESERVE_ROWS,
     projected_rows_read_upper_budget: assessment.projectedRowsRead,
     remaining_rows_read_margin: assessment.remainingRowsRead,
     projected_rows_written_upper_budget: writeAssessment.projectedRowsWritten,
@@ -108,12 +127,18 @@ async function quotaPreflight() {
       rows_read: Number(item.rows_read),
       rows_written: Number(item.rows_written),
     })),
-    policy: "账户级预检失败/读写指标缺失/窗口不匹配/数据库结果达到 API 上限/已观测读写超过阈值时 fail closed；完整窗口内空结果表示 Cloudflare 未记录账户用量，按 0 计算；读取测试预算 2.5M，写入测试预算 40k，读写分别预留其他活动和遥测延迟。",
+    policy: readOnlyBackup
+      ? "只读生产备份预检失败闭锁；为导出预留最多 2.5M rows_read、500k 未观测读取余量和 10k 未观测写入余量；不预留容量测试写入预算。"
+      : "账户级预检失败/读写指标缺失/窗口不匹配/数据库结果达到 API 上限/已观测读写超过阈值时 fail closed；完整窗口内空结果表示 Cloudflare 未记录账户用量，按 0 计算；读取测试预算 2.5M，写入测试预算 40k，读写分别预留其他活动和遥测延迟。",
   };
   mkdirSync(tempDir, { recursive: true });
   writeFileSync(join(tempDir, "d1-quota-preflight-report.json"), JSON.stringify(report, null, 2) + "\n");
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
-  if (!assessment.allowed || !writeAssessment.allowed) throw new Error("D1 账户级读写额度预检未通过；本轮不创建临时数据库、不执行容量测试");
+  if (!assessment.allowed || !writeAssessment.allowed) {
+    throw new Error(readOnlyBackup
+      ? "D1 只读备份额度预检未通过；没有启动生产导出"
+      : "D1 账户级读写额度预检未通过；本轮不创建临时数据库、不执行容量测试");
+  }
 }
 
 async function listDbs() {
@@ -504,6 +529,7 @@ async function cleanup() {
 }
 
 if (mode === "quota-preflight") await quotaPreflight();
+else if (mode === "quota-preflight-readonly") await quotaPreflight(true);
 else if (mode === "provision") await provision();
 else if (mode === "seed-and-measure") await seedAndMeasure();
 else if (mode === "cleanup") await cleanup();

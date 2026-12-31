@@ -143,6 +143,32 @@ export function assessAccountWriteBudget({
 }
 
 /**
+ * 为只读备份导出预留最多 2.5M reads，同时给未知近期活动保留空间。
+ * 生产 SQL export 不写 D1 行，因此只保留未观测写入余量，不预留容量测试写入预算。
+ * @param {{observedRowsRead:number,observedRowsWritten:number}} input
+ */
+export function assessAccountReadOnlyBackupBudget({ observedRowsRead, observedRowsWritten }) {
+  for (const [key, value] of Object.entries({ observedRowsRead, observedRowsWritten })) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(key + " 必须是非负安全整数");
+  }
+  const projectedRowsRead = observedRowsRead + D1_READ_BUDGET_ROWS + D1_UNOBSERVED_READ_RESERVE_ROWS;
+  const projectedRowsWritten = observedRowsWritten + D1_UNOBSERVED_WRITE_RESERVE_ROWS;
+  return {
+    observedRowsRead,
+    observedRowsWritten,
+    exportRowsReadBudget: D1_READ_BUDGET_ROWS,
+    unobservedReadReserveRows: D1_UNOBSERVED_READ_RESERVE_ROWS,
+    unobservedWriteReserveRows: D1_UNOBSERVED_WRITE_RESERVE_ROWS,
+    projectedRowsRead,
+    projectedRowsWritten,
+    remainingRowsRead: Math.max(0, D1_ACCOUNT_DAILY_READ_LIMIT_ROWS - projectedRowsRead),
+    remainingRowsWritten: Math.max(0, D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS - projectedRowsWritten),
+    allowed: projectedRowsRead <= D1_ACCOUNT_DAILY_READ_LIMIT_ROWS &&
+      projectedRowsWritten <= D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS,
+  };
+}
+
+/**
  * 在启动下一并发档位之前，以已观测实际读取量加该档预留量进行准入判定。
  * @param {object} input 预算检查参数。
  * @param {number} input.actualRowsRead 已完成 SQL 返回的累计 rows_read。
