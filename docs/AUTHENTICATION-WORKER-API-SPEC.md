@@ -2,30 +2,30 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 状态（2026-12-25）：正式认证/账号 API 与 UI 已接线；生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断真实凭据操作。Product Core Run `51710649767` 对 Rust SHA `90b8d7c` 13/13 全量通过。Product Worker Run `51713682995` 和仓库锁文件复验 Run `51715010758` 全量通过；Persist no-op Run `51716333639` 验证归档防循环。最新 Worker Run `51716632704` 对 SHA `0e95467` 全量通过（42 步全成功、39 项主检查无失败），并通过 Bootstrap HMAC 正反向、可信 CF-Connecting-IP 来源桶和 XFF 伪造隔离的真实本地 HTTP smoke。真实密码登录、改密与凭据发放仍受 KDF Gate 阻断。
+> 当前状态（2026-12-31）：认证 API/UI 已接入带随机盐、版本化 MD5 的密码派生实现；系统所有者已明确接受其离线猜测风险。本地账号创建、登录、首次改密、重置和完整浏览器流程已通过当前主线回归。生产 Worker 尚未部署，因此真实生产凭据和生产认证闭环仍待上线后验证。文中旧 SHA 的 KDF fail-closed 描述属于历史记录，以本段和 `docs/PROJECT-STATUS.md` 为准。
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
 
-正式 Worker 的认证与账号生命周期 API/UI 已完成主要接线，但尚未形成可供真实员工使用的认证闭环。以下为当前代码状态：
+正式 Worker 的认证与账号生命周期 API/UI 已完成接线。本地代码路径已可用，生产环境尚未部署。以下为当前代码状态：
 
 - `identity_repository.rs`：D1 Session 按唯一 `token_hash` 查询，并在同一 JOIN 读取 Session、账号状态、`auth_version` 与 `force_password_reset`；`authenticate_current_session` 使用 Topcoat Session TokenHash 解析服务端身份并调用 SessionAuthenticationService。
 - Session Authentication / Lifecycle：校验 TokenHash、撤销/过期、用户状态、认证版本和接口用途；pending 或 `force_password_reset=true` 的账号只能调用 ChangePassword purpose。当前 Session 撤销、全部活跃 Session 撤销和审计原子写入已存在。
 - Session Issue：Topcoat 生成 Cookie/Token，仅持久化 32 字节 TokenHash、用户 ID、auth_version 和有限到期时间；Session 与 `session.created` audit 使用 D1 Batch 原子提交，写入失败尝试清理刚创建的 Cookie。当前最大绝对有效期为 30 天。
 - Login Application / D1：LoginService、可信 `CF-Connecting-IP`、独立 `AUTH_RATE_LIMIT_HMAC_KEY`、D1 共享限流、active/pending 凭据读取和 D1LoginSessionIssuer 已接入；LoginCredential 快照含成功响应所需的非敏感 username/display_name。
-- 登录 API：正式 Worker `POST /api/auth/login` 已接入 LoginService 与 D1 组件；当前注入 `WorkerKdfGate`，所以即使限流和凭据查询正常，也会在密码验证前 fail closed，不会签发真实 Session。
+- 登录 API：正式 Worker `POST /api/auth/login` 已接入 LoginService 与 D1 组件；密码校验由当前带随机盐的 MD5 适配器执行，成功后可签发真实 Session。本地通过认证链路回归，生产部署验证未执行。
 - Session API：`GET /api/auth/session` 与 `POST /api/auth/logout` 已接入。Session 查询使用 ChangePassword purpose 以允许 pending 用户查看下一步；登出原子撤销当前 Session 并追加审计。
-- 改密 API：`POST /api/auth/change-password` 已接入 PasswordChangeService 与 D1PasswordChangeRepository；服务端使用 ChangePassword Session，成功后原子更新 password_hash、激活 pending 账号、清除强制改密标记、递增 auth_version、追加审计并撤销旧 Session。当前 KDF Gate 阻止验证和哈希。
-- 管理员重置 API：`POST /api/admin/users/{user_id}/reset-password` 已接入 PasswordResetService 与 D1PasswordResetRepository；全局 `user:reset_password:all` 和最后 active system_admin 保护在应用层/SQL 双重校验；明文初始密码仅成功响应返回一次。当前 KDF Gate 阻止初始凭据签发。
-- 账号创建 API：`POST /api/admin/users` 与 `POST /api/manager/users` 已接入 AccountCreationService / D1AccountCreationRepository；系统管理员可创建非 system_admin 账号并选择有效上级，团队管理者只能在授权团队创建直属下一层级。账号、pending 状态、成员关系、角色和审计同一 D1 Batch。当前 KDF Gate 阻止初始凭据签发。
-- 首个管理员初始化：`POST /api/auth/bootstrap` 与 `/setup` 页面已接入；Worker Secret `AUTH_BOOTSTRAP_TOKEN` 通过 HMAC Header 验证；只有 users 表为空才可原子创建 pending 首位管理员、global system_admin 和 account.created 审计。数据库出现任何用户后永久关闭。当前 KDF Gate 阻止凭据签发。
+- 改密 API：`POST /api/auth/change-password` 已接入 PasswordChangeService 与 D1PasswordChangeRepository；服务端使用 ChangePassword Session，成功后原子更新 password_hash、激活 pending 账号、清除强制改密标记、递增 auth_version、追加审计并撤销旧 Session。本地 MD5 首次改密和主动改密流程已通过回归。
+- 管理员重置 API：`POST /api/admin/users/{user_id}/reset-password` 已接入 PasswordResetService 与 D1PasswordResetRepository；全局 `user:reset_password:all` 和最后 active system_admin 保护在应用层/SQL 双重校验；明文初始密码仅成功响应返回一次。本地重置与登录强制改密回归已通过。
+- 账号创建 API：`POST /api/admin/users` 与 `POST /api/manager/users` 已接入 AccountCreationService / D1AccountCreationRepository；系统管理员可创建非 system_admin 账号并选择有效上级，团队管理者只能在授权团队创建直属下一层级。账号、pending 状态、成员关系、角色和审计同一 D1 Batch。成功时仅在响应中返回一次性高熵初始密码。
+- 首个管理员初始化：`POST /api/auth/bootstrap` 与 `/setup` 页面已接入；Worker Secret `AUTH_BOOTSTRAP_TOKEN` 通过 HMAC Header 验证；只有 users 表为空才可原子创建 pending 首位管理员、global system_admin 和 account.created 审计。数据库出现任何用户后永久关闭；成功响应按账号创建流程提供一次性初始密码。生产 bootstrap 尚未执行。
 - UI：`/login`、`/change-password`、`/setup`、账号创建表单、管理员账号重置按钮、一次性凭据显示/复制、Session 驱动导航和顶部主动改密入口已接线。
 - RBAC 约束：仅全局 system_admin 拥有当前开放的管理员重置权限。团队 `user:reset_password:team` 与 `user:disable:team` 目前只在权限字典注册，未授予任何团队角色，团队级 reset/disable 路由不开放。
 - Origin / cache：正式 Worker 用 `OriginLayer::new(OriginPolicy::new())` 执行 Topcoat 0.9.0 默认来源策略，并将 `SecurityHeaders` 放在最外层自定义 Layer；未放宽 trusted origin，也不提供 Origin exemption。动态 HTML/API、404 和 Origin 拒绝响应要求 `Cache-Control: no-store`。重复值根因为共享 `audit_api::error_response` 先设置 `private, no-store`，外层又追加 `no-store`；`90b8d7c` 已让错误响应由最外层安全层统一设置缓存策略，保留 Topcoat 支持的 `ResponseHeaders::append`。静态 `/_topcoat/assets/*` 的六项安全头由 `public/_headers` 处理，Worker Layer 跳过该静态路径。
-- 当前明确阻塞：生产 PasswordVerifier、PasswordHashGenerator 和 InitialCredentialIssuer 仍是 fail-closed `WorkerKdfGate`。BLK-001/013 的 Workers Free CPU/内存/并发证据和算法批准完成前，不得开放真实密码登录、初始凭据创建、改密或重置。
-- 完整测试状态：Product Worker Run `51713682995` 已对本地合成 Session 与 D1 路径完成全量验收，实际通过 Origin/CSRF 代表性矩阵、动态响应 no-store、8 KiB BodyLimit、管理员/管理者账号详情、详情旧响应竞态、账号/Session/Bootstrap D1 专项和全部 migration ledger。该证据不覆盖真实登录、初始凭据签发、真实密码改密/重置或真实员工双用户旅程；这些继续受 `WorkerKdfGate` 阻断。锁文件版 `npm ci` 以 Worker Run `51715010758` 为独立复验项，逐项结果见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。
+- 当前明确阻塞：生产部署和部署后验证尚未完成，包括 Worker/入口、`AUTH_RATE_LIMIT_HMAC_KEY` 与首次管理员 `AUTH_BOOTSTRAP_TOKEN` 初始化、生产账号开通/登录 smoke 和回滚准备。MD5 离线猜测风险已由系统所有者接受并须在交付说明中持续披露。
+- 完整测试状态：2026-12-31 当前主线本地 Worker 认证单测 47/47、release Wasm/Clippy、隔离 Worker Runtime、HTTP 与完整 Chromium UI smoke 均通过，覆盖账号创建、初始登录、首次改密、重置、Session 和限流故障注入。以上不代替生产部署和需求方人工验收证据。
 
-本 Spec 定义的是 API 契约和当前实现边界。路由已注册不代表其密码路径可用，也不代表完整安全验收通过；不得把 KDF Gate、CI 旧 SHA 或静态 UI 当作真实员工认证。
+本 Spec 定义 API 契约和当前实现边界。本地自动化通过不等于生产部署或需求方人工验收通过。
 
 
 ## 2. 路由与用途
@@ -219,7 +219,9 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 - 管理页面按真实 Session 和 API 响应控制模块展示，但按钮隐藏不是授权机制。
 - 站内所有写请求都需 OriginPolicy/CSRF，登录也需抵抗跨站登录 CSRF。
 
-## 8. 实施拆分与验收门禁
+## 8. 历史实施拆分与验收门禁
+
+以下是旧版 KDF 选型阶段的计划记录。算法决策已由系统所有者改为带随机盐的 MD5，并已完成本地实现和回归；本节中的旧发布门禁不再代表当前状态。
 
 1. **KDF 先决门禁（BLK-001/013）**：完成 Argon2id/scrypt/PBKDF2 候选安全评估、真实 Workers CPU/内存指标与并发/失败率；确定算法、参数和版本化 hash 格式。没有可用的官方 CPU 观测值时明确登记，不能用本地耗时替代。
 2. **Session 签发基础**：新增认证凭据查询/验证 port、Session issue port、D1 Session create adapter、TokenHash/Topcoat Cookie 对接测试和登录限流；确保签发和 audit 原子性。
@@ -229,19 +231,18 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 6. **真实浏览器 E2E**：至少两名用户 + 管理员，验证跨用户隔离、会话撤销、改密、重置、禁用、OriginPolicy 和 20–100 用户目标下的并发登录限流。
 7. **发布门禁**：当前 PR head 的 Worker/Wasm CI、完整 Wrangler 本地 D1 migration/smoke、真实 KDF 证据、浏览器 E2E、安全审计、备份恢复验证全部通过；远程部署、公网开放和远程 D1 migration 仍需单独授权。
 
-## 9. 当前明确未完成项
+## 9. 当前发布与验证状态
 
-- BLK-001 / BLK-013：Workers Free 生产 KDF 的 CPU/内存/并发验证和批准。
-- BLK-001 / BLK-013：Workers Free 生产 KDF 的 CPU/内存/并发验证和算法批准仍未完成。
-- 登录、首次/主动改密、管理员重置密码、管理员/团队管理者账号创建的正式 Worker API 路由和页面表单已接入 main；真实生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断，因此不是可用认证闭环。
-- Session 签发、Session 查询/登出、D1 账号创建/改密/重置仓储已有实现；本轮新增的 Worker 路由、UI 导航和一次性密码展示尚未完成统一 Worker/Chromium/D1 集成验收。
-- 团队级 `user:reset_password:team` 仍只是权限目录项，尚未授予团队角色；不得开放团队级密码重置。
-- 统一待测项和逐项关闭规则见 `docs/AUTHENTICATION-ACCEPTANCE-TEST-BACKLOG.md`。当前不开放真实登录、账号凭据签发或公网访问。
-- 当前无远程 KDF、远程 D1 migration、Cloudflare 部署、公网访问验收。
+- 所有者指定的 MD5 实现和本地认证链路已通过当前主线测试，MD5 离线猜测风险由所有者接受并继续披露。
+- 正式 Worker 尚未部署；生产 bootstrap、首次管理员 Secret、生产凭据签发、生产登录 smoke、访问入口和回滚仍待完成。
+- 团队级 `user:reset_password:team` 仍未授予团队角色；团队级密码重置路由不得开放。
+- 认证本地回归证据见 `docs/PROJECT-STATUS.md` 和 `docs/EXECUTION-BLOCKERS.md`。本地测试不替代生产上线后需求方人工验收。
 
 
 
-## 10. 登录应用服务接入前置审查（BLK-036）
+## 10. 历史登录应用服务接入前置审查（BLK-036）
+
+本节后续内容记录 2026-12-24 的历史接入状态，不能覆盖前述 2026-12-31 当前基线。
 
 正式登录路由接入前还必须覆盖以下应用层错误边界：
 

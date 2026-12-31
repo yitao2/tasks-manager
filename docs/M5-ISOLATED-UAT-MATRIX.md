@@ -17,7 +17,7 @@
 
 # M5 隔离环境人工验收矩阵
 
-> 当前状态见 [`docs/PROJECT-STATUS.md`](PROJECT-STATUS.md)。本矩阵保留为生产上线后需求方试用和缺陷复现参考。22 项尚未执行，不作为项目方上线前置条件，也不代表已验收通过。生产 KDF Gate 仍 fail closed。
+> 当前状态见 [`docs/PROJECT-STATUS.md`](PROJECT-STATUS.md)。本矩阵保留为生产上线后需求方试用和缺陷复现参考。22 项尚未执行，不作为项目方上线前置条件，也不代表已验收通过。2026-12-31 当前代码已按所有者决定启用带随机盐的 MD5 认证，本地完整登录/账号流程已通过自动化；生产环境仍未部署和验证。
 
 
 ## 2026-12-30 需求方上线后验收参考
@@ -40,9 +40,9 @@
 
 本矩阵是 `docs/PRODUCT-DEVELOPMENT-PLAN.md` M5 的隔离验收工作表，与 `docs/INTERNAL-PILOT-PLAN.md` 配套。
 
-- **当前禁止启动真实员工试用。** `WorkerKdfGate` 仍 fail closed，真实密码登录、首次改密、密码重置和初始凭据签发不可用。
-- 所有自动化结果均来自本地 Wrangler、隔离 D1、Chromium 和合成账号。测试中的 Session Cookie 由隔离脚本注入，不是通过真实登录取得。
-- 可以继续执行本地静态审查、自动化测试和测试环境人工操作；不得将本地合成 Session 用于远程环境、生产数据或真实员工账号。
+- 本地自动化已经验证真实密码认证实现、管理员账号创建/一次性初始密码、密码改密和会话流程；生产环境仍未部署，不能视为真实员工或生产验收。
+- 本矩阵的人工项目安排在生产上线后由需求方执行。自动化结果来自本地 Wrangler、隔离 D1、Chromium 和合成账号，不能替代需求方人工试用。
+- 不得将本地合成 Session 用于远程环境或生产数据，也不得把尚未执行的人工状态写成通过。
 - 远程 KDF、远程 D1 migration/export/restore、Worker 部署、内部/公网访问开放、生产备份介质和真实员工 UAT 均需独立单次授权。一个动作的授权不包含其他动作。
 - 任务/账号/成员/角色/代理的人工操作必须使用隔离数据库与可丢弃合成数据；不允许用手工 SQL 代替产品 API/UI 验收。SQL fixture 只允许在自动化脚本中构造测试前置状态。
 
@@ -120,7 +120,7 @@ M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh
 |---|---|---|---|---|---|
 | M5-UI-001 | 全部 | 打开首页、我的任务、团队、项目、通知、报表 | 页面加载、导航和空/错误状态清晰；无未授权数据 | `ui-smoke.sh` | 自动化基础页面/SSR/路由检查通过；人工导航与空/错误状态验收待执行 |
 | M5-AUTH-001 | 匿名用户 | 直接访问受保护页面和 API；尝试跨站写请求 | 页面/API 不泄露数据；匿名 API 401；跨站写 403 | `ui-smoke.sh`、`auth-http-security-smoke.mjs` | 自动化 HTTP/Origin/CSRF/匿名拒绝矩阵通过；人工验收待执行 |
-| M5-AUTH-002 | SYS-ADMIN / TEAM-MANAGER | 提交账号创建；观察 KDF 门禁提示 | 当前预期 503 `password_kdf_unavailable`；无 user_id、无初始密码、无 Session、无账号/成员/角色/审计半成品；表单恢复 | `admin-account-kdf-gate-browser-smoke.mjs` | KDF fail-closed API/浏览器自动化通过；隔离人工表单演练待执行 |
+| M5-AUTH-002 | SYS-ADMIN / TEAM-MANAGER | 创建直属账号，安全交付一次性初始密码，由新账号首次登录并改密 | 授权创建成功且只显示一次初始密码；新账号须首次改密后进入业务页；越权角色/跨团队请求拒绝；不得泄露密码哈希或留下半成品 | `admin-account-md5-browser-smoke.mjs`、`ui-smoke.sh` | 本地自动化创建路径通过；需求方生产上线后人工旅程待执行 |
 | M5-ORG-001 | SYS-ADMIN | 创建 Team 并指定有效初始经理 | Team 出现在目录；经理成为有效成员且获得正确 Team Scope 角色 | `organization-resource-lifecycle-browser-smoke.mjs` | 自动化通过；人工 Team 创建/经理指定演练待执行 |
 | M5-ORG-002 | TEAM-MANAGER | 编辑授权 Team/Project；尝试创建或归档 Team | 授权资源编辑成功；无权创建/归档 Team；越权请求由服务端拒绝 | `organization-resource-lifecycle-browser-smoke.mjs` | 自动化通过；人工授权编辑/越权拒绝演练待执行 |
 | M5-ORG-003 | SYS-ADMIN / 各级管理者 | 创建直属下级、授予/撤销逐级角色 | manager→supervisor→leader→member；不可跳级、跨 Team、自我提权或创建 system_admin | `ui-smoke.sh`、账号/角色 D1 测试；#520816 覆盖经理/项目负责人 API；#521080 覆盖主管/组长各自 Session 的逐级授予与 D1 直属下级守卫 | API/Worker 自动化通过；人工逐角色演练待执行 |
