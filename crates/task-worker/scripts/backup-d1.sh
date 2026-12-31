@@ -83,9 +83,14 @@ wrangler() {
 printf '检查 D1 数据库后端……\n'
 database_info="$(wrangler d1 info "$database_name" 2>&1)" \
   || die "无法读取 D1 信息；请确认 Wrangler 已登录且数据库名称正确。"
-if ! grep -Eiq 'version[[:space:]]*:[[:space:]]*production' <<<"$database_info"; then
+if grep -Eiq 'version[[:space:]]*:' <<<"$database_info"; then
+  if ! grep -Eiq 'version[[:space:]]*:[[:space:]]*production' <<<"$database_info"; then
+    printf '%s\n' "$database_info" >&2
+    die "D1 明确报告的 backend 不是 production；停止导出。"
+  fi
+elif ! grep -Fq "$database_name" <<<"$database_info"; then
   printf '%s\n' "$database_info" >&2
-  die "D1 未明确报告 version: production；停止导出。"
+  die "D1 info 未报告版本，也未确认目标数据库名称；停止导出。"
 fi
 
 printf '读取当前 Time Travel bookmark……\n'

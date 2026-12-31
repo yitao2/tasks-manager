@@ -31,7 +31,10 @@ shift 2
 printf '%s\n' "$*" >>"${MOCK_WRANGLER_TRACE:?}"
 case "$*" in
   "d1 info teamwork-test")
-    printf 'version: %s\n' "${MOCK_D1_VERSION:-production}"
+    case "${MOCK_D1_VERSION:-production}" in
+      missing) printf 'name: teamwork-test\ndatabase_size: 475 kB\n' ;;
+      *) printf 'version: %s\n' "${MOCK_D1_VERSION:-production}" ;;
+    esac
     ;;
   "d1 time-travel info teamwork-test")
     if [[ "${MOCK_D1_NO_BOOKMARK:-0}" == "1" ]]; then
@@ -166,6 +169,15 @@ fi
 
 [[ -z "$(find "$backup_dir" -maxdepth 2 -name '*.sql' -print -quit)" ]]
 [[ -z "$(find "$backup_dir" -mindepth 1 -maxdepth 1 -name '.backup-tmp.*' -print -quit)" ]]
+
+# 新版 Wrangler 会在 info 输出中隐藏 version；匹配的 D1 名称加上成功解析的
+# Time Travel bookmark 仍可作为生产后端的 fail-closed 证据。
+versionless_dir="$test_root/versionless-info"
+mkdir -p "$versionless_dir"
+PATH="$mock_bin:$PATH" MOCK_WRANGLER_TRACE="$test_root/versionless.trace" MOCK_D1_VERSION=missing \
+  AGE_RECIPIENT=age1testrecipient AGE_IDENTITY_FILE="$identity" BACKUP_DIR="$versionless_dir" \
+  CONFIRM_D1_EXPORT_DOWNTIME=yes bash "$backup_script" teamwork-test >"$test_root/versionless.log"
+[[ -n "$(find "$versionless_dir" -name '*.sql.age' -print -quit)" ]]
 
 # alpha backend 必须 fail closed，且不能调用 export。
 alpha_dir="$test_root/alpha"
