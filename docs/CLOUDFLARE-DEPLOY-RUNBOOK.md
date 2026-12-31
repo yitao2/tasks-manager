@@ -19,6 +19,14 @@
 - 只读执行 `npx --no-install wrangler whoami`，结果为 Wrangler 未认证。Dashboard 浏览器会话不代表 CLI 或 Actions 凭据已就绪。
 - 本地 D1 加密备份/恢复 round-trip 已通过。生产备份、远程恢复和回滚演练尚未完成。
 
+## 手动发布工作流
+
+- `.github/workflows/deploy-production-worker.yml` 提供手动、提交级的首次生产 Worker 发布流程。只接受从 `main` dispatch 且输入 SHA 与当前 dispatch SHA 完全相同、并勾选单次部署确认的运行。
+- 工作流检查 Worker 名称、production D1 UUID，并要求 `workers_dev=false`、`preview_urls=false`，不接受 route 或 custom domain。部署 token 使用独立 Secret `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，不会复用 D1 token。
+- 发布前工作流要求 Product Worker 和 Product Core 在同一 SHA 均有成功 GitHub Actions 记录，并执行锁定依赖安装、npm audit、D1 预算和 migration-ledger 单测、正式 build 与 Wrangler dry-run，随后只运行 `wrangler deploy`。它不会运行远程 D1 migration、生产 D1 写入或配置 Worker Secret。
+- 该工作流的生产上传仍须由需求方对包含此工作流的准确 main SHA 单独授权。初次部署保持无公网入口，无法作为需求方可访问的上线版本；开放 workers.dev 或配置域名需单独明确授权并通过访问安全检查。
+- 当前工作区已添加该流程，尚未提交或推送到 GitHub，因此它还不能在 Actions 中运行。部署 token 和精确 SHA 的单次授权也尚未就绪。
+
 ## 上线前门禁
 
 1. 确认部署凭据。Cloudflare 当前文档说明，创建一个尚不存在的 Worker 需要 Workers 产品级 Admin；Worker 创建后，后续更新可使用针对该 Worker 的 Editor。将 Worker 绑定到现有 D1 本身不要求该 token 具有 D1 数据访问权限。此发布配置没有 route/custom domain，所以不需要 Workers Routes Write。建议首发用专用、限账户的 token 完成 Worker 创建，随后收敛为 Worker-scoped Editor token。部署凭据不能写入仓库、命令历史、日志或聊天，且与 D1 专用 token、应用 Secret 分开管理。Wrangler OAuth 当前不提供细粒度授权。

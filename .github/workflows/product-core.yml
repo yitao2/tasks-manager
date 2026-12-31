@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/ci/trigger-product-core"
       - ".github/workflows/product-core.yml"
+      - ".github/workflows/deploy-production-worker.yml"
   pull_request:
     # PR 代码同步时运行；不对非 PR 分支的普通 push 自动运行，避免无关构建。
     types: [opened, reopened, ready_for_review, synchronize]
@@ -14,6 +15,7 @@ on:
       - "Cargo.lock"
       - "crates/**"
       - ".github/workflows/product-core.yml"
+      - ".github/workflows/deploy-production-worker.yml"
   workflow_dispatch:
 
 permissions:
