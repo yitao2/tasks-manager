@@ -1,23 +1,23 @@
 ## 2026-12-31 当前上线状态（覆盖下方历史快照）
 
-**目标是部署到 Cloudflare 免费资源上并达到可供需求方使用的状态。** M5 的 22 项人工旅程安排在生产上线后，由需求方验收和反馈，不作为项目方上线前置条件；自动化、安全和生产运维门禁仍须通过。
+**正式 Worker 已部署到 Cloudflare Workers Free，M5 22 项人工验收仍由需求方上线后执行。** 部署目标 SHA 为 `2f986a9da189f512f6740c0b1f52f0bf36457bfa`，发布工作流 [Run #52938250608](https://github.com/yitao2/tasks-manager/actions/runs/52938250608) success。入口为 [`https://teamwork-task-manager.960441337.workers.dev`](https://teamwork-task-manager.960441337.workers.dev)，`workers.dev` 已启用，Preview URL、route、自定义域名和 DNS 未配置。
 
-- MD5 认证与依赖修复已推送到 `main`。2026-12-31 在 `crates/task-worker` 执行锁定依赖安装和 `npm run build` 成功，release Wasm 与 Topcoat Worker bundle 均生成。此项不代表 Cloudflare 远程部署验证。
-- **认证实现已按系统所有者决定切换为带随机 16-byte salt 的 MD5。** 使用版本化哈希编码与固定长度常量时间比较；MD5 易受离线密码猜测攻击，系统所有者已明确接受该风险。本地 Worker 单测 47/47、release Wasm、隔离 Runtime 与认证链路回归已通过。以上不代表正式 Worker 已部署。
-- 本轮重跑前恢复了本机缓存 Playwright 的临时模块解析；该模块没有加入产品依赖。Wrangler 与 Topcoat adapter 版本未升级。
-- **npm 依赖审计已清零。** 将锁定覆盖 `ws` 更新至 `8.23.4`，`npm audit --omit=optional --audit-level=high` 报告 0 项漏洞。Wrangler 与 Topcoat adapter 版本未升级。
-- **D1 当日账户用量已在 Cloudflare Dashboard 只读核验。** 2026-12-31 页面显示账户总读取 899.44k / 5M、总写入 40.9k / 100k rows/day。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) artifact 的 `d1-capacity-report.json` 明确记录 Harness `total_rows_written=39,910`，不是此前台账误记的 79,820；Artifact `18298624188` 的保留报告现已复核。Dashboard 汇总还包括临时库 migration / schema 操作，且 D1 会计入关联索引写入，因此约 990 rows 与 Run #15 已记录操作相符；旧 artifact 没有逐 migration 写入明细，无法精确拆分该部分。临时容量库已删除。
-- **生产 migration ledger 已核对一致。** Run #15 只读确认生产库 `d1_migrations` 存在，仓库 30 项 migration 与生产已应用的 30 项相符，pending/unknown 均为空。此前的 29 项记录已过时。
-- **D1 写入额度保护已实现，远程复测当前仍被门禁挡住。** 只读预检 Run [#52913949469](https://github.com/yitao2/tasks-manager/actions/runs/52913949469) 观测账户共 899,437 reads / 40,904 writes；临时容量库 899,230 / 40,904，生产库 207 / 0。完整窗口空结果按零用量处理，9 项预算/汇总测试通过。预测为 4,149,437 reads / 95,904 writes，剩余 4,096 writes，超过测试准入上限，因此后续建库、迁移、seed 均跳过。Run #15 Harness 实际 seed 写入 39,910；另约 994 writes 与建库和 30 项 migration 准备相符，但旧 artifact 无逐迁移写入明细，不能精确拆分。复测已日期限定到 **2027-01-01 00:15 UTC**，先只读预检，只有门禁通过才继续一次容量测量。
-- Dashboard 当前 production 数据库行显示 207 reads / 0 writes，POC 数据库显示 0 / 0；已删除临时容量库不在数据库列表中。Cloudflare Insights 文档说明删除的数据库仍计入账户汇总，所以单库列表不能与账户汇总一一对应。Run #15 account-wide 预检在写入开始前返回空窗口，是当时零用量的有效记录。当前同日 40.9k writes 超过 5k 准入门槛，容量测试暂停到下一 UTC 日并重新只读预检。
-- **备份恢复本地集成回归已通过。** 真实 Age 加密与 Wrangler 本地 D1 导出/恢复 round-trip、恢复后业务不变量校验均通过；仅使用合成数据和临时本地 store。生产加密备份外部保管、隔离恢复演练与回滚证据仍待执行，已在授权范围内。
-- **正式 Worker 尚未部署。** 已按需求方本轮完整授权将 `workers_dev=true` 设为首次公开入口，并保持 `preview_urls=false`；不配置 route、自定义域名或 DNS。
-- **Cloudflare 登录状态已区分核验。** Dashboard 浏览器会话已登录，但 `wrangler whoami` 显示本机 CLI 未认证。Wrangler OAuth 登录申请多产品读写权限；本轮在授权完成前中止登录。部署凭据尚未就绪。
-- **部署准备已启动，尚未部署。** [Cloudflare 首次部署准备 Runbook](CLOUDFLARE-DEPLOY-RUNBOOK.md) 记录已授权的 workers.dev 入口、Secret、D1 额度、备份/恢复、发布与部署后检查门禁。本地 build 与 `wrangler deploy --dry-run` 通过，dry-run 显示 2,774 KiB 发布包和预期 D1/Assets bindings；D1 预算测试 9/9、migration ledger 测试 5/5 通过。Product Worker [Run #52915643431](https://github.com/yitao2/tasks-manager/actions/runs/52915643431) 在 SHA `853d5546` 上 55 项检查全部成功；更新后的 Node 24 action Product Worker [Run #52917165122](https://github.com/yitao2/tasks-manager/actions/runs/52917165122) 在 SHA `eda5cf73` 上终态 success、0 failure、0 annotations。Cloudflare Worker 发布 token 尚未添加到 GitHub；本机 Wrangler 未认证。Runbook 已按本轮授权更新，不允许生产 migration、恢复、合成写入或配置自定义域名/DNS/route。
-- **提交级手动发布门禁已更新至 workers.dev 入口策略。** `workers_dev=true`、`preview_urls=false`，不添加 route/custom domain；生产上传、配置 Secret、加密备份及 workers.dev 已由需求方一次性授权。`AUTH_RATE_LIMIT_HMAC_KEY` 与 `AUTH_BOOTSTRAP_TOKEN` 已作为 GitHub Secrets 配置，工作流会在部署后设置到 Worker。仍缺 `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，这是当前直接阻塞。首个管理员初始化凭据保存在 `/home/xiaoyi/.config/tasks-manager/bootstrap-token.txt`，权限为 0600，不在聊天中显示。
-- **KDF Preview 清理已完成。** [Cleanup Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 只针对 Run `52781516662` / Attempt `1`，定向删除步骤和唯一 Worker 不存在验证均成功。
-- 上线前还需完成生产备份/恢复及回滚证据、部署配置与必要 Secret、首次管理员初始化、访问入口安全检查和部署后健康/冒烟检查。当前正式 Worker 未部署，公网入口未开放。
-- M5 矩阵保留给上线后的需求方试用；未执行项明确保持未执行，不列为当前项目方上线阻塞，也不标记成通过。
+- Product Worker [Run #52936311650](https://github.com/yitao2/tasks-manager/actions/runs/52936311650) 与 Product Core [Run #52936228672](https://github.com/yitao2/tasks-manager/actions/runs/52936228672) 均在目标 SHA 成功。部署 workflow 又通过了 secrets 存在性、目标 SHA、发布 dry-run、D1 预算/migration-ledger 本地测试、build 和上传步骤。
+- Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY` 与 `AUTH_BOOTSTRAP_TOKEN` 已由部署 workflow 配置。首个管理员尚未初始化，成功初始化后必须删除 Worker 上的 `AUTH_BOOTSTRAP_TOKEN`。
+- 线上只读 smoke 已观察 `/health` 与 `/` 为 HTTP 200，静态 CSS 资源为 HTTP 200，`/api/auth/session` 无凭据返回预期 `401 unauthenticated`。响应包含 `nosniff`、`DENY`、COOP/CORP、Permissions Policy 和 no-store 等响应头。尚未用真实管理员会话验证业务 API 或管理员初始化。
+- **生产 D1 没有被本次部署迁移或写入。** 生产库 `teamwork-production` 最近一次只读 migration ledger 核对为 30/30 匹配，pending/unknown 均为空。部署配置绑定该库 UUID `73222b38-7445-4f24-bff1-be63128ec719`。
+- 生产 D1 加密备份 Run [#52936233304](https://github.com/yitao2/tasks-manager/actions/runs/52936233304) 成功；本地解密校验及严格 local-only 恢复演练成功，恢复得到 24 张表，临时明文已清理。密文和私钥保存在本机权限为 0600 的分离路径。
+- 12 月 31 日备份前只读账户预检观察到 899,437 rows_read / 40,904 rows_written。备份预留最多 2.5M reads 和 500k 未观测 reads，预估读取总量 3,899,437、当时剩余余量 1,100,563；写入预留 10k 未观测活动，预估 50,904、当时余量 49,096。这是备份前统计，不是导出后的最终计数。
+- 远端低负载容量复测安排在 **2027-01-01 00:15 UTC**。workflow 先检查当天账户级 D1 读写用量；读取/写入观察阈值分别为 250k/5k，数据窗口不完整、API 异常或预算不满足时会 fail closed，不创建临时库。通过后只在隔离库运行迁移、seed 和 5/10 并发测量，100 个合成任务，最多 500k reads 和 12k writes。项目优先保留免费额度给正常业务，并以已通过的本地/CI 业务逻辑测试作为主要验证证据。
+- 容量脚本现对已存在的同名临时库 fail closed，拒绝复用含未知数据或无法由本轮安全清理的数据库。测试完成后仍需核对 report 和 cleanup 结果。
+- **M5 22 项由需求方上线后人工验收。** 未执行项保持未执行状态，不标记为通过。
+
+**尚未达到完整可验收状态的事项**
+
+1. 首个系统管理员尚未通过 `/setup` 创建。需要需求方给出账号身份信息并选择安全接收一次性初始密码的方式；初始化成功后移除 `AUTH_BOOTSTRAP_TOKEN`。
+2. 登录后业务 API、会话、D1 业务查询、管理员流程和审计尚未做生产端到端验证。未验证前不宣称认证或业务数据路径已在生产通过。
+3. 2027-01-01 UTC D1 隔离容量复测尚未执行。若账户用量不满足低负载预算，跳过压测，不为压测消耗生产免费额度。
+4. 旧提交 `2f986a9` 的提交说明不符合 README 规定的 Conventional Commits 英文类型前缀加中文说明格式。该 SHA 已被成功部署，本次文档更新将以符合格式的新提交修正后续记录，不重写正在使用的发布提交。
 
 ## 2026-12-30 D1 Free 额度保护设计（已由 2026-12-31 Run #15 验证）
 

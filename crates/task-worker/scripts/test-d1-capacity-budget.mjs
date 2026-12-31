@@ -8,6 +8,8 @@ import {
   assessReadBudget,
   buildBalancedTierPlan,
   calculateTierReadReservation,
+  D1_CAPACITY_TEST_READ_BUDGET_ROWS,
+  D1_CAPACITY_TEST_WRITE_BUDGET_ROWS,
   D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
   D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS,
   D1_PREFLIGHT_MAX_OBSERVED_ROWS,
@@ -111,6 +113,26 @@ test("account-wide write preflight preserves a daily free quota reserve", () => 
   const denied = assessAccountWriteBudget({ observedRowsWritten: 5_001 });
   assert.equal(denied.allowed, false);
   assert.throws(() => assessAccountWriteBudget({ observedRowsWritten: Number.NaN }), /非负安全整数/);
+});
+
+test("low-pressure capacity preflight keeps most Free quota unused", () => {
+  const read = assessAccountReadBudget({
+    observedRowsRead: 250_000,
+    testBudgetRows: D1_CAPACITY_TEST_READ_BUDGET_ROWS,
+  });
+  assert.equal(D1_CAPACITY_TEST_READ_BUDGET_ROWS, 500_000);
+  assert.equal(read.allowed, true);
+  assert.equal(read.projectedRowsRead, 1_500_000);
+  assert.equal(read.remainingRowsRead, 3_500_000);
+
+  const write = assessAccountWriteBudget({
+    observedRowsWritten: 5_000,
+    testBudgetRows: D1_CAPACITY_TEST_WRITE_BUDGET_ROWS,
+  });
+  assert.equal(D1_CAPACITY_TEST_WRITE_BUDGET_ROWS, 12_000);
+  assert.equal(write.allowed, true);
+  assert.equal(write.projectedRowsWritten, 32_000);
+  assert.equal(write.remainingRowsWritten, 68_000);
 });
 
 test("read-only backup preflight reserves export reads without reserving test writes", () => {

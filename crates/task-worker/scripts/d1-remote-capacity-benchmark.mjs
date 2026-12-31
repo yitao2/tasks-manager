@@ -7,9 +7,10 @@ import {
   assessAccountReadOnlyBackupBudget,
   assessAccountReadBudget, assessReadBudget, buildBalancedTierPlan, calculateTierReadReservation,
   D1_ACCOUNT_DAILY_READ_LIMIT_ROWS, D1_PREFLIGHT_MAX_OBSERVED_ROWS,
-  D1_PROVISIONING_READ_RESERVE_ROWS, D1_READ_BUDGET_ROWS,
+  D1_CAPACITY_TEST_READ_BUDGET_ROWS, D1_CAPACITY_TEST_WRITE_BUDGET_ROWS,
+  D1_PROVISIONING_READ_RESERVE_ROWS,
   D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS, D1_PREFLIGHT_MAX_OBSERVED_WRITE_ROWS,
-  D1_PROVISIONING_WRITE_RESERVE_ROWS, D1_UNOBSERVED_WRITE_RESERVE_ROWS, D1_WRITE_BUDGET_ROWS,
+  D1_PROVISIONING_WRITE_RESERVE_ROWS, D1_UNOBSERVED_WRITE_RESERVE_ROWS,
   D1_QUERY_READ_RESERVATIONS, D1_UNOBSERVED_READ_RESERVE_ROWS,
   assessAccountWriteBudget,
   summarizeAccountUsage,
@@ -89,14 +90,20 @@ async function quotaPreflight(readOnlyBackup = false) {
         remainingRowsRead: backupAssessment.remainingRowsRead,
         allowed: backupAssessment.allowed,
       }
-    : assessAccountReadBudget({ observedRowsRead });
+    : assessAccountReadBudget({
+        observedRowsRead,
+        testBudgetRows: D1_CAPACITY_TEST_READ_BUDGET_ROWS,
+      });
   const writeAssessment = readOnlyBackup
     ? {
         projectedRowsWritten: backupAssessment.projectedRowsWritten,
         remainingRowsWritten: backupAssessment.remainingRowsWritten,
         allowed: backupAssessment.allowed,
       }
-    : assessAccountWriteBudget({ observedRowsWritten });
+    : assessAccountWriteBudget({
+        observedRowsWritten,
+        testBudgetRows: D1_CAPACITY_TEST_WRITE_BUDGET_ROWS,
+      });
   const report = {
     preflight_mode: readOnlyBackup ? "read_only_production_backup" : "capacity_test",
     checked_at: now.toISOString(),
@@ -108,8 +115,8 @@ async function quotaPreflight(readOnlyBackup = false) {
     account_daily_write_limit_rows: D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS,
     max_observed_rows_before_test: readOnlyBackup ? null : D1_PREFLIGHT_MAX_OBSERVED_ROWS,
     max_observed_rows_written_before_test: readOnlyBackup ? null : D1_PREFLIGHT_MAX_OBSERVED_WRITE_ROWS,
-    test_rows_read_hard_budget: readOnlyBackup ? null : D1_READ_BUDGET_ROWS,
-    test_rows_written_hard_budget: readOnlyBackup ? 0 : D1_WRITE_BUDGET_ROWS,
+    test_rows_read_hard_budget: readOnlyBackup ? null : D1_CAPACITY_TEST_READ_BUDGET_ROWS,
+    test_rows_written_hard_budget: readOnlyBackup ? 0 : D1_CAPACITY_TEST_WRITE_BUDGET_ROWS,
     export_rows_read_budget: backupAssessment?.exportRowsReadBudget ?? null,
     read_only_backup_budget: backupAssessment,
     unobserved_analytics_lag_and_concurrent_activity_reserve_rows: D1_UNOBSERVED_READ_RESERVE_ROWS,
@@ -129,7 +136,7 @@ async function quotaPreflight(readOnlyBackup = false) {
     })),
     policy: readOnlyBackup
       ? "只读生产备份预检失败闭锁；为导出预留最多 2.5M rows_read、500k 未观测读取余量和 10k 未观测写入余量；不预留容量测试写入预算。"
-      : "账户级预检失败/读写指标缺失/窗口不匹配/数据库结果达到 API 上限/已观测读写超过阈值时 fail closed；完整窗口内空结果表示 Cloudflare 未记录账户用量，按 0 计算；读取测试预算 2.5M，写入测试预算 40k，读写分别预留其他活动和遥测延迟。",
+      : "账户级预检失败/读写指标缺失/窗口不匹配/数据库结果达到 API 上限/已观测读写超过阈值时 fail closed；完整窗口内空结果表示 Cloudflare 未记录账户用量，按 0 计算；低并发容量测试读取预算 500k、写入预算 12k，读写分别预留其他活动和遥测延迟。",
   };
   mkdirSync(tempDir, { recursive: true });
   writeFileSync(join(tempDir, "d1-quota-preflight-report.json"), JSON.stringify(report, null, 2) + "\n");
@@ -148,12 +155,14 @@ async function listDbs() {
 async function getOrCreate(name) {
   const all = await listDbs();
   const found = all.find((db) => db.name === name);
-  if (found) return { ...found, createdByThisRun: false };
+  if (found) {
+    throw new Error("隔离容量库名称已存在；拒绝复用既有数据库，避免遗留合成数据或无法安全清理：" + name);
+  }
   const created = await cf("/accounts/" + accountId + "/d1/database", {
     method: "POST",
     body: JSON.stringify({ name, primary_location_hint: "apac" }),
   });
-  return { ...created, createdByThisRun: true };
+  return created;
 }
 
 async function q(dbId, sql, params = []) {
@@ -248,7 +257,7 @@ async function provision() {
     },
     capacity: {
       name: capacityName, database_id: capacity.uuid,
-      created_by_this_run: capacity.createdByThisRun,
+      created_by_this_run: true,
       primary_location: capacity.primary_location || "APAC requested",
       ephemeral: true,
     },
@@ -260,7 +269,7 @@ async function provision() {
     appendFileSync(process.env.GITHUB_OUTPUT, [
       "capacity_db_id=" + capacity.uuid,
       "capacity_db_name=" + capacityName,
-      "capacity_created=" + (capacity.createdByThisRun ? "true" : "false"),
+      "capacity_created=true",
       "production_ledger_verified=" + (productionLedgerVerified ? "true" : "false"),
     ].join("\n") + "\n");
   }
@@ -343,7 +352,7 @@ async function seedAndMeasure() {
   const tasks = [];
   const events = [];
   const updates = [];
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 100; i++) {
     const id = 10000 + i;
     const blocked = i % 10 === 0;
     const done = i % 10 === 1;
@@ -374,7 +383,7 @@ async function seedAndMeasure() {
     ["task_id","actor_id","event_type","field_name","old_value","new_value","reason","created_at"],events,80);
   seedWrites += await insertRows(dbId,"task_updates",
     ["task_id","author_id","progress_before","progress_after","content","blocker","next_step","created_at"],updates,80);
-  if (observedRowsWritten > D1_WRITE_BUDGET_ROWS) {
+  if (observedRowsWritten > D1_CAPACITY_TEST_WRITE_BUDGET_ROWS) {
     throw new Error("合成数据写入已超过本轮 D1 Free rows_written 预算；停止查询并清理临时库");
   }
 
@@ -395,7 +404,7 @@ async function seedAndMeasure() {
     benchmark:"Cloudflare D1 REST query-plane synthetic capacity test",
     started_at:new Date().toISOString(),
     database_id:dbId,
-    users:[20,50,100],
+    users:[5,10],
     workload_per_user: "one query per virtual user; balanced task_list/personal_metrics/team_metrics mix",
     queries_per_user: 1,
     conservative_rows_read_reservation_per_query: D1_QUERY_READ_RESERVATIONS,
@@ -403,13 +412,13 @@ async function seedAndMeasure() {
     synthetic_rows_requested:{users:users.length,tasks:tasks.length,task_events:events.length,task_updates:updates.length},
     seed_rows_written:seedWrites,row_counts:rowCounts,tiers:[],total_rows_read:observedRowsRead,total_rows_written:observedRowsWritten,errors:[],
     reserved_rows_read: 0,budget_checks:[],skipped_tiers:[],stop_reason:null,
-    daily_free_read_budget_guard:D1_READ_BUDGET_ROWS,
+    daily_free_read_budget_guard:D1_CAPACITY_TEST_READ_BUDGET_ROWS,
     account_daily_read_limit_rows:D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
-    daily_free_write_budget_guard:D1_WRITE_BUDGET_ROWS,
+    daily_free_write_budget_guard:D1_CAPACITY_TEST_WRITE_BUDGET_ROWS,
     evidence_scope:"直接调用 Cloudflare D1 REST SQL API；不是完整 Worker HTTP 端到端延迟测试，不替代生产 Worker/API 验收。",
   };
 
-  for (const concurrency of [20,50,100]) {
+  for (const concurrency of [5,10]) {
     const samples = Object.fromEntries(querySpecs.map((item) => [item.key,[]]));
     // 每位虚拟用户只发一条代表性 SQL；三类查询按用户索引轮换。
     // 每个档位启动前，用历史实测值加约 30% 余量预留，并与本进程累计实际 rows_read 比较。
@@ -484,7 +493,7 @@ async function seedAndMeasure() {
       rows_written_total:report.total_rows_written,errors:report.errors.length,
     }) + "\n");
     if (report.total_rows_read > report.daily_free_read_budget_guard) {
-      report.errors.push({message:"实测 rows_read 超过 4,200,000 行保护阈值；本档请求完成后才返回 meta，已停止后续并发档位"});
+      report.errors.push({message:"实测 rows_read 超过低并发容量测试 500,000 行预算；本档请求完成后才返回 meta，已停止后续并发档位"});
       report.stop_reason = "actual_rows_read_exceeded_guard";
       break;
     }
@@ -497,13 +506,13 @@ async function seedAndMeasure() {
   report.total_rows_read = observedRowsRead;
   report.total_rows_written = observedRowsWritten;
   report.completed_at = new Date().toISOString();
-  if (report.total_rows_read > report.daily_free_read_budget_guard) report.errors.push({message:"远程 D1 rows_read 已超过本轮 4,200,000 行预算"});
-  if (report.total_rows_written > report.daily_free_write_budget_guard) report.errors.push({message:"远程 D1 写入量超过本轮保护阈值 40,000 rows"});
+  if (report.total_rows_read > report.daily_free_read_budget_guard) report.errors.push({message:"远程 D1 rows_read 已超过本轮低并发测试 500,000 行预算"});
+  if (report.total_rows_written > report.daily_free_write_budget_guard) report.errors.push({message:"远程 D1 写入量超过低并发测试保护阈值 12,000 rows"});
   report.status = report.errors.length > 0
     ? "failed"
     : report.skipped_tiers.length > 0
       ? "partial_budget_guard"
-      : report.tiers.length === 3
+      : report.tiers.length === 2
         ? "complete"
         : "partial";
   report.remaining_rows_read_budget = Math.max(0, report.daily_free_read_budget_guard - report.total_rows_read);

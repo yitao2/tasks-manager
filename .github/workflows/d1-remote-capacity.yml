@@ -95,7 +95,7 @@ jobs:
           set -euo pipefail
           node scripts/d1-remote-capacity-benchmark.mjs provision
       - name: Apply migrations to ephemeral capacity database
-        if: steps.provision.outputs.capacity_created == 'true' || steps.provision.outputs.capacity_created == 'false'
+        if: steps.provision.outputs.capacity_created == 'true'
         working-directory: crates/task-worker
         env:
           DB_NAME: ${{ steps.provision.outputs.capacity_db_name }}
@@ -103,11 +103,11 @@ jobs:
           set -euo pipefail
           npx wrangler d1 migrations apply "$DB_NAME" --remote --config wrangler.capacity-benchmark.jsonc
       - name: Report production migration ledger status (read-only)
-        if: (steps.provision.outputs.capacity_created == 'true' || steps.provision.outputs.capacity_created == 'false') && steps.provision.outputs.production_ledger_verified != 'true'
+        if: steps.provision.outputs.capacity_created == 'true' && steps.provision.outputs.production_ledger_verified != 'true'
         run: |
           echo "::warning::Production D1 schema was not modified. Read-only migration ledger check did not match the current repository; see d1-provisioning-report.json. Capacity benchmark continues only on the isolated temporary D1."
       - name: Seed synthetic rows and measure 20/50/100 user D1 query load
-        if: steps.provision.outputs.capacity_created == 'true' || steps.provision.outputs.capacity_created == 'false'
+        if: steps.provision.outputs.capacity_created == 'true'
         working-directory: crates/task-worker
         env:
           CAPACITY_DB_ID: ${{ steps.provision.outputs.capacity_db_id }}

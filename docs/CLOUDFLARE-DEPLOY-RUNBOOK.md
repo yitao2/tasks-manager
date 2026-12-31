@@ -1,56 +1,55 @@
-# Cloudflare 免费资源首次部署准备
+# Cloudflare 免费资源上线 Runbook
 
-当前目标是将正式产品 Worker 部署到 Cloudflare Workers Free，并连接现有 D1 `teamwork-production`。当前没有部署产品 Worker，也没有公开访问入口。
+状态更新于 2026-12-31。正式 Worker 已部署，后续工作集中在首个管理员初始化、生产端到端验证和低负载 D1 容量复测。
 
-## 当前配置基线
+## 已部署基线
 
-- Worker 名称：`teamwork-task-manager`
-- 配置：`crates/task-worker/wrangler.jsonc`
-- D1：`teamwork-production`，数据库 UUID `73222b38-7445-4f24-bff1-be63128ec719`
-- Assets：由 `npm run build` 生成到 `.topcoat-cloudflare/dist/public`
-- `workers_dev=true`、`preview_urls=false`。首次部署使用 Cloudflare 分配的 workers.dev 地址作为公开入口，不创建 Preview URL、自定义域名或 route。
-- 2026-12-31 只读核对生产 migration ledger 为 30/30，pending/unknown 均为空。发布前仍需复核。
+- Worker：`teamwork-task-manager`
+- 入口：<https://teamwork-task-manager.960441337.workers.dev>
+- 发布 SHA：`2f986a9da189f512f6740c0b1f52f0bf36457bfa`
+- 发布工作流：[Run #52938250608](https://github.com/yitao2/tasks-manager/actions/runs/52938250608)，success。
+- Product Worker [Run #52936311650](https://github.com/yitao2/tasks-manager/actions/runs/52936311650) 和 Product Core [Run #52936228672](https://github.com/yitao2/tasks-manager/actions/runs/52936228672) 均对发布 SHA 成功。
+- D1 binding：`teamwork-production`，UUID `73222b38-7445-4f24-bff1-be63128ec719`。
+- `workers_dev=true`，`preview_urls=false`，没有 route、自定义域名或 DNS。
+- 本次发布未运行生产 D1 migration、恢复或合成数据写入。
+- Worker Secrets `AUTH_RATE_LIMIT_HMAC_KEY` 与 `AUTH_BOOTSTRAP_TOKEN` 已配置。管理员初始化成功后，必须删除 Worker 上的 `AUTH_BOOTSTRAP_TOKEN`。
 
-## 已完成准备
+## 已完成验证
 
-- 2026-12-31 在 `crates/task-worker` 执行锁定依赖安装及 `npm run build`，release Wasm 和 Topcoat Worker bundle 构建成功。
-- `npx --no-install wrangler deploy --dry-run` 成功，输出约 2,774 KiB（gzip 874 KiB），识别到 D1 `teamwork-production` 和 `ASSETS` bindings，并明确在 dry-run 阶段退出。该命令没有上传 Worker。
-- D1 预算/聚合测试 9/9、迁移台账测试 5/5 通过。
-- 只读执行 `npx --no-install wrangler whoami`，结果为 Wrangler 未认证。Dashboard 浏览器会话不代表 CLI 或 Actions 凭据已就绪。
-- 本地 D1 加密备份/恢复 round-trip 已通过。生产备份、远程恢复和回滚演练尚未完成。
+- `/health` 和 `/` 返回 HTTP 200。
+- 静态 CSS 资源返回 HTTP 200。
+- 匿名 `GET /api/auth/session` 返回 HTTP 401 `unauthenticated`，未暴露账号或 Session 数据。
+- 已观察到 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、COOP/CORP、Permissions Policy 和 `Cache-Control: no-store`。
+- 这些匿名探测没有验证登录会话、管理员初始化或业务 D1 查询。生产真实认证路径仍待管理员初始化后验收。
 
-## 手动发布工作流
+## 首个管理员初始化
 
-- `.github/workflows/deploy-production-worker.yml` 提供手动、提交级的首次生产 Worker 发布流程。只接受从 `main` dispatch 且输入 SHA 与当前 dispatch SHA 完全相同、并勾选单次部署确认的运行。
-- 工作流检查 Worker 名称、production D1 UUID，并要求 `workers_dev=true`、`preview_urls=false`，不接受 route 或 custom domain。部署 token 使用独立 Secret `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，不会复用 D1 token。
-- 发布前工作流要求 Product Worker 和 Product Core 在同一 SHA 均有成功 GitHub Actions 记录，并执行锁定依赖安装、npm audit、D1 预算和 migration-ledger 单测、正式 build 与 Wrangler dry-run。随后只运行 `wrangler deploy`，再写入 `AUTH_RATE_LIMIT_HMAC_KEY` 与 `AUTH_BOOTSTRAP_TOKEN` Worker Secrets。它不会运行远程 D1 migration 或生产 D1 数据写入。
-- 生产上传与启用 workers.dev 已由需求方对本轮完整上线流程一次性授权。触发仍限定在 main 的准确 SHA、同 SHA 产品 CI 成功和手动发布门禁。workers.dev 是公开入口，部署后需立即验证健康、静态资源、安全响应头、认证与 D1 连接。自定义域名、DNS、route 和 Preview URL 均不在授权范围内。
-- 当前发布候选必须是 `main` 上准确 SHA，且 Product Worker、Product Core 均需在该 SHA 成功。本轮完整授权覆盖满足这些发布门禁后的部署，无需再逐项确认。
-- GitHub 仓库尚未配置 `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，因此生产上传暂时受凭据阻塞。`AUTH_RATE_LIMIT_HMAC_KEY` 与 `AUTH_BOOTSTRAP_TOKEN` 已生成并配置为 GitHub Actions Secrets。生产上传和 workers.dev 入口已获一次性完整上线授权。
+1. 需求方先确定首个管理员的用户名、显示名和可选邮箱，以及一次性初始密码的安全交付方式。
+2. 打开 `/setup`，使用仅在需求方与管理员之间安全交付的初始化 Token 创建首个系统管理员。不得在聊天、提交、日志或工单中贴出 Token 或返回的初始密码。
+3. 管理员成功创建后，立即从 Cloudflare Worker 删除 `AUTH_BOOTSTRAP_TOKEN`。数据库出现任何用户后，bootstrap 入口永久关闭。
+4. 使用管理员账号验证登录、Session、管理员页面、代表性业务 API、D1 查询和审计记录。不要通过直连 SQL 或手工写生产 D1 完成初始化。
 
-## 上线前门禁
+## D1 免费额度策略
 
-1. 确认部署凭据。Cloudflare 当前文档说明，创建一个尚不存在的 Worker 需要 Workers 产品级 Admin；Worker 创建后，后续更新可使用针对该 Worker 的 Editor。将 Worker 绑定到现有 D1 本身不要求该 token 具有 D1 数据访问权限。此发布配置没有 route/custom domain，所以不需要 Workers Routes Write。建议首发用专用、限账户的 token 完成 Worker 创建，随后收敛为 Worker-scoped Editor token。部署凭据不能写入仓库、命令历史、日志或聊天，且与 D1 专用 token、应用 Secret 分开管理。Wrangler OAuth 当前不提供细粒度授权。
-2. 做只读预检。确认目标账户、Worker 名称和 D1 UUID，复核 D1 当日账户级读写额度、migration ledger、现有 Worker/route 与域名。额度预检失败或窗口不完整时不进行 D1 写操作。
-3. 完成恢复准备。建立 Age 加密备份，将密文与私钥分开保管，安排维护窗口。生产恢复/回滚演练需保留恢复点和成功证据。
-4. 配置生产 Worker Secret。发布工作流从 GitHub Actions Secrets 安全注入独立随机的 `AUTH_RATE_LIMIT_HMAC_KEY`（UTF-8 长度至少 32 字节）和仅用于首次管理员创建的 `AUTH_BOOTSTRAP_TOKEN`。首次管理员创建成功后删除 Worker 上的 bootstrap Secret。Token 的本机交付文件权限为 0600，路径为 `/home/xiaoyi/.config/tasks-manager/bootstrap-token.txt`。
-5. 核对认证门禁。当前实现按系统所有者决定使用带随机 salt 的 MD5，离线猜测风险已接受并需持续披露。不能仅凭本地构建成功推断生产认证可用。
-6. 部署准确 SHA。构建并核对发布 SHA、Worker/D1 配置及 Secret 名称，再执行本轮授权覆盖的准确 SHA 生产部署。入口仅使用 workers.dev，不添加 route 或自定义域名。
-7. 部署后验证。核对 `/health`、静态资源、安全响应头、认证与管理员初始化、D1 连接和审计。先限制访问面，确认生产可用后再由需求方执行 M5 22 项人工验收。
+代码按 D1 Workers Free 账户级每日 5,000,000 rows_read、100,000 rows_written 做保护。配额会被该账户内所有 D1 活动共享。生产库只允许按已授权流程执行只读检查、加密导出；当前没有生产迁移或写入授权。
 
-## 当前明确阻塞
+此前完成的 D1 生产备份 Run [#52936233304](https://github.com/yitao2/tasks-manager/actions/runs/52936233304) 在导出前通过只读额度预检，随后加密备份成功并通过本地解密与隔离恢复演练。备份前账户观测为 899,437 reads / 40,904 writes。预检当时预留 2.5M reads 和 500k 未观测 reads，投影 3,899,437 reads，余量 1,100,563；写入预留 10k，投影 50,904 writes，余量 49,096。这是备份前数据，不能当作导出后的精确累计值。
 
-- GitHub 仓库当前未配置 `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`。需要用户创建账户范围的 Workers Admin Token 并添加到该 GitHub Secret 后才能继续上传。D1 预检/备份/隔离演练继续使用已配置的独立 `CLOUDFLARE_D1_API_TOKEN`。
-- 公开入口策略已确定为 workers.dev；Preview URL、自定义域名、DNS 和 route 保持关闭。
-- 生产备份外部保管、恢复/回滚演练、生产 Secret、首次管理员初始化和部署后验证均未完成。
-- 2026-12-31 D1 账户观测值为 899,437 reads / 40,904 writes。写入余量不满足容量复测门槛，本日不做容量写入测试。2027-01-01 UTC 重置后先重跑只读额度预检。
-- 本轮授权允许 Worker 上传、配置所需 Worker Secrets、加密导出生产 D1、隔离临时库恢复演练及启用 workers.dev。它不允许生产 D1 migration、生产恢复、生产合成数据写入、自定义域名/DNS/route 或 Preview URL。
+低负载远端容量复测安排于 **2027-01-01 00:15 UTC**，先读 Cloudflare Insights 当日账户用量，覆盖 UTC 00:00 到执行前 5 分钟。API 异常、窗口不完整、指标非法或预算不满足均 fail closed。账户观测用量门槛为 reads 不高于 250k、writes 不高于 5k。
 
-权限依据可查 Cloudflare 官方 [Workers roles and permissions](https://developers.cloudflare.com/workers/authorization/workers/) 与 [Workers authorization](https://developers.cloudflare.com/workers/authorization/)。
+通过预检后，测试只操作由本轮 workflow 标识的隔离 D1，不访问生产业务数据。测试负载已下调为 100 个合成任务、5 与 10 并发两档，最多 500k rows_read 和 12k rows_written。账户级估算还为 500k 未观测 reads、250k provision/migration reads、10k 未观测 writes、5k provision/migration writes留出空间。生产 migration ledger 只读核对。没有足够额度时应跳过远端压测，保留额度给正常业务并依赖 Product Worker 的本地/CI 业务逻辑测试。
 
-## 安全边界
+Cloudflare Analytics 约 5 分钟延迟与外部并发活动仍是额度估算边界，预留值降低风险但不构成绝对保证。脚本遇到同名隔离容量库会 fail closed，拒绝复用。检查容量 workflow 的真实终态、artifact 和临时库 cleanup 状态。
 
-- 不将测试数据库、POC Worker 或合成数据导入生产库。
-- 不通过临时 Preview URL 验证生产资源。
-- 不在无备份/恢复证据、无额度预检或无明确访问策略时执行生产 D1 migration 或开放公网入口。
-- M5 22 项需求方人工验收安排在上线后，未执行项保持未执行状态。
+## 尚未完成
+
+- 首个管理员创建及成功后的 bootstrap Secret 删除。
+- 管理员登录后真实 Session、业务 API、D1 查询、权限和审计端到端 smoke。
+- 2027-01-01 UTC 额度预检和低负载隔离容量复测。100 用户档已从计划中移除，旧有压测结果不代表当前低负载复测完成。
+- 需求方上线后执行 M5 22 项人工验收。未执行项保持未执行，不宣称通过。
+
+## 发布和提交约定
+
+发布 workflow `.github/workflows/deploy-production-worker.yml` 要求从 `main` dispatch，`target_sha` 与本次 workflow SHA 完全一致，且 Product Worker 和 Product Core 都在该 SHA 成功。首次部署已使用该流程；日后代码发布仍需重新满足门禁。
+
+Git commit message 遵循 README 的格式 `<type>: <中文说明>`。已部署提交 `2f986a9` 的提交说明不合约定，后续提交会遵循仓库要求，不重写已部署提交。
