@@ -37,16 +37,8 @@ if ! grep -Fq '#[cfg(feature = "poc-kdf-tests")]' "$worker_dir/src/app.rs"; then
   echo "The KDF candidate HTTP test module must be compile-time gated." >&2
   exit 1
 fi
-if ! grep -Fq 'WorkerPbkdf2Candidate' "$worker_dir/src/kdf_test_api.rs"; then
-  echo "The isolated KDF test route must call the production candidate adapter." >&2
-  exit 1
-fi
-if ! grep -Fq 'closure::Closure' "$worker_dir/src/kdf_test_api.rs"; then
-  echo "KDF failure-injection mocks must use compile-time wasm-bindgen Closures." >&2
-  exit 1
-fi
-if grep -Eq 'Function::new(_no_args|_with_args)?\\(' "$worker_dir/src/kdf_test_api.rs"; then
-  echo "KDF failure-injection mocks must not use dynamic JavaScript Function constructors in Workers." >&2
+if ! grep -Fq 'WorkerKdfGate' "$worker_dir/src/kdf_test_api.rs"; then
+  echo "The isolated KDF test route must call the production MD5 adapter." >&2
   exit 1
 fi
 
@@ -99,18 +91,15 @@ const baseUrl = process.argv[2];
     "versioned_hash_format",
     "correct_password_verified",
     "incorrect_password_rejected",
-    "unknown_account_dummy_verification",
+    "unknown_account_rejected",
     "corrupt_hash_rejected",
     "initial_credential_round_trip",
-    "csprng_failure_unavailable",
-    "import_key_failure_unavailable",
-    "derive_bits_failure_unavailable",
   ];
   assert.equal(body.ok, true, "all KDF candidate checks must pass");
   for (const field of expected) assert.equal(body[field], true, field + " must pass");
   assert.deepEqual(Object.keys(body).sort(), ["ok", ...expected].sort(),
     "KDF smoke response must contain only non-secret boolean checks");
-  process.stdout.write("Production PBKDF2 candidate Worker Runtime round-trip smoke passed.\n");
+  process.stdout.write("Production salted-MD5 Worker Runtime round-trip smoke passed.\n");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

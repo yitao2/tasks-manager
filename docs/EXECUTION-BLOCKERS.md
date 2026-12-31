@@ -1,3 +1,27 @@
+## 2026-12-31 上线门禁当前校准
+
+目标为 Cloudflare 免费资源上线。项目方上线前必须关闭安全、数据和部署门禁；M5 22 项人工旅程已移到生产上线后的需求方验收阶段，不再阻塞项目方交付。
+
+| 项目 | 当前状态 | 下一步 |
+|---|---|---|
+| 生产认证/KDF | **阻塞**。用户提出使用 MD5，不能作为生产密码 KDF 接受。生产 `WorkerKdfGate` 仍 fail-closed。 | 选择具备适当密码哈希强度的认证方案，完成安全评审与托管环境验证。 |
+| KDF Preview | **清理完成，性能证据仍不足**。Cleanup [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 对 Run `52781516662` / Attempt `1` 删除精确 Preview/Worker，404 验证成功。 | 该历史资源清理关闭。任何新 Preview 测量需独立授权和专用凭据，不把旧测量计为生产认证通过。 |
+| D1 容量与 Schema ledger | **Schema ledger 已核对，额度安全性需补证据**。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) 确认生产 ledger 30/30 一致。容量 Harness 读取 884,600 rows、写入 79,820 rows，100 并发因读取预算跳过，临时库已删除。预检只核对读取量，未核对全账户写入用量。 | 暂停远程 D1 操作。先核实 2026-12-31 Cloudflare 账户 rows_read/rows_written 实际用量，再修复预检和缩减测试写入预算。生产 ledger 无需补迁移。 |
+| 生产备份/恢复 | **未完成**。本地 Age + Wrangler D1 恢复证据不能代表生产灾备。 | 准备生产可用的备份、异地保管、恢复和回滚证据，再按授权执行。 |
+| 正式部署与入口 | **未部署**。 | 核实 Secrets、DB binding/schema、管理员初始化、部署/回滚步骤、HTTPS 访问边界和部署后 smoke，再按单次授权部署。 |
+| M5 需求方验收 | **上线后进行**。22 项隔离人工旅程不再是项目方上线前置门禁。 | 上线后由需求方试用并反馈；未执行项继续标为未执行。 |
+
+本节覆盖下方同主题的旧时间表、待执行队列和 M5 前置验收描述。所有远程资源操作继续按准确目标和单次授权执行。
+
+## 2026-12-31 本轮 D1 复测和 Preview 清理终态
+
+- [D1 Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) success。账户级读取预检返回空数据库列表、0 rows_read，读取预算投影 3,250,000，读取余量 1,750,000。该工作流没有账户级 rows_written 预检。
+- 生产 `teamwork-production` 只读核对通过，仓库与生产均为 30 项 migration，pending/unknown 均为空。容量只在 Run/Attempt 临时 D1 上测量并清理。
+- 20/50 并发档读取 884,600 rows，均 0 errors，Harness 报告写入 79,820 rows。100 并发档按读取预算保护跳过，若执行会增加保守预留 3,152,000 rows，使本轮投影读量达到 4,036,600 rows。Artifact `18298624188` 记录最终报告，剩余读取预算 1,615,400 rows。
+- 预检返回空 `databases` 样本，不能单独视为账户级读取用量已完整呈现。该工作流没有查询账户 rows_written。由于 D1 Free 写入上限为 100,000 rows/day，79,820 rows 的 Harness 写入和未计入的 migration/provision 写入可能接近账户限额。后续远程操作暂停，先核实 Cloudflare usage 面板/API 的当日读写累计，并修正预检及测试写入预算。
+- KDF Preview Cleanup [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) success。指定 Preview 与 Worker 删除完成，Worker API 查询 404，清理项关闭。
+- 用户提出将密码 KDF 改为 MD5。由于其不适合作为生产密码 KDF，未改认证代码，`WorkerKdfGate` 继续 fail-closed。认证生产路线仍是上线阻塞。
+
 ## 2026-12-30 D1 Free 额度保护加固（当前有效）
 
 - Workers Free D1 读取额度是**账户级 5,000,000 rows/day**，并非单个数据库独享；达到上限后账户 D1 查询会失败至次日 UTC 00:00。

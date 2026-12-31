@@ -10,7 +10,7 @@
 
 - Product Worker #870 与 Auth Benchmark POC #315 已成功，但均为本地/隔离自动化证据。
 - PBKDF2 Preview Benchmark #8 在缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` 时于 Preview 创建前终止；没有真实 CPU/内存样本，WorkerKdfGate 继续 fail closed。
-- 项目方 M5 22 项隔离人工旅程已按用户决定移出交付门禁，转需求方试用检查；真实数据和生产灾备仍按其独立授权/合规要求处理。
+- 项目方 M5 22 项隔离人工旅程已移出交付门禁，转生产上线后的需求方试用检查；真实数据和生产灾备仍按其独立授权/合规要求处理。
 - **当前不得启动真实员工试用。** 只有认证安全门禁、生产数据/容量、灾备、部署与访问入口均完成并获得单独批准后，才进入员工试用阶段。
 
 ---
@@ -21,7 +21,7 @@
 
 Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cookie 与并发改密 D1 Batch、PBKDF2 candidate Worker Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。并发改密实际验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
 
-上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。22 项本地/隔离人工 M5 仍待操作者逐项执行；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要独立授权。
+上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。M5 22 项人工检查安排在生产上线后由需求方试用；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要适用的安全门禁与授权。
 >
  > 版本：0.1.0
 > 日期：2026-12-30

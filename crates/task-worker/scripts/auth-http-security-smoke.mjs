@@ -94,13 +94,13 @@ async function checkLoginSourceBucket(username, forwardedFor) {
   } catch (error) {
     throw new Error(`登录限流 smoke 必须返回 JSON，HTTP ${response.status}`, { cause: error });
   }
-  assert.equal(response.status, 503,
-    "WorkerKdfGate 必须保持 fail closed，不能在本地测试中接受凭据");
+  assert.equal(response.status, 401,
+    "错误/未知账号密码必须统一拒绝且不得签发 Session");
   assert.equal(body.ok, false);
-  assert.equal(body.error, "password_kdf_unavailable");
+  assert.equal(body.error, "invalid_credentials");
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("set-cookie"), null,
-    "KDF 不可用时不得签发 Session Cookie");
+    "无效凭据不得签发 Session Cookie");
   assert.ok(!raw.includes(syntheticPassword),
     "登录错误响应不得回显用户密码");
   assert.ok(!raw.includes(secrets.bootstrap));
@@ -263,10 +263,18 @@ async function checkOriginlessAccountCreate(label, sessionToken, expectedStatus,
     throw new Error(`${label} 必须返回 JSON，HTTP ${response.status}`, { cause: error });
   }
   assert.equal(response.status, expectedStatus, label + " HTTP 状态不符合预期");
-  assert.equal(body.ok, false, label + " 不得创建账号");
-  assert.equal(body.error, expectedError, label + " 错误码不符合预期");
-  assert.equal(body.user_id, null, label + " 不得返回账号 ID");
-  assert.equal(body.initial_password, null, label + " 不得签发初始密码");
+  if (expectedStatus === 201) {
+    assert.equal(body.ok, true, label + " 应成功创建账号");
+    assert.equal(body.error, null, label + " 不得返回错误");
+    assert.equal(body.username, originlessAccountCreatePayload.username);
+    assert.ok(Number.isSafeInteger(body.user_id) && body.user_id > 0);
+    assert.match(body.initial_password, /^[0-9a-f]{48}$/);
+  } else {
+    assert.equal(body.ok, false, label + " 不得创建账号");
+    assert.equal(body.error, expectedError, label + " 错误码不符合预期");
+    assert.equal(body.user_id, null, label + " 不得返回账号 ID");
+    assert.equal(body.initial_password, null, label + " 不得签发初始密码");
+  }
   assert.equal(response.headers.get("cache-control"), "no-store",
     label + " 必须返回 no-store");
   assert.equal(response.headers.get("set-cookie"), null,
@@ -281,7 +289,7 @@ async function checkOriginlessAccountCreate(label, sessionToken, expectedStatus,
 
 await checkOriginlessAccountCreate("无 Origin/Fetch Metadata 且匿名", null, 401, "unauthenticated");
 await checkOriginlessAccountCreate("无 Origin/Fetch Metadata 且普通成员", memberSessionToken, 403, "permission_denied");
-await checkOriginlessAccountCreate("无 Origin/Fetch Metadata 且系统管理员", adminSessionToken, 503, "password_kdf_unavailable");
+await checkOriginlessAccountCreate("无 Origin/Fetch Metadata 且系统管理员", adminSessionToken, 201, null);
 
 function fixedSizeJson(payload, targetBytes) {
   const json = JSON.stringify(payload);

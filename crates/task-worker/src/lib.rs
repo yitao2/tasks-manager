@@ -1,6 +1,6 @@
 //! TeamWork 正式 Cloudflare Worker 运行时入口。
 
-/// KDF 发布门禁未通过时 fail-closed 的认证适配器。
+/// 经系统所有者明确决定启用的 MD5 密码校验适配器。
 mod auth_kdf_gate;
 /// 固定参数 Web Crypto PBKDF2 候选实现；未通过资源验收前不得注入生产路由。
 #[allow(dead_code)]

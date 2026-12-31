@@ -7,7 +7,10 @@ import {
   assessAccountReadBudget, assessReadBudget, buildBalancedTierPlan, calculateTierReadReservation,
   D1_ACCOUNT_DAILY_READ_LIMIT_ROWS, D1_PREFLIGHT_MAX_OBSERVED_ROWS,
   D1_PROVISIONING_READ_RESERVE_ROWS, D1_READ_BUDGET_ROWS,
+  D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS, D1_PREFLIGHT_MAX_OBSERVED_WRITE_ROWS,
+  D1_PROVISIONING_WRITE_RESERVE_ROWS, D1_UNOBSERVED_WRITE_RESERVE_ROWS, D1_WRITE_BUDGET_ROWS,
   D1_QUERY_READ_RESERVATIONS, D1_UNOBSERVED_READ_RESERVE_ROWS,
+  assessAccountWriteBudget,
 } from "./d1-capacity-budget.mjs";
 
 const API = "https://api.cloudflare.com/client/v4";
@@ -64,6 +67,9 @@ async function quotaPreflight() {
       : "HTTP " + response.status;
     throw new Error("D1 账户级日用量预检失败；fail closed：" + detail);
   }
+  if (body.result.length === 0) {
+    throw new Error("D1 Insights 返回空账户用量样本；无法核验读写日额度，fail closed");
+  }
   const window = body.result_info?.query_window;
   if (!window || Date.parse(window.from) !== reset.getTime() ||
       !Number.isFinite(Date.parse(window.to)) ||
@@ -71,37 +77,52 @@ async function quotaPreflight() {
     throw new Error("D1 Insights 返回的 UTC 用量窗口不完整或不匹配；禁止启动远程测试");
   }
   let observedRowsRead = 0;
+  let observedRowsWritten = 0;
   for (const item of body.result) {
     const rows = Number(item.rows_read ?? 0);
+    const writes = Number(item.rows_written ?? Number.NaN);
     if (!Number.isSafeInteger(rows) || rows < 0) throw new Error("D1 Insights 返回无效 rows_read；禁止启动远程测试");
+    if (!Number.isSafeInteger(writes) || writes < 0) throw new Error("D1 Insights 未提供有效 rows_written；禁止启动远程测试");
     observedRowsRead += rows;
+    observedRowsWritten += writes;
     if (!Number.isSafeInteger(observedRowsRead)) throw new Error("账户级 rows_read 汇总溢出");
+    if (!Number.isSafeInteger(observedRowsWritten)) throw new Error("账户级 rows_written 汇总溢出");
   }
   const assessment = assessAccountReadBudget({ observedRowsRead });
+  const writeAssessment = assessAccountWriteBudget({ observedRowsWritten });
   const report = {
     checked_at: now.toISOString(),
     quota_window_utc: { from: window.from, to: window.to },
     account_database_count_with_usage: body.result.length,
     account_rows_read_observed: observedRowsRead,
+    account_rows_written_observed: observedRowsWritten,
     account_daily_read_limit_rows: D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
+    account_daily_write_limit_rows: D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS,
     max_observed_rows_before_test: D1_PREFLIGHT_MAX_OBSERVED_ROWS,
+    max_observed_rows_written_before_test: D1_PREFLIGHT_MAX_OBSERVED_WRITE_ROWS,
     test_rows_read_hard_budget: D1_READ_BUDGET_ROWS,
+    test_rows_written_hard_budget: D1_WRITE_BUDGET_ROWS,
     unobserved_analytics_lag_and_concurrent_activity_reserve_rows: D1_UNOBSERVED_READ_RESERVE_ROWS,
     provisioning_and_migration_reserve_rows: D1_PROVISIONING_READ_RESERVE_ROWS,
+    unobserved_write_activity_reserve_rows: D1_UNOBSERVED_WRITE_RESERVE_ROWS,
+    provisioning_and_migration_write_reserve_rows: D1_PROVISIONING_WRITE_RESERVE_ROWS,
     projected_rows_read_upper_budget: assessment.projectedRowsRead,
     remaining_rows_read_margin: assessment.remainingRowsRead,
-    allowed: assessment.allowed,
+    projected_rows_written_upper_budget: writeAssessment.projectedRowsWritten,
+    remaining_rows_written_margin: writeAssessment.remainingRowsWritten,
+    allowed: assessment.allowed && writeAssessment.allowed,
     databases: body.result.map((item) => ({
       database_name: item.database_name ?? null,
       database_id_suffix: typeof item.database_id === "string" ? item.database_id.slice(-6) : null,
-      rows_read: Number(item.rows_read ?? 0),
+      rows_read: Number(item.rows_read),
+      rows_written: Number(item.rows_written),
     })),
-    policy: "账户级预检失败/数据缺失/窗口不匹配/已观测读取超过阈值时 fail closed；本轮测试预算 2.5M，另预留遥测延迟及其他活动 0.5M、provision/migration 0.25M。",
+    policy: "账户级预检失败/用量样本为空/读写指标缺失/窗口不匹配/已观测读写超过阈值时 fail closed；读取测试预算 2.5M，写入测试预算 40k，读写分别预留其他活动和遥测延迟。",
   };
   mkdirSync(tempDir, { recursive: true });
   writeFileSync(join(tempDir, "d1-quota-preflight-report.json"), JSON.stringify(report, null, 2) + "\n");
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
-  if (!assessment.allowed) throw new Error("D1 账户级读取额度预检未通过；本轮不创建临时数据库、不执行容量测试");
+  if (!assessment.allowed || !writeAssessment.allowed) throw new Error("D1 账户级读写额度预检未通过；本轮不创建临时数据库、不执行容量测试");
 }
 
 async function listDbs() {
@@ -306,7 +327,7 @@ async function seedAndMeasure() {
   const tasks = [];
   const events = [];
   const updates = [];
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 400; i++) {
     const id = 10000 + i;
     const blocked = i % 10 === 0;
     const done = i % 10 === 1;
@@ -316,7 +337,7 @@ async function seedAndMeasure() {
     const updated = created + 20000;
     tasks.push([id,"CAP-" + id,"合成容量任务 " + id,10,i % 2 === 0 ? 100 : null,2,3,
       "manager_assigned",status,"normal",progress,30,0,1,created,updated,day,day,done ? updated : null]);
-    for (let e = 0; e < 5; e++) {
+    for (let e = 0; e < 3; e++) {
       let type = "task.progress_updated";
       if (e === 0) type = "task.created";
       else if (blocked && e === 1) type = "task.blocked";
@@ -324,7 +345,7 @@ async function seedAndMeasure() {
       events.push([id,e % 2 === 0 ? 2 : 3,type,type === "task.progress_updated" ? "progress" : null,
         null,type === "task.progress_updated" ? String(20 + e * 5) : null,null,created + e * 1000]);
     }
-    for (let u = 0; u < 2; u++) {
+    for (let u = 0; u < 1; u++) {
       const before = 20 + u * 10;
       updates.push([id,3,before,before+10,"合成进展 " + (u+1),
         blocked ? "等待合成依赖" : null,blocked ? "继续跟进" : null,created + u * 2000]);
@@ -337,6 +358,9 @@ async function seedAndMeasure() {
     ["task_id","actor_id","event_type","field_name","old_value","new_value","reason","created_at"],events,80);
   seedWrites += await insertRows(dbId,"task_updates",
     ["task_id","author_id","progress_before","progress_after","content","blocker","next_step","created_at"],updates,80);
+  if (observedRowsWritten > D1_WRITE_BUDGET_ROWS) {
+    throw new Error("合成数据写入已超过本轮 D1 Free rows_written 预算；停止查询并清理临时库");
+  }
 
   const rowCounts = {};
   for (const table of ["users","teams","team_members","projects","project_members","user_roles","tasks","task_events","task_updates","task_blocked_intervals"]) {
@@ -365,7 +389,7 @@ async function seedAndMeasure() {
     reserved_rows_read: 0,budget_checks:[],skipped_tiers:[],stop_reason:null,
     daily_free_read_budget_guard:D1_READ_BUDGET_ROWS,
     account_daily_read_limit_rows:D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
-    daily_free_write_budget_guard:80000,
+    daily_free_write_budget_guard:D1_WRITE_BUDGET_ROWS,
     evidence_scope:"直接调用 Cloudflare D1 REST SQL API；不是完整 Worker HTTP 端到端延迟测试，不替代生产 Worker/API 验收。",
   };
 
@@ -458,7 +482,7 @@ async function seedAndMeasure() {
   report.total_rows_written = observedRowsWritten;
   report.completed_at = new Date().toISOString();
   if (report.total_rows_read > report.daily_free_read_budget_guard) report.errors.push({message:"远程 D1 rows_read 已超过本轮 4,200,000 行预算"});
-  if (report.total_rows_written > report.daily_free_write_budget_guard) report.errors.push({message:"远程 D1 写入量超过本轮保护阈值 80,000 rows"});
+  if (report.total_rows_written > report.daily_free_write_budget_guard) report.errors.push({message:"远程 D1 写入量超过本轮保护阈值 40,000 rows"});
   report.status = report.errors.length > 0
     ? "failed"
     : report.skipped_tiers.length > 0

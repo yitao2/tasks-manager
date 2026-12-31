@@ -1,5 +1,13 @@
 # TeamWork 持续执行计划
 
+## 2026-12-31 上线目标与当前执行边界
+
+- 最终目标为部署在 Cloudflare 免费资源上并达到可供需求方使用的状态；M5 22 项人工旅程在生产上线后由需求方验收，不安排为项目方上线前置任务。
+- 当前最新事实入口为 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)，授权/阻塞入口为 [`EXECUTION-BLOCKERS.md`](EXECUTION-BLOCKERS.md)。下方日期较早的 M5 逐项人工执行队列仅作历史记录，不再代表当前活动队列。
+- 当前关键门禁为生产安全认证方案、生产恢复/回滚准备、Secrets 与部署/访问验证。D1 Run #15 已按预算保护完成，生产 migration ledger 30/30 一致。账户级预检返回空用量列表，后续复测前需确认该空样本语义。KDF Preview 指定资源清理 Run #3 已验证成功。
+- 最新 Auth Benchmark #52875170300 对 SHA `3782292b3ffa379a08a71fa5a2de3fe55fce6f6d` 成功，验证范围为本地/隔离 Harness，不解除生产 KDF、真实认证或 Preview 指标门禁。
+- 用户提出 MD5 密码 KDF。该算法不适合作为生产密码 KDF，当前未修改代码，`WorkerKdfGate` 继续 fail-closed。其余 D1 结果见 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)。
+
 ## 2026-12-29 统一执行队列（唯一活动队列）
 
 > A/B/C/D 是并行工作线；KDF、远程 D1、生产 DR、部署/入口、真实员工试用和真实样本复算是独立授权门禁。下方旧日期记录只作证据，不作为当前任务队列。

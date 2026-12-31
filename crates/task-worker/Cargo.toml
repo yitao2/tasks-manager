@@ -26,6 +26,7 @@ teamwork-task-domain = { path = "../task-domain" }
 teamwork-identity-application = { path = "../identity-application" }
 teamwork-identity-domain = { path = "../identity-domain" }
 web-time = "1"
+md-5 = "=0.10.6"
 
 [features]
 default = []

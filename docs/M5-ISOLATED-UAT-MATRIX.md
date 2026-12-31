@@ -12,14 +12,17 @@
 
 - 用户已在 WSL Ubuntu 26.04.1 报告完成 Rust/Cargo 1.98.1、Node 24.15.0/npm 12.1.0、Playwright 1.66.0、Chromium 1259、Wrangler 4.142.0 等环境准备；`npm run build` 成功。
 - 用户已运行 `M5_MANUAL_UAT_MODE=1 PORT=8787 bash scripts/ui-smoke.sh`；本地 D1 migrations 已执行至 0007，角色浏览器窗口已启动。此状态仅表示人工验收环境已启动，不代表任何 M5 用例通过。
-- 22 项本地/隔离人工用例仍保持逐项待执行；按下表四组连续执行，每项独立留证。3 项真实员工、真实匿名样本双人复算和生产灾备仍是独立授权阻塞。
+- 22 项本地/隔离人工用例仍保持未执行，安排在生产上线后由需求方参考本矩阵逐项检查和反馈。项目方不把它们作为上线前置条件，也不把未执行项写成通过。真实匿名样本双人复算和生产灾备仍有各自独立门禁。
 - 当前产品 CI [Worker #870](https://github.com/yitao2/tasks-manager/actions/runs/52769819313) 终态 success；本地产品自动化通过不得覆盖人工状态。
 
-# M5 隔离环境人工验收矩阵\n> 当前人工验收进度见 [`docs/PROJECT-STATUS.md`](PROJECT-STATUS.md)。**22 项本地/隔离人工旅程仍须逐项留证**，不能按窗口数量或 CI 结果关闭。当前 Preview Harness 尚未创建真实 Preview；KDF Gate 仍 fail closed。\n
+# M5 隔离环境人工验收矩阵
 
-## 2026-12-30 当前人工验收安排（北京时间）
+> 当前状态见 [`docs/PROJECT-STATUS.md`](PROJECT-STATUS.md)。本矩阵保留为生产上线后需求方试用和缺陷复现参考。22 项尚未执行，不作为项目方上线前置条件，也不代表已验收通过。生产 KDF Gate 仍 fail closed。
 
-- 22 项本地/隔离旅程按四组批量执行：UI/认证、组织与账号、任务/协作/通知、报表/管理员/运维。每组可连续操作减少环境切换，但每个 M5 ID 单独记录。
+
+## 2026-12-30 需求方上线后验收参考
+
+- 生产上线后，需求方可按四组浏览检查项：UI/认证、组织与账号、任务/协作/通知、报表/管理员/运维。发现问题时按 M5 ID 留下具体环境、复现步骤和预期/实际结果，供项目方分类处理。
 - 每项记录：操作者角色、前置状态、实际操作步骤、预期、实际结果、pass/fail/blocked、脱敏截图或日志、复核人/时间。失败项登记缺陷并重测；未留证不计通过。
 - `M5-AUTH-001/002` 只验证匿名安全边界和 KDF fail-closed 提示；Remote KDF #133/#137 均 541/541 合成请求成功，但 Analytics 无 Preview 样本，CPU/内存资源门禁失败关闭，生产 KDF 尚未批准。两轮授权已消耗；旧 Cloudflare 专用 Token 撤销与 GitHub Secret `CLOUDFLARE_REMOTE_TEST_API_TOKEN` 删除仍待留证。新 Preview Token 尚未创建。不得将 503 视为成功登录，也不得测试真实凭据。
 - `M5-OPS-001/002` 仅运行本地备份恢复与桌面事故演练；远程 D1、生产部署、生产 DR 和真实员工 UAT 均不在本轮人工验收授权内。

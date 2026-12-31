@@ -3,7 +3,7 @@
 - 最新 Product Worker #870 [Run 52769819313](https://github.com/yitao2/tasks-manager/actions/runs/52769819313) 56 个实际步骤成功、0 失败；Auth Benchmark POC #315 [Run 52772905807](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) 成功。它们只代表本地/隔离自动化证据。
 - 真实 Preview Benchmark #8 [Run 52774547485](https://github.com/yitao2/tasks-manager/actions/runs/52774547485) 因缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` 在 Preview 创建前失败，未产生真实 KDF 请求或 Analytics 样本。
 - D1 Run #9/#10 的 Job 按 workflow 安全条件 skipped，不是容量脚本失败；下一次定时复测为 2026-12-31 08:05（北京时间），读取保护阈值 4.2M rows。
-- M5 的 22 项本地/隔离人工旅程尚未逐项关闭；生产部署、访问入口、灾备和真实员工试用均未获授权。本文仍是验收草稿，不是生产 Runbook。
+- M5 的 22 项需求方试用检查安排在生产上线后；生产部署、访问入口、灾备和真实员工试用仍未完成相应门禁。本文仍是验收草稿，不是生产 Runbook。
 
 ---
 
@@ -13,7 +13,7 @@
 
 Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cookie 与并发改密 D1 Batch、PBKDF2 candidate Worker Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。并发改密实际验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
 
-上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。22 项本地/隔离人工 M5 仍待操作者逐项执行；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要独立授权。
+上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。M5 人工检查安排在生产上线后由需求方试用；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要适用的安全门禁与授权。
 >
 > 状态：内部验收草稿，**未经过生产部署或真实员工事故演练**。
 > 适用对象：系统管理员、值班支持和受授权运维人员。

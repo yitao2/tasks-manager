@@ -52,7 +52,7 @@ if (adminBootstrapForm) {
           bootstrap_unauthorized: "初始化令牌不正确。",
           bootstrap_secret_unavailable: "Worker 未配置有效的 AUTH_BOOTSTRAP_TOKEN Secret。",
           already_initialized: "系统已经创建过账号，初始化入口已永久关闭。",
-          password_kdf_unavailable: "生产密码 KDF 尚未通过 Workers Free 资源验收，当前不能签发初始凭据。",
+          password_kdf_unavailable: "密码凭据服务暂时不可用，请稍后重试。",
           bootstrap_storage_unavailable: "初始化数据库暂时不可用，请检查服务端状态。",
         };
         const error = new Error(messages[result.error] || result.error || ("初始化失败（HTTP " + response.status + "）"));
@@ -125,7 +125,7 @@ if (loginForm) {
         const messages = {
           invalid_credentials: "账号或密码错误。",
           login_rate_limited: "登录尝试过于频繁，请稍后再试。",
-          password_kdf_unavailable: "生产密码 KDF 尚未完成 Workers Free 资源验收，登录入口保持关闭。",
+          password_kdf_unavailable: "密码验证服务暂时不可用，请稍后重试。",
           authentication_unavailable: "认证服务暂时不可用，请稍后重试。",
         };
         const error = new Error(messages[result.error] || result.error || ("登录失败（HTTP " + response.status + "）"));
@@ -3297,7 +3297,7 @@ if (adminManagement) {
     catch { throw new Error("请求失败（HTTP " + response.status + "）"); }
     if (!response.ok || !result.ok) {
       const messages = {
-        password_kdf_unavailable: "生产密码 KDF 尚未完成 Workers Free 资源验收，账号凭据操作保持关闭。",
+        password_kdf_unavailable: "密码凭据服务暂时不可用，请稍后重试。",
         permission_denied: "当前账号没有执行此操作的权限。",
         account_conflict: "用户名或邮箱已被使用，或账号正在被并发创建。",
         user_not_found: "目标账号不存在。",

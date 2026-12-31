@@ -1,13 +1,36 @@
-## 2026-12-30 D1 Free 额度保护加固（当前有效，覆盖下方旧 4.2M/08:05 快照）
+## 2026-12-31 当前上线状态（覆盖下方历史快照）
+
+**目标是部署到 Cloudflare 免费资源上并达到可供需求方使用的状态。** M5 的 22 项人工旅程安排在生产上线后，由需求方验收和反馈，不作为项目方上线前置条件；自动化、安全和生产运维门禁仍须通过。
+
+- 当前基线 SHA 为 `2ec604398419fb6b5b08897608b42150c222a65d`，工作区包含先前文档与 D1 脚本修改，以及本轮 MD5 认证适配器修改，尚未提交。本地 Worker 单测 47/47 通过，Wasm 与真实 Cloudflare Runtime 验证仍待执行。
+- **认证实现已按系统所有者决定切换为带随机 16-byte salt 的 MD5。** 采用版本化哈希编码与固定长度常量时间比较；MD5 易受离线密码猜测攻击，系统所有者已明确接受该风险。当前需验证 Wasm 构建、真实 Worker 随机数/认证链路和异常路径，再更新发布门禁状态。
+- **MD5 专项验证已有本地证据，综合认证回归尚未收敛。** Worker 原生 47/47 单测、release Wasm build、isolated Wrangler Runtime smoke（salt、哈希验证、错误密码、未知账号、初始凭据往返）通过；认证 HTTP smoke 验证了未知凭据 401、账号创建与初始登录。完整 `ui-smoke.sh` 仍含“所有密码操作必须 503”的旧假设，且 pending 账号 fixture 存放旧的非 MD5 占位哈希；本轮未完成该脚本迁移，综合回归为上线阻塞，不能把 MD5 专项通过视为完整认证验收。
+- **npm 依赖审计仍有 4 项 high。** 本地 `npm audit` 指向 `@topcoat-cloudflare/adapter`、Wrangler/Miniflare 依赖链和 `ws`。本轮未调整依赖版本；需在发布前由依赖升级或明确例外关闭。
+- **D1 当日账户用量已在 Cloudflare Dashboard 只读核验。** 2026-12-31 页面显示账户总读取 899.44k / 5M、总写入 40.9k / 100k rows/day。此前 [Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) Harness 记录 79,820 rows_written，但该值与当前 dashboard 总量不同，可能统计口径或时间窗口不同。账户写入余量约 59.1k rows；在确认 Harness 口径并遵循单次授权前，不再启动远程容量测试。生产 migration ledger 已只读核对，临时容量库已删除。
+- **生产 migration ledger 已核对一致。** Run #15 只读确认生产库 `d1_migrations` 存在，仓库 30 项 migration 与生产已应用的 30 项相符，pending/unknown 均为空。此前的 29 项记录已过时。
+- **KDF Preview 清理已完成。** [Cleanup Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 只针对 Run `52781516662` / Attempt `1`，定向删除步骤和唯一 Worker 不存在验证均成功。
+- 上线前还需完成生产备份/恢复及回滚证据、部署配置与必要 Secret、首次管理员初始化、访问入口安全检查和部署后健康/冒烟检查。当前正式 Worker 未部署，公网入口未开放。
+- M5 矩阵保留给上线后的需求方试用；未执行项明确保持未执行，不列为当前项目方上线阻塞，也不标记成通过。
+
+## 2026-12-30 D1 Free 额度保护设计（已由 2026-12-31 Run #15 验证）
 
 - Cloudflare Workers Free D1 读取额度为账户级 5,000,000 rows/day，超额后该账户 D1 查询会失败直至次日 UTC 00:00 重置。
 - 原 4.2M 单次测试阈值距离 5M 过近，且未纳入账户其他数据库当日用量与 Analytics 延迟；不再沿用。
-- 新流程改为北京时间 08:15（00:15 UTC）执行，先调用 D1 Insights account-wide databases usage API，检查当天 00:00 UTC 至执行前 5 分钟的全账户 rows_read；窗口缺失、API 失败或已观测 rows_read >250,000 时 fail closed。
+- 新流程先调用 D1 Insights account-wide databases usage API，检查当天 00:00 UTC 至执行前 5 分钟的全账户 rows_read；窗口缺失、API 失败或已观测 rows_read >250,000 时 fail closed。Run #15 的窗口匹配但 API 返回空数据库列表，该空样本边界见本文件下方终态记录。
 - 单次容量 SQL 测试预算降为 2,500,000 rows；额外预留 500,000 rows 覆盖最近 5 分钟 Analytics 延迟及其他并发活动、250,000 rows 覆盖临时库 provision/migration，预估总占用上限 3.5M，至少留 1.5M 账户余量。
 - Workflow 同组并发串行；20/50/100 档仍按实际 rows_read + 下一档保守预留准入，无法容纳的档位安全跳过。若账户有其他远程 D1 活动，不得与本轮测试并发。
 - 该设计显著降低风险，但 Cloudflare 额度是账户级共享资源，外部并发用量和 Analytics 延迟无法由本仓库完全锁定；不作“绝对零风险”承诺。若预检异常，宁可不测，也不冒险消耗额度。
-- 实现已提交 main：预算模块 `fdb879d`、远程预检脚本 `a17fe97`、预算单测 `bb08c42`、Workflow 调整 `0796e67`；Workflow artifact 路径缩进修复 `1f710b1`。Product Worker #873（SHA `bb08c42`）仍在运行，Rust build/Clippy 已通过，D1 budget test 尚待执行，未提前宣称测试通过。
+- 实现已提交 main：预算模块 `fdb879d`、远程预检脚本 `a17fe97`、预算单测 `bb08c42`、Workflow 调整 `0796e67`；Workflow artifact 路径缩进修复 `1f710b1`。Product Worker #873（SHA `bb08c42`）历史上已通过，Run #15 的 D1 budget test 及远程容量运行均通过。
 - 中间提交曾触发 D1 Workflow #11–#14；均未创建 Job（jobs 列表为空），没有执行 Cloudflare D1 API 操作。原因是当时 workflow artifact 路径缩进错误，已在 `1f710b1` 修复；当前 D1 workflow 状态为 active。
+
+## 2026-12-31 D1 复测与 Preview 清理终态
+
+- D1 [Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) 于 2026-12-31 执行并 success。账户级预检检查 UTC 00:00 至 02:45 的窗口，返回 0 个有用量数据库和 0 rows_read，额度日上限按 5,000,000 rows 计算，测试投影预算 3,250,000 rows，预留 1,750,000 rows。
+- 预检后 production D1 ledger 只读比较通过：本地 migration SQL 30 项，生产已应用 30 项，pending/unknown 均为空。没有对 production 执行迁移或合成写入。
+- 隔离容量测试实读 884,600 rows、Harness 报告写入 79,820 rows。20/50 并发档完成且 0 errors。100 并发档因预计再读 3,152,000 rows，会令本次测试投影达到 4,036,600 rows，超出测试自身 2,500,000 rows 预算而跳过。测试报告剩余读取预算 1,615,400 rows。临时 D1 已由 workflow 清理，Artifact `18298624188` 已上传。
+- 账户级预检只查询并汇总 rows_read，返回空 `databases` 列表。它没有核对全账户 rows_written，也不能把空列表当成账户完整用量的独立证明。Cloudflare Free 的账户级写入日限为 100,000 rows。本轮 Harness 的 79,820 rows_written 接近该额度，迁移写入和同日其他账户活动需要另行核验。远程 D1 操作暂停，下一步先由 Cloudflare usage 面板/API 核对该日读写用量，再修正预算预检和测试写入预算。
+- KDF Preview 清理 [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 针对 Preview Run `52781516662` / Attempt `1` success。精确 Preview 和 Worker 删除后，Worker 查询返回 404，日志记为 `worker_deleted=verified`。
+- 系统所有者明确决定使用 MD5 密码派生。当前工作区已接入带随机盐、版本化格式的实现；Worker 单测、release Wasm、isolated Worker Runtime smoke 与认证 HTTP smoke 已通过。MD5 离线猜测风险已记录为所有者接受的风险，完整 UI 认证回归仍未通过。
 
 ## 2026-12-30 交付策略变更：取消 M5 人工前置门禁
 
@@ -35,12 +58,12 @@
 - **D（M5）**：将 22 项本地隔离用例按 UI/认证、组织/账号、任务/协作/通知、报表/管理员/运维四组批量执行；每个 ID 单独记状态和证据。3 项真实员工/样本/生产灾备不混入本地验收。
 - **交付文档**：并行检查管理员指南、员工快速开始、部署/回滚、FAQ/事故手册与当前实际能力的一致性；不得把未部署、KDF fail-closed 或未演练的生产 DR 写成已可用。
 
-### 真实阻塞（需要用户动作）
+### 真实阻塞（2026-12-30 历史快照）
 
-1. KDF Preview：在 [GitHub Actions Secrets](https://github.com/yitao2/tasks-manager/settings/secrets/actions) 新增 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN`。只需配置 Secret，不要在聊天中发送 Token 明文。该 Token 需具备 workflow 所需的 Preview 创建/清理及 Analytics 读取权限。
-2. D1：当前无立即操作要求；等待 12 月 31 日 08:15 北京时间的单次授权 schedule，禁止提前重复运行。
+1. KDF Preview 清理与任何新测量均需核实专用 Secret 和准确 run-scoped 操作授权；不要在聊天中发送 Token 明文。
+2. D1 原定 schedule 已过且无可见 run；不得复用旧单次授权。
 
-# TeamWork 项目当前状态（唯一快速入口）
+# TeamWork 项目状态历史快照（2026-12-30）
 
 > 最后更新：2026-12-30 21:43（北京时间，UTC+8）。后续每次续做先读本文件和下方列出的最新 Actions，不再从头扫描长计划。发生新的提交、Run 终态或验收结果时，必须同步更新本文件与对应专项台账。
 
@@ -56,18 +79,18 @@
 | 工作线 | 当前判断 | 已有证据 | 未完成事项 |
 |---|---|---|---|
 | A — 认证与账号 | 非 KDF 自动化主干通过；PBKDF2 60k 本地验证通过，托管 HTTP 请求成功但资源指标尚未测得 | Product Worker #868、Auth Benchmark #248/#253、Remote KDF #133 请求矩阵 541/541 HTTP 200 | 新一轮单次 Remote Dev 测量已获得授权并由本次 main push 触发；OWASP 600k 安全基线差异仍需独立评审；WorkerKdfGate fail closed |
-| B — 组织与 RBAC | 自动化实现/验收主干已通过 | Product Worker #863 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 22 项隔离人工旅程逐项留证；冻结的 BLK-035/037 不重开 |
-| C — 统计与数据 | 本地验收通过；远程容量复测已定时安排 | Product Core #654 统计 SQL 物化优化通过；生产 D1 29 项 Migration 已成功 | 2026-12-31 08:15（北京时间）隔离 D1 容量复测；获批匿名样本双人复算 |
-| D — 需求方验收 | 用户决定 M5 22 项人工验收移出项目方交付门禁 | M5 矩阵保留为需求方试用检查参考；未执行项保持未执行 | 项目方不再逐项执行 M5；交付后收集需求方反馈并分类处理 |
+| B — 组织与 RBAC | 自动化实现/验收主干已通过 | Product Worker #863 覆盖逐级账号、Team/Project 生命周期、Scope 角色、代理、禁用/归档与原子回滚 | M5 手工检查移至生产上线后需求方试用；冻结的 BLK-035/037 不重开 |
+| C — 统计与数据 | 本地验收通过；本轮远程容量 schedule 未见运行记录 | Product Core #654 统计 SQL 物化优化通过；历史生产 D1 状态记载 29 项迁移 | 新授权后做账户额度预检和生产 ledger 只读对照；仓库当前 30 个迁移文件 |
+| D — 需求方验收 | M5 22 项人工验收不再阻塞项目方上线 | 矩阵保留为生产上线后需求方试用检查参考；未执行项保持未执行 | 上线后收集需求方反馈并分类处理 |
 
-**口径：** CI、自动化浏览器 smoke、一次性浏览器窗口启动，均不能替代 22 项人工 UAT 逐项留证。
+**口径：** CI、自动化浏览器 smoke、一次性浏览器窗口启动均不能替代人工 UAT；项目方不再将 22 项人工 UAT 作为上线前置条件。
 
 ## 当前运行中的远程/专项工作
 
 | 工作 | 最新 Run | 当前状态 | 已通过步骤 / 失败情况 | 下一动作 |
 |---|---|---|---|---|
-| 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | Schema 成功；容量因读取额度超限失败，待配额重置后复测 | 生产 `teamwork-production` 29 项 Migration 成功；20/50 用户采样完成，累计 `rows_read=5,147,660`；100 用户档未执行；临时容量库已清理 | **2026-12-31 08:15（北京时间）** 先执行账户级用量预检，通过后才启动隔离容量复测；上限 2.5M rows 测试硬上限 |
-| PBKDF2 60k Cloudflare 兼容性与性能测试 | #133 请求矩阵通过但资源门禁 fail closed；新一轮授权已提交 | [Run #133](https://github.com/yitao2/tasks-manager/actions/runs/52726361370)：541/541 HTTP 200、Analytics 空数组；本地修复由 [Auth Benchmark #253](https://github.com/yitao2/tasks-manager/actions/runs/52734215953) 全绿验证 | 当前 main marker push 触发新一轮 541 请求与 Analytics；如 Token/权限不满足，工作流必须在 Remote Dev 前 fail closed |
+| 远程 D1 Schema + 容量 | [Run #6](https://github.com/yitao2/tasks-manager/actions/runs/52674947238)，SHA `5bf50c09` | 历史 schema 运行成功、容量因读取额度超限失败；2026-12-31 08:15 schedule 无可见 run | 历史记录称生产迁移 29 项；当前仓库有 30 个 migration SQL 文件 | 取得新的单次授权后再次预检；只读对照生产 ledger，临时库单独测量并清理 |
+| PBKDF2 60k Cloudflare 兼容性与性能测试 | 历史 #133/#137 请求矩阵完成但 Analytics 无样本；生产门禁仍关闭 | 最新 Auth Benchmark #52875170300 本地/隔离成功；Preview `52781516662` / Attempt `1` 清理仍待准确核实 | 新远程 Preview 测量需要新授权/Secret，60k 不构成生产安全批准 |
 | 历史 Remote KDF #129 | [TeamWork POC #129](https://github.com/yitao2/tasks-manager/actions/runs/52676195741)，旧 SHA `fb9f8901` | 历史失败记录 | Argon2id 并发 10 出现 46/300 HTTP 503；PBKDF2 旧冷请求 500 无响应体 | 仅作为历史证据，不再重跑 Argon2id |
 | 产品主干自动化基线 | [Product Core #654](https://github.com/yitao2/tasks-manager/actions/runs/52676502311) / [Product Worker #863](https://github.com/yitao2/tasks-manager/actions/runs/52677470912) | 已通过 | Core 16/16；Worker 56 个实际步骤成功、0 失败；本地 D1 restore、SSR/Chromium、PBKDF2 runtime、RBAC/归档、fresh migrations/ledger 均通过 | 不重复全量 CI；仅对受影响代码跑定向回归 |
 ## 远程 D1 当前事实

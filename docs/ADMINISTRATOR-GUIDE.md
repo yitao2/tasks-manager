@@ -2,7 +2,7 @@
 
 - 最新产品自动化基线：Product Worker #870 [Run 52769819313](https://github.com/yitao2/tasks-manager/actions/runs/52769819313)，56 个实际步骤成功、0 失败；Auth Benchmark POC #315 [Run 52772905807](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) 成功。以上均为本地/隔离测试，不是生产验收。
 - PBKDF2 Preview Benchmark #8 [Run 52774547485](https://github.com/yitao2/tasks-manager/actions/runs/52774547485) 因缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` 在创建 Preview 前失败；真实 CPU/内存资源数据仍不存在。WorkerKdfGate 必须保持 fail closed。
-- 用户已准备 WSL Ubuntu 26.04.1 / Playwright 1.66.0 / Chromium 1259 环境并启动本地 M5 浏览器窗口；22 项隔离人工用例仍须逐项记录，不可把窗口启动或 CI 成功当作人工通过。
+- 用户决定 M5 22 项人工旅程移至生产上线后的需求方验收；不要求项目方上线前逐项执行，也不把未执行项标记为通过。
 - 生产 Worker 未部署，公网/内部入口未开放；真实员工账号、生产备份恢复和部署仍需独立授权。本手册继续是验收草稿，不可用于生产操作。
 
 ---
@@ -13,7 +13,7 @@
 
 Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cookie 与并发改密 D1 Batch、PBKDF2 candidate Worker Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。并发改密实际验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
 
-上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。22 项本地/隔离人工 M5 仍待操作者逐项执行；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要独立授权。
+上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。M5 人工检查安排在生产上线后由需求方试用；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要适用的安全门禁与授权。
 >
 > 状态：内部验收草稿，**不是生产操作手册**。
 > 适用对象：系统管理员、获授权的团队/项目管理者。

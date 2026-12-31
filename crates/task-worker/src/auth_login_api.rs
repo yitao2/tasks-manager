@@ -78,8 +78,8 @@ fn map_login_error(error: LoginError) -> (StatusCode, &'static str) {
 
 /// 使用 D1 共享限流、服务端密码验证端口和 Topcoat Session 签发执行登录。
 ///
-/// 在 Workers Free KDF 资源验证获批前，WorkerKdfGate 会 fail closed 并返回 503；
-/// 不会创建 Cookie、签发 Session 或退化到弱哈希。
+/// 密码校验使用系统所有者选择的带随机盐 MD5 编码。该方案对离线猜测防护很弱，
+/// 版本标记用于后续迁移；若 CSPRNG 或存储验证发生错误，认证仍 fail closed。
 #[route(POST "/api/auth/login")]
 pub async fn login(
     cx: &Cx,

@@ -3,10 +3,12 @@ import test from "node:test";
 
 import {
   assessAccountReadBudget,
+  assessAccountWriteBudget,
   assessReadBudget,
   buildBalancedTierPlan,
   calculateTierReadReservation,
   D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
+  D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS,
   D1_PREFLIGHT_MAX_OBSERVED_ROWS,
   D1_QUERY_READ_RESERVATIONS,
   D1_READ_BUDGET_ROWS,
@@ -89,4 +91,17 @@ test("account-wide preflight preserves production and analytics-lag reserves", (
   const denied = assessAccountReadBudget({ observedRowsRead: 250_001 });
   assert.equal(denied.allowed, false);
   assert.throws(() => assessAccountReadBudget({ observedRowsRead: Number.NaN }), /非负安全整数/);
+});
+
+test("account-wide write preflight preserves a daily free quota reserve", () => {
+  const allowed = assessAccountWriteBudget({ observedRowsWritten: 5_000 });
+  assert.equal(allowed.allowed, true);
+  assert.equal(allowed.projectedRowsWritten, 60_000);
+  assert.equal(allowed.remainingRowsWritten, 40_000);
+  assert.equal(allowed.testBudgetRows, 40_000);
+  assert.equal(D1_ACCOUNT_DAILY_WRITE_LIMIT_ROWS, 100_000);
+
+  const denied = assessAccountWriteBudget({ observedRowsWritten: 5_001 });
+  assert.equal(denied.allowed, false);
+  assert.throws(() => assessAccountWriteBudget({ observedRowsWritten: Number.NaN }), /非负安全整数/);
 });

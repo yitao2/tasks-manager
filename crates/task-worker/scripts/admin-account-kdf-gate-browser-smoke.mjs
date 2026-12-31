@@ -51,26 +51,24 @@ try {
 
   await page.locator("#account-create-submit").click();
   const response = await createResponsePromise;
-  assert.equal(response.status(), 503, "KDF 未获准时账号创建必须 fail closed");
+  assert.equal(response.status(), 201, "MD5 认证适配器可用时账号创建必须成功");
   const body = await response.json();
-  assert.equal(body.ok, false);
-  assert.equal(body.error, "password_kdf_unavailable");
-  assert.equal(body.user_id, null, "失败响应不得返回账号 ID");
-  assert.equal(body.initial_password, null, "失败响应不得返回一次性初始密码");
+  assert.equal(body.ok, true);
+  assert.equal(body.error, null);
+  assert.ok(Number.isSafeInteger(body.user_id) && body.user_id > 0);
+  assert.equal(body.username, username);
+  assert.match(body.initial_password, /^[0-9a-f]{48}$/, "成功响应只返回一次性高熵初始密码");
+  assert.equal(Object.hasOwn(body, "password_hash"), false, "不得返回存储哈希");
 
   await page.waitForFunction(() =>
     document.querySelector("#account-create-message")?.textContent?.includes(
-      "生产密码 KDF 尚未完成 Workers Free 资源验收，账号凭据操作保持关闭。",
+      "账号已创建",
     ) === true,
   );
-  const message = page.locator("#account-create-message");
-  assert.match(
-    await message.textContent(),
-    /生产密码 KDF 尚未完成 Workers Free 资源验收，账号凭据操作保持关闭。/,
-    "页面必须展示明确的 KDF 安全门禁提示",
-  );
-  assert.equal(await page.locator("#one-time-credential").isVisible(), false,
-    "KDF Gate 拒绝后不得展示一次性凭据面板");
+  assert.equal(await page.locator("#one-time-credential").isVisible(), true,
+    "创建成功后必须展示一次性初始凭据");
+  assert.equal(await page.locator("#one-time-credential-username").textContent(), username);
+  assert.equal(await page.locator("#one-time-credential-password").textContent(), body.initial_password);
   assert.equal(await page.locator("#account-create-submit").isEnabled(), true,
     "失败后表单必须恢复可操作状态");
 
@@ -101,7 +99,7 @@ try {
   assert.deepEqual(pageErrors, [], "账号创建失败与表单状态恢复不应产生未处理 JavaScript 异常");
 
   await context.close();
-  console.log("Playwright admin account creation KDF fail-closed UX, no credential disclosure and form recovery passed.");
+  console.log("Playwright MD5-backed account creation and one-time credential UX passed.");
 } finally {
   await browser.close();
 }

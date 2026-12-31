@@ -1,5 +1,7 @@
 # TeamWork KDF / 外部认证执行环境评估
 
+> **当前状态补充（2026-12-31）：** 后续用户决定优先采用项目自管、带独立随机盐的 MD5 摘要；实现与专项 Worker Runtime smoke 已通过，系统所有者已明确接受 MD5 对离线猜测防护较弱的风险。下方 PBKDF2 评估仅作历史记录，不能视为当前算法决策或当前上线准入依据。完整认证 UI 回归仍是上线阻塞。
+
 > 日期：2026-12-30（北京时间，UTC+8）  
 > 当前状态：用户已将 PBKDF2 测试参数改为 60,000 次；外部 Auth Provider 暂不选型、不创建项目、不创建密钥、不实施迁移。
 
@@ -33,3 +35,21 @@
 - Firebase Password Hash Import：https://firebase.google.com/docs/auth/admin/import-users
 - Supabase Password Security：https://supabase.com/docs/guides/auth/password-security
 - AWS Lambda Pricing：https://aws.amazon.com/lambda/pricing/
+
+
+## 2026-12-31 Passkeys / WebAuthn 可行性候选（尚未选型）
+
+Passkeys 使用凭据公钥验证登录断言，可避免在 Worker 中执行密码 KDF。Cloudflare Workers Web Crypto 文档列出 ECDSA `verify()` 支持；SimpleWebAuthn 项目列出 Cloudflare Workers 为兼容运行时。两项资料支持继续做隔离 POC，但不证明该库可以直接接入当前 Rust/Topcoat 构建链。
+
+若继续评估，至少验证以下约束：
+
+- 在当前 `no_nodejs_compat` Worker 构建中安装、打包并运行选定版本的验证库；完成真实 Worker Runtime 的注册与认证固定向量。
+- 服务端生成高熵 challenge，绑定账号、流程类型和短期限，并在 D1 中一次性消费；测试重放、并发消费、过期和 D1 故障路径。
+- 严格校验 HTTPS origin 与固定 RP ID；生产域名和 localhost/隔离测试 origin 分开配置。W3C WebAuthn 要求依赖方验证 origin，且挑战值由可信服务端生成并匹配。
+- 明确账号创建、管理员恢复、设备丢失、撤销凭据和多设备注册流程。任何密码 fallback 都需单独进行安全评审。
+
+本项只登记为候选技术路线，不改变现有密码登录产品契约、不批准生产认证，也未创建 Cloudflare 或第三方资源。
+
+- Cloudflare Workers Web Crypto：https://developers.cloudflare.com/workers/runtime-apis/web-crypto/
+- SimpleWebAuthn 项目及运行时兼容说明：https://github.com/MasterKale/SimpleWebAuthn
+- W3C WebAuthn Level 3：https://www.w3.org/TR/webauthn-3/
