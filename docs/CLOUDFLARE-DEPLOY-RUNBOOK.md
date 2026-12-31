@@ -24,8 +24,8 @@
 
 ## 首个管理员初始化
 
-1. 需求方先确定首个管理员的用户名、显示名和可选邮箱，以及一次性初始密码的安全交付方式。
-2. 打开 `/setup`，使用仅在需求方与管理员之间安全交付的初始化 Token 创建首个系统管理员。不得在聊天、提交、日志或工单中贴出 Token 或返回的初始密码。
+1. 需求方已选择自行打开 [`/setup`](https://teamwork-task-manager.960441337.workers.dev/setup) 完成首个管理员初始化。
+2. 使用保存在 `/home/xiaoyi/.config/tasks-manager/bootstrap-token.txt` 的本机初始化 Token。文件权限为 0600。不要在聊天、提交、日志或工单中贴出 Token 或返回的初始密码。
 3. 管理员成功创建后，立即从 Cloudflare Worker 删除 `AUTH_BOOTSTRAP_TOKEN`。数据库出现任何用户后，bootstrap 入口永久关闭。
 4. 使用管理员账号验证登录、Session、管理员页面、代表性业务 API、D1 查询和审计记录。不要通过直连 SQL 或手工写生产 D1 完成初始化。
 
