@@ -1,8 +1,10 @@
 
-## 2026-12-31 00:05 UTC 单次 D1 容量复测安排
+## 2027-01-01 00:15 UTC 单次 D1 容量复测安排
 
-- D1 Free 日读取额度于北京时间 08:00 重置（对应 00:00 UTC）。GitHub Actions 在 2026-12-31 08:05（北京时间，UTC+8；对应 00:05 UTC）配置单次日期限定 schedule；仅当天 run_started_at 放行，其他日期 schedule 自动跳过。
-- 首步再次检查 quota reset；800 tasks / 每用户每档一条 SQL / 20、50、100 混合查询；每档启动前按历史实测 rows_read 加约 30% 余量预留预算，并与累计实际 rows_read 校验。预计 20/50 两档可以通过保守预留；100 档若剩余额度不足，会在发出该档任何请求前跳过。总读取保护 4.2M rows。临时容量库 Run/Attempt 隔离并自动清理；生产库只检查 migrations ledger。
+- D1 Free 日额度在 UTC 00:00 重置。GitHub Actions 仅在 2027-01-01 00:15 UTC（北京时间 08:15）的日期限定 schedule 放行，其他日期自动跳过。
+- 2026-12-31 只读预检 [Run #52913949469](https://github.com/yitao2/tasks-manager/actions/runs/52913949469) 观测账户 899,437 reads / 40,904 writes，额度 gate 拒绝后续步骤，未创建容量库、未运行迁移、未写入 seed。
+- 下一轮会先核对新 UTC 日账户级 rows_read / rows_written。API 失败、窗口不完整、结果达到 API 上限、已观测 reads 超过 250,000 或 writes 超过 5,000 时 fail closed。
+- 预检通过后才允许 Run/Attempt 唯一临时库容量测量。合成数据为 800 tasks；20/50/100 虚拟用户每人每档一条混合 SQL。SQL rows_read 测试硬预算 2.5M，额外保留 500k 应对 Analytics 延迟/其他活动及 250k 应对 provision/migrations；writes 测试预算 40k 且预留 15k。生产库只读核对 migrations ledger，不写业务数据。
 
 ## 2026-12-30 统计 SQL 物化优化本地证据
 
