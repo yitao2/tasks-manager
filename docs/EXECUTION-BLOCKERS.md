@@ -18,9 +18,9 @@
 - `npx --no-install wrangler deploy --dry-run` 通过，报告 2,774 KiB（gzip 874 KiB），包含预期 D1 和 Assets bindings；dry-run 明确退出，没有上传 Worker。D1 预算/聚合测试 9/9、migration ledger 测试 5/5 通过。
 - Wrangler 只读身份检查 `npx --no-install wrangler whoami` 返回未认证。Dashboard 登录状态不能替代 Wrangler/Actions 部署凭据。
 - GitHub Actions Secret 名称只看到 `CLOUDFLARE_ACCOUNT_ID` 与 `CLOUDFLARE_D1_API_TOKEN`，没有 Worker 发布 token。Wrangler 发布到尚不存在的 Worker 需要 Workers 产品级 Admin，后续更新可收敛到 Worker-scoped Editor；绑定现有 D1 不要求直接 D1 权限。Wrangler OAuth 不提供细粒度权限。
-- Product Worker 验收 [Run #52915643431](https://github.com/yitao2/tasks-manager/actions/runs/52915643431) 在精确 SHA `853d5546` 成功，55 项检查全部通过，耗时 10 分 29 秒。该次运行产生 Node 20 action runtime 弃用告警，已将 checkout/setup-node 更新为仓库内已验证使用的 Node 24 兼容 action SHA；新工作流提交后的 CI 将复核变更。
+- Product Worker 验收 [Run #52915643431](https://github.com/yitao2/tasks-manager/actions/runs/52915643431) 在精确 SHA `853d5546` 成功，55 项检查全部通过，耗时 10 分 29 秒。该次运行产生 Node 20 action runtime 弃用告警，已将 checkout/setup-node 更新为仓库内已验证使用的 Node 24 兼容 action SHA。复核 Run [#52917165122](https://github.com/yitao2/tasks-manager/actions/runs/52917165122) 在 SHA `eda5cf73` 成功，59 steps、0 failure、0 annotations，替换版本已通过完整 Worker CI。
 - D1 Run [#52913949469](https://github.com/yitao2/tasks-manager/actions/runs/52913949469) 在账户级额度预检拒绝后续动作，未 provision 临时库、未运行 migration、未 seed。依据用户“先确保不耗尽每日免费额度，再重测”的范围，已把下一次日期限定 schedule 准备为 2027-01-01 00:15 UTC；额度门禁不通过时仍不会写入。范围见 `docs/D1-REMOTE-CAPACITY-ONE-TIME-AUTHORIZATION-2027-01-01.md`。
-- 采用 Node 24 兼容 pinned actions 的 Product Worker Run #52917165122 当前在 SHA `eda5cf73` 运行，终态待核。
+- D1 Workflow push run [#52917724614](https://github.com/yitao2/tasks-manager/actions/runs/52917724614) 的 `remote-d1` Job 按条件 skipped，0 steps；没有 D1 API 调用。下一次 D1 远程容量窗口只安排在 2027-01-01 00:15 UTC。
 - 只读 D1 预检 [Run #52913949469](https://github.com/yitao2/tasks-manager/actions/runs/52913949469) 观测 899,437 reads / 40,904 writes；容量测试 gate 拒绝，数据库创建、迁移和 seed 均跳过。2027-01-01 UTC 重置后先重跑只读预检。
 - 首次部署 Runbook 已建立于 `docs/CLOUDFLARE-DEPLOY-RUNBOOK.md`。当前仍待部署凭据、入口选择、生产 Secret、加密备份外部保管、生产恢复/回滚演练、首次管理员初始化和部署后 smoke。
 - 当前没有实施 Cloudflare 生产写操作。正式 Worker 上传、生产 D1 migration、Secret 修改和公网入口开放均需要后续分阶段确认与对应授权。
