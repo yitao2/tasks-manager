@@ -118,6 +118,19 @@ cleanup_preview() {
       rc=1
     fi
   fi
+  # Verify the parent Worker script independently; a missing Preview URL alone does not prove script deletion.
+  local worker_removed=false
+  for _ in $(seq 1 12); do
+    local worker_status
+    worker_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 \
+      --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+      --header "Content-Type: application/json" \
+      --output /dev/null --write-out "%{http_code}" \
+      "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$worker_name" 2>/dev/null || true)"
+    if [[ "$worker_status" == 404 ]]; then worker_removed=true; break; fi
+    sleep 5
+  done
+  [[ "$worker_removed" == true ]] || { echo "Worker script deletion is not verified by the Cloudflare API" >&2; rc=1; }
   if [[ -z "$preview_url" ]]; then echo "Preview URL missing; deletion cannot be independently verified" >&2; return 1; fi
   local removed=false
   local attempts="${PREVIEW_DELETE_VERIFY_ATTEMPTS:-12}"
