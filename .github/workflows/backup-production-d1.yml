@@ -1,0 +1,138 @@
+name: TeamWork - Encrypted production D1 backup
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: Full 40-character main commit SHA to use for the backup scripts
+        required: true
+        type: string
+      confirm_production_d1_export:
+        description: Confirm a production D1 export during the authorized maintenance window
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: teamwork-production-d1-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_production_d1_export == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: crates/task-worker
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+      AGE_RECIPIENT: ${{ vars.D1_BACKUP_AGE_RECIPIENT }}
+      TARGET_SHA: ${{ inputs.target_sha }}
+      RUN_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out the exact authorized main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.target_sha }}
+          persist-credentials: false
+
+      - name: Validate commit, target database, and credential presence
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ || "$TARGET_SHA" != "$RUN_SHA" ]]; then
+            echo "::error::target_sha must be the full SHA of this workflow_dispatch commit on main."
+            exit 1
+          fi
+          if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" || -z "${CLOUDFLARE_D1_API_TOKEN:-}" || \
+                -z "${AGE_RECIPIENT:-}" ]]; then
+            echo "::error::D1 credentials and the Age recipient must be configured in repository secrets/variables."
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+          const db = config.d1_databases?.find((binding) => binding.binding === "DB");
+          if (db?.database_name !== "teamwork-production" ||
+              db?.database_id !== "73222b38-7445-4f24-bff1-be63128ec719") {
+            throw new Error("Production D1 binding does not match the reviewed target");
+          }
+          NODE
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.15.0"
+
+      - name: Set up pinned Wrangler dependencies
+        run: |
+          set -euo pipefail
+          test "$(npx --yes npm@12.1.0 --version)" = "12.1.0"
+          npx --yes npm@12.1.0 ci --no-audit --no-fund
+
+      - name: Install age encryption tool
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes age
+          age --version
+
+      - name: Validate D1 free-tier headroom before remote operations
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/d1-remote-capacity-benchmark.mjs quota-preflight
+
+      - name: Export, encrypt, and verify production D1 backup
+        shell: bash
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/teamwork-production-d1-backup
+          AGE_IDENTITY_FILE: ${{ runner.temp }}/d1-backup-age-identity.txt
+          CONFIRM_D1_EXPORT_DOWNTIME: "yes"
+          AGE_IDENTITY: ${{ secrets.D1_BACKUP_AGE_IDENTITY }}
+        run: |
+          set -euo pipefail
+          set +x
+          install -m 600 /dev/null "$AGE_IDENTITY_FILE"
+          printf '%s\n' "$AGE_IDENTITY" > "$AGE_IDENTITY_FILE"
+          unset AGE_IDENTITY
+          bash scripts/backup-d1.sh teamwork-production
+          rm -f "$AGE_IDENTITY_FILE"
+
+      - name: Upload only the encrypted backup and manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: encrypted-production-d1-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/teamwork-production-d1-backup/*
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Record backup scope
+        if: always()
+        shell: bash
+        env:
+          TARGET_SHA: ${{ inputs.target_sha }}
+        run: |
+          {
+            echo "## Production D1 backup scope"
+            echo "- Script commit: \`$TARGET_SHA\`"
+            echo "- Database: \`teamwork-production\`"
+            echo "- Account-wide D1 quota preflight: required before export"
+            echo "- Plaintext SQL: temporary runner storage only; not uploaded"
+            echo "- Artifact: encrypted Age ciphertext and manifest only, one-day retention"
+            echo "- D1 migrations, imports, restores, and Worker deployment: not run"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove temporary identity material
+        if: always()
+        shell: bash
+        env:
+          IDENTITY_FILE: ${{ runner.temp }}/d1-backup-age-identity.txt
+        run: rm -f "$IDENTITY_FILE"
