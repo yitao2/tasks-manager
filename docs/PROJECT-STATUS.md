@@ -8,7 +8,8 @@
 - **npm 依赖审计已清零。** 将锁定覆盖 `ws` 更新至 `8.23.4`，`npm audit --omit=optional --audit-level=high` 报告 0 项漏洞。Wrangler 与 Topcoat adapter 版本未升级。
 - **D1 当日账户用量已在 Cloudflare Dashboard 只读核验。** 2026-12-31 页面显示账户总读取 899.44k / 5M、总写入 40.9k / 100k rows/day。此前 [Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) Harness 记录 79,820 rows_written，但该值与当前 dashboard 总量不同，可能统计口径或时间窗口不同。账户写入余量约 59.1k rows；在确认 Harness 口径并遵循单次授权前，不再启动远程容量测试。生产 migration ledger 已只读核对，临时容量库已删除。
 - **生产 migration ledger 已核对一致。** Run #15 只读确认生产库 `d1_migrations` 存在，仓库 30 项 migration 与生产已应用的 30 项相符，pending/unknown 均为空。此前的 29 项记录已过时。
-- **Dashboard 只读复核仍未解释 D1 写入差异。** 账户面板显示当天总读取 899.44k、总写入 40.9k；当前 production 数据库行显示 207 reads / 0 writes，POC 数据库显示 0 / 0。已删除的临时容量库不在数据库列表中，Harness 的 79,820 rows_written 与账户总数仍无法对账，因此保持远程 D1 操作暂停。
+- **D1 写入额度保护已实现，远程复测仍被安全挡住。** Run #15 使用的 SHA `2ec60439` 只有读取预检；后续当前代码已加入账户级 rows_written 预检、空样本 fail closed，测试预算 40k 且预留 15k。7 项 budget tests 通过。Dashboard 当天显示 40.9k rows_written，高于当前 preflight 的 5k 准入阈值；加上 Harness 79,820 与 Dashboard 总数仍无法对账，当前工作流会拒绝启动远程 D1 测试。
+- Dashboard 当前 production 数据库行显示 207 reads / 0 writes，POC 数据库显示 0 / 0；已删除临时容量库不在数据库列表中。账户汇总与单库数据范围仍不足以解释 Run #15 的 79,820 rows_written，保持远程 D1 操作暂停。
 - **备份恢复本地集成回归已通过。** 真实 Age 加密与 Wrangler 本地 D1 导出/恢复 round-trip、恢复后业务不变量校验均通过；仅使用合成数据和临时本地 store。生产加密备份外部保管、生产恢复演练与回滚仍未完成。
 - **正式 Worker 和公开入口尚不存在。** Dashboard 只列出 `teamwork-topcoat-poc-phase0`，没有产品 Worker；账户没有挂载的自定义域名。项目 `wrangler.jsonc` 仍设 `workers_dev=false`、`preview_urls=false`，按 DEC-0018 保持无公网入口。
 - **Cloudflare 登录状态已区分核验。** Dashboard 浏览器会话已登录，但 `wrangler whoami` 显示本机 CLI 未认证。Wrangler OAuth 登录申请多产品读写权限；本轮在授权完成前中止登录。部署凭据尚未就绪。
