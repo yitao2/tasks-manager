@@ -21,7 +21,7 @@
 
 ## 上线前门禁
 
-1. 确认部署凭据。使用专用、最小权限 Cloudflare API Token 或在受控终端完成 Wrangler OAuth。部署凭据不能写入仓库、命令历史、日志或聊天，且与应用 Secret 分开管理。
+1. 确认部署凭据。Cloudflare 当前文档说明，创建一个尚不存在的 Worker 需要 Workers 产品级 Admin；Worker 创建后，后续更新可使用针对该 Worker 的 Editor。将 Worker 绑定到现有 D1 本身不要求该 token 具有 D1 数据访问权限。此发布配置没有 route/custom domain，所以不需要 Workers Routes Write。建议首发用专用、限账户的 token 完成 Worker 创建，随后收敛为 Worker-scoped Editor token。部署凭据不能写入仓库、命令历史、日志或聊天，且与 D1 专用 token、应用 Secret 分开管理。Wrangler OAuth 当前不提供细粒度授权。
 2. 做只读预检。确认目标账户、Worker 名称和 D1 UUID，复核 D1 当日账户级读写额度、migration ledger、现有 Worker/route 与域名。额度预检失败或窗口不完整时不进行 D1 写操作。
 3. 完成恢复准备。建立 Age 加密备份，将密文与私钥分开保管，安排维护窗口。生产恢复/回滚演练需保留恢复点和成功证据。
 4. 配置生产 Worker Secret。至少包括独立随机的 `AUTH_RATE_LIMIT_HMAC_KEY`（UTF-8 长度至少 32 字节）和仅用于首次管理员创建的 `AUTH_BOOTSTRAP_TOKEN`。通过受控 Wrangler 交互输入，不记录值。首次管理员创建成功后撤销 bootstrap Secret。
@@ -32,10 +32,13 @@
 ## 当前明确阻塞
 
 - Wrangler 未认证，尚无可用部署凭据。
+- 2026-12-31 检查 GitHub 仓库 Actions Secrets 名称，仅看到 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_D1_API_TOKEN`，没有 Worker 部署 token。D1 token 不得直接复用为 Worker 发布凭据。
 - 访问入口尚未决定。当前配置关闭 workers.dev 与 Preview URL，账户此前未发现自定义域名绑定。
 - 生产备份外部保管、恢复/回滚演练、生产 Secret、首次管理员初始化和部署后验证均未完成。
 - 2026-12-31 D1 账户观测值为 899,437 reads / 40,904 writes。写入余量不满足容量复测门槛，本日不做容量写入测试。2027-01-01 UTC 重置后先重跑只读额度预检。
 - 本 runbook 不授权生产 D1 写入、Secret 修改、Worker 上传、路由/域名开放或恢复操作。
+
+权限依据可查 Cloudflare 官方 [Workers roles and permissions](https://developers.cloudflare.com/workers/authorization/workers/) 与 [Workers authorization](https://developers.cloudflare.com/workers/authorization/)。
 
 ## 安全边界
 
