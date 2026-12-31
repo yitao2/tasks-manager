@@ -39,16 +39,21 @@ esac
 NPX
 cat > "$bin/curl" <<'CURL'
 #!/usr/bin/env bash
-output=""; url=""; auth=""
+output=""; url=""; api_url=""; auth=""
 while (($#)); do
   case "$1" in
     --output) output="$2"; shift 2 ;;
     --write-out) shift 2 ;;
     --header) auth="$2"; shift 2; if [[ "$auth" == @* ]]; then auth="$(cat "${auth#@}")"; fi ;;
+    https://api.cloudflare.com/client/v4/accounts/*/workers/scripts/*) api_url="$1"; shift ;;
     https://*.workers.dev/*) url="$1"; shift ;;
     *) shift ;;
   esac
 done
+if [[ -n "$api_url" ]]; then
+  if [[ -f "$WORKER_DELETED" || "${FAKE_WORKER_ALREADY_MISSING:-}" == true ]]; then printf '404'; else printf '200'; fi
+  exit 0
+fi
 if [[ -f "$WORKER_DELETED" || "${FAKE_URL_GONE:-}" == true ]]; then printf '404'; exit 0; fi
 if [[ -f "$PREVIEW_SECRET_REVOKED" ]]; then printf '503'; exit 0; fi
 if [[ -f "$PREVIEW_DELETED" ]]; then printf '503'; exit 0; fi
