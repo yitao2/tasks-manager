@@ -2,7 +2,7 @@
 
 **目标是部署到 Cloudflare 免费资源上并达到可供需求方使用的状态。** M5 的 22 项人工旅程安排在生产上线后，由需求方验收和反馈，不作为项目方上线前置条件；自动化、安全和生产运维门禁仍须通过。
 
-- 当前 HEAD 为 `b6746e76`，相关认证、依赖和文档修改仍在工作区，尚未提交。2026-12-31 最近一次完整 `crates/task-worker/scripts/ui-smoke.sh` 已通过，覆盖浏览器认证、组织/任务流程、20/50/100 用户本地负载及登录限流故障注入。
+- MD5 认证、依赖修复和本轮发布回归已分批提交到本地 `main`；正式发布 SHA 仍待冻结和推送。2026-12-31 最近一次完整 `crates/task-worker/scripts/ui-smoke.sh` 已通过，覆盖浏览器认证、组织/任务流程、20/50/100 用户本地负载及登录限流故障注入。
 - **认证实现已按系统所有者决定切换为带随机 16-byte salt 的 MD5。** 使用版本化哈希编码与固定长度常量时间比较；MD5 易受离线密码猜测攻击，系统所有者已明确接受该风险。本地 Worker 单测 47/47、release Wasm、隔离 Runtime 与认证链路回归已通过。以上不代表正式 Worker 已部署。
 - 本轮重跑前恢复了本机缓存 Playwright 的临时模块解析；该模块没有加入产品依赖。Wrangler 与 Topcoat adapter 版本未升级。
 - **npm 依赖审计已清零。** 将锁定覆盖 `ws` 更新至 `8.23.4`，`npm audit --omit=optional --audit-level=high` 报告 0 项漏洞。Wrangler 与 Topcoat adapter 版本未升级。

@@ -2,11 +2,15 @@
 
 用户已决定不再执行项目方 M5 22 项隔离人工验收；由需求方在交付后直接查看和试用。M5 矩阵作为需求方检查参考，不再阻塞交付，也不要求项目方把未执行项伪装成通过。
 
-这不代表生产发布门禁自动满足。真实密码存储方案与 Workers 资源验收、D1 容量/schema 核验、生产备份恢复/回滚、部署和管理员初始化、访问入口及部署后健康检查仍须完成。需求方试用应在这些最低发布安全条件满足后开始；试用反馈再进入缺陷修复和需求迭代。
+这不代表生产发布门禁自动满足。系统所有者已选择带随机盐的 MD5 认证并接受离线猜测风险，完整本地认证回归通过。D1 写入额度对账、生产备份恢复/回滚、部署凭据、管理员初始化、访问入口及部署后健康检查仍须完成。需求方试用应在这些最低发布条件满足后开始；试用反馈再进入缺陷修复和需求迭代。
+
+## 2026-12-31 当前状态补充
+
+下方 PBKDF2 Preview、真实 KDF 资源测量和 `WorkerKdfGate` 阻塞描述均为历史快照，不再代表当前认证方案。当前认证风险决策为系统所有者明确接受 MD5。项目仍未部署正式 Worker，M5 22 项人工矩阵只在上线后由需求方验收。
 
 ---
 
-## 2026-12-30 晚间试用门禁状态（覆盖下方旧 CI 快照）
+## 2026-12-30 晚间试用门禁状态快照（以 12 月 31 日补充为准）
 
 - Product Worker #870 与 Auth Benchmark POC #315 已成功，但均为本地/隔离自动化证据。
 - PBKDF2 Preview Benchmark #8 在缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` 时于 Preview 创建前终止；没有真实 CPU/内存样本，WorkerKdfGate 继续 fail closed。
@@ -30,19 +34,19 @@ Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cooki
 > 原则：自动化验收、隔离人工 UAT、受控试用、真实员工分批启用是不同阶段，不得跳过门禁。
 ## 1. 当前启动状态
 
-隔离环境人工操作用例见 [M5 隔离环境人工验收矩阵](M5-ISOLATED-UAT-MATRIX.md)。该矩阵把自动化证据、人工执行和授权阻塞分开记录；CI 通过不会自动关闭人工用例。
+隔离环境人工操作用例见 [M5 隔离环境人工验收矩阵](M5-ISOLATED-UAT-MATRIX.md)。该矩阵把自动化证据、人工执行和授权阻塞分开记录；CI 通过不会自动关闭人工用例。22 项人工旅程已移到生产上线后由需求方验收，不是项目方发布门禁。
 
 当前产品仍不能向真实员工开放。以下条件全部满足之前，本文只用于准备和本地/隔离环境演练：
 
-- 生产 PasswordVerifier、PasswordHashGenerator、InitialCredentialIssuer 已通过适用算法安全审查和 Workers Free CPU/内存/并发验收；不能以本地耗时或 Wasm 编译替代。
-- 登录、Session 签发/撤销、首次改密、主动改密、管理员重置、账号创建和 Bootstrap 的真实密码旅程完成浏览器 E2E。
+- 系统所有者已选择带随机盐的 MD5 认证并接受离线猜测风险；MD5 账号创建、登录、密码重置和首次改密的完整本地浏览器 smoke 已通过。生产认证和初始化流程尚未部署验证。
+- 生产登录、Session 签发/撤销、首次改密、主动改密、管理员重置、账号创建和 Bootstrap 在获批目标环境完成浏览器 E2E。
 - Core/Worker 当前代码 SHA 的格式、测试、Clippy、Rust/npm 依赖审计、Wrangler 本地 D1 migrations、SSR/Chromium smoke、备份恢复和安全回归全部通过。
 - 对当前具体 commit、Cloudflare 远程 D1 migration、Worker 部署及内部访问入口分别取得单次明确授权；任何一项授权均不隐式包含其他动作。
-- 至少完成一次隔离数据库备份恢复演练，恢复后验证账号、任务、任务事件、通知、审计和组织成员关系数量/一致性。
-- 20–100 人目标的生产容量、CPU/D1 使用量和成本余量有可追溯证据；本地 100 用户 smoke 不能替代线上容量证据。
+- 本地真实 Age + Wrangler D1 备份恢复 round-trip 已通过；生产加密副本的独立保管、恢复和回滚演练仍需完成。
+- D1 账户写入额度差异已对账并有安全容量余量证据；本地 100 用户 smoke 不能替代线上容量证据。
 - 管理员手册、员工快速上手、FAQ/事故 Runbook 已由实际操作演练验证，所有示例 URL、命令和权限边界与当前部署一致。
 
-**当前已知发布门禁：** 生产 KDF 仍由 fail-closed `WorkerKdfGate` 阻断。即使账号 API/UI 已接线、D1 SQL 回归通过，也不能真实登录、签发初始密码或启动员工试用。
+**当前已知发布门禁：** MD5 认证和账号 UI 已通过本地完整 smoke，生产 Worker 仍未部署。D1 quota reconciliation、生产恢复/回滚、部署凭据、管理员初始化和入口安全检查通过前，不启动真实员工试用。
 
 Product Worker #52035767531 对精确 SHA `08b0a18db34966b21e91f427bbc6119d205f9ab5` 完整 success，Session HTTP Cookie 清理隔离故障注入通过；默认 Worker 测试路由 404。此前 #51987697197 已通过 Team/Project 生命周期 Chromium 10 项断言；Product Core #51979925456/#51981103018 通过统计独立参考复算与匿名样本校验器 9 项单测；PBKDF2 Web Crypto 本地固定向量正确。以上均为本地/隔离环境和合成身份证据，不解除生产 KDF、远程 D1、生产灾备、部署和员工 UAT 门禁。
 
@@ -54,7 +58,7 @@ Product Worker #52035767531 对精确 SHA `08b0a18db34966b21e91f427bbc6119d205f9
 
 | 领域 | 已有自动化证据 | 仍未关闭的人工/环境验收 |
 |---|---|---|
-| 认证与账号 | 有效合成 Session 下创建/重置/首次改密的 KDF fail-closed HTTP/D1 回归；账号禁用/归档和旧 Session 撤销的 Chromium 旅程 | Workers Free 真实 KDF CPU/内存/并发测量、正式算法审批、真实凭据登录/首次改密/重置密码旅程 |
+| 认证与账号 | 带盐 MD5 账号创建、登录、重置、首次改密及旧 Session 撤销的本地 HTTP/Chromium 回归 | 生产部署后真实管理员初始化和员工角色旅程；MD5 离线猜测风险由系统所有者接受 |
 | 组织与 RBAC | 多层级管理、Scope 授权、团队/项目归档恢复及 D1 原子回滚相关测试；账号归档真实 Chromium UI | 管理员和各层级角色在真实目标环境中的端到端人工操作；实际业务组织数据核对 |
 | 任务与通知 | Worker API/D1 真实任务状态、首次/重复完成、重新打开、阻塞区间事件；事件触发通知及收件人隔离回归 | 管理者分配、员工自主创建、协作、验收、通知已读等完整角色旅程的人工可用性确认 |
 | 统计与导出 | Product Worker #51931656713 已通过 Chromium 窗口/粒度联动、无 Scope 空状态、跨 Scope JSON/CSV 403、拒绝 CSV 不写审计、部分失败双向故障注入和可选 summary 缺失回退 | 真实业务数据复算、导出内容人工核对 |
@@ -65,16 +69,16 @@ Product Worker #52035767531 对精确 SHA `08b0a18db34966b21e91f427bbc6119d205f9
 
 | 验收能力 | 当前自动化入口 | 数据/身份边界 |
 |---|---|---|
-| 登录 HTTP 安全、Bootstrap HMAC、可信来源、BodyLimit、no-store、限流 Secret fail-closed | `crates/task-worker/scripts/auth-http-security-smoke.mjs`、`auth-rate-limit-secret-fail-closed-smoke.mjs`，由 `ui-smoke.sh` 编排 | 仅本地 Wrangler、隔离 D1、合成凭据；不执行真实密码 KDF |
+| 登录 HTTP 安全、Bootstrap HMAC、可信来源、BodyLimit、no-store、限流 Secret fail-closed 和 MD5 认证 | `crates/task-worker/scripts/auth-http-security-smoke.mjs`、`auth-rate-limit-secret-fail-closed-smoke.mjs`、`admin-account-md5-browser-smoke.mjs`，由 `ui-smoke.sh` 编排 | 本地 Wrangler、隔离 D1 和合成凭据；不是生产部署验证 |
 | Session 登录态、登出、账号禁用/归档后的旧 Session 拒绝 | `crates/task-worker/scripts/browser-logout-smoke.mjs` | 本地 Chromium 注入合成 Session Cookie；验证业务授权和撤销，不证明真实登录 |
 | 任务协作角色与页面控件隔离 | `crates/task-worker/scripts/task-collaboration-ui-smoke.mjs` | 本地 Chromium + 合成 Session；分别覆盖 observer/collaborator |
 | 统计窗口/粒度、无 Scope 空状态、双向部分失败、可选 summary 缺失回退 | `crates/task-worker/scripts/reports-time-analytics-browser-smoke.mjs` | 本地 Chromium、隔离 D1；故障注入仅修改本地响应 |
 | 备份密文校验、真实 Age 加密、Wrangler 本地 D1 独立恢复 | `test-backup-d1-age.sh`、`test-backup-d1-wrangler-age.sh`、`test-restore-d1-wrangler-local.sh` | 合成多表数据；不访问远程 D1、不触发生产恢复 |
 | 团队/项目归档、恢复和 D1 原子回滚 | `test-organization-resource-lifecycle.py` 与 Worker D1 smoke | 本地隔离数据库；不代表真实业务组织数据已核对 |
 
-上述脚本只能作为隔离环境自动化证据。使用 SQL 直接构造 Session fixture 是测试手段，不能用于生产账号初始化，也不能替代真实 KDF、真实登录与员工操作验收。
+上述脚本只能作为隔离环境自动化证据。使用 SQL 直接构造 Session fixture 是测试手段，不能用于生产账号初始化，也不能替代目标环境认证、真实业务数据复核与需求方试用。
 
-**人工验收执行限制：** 当前生产 KDF Gate 仍 fail closed，且未授权远程部署/公网入口，因此不能创建真实员工凭据或启动真实员工试用。不得使用模拟 Session、手工 D1 写入或降低密码参数来伪造人工验收完成。可继续在本地/隔离环境完善自动化旅程和手册；只有真实凭据与目标环境门禁通过后，才执行真实角色人工演练。
+**人工验收执行限制：** 当前正式 Worker 未部署，不能创建生产员工凭据或启动真实员工试用。不得使用模拟 Session 或手工 D1 写入伪造人工验收完成。M5 22 项旅程由需求方在生产上线后执行。
 
 
 ### 阶段 A：隔离环境测试账号验收

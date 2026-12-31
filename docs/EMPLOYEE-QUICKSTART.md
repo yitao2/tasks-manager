@@ -1,16 +1,16 @@
-## 2026-12-30 状态校准
+## 2026-12-31 当前状态
 
-当前版本仍是员工快速开始的验收草稿，尚无可供真实员工使用的生产访问地址或正式账号。系统所有者已决定使用带随机盐的 MD5 摘要，代码通过专项 Runtime smoke；完整 UI 认证回归、生产恢复/回滚和部署检查仍未通过。MD5 离线猜测风险由系统所有者接受，请勿将本地隔离浏览器窗口、合成 Session 或测试账号当作正式员工入口。M5 22 项需求方试用检查安排在生产上线后，不作为项目方上线前置任务。
+当前仍无可供员工使用的生产访问地址或正式账号。系统所有者决定采用带随机盐的 MD5 摘要并接受离线猜测风险。完整本地 UI 认证回归已通过，生产备份/恢复、D1 额度差异、部署和入口检查仍未完成。不要把本地隔离浏览器窗口、合成 Session 或测试账号当作正式员工入口。M5 22 项需求方试用检查安排在生产上线后，不作为项目方上线前置任务。
 
 ---
 
 # TeamWork 员工快速上手手册（验收草稿）
 
-> **当前验收基线：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功。Worker 56 个实际步骤、Core 16 项实际检查均无失败；各只有一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体均执行成功。
+> **最近本地验证：** 完整 UI smoke、Rust workspace 测试、Worker 47/47 单测、Clippy、release Wasm、前端构建、依赖审计和本地 Age/Wrangler D1 恢复均通过。以上不代表生产部署验收。
 
-Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cookie 与并发改密 D1 Batch、PBKDF2 candidate Worker Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。并发改密实际验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
+本地自动化已通过 SSR/Chromium、MD5 账号创建与密码重置、Session Cookie、组织/账号/RBAC/审计/Analytics、Age/Wrangler 本地备份恢复和 migration ledger。并发改密回归验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
 
-上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。M5 人工检查安排在生产上线后由需求方试用；完整认证 UI 回归、D1 容量口径、生产备份/灾备、正式部署/访问入口和部署后健康检查仍需有证据关闭。
+上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。M5 人工检查安排在生产上线后由需求方试用；D1 容量口径、生产备份/灾备、正式部署/访问入口和部署后健康检查仍需有证据关闭。
 >
 > 状态：内部验收草稿，**不是已发布的员工操作手册**。
 > 目标读者：普通成员、任务负责人、协作人员。
@@ -186,7 +186,7 @@ TeamWork 用于记录任务负责人、状态、优先级、截止日期、进�
 
 Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/runs/51987697197) 对 SHA `7901c13627dcdd2aaa8eb983879b5b1d8630065f` 完整 success；本地 Chromium 已覆盖团队经理编辑其授权 Team/Project、Project 生命周期、跨 Team 归档项目隔离、Team 归档级联及恢复后的新经理/子项目/成员授权边界。该结果是管理侧资源生命周期的隔离环境自动化证据，不代表员工真实登录或员工 UAT 已完成。
 
-生产 KDF 与真实凭据登录仍由 `WorkerKdfGate` fail closed；尚无可供真实员工使用的生产账号或内部访问地址。本文继续是验收草稿。员工实际操作步骤必须等认证、部署、数据备份和内部访问门禁通过后，在获批环境中由员工演练确认；当前不得把本地合成身份测试当成员工试用结果。
+本地认证回归通过不代表生产 Worker 已部署。本文继续是验收草稿。员工实际操作步骤必须等生产认证、部署、数据备份和访问门禁通过后，由需求方在真实环境验收；当前不得把本地合成身份测试当作员工试用结果。
 
 
 ## 2026-12-27 当前主线状态
@@ -200,5 +200,5 @@ Product Worker [#52051460796](https://github.com/yitao2/tasks-manager/actions/ru
 - Chromium 任务生命周期日志明确通过管理员、team-manager、team-supervisor、team-leader 四类角色的任务分配旅程；并通过成员进度、阻塞/解除阻塞、验收退回/重提/通过、完成任务重开、取消任务重开与历史记录检查。
 - 成员恢复后的审计断言按实际 Team/Project Scope 限定：只要求本次离队涉及的 Team `910000201` 与 Project `910000203` 授权/审计事件被撤销或记录，同时验证无关 Team `910000101` 的独立有效角色保留。该修复只调整测试快照范围，没有放宽产品权限或审计行为。
 - 本轮提交涉及测试脚本与 CI 触发标记，不修改产品运行时代码。证据来自本地 Wrangler、隔离 D1、合成 Session 和 Chromium，不代表人工 UAT、真实认证或生产验收。
-- 仍未执行远程/生产 D1、真实 Workers Free KDF 资源测量与算法审批、生产备份介质/Time Travel/远程恢复、部署、公网/内部访问开放或真实员工 UAT；相关门禁继续关闭。
+- 仍未完成 D1 账户写入额度对账、生产加密备份外部保管与恢复演练、部署凭据、管理员初始化、正式访问入口和部署后健康检查；相关门禁继续关闭。
 

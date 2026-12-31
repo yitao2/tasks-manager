@@ -1,19 +1,19 @@
-## 2026-12-30 晚间状态校准（覆盖下方旧 CI 快照）
+## 2026-12-31 当前状态（覆盖下方旧 CI 快照）
 
-- 最新产品自动化基线：Product Worker #870 [Run 52769819313](https://github.com/yitao2/tasks-manager/actions/runs/52769819313)，56 个实际步骤成功、0 失败；Auth Benchmark POC #315 [Run 52772905807](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) 成功。以上均为本地/隔离测试，不是生产验收。
-- PBKDF2 Preview Benchmark #8 [Run 52774547485](https://github.com/yitao2/tasks-manager/actions/runs/52774547485) 因缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` 在创建 Preview 前失败；真实 CPU/内存资源数据仍不存在。WorkerKdfGate 必须保持 fail closed。
-- 用户决定 M5 22 项人工旅程移至生产上线后的需求方验收；不要求项目方上线前逐项执行，也不把未执行项标记为通过。
-- 生产 Worker 未部署，公网/内部入口未开放；真实员工账号、生产备份恢复和部署仍需独立授权。本手册继续是验收草稿，不可用于生产操作。
+- 系统所有者决定采用带随机盐、版本化格式的 MD5 密码摘要，并接受其离线猜测风险。完整本地 `ui-smoke.sh`、Worker 47/47 测试、release Wasm、Rust/Wasm Clippy、前端构建和依赖审计均通过。最新改动已提交本地 `main`，尚未推送。
+- Dashboard 尚无正式产品 Worker 或产品路由，生产 D1 账户用量差异仍阻塞远程容量复测；生产加密备份、恢复和回滚也未完成。
+- Cloudflare Dashboard 浏览器已登录，本机 Wrangler CLI 未认证。不得在 CLI 授权前执行部署或生产 Secret 写入。
+- M5 的 22 项人工旅程安排在生产上线后由需求方验收，不作为项目方上线前置门禁。
 
 ---
 
 # TeamWork 管理员操作手册（验收草稿）
 
-> **当前验收基线：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功。Worker 56 个实际步骤、Core 16 项实际检查均无失败；各只有一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体均执行成功。
+> **最近本地验证：** 完整 UI smoke、Rust workspace 测试、Worker 47/47 单测、Clippy、release Wasm、前端构建、依赖审计和本地 Age/Wrangler D1 恢复均通过。以上不代表生产部署验收。
 
-Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cookie 与并发改密 D1 Batch、PBKDF2 candidate Worker Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。并发改密实际验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
+本地自动化已通过 SSR/Chromium、MD5 账号创建与密码重置、Session Cookie、组织/账号/RBAC/审计/Analytics、Age/Wrangler 本地备份恢复和 migration ledger。并发改密回归验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
 
-上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。M5 人工检查安排在生产上线后由需求方试用；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要适用的安全门禁与授权。
+上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。M5 人工检查安排在生产上线后由需求方试用；远程 D1、生产备份/灾备、正式部署/访问入口和真实员工试用仍未完成。
 >
 > 状态：内部验收草稿，**不是生产操作手册**。
 > 适用对象：系统管理员、获授权的团队/项目管理者。
@@ -43,14 +43,14 @@ Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cooki
 
 | 状态 | 含义 | 当前操作边界 |
 |---|---|---|
-| `pending` | 已创建，等待首次设置密码 | 创建/改密 API 与 UI 已接线；生产 KDF Gate 未关闭前无法签发/修改真实凭据 |
+| `pending` | 已创建，等待首次设置密码 | 创建/改密 API 与 UI 已接线；本地 MD5 流程已回归，生产部署和管理员初始化尚未验收 |
 | `active` | 正常账号 | 可按授权使用系统 |
 | `disabled` | 已禁用 | 不能登录；已有 Session 会被撤销 |
 | `archived` | 已归档 | 不可登录、不可恢复；终态归档会撤销 Session、成员关系、Team/Project Scope 角色及双向代理授权，保留任务/审计/汇报历史 |
 
-首次安装入口为 `/setup`，由运维人员预先在 Worker Secret 中配置 `AUTH_BOOTSTRAP_TOKEN`，再使用一次性令牌创建首个系统管理员。该入口目前已接入代码，但因生产 KDF 门禁尚未通过，当前仍会 fail closed，不会写入管理员账号。数据库只要存在任意用户就永久关闭 bootstrap；成功后必须删除 Worker Secret。
+首次安装入口为 `/setup`。运维人员需预先在 Worker Secret 中配置 `AUTH_BOOTSTRAP_TOKEN`，再使用一次性令牌创建首个系统管理员。此操作尚未在生产 Worker 执行，部署前需确认 D1 为空并准备限流 Secret；成功创建后必须删除 bootstrap Secret。数据库只要存在任意用户就永久关闭 bootstrap。
 
-账号创建和重置密码依赖生产 KDF 与认证闭环，目前尚不能供真实员工使用。若 API 返回 503 `password_kdf_unavailable`，代表安全门禁主动关闭；本次不会创建账号记录或返回一次性初始密码。不得反复提交同一请求、通过 D1 手工写入账号或使用明文、弱哈希初始密码。
+本地账号创建、初始登录、密码重置和首次改密的 MD5 认证路径已通过 smoke。生产 Worker 尚未部署，因此本手册目前不能用于真实账号发放。MD5 离线猜测风险由系统所有者接受，运维人员应持续在发布材料中披露。
 
 ### 2.2 创建账号与直属下级账号
 
@@ -78,7 +78,7 @@ Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cooki
 
 **汇报关系后续调整：** 账号创建后的直属上级调整仅允许持有全局 `user:change_manager` 权限的系统管理员通过管理界面执行（API：`PATCH /api/users/{user_id}/manager`）。每次实际变更必须填写 1–500 字节的非空原因；服务端检查用户和新上级存在、禁止自指及汇报环，并在写入时再次校验旧关系，冲突时返回 409 `manager_relation_conflict`。团队经理、主管和组长不能自行修改直属上级，也不能通过创建账号接口把直属上级指定为其他人。
 
-**当前安全限制：** 账号创建需要生产 KDF 签发一次性初始凭据。当前 `WorkerKdfGate` 保持 fail closed，管理员和团队管理者的创建请求均会返回 HTTP 503 `password_kdf_unavailable`；请求不会创建账号/成员/角色/审计半成品，也不会返回初始密码或 Session Cookie。该状态不是普通表单错误，不要反复盲目提交、手工写 D1、使用固定密码或绕过 KDF Gate。首个系统管理员只能通过受控 `/setup` bootstrap 流程创建；普通账号创建接口不接受 `system_admin` 角色。
+**当前安全边界：** 本地 MD5 认证成功路径已回归，生产认证尚未经过部署后验证。出现 503 时应按响应错误码排查限流 Secret、D1 或运行时问题，不得将所有 503 归因为密码算法。不要手工写 D1 或绕过 `/setup`。首个系统管理员只能经受控 bootstrap 流程创建；普通账号创建接口不接受 `system_admin` 角色。
 
 ### 2.3 编辑账号资料
 
@@ -302,8 +302,8 @@ KEEP_LOCAL_RESTORE=yes \
 
 | 问题 | 当前处理 |
 |---|---|
-| 无法登录或没有员工账号 | 登录/创建 API 已接线，但生产 KDF Gate 阻止真实凭据验证/签发；不要手工插入生产账号 |
-| 需要首次改密或重置密码 | API/页面已接线，但 KDF Gate 阻止生产验证/派生；当前不可用于真实员工 |
+| 无法登录或没有员工账号 | 正式 Worker 尚未部署，因此当前没有生产账号或访问地址；不要手工插入生产账号 |
+| 需要首次改密或重置密码 | 本地 MD5 认证路径已回归，生产行为要等部署后验证 |
 | 需要归档员工账号 | 先禁用账号并调整仍在职直属下级，再由持有 `user:archive:all` 的系统管理员执行不可逆终态归档；最后一名有效系统管理员受保护 |
 | 统计日期与趋势口径 | BLK-016 已冻结为 Asia/Shanghai、周一为周起点、左闭右开区间；仍应以页面展示的统计窗口为准 |
 | 需要恢复生产数据库 | 必须执行独立授权、备份核验、恢复审批与数据核对；不能通过设置页按钮处理 |

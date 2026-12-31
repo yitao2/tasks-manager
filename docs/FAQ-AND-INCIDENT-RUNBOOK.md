@@ -1,19 +1,19 @@
-## 2026-12-30 晚间状态校准（覆盖下方旧 CI 快照）
+## 2026-12-31 当前状态
 
-- 最新 Product Worker #870 [Run 52769819313](https://github.com/yitao2/tasks-manager/actions/runs/52769819313) 56 个实际步骤成功、0 失败；Auth Benchmark POC #315 [Run 52772905807](https://github.com/yitao2/tasks-manager/actions/runs/52772905807) 成功。它们只代表本地/隔离自动化证据。
-- 真实 Preview Benchmark #8 [Run 52774547485](https://github.com/yitao2/tasks-manager/actions/runs/52774547485) 因缺少 `CLOUDFLARE_PREVIEW_TEST_API_TOKEN` 在 Preview 创建前失败，未产生真实 KDF 请求或 Analytics 样本。
-- D1 Run #9/#10 的 Job 按 workflow 安全条件 skipped，不是容量脚本失败；下一次定时复测为 2026-12-31 08:05（北京时间），读取保护阈值 4.2M rows。
-- M5 的 22 项需求方试用检查安排在生产上线后；生产部署、访问入口、灾备和真实员工试用仍未完成相应门禁。本文仍是验收草稿，不是生产 Runbook。
+- 完整本地认证与 UI smoke 已通过，认证采用系统所有者选定的带随机盐 MD5；离线猜测风险由所有者接受。
+- Dashboard 中尚无正式产品 Worker。Cloudflare D1 写入额度差异使远程容量测试继续暂停；生产备份/恢复和部署后健康检查也未完成。
+- 本机 Wrangler CLI 未登录，不能执行生产部署或配置 Secret。M5 22 项需求方验收安排在上线后。
+- 本文仍是验收草稿，不是经过生产演练的 Runbook。
 
 ---
 
 # TeamWork 常见问题与故障处理 Runbook（验收草稿）
 
-> **当前验收基线：** Product Worker #847 [Run 52279587023](https://github.com/yitao2/tasks-manager/actions/runs/52279587023) 与 Product Core #639 [Run 52279587021](https://github.com/yitao2/tasks-manager/actions/runs/52279587021) 对 SHA 28727c0 双轨完整成功。Worker 56 个实际步骤、Core 16 项实际检查均无失败；各只有一个 cargo-audit 安装步骤因缓存命中 skipped，审计主体均执行成功。
+> **最近本地验证：** 完整 UI smoke、Rust workspace 测试、Worker 47/47 单测、Clippy、release Wasm、前端构建、依赖审计和本地 Age/Wrangler D1 恢复均通过。以上不代表生产部署验收。
 
-Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cookie 与并发改密 D1 Batch、PBKDF2 candidate Worker Runtime、组织/账号/Bootstrap/限流/RBAC/审计/Analytics/Scope、Age/Wrangler 本地备份恢复和 fresh migrations/ledger。并发改密实际验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
+本地自动化已通过 SSR/Chromium、MD5 账号创建与密码重置、Session Cookie、组织/账号/RBAC/审计/Analytics、Age/Wrangler 本地备份恢复和 migration ledger。并发改密回归验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
 
-上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。M5 人工检查安排在生产上线后由需求方试用；WorkerKdfGate 继续 fail closed。Remote KDF、远程 D1、生产备份/灾备、正式部署/访问入口、真实员工试用分别需要适用的安全门禁与授权。
+上述均为本地/隔离自动化证据，不构成人工 UAT 或生产验收。M5 人工检查安排在生产上线后由需求方试用；远程 D1、生产备份/灾备、正式部署/访问入口和真实员工试用仍未完成。
 >
 > 状态：内部验收草稿，**未经过生产部署或真实员工事故演练**。
 > 适用对象：系统管理员、值班支持和受授权运维人员。
@@ -48,22 +48,21 @@ Worker #847 已通过 SSR/Chromium、管理员重置 fail-closed、Session Cooki
 
 ### 3.1 无法登录或提示没有有效会话
 
-当前正式生产登录、生产 PasswordVerifier/KDF、首次改密和账号发放尚未闭环。若处于当前开发/验收阶段，没有正式员工可用账号是预期限制。
+生产 Worker 尚未部署，所以目前没有正式员工入口或账号。MD5 登录、账号创建、重置密码和首次改密已通过本地 smoke，但生产行为仍未验证。
 
 - 不要通过 D1 手工插入用户或写入临时密码。
 - 不要尝试测试账号、模拟 Session 或弱哈希绕过生产门禁。
 - 若未来内部试用中发生单用户 401，先确认管理员是否发放账号、账号是否 active、浏览器是否保留有效 Session；不要发送 Session Cookie 给支持人员。
 - 若出现 503 或多个用户同时失败，升级为 S1，记录错误时间和请求 ID；检查 Worker 与 D1 可用性。不得仅凭 401/503 页面提示更改账号状态。
 
-### 3.1.1 管理员或团队管理者创建账号时提示生产 KDF 不可用
+### 3.1.1 管理员或团队管理者创建账号失败
 
-在 Workers Free 真实 KDF 资源测量与算法审批完成前，`WorkerKdfGate` 会主动 fail closed。管理员或团队管理者提交账号创建后若收到 HTTP 503 `password_kdf_unavailable`：
+本地 MD5 账号创建与初始凭据 UI 回归已通过。生产环境尚未部署，真实创建流程不能使用。若后续部署后 API 返回 503：
 
-- 这是当前安全门禁的预期结果，不是密码输错或账号重名。
-- 本次不会创建账号记录，也不会返回一次性初始密码；不要尝试手工写入 D1、复用旧初始密码或降低 KDF 参数。
-- 不要反复提交同一账号请求；待正式 KDF 验收与授权完成后，再按正常账号创建流程操作。
-- KDF 门禁关闭期间，系统管理员和团队管理者的账号创建都不可用。门禁开放后，团队经理只能创建主管、主管只能创建组长、组长只能创建普通成员；团队管理者的直属上级由服务端固定为当前操作者，不能通过请求体覆盖。
-- 如果响应是其他错误码，按具体错误码和请求 ID 排查；不要将所有 503 都归类为 KDF 门禁。
+- 按响应错误码和请求 ID 排查 D1、限流 Secret、bootstrap 状态或运行时错误。
+- 不要直接通过 D1 写入用户、Session 或密码摘要。
+- 账号已存在或管理员权限不足时，按对应的冲突/授权错误处理；不要把所有 503 都当作密码问题。
+- 成功创建后，初始密码只能通过批准的安全渠道交付，不得写入日志、工单或任务描述。
 
 ### 3.2 看不到团队、项目或任务
 
