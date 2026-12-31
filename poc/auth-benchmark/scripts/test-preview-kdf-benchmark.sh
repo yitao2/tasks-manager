@@ -21,6 +21,7 @@ case "$*" in
     touch "$PREVIEW_SECRET_SET"
     ;;
   *"preview secret delete"*)
+    if [[ "${FAKE_SECRET_ALREADY_MISSING:-}" == true ]]; then echo 'This Worker does not exist on your account. [code: 10007]' >&2; exit 1; fi
     touch "$PREVIEW_SECRET_REVOKED"
     ;;
   *"preview delete"*)
@@ -131,7 +132,7 @@ rm -f "$PREVIEW_SECRET_SET" "$PREVIEW_SECRET_REVOKED" "$PREVIEW_DELETED" "$WORKE
   cd "$script_dir/.."
   bash scripts/run-preview-kdf-benchmark.sh create
 )
-FAKE_PREVIEW_ALREADY_MISSING=true FAKE_WORKER_ALREADY_MISSING=true FAKE_URL_GONE=true PREVIEW_DELETE_VERIFY_ATTEMPTS=1 PREVIEW_DELETE_VERIFY_INTERVAL=0 \
+FAKE_SECRET_ALREADY_MISSING=true FAKE_PREVIEW_ALREADY_MISSING=true FAKE_WORKER_ALREADY_MISSING=true FAKE_URL_GONE=true PREVIEW_DELETE_VERIFY_ATTEMPTS=1 PREVIEW_DELETE_VERIFY_INTERVAL=0 \
   bash "$script_dir/run-preview-kdf-benchmark.sh" cleanup > "$tmp/already-missing-output" 2>&1
 grep -q 'preview_cleanup=verified' "$tmp/already-missing-output"
 echo "Worker Preview already-absent resource cleanup mock passed."
