@@ -1,0 +1,78 @@
+name: TeamWork - Verify production admin bootstrap
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_read_only_check:
+        description: Confirm read-only counts for first-admin, global role, and bootstrap audit
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: teamwork-production-admin-bootstrap-read-only-check
+  cancel-in-progress: false
+
+jobs:
+  verify-bootstrap:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_read_only_check == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: crates/task-worker
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.15.0"
+
+      - name: Install locked Worker tooling
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify production bootstrap using aggregate read-only query
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" || -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+            echo "::error::Cloudflare account ID or D1 read credential is unavailable."
+            exit 1
+          fi
+          query="SELECT
+            (SELECT COUNT(*) FROM users) AS user_count,
+            (SELECT COUNT(*) FROM users AS u
+              JOIN user_roles AS ur ON ur.user_id = u.id
+              JOIN roles AS r ON r.id = ur.role_id
+              WHERE r.role_key = 'system_admin'
+                AND ur.scope_type = 'global'
+                AND ur.scope_id IS NULL
+                AND ur.revoked_at IS NULL
+                AND u.status != 'archived') AS active_system_admin_count,
+            (SELECT COUNT(*) FROM audit_logs
+              WHERE action = 'account.created'
+                AND target_type = 'user'
+                AND json_extract(metadata_json, '$.bootstrap') = 1) AS bootstrap_audit_count"
+          result="$(npx --no-install wrangler d1 execute teamwork-production --remote --config wrangler.jsonc --command "$query" --json)"
+          jq -e '
+            .[0].success == true and
+            (.[0].results[0].user_count | type == "number" and . >= 1) and
+            (.[0].results[0].active_system_admin_count | type == "number" and . >= 1) and
+            (.[0].results[0].bootstrap_audit_count | type == "number" and . == 1)
+          ' <<<"$result" >/dev/null || {
+            echo "::error::Production bootstrap counts did not satisfy the expected invariants."
+            exit 1
+          }
+          jq '.[0].results[0]' <<<"$result"
+          echo "Read-only bootstrap verification passed. No PII, password material, or row identifiers were selected."
