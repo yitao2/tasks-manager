@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "docs/D1-REMOTE-CAPACITY-ONE-TIME-AUTHORIZATION-2026-12-31.md"
+      - "docs/D1-REMOTE-CAPACITY-ONE-TIME-AUTHORIZATION-2027-01-01.md"
   workflow_dispatch:
     inputs:
       confirm_capacity_test:
@@ -19,8 +20,8 @@ on:
         type: boolean
         default: false
   schedule:
-    # 额度重置后 15 分钟执行；预留 5 分钟 Analytics ingestion lag，仅 2026-12-31 放行。
-    - cron: "15 0 31 12 *"
+    # 额度重置后 15 分钟执行；预留 5 分钟 Analytics ingestion lag，仅 2027-01-01 放行。
+    - cron: "15 0 1 1 *"
 
 permissions:
   contents: read
@@ -36,7 +37,7 @@ jobs:
        (inputs.confirm_capacity_test == true || inputs.quota_preflight_only == true)) ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
        contains(github.event.head_commit.message, '[remote-d1-once]')) ||
-      (github.event_name == 'schedule' && startsWith(github.run_started_at, '2026-12-31'))
+      (github.event_name == 'schedule' && startsWith(github.run_started_at, '2027-01-01'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -48,10 +49,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          reset_epoch="$(date -u -d '2026-12-31T00:00:00Z' +%s)"
+          reset_epoch="$(date -u -d '2027-01-01T00:00:00Z' +%s)"
           now_epoch="$(date -u +%s)"
           if (( now_epoch < reset_epoch )); then
-            echo "::error::D1 Workers Free daily row quota resets at 2026-12-31 00:00 UTC; remote D1 run is blocked until then."
+            echo "::error::D1 Workers Free daily row quota resets at 2027-01-01 00:00 UTC; remote D1 run is blocked until then."
             exit 1
           fi
       - name: Checkout main
