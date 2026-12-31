@@ -25,7 +25,8 @@
 - 工作流检查 Worker 名称、production D1 UUID，并要求 `workers_dev=false`、`preview_urls=false`，不接受 route 或 custom domain。部署 token 使用独立 Secret `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，不会复用 D1 token。
 - 发布前工作流要求 Product Worker 和 Product Core 在同一 SHA 均有成功 GitHub Actions 记录，并执行锁定依赖安装、npm audit、D1 预算和 migration-ledger 单测、正式 build 与 Wrangler dry-run，随后只运行 `wrangler deploy`。它不会运行远程 D1 migration、生产 D1 写入或配置 Worker Secret。
 - 该工作流的生产上传仍须由需求方对包含此工作流的准确 main SHA 单独授权。初次部署保持无公网入口，无法作为需求方可访问的上线版本；开放 workers.dev 或配置域名需单独明确授权并通过访问安全检查。
-- 当前工作区已添加该流程，尚未提交或推送到 GitHub，因此它还不能在 Actions 中运行。部署 token 和精确 SHA 的单次授权也尚未就绪。
+- 工作流已推送到 GitHub，首次版本提交为 `0f10f2ebbbabf9de4d0e043e049b1a8e16f68947`。Product Worker 与 Product Core 均在该 SHA 成功，发布工作流的默认未确认运行按预期 skipped 且无步骤执行。后续提交若成为发布目标，仍须各自在准确 SHA 上取得两条 CI 成功记录并重新单独授权。
+- 当前仍没有 `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，也未授权生产 Worker 上传或启用公网入口。
 
 ## 上线前门禁
 
