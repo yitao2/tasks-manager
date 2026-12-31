@@ -6,10 +6,10 @@
 - **认证实现已按系统所有者决定切换为带随机 16-byte salt 的 MD5。** 使用版本化哈希编码与固定长度常量时间比较；MD5 易受离线密码猜测攻击，系统所有者已明确接受该风险。本地 Worker 单测 47/47、release Wasm、隔离 Runtime 与认证链路回归已通过。以上不代表正式 Worker 已部署。
 - 本轮重跑前恢复了本机缓存 Playwright 的临时模块解析；该模块没有加入产品依赖。Wrangler 与 Topcoat adapter 版本未升级。
 - **npm 依赖审计已清零。** 将锁定覆盖 `ws` 更新至 `8.23.4`，`npm audit --omit=optional --audit-level=high` 报告 0 项漏洞。Wrangler 与 Topcoat adapter 版本未升级。
-- **D1 当日账户用量已在 Cloudflare Dashboard 只读核验。** 2026-12-31 页面显示账户总读取 899.44k / 5M、总写入 40.9k / 100k rows/day。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) artifact 的 `d1-capacity-report.json` 明确记录 Harness `total_rows_written=39,910`，不是此前台账误记的 79,820；Artifact `18298624188` 的保留报告现已复核。Harness 与 Dashboard 数值差约 990 rows，但账户预检当时返回空数据库列表且未记录账户 writes，现有证据不能确认差额来源。生产 migration ledger 已只读核对，临时容量库已删除。
+- **D1 当日账户用量已在 Cloudflare Dashboard 只读核验。** 2026-12-31 页面显示账户总读取 899.44k / 5M、总写入 40.9k / 100k rows/day。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) artifact 的 `d1-capacity-report.json` 明确记录 Harness `total_rows_written=39,910`，不是此前台账误记的 79,820；Artifact `18298624188` 的保留报告现已复核。Dashboard 汇总还包括临时库 migration / schema 操作，且 D1 会计入关联索引写入，因此约 990 rows 与 Run #15 已记录操作相符；旧 artifact 没有逐 migration 写入明细，无法精确拆分该部分。临时容量库已删除。
 - **生产 migration ledger 已核对一致。** Run #15 只读确认生产库 `d1_migrations` 存在，仓库 30 项 migration 与生产已应用的 30 项相符，pending/unknown 均为空。此前的 29 项记录已过时。
-- **D1 写入额度保护已实现，远程复测仍被安全挡住。** Run #15 使用的 SHA `2ec60439` 只有读取预检；后续当前代码已加入账户级 rows_written 预检、空样本 fail closed，测试预算 40k 且预留 15k。7 项 budget tests 通过。Dashboard 当天显示 40.9k rows_written，高于当前 preflight 的 5k 准入阈值；Run #15 Harness 报告的实际总写入为 39,910，差额约 990 尚未被账户级查询证据解释。当前工作流会拒绝启动远程 D1 测试。
-- Dashboard 当前 production 数据库行显示 207 reads / 0 writes，POC 数据库显示 0 / 0；已删除临时容量库不在数据库列表中。单库行没有覆盖解释当日账户累计值，保留的 Run #15 artifact 能确认 Harness 写入是 39,910 rows，但 account-wide 用量预检当时结果为空。保持远程 D1 操作暂停。
+- **D1 写入额度保护已实现，远程复测当前仍被门禁挡住。** Run #15 使用的 SHA `2ec60439` 只有读取预检；之后加入账户级 `rows_written` 预检，测试预算 40k 且预留 15k。Cloudflare 文档说明，Insights 用量列表只包含所选窗口里有用量的数据库；API 成功且完整窗口返回空列表代表观测值为 0，不再将空列表误判为缺失样本。7 项预算测试覆盖零用量情形。2026-12-31 Dashboard 显示 40.9k writes，高于 5k 单日准入阈值，所以当日必须拒绝复测；下一步先执行只读 quota-preflight-only，再依据当日完整窗口结果判断是否启动容量测试。
+- Dashboard 当前 production 数据库行显示 207 reads / 0 writes，POC 数据库显示 0 / 0；已删除临时容量库不在数据库列表中。Cloudflare Insights 文档说明删除的数据库仍计入账户汇总，所以单库列表不能与账户汇总一一对应。Run #15 account-wide 预检在写入开始前返回空窗口，是当时零用量的有效记录。当前同日 40.9k writes 超过 5k 准入门槛，容量测试暂停到下一 UTC 日并重新只读预检。
 - **备份恢复本地集成回归已通过。** 真实 Age 加密与 Wrangler 本地 D1 导出/恢复 round-trip、恢复后业务不变量校验均通过；仅使用合成数据和临时本地 store。生产加密备份外部保管、生产恢复演练与回滚仍未完成。
 - **正式 Worker 和公开入口尚不存在。** Dashboard 只列出 `teamwork-topcoat-poc-phase0`，没有产品 Worker；账户没有挂载的自定义域名。项目 `wrangler.jsonc` 仍设 `workers_dev=false`、`preview_urls=false`，按 DEC-0018 保持无公网入口。
 - **Cloudflare 登录状态已区分核验。** Dashboard 浏览器会话已登录，但 `wrangler whoami` 显示本机 CLI 未认证。Wrangler OAuth 登录申请多产品读写权限；本轮在授权完成前中止登录。部署凭据尚未就绪。
@@ -21,7 +21,7 @@
 
 - Cloudflare Workers Free D1 读取额度为账户级 5,000,000 rows/day，超额后该账户 D1 查询会失败直至次日 UTC 00:00 重置。
 - 原 4.2M 单次测试阈值距离 5M 过近，且未纳入账户其他数据库当日用量与 Analytics 延迟；不再沿用。
-- 新流程先调用 D1 Insights account-wide databases usage API，检查当天 00:00 UTC 至执行前 5 分钟的全账户 rows_read；窗口缺失、API 失败或已观测 rows_read >250,000 时 fail closed。Run #15 的窗口匹配但 API 返回空数据库列表，该空样本边界见本文件下方终态记录。
+- 新流程先调用 D1 Insights account-wide databases usage API，检查当天 00:00 UTC 至执行前 5 分钟的全账户 rows_read / rows_written；窗口缺失、API 失败、返回达到 1,000 数据库上限或已观测 rows_read >250,000 / rows_written >5,000 时 fail closed。Cloudflare 仅返回窗口内有用量的数据库，因此完整窗口的空列表按 0 用量计算；最近 5 分钟另有预算预留。Runs 可先使用 workflow_dispatch 的 `quota_preflight_only` 输入只读检查，不创建数据库或写入数据。
 - 单次容量 SQL 测试预算降为 2,500,000 rows；额外预留 500,000 rows 覆盖最近 5 分钟 Analytics 延迟及其他并发活动、250,000 rows 覆盖临时库 provision/migration，预估总占用上限 3.5M，至少留 1.5M 账户余量。
 - Workflow 同组并发串行；20/50/100 档仍按实际 rows_read + 下一档保守预留准入，无法容纳的档位安全跳过。若账户有其他远程 D1 活动，不得与本轮测试并发。
 - 该设计显著降低风险，但 Cloudflare 额度是账户级共享资源，外部并发用量和 Analytics 延迟无法由本仓库完全锁定；不作“绝对零风险”承诺。若预检异常，宁可不测，也不冒险消耗额度。
@@ -33,7 +33,7 @@
 - D1 [Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) 于 2026-12-31 执行并 success。账户级预检检查 UTC 00:00 至 02:45 的窗口，返回 0 个有用量数据库和 0 rows_read，额度日上限按 5,000,000 rows 计算，测试投影预算 3,250,000 rows，预留 1,750,000 rows。
 - 预检后 production D1 ledger 只读比较通过：本地 migration SQL 30 项，生产已应用 30 项，pending/unknown 均为空。没有对 production 执行迁移或合成写入。
 - 隔离容量测试实读 884,600 rows、Harness 报告 `total_rows_written=39,910` rows，其中合成数据 seed 写入 39,910 rows，20/50 并发档查询均报告 0 writes。20/50 并发档完成且 0 errors。100 并发档因预计再读 3,152,000 rows，会令本次测试投影达到 4,036,600 rows，超出测试自身 2,500,000 rows 预算而跳过。测试报告剩余读取预算 1,615,400 rows。临时 D1 已由 workflow 清理，Artifact `18298624188` 已上传。
-- 账户级预检只查询并汇总 rows_read，返回空 `databases` 列表。它没有核对全账户 rows_written，也不能把空列表当成账户完整用量的独立证明。Cloudflare Free 的账户级写入日限为 100,000 rows。本轮 Harness 的 39,910 rows 与 Dashboard 40.9k 读数接近，但约 990 rows 的来源未能由 artifact 归属到迁移、建库或其他账户活动。远程 D1 操作暂停，待后续有可用的非空账户级读写用量观测后，才重新评估测试资格；不降低预算门槛。
+- Run #15 版本的账户级预检只聚合读取量，预检在容量库创建和 migrations 运行之前返回空列表。后续当前代码同时检查账户级读写量。Cloudflare Free 写入日限为 100,000 rows；当日 Dashboard 累计 40.9k，高于项目预检 5k 准入阈值。远程 D1 操作暂停到下一 UTC 日重新执行只读预检；若 API 返回完整窗口空列表，则按 0 observed usage 评估，并保留 40k 测试写入预算与 15k 预留。
 - KDF Preview 清理 [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 针对 Preview Run `52781516662` / Attempt `1` success。精确 Preview 和 Worker 删除后，Worker 查询返回 404，日志记为 `worker_deleted=verified`。
 - 系统所有者明确决定使用 MD5 密码派生。当前工作区已接入带随机盐、版本化格式的实现；Worker 单测、release Wasm、isolated Worker Runtime、认证 HTTP 与完整本地 UI smoke 已通过。MD5 离线猜测风险已记录为所有者接受的风险，正式 Worker 尚未部署。
 

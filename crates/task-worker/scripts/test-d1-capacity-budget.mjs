@@ -94,6 +94,11 @@ test("account-wide preflight preserves production and analytics-lag reserves", (
 });
 
 test("account-wide write preflight preserves a daily free quota reserve", () => {
+  const emptyWindow = assessAccountWriteBudget({ observedRowsWritten: 0 });
+  assert.equal(emptyWindow.allowed, true);
+  assert.equal(emptyWindow.projectedRowsWritten, 55_000);
+  assert.equal(emptyWindow.remainingRowsWritten, 45_000);
+
   const allowed = assessAccountWriteBudget({ observedRowsWritten: 5_000 });
   assert.equal(allowed.allowed, true);
   assert.equal(allowed.projectedRowsWritten, 60_000);

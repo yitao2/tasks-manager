@@ -52,7 +52,7 @@ async function quotaPreflight() {
     throw new Error("D1 配额重置后不足 5 分钟，无法取得完整的账户级用量窗口；禁止启动远程测试");
   }
   const query = new URLSearchParams({
-    order_by: "rows_read", since: reset.toISOString(),
+    order_by: "rows_written", since: reset.toISOString(),
     until: analyticsUntil.toISOString(), limit: "1000",
   });
   const path = "/accounts/" + accountId + "/d1/insights/databases?" + query.toString();
@@ -67,14 +67,17 @@ async function quotaPreflight() {
       : "HTTP " + response.status;
     throw new Error("D1 账户级日用量预检失败；fail closed：" + detail);
   }
-  if (body.result.length === 0) {
-    throw new Error("D1 Insights 返回空账户用量样本；无法核验读写日额度，fail closed");
-  }
   const window = body.result_info?.query_window;
   if (!window || Date.parse(window.from) !== reset.getTime() ||
       !Number.isFinite(Date.parse(window.to)) ||
       Math.abs(Date.parse(window.to) - analyticsUntil.getTime()) > 60 * 1000) {
     throw new Error("D1 Insights 返回的 UTC 用量窗口不完整或不匹配；禁止启动远程测试");
+  }
+  // Cloudflare documents that databases with no usage in the requested window are omitted.
+  // A successful, exact full-window response with an empty result therefore represents zero
+  // observed account usage, not a missing sample. Recent five-minute activity remains reserved.
+  if (body.result.length >= 1000) {
+    throw new Error("D1 Insights 达到 1,000 个数据库返回上限，账户用量可能被截断；禁止启动远程测试");
   }
   let observedRowsRead = 0;
   let observedRowsWritten = 0;
@@ -117,7 +120,7 @@ async function quotaPreflight() {
       rows_read: Number(item.rows_read),
       rows_written: Number(item.rows_written),
     })),
-    policy: "账户级预检失败/用量样本为空/读写指标缺失/窗口不匹配/已观测读写超过阈值时 fail closed；读取测试预算 2.5M，写入测试预算 40k，读写分别预留其他活动和遥测延迟。",
+    policy: "账户级预检失败/读写指标缺失/窗口不匹配/数据库结果达到 API 上限/已观测读写超过阈值时 fail closed；完整窗口内空结果表示 Cloudflare 未记录账户用量，按 0 计算；读取测试预算 2.5M，写入测试预算 40k，读写分别预留其他活动和遥测延迟。",
   };
   mkdirSync(tempDir, { recursive: true });
   writeFileSync(join(tempDir, "d1-quota-preflight-report.json"), JSON.stringify(report, null, 2) + "\n");
