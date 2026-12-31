@@ -12,6 +12,7 @@ import {
   D1_PREFLIGHT_MAX_OBSERVED_ROWS,
   D1_QUERY_READ_RESERVATIONS,
   D1_READ_BUDGET_ROWS,
+  summarizeAccountUsage,
 } from "./d1-capacity-budget.mjs";
 
 const specs = [
@@ -109,4 +110,22 @@ test("account-wide write preflight preserves a daily free quota reserve", () => 
   const denied = assessAccountWriteBudget({ observedRowsWritten: 5_001 });
   assert.equal(denied.allowed, false);
   assert.throws(() => assessAccountWriteBudget({ observedRowsWritten: Number.NaN }), /非负安全整数/);
+});
+
+test("complete empty D1 Insights window represents zero account usage", () => {
+  assert.deepEqual(summarizeAccountUsage([]), {
+    databaseCount: 0,
+    rowsRead: 0,
+    rowsWritten: 0,
+  });
+});
+
+test("account usage aggregation validates metrics and refuses a truncated database list", () => {
+  assert.deepEqual(summarizeAccountUsage([
+    { rows_read: "12", rows_written: "7" },
+    { rows_read: 3, rows_written: 4 },
+  ]), { databaseCount: 2, rowsRead: 15, rowsWritten: 11 });
+  assert.throws(() => summarizeAccountUsage([{ rows_read: 1 }]), /有效 rows_written/);
+  assert.throws(() => summarizeAccountUsage([{ rows_read: -1, rows_written: 0 }]), /无效 rows_read/);
+  assert.throws(() => summarizeAccountUsage([{ rows_read: 0, rows_written: 0 }], 1), /API 上限/);
 });

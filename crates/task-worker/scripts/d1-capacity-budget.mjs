@@ -13,6 +13,34 @@ export const D1_UNOBSERVED_WRITE_RESERVE_ROWS = 10_000;
 export const D1_PROVISIONING_WRITE_RESERVE_ROWS = 5_000;
 
 /**
+ * 汇总 Cloudflare D1 Insights 返回的有用量数据库。完整时间窗的空数组表示零用量。
+ * @param {Array<{rows_read?: number|string|null,rows_written?: number|string|null}>} databases
+ * @param {number} [maximumDatabases] API 单页上限；触及上限时无法证明账户汇总完整。
+ */
+export function summarizeAccountUsage(databases, maximumDatabases = 1_000) {
+  if (!Array.isArray(databases)) throw new TypeError("databases 必须是数组");
+  if (!Number.isSafeInteger(maximumDatabases) || maximumDatabases <= 0) {
+    throw new RangeError("maximumDatabases 必须是正整数");
+  }
+  if (databases.length >= maximumDatabases) {
+    throw new Error("D1 Insights 数据库结果达到 API 上限；账户用量可能被截断");
+  }
+  let rowsRead = 0;
+  let rowsWritten = 0;
+  for (const item of databases) {
+    const read = Number(item?.rows_read ?? 0);
+    const written = Number(item?.rows_written ?? Number.NaN);
+    if (!Number.isSafeInteger(read) || read < 0) throw new Error("D1 Insights 返回无效 rows_read");
+    if (!Number.isSafeInteger(written) || written < 0) throw new Error("D1 Insights 未提供有效 rows_written");
+    rowsRead += read;
+    rowsWritten += written;
+    if (!Number.isSafeInteger(rowsRead)) throw new Error("账户级 rows_read 汇总溢出");
+    if (!Number.isSafeInteger(rowsWritten)) throw new Error("账户级 rows_written 汇总溢出");
+  }
+  return { databaseCount: databases.length, rowsRead, rowsWritten };
+}
+
+/**
  * 按上一轮 Cloudflare D1 真实 rows_read 加约 30% 余量，为每类查询保守预留。
  * @type {Readonly<Record<string, number>>}
  */

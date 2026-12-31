@@ -11,6 +11,7 @@ import {
   D1_PROVISIONING_WRITE_RESERVE_ROWS, D1_UNOBSERVED_WRITE_RESERVE_ROWS, D1_WRITE_BUDGET_ROWS,
   D1_QUERY_READ_RESERVATIONS, D1_UNOBSERVED_READ_RESERVE_ROWS,
   assessAccountWriteBudget,
+  summarizeAccountUsage,
 } from "./d1-capacity-budget.mjs";
 
 const API = "https://api.cloudflare.com/client/v4";
@@ -76,27 +77,14 @@ async function quotaPreflight() {
   // Cloudflare documents that databases with no usage in the requested window are omitted.
   // A successful, exact full-window response with an empty result therefore represents zero
   // observed account usage, not a missing sample. Recent five-minute activity remains reserved.
-  if (body.result.length >= 1000) {
-    throw new Error("D1 Insights 达到 1,000 个数据库返回上限，账户用量可能被截断；禁止启动远程测试");
-  }
-  let observedRowsRead = 0;
-  let observedRowsWritten = 0;
-  for (const item of body.result) {
-    const rows = Number(item.rows_read ?? 0);
-    const writes = Number(item.rows_written ?? Number.NaN);
-    if (!Number.isSafeInteger(rows) || rows < 0) throw new Error("D1 Insights 返回无效 rows_read；禁止启动远程测试");
-    if (!Number.isSafeInteger(writes) || writes < 0) throw new Error("D1 Insights 未提供有效 rows_written；禁止启动远程测试");
-    observedRowsRead += rows;
-    observedRowsWritten += writes;
-    if (!Number.isSafeInteger(observedRowsRead)) throw new Error("账户级 rows_read 汇总溢出");
-    if (!Number.isSafeInteger(observedRowsWritten)) throw new Error("账户级 rows_written 汇总溢出");
-  }
+  const { databaseCount: accountDatabaseCount, rowsRead: observedRowsRead,
+    rowsWritten: observedRowsWritten } = summarizeAccountUsage(body.result);
   const assessment = assessAccountReadBudget({ observedRowsRead });
   const writeAssessment = assessAccountWriteBudget({ observedRowsWritten });
   const report = {
     checked_at: now.toISOString(),
     quota_window_utc: { from: window.from, to: window.to },
-    account_database_count_with_usage: body.result.length,
+    account_database_count_with_usage: accountDatabaseCount,
     account_rows_read_observed: observedRowsRead,
     account_rows_written_observed: observedRowsWritten,
     account_daily_read_limit_rows: D1_ACCOUNT_DAILY_READ_LIMIT_ROWS,
