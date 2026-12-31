@@ -26,7 +26,7 @@
 
 1. 需求方已选择自行打开 [`/setup`](https://teamwork-task-manager.960441337.workers.dev/setup) 完成首个管理员初始化。
 2. 使用保存在 `/home/xiaoyi/.config/tasks-manager/bootstrap-token.txt` 的本机初始化 Token。文件权限为 0600。不要在聊天、提交、日志或工单中贴出 Token 或返回的初始密码。
-3. 管理员成功创建后，立即从 Cloudflare Worker 删除 `AUTH_BOOTSTRAP_TOKEN`。数据库出现任何用户后，bootstrap 入口永久关闭。
+3. 管理员成功创建后，立即运行 GitHub Actions 中的 **TeamWork - Remove production bootstrap secret** workflow。选择 `main`，勾选 `confirm_secret_removal` 后运行。该 workflow 只删除 Worker Secret `AUTH_BOOTSTRAP_TOKEN`，随后核对 Secret 名称列表，不部署代码、不运行 D1 migration，也不显示 Secret 值。workflow 定义见 [`remove-bootstrap-secret.yml`](../.github/workflows/remove-bootstrap-secret.yml)。数据库出现任何用户后，bootstrap 入口永久关闭。
 4. 使用管理员账号验证登录、Session、管理员页面、代表性业务 API、D1 查询和审计记录。不要通过直连 SQL 或手工写生产 D1 完成初始化。
 
 ## D1 免费额度策略
