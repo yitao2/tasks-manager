@@ -8,6 +8,7 @@
 - [当前执行状态](EXECUTION-PLAN.md)
 - [Phase 0 Cloudflare 远程状态（2026-12-18 历史快照）](PHASE-0-CURRENT-STATUS.md)
 - [待决事项与卡点](EXECUTION-BLOCKERS.md)
+- [Cloudflare 免费资源首次部署准备](CLOUDFLARE-DEPLOY-RUNBOOK.md)
 - [架构决策记录](DECISIONS.md)
 
 ## 账号、认证与组织

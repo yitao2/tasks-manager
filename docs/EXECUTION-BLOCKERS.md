@@ -12,6 +12,14 @@
 | 正式部署与入口 | **未部署，CLI 凭据未就绪**。Dashboard 只列出 POC Worker，无产品 Worker；自定义域名列表为空，产品配置的 `workers_dev` 与 Preview URL 均关闭。本机 `wrangler whoami` 返回未认证，`wrangler login` 默认请求多产品读写 OAuth scope，本轮未完成授权。 | 需求方需提供最小权限部署 Token，或明确批准该 Wrangler OAuth scope。发布前继续核实 Secret、管理员初始化、入口与访问策略、部署/回滚和部署后 smoke。 |
 | M5 需求方验收 | **上线后进行**。22 项隔离人工旅程不再是项目方上线前置门禁。 | 上线后由需求方试用并反馈；未执行项继续标为未执行。 |
 
+## 2026-12-31 部署准备更新
+
+- 本地正式 Worker build 在 `crates/task-worker` 通过：`npm run build` 完成 release Wasm 与 Topcoat Worker bundle。
+- Wrangler 只读身份检查 `npx --no-install wrangler whoami` 返回未认证。Dashboard 登录状态不能替代 Wrangler/Actions 部署凭据。
+- 只读 D1 预检 [Run #52913949469](https://github.com/yitao2/tasks-manager/actions/runs/52913949469) 观测 899,437 reads / 40,904 writes；容量测试 gate 拒绝，数据库创建、迁移和 seed 均跳过。2027-01-01 UTC 重置后先重跑只读预检。
+- 首次部署 Runbook 已建立于 `docs/CLOUDFLARE-DEPLOY-RUNBOOK.md`。当前仍待部署凭据、入口选择、生产 Secret、加密备份外部保管、生产恢复/回滚演练、首次管理员初始化和部署后 smoke。
+- 当前没有实施 Cloudflare 生产写操作。正式 Worker 上传、生产 D1 migration、Secret 修改和公网入口开放均需要后续分阶段确认与对应授权。
+
 本节覆盖下方同主题的旧时间表、待执行队列和 M5 前置验收描述。所有远程资源操作继续按准确目标和单次授权执行。
 
 ## 2026-12-31 本轮 D1 复测和 Preview 清理终态
