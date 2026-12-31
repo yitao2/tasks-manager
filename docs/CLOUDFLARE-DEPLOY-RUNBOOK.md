@@ -25,7 +25,7 @@
 - 工作流检查 Worker 名称、production D1 UUID，并要求 `workers_dev=true`、`preview_urls=false`，不接受 route 或 custom domain。部署 token 使用独立 Secret `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，不会复用 D1 token。
 - 发布前工作流要求 Product Worker 和 Product Core 在同一 SHA 均有成功 GitHub Actions 记录，并执行锁定依赖安装、npm audit、D1 预算和 migration-ledger 单测、正式 build 与 Wrangler dry-run，随后只运行 `wrangler deploy`。它不会运行远程 D1 migration、生产 D1 写入或配置 Worker Secret。
 - 生产上传与启用 workers.dev 已由需求方对本轮完整上线流程一次性授权。触发仍限定在 main 的准确 SHA、同 SHA 产品 CI 成功和手动发布门禁。workers.dev 是公开入口，部署后需立即验证健康、静态资源、安全响应头、认证与 D1 连接。自定义域名、DNS、route 和 Preview URL 均不在授权范围内。
-- 工作流已推送到 GitHub，首次版本提交为 `0f10f2ebbbabf9de4d0e043e049b1a8e16f68947`。Product Worker 与 Product Core 均在该 SHA 成功，发布工作流的默认未确认运行按预期 skipped 且无步骤执行。后续提交若成为发布目标，仍须各自在准确 SHA 上取得两条 CI 成功记录并重新单独授权。
+- 当前发布候选必须是 `main` 上准确 SHA，且 Product Worker、Product Core 均需在该 SHA 成功。本轮完整授权覆盖满足这些发布门禁后的部署，无需再逐项确认。
 - GitHub 仓库尚未配置 `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，因此生产上传暂时受凭据阻塞。生产上传和 workers.dev 入口已获一次性完整上线授权。
 
 ## 上线前门禁
@@ -40,12 +40,11 @@
 
 ## 当前明确阻塞
 
-- Wrangler 未认证，尚无可用部署凭据。
-- 2026-12-31 检查 GitHub 仓库 Actions Secrets 名称，仅看到 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_D1_API_TOKEN`，没有 Worker 部署 token。D1 token 不得直接复用为 Worker 发布凭据。
-- 访问入口尚未决定。当前配置关闭 workers.dev 与 Preview URL，账户此前未发现自定义域名绑定。
+- GitHub 仓库当前未配置 `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`。需要用户创建账户范围的 Workers Admin Token 并添加到该 GitHub Secret 后才能继续上传。D1 预检/备份/隔离演练继续使用已配置的独立 `CLOUDFLARE_D1_API_TOKEN`。
+- 公开入口策略已确定为 workers.dev；Preview URL、自定义域名、DNS 和 route 保持关闭。
 - 生产备份外部保管、恢复/回滚演练、生产 Secret、首次管理员初始化和部署后验证均未完成。
 - 2026-12-31 D1 账户观测值为 899,437 reads / 40,904 writes。写入余量不满足容量复测门槛，本日不做容量写入测试。2027-01-01 UTC 重置后先重跑只读额度预检。
-- 本 runbook 不授权生产 D1 写入、Secret 修改、Worker 上传、路由/域名开放或恢复操作。
+- 本轮授权允许 Worker 上传、配置所需 Worker Secrets、加密导出生产 D1、隔离临时库恢复演练及启用 workers.dev。它不允许生产 D1 migration、生产恢复、生产合成数据写入、自定义域名/DNS/route 或 Preview URL。
 
 权限依据可查 Cloudflare 官方 [Workers roles and permissions](https://developers.cloudflare.com/workers/authorization/workers/) 与 [Workers authorization](https://developers.cloudflare.com/workers/authorization/)。
 
