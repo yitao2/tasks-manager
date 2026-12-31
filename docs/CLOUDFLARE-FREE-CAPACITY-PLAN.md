@@ -293,7 +293,7 @@ D1 meta 聚合：list n=515，duration P95 0 ms、rows_read P95 184、rows_writt
 
 - 已新增独立 GitHub Actions 工作流 `.github/workflows/d1-remote-capacity.yml` 和 `crates/task-worker/scripts/d1-remote-capacity-benchmark.mjs`。
 - 工作流使用独立 GitHub Secret `CLOUDFLARE_D1_API_TOKEN` 与现有 `CLOUDFLARE_ACCOUNT_ID`。它先检查生产数据库是否为空或有 Wrangler migration ledger，再创建/复用 `teamwork-production` 并应用正式 migrations；未知非空 schema 且无 ledger 时 fail closed。
-- 另建 Run/Attempt 唯一的临时 D1 容量库，注入纯合成数据，测量 20/50/100 用户的任务列表、个人统计和 Team 统计 SQL，并采集 D1 REST meta 的 `duration`、`rows_read`、`rows_written`、`size_after` 以及 API 调用耗时。读取量达到 4,000,000 rows 或写入超过 80,000 rows 时停止/失败，低于项目 Free 额度的保护阈值。
+- 另建 Run/Attempt 唯一的临时 D1 容量库，注入纯合成数据，测量 20/50/100 用户的任务列表、个人统计和 Team 统计 SQL，并采集 D1 REST meta 的 `duration`、`rows_read`、`rows_written`、`size_after` 以及 API 调用耗时。**本节原始阈值 4,000,000 rows read / 80,000 rows written 已被后续更严格的账户级预检和 2,500,000 / 40,000 测试预算取代。** 当前门禁以 `crates/task-worker/scripts/d1-capacity-budget.mjs` 和 `docs/PROJECT-STATUS.md` 的最新状态为准。
 - 仅删除本次运行创建的临时容量库；`teamwork-production` 只初始化 schema，不写合成业务数据。流程不部署 Worker、不开放公网 URL。
 - **证据状态：** 工作流代码已提交，但在出现实际远程 Actions 结果之前，不宣称生产 D1 migrations 或 Cloudflare D1 容量验收已通过。该测试测量 D1 REST query-plane，不等同 Worker HTTP 端到端延迟。
 

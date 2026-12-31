@@ -7,7 +7,7 @@
 | 生产认证链路 | **代码与完整本地回归通过，尚未部署**。按系统所有者明确决定，使用带随机 16-byte salt 的版本化 MD5 摘要，离线猜测风险由所有者接受。提交基线 `b6746e76` 的 MD5 实现及本轮全量 `ui-smoke.sh` 均通过，覆盖账号创建、初始登录、重置、首次改密与浏览器 UI。 | 发布材料持续披露 MD5 风险。生产备份/恢复、部署配置与入口、管理员初始化和部署后验证仍待完成。 |
 | npm 依赖审计 | **通过**。更新 `ws` 锁定覆盖至 `8.23.4`，本地 `npm audit --omit=optional --audit-level=high` 为 0 项漏洞。 | 后续依赖变更继续运行锁定安装和 audit。 |
 | KDF Preview | **清理完成，性能证据仍不足**。Cleanup [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 对 Run `52781516662` / Attempt `1` 删除精确 Preview/Worker，404 验证成功。 | 该历史资源清理关闭。任何新 Preview 测量需独立授权和专用凭据，不把旧测量计为生产认证通过。 |
-| D1 容量与 Schema ledger | **Schema ledger 已核对，远程复测被写入额度预检安全拒绝**。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) 的 SHA `2ec60439` 只预检读取量，Harness 写入 79,820 rows，100 并发因读取预算跳过，临时库已删除。其后当前代码加入账户级 `rows_written` 预检、空样本 fail closed，并设置 40k 测试写入预算、15k 预留；7 项 budget tests 全过。当前 Dashboard 总写入 40.9k，高于 5k 准入阈值，且与旧 Harness 数值尚无法对账。 | 保持远程 D1 暂停。先厘清账户汇总、当前数据库单项计数和已删除临时库的统计口径；不降低预检阈值。只有可靠可观测的写入用量低于准入值并保有测试预算与预留后，才重新做单次容量测试授权。生产 ledger 无需补迁移。 |
+| D1 容量与 Schema ledger | **Schema ledger 已核对，远程复测被写入额度预检安全拒绝**。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) 的 SHA `2ec60439` 只预检读取量；保留的 artifact 报告 Harness `total_rows_written=39,910`，旧台账中的 79,820 是误记。100 并发因读取预算跳过，临时库已删除。其后当前代码加入账户级 `rows_written` 预检、空样本 fail closed，并设置 40k 测试写入预算、15k 预留；7 项 budget tests 全过。Dashboard 当日写入显示 40.9k，和 Harness 相差约 990 rows，账户级 API 样本为空，差额来源仍无法确认。 | 保持远程 D1 暂停。等待可用的非空账户级读写用量证据，并确认账户余量能容纳预算与预留；不降低预检阈值。生产 ledger 无需补迁移。 |
 | 生产备份/恢复 | **本地真实集成 round-trip 通过，生产灾备未完成**。真实 Age 加密、Wrangler 本地 D1 导出/恢复和恢复后业务不变量校验通过，使用合成数据与临时本地 store。 | 准备生产加密备份的独立保管、生产恢复和回滚证据，再按授权执行。 |
 | 正式部署与入口 | **未部署，CLI 凭据未就绪**。Dashboard 只列出 POC Worker，无产品 Worker；自定义域名列表为空，产品配置的 `workers_dev` 与 Preview URL 均关闭。本机 `wrangler whoami` 返回未认证，`wrangler login` 默认请求多产品读写 OAuth scope，本轮未完成授权。 | 需求方需提供最小权限部署 Token，或明确批准该 Wrangler OAuth scope。发布前继续核实 Secret、管理员初始化、入口与访问策略、部署/回滚和部署后 smoke。 |
 | M5 需求方验收 | **上线后进行**。22 项隔离人工旅程不再是项目方上线前置门禁。 | 上线后由需求方试用并反馈；未执行项继续标为未执行。 |
@@ -18,8 +18,8 @@
 
 - [D1 Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) success。账户级读取预检返回空数据库列表、0 rows_read，读取预算投影 3,250,000，读取余量 1,750,000。该工作流没有账户级 rows_written 预检。
 - 生产 `teamwork-production` 只读核对通过，仓库与生产均为 30 项 migration，pending/unknown 均为空。容量只在 Run/Attempt 临时 D1 上测量并清理。
-- 20/50 并发档读取 884,600 rows，均 0 errors，Harness 报告写入 79,820 rows。100 并发档按读取预算保护跳过，若执行会增加保守预留 3,152,000 rows，使本轮投影读量达到 4,036,600 rows。Artifact `18298624188` 记录最终报告，剩余读取预算 1,615,400 rows。
-- 预检返回空 `databases` 样本，不能单独视为账户级读取用量已完整呈现。该工作流没有查询账户 rows_written。由于 D1 Free 写入上限为 100,000 rows/day，79,820 rows 的 Harness 写入和未计入的 migration/provision 写入可能接近账户限额。后续远程操作暂停，先核实 Cloudflare usage 面板/API 的当日读写累计，并修正预检及测试写入预算。
+- 20/50 并发档读取 884,600 rows，均 0 errors，Harness artifact 报告写入 39,910 rows（seed 写入 39,910，查询 writes 为 0）。100 并发档按读取预算保护跳过，若执行会增加保守预留 3,152,000 rows，使本轮投影读量达到 4,036,600 rows。Artifact `18298624188` 记录最终报告，剩余读取预算 1,615,400 rows。
+- 预检返回空 `databases` 样本，不能单独视为账户级读写用量已完整呈现。Run #15 工作流没有查询账户 rows_written。由于 D1 Free 写入上限为 100,000 rows/day，Harness 自身报告 39,910 rows，Dashboard 显示 40.9k，约 990 rows 差额无法由现存 artifact 归属。后续远程操作暂停，等待有数据的账户级用量观测，并保留当前测试写入预算门槛。
 - KDF Preview Cleanup [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) success。指定 Preview 与 Worker 删除完成，Worker API 查询 404，清理项关闭。
 - 系统所有者决定使用 MD5，代码和完整本地认证回归现已通过。MD5 离线猜测风险由所有者接受并继续披露；正式 Worker 部署与生产上线验证尚未完成。
 

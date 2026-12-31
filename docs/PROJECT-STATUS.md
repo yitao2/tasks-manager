@@ -6,10 +6,10 @@
 - **认证实现已按系统所有者决定切换为带随机 16-byte salt 的 MD5。** 使用版本化哈希编码与固定长度常量时间比较；MD5 易受离线密码猜测攻击，系统所有者已明确接受该风险。本地 Worker 单测 47/47、release Wasm、隔离 Runtime 与认证链路回归已通过。以上不代表正式 Worker 已部署。
 - 本轮重跑前恢复了本机缓存 Playwright 的临时模块解析；该模块没有加入产品依赖。Wrangler 与 Topcoat adapter 版本未升级。
 - **npm 依赖审计已清零。** 将锁定覆盖 `ws` 更新至 `8.23.4`，`npm audit --omit=optional --audit-level=high` 报告 0 项漏洞。Wrangler 与 Topcoat adapter 版本未升级。
-- **D1 当日账户用量已在 Cloudflare Dashboard 只读核验。** 2026-12-31 页面显示账户总读取 899.44k / 5M、总写入 40.9k / 100k rows/day。此前 [Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) Harness 记录 79,820 rows_written，但该值与当前 dashboard 总量不同，可能统计口径或时间窗口不同。账户写入余量约 59.1k rows；在确认 Harness 口径并遵循单次授权前，不再启动远程容量测试。生产 migration ledger 已只读核对，临时容量库已删除。
+- **D1 当日账户用量已在 Cloudflare Dashboard 只读核验。** 2026-12-31 页面显示账户总读取 899.44k / 5M、总写入 40.9k / 100k rows/day。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) artifact 的 `d1-capacity-report.json` 明确记录 Harness `total_rows_written=39,910`，不是此前台账误记的 79,820；Artifact `18298624188` 的保留报告现已复核。Harness 与 Dashboard 数值差约 990 rows，但账户预检当时返回空数据库列表且未记录账户 writes，现有证据不能确认差额来源。生产 migration ledger 已只读核对，临时容量库已删除。
 - **生产 migration ledger 已核对一致。** Run #15 只读确认生产库 `d1_migrations` 存在，仓库 30 项 migration 与生产已应用的 30 项相符，pending/unknown 均为空。此前的 29 项记录已过时。
-- **D1 写入额度保护已实现，远程复测仍被安全挡住。** Run #15 使用的 SHA `2ec60439` 只有读取预检；后续当前代码已加入账户级 rows_written 预检、空样本 fail closed，测试预算 40k 且预留 15k。7 项 budget tests 通过。Dashboard 当天显示 40.9k rows_written，高于当前 preflight 的 5k 准入阈值；加上 Harness 79,820 与 Dashboard 总数仍无法对账，当前工作流会拒绝启动远程 D1 测试。
-- Dashboard 当前 production 数据库行显示 207 reads / 0 writes，POC 数据库显示 0 / 0；已删除临时容量库不在数据库列表中。账户汇总与单库数据范围仍不足以解释 Run #15 的 79,820 rows_written，保持远程 D1 操作暂停。
+- **D1 写入额度保护已实现，远程复测仍被安全挡住。** Run #15 使用的 SHA `2ec60439` 只有读取预检；后续当前代码已加入账户级 rows_written 预检、空样本 fail closed，测试预算 40k 且预留 15k。7 项 budget tests 通过。Dashboard 当天显示 40.9k rows_written，高于当前 preflight 的 5k 准入阈值；Run #15 Harness 报告的实际总写入为 39,910，差额约 990 尚未被账户级查询证据解释。当前工作流会拒绝启动远程 D1 测试。
+- Dashboard 当前 production 数据库行显示 207 reads / 0 writes，POC 数据库显示 0 / 0；已删除临时容量库不在数据库列表中。单库行没有覆盖解释当日账户累计值，保留的 Run #15 artifact 能确认 Harness 写入是 39,910 rows，但 account-wide 用量预检当时结果为空。保持远程 D1 操作暂停。
 - **备份恢复本地集成回归已通过。** 真实 Age 加密与 Wrangler 本地 D1 导出/恢复 round-trip、恢复后业务不变量校验均通过；仅使用合成数据和临时本地 store。生产加密备份外部保管、生产恢复演练与回滚仍未完成。
 - **正式 Worker 和公开入口尚不存在。** Dashboard 只列出 `teamwork-topcoat-poc-phase0`，没有产品 Worker；账户没有挂载的自定义域名。项目 `wrangler.jsonc` 仍设 `workers_dev=false`、`preview_urls=false`，按 DEC-0018 保持无公网入口。
 - **Cloudflare 登录状态已区分核验。** Dashboard 浏览器会话已登录，但 `wrangler whoami` 显示本机 CLI 未认证。Wrangler OAuth 登录申请多产品读写权限；本轮在授权完成前中止登录。部署凭据尚未就绪。
@@ -32,8 +32,8 @@
 
 - D1 [Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) 于 2026-12-31 执行并 success。账户级预检检查 UTC 00:00 至 02:45 的窗口，返回 0 个有用量数据库和 0 rows_read，额度日上限按 5,000,000 rows 计算，测试投影预算 3,250,000 rows，预留 1,750,000 rows。
 - 预检后 production D1 ledger 只读比较通过：本地 migration SQL 30 项，生产已应用 30 项，pending/unknown 均为空。没有对 production 执行迁移或合成写入。
-- 隔离容量测试实读 884,600 rows、Harness 报告写入 79,820 rows。20/50 并发档完成且 0 errors。100 并发档因预计再读 3,152,000 rows，会令本次测试投影达到 4,036,600 rows，超出测试自身 2,500,000 rows 预算而跳过。测试报告剩余读取预算 1,615,400 rows。临时 D1 已由 workflow 清理，Artifact `18298624188` 已上传。
-- 账户级预检只查询并汇总 rows_read，返回空 `databases` 列表。它没有核对全账户 rows_written，也不能把空列表当成账户完整用量的独立证明。Cloudflare Free 的账户级写入日限为 100,000 rows。本轮 Harness 的 79,820 rows_written 接近该额度，迁移写入和同日其他账户活动需要另行核验。远程 D1 操作暂停，下一步先由 Cloudflare usage 面板/API 核对该日读写用量，再修正预算预检和测试写入预算。
+- 隔离容量测试实读 884,600 rows、Harness 报告 `total_rows_written=39,910` rows，其中合成数据 seed 写入 39,910 rows，20/50 并发档查询均报告 0 writes。20/50 并发档完成且 0 errors。100 并发档因预计再读 3,152,000 rows，会令本次测试投影达到 4,036,600 rows，超出测试自身 2,500,000 rows 预算而跳过。测试报告剩余读取预算 1,615,400 rows。临时 D1 已由 workflow 清理，Artifact `18298624188` 已上传。
+- 账户级预检只查询并汇总 rows_read，返回空 `databases` 列表。它没有核对全账户 rows_written，也不能把空列表当成账户完整用量的独立证明。Cloudflare Free 的账户级写入日限为 100,000 rows。本轮 Harness 的 39,910 rows 与 Dashboard 40.9k 读数接近，但约 990 rows 的来源未能由 artifact 归属到迁移、建库或其他账户活动。远程 D1 操作暂停，待后续有可用的非空账户级读写用量观测后，才重新评估测试资格；不降低预算门槛。
 - KDF Preview 清理 [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 针对 Preview Run `52781516662` / Attempt `1` success。精确 Preview 和 Worker 删除后，Worker 查询返回 404，日志记为 `worker_deleted=verified`。
 - 系统所有者明确决定使用 MD5 密码派生。当前工作区已接入带随机盐、版本化格式的实现；Worker 单测、release Wasm、isolated Worker Runtime、认证 HTTP 与完整本地 UI smoke 已通过。MD5 离线猜测风险已记录为所有者接受的风险，正式 Worker 尚未部署。
 
