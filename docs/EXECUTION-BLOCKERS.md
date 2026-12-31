@@ -7,9 +7,9 @@
 | 生产认证链路 | **代码与完整本地回归通过，尚未部署**。按系统所有者明确决定，使用带随机 16-byte salt 的版本化 MD5 摘要，离线猜测风险由所有者接受。提交基线 `b6746e76` 的 MD5 实现及本轮全量 `ui-smoke.sh` 均通过，覆盖账号创建、初始登录、重置、首次改密与浏览器 UI。 | 发布材料持续披露 MD5 风险。生产备份/恢复、部署配置与入口、管理员初始化和部署后验证仍待完成。 |
 | npm 依赖审计 | **通过**。更新 `ws` 锁定覆盖至 `8.23.4`，本地 `npm audit --omit=optional --audit-level=high` 为 0 项漏洞。 | 后续依赖变更继续运行锁定安装和 audit。 |
 | KDF Preview | **清理完成，性能证据仍不足**。Cleanup [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 对 Run `52781516662` / Attempt `1` 删除精确 Preview/Worker，404 验证成功。 | 该历史资源清理关闭。任何新 Preview 测量需独立授权和专用凭据，不把旧测量计为生产认证通过。 |
-| D1 容量与 Schema ledger | **Schema ledger 已核对，额度安全性需补证据**。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) 确认生产 ledger 30/30 一致。容量 Harness 读取 884,600 rows、写入 79,820 rows，100 并发因读取预算跳过，临时库已删除。预检只核对读取量，未核对全账户写入用量。 | 暂停远程 D1 操作。先核实 2026-12-31 Cloudflare 账户 rows_read/rows_written 实际用量，再修复预检和缩减测试写入预算。生产 ledger 无需补迁移。 |
+| D1 容量与 Schema ledger | **Schema ledger 已核对，额度安全性需补证据**。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) 确认生产 ledger 30/30 一致。容量 Harness 读取 884,600 rows、写入 79,820 rows，100 并发因读取预算跳过，临时库已删除。Dashboard 当天账户总写入 40.9k，当前数据库行未显示对应写入，尚无法对账。 | 暂停远程 D1 操作。先核实 Cloudflare 账户 rows_read/rows_written 统计口径和临时库删除后的显示范围，再修复账户级写入预检及测试预算。生产 ledger 无需补迁移。 |
 | 生产备份/恢复 | **本地真实集成 round-trip 通过，生产灾备未完成**。真实 Age 加密、Wrangler 本地 D1 导出/恢复和恢复后业务不变量校验通过，使用合成数据与临时本地 store。 | 准备生产加密备份的独立保管、生产恢复和回滚证据，再按授权执行。 |
-| 正式部署与入口 | **未部署，CLI 凭据未就绪**。Dashboard 浏览器已登录；本机 `wrangler whoami` 返回未认证。`wrangler login` 默认请求多产品读写 OAuth scope，本轮未完成授权。 | 需求方需确认采用 Wrangler OAuth，或提供最小权限部署 Token。之后再核实 Secrets、DB binding/schema、管理员初始化、部署/回滚、HTTPS 访问边界和部署后 smoke。 |
+| 正式部署与入口 | **未部署，CLI 凭据未就绪**。Dashboard 只列出 POC Worker，无产品 Worker；自定义域名列表为空，产品配置的 `workers_dev` 与 Preview URL 均关闭。本机 `wrangler whoami` 返回未认证，`wrangler login` 默认请求多产品读写 OAuth scope，本轮未完成授权。 | 需求方需提供最小权限部署 Token，或明确批准该 Wrangler OAuth scope。发布前继续核实 Secret、管理员初始化、入口与访问策略、部署/回滚和部署后 smoke。 |
 | M5 需求方验收 | **上线后进行**。22 项隔离人工旅程不再是项目方上线前置门禁。 | 上线后由需求方试用并反馈；未执行项继续标为未执行。 |
 
 本节覆盖下方同主题的旧时间表、待执行队列和 M5 前置验收描述。所有远程资源操作继续按准确目标和单次授权执行。
