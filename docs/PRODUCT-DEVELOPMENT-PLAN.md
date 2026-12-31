@@ -2201,4 +2201,4 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - 本地 Mock 新增“Secret、Preview、Worker 均已不存在”场景；保留 Worker 删除真实失败必须报错的负向场景。该测试随当前 Auth Benchmark CI 运行，尚未取得最终通过结果。
 - 两轮 Auth Benchmark CI（Run `52859863233`、`52859880893`）在 npm audit 阶段失败：`ws@8.23.0` 命中 GHSA-rx28-c24h-x234 与 GHSA-w7p6-25gg-jppr，3 项 high。没有采用 `npm audit fix --force`，避免把 Wrangler 降级到 3.x；将 override 与 lockfile 更新为 `ws@8.23.2`，该版本包含两项漏洞修复。
 - 当前 main SHA：`3782292b3ffa379a08a71fa5a2de3fe55fce6f6d`。Auth Benchmark 最新 CI Run `52875170300` 排队等待；较早 Run `52874982675` 正在执行其旧 SHA 的本地构建步骤。待最新 SHA 的完整本地 CI（含 npm audit、Preview lifecycle mock、Wasm build 与本地 Web Crypto smoke）全部通过后，再进行一次精确旧资源清理验证。
-- 本批次没有重新创建 Preview、没有发起远程 541 请求、没有执行 Analytics 性能查询。60,000 iterations 仅为本轮测试参数，不构成生产安全参数批准；OWASP PBKDF2-HMAC-SHA256 600,000 iterations 基线不变，`WorkerKdfGate` 保持 fail closed。
+- 本批次没有重新创建 Preview、没有发起远程 541 请求、没有执行 Analytics 性能查询。\n- M5 22 项隔离人工旅程不再作为第一版交付前置门禁；改为需求方在交付试用阶段直接检查并反馈。验收台账应标记为“需求方验收/试用阶段”，不得要求需求方在部署前逐项完成 22 项人工验收。60,000 iterations 仅为本轮测试参数，不构成生产安全参数批准；OWASP PBKDF2-HMAC-SHA256 600,000 iterations 基线不变，`WorkerKdfGate` 保持 fail closed。
