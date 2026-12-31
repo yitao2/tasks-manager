@@ -190,7 +190,7 @@ if (changePasswordForm) {
         const messages = {
           current_password_invalid: "当前密码不正确。",
           new_password_policy_violation: "新密码不符合密码策略。",
-          password_change_unavailable: "密码修改服务暂时不可用；可能是生产 KDF 门禁或数据库服务未就绪。",
+          password_change_unavailable: "密码修改服务暂时不可用，请稍后重试。",
           password_change_conflict: "账号凭据或当前会话已变化，请重新登录后重试。",
           authentication_unavailable: "认证服务暂时不可用，请稍后重试。",
         };
@@ -210,7 +210,7 @@ if (changePasswordForm) {
   });
 }
 
-// 页面导航仅使用当前服务器认证响应；KDF 门禁不会被前端导航逻辑绕过。
+// 页面导航仅使用当前服务器认证响应，不能由前端状态覆盖认证结果。
 (async function enforceSessionNavigation() {
   const path = window.location.pathname;
   const onLoginPage = path === "/login";

@@ -44,7 +44,7 @@ try {
   await panel.waitFor({ state: "visible" });
   await page.locator('#account-create-role option[value="member"]').waitFor({ state: "attached" });
   await page.locator("#account-create-username").fill(username);
-  await page.locator("#account-create-display-name").fill("KDF 门禁浏览器回归");
+  await page.locator("#account-create-display-name").fill("MD5 账号创建浏览器回归");
   await page.locator("#account-create-email").fill("");
   await page.locator("#account-create-role").selectOption("member");
   await page.locator("#account-create-team").selectOption("");
@@ -61,9 +61,7 @@ try {
   assert.equal(Object.hasOwn(body, "password_hash"), false, "不得返回存储哈希");
 
   await page.waitForFunction(() =>
-    document.querySelector("#account-create-message")?.textContent?.includes(
-      "账号已创建",
-    ) === true,
+    document.querySelector("#account-create-message")?.textContent?.includes("已创建") === true,
   );
   assert.equal(await page.locator("#one-time-credential").isVisible(), true,
     "创建成功后必须展示一次性初始凭据");

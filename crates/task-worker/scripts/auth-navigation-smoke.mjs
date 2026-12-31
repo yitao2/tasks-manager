@@ -117,11 +117,11 @@ try {
     await context.close();
   }
 
-  // 正式登录仍由 WorkerKdfGate fail closed；浏览器必须展示专用 KDF 提示并恢复表单。
+  // 错误或未知账号必须统一拒绝，且浏览器恢复登录表单并避免回显密码。
   {
-    const { context, page } = await newContext(null, "登录 KDF 门禁");
+    const { context, page } = await newContext(null, "无效凭据登录");
     await navigateAndSettle(page, "/login", "/login");
-    await page.locator("#login-username").fill("synthetic-kdf-navigation-user");
+    await page.locator("#login-username").fill("synthetic-invalid-navigation-user");
     const submittedPassword = "synthetic-invalid-password-never-echo";
     await page.locator("#login-password").fill(submittedPassword);
     const responsePromise = page.waitForResponse((response) =>
@@ -129,18 +129,18 @@ try {
     );
     await page.locator("#login-submit").click();
     const response = await responsePromise;
-    assert.equal(response.status(), 503);
+    assert.equal(response.status(), 401);
     const body = await response.json();
     assert.deepEqual(
       { ok: body.ok, error: body.error, user: body.user, next_action: body.next_action },
-      { ok: false, error: "password_kdf_unavailable", user: null, next_action: null },
+      { ok: false, error: "invalid_credentials", user: null, next_action: null },
     );
     assert.equal(response.headers()["cache-control"], "no-store");
     assert.equal(response.headers()["set-cookie"] ?? null, null);
     await page.waitForFunction(() => {
       const message = document.querySelector("#login-message");
       const submit = document.querySelector("#login-submit");
-      return message?.textContent?.includes("生产密码 KDF 尚未完成") && submit?.disabled === false;
+      return message?.textContent?.includes("账号或密码错误") && submit?.disabled === false;
     });
     const message = await page.locator("#login-message").textContent();
     assert.ok(!message.includes(submittedPassword), "登录错误提示不得回显密码");
@@ -149,40 +149,39 @@ try {
     await context.close();
   }
 
-  // pending 用户提交改密仍由生产 KDF Gate 拒绝；不得改写账号/Session 或清理凭据。
+  // pending 用户用正确初始密码完成首次改密，账号激活并撤销旧 Session。
   {
-    const { context, page } = await newContext(pendingToken, "改密 KDF 门禁");
+    const { context, page } = await newContext(pendingToken, "首次改密");
     await navigateAndSettle(page, "/change-password", "/change-password");
-    const currentPassword = "synthetic-current-password";
+    const currentPassword = "fixture-current-password";
     const newPassword = "synthetic-new-password-12";
     await page.locator("#change-password-current").fill(currentPassword);
     await page.locator("#change-password-new").fill(newPassword);
     await page.locator("#change-password-confirm").fill(newPassword);
-    const responsePromise = page.waitForResponse((response) =>
-      new URL(response.url()).pathname === "/api/auth/change-password"
-    );
+    let responseBody;
+    await page.route("**/api/auth/change-password", async (route) => {
+      const upstream = await route.fetch();
+      responseBody = await upstream.json();
+      await route.fulfill({ response: upstream, body: JSON.stringify(responseBody) });
+    });
+    const responsePromise = page.waitForResponse((response) => {
+      return new URL(response.url()).pathname === "/api/auth/change-password";
+    });
     await page.locator("#change-password-submit").click();
     const response = await responsePromise;
-    assert.equal(response.status(), 503);
-    const body = await response.json();
-    assert.equal(body.ok, false);
-    assert.equal(body.error, "password_change_unavailable");
+    assert.equal(response.status(), 200);
+    const body = responseBody;
+    assert.ok(body, "改密响应必须在浏览器跳转前被测试路由完整读取");
+    assert.equal(body.ok, true);
+    assert.equal(body.error, null);
+    assert.equal(body.next_action, "login");
     assert.equal(Object.hasOwn(body, "auth_version"), false,
       "改密错误响应不得暴露 auth_version");
     assert.equal(response.headers()["cache-control"], "no-store");
-    assert.equal(response.headers()["set-cookie"] ?? null, null);
-    await page.waitForFunction(() => {
-      const message = document.querySelector("#change-password-message");
-      const submit = document.querySelector("#change-password-submit");
-      return message?.textContent?.includes("密码修改服务暂时不可用") && submit?.disabled === false;
-    });
-    assert.equal(await page.locator("#change-password-current").inputValue(), currentPassword);
-    assert.equal(await page.locator("#change-password-new").inputValue(), newPassword);
-    assert.equal(await page.locator("#change-password-confirm").inputValue(), newPassword);
+    assert.equal(await page.waitForURL((url) => url.pathname === "/login"), undefined);
+    await page.locator("#login-form").waitFor({ state: "visible" });
     assert.equal(JSON.stringify(body).includes(currentPassword), false);
     assert.equal(JSON.stringify(body).includes(newPassword), false);
-    const cookies = await context.cookies(baseUrl.href);
-    assert.ok(cookies.some((cookie) => cookie.name === "__Host-session" && cookie.value === pendingToken));
     const session = await page.evaluate(async () => {
       const response = await fetch("/api/auth/session", {
         credentials: "same-origin",
@@ -191,14 +190,13 @@ try {
       });
       return { status: response.status, body: await response.json() };
     });
-    assert.equal(session.status, 200);
-    assert.equal(session.body.ok, true);
-    assert.equal(session.body.user.status, "pending");
-    assert.equal(session.body.next_action, "change_password");
+    assert.equal(session.status, 401);
+    assert.equal(session.body.ok, false);
+    assert.equal(session.body.error, "unauthenticated");
     await context.close();
   }
 
-  // system_admin 的真实目录按钮执行密码重置；KDF Gate 必须在 UI/API/D1 三层 fail closed。
+  // system_admin 的真实目录按钮成功重置密码，只在 UI 展示一次性凭据。
   {
     const { context, page } = await newContext(adminToken, "system_admin 管理员重置密码");
     const pageErrors = [];
@@ -256,46 +254,36 @@ try {
     await resetButton.click();
     const resetResponse = await resetResponsePromise;
     assert.match(confirmationMessage, /smoke-member|重置/);
-    assert.equal(resetResponse.status(), 503, "生产 KDF 未获准时管理员密码重置必须 fail closed");
+    assert.equal(resetResponse.status(), 200, "MD5 认证可用时管理员密码重置必须成功");
     const resetBody = await resetResponse.json();
-    assert.deepEqual(
-      {
-        ok: resetBody.ok,
-        error: resetBody.error,
-        user_id: resetBody.user_id,
-        initial_password: resetBody.initial_password,
-      },
-      {
-        ok: false,
-        error: "password_kdf_unavailable",
-        user_id: targetUser.id,
-        initial_password: null,
-      },
-    );
+    assert.equal(resetBody.ok, true);
+    assert.equal(resetBody.error, null);
+    assert.equal(resetBody.user_id, targetUser.id);
+    assert.match(resetBody.initial_password, /^[0-9a-f]{48}$/);
     assert.equal(resetResponse.headers()["cache-control"], "no-store");
     assert.equal(resetResponse.headers()["set-cookie"] ?? null, null);
     assert.equal(Object.hasOwn(resetBody, "password_hash"), false);
     assert.equal(Object.hasOwn(resetBody, "token"), false);
     await page.waitForFunction(() =>
-      document.querySelector("#global-user-directory-message")?.textContent?.includes(
-        "生产密码 KDF 尚未完成 Workers Free 资源验收，账号凭据操作保持关闭。",
-      ) === true
+      document.querySelector("#global-user-directory-message")?.textContent?.includes("密码已重置") === true
     );
-    assert.equal(await resetButton.isEnabled(), true, "重置失败后账号目录按钮必须恢复可操作");
-    assert.equal(await page.locator("#one-time-credential").isHidden(), true,
-      "KDF 门禁失败后不得显示一次性密码面板");
+    assert.equal(await resetButton.isEnabled(), true, "重置完成后账号目录按钮必须恢复可操作");
+    assert.equal(await page.locator("#one-time-credential").isVisible(), true,
+      "重置成功后必须显示一次性密码面板");
+    assert.equal(await page.locator("#one-time-credential-username").textContent(), "smoke-member");
+    assert.equal(await page.locator("#one-time-credential-password").textContent(), resetBody.initial_password);
     const cookies = await context.cookies(baseUrl.href);
     assert.deepEqual(
       cookies.filter((cookie) => cookie.name === "__Host-session").map((cookie) => cookie.value),
       [adminToken],
-      "重置失败不得更换或清除现有管理员 Session Cookie",
+      "密码重置不得更换或清除现有管理员 Session Cookie",
     );
-    assert.deepEqual(pageErrors, [], "管理员密码重置 KDF 失败不应产生未处理 JavaScript 异常");
+    assert.deepEqual(pageErrors, [], "管理员密码重置成功不应产生未处理 JavaScript 异常");
     await context.close();
   }
 
   process.stdout.write(
-    "Auth navigation and KDF fail-closed browser smoke passed: anonymous/pending/active redirects, unavailable Session behavior, login/change-password/admin-reset 503 UI recovery, no credential disclosure and no Cookie issuance.\n",
+    "Auth navigation and MD5 credential browser smoke passed: anonymous/pending/active redirects, unavailable Session behavior, invalid-login rejection, first-password change and administrator reset UI.\n",
   );
 } finally {
   await browser.close();

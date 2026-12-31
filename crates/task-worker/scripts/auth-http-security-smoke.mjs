@@ -237,7 +237,7 @@ for (const path of dynamicPageRoutes) {
 }
 
 // OriginLayer 对无 Origin / Fetch Metadata 的非浏览器请求按默认策略放行时，
-// 仍必须由 Session 认证、RBAC 和 KDF Gate 分别完成后续安全判定。
+// 仍必须由 Session 认证、RBAC 与凭据服务分别完成后续安全判定。
 const originlessAccountCreatePayload = {
   username: "originless-account-create-smoke",
   display_name: "Originless 请求安全边界回归",

@@ -214,7 +214,7 @@ struct ProjectProgressExportRow {
 
 /// 将工时加权进度分子转换成百分比；没有分母时保留空值。
 fn calculate_weighted_progress_percent(numerator: i64, denominator: i64) -> Option<f64> {
-    (denominator > 0).then(|| numerator as f64 / denominator as f64 * 100.0)
+    (denominator > 0).then_some(numerator as f64 / denominator as f64 * 100.0)
 }
 
 /// 查询当前登录用户负责或参与且有权读取的任务状态汇总。
@@ -469,9 +469,9 @@ pub async fn project_progress_analytics(
         ));
     };
     let task_completion_percent = (row.active_task_count > 0)
-        .then(|| row.completed_task_count as f64 / row.active_task_count as f64 * 100.0);
+        .then_some(row.completed_task_count as f64 / row.active_task_count as f64 * 100.0);
     let estimate_coverage_percent = (row.active_task_count > 0)
-        .then(|| row.estimated_task_count as f64 / row.active_task_count as f64 * 100.0);
+        .then_some(row.estimated_task_count as f64 / row.active_task_count as f64 * 100.0);
     let weighted_progress_percent = calculate_weighted_progress_percent(
         row.weighted_progress_numerator,
         row.estimated_minutes_total,
@@ -837,9 +837,9 @@ pub async fn export_project_progress_csv(cx: &Cx) -> Result<Response> {
     };
 
     let task_completion_percent = (row.active_task_count > 0)
-        .then(|| row.completed_task_count as f64 / row.active_task_count as f64 * 100.0);
+        .then_some(row.completed_task_count as f64 / row.active_task_count as f64 * 100.0);
     let estimate_coverage_percent = (row.active_task_count > 0)
-        .then(|| row.estimated_task_count as f64 / row.active_task_count as f64 * 100.0);
+        .then_some(row.estimated_task_count as f64 / row.active_task_count as f64 * 100.0);
     let weighted_progress_percent = calculate_weighted_progress_percent(
         row.weighted_progress_numerator,
         row.estimated_minutes_total,
@@ -1312,7 +1312,7 @@ async fn query_personal_temporal_analytics(
     }
     let blocked_duration_ms = blocked_aggregate.blocked_duration_ms;
 
-    let on_time_completion_percent = (metrics.on_time_eligible_count > 0).then(|| {
+    let on_time_completion_percent = (metrics.on_time_eligible_count > 0).then_some({
         metrics.on_time_completed_count as f64 / metrics.on_time_eligible_count as f64 * 100.0
     });
     Ok((
@@ -1561,7 +1561,7 @@ async fn query_scoped_temporal_analytics(
     }
     let blocked_duration_ms = blocked_aggregate.blocked_duration_ms;
 
-    let on_time_completion_percent = (metrics.on_time_eligible_count > 0).then(|| {
+    let on_time_completion_percent = (metrics.on_time_eligible_count > 0).then_some({
         metrics.on_time_completed_count as f64 / metrics.on_time_eligible_count as f64 * 100.0
     });
     Ok((

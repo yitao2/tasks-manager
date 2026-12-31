@@ -2,12 +2,14 @@
 
 **目标是部署到 Cloudflare 免费资源上并达到可供需求方使用的状态。** M5 的 22 项人工旅程安排在生产上线后，由需求方验收和反馈，不作为项目方上线前置条件；自动化、安全和生产运维门禁仍须通过。
 
-- 当前基线 SHA 为 `2ec604398419fb6b5b08897608b42150c222a65d`，工作区包含先前文档与 D1 脚本修改，以及本轮 MD5 认证适配器修改，尚未提交。本地 Worker 单测 47/47 通过，Wasm 与真实 Cloudflare Runtime 验证仍待执行。
-- **认证实现已按系统所有者决定切换为带随机 16-byte salt 的 MD5。** 采用版本化哈希编码与固定长度常量时间比较；MD5 易受离线密码猜测攻击，系统所有者已明确接受该风险。当前需验证 Wasm 构建、真实 Worker 随机数/认证链路和异常路径，再更新发布门禁状态。
-- **MD5 专项验证已有本地证据，综合认证回归尚未收敛。** Worker 原生 47/47 单测、release Wasm build、isolated Wrangler Runtime smoke（salt、哈希验证、错误密码、未知账号、初始凭据往返）通过；认证 HTTP smoke 验证了未知凭据 401、账号创建与初始登录。完整 `ui-smoke.sh` 仍含“所有密码操作必须 503”的旧假设，且 pending 账号 fixture 存放旧的非 MD5 占位哈希；本轮未完成该脚本迁移，综合回归为上线阻塞，不能把 MD5 专项通过视为完整认证验收。
-- **npm 依赖审计仍有 4 项 high。** 本地 `npm audit` 指向 `@topcoat-cloudflare/adapter`、Wrangler/Miniflare 依赖链和 `ws`。本轮未调整依赖版本；需在发布前由依赖升级或明确例外关闭。
+- 当前 HEAD 为 `b6746e76`，相关认证、依赖和文档修改仍在工作区，尚未提交。2026-12-31 最近一次完整 `crates/task-worker/scripts/ui-smoke.sh` 已通过，覆盖浏览器认证、组织/任务流程、20/50/100 用户本地负载及登录限流故障注入。
+- **认证实现已按系统所有者决定切换为带随机 16-byte salt 的 MD5。** 使用版本化哈希编码与固定长度常量时间比较；MD5 易受离线密码猜测攻击，系统所有者已明确接受该风险。本地 Worker 单测 47/47、release Wasm、隔离 Runtime 与认证链路回归已通过。以上不代表正式 Worker 已部署。
+- 本轮重跑前恢复了本机缓存 Playwright 的临时模块解析；该模块没有加入产品依赖。Wrangler 与 Topcoat adapter 版本未升级。
+- **npm 依赖审计已清零。** 将锁定覆盖 `ws` 更新至 `8.23.4`，`npm audit --omit=optional --audit-level=high` 报告 0 项漏洞。Wrangler 与 Topcoat adapter 版本未升级。
 - **D1 当日账户用量已在 Cloudflare Dashboard 只读核验。** 2026-12-31 页面显示账户总读取 899.44k / 5M、总写入 40.9k / 100k rows/day。此前 [Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) Harness 记录 79,820 rows_written，但该值与当前 dashboard 总量不同，可能统计口径或时间窗口不同。账户写入余量约 59.1k rows；在确认 Harness 口径并遵循单次授权前，不再启动远程容量测试。生产 migration ledger 已只读核对，临时容量库已删除。
 - **生产 migration ledger 已核对一致。** Run #15 只读确认生产库 `d1_migrations` 存在，仓库 30 项 migration 与生产已应用的 30 项相符，pending/unknown 均为空。此前的 29 项记录已过时。
+- **备份恢复本地集成回归已通过。** 真实 Age 加密与 Wrangler 本地 D1 导出/恢复 round-trip、恢复后业务不变量校验均通过；仅使用合成数据和临时本地 store。生产加密备份外部保管、生产恢复演练与回滚仍未完成。
+- **Cloudflare 登录状态已区分核验。** Dashboard 浏览器会话已登录，但 `wrangler whoami` 显示本机 CLI 未认证。Wrangler OAuth 登录申请较广的多产品写权限；本轮未批准该授权或部署。后续需需求方确认是否使用该 OAuth，或提供最小权限部署凭据。
 - **KDF Preview 清理已完成。** [Cleanup Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 只针对 Run `52781516662` / Attempt `1`，定向删除步骤和唯一 Worker 不存在验证均成功。
 - 上线前还需完成生产备份/恢复及回滚证据、部署配置与必要 Secret、首次管理员初始化、访问入口安全检查和部署后健康/冒烟检查。当前正式 Worker 未部署，公网入口未开放。
 - M5 矩阵保留给上线后的需求方试用；未执行项明确保持未执行，不列为当前项目方上线阻塞，也不标记成通过。
@@ -30,7 +32,7 @@
 - 隔离容量测试实读 884,600 rows、Harness 报告写入 79,820 rows。20/50 并发档完成且 0 errors。100 并发档因预计再读 3,152,000 rows，会令本次测试投影达到 4,036,600 rows，超出测试自身 2,500,000 rows 预算而跳过。测试报告剩余读取预算 1,615,400 rows。临时 D1 已由 workflow 清理，Artifact `18298624188` 已上传。
 - 账户级预检只查询并汇总 rows_read，返回空 `databases` 列表。它没有核对全账户 rows_written，也不能把空列表当成账户完整用量的独立证明。Cloudflare Free 的账户级写入日限为 100,000 rows。本轮 Harness 的 79,820 rows_written 接近该额度，迁移写入和同日其他账户活动需要另行核验。远程 D1 操作暂停，下一步先由 Cloudflare usage 面板/API 核对该日读写用量，再修正预算预检和测试写入预算。
 - KDF Preview 清理 [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 针对 Preview Run `52781516662` / Attempt `1` success。精确 Preview 和 Worker 删除后，Worker 查询返回 404，日志记为 `worker_deleted=verified`。
-- 系统所有者明确决定使用 MD5 密码派生。当前工作区已接入带随机盐、版本化格式的实现；Worker 单测、release Wasm、isolated Worker Runtime smoke 与认证 HTTP smoke 已通过。MD5 离线猜测风险已记录为所有者接受的风险，完整 UI 认证回归仍未通过。
+- 系统所有者明确决定使用 MD5 密码派生。当前工作区已接入带随机盐、版本化格式的实现；Worker 单测、release Wasm、isolated Worker Runtime、认证 HTTP 与完整本地 UI smoke 已通过。MD5 离线猜测风险已记录为所有者接受的风险，正式 Worker 尚未部署。
 
 ## 2026-12-30 交付策略变更：取消 M5 人工前置门禁
 

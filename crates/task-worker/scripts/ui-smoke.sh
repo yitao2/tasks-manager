@@ -122,7 +122,7 @@ cleanup() {
 trap cleanup EXIT
 
 # 在本次 smoke 的隔离本地 D1 中应用完整迁移，并注入不可用于登录的合成身份与 Session。
-# 此处只使用 --local 和独立 persist 目录；不调用生产 KDF，不连接远程 D1。
+# 此处只使用 --local 和独立 persist 目录，可验证正式密码适配器；不连接远程 D1。
 npx wrangler d1 migrations apply DB --local --persist-to "$state_dir"
 node --input-type=commonjs - "$state_dir" <<'NODE'
 const crypto = require("node:crypto");
@@ -131,6 +131,14 @@ const path = require("node:path");
 
 const stateDir = process.argv[2];
 const now = Date.now();
+const passwordHash = (password, saltHex = "5a".repeat(16)) => {
+  const salt = Buffer.from(saltHex, "hex");
+  if (salt.length !== 16) throw new Error("smoke password salt must be 16 bytes");
+  const digest = crypto.createHash("md5")
+    .update(Buffer.concat([Buffer.from("teamwork-password-v1\0"), salt, Buffer.from(password)]))
+    .digest("hex");
+  return `$teamwork$md5$v=1$${saltHex}$${digest}`;
+};
 const actors = [
   { id: 910000001, username: "smoke-admin", roleId: 1, tokenByte: 0x41 },
   { id: 910000002, username: "smoke-member", roleId: 2, tokenByte: 0x42 },
@@ -160,6 +168,7 @@ for (const actor of actors) {
 const pendingActor = {
   id: 910000003,
   username: "smoke-pending",
+  password: "fixture-current-password",
 };
 const archiveTarget = {
   id: 910000005,
@@ -187,7 +196,7 @@ statements.push(
   "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
     pendingActor.id + ", " + quote(pendingActor.username) + ", " + quote(pendingActor.username) + ", " +
     quote("首次登录用户") +
-    ", 'local-smoke-only-not-a-password-hash', 'pending', 1, 0, " + now + ", " + now + ")"
+    ", " + quote(passwordHash(pendingActor.password, "46".repeat(16))) + ", 'pending', 1, 0, " + now + ", " + now + ")"
 );
 statements.push(
   "INSERT INTO users (id, username, username_normalized, display_name, password_hash, status, force_password_reset, auth_version, created_at, updated_at) VALUES (" +
@@ -605,8 +614,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const batches = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const rows = batches.flatMap((batch) => batch.results ?? []);
-assert.equal(rows[0]?.account_count, 0,
-  "无 Origin 请求必须经过 Session/RBAC/KDF Gate，但不能留下半成品账号");
+assert.equal(rows[0]?.account_count, 1,
+  "已认证管理员的无 Origin 请求应在 OriginPolicy 允许后完成原子账号创建");
 NODE
 
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
@@ -827,10 +836,9 @@ assert.equal(Object.hasOwn(body, "token"), false);
 assert.equal(Object.hasOwn(body, "token_hash"), false);
 NODE
 
-# 生产 KDF Gate 未获批准时，管理员和团队经理的账号创建必须 fail closed，
-# 且不能创建 users / membership / role / audit 任何部分记录。
+# 管理员和团队经理账号创建必须原子保存 MD5 凭据，并只在成功响应中签发一次性初始密码。
 membership_manager_session_token="$(cat "$state_dir/smoke-membership-manager.token")"
-assert_account_creation_kdf_fail_closed() {
+assert_account_creation_issues_credential() {
   local label="$1"
   local endpoint="$2"
   local session_token="$3"
@@ -845,35 +853,35 @@ assert_account_creation_kdf_fail_closed() {
     --header "Content-Type: application/json" \
     --data "$payload" \
     "$base_url$endpoint")"
-  if [[ "$status" != "503" ]]; then
-    echo "Expected $label to fail closed with HTTP 503 before credential issuance, received $status." >&2
+  if [[ "$status" != "201" ]]; then
+    echo "Expected $label to create an account with HTTP 201, received $status." >&2
     cat "$state_dir/$label.json" >&2
     exit 1
   fi
   if grep -qi '^set-cookie:' "$state_dir/$label.headers"; then
-    echo "$label must not issue a Session Cookie when the KDF is unavailable." >&2
+    echo "$label must not create a Session before the account's first login." >&2
     cat "$state_dir/$label.headers" >&2
     exit 1
   fi
-  node --input-type=commonjs - "$state_dir/$label.json" <<'NODE'
+  local initial_password
+  initial_password="$(node --input-type=commonjs - "$state_dir/$label.json" "$username" "$state_dir" "$label" <<'NODE'
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-assert.deepEqual(body, {
-  ok: false,
-  error: "password_kdf_unavailable",
-  user_id: null,
-  username: null,
-  display_name: null,
-  manager_id: null,
-  team_id: null,
-  role: null,
-  initial_password: null,
-}, "KDF fail-closed response must not disclose or partially issue account credentials");
+assert.equal(body.ok, true);
+assert.equal(body.error, null);
+assert.equal(body.username, process.argv[3]);
+assert.match(body.initial_password, /^[0-9a-f]{48}$/,
+  "new account must receive a one-time 24-byte hexadecimal password");
+assert.equal(Object.hasOwn(body, "password_hash"), false);
+  fs.writeFileSync(process.argv[4] + "/" + process.argv[5] + "-initial-password", body.initial_password, { mode: 0o600 });
+  fs.writeFileSync(process.argv[4] + "/" + process.argv[5] + "-user-id", String(body.user_id), { mode: 0o600 });
+process.stdout.write(body.initial_password);
 NODE
+  )"
   local created_count
   created_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-    --command "SELECT COUNT(*) AS created_count FROM users WHERE username = '$username'" --json | \
+    --command "SELECT COUNT(*) AS created_count FROM users WHERE username = '$username' AND status = 'pending' AND force_password_reset = 1 AND password_hash LIKE '\$teamwork\$md5\$v=1\$%'" --json | \
     node -e '
       let input = "";
       process.stdin.on("data", (chunk) => input += chunk);
@@ -884,23 +892,49 @@ NODE
         process.stdout.write(String(rows[0]?.created_count ?? "missing"));
       });
     ')"
-  if [[ "$created_count" != "0" ]]; then
-    echo "$label must not persist an account before KDF credential issuance; count=$created_count." >&2
+  if [[ "$created_count" != "1" ]]; then
+    echo "$label must persist one pending account with a versioned MD5 credential; count=$created_count." >&2
+    exit 1
+  fi
+  local login_status
+  login_status="$(curl --silent --output "$state_dir/$label-login.json" --dump-header "$state_dir/$label-login.headers" --write-out "%{http_code}" \
+    --request POST --header "Origin: $base_url" --header "Sec-Fetch-Site: same-origin" \
+    --header "Content-Type: application/json" \
+    --data "{\"username\":\"$username\",\"password\":\"$initial_password\"}" \
+    "$base_url/api/auth/login")"
+  if [[ "$login_status" != "200" ]] || ! grep -qi '^set-cookie: __Host-session=' "$state_dir/$label-login.headers"; then
+    echo "$label one-time initial password must authenticate and issue a Session, received HTTP $login_status." >&2
+    cat "$state_dir/$label-login.json" >&2
+    cat "$state_dir/$label-login.headers" >&2
+    exit 1
+  fi
+  node --input-type=commonjs - "$state_dir/$label-login.json" "$username" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user.username, process.argv[3]);
+assert.equal(body.next_action, "change_password");
+NODE
+  sed -n 's/^Set-Cookie: __Host-session=\([^;]*\).*/\1/ip' "$state_dir/$label-login.headers" > "$state_dir/$label-login.token"
+  if [[ ! -s "$state_dir/$label-login.token" ]]; then
+    echo "$label initial login must issue a parseable __Host-session Cookie." >&2
+    cat "$state_dir/$label-login.headers" >&2
     exit 1
   fi
 }
-assert_account_creation_kdf_fail_closed \
-  "admin-account-create-kdf-gate" \
+assert_account_creation_issues_credential \
+  "admin-account-create-md5" \
   "/api/admin/users" \
   "$admin_session_token" \
-  "smoke-kdf-gate-admin-create" \
-  '{"username":"smoke-kdf-gate-admin-create","display_name":"KDF 门禁管理员创建测试","email":null,"team_id":null,"requested_manager_id":null,"role":"member"}'
-assert_account_creation_kdf_fail_closed \
-  "manager-account-create-kdf-gate" \
+  "smoke-md5-admin-create" \
+  '{"username":"smoke-md5-admin-create","display_name":"MD5 管理员创建测试","email":null,"team_id":null,"requested_manager_id":null,"role":"member"}'
+assert_account_creation_issues_credential \
+  "manager-account-create-md5" \
   "/api/manager/users" \
   "$membership_manager_session_token" \
-  "smoke-kdf-gate-manager-create" \
-  '{"username":"smoke-kdf-gate-manager-create","display_name":"KDF 门禁团队经理创建测试","email":null,"team_id":910000201,"requested_manager_id":null,"role":"team_supervisor"}'
+  "smoke-md5-manager-create" \
+  '{"username":"smoke-md5-manager-create","display_name":"MD5 团队经理创建测试","email":null,"team_id":910000201,"requested_manager_id":null,"role":"team_supervisor"}'
 
 capture_password_state() {
   local user_id="$1"
@@ -935,36 +969,63 @@ assert_single_no_store_header() {
   fi
 }
 
-# 管理员密码重置：KDF 不可用时不能改写 hash/auth_version、撤销 Session 或写审计。
-reset_state_before="$(capture_password_state 910000002)"
-reset_status="$(curl --silent --output "$state_dir/password-reset-kdf-gate.json" --dump-header "$state_dir/password-reset-kdf-gate.headers" --write-out "%{http_code}" \
+# 管理员密码重置成功时原子更换凭据、递增 auth_version、撤销旧 Session 并写入审计。
+reset_user_id="$(cat "$state_dir/admin-account-create-md5-user-id")"
+reset_username="smoke-md5-admin-create"
+reset_state_before="$(capture_password_state "$reset_user_id")"
+reset_status="$(curl --silent --output "$state_dir/password-reset-md5.json" --dump-header "$state_dir/password-reset-md5.headers" --write-out "%{http_code}" \
   --request POST \
   --header "Cookie: __Host-session=$admin_session_token" \
   --header "Origin: $base_url" \
   --header "Sec-Fetch-Site: same-origin" \
-  "$base_url/api/admin/users/910000002/reset-password")"
-if [[ "$reset_status" != "503" ]] || grep -qi '^set-cookie:' "$state_dir/password-reset-kdf-gate.headers"; then
-  echo "Expected administrator password reset to fail closed without issuing a Cookie, received HTTP $reset_status." >&2
-  cat "$state_dir/password-reset-kdf-gate.json" >&2
+  "$base_url/api/admin/users/$reset_user_id/reset-password")"
+if [[ "$reset_status" != "200" ]] || grep -qi '^set-cookie:' "$state_dir/password-reset-md5.headers"; then
+  echo "Expected administrator password reset to return a one-time credential without issuing a Cookie, received HTTP $reset_status." >&2
+  cat "$state_dir/password-reset-md5.json" >&2
   exit 1
 fi
-assert_single_no_store_header "$state_dir/password-reset-kdf-gate.headers" "管理员密码重置 KDF Gate 响应"
-node --input-type=commonjs - "$state_dir/password-reset-kdf-gate.json" <<'NODE'
+assert_single_no_store_header "$state_dir/password-reset-md5.headers" "管理员 MD5 密码重置响应"
+reset_password="$(node --input-type=commonjs - "$state_dir/password-reset-md5.json" "$reset_user_id" <<'NODE'
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-assert.deepEqual(body, {
-  ok: false,
-  error: "password_kdf_unavailable",
-  user_id: 910000002,
-  initial_password: null,
-});
+assert.equal(body.ok, true);
+assert.equal(body.error, null);
+assert.equal(body.user_id, Number(process.argv[3]));
+assert.match(body.initial_password, /^[0-9a-f]{48}$/);
+process.stdout.write(body.initial_password);
 NODE
-reset_state_after="$(capture_password_state 910000002)"
-if [[ "$reset_state_before" != "$reset_state_after" ]]; then
-  echo "KDF-gated administrator password reset must not mutate credentials, auth_version, sessions or audit." >&2
+  )"
+reset_state_after="$(capture_password_state "$reset_user_id")"
+node --input-type=commonjs - "$reset_state_before" "$reset_state_after" <<'NODE'
+const assert = require("node:assert/strict");
+const before = JSON.parse(process.argv[2]);
+const after = JSON.parse(process.argv[3]);
+assert.equal(after.status, before.status);
+assert.equal(after.force_password_reset, 1);
+assert.equal(after.auth_version, before.auth_version + 1);
+assert.match(after.password_hash, /^\$teamwork\$md5\$v=1\$/);
+assert.notEqual(after.password_hash, before.password_hash);
+assert.equal(after.active_sessions, 0);
+assert.equal(after.credential_audits, before.credential_audits + 1);
+NODE
+reset_login_status="$(curl --silent --output "$state_dir/password-reset-login.json" --dump-header "$state_dir/password-reset-login.headers" --write-out "%{http_code}" \
+  --request POST --header "Origin: $base_url" --header "Sec-Fetch-Site: same-origin" \
+  --header "Content-Type: application/json" \
+  --data "{\"username\":\"$reset_username\",\"password\":\"$reset_password\"}" "$base_url/api/auth/login")"
+if [[ "$reset_login_status" != "200" ]] || ! grep -qi '^set-cookie: __Host-session=' "$state_dir/password-reset-login.headers"; then
+  echo "The administrator-issued one-time password must authenticate, received HTTP $reset_login_status." >&2
+  cat "$state_dir/password-reset-login.json" >&2
   exit 1
 fi
+node --input-type=commonjs - "$state_dir/password-reset-login.json" "$reset_username" <<'NODE'
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+assert.equal(body.ok, true);
+assert.equal(body.user.username, process.argv[3]);
+assert.equal(body.next_action, "change_password");
+NODE
 
 admin_directory_status="$(curl --silent --output "$state_dir/admin-directory.json" --write-out "%{http_code}" \
   --header "Cookie: __Host-session=$admin_session_token" \
@@ -1582,40 +1643,49 @@ assert.equal(Object.hasOwn(body, "token"), false);
 assert.equal(Object.hasOwn(body, "token_hash"), false);
 NODE
 
-# pending 用户的 ChangePassword Session 允许进入改密路由，但 KDF 不可用时必须保持凭据和 Session 不变。
-change_state_before="$(capture_password_state 910000003)"
-change_status="$(curl --silent --output "$state_dir/password-change-kdf-gate.json" --dump-header "$state_dir/password-change-kdf-gate.headers" --write-out "%{http_code}" \
+# 首次登录签发的 Session 可完成 MD5 改密，成功后必须激活账号、递增 auth_version、撤销旧 Session 并写审计。
+change_user_id="$(cat "$state_dir/manager-account-create-md5-user-id")"
+change_initial_password="$(cat "$state_dir/manager-account-create-md5-initial-password")"
+change_session_token="$(cat "$state_dir/manager-account-create-md5-login.token")"
+change_state_before="$(capture_password_state "$change_user_id")"
+change_status="$(curl --silent --output "$state_dir/password-change-md5.json" --dump-header "$state_dir/password-change-md5.headers" --write-out "%{http_code}" \
   --request POST \
-  --header "Cookie: __Host-session=$pending_session_token" \
+  --header "Cookie: __Host-session=$change_session_token" \
   --header "Origin: $base_url" \
   --header "Sec-Fetch-Site: same-origin" \
   --header "Content-Type: application/json" \
-  --data '{"current_password":"synthetic-current-password","new_password":"synthetic-new-password"}' \
+  --data "{\"current_password\":\"$change_initial_password\",\"new_password\":\"synthetic-new-password\"}" \
   "$base_url/api/auth/change-password")"
-if [[ "$change_status" != "503" ]] || grep -qi '^set-cookie:' "$state_dir/password-change-kdf-gate.headers"; then
-  echo "Expected pending password change to fail closed without issuing a Cookie, received HTTP $change_status." >&2
-  cat "$state_dir/password-change-kdf-gate.json" >&2
+if [[ "$change_status" != "200" ]]; then
+  echo "Expected first-login password change to succeed with HTTP 200, received $change_status." >&2
+  cat "$state_dir/password-change-md5.json" >&2
   exit 1
 fi
-assert_single_no_store_header "$state_dir/password-change-kdf-gate.headers" "首次改密 KDF Gate 响应"
-node --input-type=commonjs - "$state_dir/password-change-kdf-gate.json" <<'NODE'
+assert_single_no_store_header "$state_dir/password-change-md5.headers" "首次 MD5 改密响应"
+node --input-type=commonjs - "$state_dir/password-change-md5.json" <<'NODE'
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const body = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-assert.deepEqual(body, {
-  ok: false,
-  error: "password_change_unavailable",
-  next_action: null,
-});
+assert.equal(body.ok, true);
+assert.equal(body.error, null);
+assert.equal(body.next_action, "login");
 NODE
-change_state_after="$(capture_password_state 910000003)"
-if [[ "$change_state_before" != "$change_state_after" ]]; then
-  echo "KDF-gated password change must not mutate credentials, auth_version, sessions or audit." >&2
-  exit 1
-fi
+change_state_after="$(capture_password_state "$change_user_id")"
+node --input-type=commonjs - "$change_state_before" "$change_state_after" <<'NODE'
+const assert = require("node:assert/strict");
+const before = JSON.parse(process.argv[2]);
+const after = JSON.parse(process.argv[3]);
+assert.equal(after.status, "active");
+assert.equal(after.force_password_reset, 0);
+assert.equal(after.auth_version, before.auth_version + 1);
+assert.match(after.password_hash, /^\$teamwork\$md5\$v=1\$/);
+assert.notEqual(after.password_hash, before.password_hash);
+assert.equal(after.active_sessions, 0);
+assert.equal(after.credential_audits, before.credential_audits + 1);
+NODE
 
 # Exercise the same password byte limits through the real HTTP handler.
-# Valid-length requests reach the fail-closed KDF gate (503); invalid lengths stop at 400.
+# Valid-length requests reach credential verification and reject an incorrect current password (401); invalid lengths stop at 400.
 node --input-type=commonjs - "$state_dir" <<'NODE'
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -1628,11 +1698,11 @@ const newOver = "界".repeat(341) + "ab";
 const cases = [
   { name: "new-empty", current: "synthetic-current-password", next: "", status: 400, error: "new_password_policy_violation", bytes: 0 },
   { name: "new-11-bytes", current: "synthetic-current-password", next: "界".repeat(3) + "ab", status: 400, error: "new_password_policy_violation", bytes: 11 },
-  { name: "new-12-bytes", current: "synthetic-current-password", next: "界".repeat(4), status: 503, error: "password_change_unavailable", bytes: 12 },
-  { name: "new-1024-bytes", current: "synthetic-current-password", next: newLimit, status: 503, error: "password_change_unavailable", bytes: 1024 },
+  { name: "new-12-bytes", current: "synthetic-current-password", next: "界".repeat(4), status: 401, error: "current_password_invalid", bytes: 12 },
+  { name: "new-1024-bytes", current: "synthetic-current-password", next: newLimit, status: 401, error: "current_password_invalid", bytes: 1024 },
   { name: "new-1025-bytes", current: "synthetic-current-password", next: newOver, status: 400, error: "new_password_policy_violation", bytes: 1025 },
   { name: "current-empty", current: "", next: "界".repeat(4), status: 400, error: "invalid_password_request", bytes: 0 },
-  { name: "current-1024-bytes", current: currentLimit, next: "界".repeat(4), status: 503, error: "password_change_unavailable", bytes: 1024 },
+  { name: "current-1024-bytes", current: currentLimit, next: "界".repeat(4), status: 401, error: "current_password_invalid", bytes: 1024 },
   { name: "current-1025-bytes", current: currentOver, next: "界".repeat(4), status: 400, error: "invalid_password_request", bytes: 1025 },
 ];
 for (const item of cases) {
@@ -1652,15 +1722,16 @@ for (const item of cases) {
 }
 NODE
 
+boundary_state_before="$(capture_password_state 910000003)"
 for case_name in new-empty new-11-bytes new-12-bytes new-1024-bytes new-1025-bytes current-empty current-1024-bytes current-1025-bytes; do
   case "$case_name" in
     new-empty) expected_status=400; expected_error=new_password_policy_violation ;;
     new-11-bytes) expected_status=400; expected_error=new_password_policy_violation ;;
-    new-12-bytes) expected_status=503; expected_error=password_change_unavailable ;;
-    new-1024-bytes) expected_status=503; expected_error=password_change_unavailable ;;
+    new-12-bytes) expected_status=401; expected_error=current_password_invalid ;;
+    new-1024-bytes) expected_status=401; expected_error=current_password_invalid ;;
     new-1025-bytes) expected_status=400; expected_error=new_password_policy_violation ;;
     current-empty) expected_status=400; expected_error=invalid_password_request ;;
-    current-1024-bytes) expected_status=503; expected_error=password_change_unavailable ;;
+    current-1024-bytes) expected_status=401; expected_error=current_password_invalid ;;
     current-1025-bytes) expected_status=400; expected_error=invalid_password_request ;;
     *) echo "Unknown password boundary case: $case_name" >&2; exit 1 ;;
   esac
@@ -1692,7 +1763,7 @@ assert.equal(JSON.stringify(body).includes("synthetic-current-password"), false)
 assert.equal(JSON.stringify(body).includes("界"), false);
 NODE
   boundary_state_after="$(capture_password_state 910000003)"
-  if [[ "$change_state_before" != "$boundary_state_after" ]]; then
+  if [[ "$boundary_state_before" != "$boundary_state_after" ]]; then
     echo "Password byte boundary $case_name must not mutate credentials, auth_version, sessions or audit." >&2
     exit 1
   fi
@@ -2351,7 +2422,7 @@ node --check "$(dirname "$0")/task-collaboration-ui-smoke.mjs"
 node --check "$(dirname "$0")/task-lifecycle-browser-smoke.mjs"
 node --check "$(dirname "$0")/session-load-smoke.mjs"
 node --check "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs"
-node --check "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs"
+node --check "$(dirname "$0")/admin-account-md5-browser-smoke.mjs"
 # Secure __Host-session Cookie needs a trustworthy localhost origin in Chromium.
 archive_pre_snapshot="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "SELECT status, auth_version, (SELECT COUNT(*) FROM sessions WHERE user_id=910000005 AND revoked_at IS NULL) AS active_sessions, (SELECT COUNT(*) FROM audit_logs WHERE action='account.archived' AND target_id=910000005) AS archive_audits, (SELECT COUNT(*) FROM team_members WHERE user_id=910000005 AND status='active') + (SELECT COUNT(*) FROM project_members WHERE user_id=910000005 AND status='active') AS active_memberships, (SELECT COUNT(*) FROM user_roles WHERE user_id=910000005 AND scope_type IN ('team','project') AND revoked_at IS NULL) AS active_scope_roles, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NULL) AS active_delegations, (SELECT COUNT(*) FROM permission_delegations WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND revoked_at IS NOT NULL) AS revoked_delegations, (SELECT COUNT(*) FROM permission_delegation_events WHERE (delegator_id=910000005 OR delegatee_id=910000005) AND event_type='delegation.revoked') AS revocation_events, (SELECT COUNT(*) FROM tasks WHERE id=950000105) AS preserved_tasks, (SELECT COUNT(*) FROM task_events WHERE task_id=950000105) AS preserved_task_events FROM users WHERE id=910000005" --json | \
@@ -2385,12 +2456,12 @@ NODE
 
 browser_base_url="http://localhost:${port}"
 node "$(dirname "$0")/reports-time-analytics-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$(cat "$state_dir/smoke-empty-scope.token")"
-kdf_gate_browser_username="smoke-kdf-gate-browser"
-node "$(dirname "$0")/admin-account-kdf-gate-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$kdf_gate_browser_username"
+md5_browser_username="smoke-md5-account-browser"
+node "$(dirname "$0")/admin-account-md5-browser-smoke.mjs" "$browser_base_url" "$browser_admin_token" "$md5_browser_username"
 # 使用独立浏览器管理员 Session；smoke-admin.token 已在前面的登出回归中被主动撤销。
 node "$(dirname "$0")/auth-navigation-smoke.mjs" "$browser_base_url" "$(cat "$state_dir/smoke-navigation-pending.token")" "$browser_member_token" "$browser_admin_token"
-kdf_gate_browser_account_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT COUNT(*) AS count FROM users WHERE username = '$kdf_gate_browser_username'" --json | \
+md5_browser_account_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "SELECT COUNT(*) AS count FROM users WHERE username = '$md5_browser_username' AND status = 'pending' AND force_password_reset = 1 AND password_hash LIKE '\$teamwork\$md5\$v=1\$%'" --json | \
   node -e '
     let input = "";
     process.stdin.on("data", (chunk) => input += chunk);
@@ -2401,8 +2472,8 @@ kdf_gate_browser_account_count="$(npx wrangler d1 execute DB --local --persist-t
       process.stdout.write(String(rows[0]?.count ?? -1));
     });
   ')"
-if [[ "$kdf_gate_browser_account_count" != "0" ]]; then
-  echo "KDF-gated browser account creation must not persist a partial user row." >&2
+if [[ "$md5_browser_account_count" != "1" ]]; then
+  echo "Browser account creation must persist exactly one pending user with a versioned MD5 credential." >&2
   exit 1
 fi
 denied_scope_export_audits="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
@@ -2794,4 +2865,4 @@ capture_d1_analytics_meta
 stop_wrangler
 python3 "$(dirname "$0")/summarize-d1-analytics-meta.py" "$analytics_meta_file"
 
-echo "Topcoat SSR, HMAC, trusted-source, login rate-limit D1 Batch failure injection, account creation/reset/change KDF fail-closed, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
+echo "Topcoat SSR, HMAC, trusted-source, login rate-limit D1 Batch failure injection, MD5 account creation/reset/change, D1 analytics metadata, browser Session E2E, membership lifecycle, scoped delegation lifecycle and 20/50/100-user local 5-read/1-write mixed concurrency smoke passed."
