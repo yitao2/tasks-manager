@@ -12,6 +12,11 @@ on:
         required: true
         type: boolean
         default: false
+      quota_preflight_only:
+        description: Read account-wide D1 usage and exit without exporting or changing databases
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,7 +28,9 @@ concurrency:
 
 jobs:
   backup:
-    if: github.ref == 'refs/heads/main' && inputs.confirm_production_d1_export == true
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (inputs.confirm_production_d1_export == true || inputs.quota_preflight_only == true)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -36,6 +43,7 @@ jobs:
       AGE_RECIPIENT: ${{ vars.D1_BACKUP_AGE_RECIPIENT }}
       TARGET_SHA: ${{ inputs.target_sha }}
       RUN_SHA: ${{ github.sha }}
+      CONFIRM_EXPORT: ${{ inputs.confirm_production_d1_export }}
     steps:
       - name: Check out the exact authorized main commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,9 +59,12 @@ jobs:
             echo "::error::target_sha must be the full SHA of this workflow_dispatch commit on main."
             exit 1
           fi
-          if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" || -z "${CLOUDFLARE_D1_API_TOKEN:-}" || \
-                -z "${AGE_RECIPIENT:-}" ]]; then
-            echo "::error::D1 credentials and the Age recipient must be configured in repository secrets/variables."
+          if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" || -z "${CLOUDFLARE_D1_API_TOKEN:-}" ]]; then
+            echo "::error::Required D1 and Age backup credentials must be configured in repository secrets/variables."
+            exit 1
+          fi
+          if [[ "$CONFIRM_EXPORT" == "true" && -z "${AGE_RECIPIENT:-}" ]]; then
+            echo "::error::The Age recipient must be configured before a production export."
             exit 1
           fi
           node --input-type=module <<'NODE'
@@ -78,6 +89,7 @@ jobs:
           npx --yes npm@12.1.0 ci --no-audit --no-fund
 
       - name: Install age encryption tool
+        if: inputs.confirm_production_d1_export == true
         run: |
           set -euo pipefail
           sudo apt-get update
@@ -91,6 +103,7 @@ jobs:
           node scripts/d1-remote-capacity-benchmark.mjs quota-preflight
 
       - name: Export, encrypt, and verify production D1 backup
+        if: inputs.confirm_production_d1_export == true
         shell: bash
         env:
           BACKUP_DIR: ${{ runner.temp }}/teamwork-production-d1-backup
@@ -100,6 +113,10 @@ jobs:
         run: |
           set -euo pipefail
           set +x
+          if [[ -z "${AGE_IDENTITY:-}" ]]; then
+            echo "::error::The Age private identity Secret is missing."
+            exit 1
+          fi
           install -m 600 /dev/null "$AGE_IDENTITY_FILE"
           printf '%s\n' "$AGE_IDENTITY" > "$AGE_IDENTITY_FILE"
           unset AGE_IDENTITY
@@ -107,6 +124,7 @@ jobs:
           rm -f "$AGE_IDENTITY_FILE"
 
       - name: Upload only the encrypted backup and manifest
+        if: inputs.confirm_production_d1_export == true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: encrypted-production-d1-backup-${{ github.run_id }}
@@ -119,6 +137,8 @@ jobs:
         shell: bash
         env:
           TARGET_SHA: ${{ inputs.target_sha }}
+          CONFIRM_EXPORT: ${{ inputs.confirm_production_d1_export }}
+          PREFLIGHT_ONLY: ${{ inputs.quota_preflight_only }}
         run: |
           {
             echo "## Production D1 backup scope"
@@ -128,6 +148,9 @@ jobs:
             echo "- Plaintext SQL: temporary runner storage only; not uploaded"
             echo "- Artifact: encrypted Age ciphertext and manifest only, one-day retention"
             echo "- D1 migrations, imports, restores, and Worker deployment: not run"
+            if [[ "$PREFLIGHT_ONLY" == "true" && "$CONFIRM_EXPORT" != "true" ]]; then
+              echo "- This run performed quota preflight only; no export was attempted"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove temporary identity material
