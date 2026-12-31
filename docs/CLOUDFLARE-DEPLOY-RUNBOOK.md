@@ -14,6 +14,8 @@
 ## 已完成准备
 
 - 2026-12-31 在 `crates/task-worker` 执行锁定依赖安装及 `npm run build`，release Wasm 和 Topcoat Worker bundle 构建成功。
+- `npx --no-install wrangler deploy --dry-run` 成功，输出约 2,774 KiB（gzip 874 KiB），识别到 D1 `teamwork-production` 和 `ASSETS` bindings，并明确在 dry-run 阶段退出。该命令没有上传 Worker。
+- D1 预算/聚合测试 9/9、迁移台账测试 5/5 通过。
 - 只读执行 `npx --no-install wrangler whoami`，结果为 Wrangler 未认证。Dashboard 浏览器会话不代表 CLI 或 Actions 凭据已就绪。
 - 本地 D1 加密备份/恢复 round-trip 已通过。生产备份、远程恢复和回滚演练尚未完成。
 

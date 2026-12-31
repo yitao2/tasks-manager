@@ -15,6 +15,7 @@
 ## 2026-12-31 部署准备更新
 
 - 本地正式 Worker build 在 `crates/task-worker` 通过：`npm run build` 完成 release Wasm 与 Topcoat Worker bundle。
+- `npx --no-install wrangler deploy --dry-run` 通过，报告 2,774 KiB（gzip 874 KiB），包含预期 D1 和 Assets bindings；dry-run 明确退出，没有上传 Worker。D1 预算/聚合测试 9/9、migration ledger 测试 5/5 通过。
 - Wrangler 只读身份检查 `npx --no-install wrangler whoami` 返回未认证。Dashboard 登录状态不能替代 Wrangler/Actions 部署凭据。
 - 只读 D1 预检 [Run #52913949469](https://github.com/yitao2/tasks-manager/actions/runs/52913949469) 观测 899,437 reads / 40,904 writes；容量测试 gate 拒绝，数据库创建、迁移和 seed 均跳过。2027-01-01 UTC 重置后先重跑只读预检。
 - 首次部署 Runbook 已建立于 `docs/CLOUDFLARE-DEPLOY-RUNBOOK.md`。当前仍待部署凭据、入口选择、生产 Secret、加密备份外部保管、生产恢复/回滚演练、首次管理员初始化和部署后 smoke。

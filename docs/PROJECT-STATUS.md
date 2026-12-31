@@ -13,7 +13,7 @@
 - **备份恢复本地集成回归已通过。** 真实 Age 加密与 Wrangler 本地 D1 导出/恢复 round-trip、恢复后业务不变量校验均通过；仅使用合成数据和临时本地 store。生产加密备份外部保管、生产恢复演练与回滚仍未完成。
 - **正式 Worker 和公开入口尚不存在。** Dashboard 只列出 `teamwork-topcoat-poc-phase0`，没有产品 Worker；账户没有挂载的自定义域名。项目 `wrangler.jsonc` 仍设 `workers_dev=false`、`preview_urls=false`，按 DEC-0018 保持无公网入口。
 - **Cloudflare 登录状态已区分核验。** Dashboard 浏览器会话已登录，但 `wrangler whoami` 显示本机 CLI 未认证。Wrangler OAuth 登录申请多产品读写权限；本轮在授权完成前中止登录。部署凭据尚未就绪。
-- **部署准备已启动，尚未部署。** 新增 [Cloudflare 首次部署准备 Runbook](CLOUDFLARE-DEPLOY-RUNBOOK.md)，明确目标配置、Secret、D1 额度、备份/恢复、发布与部署后检查门禁。本地 build 已通过，Wrangler 只读身份检查仍为未认证。Runbook 不授权生产写入、Secret 变更、Worker 上传或入口开放。
+- **部署准备已启动，尚未部署。** 新增 [Cloudflare 首次部署准备 Runbook](CLOUDFLARE-DEPLOY-RUNBOOK.md)，明确目标配置、Secret、D1 额度、备份/恢复、发布与部署后检查门禁。本地 build 与 `wrangler deploy --dry-run` 通过，dry-run 显示 2,774 KiB 发布包和预期 D1/Assets bindings；D1 预算测试 9/9、migration ledger 测试 5/5 通过。Wrangler 只读身份检查仍为未认证。Runbook 不授权生产写入、Secret 变更、Worker 上传或入口开放。
 - **KDF Preview 清理已完成。** [Cleanup Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 只针对 Run `52781516662` / Attempt `1`，定向删除步骤和唯一 Worker 不存在验证均成功。
 - 上线前还需完成生产备份/恢复及回滚证据、部署配置与必要 Secret、首次管理员初始化、访问入口安全检查和部署后健康/冒烟检查。当前正式 Worker 未部署，公网入口未开放。
 - M5 矩阵保留给上线后的需求方试用；未执行项明确保持未执行，不列为当前项目方上线阻塞，也不标记成通过。
