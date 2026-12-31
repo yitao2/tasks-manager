@@ -48,7 +48,7 @@
     "enabled": true,
     "head_sampling_rate": 0.1
   },
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "send_metrics": false
 }

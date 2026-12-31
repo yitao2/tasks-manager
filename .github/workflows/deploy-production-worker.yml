@@ -84,7 +84,7 @@ jobs:
           toolchain: "1.98.1"
           targets: wasm32-unknown-unknown
 
-      - name: Validate first-deployment target and closed entry configuration
+      - name: Validate first-deployment target and workers.dev entry configuration
         shell: bash
         run: |
           set -euo pipefail
@@ -94,8 +94,8 @@ jobs:
           if (config.name !== "teamwork-task-manager") {
             throw new Error("Unexpected production Worker name");
           }
-          if (config.workers_dev !== false || config.preview_urls !== false) {
-            throw new Error("The first deployment must keep workers.dev and Preview URLs disabled");
+          if (config.workers_dev !== true || config.preview_urls !== false) {
+            throw new Error("The first deployment must enable workers.dev and keep Preview URLs disabled");
           }
           if (config.routes?.length || config.routes || config.custom_domain) {
             throw new Error("This release workflow does not authorize a route or custom domain");
@@ -141,5 +141,6 @@ jobs:
             echo "- Target SHA: \`$TARGET_SHA\`"
             echo "- Worker: \`teamwork-task-manager\`"
             echo "- D1 migrations or production data writes: not run by this workflow"
-            echo "- workers.dev and Preview URLs: required to remain disabled"
+            echo "- workers.dev: enabled as the authorized public entry point"
+            echo "- Preview URLs: disabled"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -8,7 +8,7 @@
 - 配置：`crates/task-worker/wrangler.jsonc`
 - D1：`teamwork-production`，数据库 UUID `73222b38-7445-4f24-bff1-be63128ec719`
 - Assets：由 `npm run build` 生成到 `.topcoat-cloudflare/dist/public`
-- `workers_dev=false`、`preview_urls=false`，部署不会自动开放 workers.dev 或 Preview URL。
+- `workers_dev=true`、`preview_urls=false`。首次部署使用 Cloudflare 分配的 workers.dev 地址作为公开入口，不创建 Preview URL、自定义域名或 route。
 - 2026-12-31 只读核对生产 migration ledger 为 30/30，pending/unknown 均为空。发布前仍需复核。
 
 ## 已完成准备
@@ -22,11 +22,11 @@
 ## 手动发布工作流
 
 - `.github/workflows/deploy-production-worker.yml` 提供手动、提交级的首次生产 Worker 发布流程。只接受从 `main` dispatch 且输入 SHA 与当前 dispatch SHA 完全相同、并勾选单次部署确认的运行。
-- 工作流检查 Worker 名称、production D1 UUID，并要求 `workers_dev=false`、`preview_urls=false`，不接受 route 或 custom domain。部署 token 使用独立 Secret `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，不会复用 D1 token。
+- 工作流检查 Worker 名称、production D1 UUID，并要求 `workers_dev=true`、`preview_urls=false`，不接受 route 或 custom domain。部署 token 使用独立 Secret `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，不会复用 D1 token。
 - 发布前工作流要求 Product Worker 和 Product Core 在同一 SHA 均有成功 GitHub Actions 记录，并执行锁定依赖安装、npm audit、D1 预算和 migration-ledger 单测、正式 build 与 Wrangler dry-run，随后只运行 `wrangler deploy`。它不会运行远程 D1 migration、生产 D1 写入或配置 Worker Secret。
-- 该工作流的生产上传仍须由需求方对包含此工作流的准确 main SHA 单独授权。初次部署保持无公网入口，无法作为需求方可访问的上线版本；开放 workers.dev 或配置域名需单独明确授权并通过访问安全检查。
+- 生产上传与启用 workers.dev 已由需求方对本轮完整上线流程一次性授权。触发仍限定在 main 的准确 SHA、同 SHA 产品 CI 成功和手动发布门禁。workers.dev 是公开入口，部署后需立即验证健康、静态资源、安全响应头、认证与 D1 连接。自定义域名、DNS、route 和 Preview URL 均不在授权范围内。
 - 工作流已推送到 GitHub，首次版本提交为 `0f10f2ebbbabf9de4d0e043e049b1a8e16f68947`。Product Worker 与 Product Core 均在该 SHA 成功，发布工作流的默认未确认运行按预期 skipped 且无步骤执行。后续提交若成为发布目标，仍须各自在准确 SHA 上取得两条 CI 成功记录并重新单独授权。
-- 当前仍没有 `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，也未授权生产 Worker 上传或启用公网入口。
+- GitHub 仓库尚未配置 `CLOUDFLARE_WORKERS_DEPLOY_TOKEN`，因此生产上传暂时受凭据阻塞。生产上传和 workers.dev 入口已获一次性完整上线授权。
 
 ## 上线前门禁
 
@@ -35,7 +35,7 @@
 3. 完成恢复准备。建立 Age 加密备份，将密文与私钥分开保管，安排维护窗口。生产恢复/回滚演练需保留恢复点和成功证据。
 4. 配置生产 Worker Secret。至少包括独立随机的 `AUTH_RATE_LIMIT_HMAC_KEY`（UTF-8 长度至少 32 字节）和仅用于首次管理员创建的 `AUTH_BOOTSTRAP_TOKEN`。通过受控 Wrangler 交互输入，不记录值。首次管理员创建成功后撤销 bootstrap Secret。
 5. 核对认证门禁。当前实现按系统所有者决定使用带随机 salt 的 MD5，离线猜测风险已接受并需持续披露。不能仅凭本地构建成功推断生产认证可用。
-6. 部署准确 SHA。构建并核对发布 SHA、Worker/D1 配置及 Secret 名称，再执行经授权的部署命令。由需求方明确批准准确 SHA 的生产部署，以及是否开放访问入口。
+6. 部署准确 SHA。构建并核对发布 SHA、Worker/D1 配置及 Secret 名称，再执行本轮授权覆盖的准确 SHA 生产部署。入口仅使用 workers.dev，不添加 route 或自定义域名。
 7. 部署后验证。核对 `/health`、静态资源、安全响应头、认证与管理员初始化、D1 连接和审计。先限制访问面，确认生产可用后再由需求方执行 M5 22 项人工验收。
 
 ## 当前明确阻塞
