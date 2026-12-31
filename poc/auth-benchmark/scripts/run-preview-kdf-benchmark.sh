@@ -65,21 +65,30 @@ cleanup_preview() {
   local rc=0
   [[ "$create_attempted" == true ]] || return 0
   if [[ "$secret_installed" == true ]]; then
-    if npx --yes wrangler@4.177.0 preview secret delete BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-secret-delete.log" 2>&1; then
+    local secret_delete_status=0
+    set +e
+    npx --yes wrangler@4.177.0 preview secret delete BENCHMARK_BEARER_TOKEN --config "$config" --name "$preview_slug" --worker-name "$worker_name" --skip-confirmation > "$RUNNER_TEMP/preview-secret-delete.log" 2>&1
+    secret_delete_status=$?
+    set -e
+    if [[ "$secret_delete_status" -eq 0 ]]; then
       secret_installed=false
       write_metadata
-      local revoked=false
-      for _ in $(seq 1 12); do
-        local revoked_status
-        revoked_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
-        if [[ "$revoked_status" == 503 ]]; then revoked=true; break; fi
-        sleep 5
-      done
-      [[ "$revoked" == true ]] || { echo "Preview secret revocation did not leave the route fail-closed" >&2; rc=1; }
+    elif grep -q 'code: 10007' "$RUNNER_TEMP/preview-secret-delete.log"; then
+      echo "Preview is already absent; its Preview-scoped secret cannot remain active."
+      secret_installed=false
+      write_metadata
     else
-      echo "Preview secret deletion failed; continuing with Preview/Worker deletion" >&2
+      echo "Preview secret deletion failed for a reason other than a missing Preview; continuing with resource deletion" >&2
       rc=1
     fi
+    local revoked=false
+    for _ in $(seq 1 12); do
+      local revoked_status
+      revoked_status="$(curl --silent --show-error --connect-timeout 3 --max-time 10 --output /dev/null --write-out "%{http_code}" "$preview_url/bench/pbkdf2-webcrypto" 2>/dev/null || true)"
+      if [[ "$revoked_status" == 503 || "$revoked_status" == 404 || "$revoked_status" == 410 ]]; then revoked=true; break; fi
+      sleep 5
+    done
+    [[ "$revoked" == true ]] || { echo "Preview secret revocation did not leave the route fail-closed or unavailable" >&2; rc=1; }
   fi
   # Wrangler reports API error 10007 when the exact Preview object is already absent.
   local preview_delete_status=0
