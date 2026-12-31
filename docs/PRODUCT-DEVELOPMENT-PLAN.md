@@ -1706,7 +1706,7 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 ## 2026-12-24 M4 正式 Worker npm 供应链门禁
 
 - 正式 Worker npm 依赖从无 lockfile + `npm install --no-audit` 改为 Node 24.15.0 / npm 12.1.0、首次生成 lockfile artifact、`npm ci` 和 `npm audit --audit-level=high`。
-- 将认证 POC 已验证的 Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 传递依赖 overrides（sharp 0.35.5、undici 7.30.4、ws 8.23.0）同步到正式 Worker package.json。
+- 将认证 POC 已验证的 Wrangler 4.177.0（Preview CLI 固定版本；Previews 最低要求 4.135.0） 传递依赖 overrides（sharp 0.35.5、undici 7.30.4、ws 8.23.2）同步到正式 Worker package.json；ws 8.23.2 是 GHSA-rx28-c24h-x234 / GHSA-w7p6-25gg-jppr 的修复版本。
 - 首次 CI 生成的 `worker-package-lockfile` artifact 需在审计通过后进入仓库；在锁文件提交前，不宣称安装已完全可复现。
 
 
@@ -2191,3 +2191,14 @@ CI 至少执行格式检查、Rust 单测、Clippy、Wasm 构建、SQLite migrat
 - Product Worker #870（Run 52769819313，SHA afa32615）运行中；D1 migration ledger 比较器与其 5 项单测已通过，后续仍需完成 Playwright UI、备份恢复与完整 Worker 回归。
 - D1 2026-12-31 08:05 北京时间容量复测已收紧为生产 D1 只读核对，临时容量库单独迁移/注入/清理。手动 dispatch 必须显式 confirm_capacity_test=true 且 ref=main；普通 push 不触发远程执行。
 - Preview 真实部署未授权、未创建；WorkerKdfGate 继续 fail closed。M5 22 项人工旅程未关闭。
+
+
+## 2026-12-31（北京时间，UTC+8） Preview 清理深度修复与 npm 供应链审计
+
+- Preview Benchmark Run #10 `52781516662` 未执行 541 请求矩阵；初始化未授权请求得到 HTTP 404，未达到预期的 fail-closed HTTP 503。清理阶段 Wrangler 对 Preview 和 Worker 均返回 Cloudflare API `10007`（目标资源不存在），此前 Workflow 将该幂等状态误判为失败；旧 Run 没有性能样本，不能记作远程 KDF 验收。
+- Cleanup Workflow 已调整为：仅对精确 run_id/attempt 派生的唯一 Preview slug 和 Worker 名称执行删除；允许 API `10007` 表示资源已不存在；随后必须通过 Cloudflare Worker Script API GET 返回 HTTP 404 才能确认 Worker 已删除。对应旧资源仍需手动 dispatch `.github/workflows/cleanup-preview-kdf.yml`，输入 run_id=52781516662、run_attempt=1、confirm_cleanup=true；未取得该次终态前不启动新远程测试。
+- 主 Preview Harness 清理逻辑同步修复：secret、Preview、Worker 三层删除均识别资源不存在；正确保留 Wrangler 原始退出码；同时独立验证 Worker Script API HTTP 404 和 Preview URL HTTP 404/410。Secret 删除遇到资源不存在时，允许路由返回 404/410 作为资源已不可访问证据；其它删除错误仍失败关闭。
+- 本地 Mock 新增“Secret、Preview、Worker 均已不存在”场景；保留 Worker 删除真实失败必须报错的负向场景。该测试随当前 Auth Benchmark CI 运行，尚未取得最终通过结果。
+- 两轮 Auth Benchmark CI（Run `52859863233`、`52859880893`）在 npm audit 阶段失败：`ws@8.23.0` 命中 GHSA-rx28-c24h-x234 与 GHSA-w7p6-25gg-jppr，3 项 high。没有采用 `npm audit fix --force`，避免把 Wrangler 降级到 3.x；将 override 与 lockfile 更新为 `ws@8.23.2`，该版本包含两项漏洞修复。
+- 当前 main SHA：`3782292b3ffa379a08a71fa5a2de3fe55fce6f6d`。Auth Benchmark 最新 CI Run `52875170300` 排队等待；较早 Run `52874982675` 正在执行其旧 SHA 的本地构建步骤。待最新 SHA 的完整本地 CI（含 npm audit、Preview lifecycle mock、Wasm build 与本地 Web Crypto smoke）全部通过后，再进行一次精确旧资源清理验证。
+- 本批次没有重新创建 Preview、没有发起远程 541 请求、没有执行 Analytics 性能查询。60,000 iterations 仅为本轮测试参数，不构成生产安全参数批准；OWASP PBKDF2-HMAC-SHA256 600,000 iterations 基线不变，`WorkerKdfGate` 保持 fail closed。
