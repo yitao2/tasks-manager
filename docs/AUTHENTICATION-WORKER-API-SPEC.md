@@ -2,12 +2,12 @@
 
 > 版本：0.1.0
 > 日期：2026-12-19
-> 当前状态（2026-12-31）：认证 API/UI 已接入带随机盐、版本化 MD5 的密码派生实现；系统所有者已明确接受其离线猜测风险。本地账号创建、登录、首次改密、重置和完整浏览器流程已通过当前主线回归。生产 Worker 尚未部署，因此真实生产凭据和生产认证闭环仍待上线后验证。文中旧 SHA 的 KDF fail-closed 描述属于历史记录，以本段和 `docs/PROJECT-STATUS.md` 为准。
+> 当前状态（2027-01-01）：认证 API/UI 已接入带随机盐、版本化 MD5 的密码派生实现；系统所有者已明确接受其离线猜测风险。本地账号创建、登录、首次改密、重置和完整浏览器流程已通过主线回归。正式 Worker 已部署，首个管理员已初始化并关闭 bootstrap Secret；真实管理员登录、Session 和生产业务路径仍待需求方浏览器验收。文中旧 SHA 的 KDF fail-closed 描述属于历史记录，以本段和 `docs/PROJECT-STATUS.md` 为准。
 > 适用范围：`crates/task-worker` 正式 Worker，不适用于 POC 模拟身份路由
 
 ## 1. 当前实现基线
 
-正式 Worker 的认证与账号生命周期 API/UI 已完成接线。本地代码路径已可用，生产环境尚未部署。以下为当前代码状态：
+正式 Worker 的认证与账号生命周期 API/UI 已完成接线并部署。以下为当前代码状态；生产真实凭据路径仍需需求方通过浏览器验收：
 
 - `identity_repository.rs`：D1 Session 按唯一 `token_hash` 查询，并在同一 JOIN 读取 Session、账号状态、`auth_version` 与 `force_password_reset`；`authenticate_current_session` 使用 Topcoat Session TokenHash 解析服务端身份并调用 SessionAuthenticationService。
 - Session Authentication / Lifecycle：校验 TokenHash、撤销/过期、用户状态、认证版本和接口用途；pending 或 `force_password_reset=true` 的账号只能调用 ChangePassword purpose。当前 Session 撤销、全部活跃 Session 撤销和审计原子写入已存在。
@@ -18,11 +18,11 @@
 - 改密 API：`POST /api/auth/change-password` 已接入 PasswordChangeService 与 D1PasswordChangeRepository；服务端使用 ChangePassword Session，成功后原子更新 password_hash、激活 pending 账号、清除强制改密标记、递增 auth_version、追加审计并撤销旧 Session。本地 MD5 首次改密和主动改密流程已通过回归。
 - 管理员重置 API：`POST /api/admin/users/{user_id}/reset-password` 已接入 PasswordResetService 与 D1PasswordResetRepository；全局 `user:reset_password:all` 和最后 active system_admin 保护在应用层/SQL 双重校验；明文初始密码仅成功响应返回一次。本地重置与登录强制改密回归已通过。
 - 账号创建 API：`POST /api/admin/users` 与 `POST /api/manager/users` 已接入 AccountCreationService / D1AccountCreationRepository；系统管理员可创建非 system_admin 账号并选择有效上级，团队管理者只能在授权团队创建直属下一层级。账号、pending 状态、成员关系、角色和审计同一 D1 Batch。成功时仅在响应中返回一次性高熵初始密码。
-- 首个管理员初始化：`POST /api/auth/bootstrap` 与 `/setup` 页面已接入；Worker Secret `AUTH_BOOTSTRAP_TOKEN` 通过 HMAC Header 验证；只有 users 表为空才可原子创建 pending 首位管理员、global system_admin 和 account.created 审计。数据库出现任何用户后永久关闭；成功响应按账号创建流程提供一次性初始密码。生产 bootstrap 尚未执行。
+- 首个管理员初始化：`POST /api/auth/bootstrap` 与 `/setup` 页面已接入；Worker Secret `AUTH_BOOTSTRAP_TOKEN` 通过 HMAC Header 验证；只有 users 表为空才可原子创建 pending 首位管理员、global system_admin 和 account.created 审计。首个管理员已初始化，Worker 与 GitHub Actions 中的 `AUTH_BOOTSTRAP_TOKEN` 均已删除；生产 bootstrap 已关闭，不应重新提交初始化。
 - UI：`/login`、`/change-password`、`/setup`、账号创建表单、管理员账号重置按钮、一次性凭据显示/复制、Session 驱动导航和顶部主动改密入口已接线。
 - RBAC 约束：仅全局 system_admin 拥有当前开放的管理员重置权限。团队 `user:reset_password:team` 与 `user:disable:team` 目前只在权限字典注册，未授予任何团队角色，团队级 reset/disable 路由不开放。
 - Origin / cache：正式 Worker 用 `OriginLayer::new(OriginPolicy::new())` 执行 Topcoat 0.9.0 默认来源策略，并将 `SecurityHeaders` 放在最外层自定义 Layer；未放宽 trusted origin，也不提供 Origin exemption。动态 HTML/API、404 和 Origin 拒绝响应要求 `Cache-Control: no-store`。重复值根因为共享 `audit_api::error_response` 先设置 `private, no-store`，外层又追加 `no-store`；`90b8d7c` 已让错误响应由最外层安全层统一设置缓存策略，保留 Topcoat 支持的 `ResponseHeaders::append`。静态 `/_topcoat/assets/*` 的六项安全头由 `public/_headers` 处理，Worker Layer 跳过该静态路径。
-- 当前明确阻塞：生产部署和部署后验证尚未完成，包括 Worker/入口、`AUTH_RATE_LIMIT_HMAC_KEY` 与首次管理员 `AUTH_BOOTSTRAP_TOKEN` 初始化、生产账号开通/登录 smoke 和回滚准备。MD5 离线猜测风险已由系统所有者接受并须在交付说明中持续披露。
+- 当前待完成：真实管理员登录、首次改密、Session、管理员界面和代表性业务 API 的生产浏览器验收，以及生产灾备恢复/回滚演练。MD5 离线猜测风险已由系统所有者接受并须在交付说明中持续披露。
 - 完整测试状态：2026-12-31 当前主线本地 Worker 认证单测 47/47、release Wasm/Clippy、隔离 Worker Runtime、HTTP 与完整 Chromium UI smoke 均通过，覆盖账号创建、初始登录、首次改密、重置、Session 和限流故障注入。以上不代替生产部署和需求方人工验收证据。
 
 本 Spec 定义 API 契约和当前实现边界。本地自动化通过不等于生产部署或需求方人工验收通过。
@@ -234,7 +234,7 @@ Migration `0018_global_account_update_permission.sql` 补充 `user:update:all`�
 ## 9. 当前发布与验证状态
 
 - 所有者指定的 MD5 实现和本地认证链路已通过当前主线测试，MD5 离线猜测风险由所有者接受并继续披露。
-- 正式 Worker 尚未部署；生产 bootstrap、首次管理员 Secret、生产凭据签发、生产登录 smoke、访问入口和回滚仍待完成。
+- 正式 Worker、`workers.dev` 入口和首个管理员均已就绪；bootstrap Secret 已移除。生产真实登录与凭据签发尚未由需求方浏览器验证，生产灾备恢复/回滚仍未演练。
 - 团队级 `user:reset_password:team` 仍未授予团队角色；团队级密码重置路由不得开放。
 - 认证本地回归证据见 `docs/PROJECT-STATUS.md` 和 `docs/EXECUTION-BLOCKERS.md`。本地测试不替代生产上线后需求方人工验收。
 
