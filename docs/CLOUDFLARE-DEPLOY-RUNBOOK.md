@@ -1,6 +1,6 @@
 # Cloudflare 免费资源上线 Runbook
 
-状态更新于 2026-12-31。正式 Worker 已部署，后续工作集中在首个管理员初始化、生产端到端验证和低负载 D1 容量复测。
+状态更新于 2027-01-01。正式 Worker 已部署，首个管理员已初始化并关闭 bootstrap Secret，低负载 D1 隔离复测已通过。后续工作集中在不接触管理员密码的生产会话/业务路径验收，以及 M5 需求方验收。
 
 ## 已部署基线
 
@@ -12,7 +12,7 @@
 - D1 binding：`teamwork-production`，UUID `73222b38-7445-4f24-bff1-be63128ec719`。
 - `workers_dev=true`，`preview_urls=false`，没有 route、自定义域名或 DNS。
 - 本次发布未运行生产 D1 migration、恢复或合成数据写入。
-- Worker Secrets `AUTH_RATE_LIMIT_HMAC_KEY` 与 `AUTH_BOOTSTRAP_TOKEN` 已配置。管理员初始化成功后，必须删除 Worker 上的 `AUTH_BOOTSTRAP_TOKEN`。
+- Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY` 保留用于限流。首个管理员初始化后，`AUTH_BOOTSTRAP_TOKEN` 已由 workflow [Run #52946696355](https://github.com/yitao2/tasks-manager/actions/runs/52946696355) 删除并核对不存在。
 
 ## 已完成验证
 
@@ -20,14 +20,14 @@
 - 静态 CSS 资源返回 HTTP 200。
 - 匿名 `GET /api/auth/session` 返回 HTTP 401 `unauthenticated`，未暴露账号或 Session 数据。
 - 已观察到 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、COOP/CORP、Permissions Policy 和 `Cache-Control: no-store`。
-- 这些匿名探测没有验证登录会话、管理员初始化或业务 D1 查询。生产真实认证路径仍待管理员初始化后验收。
+- 匿名探测没有验证登录会话或真实用户业务路径。首个管理员初始化已由只读汇总核验 [Run #52947209616](https://github.com/yitao2/tasks-manager/actions/runs/52947209616)，真实管理员会话及业务路径仍待验收。
 
 ## 首个管理员初始化
 
-1. 需求方已选择自行打开 [`/setup`](https://teamwork-task-manager.960441337.workers.dev/setup) 完成首个管理员初始化。
-2. 使用保存在 `/home/xiaoyi/.config/tasks-manager/bootstrap-token.txt` 的本机初始化 Token。文件权限为 0600。不要在聊天、提交、日志或工单中贴出 Token 或返回的初始密码。
-3. 管理员成功创建后，立即运行 GitHub Actions 中的 **TeamWork - Remove production bootstrap secret** workflow。选择 `main`，勾选 `confirm_secret_removal` 后运行。该 workflow 只删除 Worker Secret `AUTH_BOOTSTRAP_TOKEN`，随后核对 Secret 名称列表，不部署代码、不运行 D1 migration，也不显示 Secret 值。workflow 定义见 [`remove-bootstrap-secret.yml`](../.github/workflows/remove-bootstrap-secret.yml)。数据库出现任何用户后，bootstrap 入口永久关闭。
-4. 使用管理员账号验证登录、Session、管理员页面、代表性业务 API、D1 查询和审计记录。不要通过直连 SQL 或手工写生产 D1 完成初始化。
+1. 需求方已在 [`/setup`](https://teamwork-task-manager.960441337.workers.dev/setup) 完成首个管理员初始化。
+2. Worker Secret `AUTH_BOOTSTRAP_TOKEN` 已由 GitHub Actions **TeamWork - Remove production bootstrap secret** Run [#52946696355](https://github.com/yitao2/tasks-manager/actions/runs/52946696355) 删除并核对不存在。
+3. 只读验证 workflow Run [#52947209616](https://github.com/yitao2/tasks-manager/actions/runs/52947209616) 核实生产 D1 汇总值为 1 个账号、1 个未归档全局 system_admin 授权和 1 条 bootstrap 审计。查询没有读取 PII、密码或行 ID。
+4. 后续真实管理员登录、首次改密、Session 和业务页面/API 由需求方在自己的浏览器验收；项目方不会索取密码或 Session Cookie。M5 矩阵逐项留证，未执行项不能记为通过。
 
 ## D1 免费额度策略
 
@@ -35,18 +35,17 @@
 
 此前完成的 D1 生产备份 Run [#52936233304](https://github.com/yitao2/tasks-manager/actions/runs/52936233304) 在导出前通过只读额度预检，随后加密备份成功并通过本地解密与隔离恢复演练。备份前账户观测为 899,437 reads / 40,904 writes。预检当时预留 2.5M reads 和 500k 未观测 reads，投影 3,899,437 reads，余量 1,100,563；写入预留 10k，投影 50,904 writes，余量 49,096。这是备份前数据，不能当作导出后的精确累计值。
 
-低负载远端容量复测安排于 **2027-01-01 00:15 UTC**，先读 Cloudflare Insights 当日账户用量，覆盖 UTC 00:00 到执行前 5 分钟。API 异常、窗口不完整、指标非法或预算不满足均 fail closed。账户观测用量门槛为 reads 不高于 250k、writes 不高于 5k。
+低负载远端容量复测已于 2027-01-01 UTC 执行。00:11 只读预检 Run [#53060231181](https://github.com/yitao2/tasks-manager/actions/runs/53060231181) 和容量 workflow 内的即时预检均通过。第二次预检检查 UTC 00:00 至 00:15:25 的窗口，观测值为 0 reads / 0 writes，投影上界 1.25M reads / 27k writes，分别保留 3.75M / 73k 的免费额度余量。00:15 schedule 没有生成 run，因此在重新预检后由同一 workflow 显式 dispatch 单次复测。
 
-通过预检后，测试只操作由本轮 workflow 标识的隔离 D1，不访问生产业务数据。测试负载已下调为 100 个合成任务、5 与 10 并发两档，最多 500k rows_read 和 12k rows_written。账户级估算还为 500k 未观测 reads、250k provision/migration reads、10k 未观测 writes、5k provision/migration writes留出空间。生产 migration ledger 只读核对。没有足够额度时应跳过远端压测，保留额度给正常业务并依赖 Product Worker 的本地/CI 业务逻辑测试。
+复测 Run [#53061317805](https://github.com/yitao2/tasks-manager/actions/runs/53061317805) 在隔离 D1 上应用迁移并 seed 100 个合成任务及关联数据，在 5 与 10 并发档各发起每虚拟用户 1 条 task list、personal metrics 或 team metrics 查询。所有查询成功，0 errors，实测 23,632 rows_read 和 3,330 rows_written。5 并发 tier 约 313 ms，10 并发 tier 约 351 ms。最大查询级 network p95 为 350.165 ms，D1 duration p95 最高为 4.408 ms。因为每档只有 5/10 个总样本且这是 REST SQL query-plane 测量，这些延迟只作为低负载 D1 参考，不代表 Worker HTTP 端到端或生产用户体验。生产 migration ledger 只读核对 30/30 匹配，pending/unknown 为空；workflow 已删除它创建的临时容量库。没有足够额度时应跳过远端压测，保留额度给正常业务并依赖 Product Worker 的本地/CI 业务逻辑测试。
 
 Cloudflare Analytics 约 5 分钟延迟与外部并发活动仍是额度估算边界，预留值降低风险但不构成绝对保证。脚本遇到同名隔离容量库会 fail closed，拒绝复用。检查容量 workflow 的真实终态、artifact 和临时库 cleanup 状态。
 
 ## 尚未完成
 
-- 首个管理员创建及成功后的 bootstrap Secret 删除。
-- 管理员登录后真实 Session、业务 API、D1 查询、权限和审计端到端 smoke。
-- 2027-01-01 UTC 额度预检和低负载隔离容量复测。100 用户档已从计划中移除，旧有压测结果不代表当前低负载复测完成。
-- 需求方上线后执行 M5 22 项人工验收。未执行项保持未执行，不宣称通过。
+- 由需求方在自己的浏览器验证管理员真实登录、首次改密、Session、管理员界面和代表性业务 API。项目方不会获取密码或 Cookie。
+- M5 22 项人工验收由需求方上线后逐项执行并留证。未执行项保持未验收。
+- 生产灾备恢复和回滚演练仍未完成。现有证据是加密备份已成功且本地隔离恢复演练通过，不能等同于生产恢复或回滚演练。
 
 ## 发布和提交约定
 

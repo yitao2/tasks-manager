@@ -1,23 +1,23 @@
-## 2026-12-31 当前上线状态（覆盖下方历史快照）
+## 2027-01-01 当前上线状态（覆盖下方历史快照）
 
 **正式 Worker 已部署到 Cloudflare Workers Free，M5 22 项人工验收仍由需求方上线后执行。** 部署目标 SHA 为 `2f986a9da189f512f6740c0b1f52f0bf36457bfa`，发布工作流 [Run #52938250608](https://github.com/yitao2/tasks-manager/actions/runs/52938250608) success。入口为 [`https://teamwork-task-manager.960441337.workers.dev`](https://teamwork-task-manager.960441337.workers.dev)，`workers.dev` 已启用，Preview URL、route、自定义域名和 DNS 未配置。
 
 - Product Worker [Run #52936311650](https://github.com/yitao2/tasks-manager/actions/runs/52936311650) 与 Product Core [Run #52936228672](https://github.com/yitao2/tasks-manager/actions/runs/52936228672) 均在目标 SHA 成功。部署 workflow 又通过了 secrets 存在性、目标 SHA、发布 dry-run、D1 预算/migration-ledger 本地测试、build 和上传步骤。
-- Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY` 与 `AUTH_BOOTSTRAP_TOKEN` 已由部署 workflow 配置。首个管理员尚未初始化，成功初始化后必须删除 Worker 上的 `AUTH_BOOTSTRAP_TOKEN`。
+- Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY` 保留用于认证限流。需求方已通过 `/setup` 初始化首个管理员；删除 Worker `AUTH_BOOTSTRAP_TOKEN` 的 workflow [Run #52946696355](https://github.com/yitao2/tasks-manager/actions/runs/52946696355) 成功。只读生产 D1 校验 [Run #52947209616](https://github.com/yitao2/tasks-manager/actions/runs/52947209616) 仅返回汇总计数：1 个账号、1 个未归档全局 system_admin 授权、1 条 bootstrap 创建审计。
 - 线上只读 smoke 已观察 `/health` 与 `/` 为 HTTP 200，静态 CSS 资源为 HTTP 200，`/api/auth/session` 无凭据返回预期 `401 unauthenticated`。响应包含 `nosniff`、`DENY`、COOP/CORP、Permissions Policy 和 no-store 等响应头。尚未用真实管理员会话验证业务 API 或管理员初始化。
 - **生产 D1 没有被本次部署迁移或写入。** 生产库 `teamwork-production` 最近一次只读 migration ledger 核对为 30/30 匹配，pending/unknown 均为空。部署配置绑定该库 UUID `73222b38-7445-4f24-bff1-be63128ec719`。
 - 生产 D1 加密备份 Run [#52936233304](https://github.com/yitao2/tasks-manager/actions/runs/52936233304) 成功；本地解密校验及严格 local-only 恢复演练成功，恢复得到 24 张表，临时明文已清理。密文和私钥保存在本机权限为 0600 的分离路径。
 - 12 月 31 日备份前只读账户预检观察到 899,437 rows_read / 40,904 rows_written。备份预留最多 2.5M reads 和 500k 未观测 reads，预估读取总量 3,899,437、当时剩余余量 1,100,563；写入预留 10k 未观测活动，预估 50,904、当时余量 49,096。这是备份前统计，不是导出后的最终计数。
-- 远端低负载容量复测安排在 **2027-01-01 00:15 UTC**。workflow 先检查当天账户级 D1 读写用量；读取/写入观察阈值分别为 250k/5k，数据窗口不完整、API 异常或预算不满足时会 fail closed，不创建临时库。通过后只在隔离库运行迁移、seed 和 5/10 并发测量，100 个合成任务，最多 500k reads 和 12k writes。项目优先保留免费额度给正常业务，并以已通过的本地/CI 业务逻辑测试作为主要验证证据。
-- 容量脚本现对已存在的同名临时库 fail closed，拒绝复用含未知数据或无法由本轮安全清理的数据库。测试完成后仍需核对 report 和 cleanup 结果。
+- 2027-01-01 D1 低负载容量复测 [Run #53061317805](https://github.com/yitao2/tasks-manager/actions/runs/53061317805) success。00:20 UTC 即时账户预检显示 0 rows_read / 0 rows_written，预估总量 1.25M reads / 27k writes，保留余量 3.75M / 73k。生产 migration ledger 只读核对 30/30 匹配，pending/unknown 为空。容量测试只在本轮隔离库写入 100 个合成任务及关联数据，在 5/10 并发各发起每用户 1 个代表性 SQL 查询，无错误；报告总计 23,632 rows_read / 3,330 rows_written。临时容量库随后被删除。该 REST SQL query-plane 测量不等同 Worker HTTP 端到端性能或真实用户验收。
+- 00:15 UTC GitHub schedule 未出现 run；在复用同一份已授权测试流程前重新执行了只读额度预检，再通过 workflow_dispatch 执行一次低负载隔离测量。没有重复运行容量测试。
+- 容量脚本现对已存在的同名临时库 fail closed，拒绝复用含未知数据或无法由本轮安全清理的数据库。Run #53061317805 的容量报告、生产 ledger 只读核验和 cleanup 终态均已检查。
 - **M5 22 项由需求方上线后人工验收。** 未执行项保持未执行状态，不标记为通过。
 
 **尚未达到完整可验收状态的事项**
 
-1. 首个系统管理员尚未通过 `/setup` 创建。需求方已选择自行初始化；创建成功后移除 `AUTH_BOOTSTRAP_TOKEN`。
-2. 登录后业务 API、会话、D1 业务查询、管理员流程和审计尚未做生产端到端验证。未验证前不宣称认证或业务数据路径已在生产通过。
-3. 2027-01-01 UTC D1 隔离容量复测尚未执行。若账户用量不满足低负载预算，跳过压测，不为压测消耗生产免费额度。
-4. 旧提交 `2f986a9` 的提交说明不符合 README 规定的 Conventional Commits 英文类型前缀加中文说明格式。该 SHA 已被成功部署，本次文档更新将以符合格式的新提交修正后续记录，不重写正在使用的发布提交。
+1. 管理员登录、首次改密、真实 Session、业务 API、管理员界面和带认证的生产 D1 查询尚未完成端到端验证。本项目不会索要或接收管理员密码，需求方可在自己浏览器完成登录和 M5 旅程。
+2. M5 22 项人工验收由需求方上线后执行。未执行项维持未验收状态。
+3. 已部署提交 `2f986a9` 的提交说明不符合 README 格式。该提交不重写；后续提交均按 `<type>: <中文说明>` 执行。
 
 ## 2026-12-30 D1 Free 额度保护设计（已由 2026-12-31 Run #15 验证）
 
