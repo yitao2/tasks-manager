@@ -2,9 +2,10 @@
 
 **正式 Worker 已部署到 Cloudflare Workers Free，M5 22 项人工验收仍由需求方上线后执行。** 部署目标 SHA 为 `2f986a9da189f512f6740c0b1f52f0bf36457bfa`，发布工作流 [Run #52938250608](https://github.com/yitao2/tasks-manager/actions/runs/52938250608) success。入口为 [`https://teamwork-task-manager.960441337.workers.dev`](https://teamwork-task-manager.960441337.workers.dev)，`workers.dev` 已启用，Preview URL、route、自定义域名和 DNS 未配置。
 
+- Product Worker [Run #53063842184](https://github.com/yitao2/tasks-manager/actions/runs/53063842184) 与 Product Core [Run #53063845724](https://github.com/yitao2/tasks-manager/actions/runs/53063845724) 在应用代码 SHA `20c11d07` 均成功；后续提交仅更新上线文档，`scripts/check-docs.py` 已通过。
 - Product Worker [Run #52936311650](https://github.com/yitao2/tasks-manager/actions/runs/52936311650) 与 Product Core [Run #52936228672](https://github.com/yitao2/tasks-manager/actions/runs/52936228672) 均在目标 SHA 成功。部署 workflow 又通过了 secrets 存在性、目标 SHA、发布 dry-run、D1 预算/migration-ledger 本地测试、build 和上传步骤。
 - Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY` 保留用于认证限流。需求方已通过 `/setup` 初始化首个管理员；删除 Worker `AUTH_BOOTSTRAP_TOKEN` 的 workflow [Run #52946696355](https://github.com/yitao2/tasks-manager/actions/runs/52946696355) 成功，GitHub Actions repository secret `AUTH_BOOTSTRAP_TOKEN` 也已删除。发布 workflow 已改为只配置限流 Secret，后续发布不会重新添加 bootstrap Secret。只读生产 D1 校验 [Run #52947209616](https://github.com/yitao2/tasks-manager/actions/runs/52947209616) 仅返回汇总计数：1 个账号、1 个未归档全局 system_admin 授权、1 条 bootstrap 创建审计。
-- 线上只读 smoke 已观察 `/health` 与 `/` 为 HTTP 200，静态 CSS 资源为 HTTP 200，`/api/auth/session` 无凭据返回预期 `401 unauthenticated`。响应包含 `nosniff`、`DENY`、COOP/CORP、Permissions Policy 和 no-store 等响应头。尚未用真实管理员会话验证业务 API 或管理员初始化。
+- 线上只读 smoke 已复核 `/health`、`/`、`/login` 和 `/setup` 为 HTTP 200；`/api/auth/session` 无凭据返回预期 `401 unauthenticated`。此前还核实了静态 CSS 资源和安全响应头。首个管理员初始化已完成，但需求方尚未报告真实登录、首次改密和业务 API 的浏览器验收结果。
 - **生产 D1 没有被本次部署迁移或写入。** 生产库 `teamwork-production` 最近一次只读 migration ledger 核对为 30/30 匹配，pending/unknown 均为空。部署配置绑定该库 UUID `73222b38-7445-4f24-bff1-be63128ec719`。
 - 生产 D1 加密备份 Run [#52936233304](https://github.com/yitao2/tasks-manager/actions/runs/52936233304) 成功；本地解密校验及严格 local-only 恢复演练成功，恢复得到 24 张表，临时明文已清理。密文和私钥保存在本机权限为 0600 的分离路径。
 - 12 月 31 日备份前只读账户预检观察到 899,437 rows_read / 40,904 rows_written。备份预留最多 2.5M reads 和 500k 未观测 reads，预估读取总量 3,899,437、当时剩余余量 1,100,563；写入预留 10k 未观测活动，预估 50,904、当时余量 49,096。这是备份前统计，不是导出后的最终计数。
@@ -17,7 +18,8 @@
 
 1. 管理员登录、首次改密、真实 Session、业务 API、管理员界面和带认证的生产 D1 查询尚未完成端到端验证。本项目不会索要或接收管理员密码，需求方可在自己浏览器完成登录和 M5 旅程。
 2. M5 22 项人工验收由需求方上线后执行。未执行项维持未验收状态。
-3. 已部署提交 `2f986a9` 的提交说明不符合 README 格式。该提交不重写；后续提交均按 `<type>: <中文说明>` 执行。
+3. 生产灾备恢复和回滚演练尚未完成。当前已验证加密备份和隔离环境恢复；没有对生产 D1 执行恢复、回滚或合成写入。此类生产写操作需先确定独立演练方案与授权。
+4. 已部署提交 `2f986a9` 的提交说明不符合 README 格式。该提交不重写；后续提交均按 `<type>: <中文说明>` 执行。
 
 ## 2026-12-30 D1 Free 额度保护设计（已由 2026-12-31 Run #15 验证）
 
