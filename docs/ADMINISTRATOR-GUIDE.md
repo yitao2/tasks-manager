@@ -1,8 +1,8 @@
-## 2026-12-31 上线状态
+## 2027-01-01 上线状态
 
 - 正式 Worker 已部署到 Cloudflare Workers Free，入口为 <https://teamwork-task-manager.960441337.workers.dev>。当前只启用 `workers.dev`，未配置自定义域名或 DNS。
-- 首个管理员尚未初始化。需求方已选择自行访问 `/setup` 创建账号。初始化成功后必须删除 Worker Secret `AUTH_BOOTSTRAP_TOKEN`。
-- 生产 D1 未因部署执行迁移、恢复或合成数据写入。加密备份及本地隔离恢复演练已通过，线上管理员会话、业务 API 和 D1 查询尚未验证。
+- 需求方已完成首个管理员初始化。Worker 和 GitHub Actions 中的 `AUTH_BOOTSTRAP_TOKEN` 均已删除，后续部署 workflow 不会重新添加；`/setup` 不再用于创建管理员。
+- 生产 D1 未因部署执行迁移、恢复或合成数据写入。加密备份、本地隔离恢复演练和低负载隔离容量复测已通过；线上管理员会话、业务 API 和 D1 查询仍待需求方在浏览器验收。
 - M5 22 项人工旅程安排在上线后由需求方执行；未执行项保持未验收。
 
 ---
@@ -13,7 +13,7 @@
 
 本地自动化已通过 SSR/Chromium、MD5 账号创建与密码重置、Session Cookie、组织/账号/RBAC/审计/Analytics、Age/Wrangler 本地备份恢复和 migration ledger。并发改密回归验证同一旧 auth_version 双请求只产生一个 200 和一个 409，版本只递增一次、审计仅一条、全部旧 Session 撤销。
 
-本地/隔离自动化证据不构成人工 UAT。M5 人工检查安排在生产上线后由需求方试用。正式 Worker 和 `workers.dev` 访问入口已部署，生产加密备份及本地恢复演练已完成；真实管理员认证与业务路径、远程低负载 D1 复测、生产灾备恢复/回滚仍未完成。
+本地/隔离自动化证据不构成人工 UAT。M5 人工检查安排在生产上线后由需求方试用。正式 Worker 和 `workers.dev` 访问入口已部署，生产加密备份、本地恢复演练及低负载隔离 D1 复测已完成；真实管理员认证与业务路径、生产灾备恢复/回滚仍未完成。
 >
 > 状态：管理员操作手册验收草稿。部署/备份/回滚操作以 [Cloudflare 免费资源上线 Runbook](CLOUDFLARE-DEPLOY-RUNBOOK.md) 为准。
 > 适用对象：系统管理员、获授权的团队/项目管理者。
@@ -46,7 +46,7 @@
 | `disabled` | 已禁用 | 不能登录；已有 Session 会被撤销 |
 | `archived` | 已归档 | 不可登录、不可恢复；终态归档会撤销 Session、成员关系、Team/Project Scope 角色及双向代理授权，保留任务/审计/汇报历史 |
 
-首次安装入口为 [`/setup`](https://teamwork-task-manager.960441337.workers.dev/setup)。生产 Worker 上的 `AUTH_BOOTSTRAP_TOKEN` 已配置，初始化令牌保存在部署操作机的权限受限文件中。由需求方本人填写令牌、管理员用户名、显示名称和可选邮箱，然后提交初始化。成功响应中的初始密码只显示一次，应立即通过安全方式保存；关闭或刷新页面后无法再次读取。首次登录必须修改该密码。创建第一个账号后 bootstrap 永久关闭，成功后还必须从 Worker 删除 `AUTH_BOOTSTRAP_TOKEN`。
+首次安装使用 [`/setup`](https://teamwork-task-manager.960441337.workers.dev/setup)，但本项目的首个管理员已由需求方完成初始化。`AUTH_BOOTSTRAP_TOKEN` 已从 Worker 和 GitHub Actions 删除，后续发布不会恢复该 Secret；初始化入口现已关闭。首个管理员应在 [`/login`](https://teamwork-task-manager.960441337.workers.dev/login) 使用初始化时设置的用户名和一次性初始密码登录，并按页面要求完成首次改密。初始密码只显示一次，若已丢失，不要重复提交初始化请求或直接改写生产 D1，应先暂停并核对受控恢复路径。
 
 不要在聊天、提交、日志、截图或工单中暴露初始化令牌和初始密码，不要手工写生产 D1，也不要在不确定提交结果时盲目重复请求。若页面报告请求结果不明确，先停止并核对生产状态。MD5 离线猜测风险由系统所有者明确接受，需在发布和运维材料中持续披露。
 
