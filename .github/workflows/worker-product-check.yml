@@ -7,6 +7,7 @@ on:
       - ".github/ci/trigger-worker-product-check"
       - ".github/workflows/worker-product-check.yml"
       - ".github/workflows/deploy-production-worker.yml"
+      - "crates/task-worker/scripts/**"
       - "crates/task-worker/scripts/d1-capacity-budget.mjs"
       - "crates/task-worker/scripts/test-d1-capacity-budget.mjs"
       - "crates/task-worker/scripts/d1-migration-ledger.mjs"
