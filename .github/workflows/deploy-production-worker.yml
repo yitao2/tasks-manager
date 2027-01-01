@@ -34,7 +34,6 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_DEPLOY_TOKEN }}
       AUTH_RATE_LIMIT_HMAC_KEY: ${{ secrets.AUTH_RATE_LIMIT_HMAC_KEY }}
-      AUTH_BOOTSTRAP_TOKEN: ${{ secrets.AUTH_BOOTSTRAP_TOKEN }}
     steps:
       - name: Check out the authorized commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,12 +53,12 @@ jobs:
             exit 1
           fi
           if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" || -z "${CLOUDFLARE_API_TOKEN:-}" || \
-                -z "${AUTH_RATE_LIMIT_HMAC_KEY:-}" || -z "${AUTH_BOOTSTRAP_TOKEN:-}" ]]; then
-            echo "::error::Cloudflare deployment and application authentication secrets must be configured in repository secrets."
+                -z "${AUTH_RATE_LIMIT_HMAC_KEY:-}" ]]; then
+            echo "::error::Cloudflare deployment and rate-limit secrets must be configured in repository secrets."
             exit 1
           fi
-          if [[ "${#AUTH_RATE_LIMIT_HMAC_KEY}" -lt 32 || "${#AUTH_BOOTSTRAP_TOKEN}" -lt 32 ]]; then
-            echo "::error::Application authentication secrets must each be at least 32 bytes."
+          if [[ "${#AUTH_RATE_LIMIT_HMAC_KEY}" -lt 32 ]]; then
+            echo "::error::AUTH_RATE_LIMIT_HMAC_KEY must be at least 32 bytes."
             exit 1
           fi
 
@@ -143,7 +142,6 @@ jobs:
           set -euo pipefail
           set +x
           printf '%s' "$AUTH_RATE_LIMIT_HMAC_KEY" | npx --no-install wrangler secret put AUTH_RATE_LIMIT_HMAC_KEY --config wrangler.jsonc
-          printf '%s' "$AUTH_BOOTSTRAP_TOKEN" | npx --no-install wrangler secret put AUTH_BOOTSTRAP_TOKEN --config wrangler.jsonc
 
       - name: Record deployment scope
         if: always()
@@ -158,5 +156,6 @@ jobs:
             echo "- D1 migrations or production data writes: not run by this workflow"
             echo "- workers.dev: enabled as the authorized public entry point"
             echo "- Preview URLs: disabled"
-            echo "- Authentication secrets: configured; remove AUTH_BOOTSTRAP_TOKEN after first-admin initialization"
+            echo "- Authentication secret: AUTH_RATE_LIMIT_HMAC_KEY configured"
+            echo "- AUTH_BOOTSTRAP_TOKEN: never configured or restored by post-initialization releases"
           } >> "$GITHUB_STEP_SUMMARY"

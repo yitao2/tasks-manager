@@ -12,7 +12,7 @@
 - D1 binding：`teamwork-production`，UUID `73222b38-7445-4f24-bff1-be63128ec719`。
 - `workers_dev=true`，`preview_urls=false`，没有 route、自定义域名或 DNS。
 - 本次发布未运行生产 D1 migration、恢复或合成数据写入。
-- Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY` 保留用于限流。首个管理员初始化后，`AUTH_BOOTSTRAP_TOKEN` 已由 workflow [Run #52946696355](https://github.com/yitao2/tasks-manager/actions/runs/52946696355) 删除并核对不存在。
+- Worker Secret `AUTH_RATE_LIMIT_HMAC_KEY` 保留用于限流。首个管理员初始化后，`AUTH_BOOTSTRAP_TOKEN` 已由 workflow [Run #52946696355](https://github.com/yitao2/tasks-manager/actions/runs/52946696355) 从 Worker 删除并核对不存在；同名 GitHub Actions repository secret 也已删除。发布 workflow 已改为不再要求或写入 bootstrap Secret，未来部署不会重新添加。
 
 ## 已完成验证
 
@@ -26,8 +26,9 @@
 
 1. 需求方已在 [`/setup`](https://teamwork-task-manager.960441337.workers.dev/setup) 完成首个管理员初始化。
 2. Worker Secret `AUTH_BOOTSTRAP_TOKEN` 已由 GitHub Actions **TeamWork - Remove production bootstrap secret** Run [#52946696355](https://github.com/yitao2/tasks-manager/actions/runs/52946696355) 删除并核对不存在。
-3. 只读验证 workflow Run [#52947209616](https://github.com/yitao2/tasks-manager/actions/runs/52947209616) 核实生产 D1 汇总值为 1 个账号、1 个未归档全局 system_admin 授权和 1 条 bootstrap 审计。查询没有读取 PII、密码或行 ID。
-4. 后续真实管理员登录、首次改密、Session 和业务页面/API 由需求方在自己的浏览器验收；项目方不会索取密码或 Session Cookie。M5 矩阵逐项留证，未执行项不能记为通过。
+3. 同名 GitHub Actions repository secret 也已删除，后续发布 workflow 不会恢复它。
+4. 只读验证 workflow Run [#52947209616](https://github.com/yitao2/tasks-manager/actions/runs/52947209616) 核实生产 D1 汇总值为 1 个账号、1 个未归档全局 system_admin 授权和 1 条 bootstrap 审计。查询没有读取 PII、密码或行 ID。
+5. 后续真实管理员登录、首次改密、Session 和业务页面/API 由需求方在自己的浏览器验收；项目方不会索取密码或 Session Cookie。M5 矩阵逐项留证，未执行项不能记为通过。
 
 ## D1 免费额度策略
 
