@@ -149,7 +149,7 @@ jobs:
         run: bash scripts/session-cookie-failure-smoke.sh
       - name: Test isolated Worker password-change D1 Batch failure rollback
         run: bash scripts/password-change-batch-smoke.sh
-      - name: Test production PBKDF2 candidate through isolated Worker Web Crypto runtime
+      - name: Smoke test production salted-MD5 adapter through isolated Worker runtime
         run: bash scripts/kdf-candidate-smoke.sh
       - name: Test team/project archive, restore and D1 atomic rollback
         run: python3 scripts/test-organization-resource-lifecycle.py
