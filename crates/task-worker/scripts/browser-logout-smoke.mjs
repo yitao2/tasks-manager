@@ -2110,7 +2110,14 @@ try {
     }
     assert.equal(projectArchiveResponse.status(), 200, "项目归档必须成功");
     await page.locator("#project-resource-status").selectOption("archived");
-    await page.locator("#project-resource-filter-form").locator('button[type="submit"]').click();
+    const [archivedProjectsFilterResponse] = await Promise.all([
+      page.waitForResponse((item) => {
+        const url = new URL(item.url());
+        return url.pathname === "/api/projects" && url.searchParams.get("status") === "archived";
+      }),
+      page.locator("#project-resource-filter-form").locator('button[type="submit"]').click(),
+    ]);
+    assert.equal(archivedProjectsFilterResponse.status(), 200, "归档项目筛选必须成功");
     const archivedProjectCard = page.locator(".directory-card").filter({ hasText: projectKey }).first();
     await archivedProjectCard.waitFor({ state: "visible" });
     assert.match(await archivedProjectCard.innerText(), /资源状态：已归档/);
@@ -2123,7 +2130,14 @@ try {
     ]);
     assert.equal(projectRestoreResponse.status(), 200, "项目恢复只应恢复资源本身");
     await page.locator("#project-resource-status").selectOption("active");
-    await page.locator("#project-resource-filter-form").locator('button[type="submit"]').click();
+    const [activeProjectsResponse] = await Promise.all([
+      page.waitForResponse((item) => {
+        const url = new URL(item.url());
+        return url.pathname === "/api/projects" && url.searchParams.get("status") !== "archived";
+      }),
+      page.locator("#project-resource-filter-form").locator('button[type="submit"]').click(),
+    ]);
+    assert.equal(activeProjectsResponse.status(), 200, "有效项目筛选必须成功");
     await page.locator(".directory-card").filter({ hasText: projectKey }).waitFor({ state: "visible" });
 
     await page.goto(new URL("/teams", baseUrl).href, { waitUntil: "domcontentloaded" });
@@ -2137,7 +2151,14 @@ try {
     ]);
     assert.equal(teamArchiveResponse.status(), 200, "团队归档必须成功并级联归档子项目");
     await page.locator("#team-resource-status").selectOption("archived");
-    await page.locator("#team-resource-filter-form").locator('button[type="submit"]').click();
+    const [archivedTeamsResponse] = await Promise.all([
+      page.waitForResponse((item) => {
+        const url = new URL(item.url());
+        return url.pathname === "/api/teams" && url.searchParams.get("status") === "archived";
+      }),
+      page.locator("#team-resource-filter-form").locator('button[type="submit"]').click(),
+    ]);
+    assert.equal(archivedTeamsResponse.status(), 200, "归档团队筛选必须成功");
     const archivedTeamCard = page.locator(".directory-card").filter({ hasText: teamKey }).first();
     await archivedTeamCard.waitFor({ state: "visible" });
     assert.match(await archivedTeamCard.innerText(), /资源状态：已归档/);
@@ -2211,7 +2232,14 @@ try {
       "过期恢复重放不得为第二名经理新增成员关系或角色");
 
     await page.locator("#team-resource-status").selectOption("active");
-    await page.locator("#team-resource-filter-form").locator('button[type="submit"]').click();
+    const [activeTeamsResponse] = await Promise.all([
+      page.waitForResponse((item) => {
+        const url = new URL(item.url());
+        return url.pathname === "/api/teams" && url.searchParams.get("status") !== "archived";
+      }),
+      page.locator("#team-resource-filter-form").locator('button[type="submit"]').click(),
+    ]);
+    assert.equal(activeTeamsResponse.status(), 200, "有效团队筛选必须成功");
     await page.locator(".directory-card").filter({ hasText: teamKey }).waitFor({ state: "visible" });
 
     await page.goto(new URL("/projects", baseUrl).href, { waitUntil: "domcontentloaded" });
