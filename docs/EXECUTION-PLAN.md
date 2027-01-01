@@ -1,12 +1,12 @@
 # TeamWork 持续执行计划
 
-## 2026-12-31 上线目标与当前执行边界
+## 2027-01-01 上线目标与当前执行边界
 
-- 最终目标为部署在 Cloudflare 免费资源上并达到可供需求方使用的状态；M5 22 项人工旅程在生产上线后由需求方验收，不安排为项目方上线前置任务。
-- 当前最新事实入口为 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)，授权/阻塞入口为 [`EXECUTION-BLOCKERS.md`](EXECUTION-BLOCKERS.md)。下方日期较早的 M5 逐项人工执行队列仅作历史记录，不再代表当前活动队列。
-- 当前关键门禁为生产安全认证方案、生产恢复/回滚准备、Secrets 与部署/访问验证。D1 Run #15 已按预算保护完成，生产 migration ledger 30/30 一致。账户级预检返回空用量列表，后续复测前需确认该空样本语义。KDF Preview 指定资源清理 Run #3 已验证成功。
-- 最新 Auth Benchmark #52875170300 对 SHA `3782292b3ffa379a08a71fa5a2de3fe55fce6f6d` 成功，验证范围为本地/隔离 Harness，不解除生产 KDF、真实认证或 Preview 指标门禁。
-- 用户提出 MD5 密码 KDF。该算法不适合作为生产密码 KDF，当前未修改代码，`WorkerKdfGate` 继续 fail-closed。其余 D1 结果见 [`PROJECT-STATUS.md`](PROJECT-STATUS.md)。
+- 最终目标为部署在 Cloudflare 免费资源上并达到可供需求方使用的状态。正式 Worker 已部署并启用 `workers.dev`，首个管理员已初始化；M5 22 项人工旅程由需求方上线后验收。
+- 当前状态和授权边界分别以 [`PROJECT-STATUS.md`](PROJECT-STATUS.md) 与 [`EXECUTION-BLOCKERS.md`](EXECUTION-BLOCKERS.md) 为准。下方日期较早的逐项执行队列只作历史记录，不代表活动队列。
+- Product Worker #53071917912 对 SHA `7eca3c6d0b1453f2a976092630dff6a722456461` 完整成功，包含 MD5 隔离 Runtime、SSR/Chromium、D1 rollback 与 migration ledger。后续提交未修改生产运行时代码或 migration。
+- D1 Run #53061317805 的低负载隔离复测通过，5/10 并发无错误，生产 migration ledger 30/30 匹配。生产加密备份和本地隔离恢复已完成；生产恢复/回滚没有执行。
+- 当前待确认项为需求方在自己的浏览器完成真实管理员登录、首次改密、Session 和代表性业务路径。生产 D1 恢复或写入不在当前授权范围内，M5 22 项不作为项目方上线前置门禁。
 
 ## 2026-12-29 统一执行队列（唯一活动队列）
 

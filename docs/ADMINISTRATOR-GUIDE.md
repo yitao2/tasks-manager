@@ -351,7 +351,7 @@ Product Worker [#51987697197](https://github.com/yitao2/tasks-manager/actions/ru
 
 同一 Worker Run 的 Rustfmt、Wasm build/Clippy、原生测试、依赖审计、Age + Wrangler local D1 备份恢复、SSR/Chromium、D1 专项和 migration ledger 均通过。cargo-audit 安装步骤命中缓存而跳过，依赖审计步骤实际执行成功。
 
-**操作边界没有改变：** 以上是本地 Wrangler + 隔离 D1 + 合成身份验收。生产 KDF/真实登录和账号凭据签发、远程 D1、生产 Time Travel/异地介质、远程恢复、Worker 部署及员工 UAT 仍未完成/未获授权。本手册继续保持验收草稿，不能用于生产账号发放、生产数据操作或作为正式上线依据。
+**操作边界没有改变：** 以上自动化证据来自本地 Wrangler、隔离 D1 和合成身份。正式 Worker 与 `workers.dev` 入口已部署，首个管理员已初始化；需求方真实登录/首次改密/Session、M5 员工旅程、生产 Time Travel/异地介质与生产恢复/回滚仍未完成。生产恢复或写入需单独方案和授权。本手册继续保持验收草稿，不能代替生产人工验收或灾备演练记录。
 
 
 ## 2026-12-27 当前主线状态

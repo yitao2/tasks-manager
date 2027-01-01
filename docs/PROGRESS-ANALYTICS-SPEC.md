@@ -2,7 +2,7 @@
 
 > 版本：0.1.0
 > 日期：2026-12-17
-> 状态（2026-12-27）：个人/团队/项目时间统计 API、日/周/月趋势、CSV、逾期龄、临近截止、7×24h 陈旧任务、当前阻塞原因、当前阻塞龄及状态/事件不一致计数均已接入；Asia/Shanghai 与统计窗口口径已冻结。Product Core #52109823653 与 Product Worker #52109826059 对产品代码 SHA `ea13507e442ec927efb69ba852b89d3727776d4f` 双轨通过，包含统计窗口解析器边界单测、Core SQL/EXPLAIN、Chromium、CSV/JSON、部分失败 UI、无 Scope 空状态和本地 D1 专项。个人/Team/Project Scope 的 19 项时间统计结果已有独立 Python 参考计算对照产品 SQL。真实业务数据人工复算、远程 D1 容量仍未完成。
+> 状态已更新至 2027-01-01：个人/团队/项目时间统计 API、日/周/月趋势、CSV、逾期龄、临近截止、7×24h 陈旧任务、当前阻塞原因、当前阻塞龄及状态/事件不一致计数均已接入；Asia/Shanghai 与统计窗口口径已冻结。个人/Team/Project Scope 结果已有独立 Python 参考计算对照产品 SQL，完整本地统计与浏览器 smoke 通过。D1 Run #53061317805 已在隔离库完成 5/10 并发低负载远程 SQL 测量，0 errors、23,632 rows_read 和 3,330 rows_written。该 REST query-plane 样本不代表 Worker HTTP 端到端或真实业务数据人工复算。
 > 依据：`docs/TASK-PROJECT-DOMAIN-SPEC.md`
 
 ## 1. 统计原则

@@ -1,16 +1,16 @@
-## 2026-12-31 上线门禁当前校准
+## 2027-01-01 上线后门禁当前校准
 
-目标为 Cloudflare 免费资源上线。项目方上线前必须关闭安全、数据和部署门禁；M5 22 项人工旅程已移到生产上线后的需求方验收阶段，不再阻塞项目方交付。
+正式 Worker 已部署至 Cloudflare Workers Free。下表区分已完成的项目方门禁与上线后仍需需求方确认的项目；M5 22 项人工旅程按约定在上线后验收。
 
 | 项目 | 当前状态 | 下一步 |
 |---|---|---|
-| 生产认证链路 | **代码与完整本地回归通过，尚未部署**。按系统所有者明确决定，使用带随机 16-byte salt 的版本化 MD5 摘要，离线猜测风险由所有者接受。提交基线 `b6746e76` 的 MD5 实现及本轮全量 `ui-smoke.sh` 均通过，覆盖账号创建、初始登录、重置、首次改密与浏览器 UI。 | 发布材料持续披露 MD5 风险。生产备份/恢复、部署配置与入口、管理员初始化和部署后验证仍待完成。 |
-| npm 依赖审计 | **通过**。更新 `ws` 锁定覆盖至 `8.23.4`，本地 `npm audit --omit=optional --audit-level=high` 为 0 项漏洞。 | 后续依赖变更继续运行锁定安装和 audit。 |
-| KDF Preview | **清理完成，性能证据仍不足**。Cleanup [Run #3](https://github.com/yitao2/tasks-manager/actions/runs/52889394694) 对 Run `52781516662` / Attempt `1` 删除精确 Preview/Worker，404 验证成功。 | 该历史资源清理关闭。任何新 Preview 测量需独立授权和专用凭据，不把旧测量计为生产认证通过。 |
-| D1 容量与 Schema ledger | **Schema ledger 已核对，当前日额度门禁会拒绝容量测试**。[Run #15](https://github.com/yitao2/tasks-manager/actions/runs/52889301404) 的 SHA `2ec60439` 只预检读取量；artifact 报告 Harness `total_rows_written=39,910`，旧台账里的 79,820 是误记。容量库在 seed 前执行了 30 项 migrations；Dashboard 当日总写入 40.9k，Cloudflare 账户汇总包括 migration/索引操作和已删除数据库，数字量级与 Run #15 操作一致，但旧 artifact 无法精确拆出 migration writes。当前代码对完整窗口空结果按 0 用量处理，测试写入预算 40k、预留 15k；D1 budget/aggregation tests 9 项通过。 | 2026-12-31 当日 40.9k writes 高于 5k 准入阈值，禁止当日复测。下一 UTC 日先运行只读 quota-preflight-only，只有完整账户窗口与读写预算均通过后才运行一次容量测试。生产 ledger 无需补迁移。 |
-| 生产备份/恢复 | **本地真实集成 round-trip 通过，生产灾备未完成**。真实 Age 加密、Wrangler 本地 D1 导出/恢复和恢复后业务不变量校验通过，使用合成数据与临时本地 store。 | 准备生产加密备份的独立保管、生产恢复和回滚证据，再按授权执行。 |
-| 正式部署与入口 | **未部署，CLI 凭据未就绪**。Dashboard 只列出 POC Worker，无产品 Worker；自定义域名列表为空，产品配置的 `workers_dev` 与 Preview URL 均关闭。本机 `wrangler whoami` 返回未认证，`wrangler login` 默认请求多产品读写 OAuth scope，本轮未完成授权。 | 需求方需提供最小权限部署 Token，或明确批准该 Wrangler OAuth scope。发布前继续核实 Secret、管理员初始化、入口与访问策略、部署/回滚和部署后 smoke。 |
-| M5 需求方验收 | **上线后进行**。22 项隔离人工旅程不再是项目方上线前置门禁。 | 上线后由需求方试用并反馈；未执行项继续标为未执行。 |
+| 生产认证链路 | **实现已部署，管理员真实会话待需求方确认**。系统所有者选择带随机 16-byte salt 的版本化 MD5 摘要并接受离线猜测风险。首个管理员已初始化，bootstrap Secret 已从 Worker 与 GitHub Actions 删除。Worker #53071917912 通过隔离 MD5 Runtime round-trip 和完整本地 UI smoke。 | 需求方在自己的浏览器确认真实登录、首次改密、Session 与代表性业务页面。项目方不接收密码或 Cookie。 |
+| Worker/npm 依赖与产品自动化 | Worker #53071917912 对 SHA `7eca3c6d0b1453f2a976092630dff6a722456461` 成功，58 步成功、0 失败、1 个缓存命中步骤跳过；Rust/npm 审计、SSR/Chromium、D1 本地测试和 migration ledger 均通过。 | 后续触及运行时代码或 Worker 测试脚本时，继续运行同等门禁。 |
+| KDF 方案 | 当前产品按所有者决定使用带盐 MD5，离线猜测风险已由所有者接受并在交付说明披露。过去 PBKDF2/Preview 指标工作流是历史候选路径，不是当前生产算法。 | 不复用历史 Preview 结果表述 MD5 风险；若改变算法，再单独更新方案和测试。 |
+| D1 容量与 Schema ledger | 低负载远端隔离复测 [Run #53061317805](https://github.com/yitao2/tasks-manager/actions/runs/53061317805) 成功，5/10 并发无错误，累计 23,632 rows_read / 3,330 rows_written。生产 migration ledger 只读核对 30/30 匹配，pending/unknown 为空，未对生产库迁移或写入。 | 避免无业务必要的远程压测，保留 Workers Free 账户日额度给正常使用。 |
+| 生产备份/恢复 | 生产 D1 加密备份已完成，Age 解密校验与本地隔离恢复演练通过。 | 生产 D1 恢复、Time Travel 和回滚演练未完成。当前授权明确排除生产恢复、生产写入，需另定方案与授权后才能执行。 |
+| 正式部署与入口 | Worker 已部署，`workers.dev` 入口与健康、登录、初始化页只读探测正常；匿名 Session API 返回预期 401。未配置自定义域名或 DNS。 | 无需重复部署。真实管理员认证与业务路径由需求方浏览器验收。 |
+| M5 需求方验收 | **上线后进行**。22 项未执行旅程继续保持未验收，不作为项目方上线前置门禁。 | 需求方上线后逐项试用并反馈，项目方按缺陷分类处理。 |
 
 ## 2026-12-31 部署准备更新
 

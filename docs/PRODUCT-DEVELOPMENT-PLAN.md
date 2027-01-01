@@ -1,7 +1,7 @@
 ## 2027-01-01 当前交付状态（覆盖下方历史快照）
 
 - 正式 Worker 已部署至 Cloudflare Workers Free，入口为 `https://teamwork-task-manager.960441337.workers.dev`。首个管理员已初始化，Worker 和 GitHub Actions 的 `AUTH_BOOTSTRAP_TOKEN` 均已删除。
-- 用户选定的带随机盐 MD5 实现已进入生产部署代码，风险由用户接受并持续披露。Product Worker #53063842184 与 Product Core #53063845724 对应用 SHA `20c11d07` 均成功；生产匿名 Session API 返回预期 401。
+- 用户选定的带随机盐 MD5 实现已进入生产部署代码，风险由用户接受并持续披露。Worker #53071917912 对 SHA `7eca3c6d0b1453f2a976092630dff6a722456461` 成功（58 步 success、0 failure、1 个缓存命中 skipped），包含隔离 MD5 Runtime round-trip、SSR/Chromium smoke、D1 rollback 与 migration ledger。该 SHA 及之后的文档提交没有修改生产运行时代码或 migration。
 - D1 低负载隔离容量复测和生产 schema 只读核对已通过，未对生产 D1 执行迁移或合成写入。加密备份与本地隔离恢复通过，生产灾备恢复/回滚仍未演练。
 - M5 22 项由需求方上线后验收，不构成项目方上线前置门禁。真实管理员登录、首次改密、Session 和生产业务路径仍待需求方浏览器验收。
 - `README.md`、管理员手册、FAQ、认证 API 规范和项目状态台账已按当前部署状态校准；旧日期段落保留为历史记录。
@@ -31,7 +31,7 @@
 
 ---
 
-# TeamWork 完整产品开发计划 — 当前 KDF 决策补充
+# 2026-12-30 KDF 候选测试历史快照（当前方案见本文顶部）
 
 > 2026-12-30（北京时间）用户决定：放弃 Argon2id；本轮 PBKDF2-HMAC-SHA256 测试参数固定为 60,000 次迭代、随机 16-byte Salt、32-byte 派生值。Product Worker #868、Auth Benchmark #248 与最新 Auth Benchmark #253 均终态 success；#253 在 SHA `b1a68c3b` 上 20/20 实际步骤通过。#133 的 541/541 HTTP 200 仍因 Analytics 空样本未关闭 CPU/内存资源门禁；Preview Observability 与配置/测试夹具修复现已由 #253 验证。用户本轮再次明确授权一次新的 60k 隔离 Remote Dev 测量，单次绑定本次 main marker push SHA。
 >
